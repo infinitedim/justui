@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
-import 'package:just_ui_tokens/just_ui_tokens.dart' show JustColorScheme;
+import 'package:just_ui_tokens/just_ui_tokens.dart'
+    show JustColorScheme, JustMotionProfile;
 
 import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
@@ -65,9 +66,7 @@ class const JustBreadcrumb({
       aspect: .spacing,
     ).theme.spacing;
 
-    final JustPresetTokens presetTokens = JustThemeProvider.of(context)
-        .theme
-        .presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustBreadcrumbStyle? themeStyle = context
         .justThemeExtension<JustBreadcrumbTheme>()
         ?.style;
@@ -158,10 +157,11 @@ class const JustBreadcrumb({
     bool isLast,
     JustBreadcrumbStyle? themeStyle,
   ) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = customTheme.colors;
-    final JustTypographyScheme typography = customTheme.typography;
-    final JustSpacingScheme spacing = customTheme.spacing;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations;
 
     final bool isClickable = item.onTap != null;
 
@@ -242,8 +242,9 @@ class const JustBreadcrumb({
           ),
         );
 
-        return customTheme.buildPressEffect(
+        return presetTokens.buildPressEffect(
           isPressed: isPressed,
+          animations: animations,
           child: itemWidget,
         );
       },
@@ -274,12 +275,13 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = customTheme.colors;
-    final JustTypographyScheme typography = customTheme.typography;
-    final JustSpacingScheme spacing = customTheme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations;
 
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _controller,
@@ -316,7 +318,7 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
                           : colors.borderDefault,
                       width: presetTokens.borderWidth,
                     ),
-                    boxShadow: customTheme.shadows.md,
+                    boxShadow: shadows.md,
                   ),
                   padding: .symmetric(vertical: spacing.xs),
                   child: SingleChildScrollView(
@@ -406,8 +408,6 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
         builder: (BuildContext context, JustInteractionState state) {
           final bool isHovered = state.isHovered;
           final bool isPressed = state.isPressed;
-          final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-          final JustPresetTokens presetTokens = customTheme.presetTokens;
           final Widget collapsedIndicatorWidget = Container(
             padding:
                 widget.style?.itemPadding ??
@@ -432,8 +432,9 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
           return Semantics(
             label: 'Show collapsed breadcrumbs',
             button: true,
-            child: customTheme.buildPressEffect(
+            child: presetTokens.buildPressEffect(
               isPressed: isPressed,
+              animations: animations,
               child: collapsedIndicatorWidget,
             ),
           );

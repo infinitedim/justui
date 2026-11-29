@@ -103,8 +103,7 @@ class JustSheetController extends JustOverlayController {
     // 1. Barrier Entry
     final OverlayEntry barrierEntry = OverlayEntry(
       builder: (BuildContext context) {
-        final JustThemeData theme = JustThemeProvider.of(context).theme;
-        final JustColorScheme colors = theme.colors;
+        final JustColorScheme colors = context.justColors;
         final Color resolvedBarrierColor =
             style?.barrierColor ??
             barrierColor ??

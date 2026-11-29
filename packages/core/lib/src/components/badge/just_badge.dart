@@ -102,20 +102,12 @@ class const JustBadge({
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = theme.radius;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve sizes
     double height;
@@ -162,10 +154,10 @@ class const JustBadge({
     Color fg;
     Color border = const Color(0x00000000);
 
-    final Color primaryBg = theme.presetTokens.showsDefaultBorder
+    final Color primaryBg = presetTokens.showsDefaultBorder
         ? colors.warning
         : colors.borderFocus;
-    final Color primaryFg = theme.presetTokens.showsDefaultBorder
+    final Color primaryFg = presetTokens.showsDefaultBorder
         ? colors.textPrimary
         : colors.textInverse;
     final Color textPrimary = colors.textPrimary;
@@ -341,8 +333,6 @@ class const JustBadge({
       );
     }
 
-    final JustPresetTokens presetTokens = theme.presetTokens;
-
     final Border? resolvedBorder = presetTokens.showsDefaultBorder
         ? .all(color: colors.textPrimary, width: presetTokens.borderWidth)
         : (finalBorder != const Color(0x00000000)
@@ -350,7 +340,7 @@ class const JustBadge({
               : null);
 
     final List<BoxShadow>? resolvedShadows = presetTokens.showsDefaultBorder
-        ? (size == .sm ? theme.shadows.xs : theme.shadows.sm)
+        ? (size == .sm ? shadows.xs : shadows.sm)
         : null;
 
     return Container(

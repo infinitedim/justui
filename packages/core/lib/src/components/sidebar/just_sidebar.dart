@@ -237,20 +237,13 @@ class _JustSidebarState extends State<JustSidebar>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustSidebarTheme? sidebarTheme = context
         .justThemeExtension<JustSidebarTheme>();
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustShadowScheme shadows = customTheme.shadows;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustSidebarStyle? themeStyle = _resolveThemeStyle(sidebarTheme);
 
     final double screenWidth = MediaQuery.sizeOf(context).width;
@@ -311,7 +304,7 @@ class _JustSidebarState extends State<JustSidebar>
       border: borderStyle,
       boxShadow: widget.variant != .default_
           ? (presetTokens.showsDefaultBorder
-                ? customTheme.resolveShadows(shadows.lg, isPressed: false)
+                ? presetTokens.resolveShadow(shadows, .lg, isPressed: false)
                 : shadows.md)
           : null,
     );
@@ -549,13 +542,12 @@ class _JustSidebarFolderState extends State<_JustSidebarFolder>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = customTheme.colors;
-    final JustSpacingScheme spacing = customTheme.spacing;
-    final JustTypographyScheme typography = customTheme.typography;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
-    final JustMotionProfile animations = customTheme.animations.resolve(
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations.resolve(
       context,
     );
     final bool isRtl = Directionality.of(context) == .rtl;
@@ -799,13 +791,12 @@ class const _JustSidebarItemWidget({
       );
     }
 
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = customTheme.colors;
-    final JustSpacingScheme spacing = customTheme.spacing;
-    final JustTypographyScheme typography = customTheme.typography;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
-    final JustMotionProfile animations = customTheme.animations.resolve(
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations.resolve(
       context,
     );
 

@@ -595,27 +595,17 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureTabs());
 
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustMotionProfile resolvedAnimations = customTheme.animations.resolve(
+    final JustMotionProfile resolvedAnimations = context.justAnimations.resolve(
       context,
     );
     _tabController.updateDuration(resolvedAnimations.normal);
     final JustTabsTheme? tabsTheme = context
         .justThemeExtension<JustTabsTheme>();
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve active styles
     JustTabsStyle? themeStyle;
@@ -800,7 +790,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
         orientation: widget.variant == .vertical ? .vertical : .horizontal,
         colors: colors,
         radius: radius,
-        theme: customTheme,
+        presetTokens: presetTokens,
         style: widget.style ?? themeStyle,
       );
 

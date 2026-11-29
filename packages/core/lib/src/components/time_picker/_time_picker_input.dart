@@ -290,7 +290,6 @@ class _TimePickerInputState extends State<TimePickerInput> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = context.justTheme;
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustTypographyScheme typo = context.justTypo;
@@ -380,7 +379,7 @@ class _TimePickerInputState extends State<TimePickerInput> {
               SizedBox(width: spacing.sm),
               Padding(
                 padding: .only(bottom: spacing.lg),
-                child: _buildPeriodToggle(context, theme),
+                child: _buildPeriodToggle(context),
               ),
             ],
           ],
@@ -389,11 +388,11 @@ class _TimePickerInputState extends State<TimePickerInput> {
     );
   }
 
-  Widget _buildPeriodToggle(BuildContext context, JustThemeData theme) {
+  Widget _buildPeriodToggle(BuildContext context) {
     final JustColorScheme colors = context.justColors;
-    final JustRadiusScheme radius = theme.radius;
+    final JustRadiusScheme radius = context.justRadius;
     final JustTypographyScheme typo = context.justTypo;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustMotionProfile motion = context.justAnimations.resolve(context);
     final JustTimePickerTheme? themeExtension = context
         .justThemeExtension<JustTimePickerTheme>();

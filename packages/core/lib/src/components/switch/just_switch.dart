@@ -172,29 +172,19 @@ class _JustSwitchState extends State<JustSwitch>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustSwitchTheme? switchTheme = context
         .justThemeExtension<JustSwitchTheme>();
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final bool isInteractive = !widget.isDisabled && widget.onChanged != null;
 
-    final bool hasBorder = customTheme.presetTokens.showsDefaultBorder;
-    final double borderWidth = hasBorder
-        ? customTheme.presetTokens.borderWidth
-        : 0.0;
+    final bool hasBorder = presetTokens.showsDefaultBorder;
+    final double borderWidth = hasBorder ? presetTokens.borderWidth : 0.0;
 
     // Resolve sizing values
     double trackWidth;
@@ -348,12 +338,11 @@ class _JustSwitchState extends State<JustSwitch>
                                           : null,
                                       boxShadow: hasBorder
                                           ? null
-                                          : customTheme.presetTokens
-                                                .resolveShadow(
-                                                  customTheme.shadows,
-                                                  JustShadowLevel.xs,
-                                                  isPressed: false,
-                                                ),
+                                          : presetTokens.resolveShadow(
+                                              shadows,
+                                              JustShadowLevel.xs,
+                                              isPressed: false,
+                                            ),
                                     ),
                                     child: widget.thumbIcon != null
                                         ? Center(

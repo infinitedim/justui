@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
-import 'package:just_ui_tokens/just_ui_tokens.dart' show JustColorScheme;
+import 'package:just_ui_tokens/just_ui_tokens.dart'
+    show JustColorScheme, JustMotionProfile;
 
 import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
@@ -64,22 +65,17 @@ class const JustToggle({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustToggleTheme? toggleTheme = context
         .justThemeExtension<JustToggleTheme>();
     final JustToggleStyle? themeStyle = toggleTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustShadowScheme shadows = customTheme.shadows;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final bool hasBorder = customTheme.presetTokens.showsDefaultBorder;
+    final JustColorScheme colors = context.justColors;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final bool hasBorder = presetTokens.showsDefaultBorder;
 
     final bool isInteractive = enabled && onPressed != null;
 
@@ -108,8 +104,7 @@ class const JustToggle({
 
     // Resolve BorderRadius with Group Collapse
     final JustToggleGroupInfo? groupInfo = JustToggleGroupInfo.of(context);
-    final BorderRadius defaultRadius = customTheme.presetTokens
-        .resolveBorderRadius(radius);
+    final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(radius);
     BorderRadius resolvedRadius =
         style?.borderRadius ?? themeStyle?.borderRadius ?? defaultRadius;
 
@@ -202,7 +197,7 @@ class const JustToggle({
             border = border.withValues(alpha: 0.4);
           } else if (isPressed) {
             if (hasBorder) {
-              // Press effect handled by customTheme.presetTokens.buildPressEffect
+              // Press effect handled by presetTokens.buildPressEffect
             } else {
               bg = selected
                   ? finalSelectedBg.withValues(alpha: 0.8)
@@ -224,7 +219,7 @@ class const JustToggle({
           if (hasBorder) {
             resolvedBorder = .all(
               color: border,
-              width: customTheme.presetTokens.borderWidth,
+              width: presetTokens.borderWidth,
             );
           } else if (groupInfo != null) {
             if (groupInfo.direction == Axis.horizontal) {
@@ -271,7 +266,7 @@ class const JustToggle({
           final List<BoxShadow> currentShadows =
               customShadows ??
               (hasBorder && selected
-                  ? customTheme.presetTokens.resolveShadow(
+                  ? presetTokens.resolveShadow(
                       shadows,
                       JustShadowLevel.md,
                       isPressed: isPressed,
@@ -279,9 +274,9 @@ class const JustToggle({
                   : const <BoxShadow>[]);
 
           if (currentShadows.isNotEmpty) {
-            buttonContent = customTheme.presetTokens.buildPressEffect(
+            buttonContent = presetTokens.buildPressEffect(
               isPressed: isPressed,
-              animations: customTheme.animations,
+              animations: animations,
               child: Container(
                 decoration: BoxDecoration(
                   boxShadow: currentShadows,
@@ -291,9 +286,9 @@ class const JustToggle({
               ),
             );
           } else if (hasBorder) {
-            buttonContent = customTheme.presetTokens.buildPressEffect(
+            buttonContent = presetTokens.buildPressEffect(
               isPressed: isPressed,
-              animations: customTheme.animations,
+              animations: animations,
               child: buttonContent,
             );
           }

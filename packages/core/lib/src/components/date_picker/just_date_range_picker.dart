@@ -125,8 +125,7 @@ class JustDateRangePicker extends StatelessWidget {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final DatePickerCalendar calendar = DatePickerCalendar(
       selectedRange: value,

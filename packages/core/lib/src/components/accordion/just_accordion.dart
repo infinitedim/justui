@@ -99,26 +99,17 @@ class _JustAccordionState extends State<JustAccordion> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustAccordionTheme? accordionTheme = context
         .justThemeExtension<JustAccordionTheme>();
     final JustAccordionStyle? themeStyle = accordionTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustShadowScheme shadows = customTheme.shadows;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations;
 
     final BorderRadius defaultBorderRadius = presetTokens.resolveBorderRadius(
       radius,
@@ -174,7 +165,7 @@ class _JustAccordionState extends State<JustAccordion> {
                   radius: radius,
                   shadows: shadows,
                   typography: typography,
-                  customTheme: customTheme,
+                  animations: animations,
                   index: index,
                   totalItems: widget.items.length,
                 ),
@@ -214,7 +205,7 @@ class _JustAccordionState extends State<JustAccordion> {
           radius: radius,
           shadows: shadows,
           typography: typography,
-          customTheme: customTheme,
+          animations: animations,
           index: index,
           totalItems: widget.items.length,
         );
@@ -245,7 +236,7 @@ class const _JustAccordionItemWidget({
   required final JustRadiusScheme radius,
   required final JustShadowScheme shadows,
   required final JustTypographyScheme typography,
-  required final JustThemeData customTheme,
+  required final JustMotionProfile animations,
   required final int index,
   required final int totalItems,
 }) extends StatefulWidget {
@@ -265,16 +256,16 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: widget.customTheme.animations.normal,
+      duration: widget.animations.normal,
     );
     _expandAnimation = _controller.drive(
-      CurveTween(curve: widget.customTheme.animations.defaultCurve),
+      CurveTween(curve: widget.animations.defaultCurve),
     );
     _rotationAnimation = _controller.drive(
       Tween<double>(
         begin: 0.0,
         end: 0.5,
-      ).chain(CurveTween(curve: widget.customTheme.animations.defaultCurve)),
+      ).chain(CurveTween(curve: widget.animations.defaultCurve)),
     );
 
     if (widget.isExpanded) {
@@ -413,8 +404,9 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
           );
 
           if (widget.presetTokens.showsDefaultBorder) {
-            innerHeader = widget.customTheme.buildPressEffect(
+            innerHeader = widget.presetTokens.buildPressEffect(
               isPressed: isPressed,
+              animations: widget.animations,
               child: innerHeader,
             );
           }

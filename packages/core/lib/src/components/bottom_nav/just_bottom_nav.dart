@@ -95,28 +95,19 @@ class _JustBottomNavState extends State<JustBottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustBottomNavTheme? navTheme = context
         .justThemeExtension<JustBottomNavTheme>();
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustMotionProfile animations = customTheme.animations.resolve(
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations.resolve(
       context,
     );
     final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve theme-specific styles
     JustBottomNavStyle? themeStyle;
@@ -320,10 +311,7 @@ class _JustBottomNavState extends State<JustBottomNav> {
         borderRadius: containerBorderRadius,
         border: borderStyle,
         boxShadow: widget.variant == .floating
-            ? customTheme.resolveShadows(
-                customTheme.shadows.md,
-                isPressed: false,
-              )
+            ? presetTokens.resolveShadow(shadows, .md, isPressed: false)
             : null,
       ),
       child: Row(

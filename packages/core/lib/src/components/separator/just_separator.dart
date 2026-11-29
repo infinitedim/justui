@@ -104,8 +104,7 @@ class JustSeparator extends StatelessWidget {
     final double resolvedThickness =
         style?.thickness ??
         themeStyle?.thickness ??
-        JustThemeProvider.of(context).theme.presetTokens
-            .resolveSeparatorThickness(thickness);
+        context.justPresetTokens.resolveSeparatorThickness(thickness);
     final double resolvedIndent = style?.indent ?? themeStyle?.indent ?? indent;
     final double resolvedEndIndent =
         style?.endIndent ?? themeStyle?.endIndent ?? endIndent;

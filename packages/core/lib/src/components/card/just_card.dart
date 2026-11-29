@@ -143,12 +143,12 @@ class const JustCard({
     final JustCardStyle? themeStyle = globalCardTheme?.style;
 
     // Aspect-based subscriptions for optimal rebuild performance
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = theme.colors;
-    final JustSpacingScheme spacing = theme.spacing;
-    final JustRadiusScheme radius = theme.radius;
-    final JustShadowScheme shadows = theme.shadows;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations;
 
     final bool isInteractive = onTap != null;
 
@@ -333,7 +333,7 @@ class const JustCard({
         return presetTokens.buildPressEffect(
           child: cardLayout,
           isPressed: isPressed,
-          animations: theme.animations,
+          animations: animations,
           customScale: scaleFactor,
         );
       }

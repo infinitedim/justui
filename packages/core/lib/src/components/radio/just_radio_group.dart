@@ -56,9 +56,7 @@ class JustRadioGroup<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final JustSpacingScheme themeSpacing = JustThemeProvider.of(context)
-        .theme
-        .spacing;
+    final JustSpacingScheme themeSpacing = context.justSpacing;
     final double resolvedSpacing = spacing ?? themeSpacing.md;
 
     return Flex(

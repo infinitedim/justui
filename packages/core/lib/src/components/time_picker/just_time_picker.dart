@@ -376,8 +376,8 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = context.justTheme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final JustTimePickerTheme? themeExtension = context
         .justThemeExtension<JustTimePickerTheme>();
@@ -418,7 +418,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
                         ? .all(color: borderColor, width: borderWidth)
                         : null),
               boxShadow: presetTokens.resolveShadow(
-                theme.shadows,
+                shadows,
                 .md,
                 isPressed: false,
               ),
@@ -429,7 +429,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
         crossAxisAlignment: .center,
         children: <Widget>[
           // Header: Digital Time Readout + Mode Switch Button
-          _buildPickerHeader(context, theme),
+          _buildPickerHeader(context),
           SizedBox(height: spacing.sm),
 
           // Active Mode Engine
@@ -492,12 +492,12 @@ class _JustTimePickerState extends State<JustTimePicker> {
     return body;
   }
 
-  Widget _buildPickerHeader(BuildContext context, JustThemeData theme) {
+  Widget _buildPickerHeader(BuildContext context) {
     final JustColorScheme colors = context.justColors;
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
-    final JustRadiusScheme radius = theme.radius;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustTimePickerTheme? themeExtension = context
         .justThemeExtension<JustTimePickerTheme>();
     final JustTimePickerStyle? style = widget.style;
@@ -803,12 +803,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatTime(widget.value!)
@@ -869,6 +864,10 @@ class _JustTimePickerState extends State<JustTimePicker> {
             }
 
             final Widget pickerWidget = _buildTimePickerBody(context);
+
+            final JustThemeProviderState? themeState =
+                JustThemeProvider.maybeRead(context);
+            final JustThemeData? theme = themeState?.theme;
 
             final Widget themedPicker = theme != null
                 ? JustThemeProvider(
@@ -940,12 +939,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatTime(widget.value!)
@@ -974,6 +968,11 @@ class _JustTimePickerState extends State<JustTimePicker> {
         );
 
         Widget content = SizedBox(width: .infinity, child: pickerWidget);
+
+        final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+          context,
+        );
+        final JustThemeData? theme = themeState?.theme;
 
         if (theme != null) {
           content = JustThemeProvider(
@@ -1290,7 +1289,9 @@ Future<JustTimeOfDay?> showJustTimePicker({
 }) async {
   JustTimeOfDay? result;
 
-  final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(context);
+  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+    context,
+  );
   final JustThemeData? theme = themeState?.theme;
 
   Widget wrapWithTheme(Widget child) {
