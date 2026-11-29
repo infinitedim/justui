@@ -1,4 +1,4 @@
-// justui-meta: registry=2fb8eff6e32fa684be81ce86e296db5f49849e1424655ccc5abe80a0642d31e3 local=9d3e4a06b524ba2addfaccac76ab4a13f8f6258cdc9f50dfc783540185653bbe
+// justui-meta: registry=deb76d0bfc0d2f5f48c4e73d3930ed7dedbcd25971f9b9b7d21868aa0c5cfbbf local=2676082cfd4520dc928b840e1f772e678b6677064471594c72ddc43083398c53
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -200,8 +200,10 @@ class _JustRadioState<T> extends State<JustRadio<T>>
         themeStyle?.textStyle ??
         textStyle.copyWith(color: colors.textPrimary);
 
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final bool hasBorder = customTheme.presetTokens.showsDefaultBorder;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final bool hasBorder = presetTokens.showsDefaultBorder;
 
     return Semantics(
       checked: _isSelected,
@@ -249,8 +251,8 @@ class _JustRadioState<T> extends State<JustRadio<T>>
                                         )!);
 
                             final List<BoxShadow> currentShadows = hasBorder
-                                ? customTheme.presetTokens.resolveShadow(
-                                    customTheme.shadows,
+                                ? presetTokens.resolveShadow(
+                                    shadows,
                                     JustShadowLevel.xs,
                                     isPressed: state.isPressed,
                                   )
@@ -265,7 +267,7 @@ class _JustRadioState<T> extends State<JustRadio<T>>
                                 border: .all(
                                   color: currentBorder,
                                   width: hasBorder
-                                      ? customTheme.presetTokens.borderWidth
+                                      ? presetTokens.borderWidth
                                       : 1.5,
                                 ),
                                 boxShadow: currentShadows.isNotEmpty
@@ -280,9 +282,9 @@ class _JustRadioState<T> extends State<JustRadio<T>>
                               ),
                             );
 
-                            return customTheme.presetTokens.buildPressEffect(
+                            return presetTokens.buildPressEffect(
                               isPressed: state.isPressed,
-                              animations: customTheme.animations,
+                              animations: animations,
                               customOffset: const Offset(1.0, 1.0),
                               child: radioBox,
                             );

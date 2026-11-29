@@ -1,4 +1,4 @@
-// justui-meta: registry=8ff9ba5f36f8d2c3572c224798c59812dd0b17f377903bc4409297d9a0b82c8e local=f3b2e4d8d906530f3ecca95083f43e402e4c825e529bd052fcf56e4129e26849
+// justui-meta: registry=02813874c1b05fc7d8a31f0c7afa74dc5dffe7d3c856d3451cd2063990773004 local=355513bd03904fb667a23b9ecd6582ffc7a24736ac5011ab5969d126f4cbeccf
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -152,12 +152,12 @@ class JustCard extends StatelessWidget {
     final JustCardStyle? themeStyle = globalCardTheme?.style;
 
     // Aspect-based subscriptions for optimal rebuild performance
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = theme.colors;
-    final JustSpacingScheme spacing = theme.spacing;
-    final JustRadiusScheme radius = theme.radius;
-    final JustShadowScheme shadows = theme.shadows;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations;
 
     final bool isInteractive = onTap != null;
 
@@ -342,7 +342,7 @@ class JustCard extends StatelessWidget {
         return presetTokens.buildPressEffect(
           child: cardLayout,
           isPressed: isPressed,
-          animations: theme.animations,
+          animations: animations,
           customScale: scaleFactor,
         );
       }

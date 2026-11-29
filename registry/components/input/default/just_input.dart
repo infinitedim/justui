@@ -424,20 +424,13 @@ class _JustInputState extends State<JustInput> {
       );
     }
 
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustMotionProfile animations = theme.animations;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final bool isMultiline = widget.maxLines != null && widget.maxLines! > 1;
     final (
@@ -451,7 +444,7 @@ class _JustInputState extends State<JustInput> {
       spacing,
     );
     final double paddingH = spacing.md; // 12px
-    final BorderRadius defaultRadius = .all(theme.radius.md);
+    final BorderRadius defaultRadius = .all(radius.md);
     final JustInputStyle? themeStyle = context
         .justThemeExtension<JustInputTheme>()
         ?.inputStyle;
@@ -592,7 +585,6 @@ class _JustInputState extends State<JustInput> {
                       ],
                     );
 
-                    final JustPresetTokens presetTokens = theme.presetTokens;
                     final double borderWidth = presetTokens.showsDefaultBorder
                         ? presetTokens.borderWidth
                         : (isFocused ? 2.0 : 1.0);
@@ -602,7 +594,7 @@ class _JustInputState extends State<JustInput> {
                         : border;
                     final List<BoxShadow>? resolvedShadows =
                         presetTokens.showsDefaultBorder
-                        ? (isFocused ? theme.shadows.sm : theme.shadows.xs)
+                        ? (isFocused ? shadows.sm : shadows.xs)
                         : null;
 
                     return AnimatedContainer(
@@ -829,7 +821,8 @@ class _JustInputState extends State<JustInput> {
     double fontSize,
     JustInputStyle? themeStyle,
   ) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     return EditableText(
       controller: _controller,
       focusNode: _focusNode,
@@ -845,8 +838,8 @@ class _JustInputState extends State<JustInput> {
       cursorColor:
           widget.style?.focusedBorderColor ??
           themeStyle?.focusedBorderColor ??
-          (theme.presetTokens.showsDefaultBorder
-              ? theme.colors.textPrimary
+          (presetTokens.showsDefaultBorder
+              ? colors.textPrimary
               : JustColorPalette.primary500),
       backgroundCursorColor: const Color(0xFF888888),
       onChanged: widget.onChanged,
@@ -1007,8 +1000,8 @@ class _OtpInputRowState extends State<_OtpInputRow> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustSpacingScheme spacing = theme.spacing;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustColorScheme colors = context.justColors;
 
     return Column(
       crossAxisAlignment: .start,
@@ -1074,9 +1067,7 @@ class _OtpInputRowState extends State<_OtpInputRow> {
           Text(
             widget.errorText ?? widget.successText!,
             style: typographyThemeFallback(context).copyWith(
-              color: widget.errorText != null
-                  ? theme.colors.error
-                  : theme.colors.success,
+              color: widget.errorText != null ? colors.error : colors.success,
             ),
           ),
         ],
@@ -1090,7 +1081,7 @@ class _OtpInputRowState extends State<_OtpInputRow> {
         ?.inputStyle;
     return widget.style?.helperStyle ??
         themeStyle?.helperStyle ??
-        JustThemeProvider.of(context).theme.typography.caption;
+        context.justTypo.caption;
   }
 }
 

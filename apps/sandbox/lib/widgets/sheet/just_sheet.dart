@@ -1,4 +1,4 @@
-// justui-meta: registry=543959f4f37d867c4b672f9a7936f6d80be2988a5b1c893e8e555e16eafd3637 local=0ca53e0dba24a301205f8c5f453e99a706771a0f0e8c36e0de3d7fba9812c8d5
+// justui-meta: registry=528320309914a05f0bdf2ea5250e922dfde117fe7ed2cb033a4a4cad85c984ea local=ddcc4665437662c25a331f60564e95f797059c7e1f654f48cf3df12fbcd3098b
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -98,8 +98,7 @@ class JustSheetController extends JustOverlayController {
     // 1. Barrier Entry
     final OverlayEntry barrierEntry = OverlayEntry(
       builder: (BuildContext context) {
-        final JustThemeData theme = JustThemeProvider.of(context).theme;
-        final JustColorScheme colors = theme.colors;
+        final JustColorScheme colors = context.justColors;
         final Color resolvedBarrierColor =
             style?.barrierColor ??
             barrierColor ??

@@ -1,4 +1,4 @@
-// justui-meta: registry=df242be8f983d3e321f3c8b3d6628e4b0516a9d51f57366619fa2a439b97a0e5 local=146f0f1319a5f5919b39472c27d51cb31434d74decc723d3befc7dff3002f7c1
+// justui-meta: registry=4d82430d613afa973f1046f468d321ae26a780dcee091d0771e98784e2494447 local=7f9b1cfed90aa0c77ac547f3ed166d613b419a235f222e5a9f7a17dd43d8ffbf
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
@@ -105,26 +105,17 @@ class _JustAccordionState extends State<JustAccordion> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustAccordionTheme? accordionTheme = context
         .justThemeExtension<JustAccordionTheme>();
     final JustAccordionStyle? themeStyle = accordionTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustShadowScheme shadows = customTheme.shadows;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations;
 
     final BorderRadius defaultBorderRadius = presetTokens.resolveBorderRadius(
       radius,
@@ -180,7 +171,7 @@ class _JustAccordionState extends State<JustAccordion> {
                   radius: radius,
                   shadows: shadows,
                   typography: typography,
-                  customTheme: customTheme,
+                  animations: animations,
                   index: index,
                   totalItems: widget.items.length,
                 ),
@@ -220,7 +211,7 @@ class _JustAccordionState extends State<JustAccordion> {
           radius: radius,
           shadows: shadows,
           typography: typography,
-          customTheme: customTheme,
+          animations: animations,
           index: index,
           totalItems: widget.items.length,
         );
@@ -251,7 +242,7 @@ class _JustAccordionItemWidget extends StatefulWidget {
   final JustRadiusScheme radius;
   final JustShadowScheme shadows;
   final JustTypographyScheme typography;
-  final JustThemeData customTheme;
+  final JustMotionProfile animations;
   final int index;
   final int totalItems;
 
@@ -268,7 +259,7 @@ class _JustAccordionItemWidget extends StatefulWidget {
     required this.radius,
     required this.shadows,
     required this.typography,
-    required this.customTheme,
+    required this.animations,
     required this.index,
     required this.totalItems,
   });
@@ -289,16 +280,16 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: widget.customTheme.animations.normal,
+      duration: widget.animations.normal,
     );
     _expandAnimation = _controller.drive(
-      CurveTween(curve: widget.customTheme.animations.defaultCurve),
+      CurveTween(curve: widget.animations.defaultCurve),
     );
     _rotationAnimation = _controller.drive(
       Tween<double>(
         begin: 0.0,
         end: 0.5,
-      ).chain(CurveTween(curve: widget.customTheme.animations.defaultCurve)),
+      ).chain(CurveTween(curve: widget.animations.defaultCurve)),
     );
 
     if (widget.isExpanded) {
@@ -437,8 +428,9 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
           );
 
           if (widget.presetTokens.showsDefaultBorder) {
-            innerHeader = widget.customTheme.buildPressEffect(
+            innerHeader = widget.presetTokens.buildPressEffect(
               isPressed: isPressed,
+              animations: widget.animations,
               child: innerHeader,
             );
           }

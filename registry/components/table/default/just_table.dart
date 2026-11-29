@@ -172,25 +172,15 @@ class _JustTableState<T> extends State<JustTable<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustTableTheme? tableTheme = context
         .justThemeExtension<JustTableTheme>();
     final JustTableStyle? themeStyle = tableTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve Styles
     final Color headerBg =

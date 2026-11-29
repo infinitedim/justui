@@ -1,4 +1,4 @@
-// justui-meta: registry=0aa5b8929c5bf4670c666d5c5cfa6276fbd870ca933d28e017ac36818ca30eba local=cd4774b88333b433f34dcd2f2b7fa7155eca247ed1e1e12df9f31dcd447faf3c
+// justui-meta: registry=aceafa4e06590b513ad456872f55b29ba156cd91e5b1fc266bcdbaf1a41e7ccc local=49bac49496f1c050cbfed9b1bc89e0c1dbe572d250ea124e9050ebf24c1097a7
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart'
     show HapticFeedback, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
@@ -321,8 +321,9 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Theme & Style overrides
     final JustDatePickerTheme? themeExtension = context
@@ -368,7 +369,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                             )
                           : null),
                 boxShadow: presetTokens.resolveShadow(
-                  theme.shadows,
+                  shadows,
                   .md,
                   isPressed: false,
                 ),
@@ -391,7 +392,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
             SizedBox(height: spacing.sm),
             // View Content (Day / Month / Year)
             AnimatedSwitcher(
-              duration: theme.animations.fast,
+              duration: animations.fast,
               child: _buildCurrentView(
                 colors,
                 typo,

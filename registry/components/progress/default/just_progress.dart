@@ -121,25 +121,15 @@ class _JustProgressState extends State<JustProgress>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustProgressTheme? progressTheme = context
         .justThemeExtension<JustProgressTheme>();
     final JustProgressStyle? themeStyle = progressTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
 
     // Resolve Style Properties
     final Color finalTrackColor =

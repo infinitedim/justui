@@ -1,4 +1,4 @@
-// justui-meta: registry=379b38b4d42a89d5d9258fe5eac352ceca2d403366c5e2f00738023a4ac02d94 local=faf78e0898fd5eb93eb61d02911405143cde73fef4d151618d7fc425502fe278
+// justui-meta: registry=6c0ae0e027d865f765c55ea9a5a058c6b131a502a999b42f7f69a59961eee441 local=7a708d7d08394afc7f484db4ee2368277eafdfab4d4f573e76a7c12fc4c6dd7f
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -56,9 +56,7 @@ class JustRadioGroup<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final JustSpacingScheme themeSpacing = JustThemeProvider.of(context)
-        .theme
-        .spacing;
+    final JustSpacingScheme themeSpacing = context.justSpacing;
     final double resolvedSpacing = spacing ?? themeSpacing.md;
 
     return Flex(

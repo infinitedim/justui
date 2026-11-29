@@ -23,15 +23,14 @@ class const JustTabIndicator({
   /// The active radius scheme.
   required final JustRadiusScheme radius,
 
-  /// The active theme data.
-  required final JustThemeData theme,
+  /// The active preset tokens.
+  required final JustPresetTokens presetTokens,
 
   /// Optional per-instance styles.
   final JustTabsStyle? style,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final JustPresetTokens presetTokens = theme.presetTokens;
     // Resolve styling colors and shapes
     final Color activeColor =
         style?.indicatorColor ?? style?.activeColor ?? colors.borderFocus;

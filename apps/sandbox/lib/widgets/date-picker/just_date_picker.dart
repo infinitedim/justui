@@ -1,4 +1,4 @@
-// justui-meta: registry=02364f49c306b87781e56afd9430f02cd0fbb23a6d2558cd3f8e7146fbb12018 local=b4089ae26612ed41499b2a90ddba730ba564aad8cf48f204433fb4668a04aa2a
+// justui-meta: registry=4ffab35342b7122fe8555ac9ca44408e7e7b3ecad4373faa974b3856101bd2e4 local=a27e6873ef8debf8ada77ae88fd0deb1a8fd97e92d1f1c48a8ec78896a4bb584
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -271,12 +271,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
@@ -338,6 +333,10 @@ class _JustDatePickerState extends State<JustDatePicker> {
             }
 
             final DatePickerCalendar calendarWidget = _buildCalendarWidget();
+
+            final JustThemeProviderState? themeState =
+                JustThemeProvider.maybeRead(context);
+            final JustThemeData? theme = themeState?.theme;
 
             final StatefulWidget themedCalendar = theme != null
                 ? JustThemeProvider(
@@ -407,12 +406,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
@@ -454,6 +448,11 @@ class _JustDatePickerState extends State<JustDatePicker> {
         );
 
         Widget content = SizedBox(width: .infinity, child: calendarWidget);
+
+        final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+          context,
+        );
+        final JustThemeData? theme = themeState?.theme;
 
         if (theme != null) {
           content = JustThemeProvider(
@@ -565,8 +564,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
@@ -643,7 +641,9 @@ Future<DateTime?> showJustDatePicker({
 }) async {
   DateTime? result;
 
-  final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(context);
+  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+    context,
+  );
   final JustThemeData? theme = themeState?.theme;
 
   Widget wrapWithTheme(Widget child) {

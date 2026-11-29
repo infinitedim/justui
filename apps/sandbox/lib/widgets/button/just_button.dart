@@ -1,4 +1,4 @@
-// justui-meta: registry=dc614d47e3d3f13278d1e61542270c794d53114fa69088f8e370cb4618dbe5cb local=3bf936310e2cf25a4cd3bc7b77b7830dd15c628d201f4a01f9f45a7f277a6279
+// justui-meta: registry=4ea3a6a4f9c4222d7e679938be608ecf15452ba04cc0c7656ca1f98b46317921 local=61c02e7c677357a84f1945f9a43fb4822a2f4972d3c562197193372e61ae2ed3
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';

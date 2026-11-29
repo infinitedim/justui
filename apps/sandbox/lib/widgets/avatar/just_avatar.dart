@@ -1,4 +1,4 @@
-// justui-meta: registry=34fc1aedcc40aa394d508a1a9668296a1573efcdb67c6a7d7eb70fa4011206bd local=557e1bcfac3ea350da3bf6acceb2d1873bdfda480a175d7fb5fd60d191151316
+// justui-meta: registry=26e8c24b14ca764e3d635615fdce9fbe1ae764f180089d9bc786e29be53a5890 local=179e3e14129b0c9076e38a0030985b51addbdda38739b8b9e815dde67b5dba78
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -104,12 +104,9 @@ class JustAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustRadiusScheme radius = theme.radius;
+    final JustColorScheme colors = context.justColors;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve diameter, font size, status dot size
     double diameter;
@@ -161,7 +158,6 @@ class JustAvatar extends StatelessWidget {
         backgroundColor ??
         (name != null ? _colorFromName(name!) : colors.borderDefault);
     final Color fg = style?.foregroundColor ?? colors.textInverse;
-    final JustPresetTokens presetTokens = theme.presetTokens;
     final double borderWidth =
         style?.borderWidth ??
         border?.width ??

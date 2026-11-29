@@ -1,4 +1,4 @@
-// justui-meta: registry=e51182beb2314fd6fdb1f67cde83fe00da29a0bfa61cf9cd5c2f6041fb7e2e62 local=824346df9dc66f46bf49292eadb83fc87827f8a871835fd7fc5ad95e0a315856
+// justui-meta: registry=1d53cb0e4f262cdac6f0eb5eb0c0fae798b885db11b172c46573d1902fd1426f local=7208515f0bcf6489da87dff8a064328538cb242c5686bb9ea438cd3e42b6546c
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -291,7 +291,6 @@ class _TimePickerInputState extends State<TimePickerInput> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = context.justTheme;
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustTypographyScheme typo = context.justTypo;
@@ -381,7 +380,7 @@ class _TimePickerInputState extends State<TimePickerInput> {
               SizedBox(width: spacing.sm),
               Padding(
                 padding: .only(bottom: spacing.lg),
-                child: _buildPeriodToggle(context, theme),
+                child: _buildPeriodToggle(context),
               ),
             ],
           ],
@@ -390,11 +389,11 @@ class _TimePickerInputState extends State<TimePickerInput> {
     );
   }
 
-  Widget _buildPeriodToggle(BuildContext context, JustThemeData theme) {
+  Widget _buildPeriodToggle(BuildContext context) {
     final JustColorScheme colors = context.justColors;
-    final JustRadiusScheme radius = theme.radius;
+    final JustRadiusScheme radius = context.justRadius;
     final JustTypographyScheme typo = context.justTypo;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustMotionProfile motion = context.justAnimations.resolve(context);
     final JustTimePickerTheme? themeExtension = context
         .justThemeExtension<JustTimePickerTheme>();

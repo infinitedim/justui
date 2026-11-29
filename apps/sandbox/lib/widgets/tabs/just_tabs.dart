@@ -1,4 +1,4 @@
-// justui-meta: registry=ce59a6d6f065c6ef7149164f87612b9aa6a999f803b094566be11b15a07a9e0e local=f82f7d61353b9412c9746b26934213eb8af1c69bc5ff8b4b0d091dedfd12b37b
+// justui-meta: registry=3816a3fcf0d5bcfc0af9fe57ebad75cc9ef205841b097e151d0c2eb3a7e75388 local=ae7bf67b29da055c828a039f4e6cb0f02c114b746215510e0f2d890b5d8bda45
 import 'package:flutter/services.dart'
     show HapticFeedback, KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter/widgets.dart';
@@ -603,27 +603,17 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureTabs());
 
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustMotionProfile resolvedAnimations = customTheme.animations.resolve(
+    final JustMotionProfile resolvedAnimations = context.justAnimations.resolve(
       context,
     );
     _tabController.updateDuration(resolvedAnimations.normal);
     final JustTabsTheme? tabsTheme = context
         .justThemeExtension<JustTabsTheme>();
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve active styles
     JustTabsStyle? themeStyle;
@@ -808,7 +798,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
         orientation: widget.variant == .vertical ? .vertical : .horizontal,
         colors: colors,
         radius: radius,
-        theme: customTheme,
+        presetTokens: presetTokens,
         style: widget.style ?? themeStyle,
       );
 

@@ -1,4 +1,4 @@
-// justui-meta: registry=535252437f1aa7b018ed575f590af595ed02b5b360af60936c6d74da09a78540 local=d76fea98db603638449adf79a6070add720942f477966c0df32ec4e8f0c8fa88
+// justui-meta: registry=9093335c8b1fa22a8943c31cc37d9c11c9a4cc6041b0cfb781469cfdadee7d03 local=9656c1eecbfd629a3935e905c65da9829ff478c5a3abbdd51be2ff4a6223b0d0
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -211,8 +211,7 @@ class JustToastController extends JustOverlayController {
         final int index = _activeToasts.indexOf(entry);
         if (index == -1) return const SizedBox.shrink();
 
-        final JustThemeData theme = JustThemeProvider.of(context).theme;
-        final JustSpacingScheme spacing = theme.spacing;
+        final JustSpacingScheme spacing = context.justSpacing;
 
         // Approximate toast height + spacing for stack offset calculations
         const double toastHeight = 56.0;

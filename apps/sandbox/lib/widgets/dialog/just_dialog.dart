@@ -1,4 +1,4 @@
-// justui-meta: registry=e845136c633760e2726c08e488863c7846a04c2d596d27889de40eca9e5028f7 local=b68d69c382a49e2f034baeb19a817ae0e3dcd54d12dcbe9532a653f01eae226f
+// justui-meta: registry=3540a2d296bc1a9f3ba89cbb7409f255a69228457bcd652e96d67bffc5d26901 local=ee10a42f63e563642b1df7f77ad3b2ae57974af435675bea813aabcf2d75115f
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -94,8 +94,7 @@ class JustDialogController extends JustOverlayController {
     // 1. Barrier Entry
     final OverlayEntry barrierEntry = OverlayEntry(
       builder: (BuildContext context) {
-        final JustThemeData theme = JustThemeProvider.of(context).theme;
-        final JustColorScheme colors = theme.colors;
+        final JustColorScheme colors = context.justColors;
         final Color resolvedBarrierColor =
             style?.barrierColor ??
             barrierColor ??

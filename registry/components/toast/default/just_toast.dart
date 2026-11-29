@@ -215,8 +215,7 @@ class JustToastController extends JustOverlayController {
         final int index = _activeToasts.indexOf(entry);
         if (index == -1) return const SizedBox.shrink();
 
-        final JustThemeData theme = JustThemeProvider.of(context).theme;
-        final JustSpacingScheme spacing = theme.spacing;
+        final JustSpacingScheme spacing = context.justSpacing;
 
         // Approximate toast height + spacing for stack offset calculations
         const double toastHeight = 56.0;

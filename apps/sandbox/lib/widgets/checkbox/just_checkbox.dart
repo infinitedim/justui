@@ -1,4 +1,4 @@
-// justui-meta: registry=a2e42fdbb64d875c429b6626f13c569b7c6ec7c86e7f992b99264a86f5598614 local=581f033e40a5428aff6dad2e3dfc15f999a839a02cdd703048cc9faa1d05d859
+// justui-meta: registry=261a534c04dae4950727b5488eca35c20cb03ca4e1bdd0c6296c525ae47b29e4 local=8a42bb25c898f048db0caafe44bbfa75270765fd3465c658601fbe001fb11925
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -145,23 +145,16 @@ class _JustCheckboxState extends State<JustCheckbox>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustCheckboxTheme? checkboxTheme = context
         .justThemeExtension<JustCheckboxTheme>();
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final bool isInteractive = !widget.isDisabled && widget.onChanged != null;
 
@@ -190,7 +183,7 @@ class _JustCheckboxState extends State<JustCheckbox>
 
     // Resolve theme styles
     final JustCheckboxStyle? themeStyle = checkboxTheme?.style;
-    final bool hasBorderPreset = customTheme.presetTokens.showsDefaultBorder;
+    final bool hasBorderPreset = presetTokens.showsDefaultBorder;
     final Color resolvedActiveColor =
         widget.style?.activeColor ??
         themeStyle?.activeColor ??
@@ -247,7 +240,7 @@ class _JustCheckboxState extends State<JustCheckbox>
                             final double progress = _controller.value;
                             final bool isIndeterminate = widget.value == null;
                             final bool hasBorder =
-                                customTheme.presetTokens.showsDefaultBorder;
+                                presetTokens.showsDefaultBorder;
 
                             // Interpolate colors based on checked/indeterminate progress
                             final Color currentBg = .lerp(
@@ -278,8 +271,8 @@ class _JustCheckboxState extends State<JustCheckbox>
                             final List<BoxShadow> currentShadows =
                                 customShadows ??
                                 (hasBorder
-                                    ? customTheme.presetTokens.resolveShadow(
-                                        customTheme.shadows,
+                                    ? presetTokens.resolveShadow(
+                                        shadows,
                                         JustShadowLevel.sm,
                                         isPressed: state.isPressed,
                                       )
@@ -294,7 +287,7 @@ class _JustCheckboxState extends State<JustCheckbox>
                                 border: .all(
                                   color: currentBorder,
                                   width: hasBorder
-                                      ? customTheme.presetTokens.borderWidth
+                                      ? presetTokens.borderWidth
                                       : 1.5,
                                 ),
                                 boxShadow: currentShadows.isNotEmpty
@@ -318,9 +311,9 @@ class _JustCheckboxState extends State<JustCheckbox>
                                     ),
                             );
 
-                            return customTheme.presetTokens.buildPressEffect(
+                            return presetTokens.buildPressEffect(
                               isPressed: state.isPressed,
-                              animations: customTheme.animations,
+                              animations: animations,
                               customOffset: const Offset(1.0, 1.0),
                               child: checkboxBox,
                             );

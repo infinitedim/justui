@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
-import 'package:just_ui_core/src/theme/theme_data.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart' show JustColorScheme;
 
 import '../../theme/theme_provider.dart';
@@ -21,12 +20,8 @@ class const JustAvatarGroup({
       return const SizedBox.shrink();
     }
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final int displayCount = avatars.length > maxDisplay
         ? maxDisplay

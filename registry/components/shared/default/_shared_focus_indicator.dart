@@ -22,9 +22,7 @@ class const FocusIndicator({
       context,
       aspect: .animations,
     ).theme.animations;
-    final JustPresetTokens presetTokens = JustThemeProvider.of(context)
-        .theme
-        .presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final bool disableAnimations = MediaQuery.of(context).disableAnimations;
 
     final Color focusColor = presetTokens.showsDefaultBorder

@@ -1,4 +1,4 @@
-// justui-meta: registry=ee33b2e3c2f3cc1525ba494b595e060be53f73af87d76674ec17b2e09a1bca1f local=800cb16e64ef91ec2274971779c61c489b0a1d66bca2a7c11734561a6614d094
+// justui-meta: registry=706526fb1722458ab3810e3857823c238df89eca287b59aab664ceb7bc3ac646 local=a3869a6fb1623a5a1b844764aaf2913b0e51803c9033b4770203bf70e7f633a7
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -20,8 +20,8 @@ class JustTabIndicator extends StatelessWidget {
   /// The active radius scheme.
   final JustRadiusScheme radius;
 
-  /// The active theme data.
-  final JustThemeData theme;
+  /// The active preset tokens.
+  final JustPresetTokens presetTokens;
 
   /// Optional per-instance styles.
   final JustTabsStyle? style;
@@ -32,13 +32,12 @@ class JustTabIndicator extends StatelessWidget {
     required this.orientation,
     required this.colors,
     required this.radius,
-    required this.theme,
+    required this.presetTokens,
     this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final JustPresetTokens presetTokens = theme.presetTokens;
     // Resolve styling colors and shapes
     final Color activeColor =
         style?.indicatorColor ?? style?.activeColor ?? colors.borderFocus;

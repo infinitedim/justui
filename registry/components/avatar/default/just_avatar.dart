@@ -89,12 +89,9 @@ class const JustAvatar({
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustRadiusScheme radius = theme.radius;
+    final JustColorScheme colors = context.justColors;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve diameter, font size, status dot size
     double diameter;
@@ -146,7 +143,6 @@ class const JustAvatar({
         backgroundColor ??
         (name != null ? _colorFromName(name!) : colors.borderDefault);
     final Color fg = style?.foregroundColor ?? colors.textInverse;
-    final JustPresetTokens presetTokens = theme.presetTokens;
     final double borderWidth =
         style?.borderWidth ??
         border?.width ??

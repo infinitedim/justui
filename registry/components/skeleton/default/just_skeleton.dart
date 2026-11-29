@@ -888,14 +888,10 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
       decoration: decoration,
     );
 
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final bool usePulsing = theme.presetTokens.usePulsingSkeleton;
+    final bool usePulsing = context.justPresetTokens.usePulsingSkeleton;
 
     if (usePulsing) {
-      final JustMotionProfile animations = JustThemeProvider.of(
-        context,
-        aspect: .animations,
-      ).theme.animations;
+      final JustMotionProfile animations = context.justAnimations;
       final Duration targetDuration =
           scope?.resolvedStyle.duration ?? (animations.slower * 2);
 

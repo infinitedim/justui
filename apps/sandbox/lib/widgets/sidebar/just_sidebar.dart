@@ -1,4 +1,4 @@
-// justui-meta: registry=6fad99c7be78a465467a2db9f3bc8c46918d50dcad28aa0ff746fce75b4e5436 local=fc12602612ca73fa5ced633a814b9f136752294f34332f7b1c381f2cf3c02304
+// justui-meta: registry=ff392be08ce748c065e888d024e0b7f37bdd28a5de421172a6df03ca0f7b992f local=8a408900bb7b17a9b02413dbb0814acc8272b4a9d616bf55889a410d916377c3
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:sandbox/core/just_ui_core.dart';
@@ -248,20 +248,13 @@ class _JustSidebarState extends State<JustSidebar>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustSidebarTheme? sidebarTheme = context
         .justThemeExtension<JustSidebarTheme>();
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustShadowScheme shadows = customTheme.shadows;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustSidebarStyle? themeStyle = _resolveThemeStyle(sidebarTheme);
 
     final double screenWidth = MediaQuery.sizeOf(context).width;
@@ -322,7 +315,7 @@ class _JustSidebarState extends State<JustSidebar>
       border: borderStyle,
       boxShadow: widget.variant != .default_
           ? (presetTokens.showsDefaultBorder
-                ? customTheme.resolveShadows(shadows.lg, isPressed: false)
+                ? presetTokens.resolveShadow(shadows, .lg, isPressed: false)
                 : shadows.md)
           : null,
     );
@@ -572,13 +565,12 @@ class _JustSidebarFolderState extends State<_JustSidebarFolder>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = customTheme.colors;
-    final JustSpacingScheme spacing = customTheme.spacing;
-    final JustTypographyScheme typography = customTheme.typography;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
-    final JustMotionProfile animations = customTheme.animations.resolve(
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations.resolve(
       context,
     );
     final bool isRtl = Directionality.of(context) == .rtl;
@@ -836,13 +828,12 @@ class _JustSidebarItemWidget extends StatelessWidget {
       );
     }
 
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = customTheme.colors;
-    final JustSpacingScheme spacing = customTheme.spacing;
-    final JustTypographyScheme typography = customTheme.typography;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
-    final JustMotionProfile animations = customTheme.animations.resolve(
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations.resolve(
       context,
     );
 

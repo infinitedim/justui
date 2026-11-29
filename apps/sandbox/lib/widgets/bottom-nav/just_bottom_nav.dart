@@ -1,4 +1,4 @@
-// justui-meta: registry=f4c83be643603582cc37c67a07e12779144fef094ba3023ff68a77fc2815ab8c local=b2ae3870208f5f21f68d08af7edee8f5d6984fa46e13b418f615d6a6a943ea13
+// justui-meta: registry=c48c0529263d579355a3c11d5eff49b865fcffcc5564660bcd74a3d1449147b0 local=8f1782851c2ce7a0fb0475b1fda0e15c2d61fa0df7b60b096ac9b1cb35650d39
 import 'package:flutter/widgets.dart';
 
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -91,28 +91,19 @@ class _JustBottomNavState extends State<JustBottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustBottomNavTheme? navTheme = context
         .justThemeExtension<JustBottomNavTheme>();
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustMotionProfile animations = customTheme.animations.resolve(
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations.resolve(
       context,
     );
     final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve theme-specific styles
     JustBottomNavStyle? themeStyle;
@@ -316,10 +307,7 @@ class _JustBottomNavState extends State<JustBottomNav> {
         borderRadius: containerBorderRadius,
         border: borderStyle,
         boxShadow: widget.variant == .floating
-            ? customTheme.resolveShadows(
-                customTheme.shadows.md,
-                isPressed: false,
-              )
+            ? presetTokens.resolveShadow(shadows, .md, isPressed: false)
             : null,
       ),
       child: Row(

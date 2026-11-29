@@ -1,4 +1,4 @@
-// justui-meta: registry=a8f67914d14cc52293dd5857099377fdd4a0aa271750b08dea7b15bd2a0fd85f local=864b32b69f960f5be01b86b5dc74dbc9ebc6a962fe24df01d5f03d31828d7473
+// justui-meta: registry=cca71515d81ff2dd746947a40d20c6429e2c2a11480fe7c96fe69b366219757d local=6c97bb8113a341b980384dfa6d6645f6dc726ad85638a0be9ab976da1c54b715
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -25,9 +25,7 @@ class FocusIndicator extends StatelessWidget {
       context,
       aspect: .animations,
     ).theme.animations;
-    final JustPresetTokens presetTokens = JustThemeProvider.of(context)
-        .theme
-        .presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final bool disableAnimations = MediaQuery.of(context).disableAnimations;
 
     final Color focusColor = presetTokens.showsDefaultBorder

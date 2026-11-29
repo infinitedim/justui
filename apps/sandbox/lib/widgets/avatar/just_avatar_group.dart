@@ -1,4 +1,4 @@
-// justui-meta: registry=f8cc37503bc15df57d800a4abee7531f9926dbe958d883bcf81f47ea23fc8fa7 local=7bad91de717a1e55f79baa448e80035f3cadd84f196ed6025e8189a640fffce4
+// justui-meta: registry=3cf26bfd25ca2d565292deca2eb14332d1251715cdb718bf6e391d764af7f90f local=1ae947946484358e33cc5259ae86d38582833b72f90a29197d32919f0c359826
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -26,12 +26,8 @@ class JustAvatarGroup extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final int displayCount = avatars.length > maxDisplay
         ? maxDisplay

@@ -320,8 +320,9 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Theme & Style overrides
     final JustDatePickerTheme? themeExtension = context
@@ -367,7 +368,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                             )
                           : null),
                 boxShadow: presetTokens.resolveShadow(
-                  theme.shadows,
+                  shadows,
                   .md,
                   isPressed: false,
                 ),
@@ -390,7 +391,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
             SizedBox(height: spacing.sm),
             // View Content (Day / Month / Year)
             AnimatedSwitcher(
-              duration: theme.animations.fast,
+              duration: animations.fast,
               child: _buildCurrentView(
                 colors,
                 typo,

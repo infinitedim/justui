@@ -1,4 +1,4 @@
-// justui-meta: registry=cf9ce3a976347d3cff9e0b14a7a634f745666a2b079b5663a47b4fe266848efc local=ab0e43fb6061514d2bf69157f9fcc032842b727efb225b7a6870d2421db6e57c
+// justui-meta: registry=8a5bee6dbb70683f7f9cf65f0b25865562ddcb2e9dbe3ad15e2dae0821e97179 local=44b4fc7f1bb67414ddfc6a154ac2620fda7bd9e179e267c799687eba2504b498
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -353,25 +353,17 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustSelectTheme? selectTheme = context
         .justThemeExtension<JustSelectTheme>();
     final JustSelectStyle? themeStyle = selectTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final (double height, TextStyle textStyle) = _selectSizeMetrics(
       widget.size,
@@ -380,7 +372,8 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(radius);
 
     final _SelectVisuals visuals = (
-      theme: customTheme,
+      shadows: shadows,
+      animations: animations,
       themeStyle: themeStyle,
       colors: colors,
       spacing: spacing,
@@ -473,7 +466,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
   }
 
   Duration _resolveDropdownDuration(BuildContext context, _SelectVisuals v) {
-    final JustMotionProfile motion = v.theme.animations.resolve(context);
+    final JustMotionProfile motion = v.animations.resolve(context);
     return motion.fast == .zero ? .zero : v.presetTokens.dropdownOpenDuration;
   }
 
@@ -565,12 +558,14 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
         );
 
         if (presetTokens.showsDefaultBorder) {
-          inner = v.theme.buildPressEffect(
+          inner = presetTokens.buildPressEffect(
             isPressed: state.isPressed,
+            animations: v.animations.resolve(context),
             child: Container(
               decoration: BoxDecoration(
-                boxShadow: v.theme.resolveShadows(
-                  v.theme.shadows.md,
+                boxShadow: presetTokens.resolveShadow(
+                  v.shadows,
+                  .md,
                   isPressed: state.isPressed,
                 ),
                 borderRadius: .zero,
@@ -655,7 +650,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
                 blurRadius: 0,
               ),
             ]
-          : v.theme.shadows.lg,
+          : v.shadows.lg,
     );
     return Container(
       width: triggerWidth,
@@ -787,7 +782,8 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 /// Theme values resolved once per [JustSelect] build and shared by the
 /// trigger, dropdown, search field and option tiles.
 typedef _SelectVisuals = ({
-  JustThemeData theme,
+  JustShadowScheme shadows,
+  JustMotionProfile animations,
   JustSelectStyle? themeStyle,
   JustColorScheme colors,
   JustSpacingScheme spacing,

@@ -1,4 +1,4 @@
-// justui-meta: registry=422bae938281be9eb18990bb13ab2ca973a3a65b80abaa1d80e351ffbc67e156 local=8e6b56fe34aba89cdadb5184fc545fe0a4e29105be24e52d7789249ed4adf17a
+// justui-meta: registry=48c5b5a35650fe7833d5203de0aac8c556387d52806da50f6fa71e583052e07a local=bf28f096d7068947473690796c844bc7178500e29cadc813606c342888d5b741
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -126,8 +126,7 @@ class JustDateRangePicker extends StatelessWidget {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final DatePickerCalendar calendar = DatePickerCalendar(
       selectedRange: value,

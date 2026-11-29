@@ -1,4 +1,4 @@
-// justui-meta: registry=2f159ca3b33806a5dcde550f9a95e86a42d8e5e28f1bac27e12102a9714d5b9d local=29cf86da29ea7cc8d3c39b2379912bc1c7bd05373405a2d398e670b77af352fc
+// justui-meta: registry=1594e410f0a2524385dd39aa5e2c4a4448fbecd927e99556c2fe7d198a24edc1 local=f2a3e1896ae78315b3d8531e0a22a73b01c617e7525074928e08cbf391f7a1c5
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -903,14 +903,10 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
       decoration: decoration,
     );
 
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final bool usePulsing = theme.presetTokens.usePulsingSkeleton;
+    final bool usePulsing = context.justPresetTokens.usePulsingSkeleton;
 
     if (usePulsing) {
-      final JustMotionProfile animations = JustThemeProvider.of(
-        context,
-        aspect: .animations,
-      ).theme.animations;
+      final JustMotionProfile animations = context.justAnimations;
       final Duration targetDuration =
           scope?.resolvedStyle.duration ?? (animations.slower * 2);
 

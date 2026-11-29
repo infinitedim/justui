@@ -138,23 +138,16 @@ class _JustCheckboxState extends State<JustCheckbox>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
     final JustCheckboxTheme? checkboxTheme = context
         .justThemeExtension<JustCheckboxTheme>();
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final bool isInteractive = !widget.isDisabled && widget.onChanged != null;
 
@@ -183,7 +176,7 @@ class _JustCheckboxState extends State<JustCheckbox>
 
     // Resolve theme styles
     final JustCheckboxStyle? themeStyle = checkboxTheme?.style;
-    final bool hasBorderPreset = customTheme.presetTokens.showsDefaultBorder;
+    final bool hasBorderPreset = presetTokens.showsDefaultBorder;
     final Color resolvedActiveColor =
         widget.style?.activeColor ??
         themeStyle?.activeColor ??
@@ -240,7 +233,7 @@ class _JustCheckboxState extends State<JustCheckbox>
                             final double progress = _controller.value;
                             final bool isIndeterminate = widget.value == null;
                             final bool hasBorder =
-                                customTheme.presetTokens.showsDefaultBorder;
+                                presetTokens.showsDefaultBorder;
 
                             // Interpolate colors based on checked/indeterminate progress
                             final Color currentBg = .lerp(
@@ -271,8 +264,8 @@ class _JustCheckboxState extends State<JustCheckbox>
                             final List<BoxShadow> currentShadows =
                                 customShadows ??
                                 (hasBorder
-                                    ? customTheme.presetTokens.resolveShadow(
-                                        customTheme.shadows,
+                                    ? presetTokens.resolveShadow(
+                                        shadows,
                                         JustShadowLevel.sm,
                                         isPressed: state.isPressed,
                                       )
@@ -287,7 +280,7 @@ class _JustCheckboxState extends State<JustCheckbox>
                                 border: .all(
                                   color: currentBorder,
                                   width: hasBorder
-                                      ? customTheme.presetTokens.borderWidth
+                                      ? presetTokens.borderWidth
                                       : 1.5,
                                 ),
                                 boxShadow: currentShadows.isNotEmpty
@@ -311,9 +304,9 @@ class _JustCheckboxState extends State<JustCheckbox>
                                     ),
                             );
 
-                            return customTheme.presetTokens.buildPressEffect(
+                            return presetTokens.buildPressEffect(
                               isPressed: state.isPressed,
-                              animations: customTheme.animations,
+                              animations: animations,
                               customOffset: const Offset(1.0, 1.0),
                               child: checkboxBox,
                             );

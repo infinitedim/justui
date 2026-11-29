@@ -1,4 +1,4 @@
-// justui-meta: registry=c0d9536e89303cd1ba8dce65a4bb97abeaa05a3352c6aefe08614cba020341f2 local=056edb5361901ace7bbebecb958335a3ae01d4fd5ba4200f230c3e74c23162b1
+// justui-meta: registry=9e52a74d9f19f6e0286084fb9f66c273b00007b63933123c0474597fea6089b1 local=b8aa658ca17121723f27112093e1cf1bba8dc9f48a5af5cdd8f4ec4ec623b2b2
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -101,8 +101,7 @@ class JustSeparator extends StatelessWidget {
     final double resolvedThickness =
         style?.thickness ??
         themeStyle?.thickness ??
-        JustThemeProvider.of(context).theme.presetTokens
-            .resolveSeparatorThickness(thickness);
+        context.justPresetTokens.resolveSeparatorThickness(thickness);
     final double resolvedIndent = style?.indent ?? themeStyle?.indent ?? indent;
     final double resolvedEndIndent =
         style?.endIndent ?? themeStyle?.endIndent ?? endIndent;

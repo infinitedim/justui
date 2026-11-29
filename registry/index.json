@@ -106,7 +106,7 @@
           {
             "name": "just_input.dart",
             "path": "components/input/default/just_input.dart",
-            "checksum": "sha256:0045f509fa3290ef931b8ab11899968603f159e2492938484b37a2f72f95737b"
+            "checksum": "sha256:5eb8d9d5df03fb8b2ee2c60d138ff37112da7a421ae3eed1230d4e4c2de52c06"
           }
         ]
       },
@@ -140,7 +140,7 @@
           {
             "name": "just_badge.dart",
             "path": "components/badge/default/just_badge.dart",
-            "checksum": "sha256:d6ba9b973d4dfdc26faf7b53adc049fda6f8797914d8593aba8034623774b915"
+            "checksum": "sha256:6e998fc1925d8545565220794a594ce56b6c704765ddc37804a9023f9c16f89d"
           }
         ]
       },
@@ -177,12 +177,12 @@
           {
             "name": "just_avatar.dart",
             "path": "components/avatar/default/just_avatar.dart",
-            "checksum": "sha256:34fc1aedcc40aa394d508a1a9668296a1573efcdb67c6a7d7eb70fa4011206bd"
+            "checksum": "sha256:26e8c24b14ca764e3d635615fdce9fbe1ae764f180089d9bc786e29be53a5890"
           },
           {
             "name": "just_avatar_group.dart",
             "path": "components/avatar/default/just_avatar_group.dart",
-            "checksum": "sha256:f8cc37503bc15df57d800a4abee7531f9926dbe958d883bcf81f47ea23fc8fa7"
+            "checksum": "sha256:3cf26bfd25ca2d565292deca2eb14332d1251715cdb718bf6e391d764af7f90f"
           }
         ]
       },
@@ -206,7 +206,7 @@
           {
             "name": "just_avatar_group.dart",
             "path": "components/avatar/default/just_avatar_group.dart",
-            "checksum": "sha256:f8cc37503bc15df57d800a4abee7531f9926dbe958d883bcf81f47ea23fc8fa7"
+            "checksum": "sha256:3cf26bfd25ca2d565292deca2eb14332d1251715cdb718bf6e391d764af7f90f"
           }
         ]
       },
@@ -243,7 +243,7 @@
           {
             "name": "just_checkbox.dart",
             "path": "components/checkbox/default/just_checkbox.dart",
-            "checksum": "sha256:a2e42fdbb64d875c429b6626f13c569b7c6ec7c86e7f992b99264a86f5598614"
+            "checksum": "sha256:261a534c04dae4950727b5488eca35c20cb03ca4e1bdd0c6296c525ae47b29e4"
           }
         ]
       },
@@ -280,12 +280,12 @@
           {
             "name": "just_radio.dart",
             "path": "components/radio/default/just_radio.dart",
-            "checksum": "sha256:2fb8eff6e32fa684be81ce86e296db5f49849e1424655ccc5abe80a0642d31e3"
+            "checksum": "sha256:deb76d0bfc0d2f5f48c4e73d3930ed7dedbcd25971f9b9b7d21868aa0c5cfbbf"
           },
           {
             "name": "just_radio_group.dart",
             "path": "components/radio/default/just_radio_group.dart",
-            "checksum": "sha256:379b38b4d42a89d5d9258fe5eac352ceca2d403366c5e2f00738023a4ac02d94"
+            "checksum": "sha256:6c0ae0e027d865f765c55ea9a5a058c6b131a502a999b42f7f69a59961eee441"
           }
         ]
       },
@@ -309,7 +309,7 @@
           {
             "name": "just_radio_group.dart",
             "path": "components/radio/default/just_radio_group.dart",
-            "checksum": "sha256:379b38b4d42a89d5d9258fe5eac352ceca2d403366c5e2f00738023a4ac02d94"
+            "checksum": "sha256:6c0ae0e027d865f765c55ea9a5a058c6b131a502a999b42f7f69a59961eee441"
           }
         ]
       },
@@ -346,7 +346,7 @@
           {
             "name": "just_switch.dart",
             "path": "components/switch/default/just_switch.dart",
-            "checksum": "sha256:27515d332d3356f6ed7ef954acc397e1f1cb685e28d32118f30e04c5aedf7e37"
+            "checksum": "sha256:91873b342134a473d2c0b56168f2510b6a4ea9b5e61474d17907fff8d958e0db"
           }
         ]
       },
@@ -383,7 +383,7 @@
           {
             "name": "just_card.dart",
             "path": "components/card/default/just_card.dart",
-            "checksum": "sha256:8ff9ba5f36f8d2c3572c224798c59812dd0b17f377903bc4409297d9a0b82c8e"
+            "checksum": "sha256:02813874c1b05fc7d8a31f0c7afa74dc5dffe7d3c856d3451cd2063990773004"
           }
         ]
       },
@@ -417,7 +417,7 @@
           {
             "name": "just_separator.dart",
             "path": "components/separator/default/just_separator.dart",
-            "checksum": "sha256:c0d9536e89303cd1ba8dce65a4bb97abeaa05a3352c6aefe08614cba020341f2"
+            "checksum": "sha256:9e52a74d9f19f6e0286084fb9f66c273b00007b63933123c0474597fea6089b1"
           }
         ]
       },
@@ -582,7 +582,7 @@
           {
             "name": "_shared_focus_indicator.dart",
             "path": "components/shared/default/_shared_focus_indicator.dart",
-            "checksum": "sha256:a8f67914d14cc52293dd5857099377fdd4a0aa271750b08dea7b15bd2a0fd85f"
+            "checksum": "sha256:cca71515d81ff2dd746947a40d20c6429e2c2a11480fe7c96fe69b366219757d"
           }
         ]
       },
@@ -622,7 +622,7 @@
           {
             "name": "just_skeleton.dart",
             "path": "components/skeleton/default/just_skeleton.dart",
-            "checksum": "sha256:2f159ca3b33806a5dcde550f9a95e86a42d8e5e28f1bac27e12102a9714d5b9d"
+            "checksum": "sha256:1594e410f0a2524385dd39aa5e2c4a4448fbecd927e99556c2fe7d198a24edc1"
           }
         ]
       },
@@ -658,7 +658,7 @@
           {
             "name": "just_slider.dart",
             "path": "components/slider/default/just_slider.dart",
-            "checksum": "sha256:a6170ed170ed7b93ab1c9fd015349324ab6573a8f2dff2ac43a6e5840aaecb41"
+            "checksum": "sha256:e0684069fe6737e5e5135c453eb37bda9efdcf62e31e96bcb8cf7907b60dd46a"
           }
         ]
       },
@@ -721,7 +721,7 @@
           {
             "name": "just_breadcrumb.dart",
             "path": "components/breadcrumb/default/just_breadcrumb.dart",
-            "checksum": "sha256:7e9079c712fbe224f97bf5787fe2cc69569fa0d4f746c61b63ce1ac7608529f7"
+            "checksum": "sha256:dfa88616f11842a3ac39257cfa8a18b73a9ef244a2561bf51190d720a5051967"
           }
         ]
       },
@@ -763,12 +763,12 @@
           {
             "name": "just_tabs.dart",
             "path": "components/tabs/default/just_tabs.dart",
-            "checksum": "sha256:b17cc040d1f5d625ddfe3fbb72f7cdbe872485e74c4c62dd6b75000b93189b91"
+            "checksum": "sha256:3816a3fcf0d5bcfc0af9fe57ebad75cc9ef205841b097e151d0c2eb3a7e75388"
           },
           {
             "name": "just_tab_indicator.dart",
             "path": "components/tabs/default/just_tab_indicator.dart",
-            "checksum": "sha256:ee33b2e3c2f3cc1525ba494b595e060be53f73af87d76674ec17b2e09a1bca1f"
+            "checksum": "sha256:706526fb1722458ab3810e3857823c238df89eca287b59aab664ceb7bc3ac646"
           }
         ]
       },
@@ -810,7 +810,7 @@
           {
             "name": "just_bottom_nav.dart",
             "path": "components/bottom_nav/default/just_bottom_nav.dart",
-            "checksum": "sha256:f4c83be643603582cc37c67a07e12779144fef094ba3023ff68a77fc2815ab8c"
+            "checksum": "sha256:c48c0529263d579355a3c11d5eff49b865fcffcc5564660bcd74a3d1449147b0"
           }
         ]
       },
@@ -899,7 +899,7 @@
           {
             "name": "just_sidebar.dart",
             "path": "components/sidebar/default/just_sidebar.dart",
-            "checksum": "sha256:34841e8fe8b3b95afefadd1b074aa56deec2f1b06b4b1be0772719382d363743"
+            "checksum": "sha256:ff392be08ce748c065e888d024e0b7f37bdd28a5de421172a6df03ca0f7b992f"
           }
         ]
       },
@@ -938,7 +938,7 @@
           {
             "name": "just_toast.dart",
             "path": "components/toast/default/just_toast.dart",
-            "checksum": "sha256:535252437f1aa7b018ed575f590af595ed02b5b360af60936c6d74da09a78540"
+            "checksum": "sha256:9093335c8b1fa22a8943c31cc37d9c11c9a4cc6041b0cfb781469cfdadee7d03"
           }
         ]
       },
@@ -977,7 +977,7 @@
           {
             "name": "just_dialog.dart",
             "path": "components/dialog/default/just_dialog.dart",
-            "checksum": "sha256:e845136c633760e2726c08e488863c7846a04c2d596d27889de40eca9e5028f7"
+            "checksum": "sha256:3540a2d296bc1a9f3ba89cbb7409f255a69228457bcd652e96d67bffc5d26901"
           }
         ]
       },
@@ -1016,7 +1016,7 @@
           {
             "name": "just_sheet.dart",
             "path": "components/sheet/default/just_sheet.dart",
-            "checksum": "sha256:543959f4f37d867c4b672f9a7936f6d80be2988a5b1c893e8e555e16eafd3637"
+            "checksum": "sha256:528320309914a05f0bdf2ea5250e922dfde117fe7ed2cb033a4a4cad85c984ea"
           }
         ]
       },
@@ -1097,7 +1097,7 @@
           {
             "name": "just_select.dart",
             "path": "components/select/default/just_select.dart",
-            "checksum": "sha256:cf9ce3a976347d3cff9e0b14a7a634f745666a2b079b5663a47b4fe266848efc"
+            "checksum": "sha256:8a5bee6dbb70683f7f9cf65f0b25865562ddcb2e9dbe3ad15e2dae0821e97179"
           }
         ]
       },
@@ -1136,7 +1136,7 @@
           {
             "name": "just_progress.dart",
             "path": "components/progress/default/just_progress.dart",
-            "checksum": "sha256:9853128b3e16166986d833d4ae8c9c4c4a5eb7fc7400151e0ca23c420e06575f"
+            "checksum": "sha256:91772c21ab32f4a31d3980b740132406d1b43d59e0498864f7ce359dc679e31d"
           }
         ]
       },
@@ -1178,7 +1178,7 @@
           {
             "name": "just_accordion.dart",
             "path": "components/accordion/default/just_accordion.dart",
-            "checksum": "sha256:df242be8f983d3e321f3c8b3d6628e4b0516a9d51f57366619fa2a439b97a0e5"
+            "checksum": "sha256:4d82430d613afa973f1046f468d321ae26a780dcee091d0771e98784e2494447"
           }
         ]
       },
@@ -1220,7 +1220,7 @@
           {
             "name": "just_toggle.dart",
             "path": "components/toggle/default/just_toggle.dart",
-            "checksum": "sha256:19b038488dfefd7fc0e4627a4f92e09b88e9c0dfb075a0fe1c856e7560fd74e2"
+            "checksum": "sha256:0223d57c66b4b9b7acb0a44fbb93f9237de6e5dbf10bf9ae2c24b02c9cfface6"
           },
           {
             "name": "just_toggle_group.dart",
@@ -1267,7 +1267,7 @@
           {
             "name": "just_table.dart",
             "path": "components/table/default/just_table.dart",
-            "checksum": "sha256:caef5bbc083f29085465d13297d78e0e15dd78e7a2099c2615e29d9e0291cf61"
+            "checksum": "sha256:d8040df111ef077e6bb9327fb6a265febbea5babc7fffa5365817f361b6ca436"
           }
         ]
       },
@@ -1312,12 +1312,12 @@
           {
             "name": "just_date_picker.dart",
             "path": "components/date_picker/default/just_date_picker.dart",
-            "checksum": "sha256:02364f49c306b87781e56afd9430f02cd0fbb23a6d2558cd3f8e7146fbb12018"
+            "checksum": "sha256:4ffab35342b7122fe8555ac9ca44408e7e7b3ecad4373faa974b3856101bd2e4"
           },
           {
             "name": "_date_picker_calendar.dart",
             "path": "components/date_picker/default/_date_picker_calendar.dart",
-            "checksum": "sha256:0aa5b8929c5bf4670c666d5c5cfa6276fbd870ca933d28e017ac36818ca30eba"
+            "checksum": "sha256:aceafa4e06590b513ad456872f55b29ba156cd91e5b1fc266bcdbaf1a41e7ccc"
           }
         ]
       },
@@ -1342,7 +1342,7 @@
           {
             "name": "just_date_range_picker.dart",
             "path": "components/date_picker/default/just_date_range_picker.dart",
-            "checksum": "sha256:422bae938281be9eb18990bb13ab2ca973a3a65b80abaa1d80e351ffbc67e156"
+            "checksum": "sha256:48c5b5a35650fe7833d5203de0aac8c556387d52806da50f6fa71e583052e07a"
           }
         ]
       },
@@ -1393,7 +1393,7 @@
           {
             "name": "just_time_picker.dart",
             "path": "components/time_picker/default/just_time_picker.dart",
-            "checksum": "sha256:4b2c15da0db1377ee0565257e046d3ca1a36af172b9a01991937d8280c28f7b3"
+            "checksum": "sha256:b960dc17e7774140173bbed7a0fde84fb89d0edf8866a674d3c4ad23b52e8219"
           },
           {
             "name": "_time_picker_dial.dart",
@@ -1408,7 +1408,7 @@
           {
             "name": "_time_picker_input.dart",
             "path": "components/time_picker/default/_time_picker_input.dart",
-            "checksum": "sha256:e51182beb2314fd6fdb1f67cde83fe00da29a0bfa61cf9cd5c2f6041fb7e2e62"
+            "checksum": "sha256:1d53cb0e4f262cdac6f0eb5eb0c0fae798b885db11b172c46573d1902fd1426f"
           }
         ]
       },

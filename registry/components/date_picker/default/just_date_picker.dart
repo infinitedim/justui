@@ -270,12 +270,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
@@ -337,6 +332,10 @@ class _JustDatePickerState extends State<JustDatePicker> {
             }
 
             final DatePickerCalendar calendarWidget = _buildCalendarWidget();
+
+            final JustThemeProviderState? themeState =
+                JustThemeProvider.maybeRead(context);
+            final JustThemeData? theme = themeState?.theme;
 
             final StatefulWidget themedCalendar = theme != null
                 ? JustThemeProvider(
@@ -406,12 +405,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
@@ -453,6 +447,11 @@ class _JustDatePickerState extends State<JustDatePicker> {
         );
 
         Widget content = SizedBox(width: .infinity, child: calendarWidget);
+
+        final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+          context,
+        );
+        final JustThemeData? theme = themeState?.theme;
 
         if (theme != null) {
           content = JustThemeProvider(
@@ -564,8 +563,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
@@ -642,7 +640,9 @@ Future<DateTime?> showJustDatePicker({
 }) async {
   DateTime? result;
 
-  final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(context);
+  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+    context,
+  );
   final JustThemeData? theme = themeState?.theme;
 
   Widget wrapWithTheme(Widget child) {

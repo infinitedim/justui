@@ -1,4 +1,4 @@
-// justui-meta: registry=d6ba9b973d4dfdc26faf7b53adc049fda6f8797914d8593aba8034623774b915 local=b1002fe307746b87203ce9cb73d9f3d3d5e07cd92e58f20914247f1de779be0f
+// justui-meta: registry=6e998fc1925d8545565220794a594ce56b6c704765ddc37804a9023f9c16f89d local=c47fc35536e7587b1cd8c5ba59e2d9d41d325eaac8a649476674632fa335564c
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -114,20 +114,12 @@ class JustBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = theme.radius;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve sizes
     double height;
@@ -174,10 +166,10 @@ class JustBadge extends StatelessWidget {
     Color fg;
     Color border = const Color(0x00000000);
 
-    final Color primaryBg = theme.presetTokens.showsDefaultBorder
+    final Color primaryBg = presetTokens.showsDefaultBorder
         ? colors.warning
         : colors.borderFocus;
-    final Color primaryFg = theme.presetTokens.showsDefaultBorder
+    final Color primaryFg = presetTokens.showsDefaultBorder
         ? colors.textPrimary
         : colors.textInverse;
     final Color textPrimary = colors.textPrimary;
@@ -353,8 +345,6 @@ class JustBadge extends StatelessWidget {
       );
     }
 
-    final JustPresetTokens presetTokens = theme.presetTokens;
-
     final Border? resolvedBorder = presetTokens.showsDefaultBorder
         ? .all(color: colors.textPrimary, width: presetTokens.borderWidth)
         : (finalBorder != const Color(0x00000000)
@@ -362,7 +352,7 @@ class JustBadge extends StatelessWidget {
               : null);
 
     final List<BoxShadow>? resolvedShadows = presetTokens.showsDefaultBorder
-        ? (size == .sm ? theme.shadows.xs : theme.shadows.sm)
+        ? (size == .sm ? shadows.xs : shadows.sm)
         : null;
 
     return Container(

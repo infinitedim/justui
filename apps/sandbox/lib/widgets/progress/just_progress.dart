@@ -1,4 +1,4 @@
-// justui-meta: registry=d6a076efccdbf1fdc715b5e5500f95b28b9d6c7fb41506ab6b0cd6e75af050fa local=7939af5199266578fa60204318ac0c0a2f0d0b6c040f56a05d1311fbaa7b36a7
+// justui-meta: registry=91772c21ab32f4a31d3980b740132406d1b43d59e0498864f7ce359dc679e31d local=2c85a4af9639fe206e44bc50b35ece2e6b8074fe58cd92e81cda0f4c26cf57f9
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -119,25 +119,15 @@ class _JustProgressState extends State<JustProgress>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustProgressTheme? progressTheme = context
         .justThemeExtension<JustProgressTheme>();
     final JustProgressStyle? themeStyle = progressTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
 
     // Resolve Style Properties
     final Color finalTrackColor =
