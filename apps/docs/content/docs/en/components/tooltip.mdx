@@ -39,7 +39,7 @@ import 'package:your_app/core/just_ui_core.dart';
 Widget buildTooltipExample(BuildContext context) {
   return JustTooltip(
     message: 'Add item to shopping list',
-    position: TooltipPosition.top,
+    preferredPosition: .top,
     child: JustIconButton(
       icon: const Icon(Icons.add),
       tooltip: 'Add item', // Mandatory for icon button accessibility
@@ -60,7 +60,7 @@ import 'package:your_app/core/just_ui_core.dart';
 Widget buildAdvancedTooltip(BuildContext context) {
   return JustTooltip(
     message: 'Settings and configuration panels.',
-    position: TooltipPosition.right,
+    preferredPosition: .right,
     showDelay: const Duration(milliseconds: 300), // Delayed appearance
     hideDelay: const Duration(milliseconds: 200), // Delayed fadeout
     triggerOnHover: true,

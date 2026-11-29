@@ -50,15 +50,14 @@ class AdvancedSeparatorExample extends StatelessWidget {
       children: [
         const Text('Daftar dengan Akun Sosial'),
         const SizedBox(height: 16.0),
-        JustSeparator(
-          direction: null, // Responsif (horizontal pada mobile, vertikal pada desktop)
+        JustSeparator.responsive(
           breakpoint: 640.0,
           thickness: 1.5,
           indent: 16.0,
           endIndent: 16.0,
           label: 'ATAU',
           labelStyle: context.justTypo.caption.copyWith(
-            color: context.justColors.textMuted,
+            color: context.justColors.textSecondary,
             fontWeight: .bold,
           ),
         ),

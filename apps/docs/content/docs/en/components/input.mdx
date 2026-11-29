@@ -74,7 +74,7 @@ class _InputAdvancedScreenState extends State<InputAdvancedScreen> {
           JustFormInput(
             label: 'Password',
             hint: 'Enter at least 8 characters',
-            obscureText: true,
+            variant: .password,
             controller: _passwordController,
             validator: (val) {
               if (val == null || val.length < 8) {

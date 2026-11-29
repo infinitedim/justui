@@ -61,7 +61,7 @@ class UserCardWidget extends StatelessWidget {
 
 ### Advanced
 
-Contoh penggunaan lanjutan menggunakan pembuat manual lingkaran (`JustSkeleton.circle`) atau baris (`JustSkeleton.line`) serta _escape hatches_ (`JustSkeletonIgnore` dan `JustSkeletonAtomic`) untuk merancang kerangka pemuatan yang kompleks.
+Contoh penggunaan lanjutan menggunakan pembuat manual lingkaran (`JustSkeleton.circle`) atau baris (`JustSkeleton.text`) serta _escape hatches_ (`JustSkeletonIgnore` dan `JustSkeletonAtomic`) untuk merancang kerangka pemuatan yang kompleks.
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -98,9 +98,9 @@ class AdvancedSkeletonExample extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: .start,
                   children: const [
-                    JustSkeleton.line(width: 120.0, height: 16.0),
+                    JustSkeleton.text(width: 120.0, height: 16.0),
                     SizedBox(height: 8.0),
-                    JustSkeleton.line(width: 80.0, height: 12.0),
+                    JustSkeleton.text(width: 80.0, height: 12.0),
                   ],
                 ),
               ),
@@ -143,7 +143,7 @@ class AdvancedSkeletonExample extends StatelessWidget {
 - **`JustSkeletonIgnore`**: Membungkus widget anak agar terhindar dari proses masking skeleton (tetap interaktif dan tampak normal di layar).
 - **`JustSkeletonAtomic`**: Memaksa widget anak yang kompleks untuk dilebur menjadi satu bentuk geometris abu-abu sederhana tunggal (menyederhanakan visual).
 - **`JustSkeleton.circle(double size)`**: Konstruktor instan pembuat lingkaran placeholder abu-abu.
-- **`JustSkeleton.line(double width, double height)`**: Konstruktor instan pembuat garis persegi panjang placeholder abu-abu.
+- **`JustSkeleton.text(double? width, double? height)`**: Konstruktor instan pembuat garis teks persegi panjang placeholder abu-abu.
 
 ## Theming & Accessibility
 

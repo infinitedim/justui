@@ -62,7 +62,7 @@ Widget buildAdvancedCarousel(BuildContext context) {
       viewportFraction: 0.88,
       loop: true,
       showArrows: true,
-      autoScroll: const Duration(seconds: 4),
+      autoScroll: const JustCarouselAutoScroll(interval: Duration(seconds: 4)),
       children: List.generate(
         5,
         (index) => Card(

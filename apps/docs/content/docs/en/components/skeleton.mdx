@@ -61,7 +61,7 @@ class UserCardWidget extends StatelessWidget {
 
 ### Advanced
 
-Advanced usage example using manual circle (`JustSkeleton.circle`) or line (`JustSkeleton.line`) builders and _escape hatches_ (`JustSkeletonIgnore` and `JustSkeletonAtomic`) to design complex loading skeletons.
+Advanced usage example using manual circle (`JustSkeleton.circle`) or line (`JustSkeleton.text`) builders and _escape hatches_ (`JustSkeletonIgnore` and `JustSkeletonAtomic`) to design complex loading skeletons.
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -98,9 +98,9 @@ class AdvancedSkeletonExample extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: .start,
                   children: const [
-                    JustSkeleton.line(width: 120.0, height: 16.0),
+                    JustSkeleton.text(width: 120.0, height: 16.0),
                     SizedBox(height: 8.0),
-                    JustSkeleton.line(width: 80.0, height: 12.0),
+                    JustSkeleton.text(width: 80.0, height: 12.0),
                   ],
                 ),
               ),
@@ -143,7 +143,7 @@ class AdvancedSkeletonExample extends StatelessWidget {
 - **`JustSkeletonIgnore`**: Wraps a child widget to exempt it from the skeleton masking process (remains interactive and normal on screen).
 - **`JustSkeletonAtomic`**: Forces a complex child widget to be melted into a single simple gray geometric shape (simplifies the visual).
 - **`JustSkeleton.circle(double size)`**: Instant constructor for a circular gray placeholder.
-- **`JustSkeleton.line(double width, double height)`**: Instant constructor for a rectangular line placeholder.
+- **`JustSkeleton.text(double? width, double? height)`**: Instant constructor for a rectangular text line placeholder.
 
 ## Theming & Accessibility
 

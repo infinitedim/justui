@@ -39,7 +39,7 @@ import 'package:your_app/core/just_ui_core.dart';
 Widget buildTooltipExample(BuildContext context) {
   return JustTooltip(
     message: 'Tambahkan item ke daftar belanja',
-    position: TooltipPosition.top,
+    preferredPosition: .top,
     child: JustIconButton(
       icon: const Icon(Icons.add),
       tooltip: 'Tambah item', // Wajib untuk aksesibilitas tombol ikon
@@ -60,7 +60,7 @@ import 'package:your_app/core/just_ui_core.dart';
 Widget buildAdvancedTooltip(BuildContext context) {
   return JustTooltip(
     message: 'Panel pengaturan dan konfigurasi.',
-    position: TooltipPosition.right,
+    preferredPosition: .right,
     showDelay: const Duration(milliseconds: 300), // Penundaan kemunculan
     hideDelay: const Duration(milliseconds: 200), // Penundaan penutupan
     triggerOnHover: true,

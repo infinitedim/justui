@@ -53,7 +53,10 @@ Widget buildBasicTable(BuildContext context) {
     columns: [
       JustTableColumn(
         header: 'Nama',
-        cell: (user) => Text(user.name, style: context.justTypo.bodyMdBold),
+        cell: (user) => Text(
+          user.name,
+          style: context.justTypo.bodyMd.copyWith(fontWeight: .w600),
+        ),
       ),
       JustTableColumn(
         header: 'Email',
@@ -122,7 +125,10 @@ class _ProductTableDemoState extends State<ProductTableDemo> {
         ),
         JustTableColumn(
           header: 'Nama Produk',
-          cell: (prod) => Text(prod.name, style: context.justTypo.bodyMdBold),
+          cell: (prod) => Text(
+            prod.name,
+            style: context.justTypo.bodyMd.copyWith(fontWeight: .w600),
+          ),
           sortable: true,
         ),
         JustTableColumn(
