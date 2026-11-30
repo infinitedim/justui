@@ -72,11 +72,15 @@ jobs:
         run: |
           find .changeset-polyglot -maxdepth 1 -name "*.md" ! -name "README.md" -delete
 
+      - name: Build CLI for registry signing
+        if: steps.check-changesets.outputs.poly_count != '0'
+        run: cargo build --locked -p justui
+
       - name: Re-sign registry index
         if: steps.check-changesets.outputs.poly_count != '0'
         env:
           JUSTUI_REGISTRY_SIGNING_SEED: ${{ secrets.JUSTUI_REGISTRY_SIGNING_SEED }}
-        run: cargo run -p justui -- sign-registry
+        run: ./target/debug/justui sign-registry
 
       - name: Regenerate docs component metadata
         if: steps.check-changesets.outputs.poly_count != '0'

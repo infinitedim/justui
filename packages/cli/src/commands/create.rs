@@ -492,7 +492,9 @@ mod tests {
     fn test_create_rejects_path_escape() {
         let _lock = crate::utils::lock_test_mutex();
         let temp_dir = tempfile::tempdir().unwrap();
-        let _guard = crate::utils::set_dir(temp_dir.path());
+        let project_dir = temp_dir.path().join("project");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        let _guard = crate::utils::set_dir(&project_dir);
 
         std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
         std::fs::write(
@@ -507,7 +509,7 @@ mod tests {
             "create must reject path escape in components_dir"
         );
         assert!(
-            !temp_dir.path().join("../outside").exists(),
+            !temp_dir.path().join("outside").exists(),
             "escaped directory must not be created"
         );
     }

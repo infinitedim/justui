@@ -60,8 +60,31 @@ pub fn verify_signature(
 
 /// Checks whether a registry URL is an official `JustUI` repository URL.
 pub fn is_official_registry(url: &str) -> bool {
-    let trimmed = url.trim();
-    trimmed.starts_with("https://raw.githubusercontent.com/infinitedim/justui/")
+    let trimmed = url.trim().trim_end_matches('/');
+    let Some(rest) = trimmed.strip_prefix("https://raw.githubusercontent.com/infinitedim/justui/")
+    else {
+        return false;
+    };
+    if rest.contains("..")
+        || rest.contains(['?', '#', '\\', '%'])
+        || rest.chars().any(char::is_whitespace)
+    {
+        return false;
+    }
+    if rest == "main/registry" {
+        return true;
+    }
+    let Some(tag) = rest
+        .strip_prefix('v')
+        .and_then(|s| s.strip_suffix("/registry"))
+    else {
+        return false;
+    };
+    !tag.is_empty()
+        && tag.as_bytes()[0].is_ascii_digit()
+        && tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
 }
 
 #[cfg(test)]
@@ -126,5 +149,14 @@ mod tests {
         ));
         assert!(!is_official_registry("https://evil.com/registry"));
         assert!(!is_official_registry("/tmp/local-registry"));
+        assert!(!is_official_registry(
+            "https://raw.githubusercontent.com/infinitedim/justui/attacker-branch/registry"
+        ));
+        assert!(!is_official_registry(
+            "https://raw.githubusercontent.com/infinitedim/justui/main/registry/../evil"
+        ));
+        assert!(!is_official_registry(
+            "https://raw.githubusercontent.com/infinitedim/justui/v0.15.0/registry?x=1#y"
+        ));
     }
 }

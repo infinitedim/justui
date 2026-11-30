@@ -1438,9 +1438,7 @@ fn test_add_adapts_material_import_to_project() {
 
 #[test]
 fn test_add_respects_declined_pub_deps_prompt() {
-    let _lock = crate::utils::TEST_MUTEX
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _lock = crate::utils::lock_test_mutex();
     let _trust = crate::utils::trust_store::TestTrustGuard::new();
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = set_dir(temp_dir.path());
@@ -1448,60 +1446,55 @@ fn test_add_respects_declined_pub_deps_prompt() {
     let reg_dir = temp_dir.path().join("registry");
     std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
     let code = "class JustButton {}\n";
-    let hash = sha256_hex(code.as_bytes());
     std::fs::write(reg_dir.join("components/button/just_button.dart"), code).unwrap();
 
-    let index_json = format!(
-        r#"{{
-            "version": "1.0.0",
-            "presets": ["default"],
-            "components": [
-                {{
-                    "name": "button",
-                    "version": "1.0.0",
-                    "description": "Button",
-                    "category": "primitive",
-                    "internal": false,
-                    "supportedPresets": ["default"],
-                    "registryDependencies": [],
-                    "pubDependencies": {{ "some_pkg": "^1.0.0" }},
-                    "files": {{
-                        "default": [
-                            {{
-                                "name": "just_button.dart",
-                                "path": "components/button/just_button.dart",
-                                "checksum": "sha256:{hash}"
-                            }}
-                        ]
-                    }}
-                }}
-            ]
-        }}"#
-    );
-    let index: RegistryIndex = serde_json::from_str(&index_json).unwrap();
-    let client = RegistryClient::new(reg_dir.to_string_lossy().to_string());
-
+    let mut pub_deps = std::collections::HashMap::new();
+    pub_deps.insert("some_pkg".to_string(), "^1.0.0".to_string());
+    let index = RegistryIndex {
+        version: "1.0.0".to_string(),
+        presets: vec!["default".to_string()],
+        components: vec![crate::registry::RegistryComponent {
+            name: "button".to_string(),
+            version: "1.0.0".to_string(),
+            description: "Button".to_string(),
+            category: "primitive".to_string(),
+            internal: false,
+            supported_presets: vec!["default".to_string()],
+            registry_dependencies: vec![],
+            pub_dependencies: pub_deps,
+            files: std::collections::HashMap::from([(
+                "default".to_string(),
+                vec![crate::registry::RegistryFile {
+                    name: "just_button.dart".to_string(),
+                    path: "components/button/just_button.dart".to_string(),
+                    checksum: format!("sha256:{}", sha256_hex(code.as_bytes())),
+                }],
+            )]),
+        }],
+    };
     let original_pubspec = "name: test_app\ndependencies:\n  flutter:\n    sdk: flutter\n";
     std::fs::write("pubspec.yaml", original_pubspec).unwrap();
 
+    let opts = AddComponentOptions {
+        dirs: InstallDirs {
+            components: "lib/widgets",
+            tokens: "lib/tokens",
+            shared: "lib/widgets/shared",
+        },
+        dry_run: false,
+        show_diff: false,
+        auto_yes: true,
+        pb: None,
+        preset: "default",
+        dart_target: crate::utils::env_resolver::DartTarget::Standard,
+        pub_deps_policy: PubDepsPolicy::Skip,
+    };
+    let client = RegistryClient::new(reg_dir.to_string_lossy().to_string());
     let mut visited = HashSet::new();
-    let res = add_component_with_options(
-        "button",
-        &index,
-        &client,
-        "lib/widgets",
-        "lib/tokens",
-        "lib/widgets/shared",
-        &mut visited,
-        false,
-        false,
-        true,
-        None,
-        "default",
-        crate::utils::env_resolver::DartTarget::Standard,
-        false,
-    );
+    let res = add_component_with_options("button", &index, &client, &mut visited, &opts);
     assert!(res.is_ok());
-    let pubspec_after = std::fs::read_to_string("pubspec.yaml").unwrap();
-    assert_eq!(pubspec_after, original_pubspec);
+    assert_eq!(
+        std::fs::read_to_string("pubspec.yaml").unwrap(),
+        original_pubspec
+    );
 }

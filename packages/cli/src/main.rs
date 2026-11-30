@@ -372,7 +372,7 @@ async fn main() {
         } => commands::add::run(components, dry_run, show_diff, all, overwrite, auto_yes),
         Commands::List { category, json } => commands::list::run(category, json || cli.json),
         Commands::Diff { component, accept } => {
-            commands::diff::run(component, cli.verbose > 0, accept, auto_yes)
+            commands::diff::run(component.as_deref(), cli.verbose > 0, accept, auto_yes)
         }
         Commands::Update => commands::update::run(auto_yes),
         Commands::Upgrade { check_only, force } => commands::upgrade::run(check_only, force),

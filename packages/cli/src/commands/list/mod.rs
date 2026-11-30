@@ -183,9 +183,11 @@ fn get_component_status(comp: &RegistryComponent, config: &JustUIConfig) -> Stri
             existing_count += 1;
             if let Ok(content) = std::fs::read_to_string(&path) {
                 let local_content = content.replace("\r\n", "\n");
-                let expected_hash = file.checksum.replace("sha256:", "").trim().to_string();
-                if classify_status(&local_content, &expected_hash)
-                    == crate::commands::diff::DiffStatusType::UpToDate
+                let expected_hash_str = file.checksum.replace("sha256:", "");
+                if let Ok(expected_hash) =
+                    crate::utils::path_guard::Sha256Hex::new(expected_hash_str.trim())
+                    && classify_status(&local_content, &expected_hash)
+                        == crate::commands::diff::DiffStatusType::UpToDate
                 {
                     matching_count += 1;
                 }
