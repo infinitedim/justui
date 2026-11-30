@@ -61,12 +61,32 @@ function checkFileBudgets(
     );
     if (matches.length === 0) {
       errors.push(`${file}: missing from bundle`);
-    } else if (matches.length > 1) {
-      const names = matches.map((entry) => entry.path).join(', ');
-      errors.push(`${file}: multiple matching files (${names})`);
-    } else if (matches[0] && matches[0].brotli > kb * KB) {
+    } else if (
+      matches.length === 1 &&
+      matches[0] &&
+      matches[0].brotli > kb * KB
+    ) {
       errors.push(
         `${file}: ${(matches[0].brotli / KB).toFixed(1)} KB > ${kb} KB`
+      );
+    }
+  }
+  return errors;
+}
+
+function checkDuplicateCanonicalPaths(actual: readonly BundleFile[]): string[] {
+  const byCanonical = new Map<string, string[]>();
+  for (const entry of actual) {
+    const canonical = canonicalBundlePath(entry.path);
+    const list = byCanonical.get(canonical);
+    if (list) list.push(entry.path);
+    else byCanonical.set(canonical, [entry.path]);
+  }
+  const errors: string[] = [];
+  for (const [canonical, paths] of byCanonical) {
+    if (paths.length > 1) {
+      errors.push(
+        `${canonical}: multiple matching files (${paths.join(', ')})`
       );
     }
   }
@@ -114,6 +134,7 @@ export function validateBudget(
   for (const missing of missingRequiredFiles(actual.map((file) => file.path))) {
     errors.push(`missing required file ${missing}`);
   }
+  errors.push(...checkDuplicateCanonicalPaths(actual));
   errors.push(...checkFileBudgets(actual, budgetData.filesKb));
 
   const startup = startupBrotli(actual);

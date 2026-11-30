@@ -27,7 +27,7 @@ export const STAGE_HEIGHTS: Readonly<Record<string, string>> = {
   select: 'min-h-[184px]',
   sheet: 'min-h-[120px]',
   sidebar: 'min-h-[192px]',
-  slider: 'min-h-[80px]',
+  slider: 'min-h-[88px]',
   table: 'min-h-[136px]',
   'time-picker': 'min-h-[280px]',
   toast: 'min-h-[128px]',

@@ -4,6 +4,7 @@ import {
   fontUrl,
   inlineFaces,
   selectFace,
+  toDataUrl,
   type FaceRule,
 } from '@/lib/page-turn/fonts';
 import { commitTheme } from '@/lib/use-theme-switch';
@@ -77,6 +78,30 @@ describe('page-turn font inlining', () => {
     expect(load).toHaveBeenCalledTimes(1);
     expect(css).not.toContain(url);
     expect(css.match(/data:font\/woff2/g)).toHaveLength(2);
+  });
+
+  it('fetches font assets with redirect error and same-origin credentials', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(new Blob(['font-bytes']), {
+          status: 200,
+          headers: { 'content-type': 'font/woff2' },
+        })
+      )
+    );
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock as typeof globalThis.fetch;
+    try {
+      const dataUrl = await toDataUrl(`${ORIGIN}/font.woff2`);
+      expect(dataUrl.startsWith('data:')).toBe(true);
+      expect(dataUrl).toContain(';base64,');
+      expect(fetchMock).toHaveBeenCalledWith(`${ORIGIN}/font.woff2`, {
+        redirect: 'error',
+        credentials: 'same-origin',
+      });
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
   });
 });
 

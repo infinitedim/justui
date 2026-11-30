@@ -71,6 +71,12 @@ function matchesHeaderSource(source: string, pathname: string): boolean {
   if (source === '/flutter/assets/:path*') {
     return pathname.startsWith('/flutter/assets/');
   }
+  if (source === '/flutter/assets/:path*.:hash([0-9a-f]{8}).:ext') {
+    return /^\/flutter\/assets\/.+\.[0-9a-f]{8}\.[^./]+$/.test(pathname);
+  }
+  if (source === '/flutter/assets/NOTICES.:hash([0-9a-f]{8})') {
+    return /^\/flutter\/assets\/NOTICES\.[0-9a-f]{8}$/.test(pathname);
+  }
   if (source === '/flutter/canvaskit/:path*') {
     return pathname.startsWith('/flutter/canvaskit/');
   }
@@ -179,8 +185,8 @@ describe('security headers and CSP baseline', () => {
     const connectSrc = directives.get('connect-src') ?? [];
     expect(connectSrc).toContain("'self'");
     expect(connectSrc).toContain('https://vitals.vercel-insights.com');
-    expect(connectSrc).toContain('https://api.github.com');
-    expect(connectSrc).toContain('https://raw.githubusercontent.com');
+    expect(connectSrc).not.toContain('https://api.github.com');
+    expect(connectSrc).not.toContain('https://raw.githubusercontent.com');
   });
 });
 
@@ -190,6 +196,8 @@ describe('Flutter asset Cache-Control headers', () => {
       '/flutter/main.dart.19a4ccc8.wasm',
       '/flutter/main.dart.2c5cde3a.mjs',
       '/flutter/assets/FontManifest.a5521d6c.json',
+      '/flutter/assets/AssetManifest.bin.4a953295.json',
+      '/flutter/assets/assets/fonts/IBMPlexMono-Medium.98fbd727.ttf',
       '/flutter/assets/NOTICES.5872c81f',
     ]) {
       const headers = await headersForPath(hashed);
@@ -204,6 +212,8 @@ describe('Flutter asset Cache-Control headers', () => {
 
     for (const unhashed of [
       '/flutter/flutter_bootstrap.js',
+      '/flutter/assets/FontManifest.json',
+      '/flutter/assets/NOTICES',
       '/flutter/canvaskit/skwasm.wasm',
       '/flutter/canvaskit/skwasm.js',
     ]) {

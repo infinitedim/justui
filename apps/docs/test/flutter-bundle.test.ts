@@ -193,24 +193,24 @@ describe('flutter 3.50 content-hashed bundle', () => {
   });
 });
 
+const SAMPLE_BUDGET = {
+  startupKb: 100,
+  filesKb: {
+    'canvaskit/skwasm.wasm': 50,
+    'main.dart.wasm': 50,
+  },
+};
+
+function makeFiles(entries: Array<[string, number]>) {
+  return entries.map(([file, brotli]) => ({
+    path: file,
+    bytes: brotli,
+    brotli,
+    sha256: `sha-${file}`,
+  }));
+}
+
 describe('flutter budget validation', () => {
-  const budget = {
-    startupKb: 100,
-    filesKb: {
-      'canvaskit/skwasm.wasm': 50,
-      'main.dart.wasm': 50,
-    },
-  };
-
-  function makeFiles(entries: Array<[string, number]>) {
-    return entries.map(([file, brotli]) => ({
-      path: file,
-      bytes: brotli,
-      brotli,
-      sha256: `sha-${file}`,
-    }));
-  }
-
   it('checks hashed file sizes against canonical filesKb keys', () => {
     const okFiles = makeFiles([
       ['flutter_bootstrap.js', 1024],
@@ -221,9 +221,9 @@ describe('flutter budget validation', () => {
       ['assets/FontManifest.a5521d6c.json', 512],
       ['assets/NOTICES.5872c81f', 1024],
     ]);
-    expect(validateBudget({ files: okFiles }, budget, okFiles).errors).toEqual(
-      []
-    );
+    expect(
+      validateBudget({ files: okFiles }, SAMPLE_BUDGET, okFiles).errors
+    ).toEqual([]);
 
     const oversized = makeFiles([
       ['flutter_bootstrap.js', 1024],
@@ -235,7 +235,7 @@ describe('flutter budget validation', () => {
       ['assets/NOTICES.5872c81f', 1024],
     ]);
     expect(
-      validateBudget({ files: oversized }, budget, oversized).errors
+      validateBudget({ files: oversized }, SAMPLE_BUDGET, oversized).errors
     ).toEqual(['main.dart.wasm: 60.0 KB > 50 KB']);
   });
 
@@ -249,7 +249,8 @@ describe('flutter budget validation', () => {
       ['assets/NOTICES.5872c81f', 1024],
     ]);
     expect(
-      validateBudget({ files: missingMainWasm }, budget, missingMainWasm).errors
+      validateBudget({ files: missingMainWasm }, SAMPLE_BUDGET, missingMainWasm)
+        .errors
     ).toContain('main.dart.wasm: missing from bundle');
 
     const duplicated = makeFiles([
@@ -263,9 +264,30 @@ describe('flutter budget validation', () => {
       ['assets/NOTICES.5872c81f', 1024],
     ]);
     expect(
-      validateBudget({ files: duplicated }, budget, duplicated).errors
+      validateBudget({ files: duplicated }, SAMPLE_BUDGET, duplicated).errors
     ).toContain(
       'main.dart.wasm: multiple matching files (main.dart.19a4ccc8.wasm, main.dart.deadbeef.wasm)'
+    );
+  });
+});
+
+describe('flutter budget canonical uniqueness', () => {
+  it('rejects duplicate canonical paths even for assets outside filesKb', () => {
+    const duplicateAssets = makeFiles([
+      ['flutter_bootstrap.js', 1024],
+      ['canvaskit/skwasm.js', 1024],
+      ['canvaskit/skwasm.wasm', 20 * 1024],
+      ['main.dart.2c5cde3a.mjs', 1024],
+      ['main.dart.19a4ccc8.wasm', 20 * 1024],
+      ['assets/FontManifest.a5521d6c.json', 512],
+      ['assets/FontManifest.deadbeef.json', 512],
+      ['assets/NOTICES.5872c81f', 1024],
+    ]);
+    expect(
+      validateBudget({ files: duplicateAssets }, SAMPLE_BUDGET, duplicateAssets)
+        .errors
+    ).toContain(
+      'assets/FontManifest.json: multiple matching files (assets/FontManifest.a5521d6c.json, assets/FontManifest.deadbeef.json)'
     );
   });
 });
