@@ -70,7 +70,7 @@ function flutterAssetHeaders(): HeaderEntry[] {
       headers: [{ key: 'Cache-Control', value: REVALIDATE_CACHE }],
     },
     {
-      source: '/flutter/assets/:path*.:hash([0-9a-f]{8}).:ext',
+      source: '/flutter/assets/:path+.:hash([0-9a-f]{8}).:ext',
       headers: [{ key: 'Cache-Control', value: IMMUTABLE_CACHE }],
     },
     {

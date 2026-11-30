@@ -15,6 +15,7 @@ import {
   _resetRateLimitsForTesting,
 } from '@/app/api/search/route';
 import type { NextRequest } from 'next/server';
+import { buildCustomRoute } from 'next/dist/lib/build-custom-route';
 
 function createSearchRequest(
   urlStr: string,
@@ -56,34 +57,14 @@ async function headersForPath(pathname: string): Promise<Map<string, string>> {
   const rules = await productionHeaderRules();
   const headerMap = new Map<string, string>();
   for (const rule of rules) {
-    if (matchesHeaderSource(rule.source, pathname)) {
+    const compiled = buildCustomRoute('header', rule);
+    if (new RegExp(compiled.regex).test(pathname)) {
       for (const item of rule.headers) {
         headerMap.set(item.key, item.value);
       }
     }
   }
   return headerMap;
-}
-
-function matchesHeaderSource(source: string, pathname: string): boolean {
-  if (source === '/(.*)') return true;
-  if (source === pathname) return true;
-  if (source === '/flutter/assets/:path*') {
-    return pathname.startsWith('/flutter/assets/');
-  }
-  if (source === '/flutter/assets/:path*.:hash([0-9a-f]{8}).:ext') {
-    return /^\/flutter\/assets\/.+\.[0-9a-f]{8}\.[^./]+$/.test(pathname);
-  }
-  if (source === '/flutter/assets/NOTICES.:hash([0-9a-f]{8})') {
-    return /^\/flutter\/assets\/NOTICES\.[0-9a-f]{8}$/.test(pathname);
-  }
-  if (source === '/flutter/canvaskit/:path*') {
-    return pathname.startsWith('/flutter/canvaskit/');
-  }
-  if (source === '/flutter/main.dart.:hash([0-9a-f]{8}).:ext(mjs|wasm)') {
-    return /^\/flutter\/main\.dart\.[0-9a-f]{8}\.(mjs|wasm)$/.test(pathname);
-  }
-  return false;
 }
 
 /** The headers next.config.ts sends on every route, by name. */
@@ -156,37 +137,27 @@ describe('security headers and CSP baseline', () => {
     // blob: URLs; nothing else may be a worker source.
     expect(directives.get('worker-src')).toEqual(["'self'", 'blob:']);
 
-    const scriptSrc = directives.get('script-src') ?? [];
-    expect(scriptSrc).toContain("'self'");
-    expect(scriptSrc).toContain("'unsafe-inline'");
-    expect(scriptSrc).toContain("'wasm-unsafe-eval'");
-    expect(scriptSrc).toContain('https://va.vercel-scripts.com');
-    expect(scriptSrc).not.toContain("'unsafe-eval'");
-
-    const styleSrc = directives.get('style-src') ?? [];
-    expect(styleSrc).toContain("'self'");
-    expect(styleSrc).toContain("'unsafe-inline'");
-    expect(styleSrc).not.toContain("'unsafe-eval'");
-
-    const imgSrc = directives.get('img-src') ?? [];
-    expect(imgSrc).toContain("'self'");
-    expect(imgSrc).toContain('blob:');
-    expect(imgSrc).toContain('data:');
-    expect(imgSrc).toContain('https://github.com');
-    expect(imgSrc).toContain('https://raw.githubusercontent.com');
-    expect(imgSrc).toContain('https://avatars.githubusercontent.com');
-    expect(imgSrc).toContain('https://opengraph.githubassets.com');
-    expect(imgSrc).not.toContain('https:');
-
-    const fontSrc = directives.get('font-src') ?? [];
-    expect(fontSrc).toContain("'self'");
-    expect(fontSrc).toContain('data:');
-
-    const connectSrc = directives.get('connect-src') ?? [];
-    expect(connectSrc).toContain("'self'");
-    expect(connectSrc).toContain('https://vitals.vercel-insights.com');
-    expect(connectSrc).not.toContain('https://api.github.com');
-    expect(connectSrc).not.toContain('https://raw.githubusercontent.com');
+    expect(directives.get('script-src')).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      "'wasm-unsafe-eval'",
+      'https://va.vercel-scripts.com',
+    ]);
+    expect(directives.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(directives.get('img-src')).toEqual([
+      "'self'",
+      'blob:',
+      'data:',
+      'https://github.com',
+      'https://raw.githubusercontent.com',
+      'https://avatars.githubusercontent.com',
+      'https://opengraph.githubassets.com',
+    ]);
+    expect(directives.get('font-src')).toEqual(["'self'", 'data:']);
+    expect(directives.get('connect-src')).toEqual([
+      "'self'",
+      'https://vitals.vercel-insights.com',
+    ]);
   });
 });
 
@@ -225,8 +196,13 @@ describe('Flutter asset Cache-Control headers', () => {
       expect(headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
     }
 
-    const unhashedMain = await headersForPath('/flutter/main.dart.wasm');
-    expect(unhashedMain.get('Cache-Control')).toBeUndefined();
+    for (const outsideAssetCache of [
+      '/flutter/main.dart.wasm',
+      '/flutter/assets.12345678.json',
+    ]) {
+      const headers = await headersForPath(outsideAssetCache);
+      expect(headers.get('Cache-Control')).toBeUndefined();
+    }
   });
 });
 

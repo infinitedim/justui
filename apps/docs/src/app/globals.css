@@ -648,8 +648,14 @@ html:has(.ink-paper) ::-webkit-scrollbar-thumb:active {
 
 .ink-paper .theme-neobrutalism .ip-range::-moz-range-track {
   height: 10px;
+  box-sizing: border-box;
   border: 2.5px solid var(--ip-text-primary);
   border-radius: 0;
+  background: linear-gradient(
+    to right,
+    var(--ip-inverse) 0 var(--ip-range-value, 50%),
+    var(--ip-surface) var(--ip-range-value, 50%) 100%
+  );
 }
 
 .ink-paper .theme-neobrutalism .ip-range::-webkit-slider-thumb {
@@ -669,4 +675,10 @@ html:has(.ink-paper) ::-webkit-scrollbar-thumb:active {
   border-radius: 0;
   background: var(--ip-surface);
   box-shadow: 2.5px 2.5px 0 var(--ip-text-primary);
+}
+
+.ink-paper .theme-neobrutalism .ip-range:active::-webkit-slider-thumb,
+.ink-paper .theme-neobrutalism .ip-range:active::-moz-range-thumb {
+  box-shadow: none;
+  transform: translate(2.5px, 2.5px);
 }
