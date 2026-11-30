@@ -341,6 +341,55 @@ fn print_add_summary(
     }
 }
 
+fn execute_add_batch(
+    components_to_add: &[String],
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    config: &JustUIConfig,
+    pb_files: Option<&indicatif::ProgressBar>,
+    opts: &AddComponentOptions<'_>,
+) -> Result<()> {
+    let mut visited = HashSet::new();
+    let mut total_stats = DryRunStats::new();
+    let mut all_details = Vec::new();
+    let mut last_error: Option<anyhow::Error> = None;
+
+    for comp_name in components_to_add {
+        match add_component_with_options(comp_name, index, client, &mut visited, opts) {
+            Ok((stats, details)) => {
+                total_stats.merge(&stats);
+                all_details.extend(details);
+            }
+            Err(e) => {
+                last_error = Some(e);
+                break;
+            }
+        }
+    }
+
+    if let Some(bar) = pb_files {
+        bar.finish_with_message("Done!");
+    }
+    if let Some(e) = last_error {
+        anyhow::bail!("Failed to add components: {e}");
+    }
+    if opts.dry_run {
+        logger::stdout(&format!(
+            "\nDry-run summary: {} files to write, {} skipped, {} conflicts",
+            total_stats.will_write, total_stats.skipped, total_stats.conflicts
+        ));
+    } else {
+        print_add_details(&all_details);
+    }
+    print_add_summary(components_to_add, index, config, opts.dry_run);
+    Ok(())
+}
+
+/// Installs selected components from the configured registry into the project.
+///
+/// # Errors
+/// Returns an error if config/registry cannot be read, the registry or `pubDependencies`
+/// prompt is rejected, downloads fail checksum checks, or a target path is unsafe.
 pub fn run(
     components: Vec<String>,
     dry_run: bool,
@@ -353,7 +402,6 @@ pub fn run(
     let effective_dry_run = dry_run || show_diff;
     let config = load_add_config()?;
     let (client, index) = fetch_trusted_index(&config.registry_url)?;
-
     let components_to_add = select_components_to_add(components, &index, all, auto_yes)?;
     if components_to_add.is_empty() {
         return Ok(());
@@ -371,7 +419,6 @@ pub fn run(
         &config.preset,
         effective_dry_run,
     );
-
     let opts = AddComponentOptions {
         dirs: InstallDirs {
             components: &config.components_dir,
@@ -390,40 +437,14 @@ pub fn run(
             PubDepsPolicy::Skip
         },
     };
-    let mut visited = HashSet::new();
-    let mut total_stats = DryRunStats::new();
-    let mut all_details = Vec::new();
-    let mut last_error: Option<anyhow::Error> = None;
-
-    for comp_name in &components_to_add {
-        match add_component_with_options(comp_name, &index, &client, &mut visited, &opts) {
-            Ok((stats, details)) => {
-                total_stats.merge(&stats);
-                all_details.extend(details);
-            }
-            Err(e) => {
-                last_error = Some(e);
-                break;
-            }
-        }
-    }
-
-    if let Some(ref bar) = pb_files {
-        bar.finish_with_message("Done!");
-    }
-    if let Some(e) = last_error {
-        anyhow::bail!("Failed to add components: {e}");
-    }
-    if effective_dry_run {
-        logger::stdout(&format!(
-            "\nDry-run summary: {} files to write, {} skipped, {} conflicts",
-            total_stats.will_write, total_stats.skipped, total_stats.conflicts
-        ));
-    } else {
-        print_add_details(&all_details);
-    }
-    print_add_summary(&components_to_add, &index, &config, effective_dry_run);
-    Ok(())
+    execute_add_batch(
+        &components_to_add,
+        &index,
+        &client,
+        &config,
+        pb_files.as_ref(),
+        &opts,
+    )
 }
 
 pub fn resolve_dependencies_recursive(
@@ -684,6 +705,37 @@ fn resolve_component_target_path(
         .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))
 }
 
+fn decide_file_write(
+    target_path: &std::path::Path,
+    local_file_name: &str,
+    expected_hash: &str,
+    rewritten_content: &str,
+    final_content: &str,
+    opts: &AddComponentOptions<'_>,
+) -> Result<(bool, bool, String, OperationStatus)> {
+    if !target_path.exists() {
+        return Ok((true, false, String::new(), OperationStatus::Copied));
+    }
+    if opts.dry_run {
+        return resolve_conflict_dry(
+            target_path,
+            local_file_name,
+            expected_hash,
+            rewritten_content,
+            opts.auto_yes,
+        );
+    }
+    let (sw, st) = resolve_conflict(
+        target_path,
+        local_file_name,
+        expected_hash,
+        rewritten_content,
+        final_content,
+        opts.auto_yes,
+    )?;
+    Ok((sw, false, String::new(), st))
+}
+
 fn process_and_install_file(
     component: &crate::registry::RegistryComponent,
     file: &crate::registry::RegistryFile,
@@ -708,31 +760,14 @@ fn process_and_install_file(
     let local_file_name = component.local_file_name(&file.name);
     let target_path = resolve_component_target_path(target_dir, &local_file_name)?;
     let file_exists = target_path.exists();
-    let mut local_clean_for_diff = String::new();
-
-    let (should_write, conflict_detected, status) = if !file_exists {
-        (true, false, OperationStatus::Copied)
-    } else if opts.dry_run {
-        let (sw, conflict, local_clean, st) = resolve_conflict_dry(
-            &target_path,
-            &local_file_name,
-            expected_hash.as_str(),
-            &rewritten_content,
-            opts.auto_yes,
-        )?;
-        local_clean_for_diff = local_clean;
-        (sw, conflict, st)
-    } else {
-        let (sw, st) = resolve_conflict(
-            &target_path,
-            &local_file_name,
-            expected_hash.as_str(),
-            &rewritten_content,
-            &final_content,
-            opts.auto_yes,
-        )?;
-        (sw, false, st)
-    };
+    let (should_write, conflict_detected, local_clean_for_diff, status) = decide_file_write(
+        &target_path,
+        &local_file_name,
+        expected_hash.as_str(),
+        &rewritten_content,
+        &final_content,
+        opts,
+    )?;
 
     if opts.show_diff {
         print_file_diff(
