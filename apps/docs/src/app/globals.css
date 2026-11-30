@@ -677,7 +677,11 @@ html:has(.ink-paper) ::-webkit-scrollbar-thumb:active {
   box-shadow: 2.5px 2.5px 0 var(--ip-text-primary);
 }
 
-.ink-paper .theme-neobrutalism .ip-range:active::-webkit-slider-thumb,
+.ink-paper .theme-neobrutalism .ip-range:active::-webkit-slider-thumb {
+  box-shadow: none;
+  transform: translate(2.5px, 2.5px);
+}
+
 .ink-paper .theme-neobrutalism .ip-range:active::-moz-range-thumb {
   box-shadow: none;
   transform: translate(2.5px, 2.5px);
