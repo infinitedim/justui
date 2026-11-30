@@ -1,26 +1,31 @@
-#![expect(
-    clippy::missing_errors_doc,
-    clippy::missing_panics_doc,
-    reason = "legacy: fix when touched"
-)]
+//! Ed25519 signature verification and release signing helpers for the `JustUI` registry.
 
 use anyhow::{Context, Result};
 use ed25519_compact::{KeyPair, PublicKey, Seed, Signature};
 
-/// Deterministic 32-byte seed used for official `JustUI` registry signing in releases.
-pub const OFFICIAL_REGISTRY_SEED: &[u8; 32] = b"JustUI-Official-Registry-Key-32b";
-
 /// Official `JustUI` registry public key (32 bytes).
-/// Derived deterministically from `OFFICIAL_REGISTRY_SEED`.
 pub const JUSTUI_REGISTRY_PUBKEY: &[u8; 32] = &[
     0x43, 0xdb, 0x72, 0x97, 0x7f, 0x8c, 0x00, 0x97, 0x98, 0xd2, 0x4e, 0x92, 0x47, 0x95, 0xde, 0x29,
     0xe3, 0xc2, 0x1b, 0xb8, 0x67, 0x0b, 0x4f, 0x13, 0xdf, 0xe7, 0xd4, 0x6f, 0x6f, 0x2a, 0x51, 0x92,
 ];
 
-/// Generates the official `KeyPair` from the official release seed.
-pub fn official_keypair() -> KeyPair {
-    let seed = Seed::from_slice(OFFICIAL_REGISTRY_SEED).expect("Invalid seed length");
-    KeyPair::from_seed(seed)
+/// Derives an Ed25519 `KeyPair` from a 64-character hex seed or a raw 32-byte seed string.
+///
+/// # Errors
+/// Returns an error if the seed is neither 64 hex characters nor exactly 32 raw bytes.
+pub fn keypair_from_seed_str(raw: &str) -> Result<KeyPair> {
+    let trimmed = raw.trim();
+    let seed_bytes: Vec<u8> =
+        if trimmed.len() == 64 && trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
+            hex::decode(trimmed).context("decoding hex registry signing seed")?
+        } else if trimmed.len() == 32 {
+            trimmed.as_bytes().to_vec()
+        } else {
+            anyhow::bail!("registry signing seed must be 64 hex characters or 32 bytes");
+        };
+
+    let seed = Seed::from_slice(&seed_bytes).context("invalid Ed25519 signing seed length")?;
+    Ok(KeyPair::from_seed(seed))
 }
 
 /// Signs content using the given `KeyPair` and returns a 128-character lowercase hex string.
@@ -30,6 +35,9 @@ pub fn sign_content(content: &[u8], keypair: &KeyPair) -> String {
 }
 
 /// Verifies that content matches an Ed25519 signature in hex format against a public key.
+///
+/// # Errors
+/// Returns an error if the hex signature, public key, or cryptographic verification fails.
 pub fn verify_signature(
     content: &[u8],
     signature_str: &str,
@@ -61,24 +69,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_official_keypair_and_verification() {
-        let keypair = official_keypair();
-        assert_eq!(keypair.pk.as_ref(), JUSTUI_REGISTRY_PUBKEY);
+    fn test_keypair_and_verification() {
+        let test_seed = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        let keypair = keypair_from_seed_str(test_seed).unwrap();
+        let mut pubkey = [0u8; 32];
+        pubkey.copy_from_slice(keypair.pk.as_ref());
 
         let data = b"{\"version\": \"0.15.0\", \"components\": []}";
         let sig_hex = sign_content(data, &keypair);
         assert_eq!(sig_hex.len(), 128);
 
         // Valid signature verifies
-        let verify_res = verify_signature(data, &sig_hex, JUSTUI_REGISTRY_PUBKEY);
+        let verify_res = verify_signature(data, &sig_hex, &pubkey);
         assert!(verify_res.is_ok());
 
         // Tampered data fails verification
         let tampered_data = b"{\"version\": \"0.15.0\", \"components\": [\"malicious\"]}";
-        let fail_res = verify_signature(tampered_data, &sig_hex, JUSTUI_REGISTRY_PUBKEY);
+        let fail_res = verify_signature(tampered_data, &sig_hex, &pubkey);
         assert!(fail_res.is_err());
         let err_msg = fail_res.unwrap_err().to_string();
         assert!(err_msg.contains("tampered with"));
+
+        // Invalid seeds fail cleanly
+        assert!(keypair_from_seed_str("too-short").is_err());
+        assert!(keypair_from_seed_str("z".repeat(64).as_str()).is_err());
+        assert!(keypair_from_seed_str("JustUI-Test-32-Byte-Seed-Value!!").is_ok());
     }
 
     #[test]

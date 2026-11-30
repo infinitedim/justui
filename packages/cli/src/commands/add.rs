@@ -164,6 +164,7 @@ pub fn run(
         }
     }
 
+    let mut install_pub_deps = true;
     let mut missing_pub_deps = Vec::new();
     if !effective_dry_run {
         let pubspec_path = std::path::Path::new("pubspec.yaml");
@@ -197,6 +198,7 @@ pub fn run(
             let proceed = prompt::confirm("Add these dependencies to pubspec.yaml?", true);
             if !proceed {
                 logger::warning("Skipping pub dependency installation.");
+                install_pub_deps = false;
             }
         }
     }
@@ -234,7 +236,7 @@ pub fn run(
     let mut all_details = Vec::new();
 
     for comp_name in &components_to_add {
-        match add_component(
+        match add_component_with_options(
             comp_name,
             &index,
             &client,
@@ -245,9 +247,10 @@ pub fn run(
             effective_dry_run,
             show_diff,
             auto_yes,
-            &pb_files,
+            pb_files.as_ref(),
             &config.preset,
             config.dart_target,
+            install_pub_deps,
         ) {
             Ok((stats, details)) => {
                 total_stats.merge(&stats);
@@ -436,6 +439,44 @@ pub fn add_component(
     preset: &str,
     dart_target: crate::utils::env_resolver::DartTarget,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
+    add_component_with_options(
+        name,
+        index,
+        client,
+        components_dir,
+        tokens_dir,
+        shared_dir,
+        visited,
+        dry_run,
+        show_diff,
+        auto_yes,
+        pb.as_ref(),
+        preset,
+        dart_target,
+        true,
+    )
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "legacy component installer signature with pub_deps toggle"
+)]
+pub(crate) fn add_component_with_options(
+    name: &str,
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    components_dir: &str,
+    tokens_dir: &str,
+    shared_dir: &str,
+    visited: &mut HashSet<String>,
+    dry_run: bool,
+    show_diff: bool,
+    auto_yes: bool,
+    pb: Option<&indicatif::ProgressBar>,
+    preset: &str,
+    dart_target: crate::utils::env_resolver::DartTarget,
+    install_pub_deps: bool,
+) -> Result<(DryRunStats, Vec<OperationDetail>)> {
     if visited.contains(name) {
         return Ok((DryRunStats::new(), Vec::new()));
     }
@@ -451,7 +492,7 @@ pub fn add_component(
     let mut stats = DryRunStats::new();
     let mut details = Vec::new();
     for dep in &deps {
-        let (dep_stats, dep_details) = add_component(
+        let (dep_stats, dep_details) = add_component_with_options(
             dep,
             index,
             client,
@@ -465,6 +506,7 @@ pub fn add_component(
             pb,
             preset,
             dart_target,
+            install_pub_deps,
         )?;
         stats.merge(&dep_stats);
         details.extend(dep_details);
@@ -742,7 +784,7 @@ pub fn add_component(
         });
     }
 
-    if !pub_deps.is_empty() && !dry_run {
+    if install_pub_deps && !pub_deps.is_empty() && !dry_run {
         let pubspec_path = std::path::Path::new("pubspec.yaml");
         for (dep, version) in &pub_deps {
             match pubspec_editor::add_dependency(pubspec_path, dep, version) {

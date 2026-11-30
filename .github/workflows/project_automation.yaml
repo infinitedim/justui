@@ -6,10 +6,14 @@ on:
   pull_request:
     types: [opened, ready_for_review]
 
+permissions: {}
+
 jobs:
   add-to-project:
     name: Add Issue/PR to GitHub Project
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Add to Project
         uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05 # v2.0.1

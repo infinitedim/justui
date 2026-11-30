@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use crate::config::JustUIConfig;
 use crate::utils::env_resolver::{MaterialTarget, resolve_material_target};
+use crate::utils::path_guard::{ProjectRelPath, atomic_write, safe_join};
 use crate::utils::{logger, prompt};
 
 static COMPONENT_NAME_REGEX: LazyLock<Regex> = LazyLock::new(|| {
@@ -120,12 +121,18 @@ fn write_scaffold_files(
         ),
     ];
 
-    std::fs::create_dir_all(target_dir)
+    let dir_rel = ProjectRelPath::new(target_dir)
+        .map_err(|e| anyhow::anyhow!("Invalid target directory \"{target_dir}\": {e}"))?;
+    let safe_target_dir = safe_join(std::path::Path::new("."), &dir_rel)
+        .map_err(|e| anyhow::anyhow!("Unsafe target directory \"{target_dir}\": {e}"))?;
+    std::fs::create_dir_all(&safe_target_dir)
         .map_err(|e| anyhow::anyhow!("Failed to scaffold custom component: {e}"))?;
 
     for (file_name, content) in &files_to_write {
-        let file_path = format!("{target_dir}/{file_name}");
-        let path = std::path::Path::new(&file_path);
+        let file_rel = ProjectRelPath::new(dir_rel.as_path().join(file_name))
+            .map_err(|e| anyhow::anyhow!("Invalid target file \"{file_name}\": {e}"))?;
+        let path = safe_join(std::path::Path::new("."), &file_rel)
+            .map_err(|e| anyhow::anyhow!("Unsafe target file \"{file_name}\": {e}"))?;
 
         let should_write = if path.exists() {
             if auto_yes {
@@ -142,7 +149,7 @@ fn write_scaffold_files(
         };
 
         if should_write {
-            crate::utils::path_guard::atomic_write(path, content)
+            atomic_write(&path, content)
                 .map_err(|e| anyhow::anyhow!("Failed to scaffold custom component: {e}"))?;
             logger::stdout(&format!("  - Generated {file_name}"));
         } else if !auto_yes {
@@ -478,6 +485,30 @@ mod tests {
             std::fs::read_to_string("lib/ui/fallback_widget/fallback_widget_theme.dart").unwrap();
         assert!(
             fallback_theme.contains("import 'package:flutter/material.dart' show ThemeExtension;")
+        );
+    }
+
+    #[test]
+    fn test_create_rejects_path_escape() {
+        let _lock = crate::utils::lock_test_mutex();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let _guard = crate::utils::set_dir(temp_dir.path());
+
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        std::fs::write(
+            JustUIConfig::CONFIG_FILE_NAME,
+            "components_dir: ../outside\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\n",
+        )
+        .unwrap();
+
+        let res = run(Some("my_widget".to_string()), None, false, true);
+        assert!(
+            res.is_err(),
+            "create must reject path escape in components_dir"
+        );
+        assert!(
+            !temp_dir.path().join("../outside").exists(),
+            "escaped directory must not be created"
         );
     }
 }

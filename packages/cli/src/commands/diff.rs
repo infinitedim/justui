@@ -5,12 +5,13 @@
     reason = "legacy: fix when touched"
 )]
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::collections::HashSet;
 
 use crate::commands::add::{add_component, sha256_hex};
 use crate::config::JustUIConfig;
 use crate::registry::RegistryClient;
+use crate::utils::path_guard::{ProjectRelPath, Sha256Hex, atomic_write, safe_join};
 use crate::utils::{diff_formatter, import_rewriter, logger, prompt, pubspec_editor};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,6 +86,11 @@ pub fn run(
         }
     };
 
+    crate::utils::trust_store::ensure_registry_trusted(
+        &config.registry_url,
+        crate::utils::trust_store::get_trust_registry_flag(),
+    )?;
+
     let client = RegistryClient::new(config.registry_url.clone());
     let index = match client.fetch_index() {
         Ok(idx) => idx,
@@ -123,7 +129,7 @@ pub fn run(
         for file in component.files_for_preset(&config.preset) {
             let local_file_name = component.local_file_name(&file.name);
             let target_path = format!("{target_dir}/{local_file_name}");
-            let local_file_path = std::path::Path::new(&target_path);
+            let local_file_path = resolve_safe_target_path(&target_path)?;
             let expected_hash = file.checksum.replace("sha256:", "").trim().to_string();
 
             if !local_file_path.exists() {
@@ -199,7 +205,8 @@ pub fn run(
                 if fs.status_type == DiffStatusType::Missing {
                     continue;
                 }
-                let remote_raw = client.fetch_file_content(&fs.file.path).unwrap_or_default();
+                let remote_raw =
+                    fetch_and_verify_remote_file(&client, &fs.file.path, &fs.expected_hash)?;
                 let mut remote_rewritten = import_rewriter::rewrite(
                     &remote_raw,
                     &fs.file.path,
@@ -231,7 +238,8 @@ pub fn run(
             if fs.status_type == DiffStatusType::Missing {
                 continue;
             }
-            let remote_raw = client.fetch_file_content(&fs.file.path).unwrap_or_default();
+            let remote_raw =
+                fetch_and_verify_remote_file(&client, &fs.file.path, &fs.expected_hash)?;
             let mut rr = import_rewriter::rewrite(
                 &remote_raw,
                 &fs.file.path,
@@ -382,6 +390,38 @@ fn print_line_diff(file_name: &str, local: &str, remote: &str) {
     logger::stdout("-----------------------------------------\n");
 }
 
+fn resolve_safe_target_path(target_path: &str) -> Result<std::path::PathBuf> {
+    let raw_dest = std::path::Path::new(target_path);
+    let project_rel = if raw_dest.is_absolute() {
+        let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+        ProjectRelPath::from_project_root(&cwd, raw_dest)
+            .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+    } else {
+        ProjectRelPath::new(raw_dest).map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+    };
+    safe_join(std::path::Path::new("."), &project_rel)
+        .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))
+}
+
+fn fetch_and_verify_remote_file(
+    client: &RegistryClient,
+    file_path: &str,
+    expected_hash_str: &str,
+) -> Result<String> {
+    let remote_raw = client
+        .fetch_file_content(file_path)
+        .with_context(|| format!("fetching {file_path}"))?;
+    let expected_hash = Sha256Hex::new(expected_hash_str)
+        .map_err(|e| anyhow::anyhow!("Invalid registry checksum for \"{file_path}\": {e}"))?;
+    let downloaded_hash = Sha256Hex::from_bytes(remote_raw.as_bytes());
+    if downloaded_hash != expected_hash {
+        anyhow::bail!(
+            "Security check failed: checksum mismatch for \"{file_path}\" (expected {expected_hash}, got {downloaded_hash})"
+        );
+    }
+    Ok(remote_raw)
+}
+
 fn apply_file_change(
     fs: &DiffFileStatus,
     remote_rewritten: &str,
@@ -392,9 +432,9 @@ fn apply_file_change(
     let final_to_write =
         import_rewriter::inject_metadata(remote_rewritten, &fs.expected_hash, &local_hash);
 
-    let path = std::path::Path::new(&fs.target_path);
-    crate::utils::path_guard::atomic_write(path, &final_to_write)?;
-    crate::utils::dart_formatter::format_and_refresh_metadata(path);
+    let path = resolve_safe_target_path(&fs.target_path)?;
+    atomic_write(&path, &final_to_write)?;
+    crate::utils::dart_formatter::format_and_refresh_metadata(&path);
     logger::stdout(&format!("  - Updated {}", fs.file.name));
     Ok(())
 }

@@ -409,6 +409,19 @@ async fn main() {
 }
 
 fn sign_registry_command(dir: Option<PathBuf>) -> anyhow::Result<()> {
+    let env_seed = std::env::var("JUSTUI_REGISTRY_SIGNING_SEED").ok();
+    sign_registry_with_seed(dir, env_seed.as_deref())
+}
+
+fn sign_registry_with_seed(
+    dir: Option<PathBuf>,
+    seed_override: Option<&str>,
+) -> anyhow::Result<()> {
+    let seed_raw = seed_override.context(
+        "JUSTUI_REGISTRY_SIGNING_SEED environment variable must be set to sign the registry",
+    )?;
+    let keypair = utils::crypto::keypair_from_seed_str(seed_raw)?;
+
     let registry_dir = dir.unwrap_or_else(|| {
         if std::path::Path::new("registry/index.json").exists() {
             PathBuf::from("registry")
@@ -423,9 +436,8 @@ fn sign_registry_command(dir: Option<PathBuf>) -> anyhow::Result<()> {
 
     let content =
         std::fs::read(&index_path).with_context(|| format!("Reading {}", index_path.display()))?;
-    let keypair = utils::crypto::official_keypair();
     let sig_hex = utils::crypto::sign_content(&content, &keypair);
-    std::fs::write(&sig_path, format!("{sig_hex}\n"))
+    utils::path_guard::atomic_write(&sig_path, format!("{sig_hex}\n"))
         .with_context(|| format!("Writing {}", sig_path.display()))?;
 
     utils::logger::success(&format!(
@@ -444,5 +456,24 @@ mod tests {
     #[test]
     fn verify_cli() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn sign_registry_requires_seed_and_signs_validly() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let reg_dir = temp_dir.path().join("registry");
+        std::fs::create_dir_all(&reg_dir).unwrap();
+        std::fs::write(reg_dir.join("index.json"), b"{\"components\":[]}").unwrap();
+
+        assert!(sign_registry_with_seed(Some(reg_dir.clone()), None).is_err());
+
+        let test_seed = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        assert!(sign_registry_with_seed(Some(reg_dir.clone()), Some(test_seed)).is_ok());
+
+        let sig = std::fs::read_to_string(reg_dir.join("index.json.sig")).unwrap();
+        let kp = utils::crypto::keypair_from_seed_str(test_seed).unwrap();
+        let mut pubkey = [0u8; 32];
+        pubkey.copy_from_slice(kp.pk.as_ref());
+        assert!(utils::crypto::verify_signature(b"{\"components\":[]}", &sig, &pubkey).is_ok());
     }
 }

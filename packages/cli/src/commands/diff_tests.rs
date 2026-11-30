@@ -4,6 +4,7 @@ use super::*;
 fn test_apply_file_change_writes_dart_format_clean_output() {
     let _lock = crate::utils::lock_test_mutex();
     let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
     let target_file = temp_dir.path().join("just_messy.dart");
 
     // Deliberately unformatted, as `import_rewriter::rewrite` output
@@ -18,7 +19,7 @@ fn test_apply_file_change_writes_dart_format_clean_output() {
         },
         status_type: DiffStatusType::UpdateAvailable,
         local_content: String::new(),
-        target_path: target_file.to_string_lossy().to_string(),
+        target_path: "just_messy.dart".to_string(),
         expected_hash: "deadbeef".repeat(8),
     };
 
@@ -74,7 +75,7 @@ fn test_diff_helpers_and_uninitialized() {
         },
         status_type: DiffStatusType::LocallyModified,
         local_content: "class Old {}".to_string(),
-        target_path: target_file.to_string_lossy().to_string(),
+        target_path: "lib/ui/just_button.dart".to_string(),
         expected_hash: "hash1".to_string(),
     };
 
@@ -93,6 +94,7 @@ fn test_diff_helpers_and_uninitialized() {
     show_all_diffs(&[fs_status], &[0], &map, 2);
 
     // Test run with initialized project and mock local registry
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
     let registry_dir = temp_dir.path().join("registry");
     std::fs::create_dir_all(registry_dir.join("components/button")).unwrap();
     let button_code = "class JustButton {}";
@@ -258,4 +260,94 @@ fn test_diff_adapts_material_import_to_project() {
     let updated = std::fs::read_to_string(comp_dir.join("just_button_theme.dart")).unwrap();
     assert!(updated.contains("import 'package:flutter/material.dart' show ThemeExtension;"));
     assert!(!updated.contains("import 'package:material_ui/material_ui.dart'"));
+}
+
+#[test]
+fn test_diff_rejects_untrusted_custom_registry_and_escape_and_bad_checksum() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+    crate::utils::trust_store::set_trust_registry_flag(false);
+    crate::utils::trust_store::set_test_config_dir(Some(temp_dir.path().join("cfg")));
+
+    // 1. Untrusted custom registry URL must be rejected before fetching
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        "components_dir: lib/ui\nregistry_url: https://untrusted.example.com/registry\n",
+    )
+    .unwrap();
+    let untrusted_res = run(Some("button".to_string()), false, false, false);
+    assert!(
+        untrusted_res.is_err(),
+        "diff must reject untrusted custom registry in non-interactive mode"
+    );
+
+    // 2. Trusted local registry: missing remote file must propagate error (no unwrap_or_default)
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    let index_json = serde_json::json!({
+        "version": "1.0.0",
+        "components": [{
+            "name": "button",
+            "version": "1.0.0",
+            "files": {
+                "default": [{
+                    "name": "just_button.dart",
+                    "path": "components/button/just_button.dart",
+                    "checksum": format!("sha256:{}", "a".repeat(64))
+                }]
+            }
+        }]
+    });
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&index_json).unwrap(),
+    )
+    .unwrap();
+    std::fs::create_dir_all("lib/ui/button").unwrap();
+    std::fs::write("lib/ui/button/just_button.dart", "class Local {}").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+    let missing_remote_res = run(Some("button".to_string()), false, false, false);
+    assert!(
+        missing_remote_res.is_err(),
+        "diff must fail when fetching remote file fails"
+    );
+
+    // 3. Tampered remote file (checksum mismatch) must fail
+    std::fs::write(
+        reg_dir.join("components/button/just_button.dart"),
+        "class Tampered {}",
+    )
+    .unwrap();
+    let mismatch_res = run(Some("button".to_string()), false, false, false);
+    assert!(
+        mismatch_res.is_err(),
+        "diff must fail when remote content checksum does not match index"
+    );
+
+    // 4. Path escape in components_dir must be rejected
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: ../outside\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+    let escape_res = run(Some("button".to_string()), false, false, false);
+    assert!(
+        escape_res.is_err(),
+        "diff must reject path escape in components_dir"
+    );
+
+    crate::utils::trust_store::set_test_config_dir(None);
 }

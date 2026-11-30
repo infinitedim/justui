@@ -497,12 +497,10 @@ mod tests {
         let index_path = dir.path().join("index.json");
         let sig_path = dir.path().join("index.json.sig");
 
-        let content = r#"{"version": "1.0", "presets": ["default"], "components": []}"#;
-        std::fs::write(&index_path, content).unwrap();
-
-        let keypair = crate::utils::crypto::official_keypair();
-        let sig = crate::utils::crypto::sign_content(content.as_bytes(), &keypair);
-        std::fs::write(&sig_path, &sig).unwrap();
+        let repo_registry =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../registry");
+        std::fs::copy(repo_registry.join("index.json"), &index_path).unwrap();
+        std::fs::copy(repo_registry.join("index.json.sig"), &sig_path).unwrap();
 
         // Valid signature verifies cleanly
         let fetched = client.fetch_index_async().await;

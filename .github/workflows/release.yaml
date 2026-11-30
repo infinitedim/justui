@@ -74,6 +74,8 @@ jobs:
 
       - name: Re-sign registry index
         if: steps.check-changesets.outputs.poly_count != '0'
+        env:
+          JUSTUI_REGISTRY_SIGNING_SEED: ${{ secrets.JUSTUI_REGISTRY_SIGNING_SEED }}
         run: cargo run -p justui -- sign-registry
 
       - name: Regenerate docs component metadata
