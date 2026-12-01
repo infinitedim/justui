@@ -675,6 +675,119 @@ void main() {
       formKey.currentState!.save();
       expect(savedValue, equals('Valid Input'));
     });
+
+    testWidgets('Forwards variant: .password with obscureText and toggle', (
+      WidgetTester tester,
+    ) async {
+      final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+
+      await tester.pumpWidget(
+        buildTestApp(
+          Form(
+            key: formKey,
+            child: JustFormInput(
+              label: 'Password',
+              variant: .password,
+              validator: (String? val) =>
+                  (val == null || val.length < 4) ? 'Too short' : null,
+            ),
+          ),
+        ),
+      );
+
+      final EditableText before = tester.widget<EditableText>(
+        find.byType(EditableText),
+      );
+      expect(before.obscureText, isTrue);
+      expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.visibility_off_rounded));
+      await tester.pump();
+
+      final EditableText after = tester.widget<EditableText>(
+        find.byType(EditableText),
+      );
+      expect(after.obscureText, isFalse);
+      expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
+
+      await tester.enterText(find.byType(EditableText), 'ab');
+      await tester.pump();
+      expect(formKey.currentState!.validate(), isFalse);
+      await tester.pump();
+      expect(find.text('Too short'), findsOneWidget);
+    });
+
+    testWidgets('Forwards .search, .number, .textarea, and .otp variants', (
+      WidgetTester tester,
+    ) async {
+      final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+      final TextEditingController numberController = TextEditingController(
+        text: '1',
+      );
+      addTearDown(numberController.dispose);
+      String? savedNumber;
+      String? savedOtp;
+
+      await tester.pumpWidget(
+        buildTestApp(
+          Form(
+            key: formKey,
+            child: Column(
+              children: <Widget>[
+                JustFormInput(variant: .search),
+                JustFormInput(
+                  variant: .number,
+                  controller: numberController,
+                  onSaved: (String? val) => savedNumber = val,
+                ),
+                JustFormInput(variant: .textarea, label: 'Notes'),
+                JustFormInput(
+                  variant: .otp,
+                  validator: (String? val) =>
+                      (val == null || val.length < 6) ? 'Enter 6 digits' : null,
+                  onSaved: (String? val) => savedOtp = val,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+      final JustInput searchWidget = tester.widget<JustInput>(
+        find.byWidgetPredicate(
+          (Widget w) => w is JustInput && w.variant == .search,
+        ),
+      );
+      expect(searchWidget.hint, equals('Search...'));
+      expect(searchWidget.showClearButton, isTrue);
+
+      await tester.enterText(find.byType(EditableText).first, 'query');
+      await tester.pump();
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pump();
+      expect(numberController.text, equals('2'));
+
+      final Iterable<EditableText> fields = tester.widgetList<EditableText>(
+        find.byType(EditableText),
+      );
+      // 1 search + 1 number + 1 textarea + 6 otp segments = 9 EditableText
+      expect(fields.length, equals(9));
+      expect(fields.elementAt(2).maxLines, equals(5));
+
+      await tester.enterText(find.byType(EditableText).at(3), '123456');
+      await tester.pump();
+      expect(formKey.currentState!.validate(), isTrue);
+      formKey.currentState!.save();
+      expect(savedNumber, equals('2'));
+      expect(savedOtp, equals('123456'));
+    });
   });
 
   group('JustInput - Neobrutalism & Preset Tests', () {

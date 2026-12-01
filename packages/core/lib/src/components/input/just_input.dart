@@ -1109,7 +1109,8 @@ class JustFormInput extends FormField<String> {
              field.didChange(val);
            }
 
-           return JustInput(
+           return _buildFormVariantInput(
+             variant: variant,
              label: label,
              hint: hint,
              helper: helper,
@@ -1123,4 +1124,151 @@ class JustFormInput extends FormField<String> {
            );
          },
        );
+}
+
+Widget _buildFormVariantInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  return switch (variant) {
+    .otp => JustInput.otp(
+      length: 6,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .number || .textarea => _buildSpecializedFormInput(
+      variant: variant,
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .text || .password || .search => _buildTextualFormInput(
+      variant: variant,
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+  };
+}
+
+Widget _buildSpecializedFormInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  if (variant == .number) {
+    return JustInput.number(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    );
+  }
+  return JustInput.textarea(
+    label: label,
+    hint: hint,
+    helper: helper,
+    errorText: errorText,
+    controller: controller,
+    focusNode: focusNode,
+    enabled: enabled,
+    onChanged: onChanged,
+    size: size,
+    style: style,
+  );
+}
+
+Widget _buildTextualFormInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  return switch (variant) {
+    .password => JustInput.password(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .search => JustInput.search(
+      label: label,
+      hint: hint ?? 'Search...',
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    _ => JustInput(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+  };
 }
