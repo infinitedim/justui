@@ -1192,8 +1192,8 @@ Widget _buildSpecializedFormInput({
   required JustInputSize size,
   required JustInputStyle? style,
 }) {
-  if (variant == .number) {
-    return JustInput.number(
+  return switch (variant) {
+    .number => JustInput.number(
       label: label,
       hint: hint,
       helper: helper,
@@ -1204,20 +1204,25 @@ Widget _buildSpecializedFormInput({
       onChanged: onChanged,
       size: size,
       style: style,
-    );
-  }
-  return JustInput.textarea(
-    label: label,
-    hint: hint,
-    helper: helper,
-    errorText: errorText,
-    controller: controller,
-    focusNode: focusNode,
-    enabled: enabled,
-    onChanged: onChanged,
-    size: size,
-    style: style,
-  );
+    ),
+    .textarea => JustInput.textarea(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    _ => throw ArgumentError.value(
+      variant,
+      'variant',
+      'Expected number/textarea',
+    ),
+  };
 }
 
 Widget _buildTextualFormInput({
@@ -1258,7 +1263,7 @@ Widget _buildTextualFormInput({
       size: size,
       style: style,
     ),
-    _ => JustInput(
+    .text => JustInput(
       label: label,
       hint: hint,
       helper: helper,
@@ -1269,6 +1274,11 @@ Widget _buildTextualFormInput({
       onChanged: onChanged,
       size: size,
       style: style,
+    ),
+    _ => throw ArgumentError.value(
+      variant,
+      'variant',
+      'Expected text/password/search',
     ),
   };
 }

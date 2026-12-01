@@ -717,15 +717,90 @@ void main() {
       expect(find.text('Too short'), findsOneWidget);
     });
 
-    testWidgets('Forwards .search, .number, .textarea, and .otp variants', (
+    testWidgets(
+      'Forwards variant: .search with clear button and default hint',
+      (WidgetTester tester) async {
+        final TextEditingController controller = TextEditingController();
+        addTearDown(controller.dispose);
+        String? savedQuery;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Form(
+              child: Builder(
+                builder: (BuildContext context) {
+                  return JustFormInput(
+                    variant: .search,
+                    controller: controller,
+                    onSaved: (String? val) => savedQuery = val,
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+        final JustInput searchWidget = tester.widget<JustInput>(
+          find.byWidgetPredicate(
+            (Widget w) => w is JustInput && w.variant == .search,
+          ),
+        );
+        expect(searchWidget.hint, equals('Search...'));
+        expect(searchWidget.showClearButton, isTrue);
+
+        await tester.enterText(find.byType(EditableText), 'query');
+        await tester.pump();
+        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pump();
+        expect(controller.text, isEmpty);
+        expect(find.byIcon(Icons.close_rounded), findsNothing);
+        Form.of(tester.element(find.byType(JustInput))).save();
+        expect(savedQuery, equals(''));
+      },
+    );
+
+    testWidgets('Forwards variant: .number stepper increments and decrements', (
       WidgetTester tester,
     ) async {
-      final GlobalKey<FormState> formKey = GlobalKey<FormState>();
       final TextEditingController numberController = TextEditingController(
         text: '1',
       );
       addTearDown(numberController.dispose);
+      final GlobalKey<FormState> formKey = GlobalKey<FormState>();
       String? savedNumber;
+
+      await tester.pumpWidget(
+        buildTestApp(
+          Form(
+            key: formKey,
+            child: JustFormInput(
+              variant: .number,
+              controller: numberController,
+              onSaved: (String? val) => savedNumber = val,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pump();
+      expect(numberController.text, equals('2'));
+
+      await tester.tap(find.byIcon(Icons.remove_rounded));
+      await tester.pump();
+      expect(numberController.text, equals('1'));
+
+      formKey.currentState!.save();
+      expect(savedNumber, equals('1'));
+    });
+
+    testWidgets('Forwards variant: .textarea multiline and .otp validation', (
+      WidgetTester tester,
+    ) async {
+      final GlobalKey<FormState> formKey = GlobalKey<FormState>();
       String? savedOtp;
 
       await tester.pumpWidget(
@@ -734,12 +809,6 @@ void main() {
             key: formKey,
             child: Column(
               children: <Widget>[
-                JustFormInput(variant: .search),
-                JustFormInput(
-                  variant: .number,
-                  controller: numberController,
-                  onSaved: (String? val) => savedNumber = val,
-                ),
                 JustFormInput(variant: .textarea, label: 'Notes'),
                 JustFormInput(
                   variant: .otp,
@@ -753,39 +822,21 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.search_rounded), findsOneWidget);
-      final JustInput searchWidget = tester.widget<JustInput>(
-        find.byWidgetPredicate(
-          (Widget w) => w is JustInput && w.variant == .search,
-        ),
-      );
-      expect(searchWidget.hint, equals('Search...'));
-      expect(searchWidget.showClearButton, isTrue);
-
-      await tester.enterText(find.byType(EditableText).first, 'query');
-      await tester.pump();
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close_rounded));
-      await tester.pump();
-
-      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.add_rounded));
-      await tester.pump();
-      expect(numberController.text, equals('2'));
-
       final Iterable<EditableText> fields = tester.widgetList<EditableText>(
         find.byType(EditableText),
       );
-      // 1 search + 1 number + 1 textarea + 6 otp segments = 9 EditableText
-      expect(fields.length, equals(9));
-      expect(fields.elementAt(2).maxLines, equals(5));
+      // 1 textarea + 6 otp segments = 7 EditableText
+      expect(fields.length, equals(7));
+      expect(fields.first.maxLines, equals(5));
 
-      await tester.enterText(find.byType(EditableText).at(3), '123456');
+      expect(formKey.currentState!.validate(), isFalse);
+      await tester.pump();
+      expect(find.text('Enter 6 digits'), findsOneWidget);
+
+      await tester.enterText(find.byType(EditableText).at(1), '123456');
       await tester.pump();
       expect(formKey.currentState!.validate(), isTrue);
       formKey.currentState!.save();
-      expect(savedNumber, equals('2'));
       expect(savedOtp, equals('123456'));
     });
   });
