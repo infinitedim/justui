@@ -64,6 +64,7 @@ mod tests {
 
     #[test]
     fn format_and_refresh_metadata_reformats_and_updates_local_hash() {
+        let _lock = crate::utils::lock_test_mutex();
         let temp_dir = tempfile::tempdir().unwrap();
         let path = temp_dir.path().join("just_example.dart");
 
@@ -106,6 +107,7 @@ mod tests {
 
     #[test]
     fn format_and_refresh_metadata_is_noop_without_metadata_header() {
+        let _lock = crate::utils::lock_test_mutex();
         let temp_dir = tempfile::tempdir().unwrap();
         let path = temp_dir.path().join("plain.dart");
         let content = "class Plain {\n  final int a;\n}\n";
