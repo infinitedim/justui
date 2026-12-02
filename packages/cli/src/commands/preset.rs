@@ -1,19 +1,25 @@
-#![expect(
-    clippy::missing_errors_doc,
-    clippy::too_many_lines,
-    clippy::unwrap_used,
-    reason = "legacy: fix when touched"
-)]
+//! Visual design preset inspection and switching (`justui preset`).
+//!
+//! # Invariants
+//! - `justui.config.yaml` and `lib/core/theme/just_theme.dart` writes go through `safe_join`
+//!   and `path_guard::atomic_write`.
+//! - Partial component failures abort before updating `justui.config.yaml` or `just_theme.dart`.
+//! - Missing or customized `lib/core/theme/just_theme.dart` files are skipped with a warning
+//!   rather than overwritten or failing the command.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Subcommand;
 use std::collections::HashSet;
+use std::path::Path;
 
 use crate::commands::add::add_component;
 use crate::config::JustUIConfig;
-use crate::registry::RegistryClient;
-use crate::utils::{logger, prompt};
+use crate::registry::{RegistryClient, RegistryIndex};
+use crate::utils::path_guard::{ProjectRelPath, atomic_write, safe_join};
+use crate::utils::theme_editor::{self, ThemeUpdateOutcome};
+use crate::utils::{dart_formatter, logger, prompt};
 
+/// Subcommands supported under `justui preset`.
 #[derive(Subcommand, Debug, Clone)]
 pub enum PresetSubcommands {
     /// List all available visual design style presets
@@ -30,6 +36,11 @@ pub enum PresetSubcommands {
     },
 }
 
+/// Entry point for `justui preset`.
+///
+/// # Errors
+/// Returns an error if the project is not initialized, the registry cannot be fetched,
+/// the requested preset does not exist, or applying components/updating config fails.
 pub fn run(
     subcommand: Option<PresetSubcommands>,
     name: Option<String>,
@@ -49,11 +60,9 @@ pub fn run(
     if list {
         return run_list();
     }
-
     if let Some(preset_name) = info_preset {
         return run_info(&preset_name);
     }
-
     if let Some(preset_name) = name {
         if preset_name == "list" {
             return run_list();
@@ -61,33 +70,40 @@ pub fn run(
         if apply {
             return run_apply(&preset_name, auto_yes);
         }
-
         return run_info(&preset_name);
     }
 
     run_list()
 }
 
-fn run_list() -> Result<()> {
-    let config_path = std::path::Path::new(JustUIConfig::CONFIG_FILE_NAME);
+fn load_config_and_index() -> Result<(JustUIConfig, RegistryClient, RegistryIndex)> {
+    let config_path = Path::new(JustUIConfig::CONFIG_FILE_NAME);
     if !config_path.exists() {
-        anyhow::bail!("Project not initialized. Run \"justui init\" first.");
+        anyhow::bail!("project not initialized; run \"justui init\" first");
     }
 
-    let config = match std::fs::read_to_string(config_path) {
-        Ok(content) => JustUIConfig::from_yaml(&content),
-        Err(e) => {
-            anyhow::bail!("Failed to read config: {e}");
-        }
-    };
+    let content = std::fs::read_to_string(config_path)
+        .with_context(|| format!("reading {}", config_path.display()))?;
+    let config = JustUIConfig::from_yaml(&content);
 
     let client = RegistryClient::new(config.registry_url.clone());
-    let index = match client.fetch_index() {
-        Ok(idx) => idx,
-        Err(e) => {
-            anyhow::bail!("Failed to fetch registry: {e}");
-        }
-    };
+    let index = client
+        .fetch_index()
+        .with_context(|| format!("fetching registry {}", config.registry_url))?;
+    Ok((config, client, index))
+}
+
+fn ensure_preset_exists(index: &RegistryIndex, preset_name: &str) -> Result<()> {
+    if !index.presets.iter().any(|p| p == preset_name) {
+        anyhow::bail!(
+            "preset \"{preset_name}\" not found in registry; run \"justui preset list\" to see available presets"
+        );
+    }
+    Ok(())
+}
+
+fn run_list() -> Result<()> {
+    let (config, _client, index) = load_config_and_index()?;
 
     if index.presets.is_empty() {
         logger::warning("No presets found in registry.");
@@ -96,15 +112,18 @@ fn run_list() -> Result<()> {
 
     logger::panel("Available Presets");
     for preset in &index.presets {
-        let is_active = preset == &config.preset;
-        let active_marker = if is_active { " (active)" } else { "" };
+        let active_marker = if preset == &config.preset {
+            " (active)"
+        } else {
+            ""
+        };
         let supported_count = index
             .components
             .iter()
             .filter(|c| c.supported_presets.contains(preset))
             .count();
         logger::stdout(&format!(
-            "  {preset}{active_marker}  —  {supported_count} component(s)"
+            "  {preset}{active_marker}  -  {supported_count} component(s)"
         ));
     }
 
@@ -112,101 +131,51 @@ fn run_list() -> Result<()> {
 }
 
 fn run_info(preset_name: &str) -> Result<()> {
-    let config_path = std::path::Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    if !config_path.exists() {
-        anyhow::bail!("Project not initialized. Run \"justui init\" first.");
-    }
-
-    let config = match std::fs::read_to_string(config_path) {
-        Ok(content) => JustUIConfig::from_yaml(&content),
-        Err(e) => {
-            anyhow::bail!("Failed to read config: {e}");
-        }
-    };
-
-    let client = RegistryClient::new(config.registry_url.clone());
-    let index = match client.fetch_index() {
-        Ok(idx) => idx,
-        Err(e) => {
-            anyhow::bail!("Failed to fetch registry: {e}");
-        }
-    };
-
-    if !index.presets.contains(&preset_name.to_string()) {
-        anyhow::bail!(
-            "Preset \"{preset_name}\" not found in registry. Run \"justui preset list\" to see available presets."
-        );
-    }
+    let (config, _client, index) = load_config_and_index()?;
+    ensure_preset_exists(&index, preset_name)?;
 
     let supported: Vec<&str> = index
         .components
         .iter()
-        .filter(|c| c.supported_presets.contains(&preset_name.to_string()))
+        .filter(|c| c.supported_presets.iter().any(|p| p == preset_name))
         .map(|c| c.name.as_str())
         .collect();
 
     let unsupported: Vec<&str> = index
         .components
         .iter()
-        .filter(|c| !c.supported_presets.contains(&preset_name.to_string()))
+        .filter(|c| !c.supported_presets.iter().any(|p| p == preset_name))
         .map(|c| c.name.as_str())
         .collect();
 
-    let is_active = preset_name == config.preset;
-    logger::panel(&format!(
-        "Preset: {}{}",
-        preset_name,
-        if is_active { " (active)" } else { "" }
-    ));
+    let active_marker = if preset_name == config.preset {
+        " (active)"
+    } else {
+        ""
+    };
+    logger::panel(&format!("Preset: {preset_name}{active_marker}"));
 
     logger::stdout(&format!("\n  Supported components ({}):", supported.len()));
     for name in &supported {
-        logger::stdout(&format!("    ✔  {name}"));
+        logger::stdout(&format!("    [ok]  {name}"));
     }
 
     if !unsupported.is_empty() {
         logger::stdout(&format!("\n  Not yet supported ({}):", unsupported.len()));
         for name in &unsupported {
-            logger::stdout(&format!("    ○  {name}"));
+            logger::stdout(&format!("    [ ]   {name}"));
         }
     }
 
     Ok(())
 }
 
-fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
-    let config_path = std::path::Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    if !config_path.exists() {
-        anyhow::bail!("Project not initialized. Run \"justui init\" first.");
-    }
-
-    let config = match std::fs::read_to_string(config_path) {
-        Ok(content) => JustUIConfig::from_yaml(&content),
-        Err(e) => {
-            anyhow::bail!("Failed to read config: {e}");
-        }
-    };
-
-    let client = RegistryClient::new(config.registry_url.clone());
-    let index = match client.fetch_index() {
-        Ok(idx) => idx,
-        Err(e) => {
-            anyhow::bail!("Failed to fetch registry: {e}");
-        }
-    };
-
-    if !index.presets.contains(&preset_name.to_string()) {
-        anyhow::bail!(
-            "Preset \"{preset_name}\" not found in registry. Run \"justui preset list\" to see available presets."
-        );
-    }
-
-    if config.preset == preset_name {
-        logger::info(&format!("Preset \"{preset_name}\" is already active."));
-        return Ok(());
-    }
-
-    let installed_components: Vec<String> = index
+fn resolve_components_to_apply(
+    config: &JustUIConfig,
+    index: &RegistryIndex,
+    preset_name: &str,
+) -> Result<Option<Vec<String>>> {
+    let installed: Vec<&crate::registry::RegistryComponent> = index
         .components
         .iter()
         .filter(|c| {
@@ -215,101 +184,81 @@ fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
                 &config.tokens_dir,
                 &config.shared_dir,
             );
-            std::path::Path::new(&target_dir).exists()
+            Path::new(&target_dir).exists()
         })
-        .map(|c| c.name.clone())
         .collect();
 
-    if installed_components.is_empty() {
+    if installed.is_empty() {
         logger::warning("No installed components found. Run \"justui add\" first.");
-        return Ok(());
+        return Ok(None);
     }
 
-    let unsupported: Vec<&str> = installed_components
-        .iter()
-        .filter(|name| {
-            index
-                .components
-                .iter()
-                .find(|c| &c.name == *name)
-                .is_some_and(|c| !c.supported_presets.contains(&preset_name.to_string()))
-        })
-        .map(std::string::String::as_str)
-        .collect();
+    let mut to_apply = Vec::new();
+    let mut unsupported = Vec::new();
+    for comp in installed {
+        if comp.supported_presets.iter().any(|p| p == preset_name) {
+            to_apply.push(comp.name.clone());
+        } else {
+            unsupported.push(comp.name.as_str());
+        }
+    }
 
     if !unsupported.is_empty() {
         logger::warning(&format!(
-            "The following components do not support preset \"{}\": {}",
-            preset_name,
+            "The following components do not support preset \"{preset_name}\": {}",
             unsupported.join(", ")
         ));
         logger::warning("These components will be skipped and keep their current preset.");
     }
 
-    let to_apply: Vec<String> = installed_components
-        .into_iter()
-        .filter(|name| {
-            index
-                .components
-                .iter()
-                .find(|c| &c.name == name)
-                .is_some_and(|c| c.supported_presets.contains(&preset_name.to_string()))
-        })
-        .collect();
-
     if to_apply.is_empty() {
-        anyhow::bail!("No installed components support preset \"{preset_name}\".");
+        anyhow::bail!("no installed components support preset \"{preset_name}\"");
     }
 
-    if !auto_yes {
-        logger::stdout(&format!(
-            "\nApply preset \"{}\" to {} component(s)?",
-            preset_name,
-            to_apply.len()
-        ));
-        for name in &to_apply {
-            logger::stdout(&format!("  →  {name}"));
-        }
-        logger::stdout("");
+    Ok(Some(to_apply))
+}
 
-        let confirm = prompt::confirm(
-            &format!(
-                "Continue? Existing component files will be overwritten with the \"{preset_name}\" preset version."
-            ),
-            false,
-        );
-        if !confirm {
-            logger::info("Cancelled.");
-            return Ok(());
-        }
+fn confirm_preset_apply(preset_name: &str, to_apply: &[String]) -> bool {
+    logger::stdout(&format!(
+        "\nApply preset \"{preset_name}\" to {} component(s)?",
+        to_apply.len()
+    ));
+    for name in to_apply {
+        logger::stdout(&format!("  ->  {name}"));
     }
+    logger::stdout("");
 
-    let new_config = JustUIConfig {
-        preset: preset_name.to_string(),
-        ..config
-    };
+    prompt::confirm(
+        &format!(
+            "Continue? Existing component files will be overwritten with the \"{preset_name}\" preset version."
+        ),
+        false,
+    )
+}
 
+fn apply_components_with_preset(
+    to_apply: &[String],
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    new_config: &JustUIConfig,
+) -> (usize, Vec<String>) {
     let mut visited: HashSet<String> = HashSet::new();
-
-    logger::panel(&format!("Applying preset \"{preset_name}\""));
-
     let pb = indicatif::ProgressBar::new(to_apply.len() as u64);
-    pb.set_style(
-        indicatif::ProgressStyle::default_bar()
-            .template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {pos}/{len} {msg}")
-            .unwrap()
-            .progress_chars("#>-"),
-    );
+    let style = indicatif::ProgressStyle::default_bar()
+        .template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {pos}/{len} {msg}")
+        .unwrap_or_else(|_| indicatif::ProgressStyle::default_bar())
+        .progress_chars("#>-");
+    pb.set_style(style);
 
     let mut success_count = 0;
-    let mut fail_count = 0;
+    let mut failed = Vec::new();
 
-    for comp_name in &to_apply {
+    for comp_name in to_apply {
         pb.set_message(format!("Applying {comp_name}..."));
         match add_component(
             comp_name,
-            &index,
-            &client,
+            index,
+            client,
             &new_config.components_dir,
             &new_config.tokens_dir,
             &new_config.shared_dir,
@@ -323,7 +272,7 @@ fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
         ) {
             Ok(_) => success_count += 1,
             Err(e) => {
-                fail_count += 1;
+                failed.push(comp_name.clone());
                 logger::warning(&format!("Failed to apply \"{comp_name}\": {e}"));
             }
         }
@@ -331,24 +280,85 @@ fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
     }
 
     pb.finish_and_clear();
+    (success_count, failed)
+}
 
-    let new_yaml = new_config.to_yaml_string();
-    if let Err(e) = std::fs::write(config_path, new_yaml) {
-        anyhow::bail!("Failed to update {}: {}", JustUIConfig::CONFIG_FILE_NAME, e);
+fn write_config_atomic(config: &JustUIConfig) -> Result<()> {
+    let config_rel = ProjectRelPath::new(JustUIConfig::CONFIG_FILE_NAME)?;
+    let safe_config_path = safe_join(Path::new("."), &config_rel)?;
+    atomic_write(&safe_config_path, config.to_yaml_string())
+        .with_context(|| format!("updating {}", JustUIConfig::CONFIG_FILE_NAME))
+}
+
+fn sync_bootstrap_theme_preset(preset_name: &str) -> Result<()> {
+    let theme_rel = ProjectRelPath::new("lib/core/theme/just_theme.dart")?;
+    let theme_path = safe_join(Path::new("."), &theme_rel)?;
+    match theme_editor::update_bootstrap_preset(&theme_path, preset_name)? {
+        ThemeUpdateOutcome::Updated => {
+            dart_formatter::format_and_refresh_metadata(&theme_path);
+            logger::success("Updated preset in lib/core/theme/just_theme.dart");
+        }
+        ThemeUpdateOutcome::AlreadySynced => {}
+        ThemeUpdateOutcome::Skipped => {
+            logger::warning("Skipped lib/core/theme/just_theme.dart (missing or customized).");
+            logger::hint(&format!(
+                "update your JustThemeData preset to \"{preset_name}\" manually if needed"
+            ));
+        }
     }
+    Ok(())
+}
+
+fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
+    let (config, client, index) = load_config_and_index()?;
+    ensure_preset_exists(&index, preset_name)?;
+
+    if config.preset == preset_name {
+        logger::info(&format!("Preset \"{preset_name}\" is already active."));
+        return Ok(());
+    }
+
+    let Some(to_apply) = resolve_components_to_apply(&config, &index, preset_name)? else {
+        return Ok(());
+    };
+
+    if !auto_yes && !confirm_preset_apply(preset_name, &to_apply) {
+        logger::info("Cancelled.");
+        return Ok(());
+    }
+
+    let new_config = JustUIConfig {
+        preset: preset_name.to_string(),
+        ..config
+    };
+
+    logger::panel(&format!("Applying preset \"{preset_name}\""));
+    let (success_count, failed) =
+        apply_components_with_preset(&to_apply, &index, &client, &new_config);
+
+    if !failed.is_empty() {
+        anyhow::bail!(
+            "failed to apply preset \"{preset_name}\" to {} component(s): {}",
+            failed.len(),
+            failed.join(", ")
+        );
+    }
+
+    write_config_atomic(&new_config)?;
+    sync_bootstrap_theme_preset(preset_name)?;
 
     logger::summary(
         &format!("Preset \"{preset_name}\" applied successfully"),
         &[
-            crate::utils::logger::SummaryItem {
+            logger::SummaryItem {
                 label: "Succeeded".to_string(),
                 value: format!("{success_count} component(s)"),
             },
-            crate::utils::logger::SummaryItem {
+            logger::SummaryItem {
                 label: "Failed".to_string(),
-                value: format!("{fail_count} component(s)"),
+                value: "0 component(s)".to_string(),
             },
-            crate::utils::logger::SummaryItem {
+            logger::SummaryItem {
                 label: "Active preset".to_string(),
                 value: preset_name.to_string(),
             },
@@ -359,105 +369,5 @@ fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_preset_subcommands_dispatch() {
-        let info_sub = PresetSubcommands::Info {
-            name: "default".to_string(),
-        };
-        if let PresetSubcommands::Info { name } = info_sub {
-            assert_eq!(name, "default");
-        }
-    }
-
-    #[test]
-    fn test_preset_run_uninitialized() {
-        let _lock = crate::utils::lock_test_mutex();
-        let temp_dir = tempfile::tempdir().unwrap();
-        let _guard = crate::utils::set_dir(temp_dir.path());
-
-        // Without config file, preset commands return Err
-        assert!(run_list().is_err());
-        assert!(run_info("default").is_err());
-        assert!(run_apply("default", true).is_err());
-        assert!(run(None, Some("default".to_string()), true, false, None, true).is_err());
-        assert!(run(None, None, false, true, None, true).is_err());
-        assert!(run(None, None, false, false, Some("default".to_string()), true).is_err());
-    }
-
-    #[test]
-    fn test_preset_run_initialized_with_local_registry() {
-        let _lock = crate::utils::lock_test_mutex();
-        let temp_dir = tempfile::tempdir().unwrap();
-        let _guard = crate::utils::set_dir(temp_dir.path());
-
-        let registry_dir = temp_dir.path().join("registry");
-        std::fs::create_dir_all(registry_dir.join("components/button")).unwrap();
-        std::fs::write(
-            registry_dir.join("index.json"),
-            serde_json::to_string(&serde_json::json!({
-                "version": "0.1.0",
-                "presets": ["default", "neobrutalism"],
-                "components": [{
-                    "name": "button",
-                    "version": "0.1.0",
-                    "description": "Button",
-                    "category": "primitives",
-                    "supportedPresets": ["default", "neobrutalism"],
-                    "registryDependencies": [],
-                    "pubDependencies": {},
-                    "files": {
-                        "default": [{
-                            "name": "just_button.dart",
-                            "path": "components/button/just_button.dart",
-                            "checksum": "sha256:111"
-                        }],
-                        "neobrutalism": [{
-                            "name": "just_button.dart",
-                            "path": "components/button/just_button.dart",
-                            "checksum": "sha256:222"
-                        }]
-                    }
-                }]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-
-        std::fs::write(
-            registry_dir.join("components/button/just_button.dart"),
-            "class JustButton {}",
-        )
-        .unwrap();
-        std::fs::write("pubspec.yaml", "name: test_app").unwrap();
-        std::fs::write(
-            "justui.config.yaml",
-            format!("components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\nregistry_url: {}\n", registry_dir.display()),
-        )
-        .unwrap();
-
-        // Scaffold installed component directory so run_apply finds installed components
-        std::fs::create_dir_all("lib/ui/button").unwrap();
-        std::fs::write("lib/ui/button/just_button.dart", "class JustButton {}").unwrap();
-
-        // 1. run_list
-        assert!(run_list().is_ok());
-
-        // 2. run_info (existing preset)
-        assert!(run_info("default").is_ok());
-
-        // 3. run_info (non-existent preset)
-        assert!(run_info("invalid_preset").is_err());
-
-        // 4. run_apply (to same active preset -> notice info)
-        assert!(run_apply("default", true).is_ok());
-
-        // 5. run_apply (to neobrutalism preset with auto_yes)
-        assert!(run_apply("neobrutalism", true).is_ok());
-
-        // 6. run_apply (to non-existent preset -> error notice)
-        assert!(run_apply("nonexistent_preset", true).is_err());
-    }
-}
+#[path = "preset_tests.rs"]
+mod tests;

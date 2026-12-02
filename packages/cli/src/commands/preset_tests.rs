@@ -1,0 +1,192 @@
+use super::*;
+use sha2::{Digest, Sha256};
+
+fn sha256_prefixed(content: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(content.as_bytes());
+    format!("sha256:{}", hex::encode(hasher.finalize()))
+}
+
+fn write_local_registry(registry_dir: &std::path::Path, button_code: &str, neo_checksum: &str) {
+    std::fs::create_dir_all(registry_dir.join("components/button")).unwrap();
+    let default_checksum = sha256_prefixed(button_code);
+    std::fs::write(
+        registry_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "0.1.0",
+            "presets": ["default", "neobrutalism"],
+            "components": [{
+                "name": "button",
+                "version": "0.1.0",
+                "description": "Button",
+                "category": "primitives",
+                "supportedPresets": ["default", "neobrutalism"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": default_checksum
+                    }],
+                    "neobrutalism": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": neo_checksum
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write(
+        registry_dir.join("components/button/just_button.dart"),
+        button_code,
+    )
+    .unwrap();
+}
+
+fn setup_initialized_project(registry_dir: &std::path::Path, preset: &str) {
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        "justui.config.yaml",
+        format!(
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: {preset}\nregistry_url: {}\n",
+            registry_dir.display()
+        ),
+    )
+    .unwrap();
+    std::fs::create_dir_all("lib/ui/button").unwrap();
+    std::fs::write("lib/ui/button/just_button.dart", "class JustButton {}").unwrap();
+}
+
+#[test]
+fn test_preset_subcommands_dispatch() {
+    let info_sub = PresetSubcommands::Info {
+        name: "default".to_string(),
+    };
+    if let PresetSubcommands::Info { name } = info_sub {
+        assert_eq!(name, "default");
+    }
+}
+
+#[test]
+fn test_preset_run_uninitialized() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    assert!(run_list().is_err());
+    assert!(run_info("default").is_err());
+    assert!(run_apply("default", true).is_err());
+    assert!(run(None, Some("default".to_string()), true, false, None, true).is_err());
+    assert!(run(None, None, false, true, None, true).is_err());
+    assert!(run(None, None, false, false, Some("default".to_string()), true).is_err());
+}
+
+#[test]
+fn test_preset_run_initialized_with_local_registry() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let registry_dir = temp_dir.path().join("registry");
+    let code = "class JustButton {}";
+    let valid_hash = sha256_prefixed(code);
+    write_local_registry(&registry_dir, code, &valid_hash);
+    setup_initialized_project(&registry_dir, "default");
+
+    assert!(run_list().is_ok());
+    assert!(run_info("default").is_ok());
+    assert!(run_info("invalid_preset").is_err());
+    assert!(run_apply("default", true).is_ok());
+    assert!(run_apply("neobrutalism", true).is_ok());
+    assert!(run_apply("nonexistent_preset", true).is_err());
+}
+
+#[test]
+fn test_preset_apply_updates_just_theme_dart() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let registry_dir = temp_dir.path().join("registry");
+    let code = "class JustButton {}";
+    let valid_hash = sha256_prefixed(code);
+    write_local_registry(&registry_dir, code, &valid_hash);
+    setup_initialized_project(&registry_dir, "default");
+
+    std::fs::create_dir_all("lib/core/theme").unwrap();
+    std::fs::write(
+        "lib/core/theme/just_theme.dart",
+        "final justThemeLight = JustThemeData.fromSeed(\n  const Color(0xFF3B82F6),\n  isDark: false,\n);\n",
+    )
+    .unwrap();
+
+    run_apply("neobrutalism", true).unwrap();
+
+    let theme_after = std::fs::read_to_string("lib/core/theme/just_theme.dart").unwrap();
+    assert!(
+        theme_after.contains("preset: JustThemePreset.neobrutalism,"),
+        "expected just_theme.dart to switch to neobrutalism, got:\n{theme_after}"
+    );
+
+    run_apply("default", true).unwrap();
+    let theme_reverted = std::fs::read_to_string("lib/core/theme/just_theme.dart").unwrap();
+    assert!(
+        theme_reverted.contains("preset: JustThemePreset.default_,"),
+        "expected just_theme.dart to switch back to default_, got:\n{theme_reverted}"
+    );
+}
+
+#[test]
+fn test_preset_apply_skips_custom_just_theme_without_error() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let registry_dir = temp_dir.path().join("registry");
+    let code = "class JustButton {}";
+    let valid_hash = sha256_prefixed(code);
+    write_local_registry(&registry_dir, code, &valid_hash);
+    setup_initialized_project(&registry_dir, "default");
+
+    std::fs::create_dir_all("lib/core/theme").unwrap();
+    let custom_theme = "final customTheme = myCompanyThemeBuilder();\n";
+    std::fs::write("lib/core/theme/just_theme.dart", custom_theme).unwrap();
+
+    run_apply("neobrutalism", true).unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string("lib/core/theme/just_theme.dart").unwrap(),
+        custom_theme
+    );
+    let config = std::fs::read_to_string("justui.config.yaml").unwrap();
+    assert!(config.contains("preset: neobrutalism"));
+}
+
+#[test]
+fn test_preset_apply_aborts_config_update_on_component_failure() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let registry_dir = temp_dir.path().join("registry");
+    let code = "class JustButton {}";
+    let bogus_checksum = format!("sha256:{}", "0".repeat(64));
+    write_local_registry(&registry_dir, code, &bogus_checksum);
+    setup_initialized_project(&registry_dir, "default");
+
+    let res = run_apply("neobrutalism", true);
+    assert!(
+        res.is_err(),
+        "run_apply must fail when a component fails checksum verification"
+    );
+
+    let config = std::fs::read_to_string("justui.config.yaml").unwrap();
+    assert!(
+        config.contains("preset: default"),
+        "justui.config.yaml must retain previous preset on component failure"
+    );
+}

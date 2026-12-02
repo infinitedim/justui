@@ -1,3 +1,10 @@
+//! Theme file editing utilities for Dart theme registration and preset sync.
+//!
+//! # Invariants
+//! - Never remove or reformat `// CLI:REGISTER_EXTENSIONS` in `theme_data_material.dart`.
+//! - All theme writes use `path_guard::atomic_write`.
+//! - Preset names are validated as safe Dart identifiers before rewriting `just_theme.dart`.
+
 #![expect(
     clippy::missing_errors_doc,
     clippy::too_many_lines,
@@ -5,7 +12,207 @@
 )]
 
 use anyhow::{Context, Result};
+use regex::Regex;
 use std::path::Path;
+use std::sync::LazyLock;
+
+static PRESET_ARG_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(preset\s*:\s*)(?:JustThemePreset\.[a-zA-Z0-9_]+|\.[a-zA-Z0-9_]+)")
+        .expect("invariant: preset arg regex is valid")
+});
+
+static PRESET_IDENT_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[a-z][a-z0-9_]*$").expect("invariant: preset ident regex is valid")
+});
+
+/// Outcome of attempting to sync the active preset in `lib/core/theme/just_theme.dart`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThemeUpdateOutcome {
+    /// The file was updated atomically on disk.
+    Updated,
+    /// Recognizable `JustThemeData` calls were found and already used the target preset.
+    AlreadySynced,
+    /// The file was missing or customized without recognizable `JustThemeData` calls.
+    Skipped,
+}
+
+fn dart_preset_enum_value(preset: &str) -> Result<String> {
+    if !PRESET_IDENT_REGEX.is_match(preset) {
+        anyhow::bail!("invalid preset identifier: {preset}");
+    }
+    if preset == "default" {
+        Ok("JustThemePreset.default_".to_string())
+    } else {
+        Ok(format!("JustThemePreset.{preset}"))
+    }
+}
+
+fn find_matching_paren(src: &str, open_idx: usize) -> Option<usize> {
+    let bytes = src.as_bytes();
+    let mut depth: usize = 0;
+    let mut quote: Option<u8> = None;
+    let mut i = open_idx;
+    while i < bytes.len() {
+        let b = bytes[i];
+        let next = bytes.get(i + 1).copied();
+        if let Some(q) = quote {
+            if b == b'\\' {
+                i += 2;
+                continue;
+            }
+            if b == q {
+                quote = None;
+            }
+        } else if b == b'/' && next == Some(b'/') {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        } else if b == b'/' && next == Some(b'*') {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i += 2;
+            continue;
+        } else {
+            match b {
+                b'\'' | b'"' => quote = Some(b),
+                b'(' => depth += 1,
+                b')' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        return Some(i);
+                    }
+                }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn next_theme_call_open_paren(src: &str, from: usize) -> Option<usize> {
+    const PREFIX: &str = "JustThemeData";
+    let mut search_from = from;
+    while let Some(rel) = src[search_from..].find(PREFIX) {
+        let start = search_from + rel;
+        let prev_ok = start == 0
+            || !src[..start]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+        let after = start + PREFIX.len();
+        search_from = after;
+        if !prev_ok {
+            continue;
+        }
+        let rest = &src[after..];
+        if rest.starts_with(".fromSeed(") {
+            return Some(after + ".fromSeed".len());
+        }
+        if rest.starts_with('(') {
+            return Some(after);
+        }
+    }
+    None
+}
+
+fn insert_preset_arg(args: &str, dart_preset: &str) -> String {
+    let trimmed_end = args.trim_end();
+    let trailing_ws = &args[trimmed_end.len()..];
+    let needs_comma = !trimmed_end.is_empty() && !trimmed_end.ends_with(',');
+    let comma = if needs_comma { "," } else { "" };
+
+    if args.contains('\n') {
+        let indent = args
+            .lines()
+            .find_map(|line| {
+                let t = line.trim();
+                if t.is_empty() {
+                    None
+                } else {
+                    Some(
+                        line.chars()
+                            .take_while(|c| c.is_whitespace())
+                            .collect::<String>(),
+                    )
+                }
+            })
+            .unwrap_or_else(|| "  ".to_string());
+        let tail = if trailing_ws.contains('\n') {
+            trailing_ws
+        } else {
+            "\n"
+        };
+        format!("{trimmed_end}{comma}\n{indent}preset: {dart_preset},{tail}")
+    } else if trimmed_end.is_empty() {
+        format!("preset: {dart_preset}")
+    } else {
+        format!("{trimmed_end}{comma} preset: {dart_preset}")
+    }
+}
+
+fn rewrite_bootstrap_theme_preset(content: &str, dart_preset: &str) -> Option<String> {
+    let mut out = String::with_capacity(content.len() + 64);
+    let mut cursor = 0;
+    let mut found_call = false;
+
+    while let Some(open_idx) = next_theme_call_open_paren(content, cursor) {
+        let Some(close_idx) = find_matching_paren(content, open_idx) else {
+            break;
+        };
+        found_call = true;
+        out.push_str(&content[cursor..=open_idx]);
+        let args = &content[open_idx + 1..close_idx];
+        if PRESET_ARG_REGEX.is_match(args) {
+            let replaced = PRESET_ARG_REGEX.replace_all(args, format!("${{1}}{dart_preset}"));
+            out.push_str(&replaced);
+        } else {
+            out.push_str(&insert_preset_arg(args, dart_preset));
+        }
+        out.push(')');
+        cursor = close_idx + 1;
+    }
+
+    if !found_call {
+        return None;
+    }
+    out.push_str(&content[cursor..]);
+    Some(out)
+}
+
+/// Updates the `preset:` argument on `JustThemeData` / `JustThemeData.fromSeed` calls
+/// inside a generated `just_theme.dart` file.
+///
+/// Missing or customized files without recognizable `JustThemeData` calls return
+/// `Ok(ThemeUpdateOutcome::Skipped)` without modifying disk.
+///
+/// # Errors
+/// Returns an error if `preset` is not a valid Dart identifier, or if reading/writing fails.
+pub fn update_bootstrap_preset(theme_file_path: &Path, preset: &str) -> Result<ThemeUpdateOutcome> {
+    let dart_preset = dart_preset_enum_value(preset)?;
+    if !theme_file_path.exists() {
+        return Ok(ThemeUpdateOutcome::Skipped);
+    }
+
+    let content = std::fs::read_to_string(theme_file_path)
+        .with_context(|| format!("reading theme file {}", theme_file_path.display()))?;
+
+    let Some(updated) = rewrite_bootstrap_theme_preset(&content, &dart_preset) else {
+        return Ok(ThemeUpdateOutcome::Skipped);
+    };
+
+    if updated == content {
+        return Ok(ThemeUpdateOutcome::AlreadySynced);
+    }
+
+    crate::utils::path_guard::atomic_write(theme_file_path, &updated)
+        .with_context(|| format!("updating theme file {}", theme_file_path.display()))?;
+    Ok(ThemeUpdateOutcome::Updated)
+}
 
 /// Registers a component's `ThemeExtension` class inside `lib/core/theme/theme_data_material.dart`.
 pub fn register_theme_extension(
@@ -104,98 +311,5 @@ pub fn register_theme_extension(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use tempfile::tempdir;
-
-    #[test]
-    fn test_register_theme_extension() {
-        let dir = tempdir().unwrap();
-        let theme_path = dir.path().join("theme_data_material.dart");
-
-        // 1. Non-existent file
-        assert!(
-            !register_theme_extension(
-                &theme_path,
-                "my_app",
-                "widgets/button/just_button_theme.dart",
-                "JustButtonTheme"
-            )
-            .unwrap()
-        );
-
-        // 2. Initial theme file with 8-space indented marker
-        let initial_code = r"import 'package:flutter/material.dart';
-
-import 'theme_data.dart';
-
-      extensions: const [
-        // CLI:REGISTER_EXTENSIONS
-      ],
-";
-        std::fs::write(&theme_path, initial_code).unwrap();
-
-        // 3. Register first extension
-        let registered = register_theme_extension(
-            &theme_path,
-            "my_app",
-            "package:my_app/widgets/button/just_button_theme.dart",
-            "JustButtonTheme",
-        )
-        .unwrap();
-        assert!(registered);
-
-        let updated = std::fs::read_to_string(&theme_path).unwrap();
-        assert!(updated.contains("import 'package:my_app/widgets/button/just_button_theme.dart';"));
-        assert!(
-            updated
-                .contains("        JustButtonTheme.defaults,\n        // CLI:REGISTER_EXTENSIONS")
-        );
-
-        // 4. Register duplicate extension (should return false)
-        let duplicate = register_theme_extension(
-            &theme_path,
-            "my_app",
-            "package:my_app/widgets/button/just_button_theme.dart",
-            "JustButtonTheme",
-        )
-        .unwrap();
-        assert!(!duplicate);
-
-        // 5. Register second extension
-        let second_registered = register_theme_extension(
-            &theme_path,
-            "my_app",
-            "package:my_app/widgets/card/just_card_theme.dart",
-            "JustCardTheme",
-        )
-        .unwrap();
-        assert!(second_registered);
-
-        let second_updated = std::fs::read_to_string(&theme_path).unwrap();
-        assert!(
-            second_updated.contains("import 'package:my_app/widgets/card/just_card_theme.dart';")
-        );
-        assert!(second_updated.contains("        JustButtonTheme.defaults,\n        JustCardTheme.defaults,\n        // CLI:REGISTER_EXTENSIONS"));
-
-        // 6. Legacy pattern check
-        let legacy_path = dir.path().join("legacy_theme.dart");
-        std::fs::write(
-            &legacy_path,
-            "const JustButtonTheme()\n// CLI:REGISTER_EXTENSIONS",
-        )
-        .unwrap();
-        assert!(
-            !register_theme_extension(&legacy_path, "my_app", "button.dart", "JustButtonTheme")
-                .unwrap()
-        );
-
-        // 7. Theme file without marker
-        let no_match_path = dir.path().join("no_match_theme.dart");
-        std::fs::write(&no_match_path, "// simple file without theme extensions\n").unwrap();
-        assert!(
-            !register_theme_extension(&no_match_path, "my_app", "button.dart", "JustButtonTheme")
-                .unwrap()
-        );
-    }
-}
+#[path = "theme_editor_tests.rs"]
+mod tests;

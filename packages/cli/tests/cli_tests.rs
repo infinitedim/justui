@@ -879,6 +879,20 @@ mod cli_integration {
         let content = std::fs::read_to_string(&installed_file).unwrap();
         assert!(content.contains(default_content));
 
+        std::fs::create_dir_all(dir.path().join("lib/core/theme")).unwrap();
+        std::fs::write(
+            dir.path().join("lib/core/theme/just_theme.dart"),
+            "final justThemeLight = JustThemeData.fromSeed(\n  const Color(0xFF3B82F6),\n  isDark: false,\n);\n",
+        )
+        .unwrap();
+
+        justui()
+            .current_dir(dir.path())
+            .args(["preset", "apply", "neobrutalism"])
+            .assert()
+            .code(2)
+            .stderr(predicates::str::contains("use -y to run non-interactively"));
+
         justui()
             .current_dir(dir.path())
             .args(["preset", "apply", "neobrutalism", "--yes"])
@@ -895,6 +909,10 @@ mod cli_integration {
 
         let content_after = std::fs::read_to_string(&installed_file).unwrap();
         assert!(content_after.contains(neobrutalism_content));
+
+        let theme_after =
+            std::fs::read_to_string(dir.path().join("lib/core/theme/just_theme.dart")).unwrap();
+        assert!(theme_after.contains("preset: JustThemePreset.neobrutalism,"));
     }
 
     #[test]
