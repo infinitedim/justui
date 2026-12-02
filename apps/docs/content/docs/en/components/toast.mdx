@@ -36,7 +36,7 @@ First, ensure your application root or page is wrapped in a `JustToastScope`:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 Widget build(BuildContext context) {
   return JustToastScope(
@@ -53,7 +53,8 @@ Then, trigger a simple informational toast alert:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 Widget buildButton(BuildContext context) {
   return JustButton(
@@ -75,7 +76,8 @@ You can customize the toast with a custom duration, prefix icons, and call-to-ac
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 void triggerAdvancedToast(BuildContext context) {
   context.justToast.show(
@@ -104,7 +106,8 @@ Use `JustToastSurface` to render a toast card inline in a widget tree with an op
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
+import 'package:your_app/widgets/toast/just_toast_style.dart';
 
 Widget buildInlineToast(BuildContext context) {
   return const JustToastSurface(

@@ -36,7 +36,7 @@ First, ensure your application root or page is wrapped in a `JustSheetScope`:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget build(BuildContext context) {
   return JustSheetScope(
@@ -51,6 +51,8 @@ Then, trigger a standard bottom sheet drawer:
 ```dart
 import 'package:material_ui/material_ui.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget buildTrigger(BuildContext context) {
   return JustButton(
@@ -91,6 +93,7 @@ You can customize sheets to enter from the left or right (often used for sidebar
 ```dart
 import 'package:material_ui/material_ui.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 void showLeftSidebarSheet(BuildContext context) {
   context.justSheet.show(
@@ -129,6 +132,8 @@ Use `JustSheetSurface` to embed the sheet surface chrome directly in a widget tr
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
+import 'package:your_app/widgets/sheet/just_sheet_style.dart';
 
 Widget buildInlineSheet(BuildContext context) {
   return JustSheetSurface(

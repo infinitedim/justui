@@ -34,7 +34,8 @@ Wrap any widget (such as a standard button or text label) with `JustTooltip` and
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+import 'package:your_app/widgets/tooltip/just_tooltip.dart';
 
 Widget buildTooltipExample(BuildContext context) {
   return JustTooltip(
@@ -55,7 +56,7 @@ You can customize the tooltip trigger delays, positions, and styling:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/tooltip/just_tooltip.dart';
 
 Widget buildAdvancedTooltip(BuildContext context) {
   return JustTooltip(
@@ -76,7 +77,8 @@ Use `JustTooltipBubble` to render the themed tooltip bubble surface directly in 
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/tooltip/just_tooltip.dart';
+import 'package:your_app/widgets/tooltip/just_tooltip_style.dart';
 
 Widget buildInlineTooltipBubble(BuildContext context) {
   return const JustTooltipBubble(

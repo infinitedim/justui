@@ -25,7 +25,7 @@ A simple example of using `JustSlider` to select a single numeric value.
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/slider/just_slider.dart';
 
 class SliderBasicExample extends StatefulWidget {
   const SliderBasicExample({super.key});
@@ -59,7 +59,7 @@ An example of using `JustSlider.range` to select a range of values with two thum
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/slider/just_slider.dart';
 
 class SliderRangeExample extends StatefulWidget {
   const SliderRangeExample({super.key});
@@ -93,7 +93,9 @@ An advanced example showing discrete snapping (`divisions`), a floating value to
 
 ```dart
 import 'package:material_ui/material_ui.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/slider/just_slider.dart';
+import 'package:your_app/widgets/slider/just_slider_style.dart';
+import 'package:your_app/widgets/slider/just_slider_theme.dart';
 
 class SliderAdvancedExample extends StatefulWidget {
   const SliderAdvancedExample({super.key});
