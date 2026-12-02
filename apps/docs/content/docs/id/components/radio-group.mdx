@@ -26,7 +26,7 @@ Pilihan paket langganan secara vertikal:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio-group/just_radio_group.dart';
 
 Widget buildBasicRadioGroup(BuildContext context, String? selectedPlan, ValueChanged<String> onChanged) {
   return JustRadioGroup<String>(
@@ -48,6 +48,7 @@ Grup radio horizontal dengan salah satu opsi berstatus dinonaktifkan:
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio-group/just_radio_group.dart';
 
 Widget buildAdvancedRadioGroup(BuildContext context, String? selectedMethod, ValueChanged<String> onChanged) {
   return JustRadioGroup<String>(
