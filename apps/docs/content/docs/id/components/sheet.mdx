@@ -36,7 +36,7 @@ Pertama, pastikan akar aplikasi atau halaman kamu dibungkus dengan `JustSheetSco
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget build(BuildContext context) {
   return JustSheetScope(
@@ -51,6 +51,8 @@ Kemudian, pemicu drawer bottom sheet standar:
 ```dart
 import 'package:material_ui/material_ui.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget buildTrigger(BuildContext context) {
   return JustButton(
@@ -91,6 +93,7 @@ Kamu dapat menyesuaikan sheet untuk masuk dari sebelah kiri atau kanan (sering d
 ```dart
 import 'package:material_ui/material_ui.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 void showLeftSidebarSheet(BuildContext context) {
   context.justSheet.show(
@@ -129,6 +132,8 @@ Gunakan `JustSheetSurface` untuk menyematkan tampilan permukaan sheet langsung d
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
+import 'package:your_app/widgets/sheet/just_sheet_style.dart';
 
 Widget buildInlineSheet(BuildContext context) {
   return JustSheetSurface(

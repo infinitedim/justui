@@ -16,7 +16,9 @@ Berikut adalah contoh penggunaan dasar `JustSkeleton` untuk membungkus komponen 
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Colors;
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/card/just_card.dart';
+import 'package:your_app/widgets/skeleton/just_skeleton.dart';
 
 class BasicSkeletonExample extends StatelessWidget {
   final bool isLoading;
@@ -66,7 +68,8 @@ Contoh penggunaan lanjutan menggunakan pembuat manual lingkaran (`JustSkeleton.c
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Colors, Icons;
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+import 'package:your_app/widgets/skeleton/just_skeleton.dart';
 
 class AdvancedSkeletonExample extends StatelessWidget {
   final bool isLoading;
