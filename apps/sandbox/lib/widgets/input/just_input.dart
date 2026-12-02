@@ -1,4 +1,4 @@
-// justui-meta: registry=5eb8d9d5df03fb8b2ee2c60d138ff37112da7a421ae3eed1230d4e4c2de52c06 local=a6af26cf016fb0155080cf309fae5a2ffb3555633ac462a14f00d57538fa09d4
+// justui-meta: registry=15aaeaed27907569dbb1e553de408e9533863e161033ee10fbf7bd0be57015c2 local=8f984be6e786942a7b2df483c365f5f5b98dbe1d292b860a1a913164f5062424
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -1131,7 +1131,8 @@ class JustFormInput extends FormField<String> {
              field.didChange(val);
            }
 
-           return JustInput(
+           return _buildFormVariantInput(
+             variant: variant,
              label: label,
              hint: hint,
              helper: helper,
@@ -1145,4 +1146,161 @@ class JustFormInput extends FormField<String> {
            );
          },
        );
+}
+
+Widget _buildFormVariantInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  return switch (variant) {
+    .otp => JustInput.otp(
+      length: 6,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .number || .textarea => _buildSpecializedFormInput(
+      variant: variant,
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .text || .password || .search => _buildTextualFormInput(
+      variant: variant,
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+  };
+}
+
+Widget _buildSpecializedFormInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  return switch (variant) {
+    .number => JustInput.number(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .textarea => JustInput.textarea(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    _ => throw ArgumentError.value(
+      variant,
+      'variant',
+      'Expected number/textarea',
+    ),
+  };
+}
+
+Widget _buildTextualFormInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  return switch (variant) {
+    .password => JustInput.password(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .search => JustInput.search(
+      label: label,
+      hint: hint ?? 'Search...',
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .text => JustInput(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    _ => throw ArgumentError.value(
+      variant,
+      'variant',
+      'Expected text/password/search',
+    ),
+  };
 }
