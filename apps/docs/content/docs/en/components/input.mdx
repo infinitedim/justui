@@ -25,7 +25,7 @@ Basic usage example of `JustInput` for standard text entry:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/input/just_input.dart';
 
 Widget buildBasicInput(BuildContext context) {
   return JustInput(
@@ -45,6 +45,8 @@ Advanced usage example for a password input with form validation, and a separate
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Divider;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/input/just_input.dart';
 
 class InputAdvancedScreen extends StatefulWidget {
   const InputAdvancedScreen({super.key});
