@@ -302,6 +302,11 @@ impl RegistryClient {
         self.fetch_index()
     }
 
+    /// Fetches a registry file from either a remote HTTPS/localhost registry or a local directory.
+    ///
+    /// # Errors
+    /// Returns an error if `relative_path` is invalid, network access is disabled, the response
+    /// exceeds `MAX_RESPONSE_BYTES`, or the HTTP/filesystem read fails.
     pub async fn fetch_file_content_async(&self, relative_path: &str) -> Result<String> {
         validate_registry_path(relative_path)?;
 
@@ -324,23 +329,9 @@ impl RegistryClient {
             let url = format!("{clean_base}{relative_path}");
 
             let client = crate::utils::http_client::make_client()?;
-            match self.fetch_http_capped(&client, &url).await {
-                Ok(text) => Ok(text),
-                Err(e) => {
-                    let tag_pattern = format!("/v{}/", env!("CARGO_PKG_VERSION"));
-                    if url.contains(&tag_pattern) {
-                        let fallback_url = url.replace(&tag_pattern, "/main/");
-                        if let Ok(fallback_text) =
-                            self.fetch_http_capped(&client, &fallback_url).await
-                        {
-                            return Ok(fallback_text);
-                        }
-                    }
-                    Err(anyhow::anyhow!(
-                        "Failed to fetch from registry ({url}): {e}"
-                    ))
-                }
-            }
+            self.fetch_http_capped(&client, &url)
+                .await
+                .with_context(|| format!("failed to fetch from registry ({url})"))
         } else {
             let path = std::path::Path::new(&self.base_url).join(relative_path);
             let metadata = tokio::fs::metadata(&path)

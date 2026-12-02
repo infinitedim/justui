@@ -1916,6 +1916,40 @@ mod cli_integration {
         assert!(ok_res.is_ok(), "200 HTTP response should be Ok");
     }
 
+    #[tokio::test]
+    async fn wiremock_registry_fetch_does_not_fallback_to_main() {
+        use justui_cli::registry::RegistryClient;
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let mock_server = MockServer::start().await;
+        let version = env!("CARGO_PKG_VERSION");
+
+        Mock::given(method("GET"))
+            .and(path(format!("/v{version}/registry/index.json")))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&mock_server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/main/registry/index.json"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_string(r#"{"version":"1.0.0","components":[],"presets":[]}"#),
+            )
+            .expect(0)
+            .mount(&mock_server)
+            .await;
+
+        let client = RegistryClient::new(format!("{}/v{version}/registry", mock_server.uri()));
+        let res = client.fetch_file_content_async("index.json").await;
+        assert!(
+            res.is_err(),
+            "404 on versioned tag must error and never fall back to /main/"
+        );
+    }
+
     proptest::proptest! {
         #[test]
         fn proptest_safe_join_rejects_parent_dir_escape(sub in "[a-zA-Z0-9_]{1,10}") {
