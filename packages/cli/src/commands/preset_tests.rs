@@ -1,4 +1,5 @@
 use super::*;
+use crate::utils::trust_store::TestTrustGuard;
 use sha2::{Digest, Sha256};
 
 fn sha256_prefixed(content: &str) -> String {
@@ -74,6 +75,7 @@ fn test_preset_subcommands_dispatch() {
 #[test]
 fn test_preset_run_uninitialized() {
     let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
 
@@ -88,6 +90,7 @@ fn test_preset_run_uninitialized() {
 #[test]
 fn test_preset_run_initialized_with_local_registry() {
     let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
 
@@ -108,6 +111,7 @@ fn test_preset_run_initialized_with_local_registry() {
 #[test]
 fn test_preset_apply_updates_just_theme_dart() {
     let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
 
@@ -143,6 +147,7 @@ fn test_preset_apply_updates_just_theme_dart() {
 #[test]
 fn test_preset_apply_skips_custom_just_theme_without_error() {
     let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
 
@@ -169,6 +174,7 @@ fn test_preset_apply_skips_custom_just_theme_without_error() {
 #[test]
 fn test_preset_apply_aborts_config_update_on_component_failure() {
     let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
 

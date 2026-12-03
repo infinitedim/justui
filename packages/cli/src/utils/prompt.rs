@@ -64,7 +64,7 @@ pub fn confirm(message: &str, default: bool) -> bool {
         require_interactive_or_exit();
         return default;
     }
-    let mut stdin = io::BufReader::new(io::stdin());
+    let mut stdin = io::stdin().lock();
     let mut stderr = io::stderr();
     confirm_with_input(&mut stdin, &mut stderr, message, default)
 }
@@ -126,7 +126,7 @@ pub fn ask(message: &str, default_value: &str) -> String {
         require_interactive_or_exit();
         return default_value.to_string();
     }
-    let mut stdin = io::BufReader::new(io::stdin());
+    let mut stdin = io::stdin().lock();
     let mut stderr = io::stderr();
     ask_with_input(&mut stdin, &mut stderr, message, default_value)
 }

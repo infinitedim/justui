@@ -3,21 +3,24 @@
 //! # Invariants
 //! - `justui.config.yaml` and `lib/core/theme/just_theme.dart` writes go through `safe_join`
 //!   and `path_guard::atomic_write`.
-//! - Partial component failures abort before updating `justui.config.yaml` or `just_theme.dart`.
-//! - Missing or customized `lib/core/theme/just_theme.dart` files are skipped with a warning
-//!   rather than overwritten or failing the command.
+//! - Untrusted custom registries are rejected by `trust_store::ensure_registry_trusted`.
+//! - Preset names are validated before modifying any component, config, or theme file.
+//! - Partial component failures or theme-sync failures abort before updating `justui.config.yaml`.
 
 use anyhow::{Context, Result};
 use clap::Subcommand;
 use std::collections::HashSet;
 use std::path::Path;
 
-use crate::commands::add::add_component;
+use crate::commands::add::{
+    AddComponentOptions, InstallDirs, PubDepsPolicy, add_component_with_options,
+    confirm_missing_pub_deps, resolve_all_components,
+};
 use crate::config::JustUIConfig;
-use crate::registry::{RegistryClient, RegistryIndex};
+use crate::registry::{RegistryClient, RegistryIndex, validate_preset_name};
 use crate::utils::path_guard::{ProjectRelPath, atomic_write, safe_join};
 use crate::utils::theme_editor::{self, ThemeUpdateOutcome};
-use crate::utils::{dart_formatter, logger, prompt};
+use crate::utils::{dart_formatter, logger, prompt, trust_store};
 
 /// Subcommands supported under `justui preset`.
 #[derive(Subcommand, Debug, Clone)]
@@ -39,8 +42,8 @@ pub enum PresetSubcommands {
 /// Entry point for `justui preset`.
 ///
 /// # Errors
-/// Returns an error if the project is not initialized, the registry cannot be fetched,
-/// the requested preset does not exist, or applying components/updating config fails.
+/// Returns an error if the project is not initialized, the registry is untrusted or unreachable,
+/// the requested preset does not exist or is invalid, or applying components/config fails.
 pub fn run(
     subcommand: Option<PresetSubcommands>,
     name: Option<String>,
@@ -79,12 +82,18 @@ pub fn run(
 fn load_config_and_index() -> Result<(JustUIConfig, RegistryClient, RegistryIndex)> {
     let config_path = Path::new(JustUIConfig::CONFIG_FILE_NAME);
     if !config_path.exists() {
-        anyhow::bail!("project not initialized; run \"justui init\" first");
+        logger::hint("run \"justui init\" first");
+        anyhow::bail!("project not initialized");
     }
 
     let content = std::fs::read_to_string(config_path)
         .with_context(|| format!("reading {}", config_path.display()))?;
     let config = JustUIConfig::from_yaml(&content);
+
+    trust_store::ensure_registry_trusted(
+        &config.registry_url,
+        trust_store::get_trust_registry_flag(),
+    )?;
 
     let client = RegistryClient::new(config.registry_url.clone());
     let index = client
@@ -95,9 +104,8 @@ fn load_config_and_index() -> Result<(JustUIConfig, RegistryClient, RegistryInde
 
 fn ensure_preset_exists(index: &RegistryIndex, preset_name: &str) -> Result<()> {
     if !index.presets.iter().any(|p| p == preset_name) {
-        anyhow::bail!(
-            "preset \"{preset_name}\" not found in registry; run \"justui preset list\" to see available presets"
-        );
+        logger::hint("run \"justui preset list\" to see available presets");
+        anyhow::bail!("preset \"{preset_name}\" not found in registry");
     }
     Ok(())
 }
@@ -131,6 +139,7 @@ fn run_list() -> Result<()> {
 }
 
 fn run_info(preset_name: &str) -> Result<()> {
+    validate_preset_name(preset_name)?;
     let (config, _client, index) = load_config_and_index()?;
     ensure_preset_exists(&index, preset_name)?;
 
@@ -241,7 +250,8 @@ fn apply_components_with_preset(
     index: &RegistryIndex,
     client: &RegistryClient,
     new_config: &JustUIConfig,
-) -> (usize, Vec<String>) {
+    install_pub_deps: bool,
+) -> Result<usize> {
     let mut visited: HashSet<String> = HashSet::new();
     let pb = indicatif::ProgressBar::new(to_apply.len() as u64);
     let style = indicatif::ProgressStyle::default_bar()
@@ -250,52 +260,66 @@ fn apply_components_with_preset(
         .progress_chars("#>-");
     pb.set_style(style);
 
+    let opts = AddComponentOptions {
+        dirs: InstallDirs {
+            components: &new_config.components_dir,
+            tokens: &new_config.tokens_dir,
+            shared: &new_config.shared_dir,
+        },
+        dry_run: false,
+        show_diff: false,
+        auto_yes: true,
+        pb: None,
+        preset: &new_config.preset,
+        dart_target: new_config.dart_target,
+        pub_deps_policy: if install_pub_deps {
+            PubDepsPolicy::Install
+        } else {
+            PubDepsPolicy::Skip
+        },
+    };
+
     let mut success_count = 0;
     let mut failed = Vec::new();
+    let mut first_error: Option<anyhow::Error> = None;
 
     for comp_name in to_apply {
         pb.set_message(format!("Applying {comp_name}..."));
-        match add_component(
-            comp_name,
-            index,
-            client,
-            &new_config.components_dir,
-            &new_config.tokens_dir,
-            &new_config.shared_dir,
-            &mut visited,
-            false,
-            false,
-            true,
-            &None,
-            &new_config.preset,
-            new_config.dart_target,
-        ) {
+        match add_component_with_options(comp_name, index, client, &mut visited, &opts) {
             Ok(_) => success_count += 1,
             Err(e) => {
                 failed.push(comp_name.clone());
                 logger::warning(&format!("Failed to apply \"{comp_name}\": {e}"));
+                if first_error.is_none() {
+                    first_error = Some(e);
+                }
             }
         }
         pb.inc(1);
     }
 
     pb.finish_and_clear();
-    (success_count, failed)
+    if let Some(err) = first_error {
+        if failed.len() == 1 {
+            return Err(err);
+        }
+        return Err(err.context(format!(
+            "failed to apply preset \"{}\" to {} component(s): {}",
+            new_config.preset,
+            failed.len(),
+            failed.join(", ")
+        )));
+    }
+    Ok(success_count)
 }
 
-fn write_config_atomic(config: &JustUIConfig) -> Result<()> {
-    let config_rel = ProjectRelPath::new(JustUIConfig::CONFIG_FILE_NAME)?;
-    let safe_config_path = safe_join(Path::new("."), &config_rel)?;
-    atomic_write(&safe_config_path, config.to_yaml_string())
-        .with_context(|| format!("updating {}", JustUIConfig::CONFIG_FILE_NAME))
-}
-
-fn sync_bootstrap_theme_preset(preset_name: &str) -> Result<()> {
-    let theme_rel = ProjectRelPath::new("lib/core/theme/just_theme.dart")?;
-    let theme_path = safe_join(Path::new("."), &theme_rel)?;
-    match theme_editor::update_bootstrap_preset(&theme_path, preset_name)? {
+fn sync_bootstrap_theme_preset(theme_rel: &ProjectRelPath, preset_name: &str) -> Result<()> {
+    let root = Path::new(".");
+    match theme_editor::update_bootstrap_preset(root, theme_rel, preset_name)? {
         ThemeUpdateOutcome::Updated => {
-            dart_formatter::format_and_refresh_metadata(&theme_path);
+            if let Ok(theme_path) = safe_join(root, theme_rel) {
+                dart_formatter::format_and_refresh_metadata(&theme_path);
+            }
             logger::success("Updated preset in lib/core/theme/just_theme.dart");
         }
         ThemeUpdateOutcome::AlreadySynced => {}
@@ -310,6 +334,7 @@ fn sync_bootstrap_theme_preset(preset_name: &str) -> Result<()> {
 }
 
 fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
+    validate_preset_name(preset_name)?;
     let (config, client, index) = load_config_and_index()?;
     ensure_preset_exists(&index, preset_name)?;
 
@@ -327,25 +352,26 @@ fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
         return Ok(());
     }
 
+    let resolved = resolve_all_components(&to_apply, &index)?;
+    let install_pub_deps = confirm_missing_pub_deps(&resolved, &index, auto_yes)?;
+
+    let config_rel = ProjectRelPath::new(JustUIConfig::CONFIG_FILE_NAME)?;
+    let safe_config_path = safe_join(Path::new("."), &config_rel)?;
+    let theme_rel = ProjectRelPath::new("lib/core/theme/just_theme.dart")?;
+    let _ = safe_join(Path::new("."), &theme_rel)?;
+
     let new_config = JustUIConfig {
         preset: preset_name.to_string(),
         ..config
     };
 
     logger::panel(&format!("Applying preset \"{preset_name}\""));
-    let (success_count, failed) =
-        apply_components_with_preset(&to_apply, &index, &client, &new_config);
+    let success_count =
+        apply_components_with_preset(&to_apply, &index, &client, &new_config, install_pub_deps)?;
 
-    if !failed.is_empty() {
-        anyhow::bail!(
-            "failed to apply preset \"{preset_name}\" to {} component(s): {}",
-            failed.len(),
-            failed.join(", ")
-        );
-    }
-
-    write_config_atomic(&new_config)?;
-    sync_bootstrap_theme_preset(preset_name)?;
+    sync_bootstrap_theme_preset(&theme_rel, preset_name)?;
+    atomic_write(&safe_config_path, new_config.to_yaml_string())
+        .with_context(|| format!("updating {}", JustUIConfig::CONFIG_FILE_NAME))?;
 
     logger::summary(
         &format!("Preset \"{preset_name}\" applied successfully"),

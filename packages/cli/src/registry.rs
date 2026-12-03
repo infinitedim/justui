@@ -16,6 +16,21 @@ static FILE_NAME_REGEX: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"^[a-z0-9_]+\.dart$").expect("invariant: file name regex is valid")
 });
 
+static PRESET_NAME_REGEX: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"^[a-z][a-z0-9_]*$").expect("invariant: preset name regex is valid")
+});
+
+/// Validates preset identifier format (`^[a-z][a-z0-9_]*$`).
+///
+/// # Errors
+/// Returns error if format does not match a safe Dart identifier.
+pub fn validate_preset_name(name: &str) -> Result<()> {
+    if !PRESET_NAME_REGEX.is_match(name) {
+        anyhow::bail!("invalid preset name '{name}': must match ^[a-z][a-z0-9_]*$");
+    }
+    Ok(())
+}
+
 /// Validates component name format (`^_?[a-z][a-z0-9_-]*$`).
 ///
 /// # Errors
@@ -151,13 +166,25 @@ impl RegistryIndex {
     /// Validates the entire index structure against security rules.
     ///
     /// # Errors
-    /// Returns error if any component name, file name, path, or dependency is invalid.
+    /// Returns error if any preset name, component name, file name, path, or dependency is invalid.
     pub fn validate(&self) -> Result<()> {
+        for preset in &self.presets {
+            validate_preset_name(preset)?;
+        }
+
         let component_names: HashSet<&str> =
             self.components.iter().map(|c| c.name.as_str()).collect();
 
         for comp in &self.components {
             validate_component_name(&comp.name)?;
+            for preset in &comp.supported_presets {
+                validate_preset_name(preset)?;
+            }
+            for section in comp.files.keys() {
+                if section != "common" {
+                    validate_preset_name(section)?;
+                }
+            }
 
             for file_list in comp.files.values() {
                 for file in file_list {
@@ -331,7 +358,7 @@ impl RegistryClient {
             let client = crate::utils::http_client::make_client()?;
             self.fetch_http_capped(&client, &url)
                 .await
-                .with_context(|| format!("failed to fetch from registry ({url})"))
+                .with_context(|| format!("Failed to fetch from registry ({url})"))
         } else {
             let path = std::path::Path::new(&self.base_url).join(relative_path);
             let metadata = tokio::fs::metadata(&path)

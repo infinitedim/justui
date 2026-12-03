@@ -1,5 +1,17 @@
 use super::*;
+use proptest::prelude::*;
 use tempfile::tempdir;
+
+fn theme_rel() -> ProjectRelPath {
+    ProjectRelPath::new("lib/core/theme/just_theme.dart").unwrap()
+}
+
+fn write_theme_file(root: &Path, body: &str) -> PathBuf {
+    let path = root.join("lib/core/theme/just_theme.dart");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, body).unwrap();
+    path
+}
 
 #[test]
 fn test_register_theme_extension() {
@@ -88,9 +100,8 @@ import 'theme_data.dart';
 }
 
 #[test]
-fn test_update_bootstrap_preset_inserts_into_default_template() {
+fn test_update_bootstrap_preset_inserts_into_default_template_snapshot() {
     let dir = tempdir().unwrap();
-    let theme_path = dir.path().join("just_theme.dart");
     let default_template = "\
 import 'package:flutter/widgets.dart' show Color;
 import '../just_ui_core.dart';
@@ -107,28 +118,38 @@ final JustThemeData justThemeDark = JustThemeData.fromSeed(
   colorSpace: JustColorSpaceEngine.oklch,
 );
 ";
-    std::fs::write(&theme_path, default_template).unwrap();
+    let theme_path = write_theme_file(dir.path(), default_template);
 
-    let outcome = update_bootstrap_preset(&theme_path, "neobrutalism").unwrap();
+    let outcome = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
     assert_eq!(outcome, ThemeUpdateOutcome::Updated);
 
     let updated = std::fs::read_to_string(&theme_path).unwrap();
-    assert_eq!(
-        updated
-            .matches("preset: JustThemePreset.neobrutalism,")
-            .count(),
-        2
+    insta::assert_snapshot!(updated, @r#"
+    import 'package:flutter/widgets.dart' show Color;
+    import '../just_ui_core.dart';
+
+    final JustThemeData justThemeLight = JustThemeData.fromSeed(
+      const Color(0xFF3B82F6),
+      isDark: false,
+      colorSpace: JustColorSpaceEngine.oklch,
+      preset: JustThemePreset.neobrutalism,
     );
 
-    // Idempotent second run
-    let second = update_bootstrap_preset(&theme_path, "neobrutalism").unwrap();
+    final JustThemeData justThemeDark = JustThemeData.fromSeed(
+      const Color(0xFF3B82F6),
+      isDark: true,
+      colorSpace: JustColorSpaceEngine.oklch,
+      preset: JustThemePreset.neobrutalism,
+    );
+    "#);
+
+    let second = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
     assert_eq!(second, ThemeUpdateOutcome::AlreadySynced);
 }
 
 #[test]
 fn test_update_bootstrap_preset_switches_back_to_default_and_handles_shorthand() {
     let dir = tempdir().unwrap();
-    let theme_path = dir.path().join("just_theme.dart");
     let content = "\
 final JustThemeData light = JustThemeData.fromSeed(
   const Color(0xFF3B82F6),
@@ -141,52 +162,135 @@ final JustThemeData dark = JustThemeData(
   preset: .neobrutalism,
 );
 ";
-    std::fs::write(&theme_path, content).unwrap();
+    let theme_path = write_theme_file(dir.path(), content);
 
-    let outcome = update_bootstrap_preset(&theme_path, "default").unwrap();
+    let outcome = update_bootstrap_preset(dir.path(), &theme_rel(), "default").unwrap();
     assert_eq!(outcome, ThemeUpdateOutcome::Updated);
 
     let updated = std::fs::read_to_string(&theme_path).unwrap();
-    assert!(updated.contains("preset: JustThemePreset.default_,"));
+    assert_eq!(
+        updated.matches("preset: JustThemePreset.default_,").count(),
+        2
+    );
     assert!(!updated.contains("neobrutalism"));
 }
 
 #[test]
 fn test_update_bootstrap_preset_skips_missing_or_custom_file() {
     let dir = tempdir().unwrap();
-    let missing_path = dir.path().join("missing_theme.dart");
     assert_eq!(
-        update_bootstrap_preset(&missing_path, "neobrutalism").unwrap(),
+        update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap(),
         ThemeUpdateOutcome::Skipped
     );
-    assert!(!missing_path.exists());
+    assert!(!dir.path().join("lib/core/theme/just_theme.dart").exists());
 
-    let custom_path = dir.path().join("custom_theme.dart");
-    let custom_body = "final myTheme = buildCustomCompanyTheme();\n";
-    std::fs::write(&custom_path, custom_body).unwrap();
+    let custom_body = "// Replaces JustThemeData.fromSeed(seed) with company builder.\nfinal myTheme = buildCustomCompanyTheme();\n";
+    let theme_path = write_theme_file(dir.path(), custom_body);
     assert_eq!(
-        update_bootstrap_preset(&custom_path, "neobrutalism").unwrap(),
+        update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap(),
         ThemeUpdateOutcome::Skipped
     );
-    assert_eq!(std::fs::read_to_string(&custom_path).unwrap(), custom_body);
+    assert_eq!(std::fs::read_to_string(&theme_path).unwrap(), custom_body);
+}
+
+#[test]
+fn test_update_bootstrap_preset_skips_custom_preset_expression_without_duplicating() {
+    let dir = tempdir().unwrap();
+    let src = "\
+final justThemeLight = JustThemeData.fromSeed(
+  const Color(0xFF3B82F6),
+  isDark: false,
+  preset: customPreset,
+);
+";
+    let theme_path = write_theme_file(dir.path(), src);
+    let outcome = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
+    assert_eq!(outcome, ThemeUpdateOutcome::Skipped);
+    assert_eq!(std::fs::read_to_string(&theme_path).unwrap(), src);
+}
+
+#[test]
+fn test_update_bootstrap_preset_handles_comments_and_nested_calls() {
+    let dir = tempdir().unwrap();
+    let src = "\
+// Old template:
+// final oldTheme = JustThemeData.fromSeed(
+//   const Color(0xFF000000),
+// );
+final justThemeLight = JustThemeData.fromSeed(
+  const Color(0xFF3B82F6),
+  isDark: false // light mode
+);
+
+final justThemeDark = JustThemeData(
+  colors: buildColors(preset: .compact),
+  // preset: JustThemePreset.neobrutalism,
+);
+";
+    let theme_path = write_theme_file(dir.path(), src);
+    let outcome = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
+    assert_eq!(outcome, ThemeUpdateOutcome::Updated);
+
+    let after = std::fs::read_to_string(&theme_path).unwrap();
+    assert!(!after.contains("// light mode,"));
+    assert!(
+        after.contains("isDark: false, // light mode\n  preset: JustThemePreset.neobrutalism,")
+    );
+    assert!(after.contains("buildColors(preset: .compact),"));
+    assert_eq!(
+        after
+            .lines()
+            .filter(|l| !l.trim().starts_with("//")
+                && l.contains("preset: JustThemePreset.neobrutalism"))
+            .count(),
+        2
+    );
+
+    if let Ok(output) = std::process::Command::new("dart")
+        .args(["format", "--output=none"])
+        .arg(&theme_path)
+        .output()
+    {
+        assert!(
+            output.status.success(),
+            "dart format failed:\n{}\n{}",
+            String::from_utf8_lossy(&output.stderr),
+            after
+        );
+    }
 }
 
 #[test]
 fn test_update_bootstrap_preset_rejects_invalid_preset_identifier() {
     let dir = tempdir().unwrap();
-    let theme_path = dir.path().join("just_theme.dart");
-    std::fs::write(&theme_path, "final x = JustThemeData();\n").unwrap();
+    write_theme_file(dir.path(), "final x = JustThemeData();\n");
 
-    assert!(update_bootstrap_preset(&theme_path, "neobrutalism,\n// evil").is_err());
-    assert!(update_bootstrap_preset(&theme_path, "UPPER").is_err());
-    assert!(update_bootstrap_preset(&theme_path, "bad-name").is_err());
-    assert!(update_bootstrap_preset(&theme_path, "").is_err());
+    assert!(update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism,\n// evil").is_err());
+    assert!(update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism\n").is_err());
+    assert!(update_bootstrap_preset(dir.path(), &theme_rel(), "UPPER").is_err());
+    assert!(update_bootstrap_preset(dir.path(), &theme_rel(), "bad-name").is_err());
+    assert!(update_bootstrap_preset(dir.path(), &theme_rel(), "").is_err());
 }
 
 #[test]
 fn test_preset_regex_statics_initialize() {
-    assert!(PRESET_ARG_REGEX.is_match("preset: JustThemePreset.neobrutalism"));
-    assert!(PRESET_ARG_REGEX.is_match("preset: .default_"));
+    assert!(PRESET_VALUE_REGEX.is_match("JustThemePreset.neobrutalism"));
+    assert!(PRESET_VALUE_REGEX.is_match(".default_"));
+    assert!(!PRESET_VALUE_REGEX.is_match("customPreset"));
     assert!(PRESET_IDENT_REGEX.is_match("default"));
     assert!(PRESET_IDENT_REGEX.is_match("neobrutalism"));
+}
+
+proptest! {
+    #[test]
+    fn proptest_unknown_input_preserved_unchanged(
+        body in "[a-zA-Z0-9_ \n(){};:=.,'\"/]{0,120}"
+    ) {
+        prop_assume!(!body.contains("JustThemeData"));
+        let dir = tempdir().unwrap();
+        let path = write_theme_file(dir.path(), &body);
+        let outcome = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
+        prop_assert_eq!(outcome, ThemeUpdateOutcome::Skipped);
+        prop_assert_eq!(std::fs::read_to_string(path).unwrap(), body);
+    }
 }

@@ -2,43 +2,62 @@
 //!
 //! # Invariants
 //! - Never remove or reformat `// CLI:REGISTER_EXTENSIONS` in `theme_data_material.dart`.
-//! - All theme writes use `path_guard::atomic_write`.
+//! - `update_bootstrap_preset` resolves paths only through `path_guard::safe_join` and writes
+//!   through `path_guard::atomic_write`.
 //! - Preset names are validated as safe Dart identifiers before rewriting `just_theme.dart`.
 
 #![expect(
     clippy::missing_errors_doc,
     clippy::too_many_lines,
-    reason = "legacy: fix when touched"
+    reason = "legacy: register_theme_extension untouched"
 )]
 
 use anyhow::{Context, Result};
 use regex::Regex;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use thiserror::Error;
 
-static PRESET_ARG_REGEX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(preset\s*:\s*)(?:JustThemePreset\.[a-zA-Z0-9_]+|\.[a-zA-Z0-9_]+)")
-        .expect("invariant: preset arg regex is valid")
+use crate::utils::path_guard::{PathGuardError, ProjectRelPath, atomic_write, safe_join};
+
+static PRESET_VALUE_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:JustThemePreset\.[a-z][a-z0-9_]*|\.[a-z][a-z0-9_]*)$")
+        .expect("invariant: preset value regex is valid")
 });
 
 static PRESET_IDENT_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[a-z][a-z0-9_]*$").expect("invariant: preset ident regex is valid")
 });
 
+/// Errors returned when updating `lib/core/theme/just_theme.dart`.
+#[derive(Debug, Error)]
+pub(crate) enum ThemeEditorError {
+    #[error("invalid preset identifier: {0}")]
+    InvalidPreset(String),
+    #[error(transparent)]
+    PathGuard(#[from] PathGuardError),
+    #[error("io error on {path}: {source}")]
+    Io {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+}
+
 /// Outcome of attempting to sync the active preset in `lib/core/theme/just_theme.dart`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ThemeUpdateOutcome {
+pub(crate) enum ThemeUpdateOutcome {
     /// The file was updated atomically on disk.
     Updated,
     /// Recognizable `JustThemeData` calls were found and already used the target preset.
     AlreadySynced,
-    /// The file was missing or customized without recognizable `JustThemeData` calls.
+    /// The file was missing, customized, or had no rewritable `JustThemeData` calls.
     Skipped,
 }
 
-fn dart_preset_enum_value(preset: &str) -> Result<String> {
+fn dart_preset_enum_value(preset: &str) -> Result<String, ThemeEditorError> {
     if !PRESET_IDENT_REGEX.is_match(preset) {
-        anyhow::bail!("invalid preset identifier: {preset}");
+        return Err(ThemeEditorError::InvalidPreset(preset.to_string()));
     }
     if preset == "default" {
         Ok("JustThemePreset.default_".to_string())
@@ -47,47 +66,70 @@ fn dart_preset_enum_value(preset: &str) -> Result<String> {
     }
 }
 
+fn is_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn skip_quoted_bytes(bytes: &[u8], start: usize, delim: &[u8], raw: bool) -> usize {
+    let mut i = start;
+    while i < bytes.len() {
+        if !raw && bytes[i] == b'\\' {
+            i += 2;
+            continue;
+        }
+        if bytes[i..].starts_with(delim) {
+            return i + delim.len();
+        }
+        i += 1;
+    }
+    bytes.len()
+}
+
+fn advance_non_code(bytes: &[u8], i: usize) -> Option<usize> {
+    if bytes[i..].starts_with(b"//") {
+        let mut j = i + 2;
+        while j < bytes.len() && bytes[j] != b'\n' {
+            j += 1;
+        }
+        return Some(j);
+    }
+    if bytes[i..].starts_with(b"/*") {
+        let mut j = i + 2;
+        while j + 1 < bytes.len() && !(bytes[j] == b'*' && bytes[j + 1] == b'/') {
+            j += 1;
+        }
+        return Some((j + 2).min(bytes.len()));
+    }
+    let is_raw = bytes[i] == b'r'
+        && (i == 0 || !is_ident_byte(bytes[i - 1]))
+        && matches!(bytes.get(i + 1), Some(b'\'' | b'"'));
+    let q_idx = if is_raw { i + 1 } else { i };
+    for delim in [b"'''".as_slice(), b"\"\"\"".as_slice(), b"'", b"\""] {
+        if bytes[q_idx..].starts_with(delim) {
+            return Some(skip_quoted_bytes(bytes, q_idx + delim.len(), delim, is_raw));
+        }
+    }
+    None
+}
+
 fn find_matching_paren(src: &str, open_idx: usize) -> Option<usize> {
     let bytes = src.as_bytes();
     let mut depth: usize = 0;
-    let mut quote: Option<u8> = None;
     let mut i = open_idx;
     while i < bytes.len() {
-        let b = bytes[i];
-        let next = bytes.get(i + 1).copied();
-        if let Some(q) = quote {
-            if b == b'\\' {
-                i += 2;
-                continue;
-            }
-            if b == q {
-                quote = None;
-            }
-        } else if b == b'/' && next == Some(b'/') {
-            i += 2;
-            while i < bytes.len() && bytes[i] != b'\n' {
-                i += 1;
-            }
+        if let Some(next_i) = advance_non_code(bytes, i) {
+            i = next_i;
             continue;
-        } else if b == b'/' && next == Some(b'*') {
-            i += 2;
-            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                i += 1;
-            }
-            i += 2;
-            continue;
-        } else {
-            match b {
-                b'\'' | b'"' => quote = Some(b),
-                b'(' => depth += 1,
-                b')' => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 {
-                        return Some(i);
-                    }
+        }
+        match bytes[i] {
+            b'(' => depth += 1,
+            b')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(i);
                 }
-                _ => {}
             }
+            _ => {}
         }
         i += 1;
     }
@@ -95,122 +137,212 @@ fn find_matching_paren(src: &str, open_idx: usize) -> Option<usize> {
 }
 
 fn next_theme_call_open_paren(src: &str, from: usize) -> Option<usize> {
-    const PREFIX: &str = "JustThemeData";
-    let mut search_from = from;
-    while let Some(rel) = src[search_from..].find(PREFIX) {
-        let start = search_from + rel;
-        let prev_ok = start == 0
-            || !src[..start]
-                .chars()
-                .next_back()
-                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
-        let after = start + PREFIX.len();
-        search_from = after;
-        if !prev_ok {
+    const PREFIX: &[u8] = b"JustThemeData";
+    let bytes = src.as_bytes();
+    let mut i = from;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_non_code(bytes, i) {
+            i = next_i;
             continue;
         }
-        let rest = &src[after..];
-        if rest.starts_with(".fromSeed(") {
-            return Some(after + ".fromSeed".len());
+        if bytes[i..].starts_with(PREFIX) && (i == 0 || !is_ident_byte(bytes[i - 1])) {
+            let after = i + PREFIX.len();
+            let rest = &src[after..];
+            if rest.starts_with(".fromSeed(") {
+                return Some(after + ".fromSeed".len());
+            }
+            if rest.starts_with('(') {
+                return Some(after);
+            }
         }
-        if rest.starts_with('(') {
-            return Some(after);
+        i += 1;
+    }
+    None
+}
+
+fn split_top_level_arg_spans(args: &str) -> Vec<(usize, usize)> {
+    let bytes = args.as_bytes();
+    let mut spans = Vec::new();
+    let mut depth: usize = 0;
+    let mut start = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_non_code(bytes, i) {
+            i = next_i;
+            continue;
         }
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            b',' if depth == 0 => {
+                spans.push((start, i));
+                start = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    spans.push((start, bytes.len()));
+    spans
+}
+
+fn trim_code_bounds(src: &str, start: usize, end: usize) -> Option<(usize, usize)> {
+    let bytes = src.as_bytes();
+    let mut i = start;
+    let mut first_code: Option<usize> = None;
+    let mut last_code_end = start;
+    while i < end {
+        if bytes[i].is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        if bytes[i..end].starts_with(b"//") || bytes[i..end].starts_with(b"/*") {
+            i = advance_non_code(bytes, i)?.min(end);
+            continue;
+        }
+        let next_i = advance_non_code(bytes, i).map_or(i + 1, |n| n.min(end));
+        if first_code.is_none() {
+            first_code = Some(i);
+        }
+        last_code_end = next_i;
+        i = next_i;
+    }
+    first_code.map(|s| (s, last_code_end))
+}
+
+fn try_replace_existing_preset(args: &str, dart_preset: &str) -> Option<(String, bool)> {
+    for (span_start, span_end) in split_top_level_arg_spans(args) {
+        let Some((code_start, code_end)) = trim_code_bounds(args, span_start, span_end) else {
+            continue;
+        };
+        let Some(after_kw) = args[code_start..code_end].strip_prefix("preset") else {
+            continue;
+        };
+        let after_kw_ws = after_kw.trim_start();
+        let Some(after_colon) = after_kw_ws.strip_prefix(':') else {
+            continue;
+        };
+        let colon_offset = code_end - after_colon.len();
+        let Some((val_start, val_end)) = trim_code_bounds(args, colon_offset, code_end) else {
+            return Some((args.to_string(), false));
+        };
+        let val = &args[val_start..val_end];
+        if !PRESET_VALUE_REGEX.is_match(val) {
+            return Some((args.to_string(), false));
+        }
+        let mut out = String::with_capacity(args.len() + dart_preset.len());
+        out.push_str(&args[..val_start]);
+        out.push_str(dart_preset);
+        out.push_str(&args[val_end..]);
+        return Some((out, true));
     }
     None
 }
 
 fn insert_preset_arg(args: &str, dart_preset: &str) -> String {
-    let trimmed_end = args.trim_end();
-    let trailing_ws = &args[trimmed_end.len()..];
-    let needs_comma = !trimmed_end.is_empty() && !trimmed_end.ends_with(',');
-    let comma = if needs_comma { "," } else { "" };
-
-    if args.contains('\n') {
-        let indent = args
-            .lines()
-            .find_map(|line| {
-                let t = line.trim();
-                if t.is_empty() {
-                    None
-                } else {
-                    Some(
-                        line.chars()
-                            .take_while(|c| c.is_whitespace())
-                            .collect::<String>(),
-                    )
-                }
-            })
-            .unwrap_or_else(|| "  ".to_string());
-        let tail = if trailing_ws.contains('\n') {
-            trailing_ws
+    let Some((_, last_code_end)) = trim_code_bounds(args, 0, args.len()) else {
+        return if args.contains('\n') {
+            format!("\n  preset: {dart_preset},\n")
         } else {
-            "\n"
+            format!("preset: {dart_preset}")
         };
-        format!("{trimmed_end}{comma}\n{indent}preset: {dart_preset},{tail}")
-    } else if trimmed_end.is_empty() {
-        format!("preset: {dart_preset}")
-    } else {
-        format!("{trimmed_end}{comma} preset: {dart_preset}")
+    };
+    let has_comma = args[..last_code_end].ends_with(',');
+    let comma = if has_comma { "" } else { "," };
+    let after_code = &args[last_code_end..];
+
+    if !args.contains('\n') {
+        return format!(
+            "{}{comma} preset: {dart_preset}{after_code}",
+            &args[..last_code_end]
+        );
     }
+    let indent = args
+        .lines()
+        .find_map(|line| {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with("//") || trimmed.starts_with("/*") {
+                None
+            } else {
+                Some(
+                    line.chars()
+                        .take_while(|c| c.is_whitespace())
+                        .collect::<String>(),
+                )
+            }
+        })
+        .unwrap_or_else(|| "  ".to_string());
+    let after_trimmed = after_code.trim_end_matches([' ', '\t', '\r', '\n']);
+    format!(
+        "{}{comma}{after_trimmed}\n{indent}preset: {dart_preset},\n",
+        &args[..last_code_end]
+    )
 }
 
-fn rewrite_bootstrap_theme_preset(content: &str, dart_preset: &str) -> Option<String> {
+fn rewrite_bootstrap_theme_preset(content: &str, dart_preset: &str) -> Option<(String, bool)> {
     let mut out = String::with_capacity(content.len() + 64);
     let mut cursor = 0;
-    let mut found_call = false;
+    let mut any_rewritable = false;
 
     while let Some(open_idx) = next_theme_call_open_paren(content, cursor) {
         let Some(close_idx) = find_matching_paren(content, open_idx) else {
             break;
         };
-        found_call = true;
         out.push_str(&content[cursor..=open_idx]);
         let args = &content[open_idx + 1..close_idx];
-        if PRESET_ARG_REGEX.is_match(args) {
-            let replaced = PRESET_ARG_REGEX.replace_all(args, format!("${{1}}{dart_preset}"));
-            out.push_str(&replaced);
-        } else {
-            out.push_str(&insert_preset_arg(args, dart_preset));
+        match try_replace_existing_preset(args, dart_preset) {
+            Some((updated_args, true)) => {
+                any_rewritable = true;
+                out.push_str(&updated_args);
+            }
+            Some((unchanged_args, false)) => {
+                out.push_str(&unchanged_args);
+            }
+            None => {
+                any_rewritable = true;
+                out.push_str(&insert_preset_arg(args, dart_preset));
+            }
         }
         out.push(')');
         cursor = close_idx + 1;
     }
 
-    if !found_call {
+    if !any_rewritable {
         return None;
     }
     out.push_str(&content[cursor..]);
-    Some(out)
+    let changed = out != content;
+    Some((out, changed))
 }
 
-/// Updates the `preset:` argument on `JustThemeData` / `JustThemeData.fromSeed` calls
+/// Updates the `preset:` argument on active `JustThemeData` / `JustThemeData.fromSeed` calls
 /// inside a generated `just_theme.dart` file.
-///
-/// Missing or customized files without recognizable `JustThemeData` calls return
-/// `Ok(ThemeUpdateOutcome::Skipped)` without modifying disk.
-///
-/// # Errors
-/// Returns an error if `preset` is not a valid Dart identifier, or if reading/writing fails.
-pub fn update_bootstrap_preset(theme_file_path: &Path, preset: &str) -> Result<ThemeUpdateOutcome> {
+pub(crate) fn update_bootstrap_preset(
+    project_root: &Path,
+    theme_rel: &ProjectRelPath,
+    preset: &str,
+) -> Result<ThemeUpdateOutcome, ThemeEditorError> {
     let dart_preset = dart_preset_enum_value(preset)?;
+    let theme_file_path = safe_join(project_root, theme_rel)?;
     if !theme_file_path.exists() {
         return Ok(ThemeUpdateOutcome::Skipped);
     }
 
-    let content = std::fs::read_to_string(theme_file_path)
-        .with_context(|| format!("reading theme file {}", theme_file_path.display()))?;
+    let content =
+        std::fs::read_to_string(&theme_file_path).map_err(|source| ThemeEditorError::Io {
+            path: theme_file_path.clone(),
+            source,
+        })?;
 
-    let Some(updated) = rewrite_bootstrap_theme_preset(&content, &dart_preset) else {
+    let Some((updated, changed)) = rewrite_bootstrap_theme_preset(&content, &dart_preset) else {
         return Ok(ThemeUpdateOutcome::Skipped);
     };
 
-    if updated == content {
+    if !changed {
         return Ok(ThemeUpdateOutcome::AlreadySynced);
     }
 
-    crate::utils::path_guard::atomic_write(theme_file_path, &updated)
-        .with_context(|| format!("updating theme file {}", theme_file_path.display()))?;
+    atomic_write(&theme_file_path, &updated)?;
     Ok(ThemeUpdateOutcome::Updated)
 }
 
@@ -298,14 +430,12 @@ pub fn register_theme_extension(
     if final_content == content {
         Ok(false)
     } else {
-        crate::utils::path_guard::atomic_write(theme_file_path, &final_content).with_context(
-            || {
-                format!(
-                    "Failed to update theme file at {}",
-                    theme_file_path.display()
-                )
-            },
-        )?;
+        atomic_write(theme_file_path, &final_content).with_context(|| {
+            format!(
+                "Failed to update theme file at {}",
+                theme_file_path.display()
+            )
+        })?;
         Ok(true)
     }
 }

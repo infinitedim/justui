@@ -1961,10 +1961,14 @@ mod cli_integration {
             .await;
 
         let client = RegistryClient::new(format!("{}/v{version}/registry", mock_server.uri()));
-        let res = client.fetch_file_content_async("index.json").await;
-        assert!(
-            res.is_err(),
-            "404 on versioned tag must error and never fall back to /main/"
+        let err = client
+            .fetch_file_content_async("index.json")
+            .await
+            .expect_err("404 on versioned tag must error and never fall back to /main/");
+        assert_eq!(
+            justui_cli::errors::exit_code_for_error(&err),
+            3,
+            "remote registry HTTP failure must map to exit code 3, got: {err:#}"
         );
     }
 
@@ -2044,5 +2048,209 @@ mod cli_integration {
             config_dir.join("trusted_registries.json").exists(),
             "--trust-registry must persist trust in the isolated config dir"
         );
+    }
+
+    fn setup_preset_cli_fixture(
+        preset_name: &str,
+        default_code: &str,
+        target_code: &str,
+        target_checksum_override: Option<&str>,
+        pub_deps: &serde_json::Value,
+    ) -> TempDir {
+        use sha2::{Digest, Sha256};
+
+        let sha = |body: &str| -> String {
+            let mut h = Sha256::new();
+            h.update(body.as_bytes());
+            format!("sha256:{}", hex::encode(h.finalize()))
+        };
+
+        let dir = TempDir::new().unwrap();
+        let reg = dir.path().join("registry");
+        std::fs::create_dir_all(reg.join("components/button/default")).unwrap();
+        std::fs::create_dir_all(reg.join("components/button/target")).unwrap();
+
+        let default_hash = sha(default_code);
+        let target_hash = target_checksum_override
+            .map_or_else(|| sha(target_code), std::string::ToString::to_string);
+
+        std::fs::write(
+            reg.join("index.json"),
+            serde_json::to_string(&serde_json::json!({
+                "version": "1.0.0",
+                "presets": ["default", preset_name],
+                "components": [{
+                    "name": "button",
+                    "version": "0.1.0",
+                    "description": "Button",
+                    "category": "primitives",
+                    "supportedPresets": ["default", preset_name],
+                    "registryDependencies": [],
+                    "pubDependencies": pub_deps,
+                    "files": {
+                        "default": [{
+                            "name": "just_button.dart",
+                            "path": "components/button/default/just_button.dart",
+                            "checksum": default_hash
+                        }],
+                        preset_name: [{
+                            "name": "just_button.dart",
+                            "path": "components/button/target/just_button.dart",
+                            "checksum": target_hash
+                        }]
+                    }
+                }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            reg.join("components/button/default/just_button.dart"),
+            default_code,
+        )
+        .unwrap();
+        std::fs::write(
+            reg.join("components/button/target/just_button.dart"),
+            target_code,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("pubspec.yaml"),
+            "name: test_app\ndependencies:\n  flutter:\n    sdk: flutter\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("justui.config.yaml"),
+            format!(
+                "version: 1\ncomponents_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\nregistry_url: {}\npreset: default\n",
+                reg.display()
+            ),
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.path().join("lib/ui/button")).unwrap();
+        std::fs::write(
+            dir.path().join("lib/ui/button/just_button.dart"),
+            default_code,
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn preset_apply_rejects_untrusted_registry_and_invalid_preset_identifier() {
+        let dir = setup_preset_cli_fixture(
+            "neobrutalism",
+            "class DefaultButton {}",
+            "class UntrustedButton {}",
+            None,
+            &serde_json::json!({}),
+        );
+        let config_dir = dir.path().join("isolated_config");
+
+        let mut untrusted_cmd = Command::cargo_bin("justui").unwrap();
+        untrusted_cmd
+            .current_dir(dir.path())
+            .env("JUSTUI_CONFIG_DIR", &config_dir)
+            .env_remove("JUSTUI_TRUST_REGISTRY")
+            .args(["preset", "apply", "neobrutalism", "--yes"])
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains(
+                "is untrusted and requires confirmation",
+            ));
+
+        let bad_preset = "evil\ninjected_key: true";
+        let dir2 = setup_preset_cli_fixture(
+            bad_preset,
+            "class DefaultButton {}",
+            "class OverwrittenButton {}",
+            None,
+            &serde_json::json!({}),
+        );
+        justui()
+            .current_dir(dir2.path())
+            .args(["preset", "apply", bad_preset, "--yes"])
+            .assert()
+            .failure();
+
+        let cfg = std::fs::read_to_string(dir2.path().join("justui.config.yaml")).unwrap();
+        assert!(!cfg.contains("injected_key"));
+        assert!(cfg.contains("preset: default"));
+        let btn =
+            std::fs::read_to_string(dir2.path().join("lib/ui/button/just_button.dart")).unwrap();
+        assert!(!btn.contains("OverwrittenButton"));
+    }
+
+    #[test]
+    fn preset_apply_prompts_before_editing_pubspec_and_preserves_integrity_code() {
+        let dir = setup_preset_cli_fixture(
+            "neobrutalism",
+            "class DefaultButton {}",
+            "class NeoButton {}",
+            None,
+            &serde_json::json!({ "extra_pkg": "^1.0.0" }),
+        );
+        justui()
+            .current_dir(dir.path())
+            .env("JUSTUI_FORCE_INTERACTIVE", "1")
+            .write_stdin("y\nn\n")
+            .args(["preset", "apply", "neobrutalism"])
+            .assert()
+            .success();
+
+        let pubspec_after = std::fs::read_to_string(dir.path().join("pubspec.yaml")).unwrap();
+        assert!(!pubspec_after.contains("extra_pkg"));
+
+        let dir_bad_hash = setup_preset_cli_fixture(
+            "neobrutalism",
+            "class DefaultButton {}",
+            "class NeoButton {}",
+            Some("sha256:not-a-valid-hex"),
+            &serde_json::json!({}),
+        );
+        justui()
+            .current_dir(dir_bad_hash.path())
+            .args(["preset", "apply", "neobrutalism", "--yes"])
+            .assert()
+            .code(4);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preset_apply_refuses_symlinks_without_mutating_config_or_outside_files() {
+        use std::os::unix::fs::symlink;
+
+        let dir = setup_preset_cli_fixture(
+            "neobrutalism",
+            "class DefaultButton {}",
+            "class NeoButton {}",
+            None,
+            &serde_json::json!({}),
+        );
+        let outside_dir = TempDir::new().unwrap();
+        let outside_theme = outside_dir.path().join("outside_theme.dart");
+        let original_outside = "final x = JustThemeData();\n";
+        std::fs::write(&outside_theme, original_outside).unwrap();
+
+        std::fs::create_dir_all(dir.path().join("lib/core/theme")).unwrap();
+        symlink(
+            &outside_theme,
+            dir.path().join("lib/core/theme/just_theme.dart"),
+        )
+        .unwrap();
+
+        justui()
+            .current_dir(dir.path())
+            .args(["preset", "apply", "neobrutalism", "--yes"])
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("symlink detected in path"));
+
+        assert_eq!(
+            std::fs::read_to_string(&outside_theme).unwrap(),
+            original_outside
+        );
+        let cfg_after = std::fs::read_to_string(dir.path().join("justui.config.yaml")).unwrap();
+        assert!(cfg_after.contains("preset: default"));
     }
 }
