@@ -11,10 +11,11 @@ permissions: {}
 
 jobs:
   apply-changesets:
-    name: "Apply Changesets & Bump Versions"
+    name: "Apply Changesets & Open Release PR"
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - name: Checkout repository
@@ -22,7 +23,7 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
-          # persist-credentials needed to push version bumps and changelogs
+          # persist-credentials needed to push the release PR branch (never main)
           persist-credentials: true
 
       - name: Setup Bun
@@ -92,17 +93,36 @@ jobs:
         if: steps.check-changesets.outputs.npm_count != '0'
         run: bun changeset version
 
-      - name: Commit version bumps and changelogs
+      # Requires repo setting "Allow GitHub Actions to create and approve pull requests".
+      - name: Create or update release PR
         if: steps.check-changesets.outputs.total_count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
+          PR_BRANCH="chore/apply-changesets"
+          PR_TITLE="chore: apply changesets and bump versions"
+          PR_BODY="Automated version bumps, registry re-signing, generated docs metadata, and changelogs from pending changesets."
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$PR_BRANCH"
           git add -A
           if git diff --cached --quiet; then
             echo "No changes to commit after applying changesets."
+            exit 0
+          fi
+
+          git commit -m "$PR_TITLE"
+          git fetch origin "$PR_BRANCH" >/dev/null 2>&1 || true
+          git push --force-with-lease origin "$PR_BRANCH"
+
+          EXISTING_PR="$(gh pr list --repo "$REPO" --base main --head "$PR_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --repo "$REPO" --title "$PR_TITLE" --body "$PR_BODY"
+            echo "Updated release PR #$EXISTING_PR ($PR_BRANCH -> main)."
           else
-            git commit -m "chore: apply changesets and bump versions [skip ci]"
-            git push
+            gh pr create --repo "$REPO" --base main --head "$PR_BRANCH" --title "$PR_TITLE" --body "$PR_BODY"
           fi
 
   # ── Tag validation guard ──────────────────────────────────────────────────
