@@ -16,6 +16,7 @@ pub const JUSTUI_HTTP_TIMEOUT_ENV: &str = "JUSTUI_HTTP_TIMEOUT";
 const DEFAULT_HTTP_TIMEOUT_SECS: u64 = 15;
 const CONNECT_TIMEOUT_SECS: u64 = 5;
 const MAX_RETRIES: usize = 3;
+const MAX_REDIRECTS: usize = 10;
 
 /// Errors arising from HTTP operations.
 #[derive(Debug, Error)]
@@ -36,22 +37,29 @@ pub enum HttpClientError {
     },
 }
 
+fn is_loopback_host(host: Option<&str>) -> bool {
+    matches!(host, Some("localhost" | "127.0.0.1" | "::1" | "[::1]"))
+}
+
+fn validate_parsed_url(parsed: &reqwest::Url, raw: &str) -> Result<(), HttpClientError> {
+    match parsed.scheme() {
+        "https" => Ok(()),
+        "http" if is_loopback_host(parsed.host_str()) => Ok(()),
+        _ => Err(HttpClientError::InsecureHttp(raw.to_string())),
+    }
+}
+
 /// Validates that a URL is secure HTTPS, localhost, or a local path.
 ///
 /// # Errors
-/// Returns `HttpClientError::InsecureHttp` if plain HTTP is used on non-localhost hosts.
+/// Returns `HttpClientError::InsecureHttp` if plain HTTP is used on non-localhost hosts
+/// or if a URL uses a non-HTTP(S) scheme.
 pub fn validate_url(url: &str) -> Result<(), HttpClientError> {
-    if let Some(rest) = url.strip_prefix("http://") {
-        let host = rest
-            .split('/')
-            .next()
-            .unwrap_or("")
-            .split(':')
-            .next()
-            .unwrap_or("");
-        if host != "localhost" && host != "127.0.0.1" && host != "::1" {
-            return Err(HttpClientError::InsecureHttp(url.to_string()));
-        }
+    let trimmed = url.trim();
+    if trimmed.contains("://") {
+        let parsed = reqwest::Url::parse(trimmed)
+            .map_err(|_| HttpClientError::InsecureHttp(url.to_string()))?;
+        validate_parsed_url(&parsed, url)?;
     }
     Ok(())
 }
@@ -73,10 +81,20 @@ pub fn resolve_timeout() -> Duration {
 /// Returns `HttpClientError::RequestFailed` if client configuration is invalid.
 pub fn make_client() -> Result<reqwest::Client, HttpClientError> {
     let user_agent = format!("justui/{}", env!("CARGO_PKG_VERSION"));
+    let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= MAX_REDIRECTS {
+            return attempt.stop();
+        }
+        if let Err(err) = validate_parsed_url(attempt.url(), attempt.url().as_str()) {
+            return attempt.error(err);
+        }
+        attempt.follow()
+    });
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
         .timeout(resolve_timeout())
         .user_agent(user_agent)
+        .redirect(redirect_policy)
         .build()
         .map_err(HttpClientError::RequestFailed)
 }
@@ -158,16 +176,71 @@ mod tests {
         assert!(validate_url("https://example.com/registry/index.json").is_ok());
         assert!(validate_url("http://localhost:8080/index.json").is_ok());
         assert!(validate_url("http://127.0.0.1:8080/index.json").is_ok());
+        assert!(validate_url("http://[::1]:8080/index.json").is_ok());
         assert!(validate_url("/local/path/index.json").is_ok());
     }
 
     #[test]
     fn test_validate_url_rejects_insecure_remote_http() {
         assert!(validate_url("http://insecure.example.com/index.json").is_err());
+        assert!(validate_url("http://localhost:@evil.example.com/index.json").is_err());
     }
 
     #[test]
     fn test_make_client_builds() {
         assert!(make_client().is_ok());
+    }
+
+    #[tokio::test]
+    async fn test_redirect_rejects_insecure_http_downgrade_and_allows_loopback() {
+        use std::error::Error as _;
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/redirect-evil"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("Location", "http://insecure.example.com/payload.json"),
+            )
+            .mount(&server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/redirect-local"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("Location", format!("{}/target.json", server.uri())),
+            )
+            .mount(&server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/target.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("{\"ok\":true}"))
+            .mount(&server)
+            .await;
+
+        let client = make_client().unwrap();
+        let evil_err = get_with_retry(&client, &format!("{}/redirect-evil", server.uri()))
+            .await
+            .expect_err("redirect to insecure http must be rejected");
+        let mut details = evil_err.to_string();
+        let mut src = evil_err.source();
+        while let Some(s) = src {
+            details.push_str(": ");
+            details.push_str(&s.to_string());
+            src = s.source();
+        }
+        assert!(
+            details.contains("insecure http protocol rejected"),
+            "expected InsecureHttp error in chain, got: {details}"
+        );
+
+        let ok_body = get_with_retry_text(&client, &format!("{}/redirect-local", server.uri()))
+            .await
+            .expect("loopback redirect must be allowed");
+        assert_eq!(ok_body, "{\"ok\":true}");
     }
 }
