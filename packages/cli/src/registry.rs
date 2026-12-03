@@ -642,4 +642,79 @@ mod tests {
         let hostile_index: RegistryIndex = serde_json::from_str(hostile_name_json).unwrap();
         assert!(hostile_index.validate().is_err());
     }
+
+    #[tokio::test]
+    async fn test_fetch_http_rejects_oversized_content_length() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            if let Ok((mut stream, _)) = listener.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = stream.read(&mut buf).await;
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    MAX_RESPONSE_BYTES + 1
+                );
+                let _ = stream.write_all(header.as_bytes()).await;
+            }
+        });
+
+        let client = RegistryClient::new(format!("http://{addr}"));
+        let http = crate::utils::http_client::make_client().unwrap();
+        let err = client
+            .fetch_http_capped(&http, &format!("http://{addr}/index.json"))
+            .await
+            .expect_err("oversized Content-Length must fail");
+        assert!(
+            err.to_string()
+                .contains("response size exceeded 10MB limit"),
+            "unexpected error: {err:#}"
+        );
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_fetch_http_rejects_oversized_chunked_stream() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            if let Ok((mut stream, _)) = listener.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = stream.read(&mut buf).await;
+                let head =
+                    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+                if stream.write_all(head).await.is_err() {
+                    return;
+                }
+                let chunk_data = vec![b'a'; 1024 * 1024];
+                let chunk_hdr = format!("{:x}\r\n", chunk_data.len());
+                for _ in 0..11 {
+                    if stream.write_all(chunk_hdr.as_bytes()).await.is_err()
+                        || stream.write_all(&chunk_data).await.is_err()
+                        || stream.write_all(b"\r\n").await.is_err()
+                    {
+                        break;
+                    }
+                }
+                let _ = stream.write_all(b"0\r\n\r\n").await;
+            }
+        });
+
+        let client = RegistryClient::new(format!("http://{addr}"));
+        let http = crate::utils::http_client::make_client().unwrap();
+        let err = client
+            .fetch_http_capped(&http, &format!("http://{addr}/index.json"))
+            .await
+            .expect_err("oversized chunked stream must fail");
+        assert!(
+            err.to_string()
+                .contains("response size exceeded 10MB limit during download"),
+            "unexpected error: {err:#}"
+        );
+        server.await.unwrap();
+    }
 }

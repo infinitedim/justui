@@ -9,7 +9,7 @@ pub const JUSTUI_REGISTRY_PUBKEY: &[u8; 32] = &[
     0x6a, 0x06, 0x84, 0x05, 0x38, 0xfe, 0x96, 0x22, 0x83, 0x0b, 0xec, 0xc5, 0x8a, 0x73, 0xa7, 0xd2,
 ];
 
-/// Derives sudoan Ed25519 `KeyPair` from a 64-character hex seed or a raw 32-byte seed string.
+/// Derives an Ed25519 `KeyPair` from a 64-character hex seed or a raw 32-byte seed string.
 ///
 /// # Errors
 /// Returns an error if the seed is neither 64 hex characters nor exactly 32 raw bytes.
