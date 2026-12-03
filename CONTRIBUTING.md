@@ -34,18 +34,18 @@ JustUI is a **copy-paste component library**, not a traditional Flutter package.
 ```
 justui/
 ├── packages/
-│   ├── tokens/          # Design system primitives — colors, spacing, typography, shadows
-│   ├── core/            # Theming engine, InheritedModel, lazy ThemeData cache
-│   └── cli/             # Rust CLI binary
+│   ├── tokens/          # Design system primitives - colors, spacing, typography, shadows
+│   ├── core/            # Theming engine, InheritedModel, lazy ThemeData cache, components
+│   └── cli/             # Rust CLI binary (`justui`)
 ├── registry/
 │   ├── components/      # Raw component source files (what the CLI copies)
 │   └── index.json       # Registry manifest with versions, deps, and checksums
 ├── apps/
 │   ├── docs/            # Next.js + Fumadocs documentation site
-│   ├── preview/         # Widgetbook component workbench
 │   ├── showcase/        # Flutter Wasm bridge: live core components on the docs pages
-│   └── sandbox/         # CLI sandbox (components installed via `justui add --all`)
-└── docs/                # Phase specs and architecture decision records
+│   └── sandbox/         # CLI sandbox (generated `lib/{core,tokens,widgets}`)
+├── tools/               # Dart and Bash automation (checksums, changesets, MDX/Unicode checks)
+└── prd/                 # Phase specs and architecture decision records
 ```
 
 **Package name mapping:**
@@ -62,10 +62,10 @@ justui/
 
 ### Prerequisites
 
-- Flutter SDK (stable channel)
+- Flutter SDK (`stable` channel, `>=3.41.0`; Dart `>=3.13.0`, pinned in `.fvmrc`)
 - Melos (`dart pub global activate melos`)
-- Rust toolchain (`rustup` + `cargo`) — only needed for CLI work
-- Bun — only needed for docs site work
+- Rust toolchain (`1.98.1`, pinned in `rust-toolchain.toml`) - only needed for CLI work
+- Bun (`1.4.4`, declared in `apps/docs/package.json`) - only needed for docs site work
 
 ### Bootstrap Monorepo
 
@@ -83,6 +83,7 @@ melos bootstrap
 ### Static Analysis
 
 ```bash
+dart format --set-exit-if-changed .
 melos exec --flutter -- "flutter analyze ."
 melos exec --no-flutter -- "dart analyze ."
 ```
@@ -98,7 +99,7 @@ melos exec --no-flutter --dir-exists="test" -- "dart test"
 
 # CLI (Rust)
 cd packages/cli
-cargo test
+cargo test --all-targets
 ```
 
 ### CLI Development
@@ -109,11 +110,14 @@ cd packages/cli
 # Build and install locally
 cargo install --path .
 
-# Run tests
-cargo test
+# Formatting and lints
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings
 
-# Lint
-cargo clippy --all-targets -- -D warnings
+# Run tests and dependency checks
+cargo test --all-targets
+cargo deny check
+cargo machete
 ```
 
 ---
@@ -243,39 +247,42 @@ The checksum tool updates `index.json` automatically, but you must ensure the co
 ```json
 {
   "name": "my-component",
-  "version": "0.1.0",
+  "version": "0.16.0",
   "description": "Short description of what the component does",
-  "category": "primitives",
+  "category": "primitive",
   "hidden": false,
   "internal": false,
   "registryDependencies": ["_shared_pressable"],
   "pubDependencies": {},
-  "files": []
+  "files": {
+    "common": [],
+    "default": []
+  }
 }
 ```
 
 **Field reference:**
 
-| Field                  | Description                                                                    |
-| ---------------------- | ------------------------------------------------------------------------------ |
-| `name`                 | Kebab-case component name (used in `justui add <name>`)                        |
-| `version`              | Semver string, start at `0.1.0`                                                |
-| `category`             | One of: `primitives`, `layout`, `navigation`, `tokens`, `core`                 |
-| `hidden`               | `true` hides from `justui list` (use for internal/WIP components)              |
-| `internal`             | `true` for `_shared_*` utilities — files go to `shared/` not a named subfolder |
-| `registryDependencies` | Other JustUI components this one depends on                                    |
-| `pubDependencies`      | External pub.dev packages required (will be auto-added to `pubspec.yaml`)      |
-| `files`                | Populated automatically by the checksum tool                                   |
+| Field                  | Description                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `name`                 | Kebab-case component name (used in `justui add <name>`)                         |
+| `version`              | Semver string matching the registry version                                     |
+| `category`             | One of: `primitive`, `composite`, `form`, `layout`, `navigation`, `overlay`, `selection`, `internal` |
+| `hidden`               | `true` hides from `justui list` (use for internal/WIP components)               |
+| `internal`             | `true` for `_shared_*` utilities - files go to `shared/` not a named subfolder  |
+| `registryDependencies` | Other JustUI components this one depends on                                     |
+| `pubDependencies`      | External pub.dev packages required (user-confirmed before `pubspec.yaml` edits) |
+| `files`                | Object grouped by preset (`common`, `default`, `neobrutalism`) via checksum tool|
 
 ### Step 4 - Do not export components from packages/core/
 
 Do not add components to `packages/core/lib/just_ui_core.dart`. In JustUI, `just_ui_core.dart` exports only core primitives, theme extensions, and foundation types. Components are standalone files copied directly into consumer applications via the JustUI CLI (`lib/widgets/<name>/`).
 
-### Step 5 — Write tests
+### Step 5 - Write tests
 
-Add widget tests under `packages/core/test/components/just_<name>_test.dart`. Tests must include at minimum: renders without error, responds to theme changes, and handles all variants.
+Add widget tests under `packages/core/test/<name>_test.dart`. Tests must include at minimum: renders without error, responds to theme changes, and handles all variants.
 
-### Step 6 — Preview in Showcase
+### Step 6 - Preview in Showcase
 
 To preview and test your component interactively during development:
 - Add a scene builder under `apps/showcase/lib/scenes/<group>/` and register it in `apps/showcase/lib/scenes/scene_registry.dart`.
@@ -289,25 +296,35 @@ The CLI lives in `packages/cli/` and is written in Rust. Key files:
 
 ```
 packages/cli/src/
-├── main.rs              # Clap command definitions
-├── registry.rs          # RegistryIndex, RegistryComponent structs + fetch logic
-├── config.rs            # JustUIConfig (reads justui.config.yaml)
+├── main.rs                      # Clap command definitions
+├── config.rs                    # JustUIConfig (reads justui.config.yaml)
+├── errors.rs                    # Typed CLI errors and exit code mapping
+├── registry.rs                  # RegistryIndex, validation, fetch logic
 ├── commands/
-│   ├── add.rs           # justui add
-│   ├── init.rs          # justui init
-│   ├── diff.rs          # justui diff
-│   ├── update.rs        # justui update
-│   ├── list.rs          # justui list
-│   ├── search.rs        # justui search
-│   ├── view.rs          # justui view
-│   ├── info.rs          # justui info
-│   └── create.rs        # justui create
+│   ├── add.rs                   # justui add
+│   ├── create.rs                # justui create
+│   ├── diff.rs                  # justui diff
+│   ├── doctor.rs                # justui doctor
+│   ├── info.rs                  # justui info
+│   ├── init.rs                  # justui init
+│   ├── list/                    # justui list (TUI browser)
+│   ├── preset.rs                # justui preset (list / info / apply)
+│   ├── search.rs                # justui search
+│   ├── update.rs                # justui update
+│   ├── upgrade.rs               # justui upgrade (self-update)
+│   └── view.rs                  # justui view
 └── utils/
-    ├── logger.rs         # Colored terminal output
-    ├── prompt.rs         # Interactive prompts (inquire-based)
-    ├── import_rewriter.rs # Rewrites import paths after file copy
-    ├── diff_formatter.rs  # Unified diff renderer
-    └── pubspec_editor.rs  # pubspec.yaml dependency injection
+    ├── constructor_transpiler.rs # Constructor shorthand transpiler for older Dart targets
+    ├── crypto.rs                # Registry signature verification
+    ├── dart_formatter.rs        # `dart format` runner and metadata checksum sync
+    ├── diff_formatter.rs        # Unified diff renderer
+    ├── import_rewriter.rs       # Rewrites import paths after file copy
+    ├── logger.rs                # Colored terminal output and hints
+    ├── path_guard.rs            # safe_join and atomic_write path confinement
+    ├── prompt.rs                # Interactive prompts (inquire / stdin)
+    ├── pubspec_editor.rs        # pubspec.yaml dependency editing
+    ├── theme_editor.rs          # Bootstrap just_theme.dart preset sync & ThemeExtension registration
+    └── trust_store.rs           # User-level registry URL trust store
 ```
 
 **Key architectural rules for CLI:**
