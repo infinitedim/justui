@@ -114,49 +114,49 @@ pub enum RegistryError {
 /// - 130: cancelled by user
 #[must_use]
 pub fn exit_code_for_error(err: &anyhow::Error) -> i32 {
-    if let Some(cli_err) = err.downcast_ref::<CliError>() {
-        return match cli_err {
-            CliError::Usage(_) => 2,
-            CliError::Network(_) => 3,
-            CliError::Integrity { .. } => 4,
-            CliError::Conflict { .. } => 5,
-            CliError::Cancelled => 130,
-        };
-    }
+    for cause in err.chain() {
+        if let Some(cli_err) = cause.downcast_ref::<CliError>() {
+            return match cli_err {
+                CliError::Usage(_) => 2,
+                CliError::Network(_) => 3,
+                CliError::Integrity { .. } => 4,
+                CliError::Conflict { .. } => 5,
+                CliError::Cancelled => 130,
+            };
+        }
 
-    if let Some(reg_err) = err.downcast_ref::<RegistryError>() {
-        return match reg_err {
-            RegistryError::Unreachable(_)
-            | RegistryError::Http { .. }
-            | RegistryError::HttpStatus { .. } => 3,
-            RegistryError::SignatureVerification(_) | RegistryError::IntegrityFailure { .. } => 4,
-            RegistryError::Json(_) | RegistryError::FileNotFound(_) | RegistryError::Io(_) => 1,
-        };
+        if let Some(reg_err) = cause.downcast_ref::<RegistryError>() {
+            return match reg_err {
+                RegistryError::Unreachable(_)
+                | RegistryError::Http { .. }
+                | RegistryError::HttpStatus { .. } => 3,
+                RegistryError::SignatureVerification(_)
+                | RegistryError::IntegrityFailure { .. } => 4,
+                RegistryError::Json(_) | RegistryError::FileNotFound(_) | RegistryError::Io(_) => 1,
+            };
+        }
     }
 
     // Inspect error text or causes for known categories
     let err_msg = format!("{err:#}");
-    if err_msg.contains("offline")
-        || err_msg.contains("unreachable")
-        || err_msg.contains("Failed to fetch from registry")
-        || err_msg.contains("Network requests disabled")
+    let lower = err_msg.to_ascii_lowercase();
+    if lower.contains("offline")
+        || lower.contains("unreachable")
+        || lower.contains("failed to fetch from registry")
+        || lower.contains("network requests disabled")
     {
         return 3;
     }
 
-    if err_msg.contains("checksum")
-        || err_msg.contains("integrity")
-        || err_msg.contains("Signature")
-        || err_msg.contains("signature")
-    {
+    if lower.contains("checksum") || lower.contains("integrity") || lower.contains("signature") {
         return 4;
     }
 
-    if err_msg.contains("Conflict") || err_msg.contains("conflict") {
+    if lower.contains("conflict") {
         return 5;
     }
 
-    if err_msg.contains("cancelled") || err_msg.contains("canceled") {
+    if lower.contains("cancelled") || lower.contains("canceled") {
         return 130;
     }
 
@@ -212,6 +212,18 @@ mod tests {
 
         let checksum_err = anyhow::anyhow!("checksum mismatch in file");
         assert_eq!(exit_code_for_error(&checksum_err), 4);
+
+        let capital_checksum_err =
+            anyhow::anyhow!("Security check failed: Checksum mismatch for downloaded file");
+        assert_eq!(exit_code_for_error(&capital_checksum_err), 4);
+
+        let wrapped_integrity = anyhow::Error::new(CliError::Integrity {
+            target: "a.dart".to_string(),
+            expected: "0".to_string(),
+            actual: "1".to_string(),
+        })
+        .context("outer context");
+        assert_eq!(exit_code_for_error(&wrapped_integrity), 4);
 
         let generic_err = anyhow::anyhow!("some random unexpected failure");
         assert_eq!(exit_code_for_error(&generic_err), 1);

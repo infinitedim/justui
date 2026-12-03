@@ -247,6 +247,7 @@ final justThemeDark = JustThemeData(
     );
 
     if let Ok(output) = std::process::Command::new("dart")
+        .current_dir(dir.path())
         .args(["format", "--output=none"])
         .arg(&theme_path)
         .output()
