@@ -77,7 +77,164 @@ const BANNED_PATTERNS = [
 ];
 
 const mdxDir = path.resolve(import.meta.dirname, '../content/docs');
+const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const mdxFiles = findMdxFiles(mdxDir);
+
+interface RegistryIndexJson {
+  components?: Array<{
+    name: string;
+    internal?: boolean;
+    files?: Record<string, Array<{ name: string; path: string }>>;
+  }>;
+}
+
+interface RegistryImportLookup {
+  symbolToImports: Map<string, Set<string>>;
+  reexportsByImport: Map<string, Set<string>>;
+}
+
+function collectDeclaredUppercaseSymbols(dir: string): Set<string> {
+  const symbols = new Set<string>();
+  const symbolRegex =
+    /\b(?:(?:abstract|base|final|interface|sealed|mixin)\s+)*(?:class|enum|mixin|extension(?:\s+type)?|typedef)\s+(?:const\s+)?([A-Z][A-Za-z0-9_]+)\b/g;
+
+  const walk = (currentDir: string): void => {
+    for (const entry of readdirSync(currentDir)) {
+      const fullPath = path.join(currentDir, entry);
+      const stat = statSync(fullPath);
+      if (stat.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.endsWith('.dart')) {
+        const content = readFileSync(fullPath, 'utf-8');
+        let match: RegExpExecArray | null = symbolRegex.exec(content);
+        while (match !== null) {
+          if (match[1]) {
+            symbols.add(match[1]);
+          }
+          match = symbolRegex.exec(content);
+        }
+      }
+    }
+  };
+
+  walk(dir);
+  return symbols;
+}
+
+function buildRegistryImportLookup(): RegistryImportLookup {
+  const raw = readFileSync(
+    path.join(repoRoot, 'registry', 'index.json'),
+    'utf-8'
+  );
+  const parsed: unknown = JSON.parse(raw);
+  const index =
+    typeof parsed === 'object' && parsed !== null
+      ? (parsed as RegistryIndexJson)
+      : {};
+  const symbolRegex =
+    /\b(?:(?:abstract|base|final|interface|sealed|mixin)\s+)*(?:class|enum|mixin|extension(?:\s+type)?|typedef)\s+(?:const\s+)?(Just[A-Za-z0-9_]+)\b/g;
+  const exportRegex = /^export\s+'([^']+)';/gm;
+
+  const symbolToImports = new Map<string, Set<string>>();
+  const reexportsByImport = new Map<string, Set<string>>();
+  const fileNameToImports = new Map<string, Array<string>>();
+  const importToRegRelPath = new Map<string, string>();
+
+  for (const comp of index.components ?? []) {
+    if (comp.internal === true) continue;
+    for (const section of ['common', 'default']) {
+      for (const fileEntry of comp.files?.[section] ?? []) {
+        const importPath = `package:your_app/widgets/${comp.name}/${fileEntry.name}`;
+        const list = fileNameToImports.get(fileEntry.name) ?? [];
+        list.push(importPath);
+        fileNameToImports.set(fileEntry.name, list);
+        importToRegRelPath.set(importPath, fileEntry.path);
+
+        const regFilePath = path.join(repoRoot, 'registry', fileEntry.path);
+        const content = readFileSync(regFilePath, 'utf-8');
+        let match: RegExpExecArray | null = symbolRegex.exec(content);
+        while (match !== null) {
+          const sym = match[1];
+          if (sym) {
+            const set = symbolToImports.get(sym) ?? new Set<string>();
+            set.add(importPath);
+            symbolToImports.set(sym, set);
+          }
+          match = symbolRegex.exec(content);
+        }
+      }
+    }
+  }
+
+  for (const [importPath, regRelPath] of importToRegRelPath.entries()) {
+    const content = readFileSync(
+      path.join(repoRoot, 'registry', regRelPath),
+      'utf-8'
+    );
+    const installedDir = path.posix.dirname(importPath);
+    let match: RegExpExecArray | null = exportRegex.exec(content);
+    while (match !== null) {
+      const target = match[1];
+      if (
+        target &&
+        !target.startsWith('package:') &&
+        !target.startsWith('dart:')
+      ) {
+        const targetName = path.posix.basename(target);
+        const sameDirImport = path.posix.join(installedDir, targetName);
+        const candidates = fileNameToImports.get(targetName) ?? [];
+        const reexports =
+          reexportsByImport.get(importPath) ?? new Set<string>();
+        if (candidates.includes(sameDirImport)) {
+          reexports.add(sameDirImport);
+        } else {
+          for (const candidate of candidates) {
+            reexports.add(candidate);
+          }
+        }
+        reexportsByImport.set(importPath, reexports);
+      }
+      match = exportRegex.exec(content);
+    }
+  }
+
+  return { symbolToImports, reexportsByImport };
+}
+
+function extractDartImports(snippet: string): Set<string> {
+  const imports = new Set<string>();
+  const importRegex = /^\s*import\s+['"]([^'"]+)['"]/gm;
+  let match: RegExpExecArray | null = importRegex.exec(snippet);
+  while (match !== null) {
+    if (match[1]) {
+      imports.add(match[1]);
+    }
+    match = importRegex.exec(snippet);
+  }
+  return imports;
+}
+
+function usesCoreOrTokenApi(
+  snippet: string,
+  coreSymbols: Set<string>
+): boolean {
+  if (
+    /\bjust(?:Theme|Colors|Typo|Spacing|Radius|Shadows|Animations|Motion|PresetTokens|Preset|ThemeExtension)\b/.test(
+      snippet
+    )
+  ) {
+    return true;
+  }
+  const identRegex = /\b[A-Z][A-Za-z0-9_]+\b/g;
+  let match: RegExpExecArray | null = identRegex.exec(snippet);
+  while (match !== null) {
+    if (match[0] && coreSymbols.has(match[0])) {
+      return true;
+    }
+    match = identRegex.exec(snippet);
+  }
+  return false;
+}
 
 describe('MDX and Generated Dart Snippets Validation', () => {
   const knownComponentNames = new Set(GENERATED_COMPONENTS.map((c) => c.name));
@@ -155,6 +312,83 @@ describe('MDX Material and Preset Cleanliness', () => {
           banned.regex.test(content),
           `File ${relative} contains forbidden pattern "${banned.name}"`
         ).toBe(false);
+      }
+    }
+  });
+});
+
+describe('Component MDX Widget Imports', () => {
+  const componentMdxFiles = mdxFiles.filter((filePath) =>
+    filePath.split(path.sep).includes('components')
+  );
+  const lookup = buildRegistryImportLookup();
+  const coreAndTokenSymbols = new Set<string>([
+    ...collectDeclaredUppercaseSymbols(
+      path.join(repoRoot, 'packages', 'core', 'lib', 'src', 'theme')
+    ),
+    ...collectDeclaredUppercaseSymbols(
+      path.join(repoRoot, 'packages', 'core', 'lib', 'src', 'overlay')
+    ),
+    ...collectDeclaredUppercaseSymbols(
+      path.join(repoRoot, 'packages', 'tokens', 'lib', 'src')
+    ),
+  ]);
+
+  it('requires every component MDX Dart snippet to import its widget files', () => {
+    const justSymbolRegex = /\bJust[A-Z][a-zA-Z0-9]+\b/g;
+
+    for (const filePath of componentMdxFiles) {
+      const content = readFileSync(filePath, 'utf-8');
+      const snippets = extractDartSnippets(content);
+      const relative = path.relative(mdxDir, filePath);
+
+      for (const snippet of snippets) {
+        const imports = extractDartImports(snippet);
+        expect(
+          imports.size,
+          `Component snippet in ${relative} must include Dart imports`
+        ).toBeGreaterThan(0);
+
+        const effectiveImports = new Set<string>(imports);
+        for (const imp of imports) {
+          for (const reexport of lookup.reexportsByImport.get(imp) ?? []) {
+            effectiveImports.add(reexport);
+          }
+        }
+
+        let match: RegExpExecArray | null = justSymbolRegex.exec(snippet);
+        while (match !== null) {
+          const sym = match[0];
+          const candidates = lookup.symbolToImports.get(sym);
+          if (candidates && candidates.size > 0) {
+            const satisfied = Array.from(candidates).some((c) =>
+              effectiveImports.has(c)
+            );
+            expect(
+              satisfied,
+              `Snippet in ${relative} uses ${sym} without importing one of [${Array.from(candidates).join(', ')}]`
+            ).toBe(true);
+          }
+          match = justSymbolRegex.exec(snippet);
+        }
+      }
+    }
+  });
+
+  it('forbids unused just_ui_core.dart imports in component MDX snippets', () => {
+    for (const filePath of componentMdxFiles) {
+      const content = readFileSync(filePath, 'utf-8');
+      const snippets = extractDartSnippets(content);
+      const relative = path.relative(mdxDir, filePath);
+
+      for (const snippet of snippets) {
+        const imports = extractDartImports(snippet);
+        if (imports.has('package:your_app/core/just_ui_core.dart')) {
+          expect(
+            usesCoreOrTokenApi(snippet, coreAndTokenSymbols),
+            `Snippet in ${relative} imports just_ui_core.dart without using any core/token API`
+          ).toBe(true);
+        }
       }
     }
   });

@@ -1,5 +1,6 @@
 // ignore_for_file: avoid_print
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -233,6 +234,154 @@ bool checkBalancedBrackets(String code) {
   return stack.isEmpty;
 }
 
+class RegistryImportMap {
+  final Map<String, Set<String>> symbolToImportPaths;
+  final Map<String, Set<String>> reexportsByImportPath;
+
+  RegistryImportMap({
+    required this.symbolToImportPaths,
+    required this.reexportsByImportPath,
+  });
+}
+
+RegistryImportMap buildRegistryImportMap(String projectRoot) {
+  final File indexFile = File(p.join(projectRoot, 'registry', 'index.json'));
+  final Map<String, Object?> decoded =
+      jsonDecode(indexFile.readAsStringSync()) as Map<String, Object?>;
+  final List<Object?> components =
+      decoded['components'] as List<Object?>? ?? <Object?>[];
+
+  final RegExp symbolRegex = RegExp(
+    r'\b(?:(?:abstract|base|final|interface|sealed|mixin)\s+)*(?:class|enum|mixin|extension(?:\s+type)?|typedef)\s+(?:const\s+)?(Just[A-Za-z0-9_]+)\b',
+  );
+  final RegExp exportRegex = RegExp(r"^export\s+'([^']+)';", multiLine: true);
+
+  final Map<String, Set<String>> symbolToImportPaths = <String, Set<String>>{};
+  final Map<String, Set<String>> reexportsByImportPath =
+      <String, Set<String>>{};
+  final Map<String, List<String>> fileNameToImportPaths =
+      <String, List<String>>{};
+  final Map<String, String> importPathToRegistryPath = <String, String>{};
+
+  for (final Object? rawComp in components) {
+    final Map<String, Object?> comp = rawComp! as Map<String, Object?>;
+    if (comp['internal'] == true) continue;
+    final String slug = comp['name']! as String;
+    final Map<String, Object?> files =
+        comp['files'] as Map<String, Object?>? ?? <String, Object?>{};
+
+    for (final String section in const <String>['common', 'default']) {
+      final List<Object?> sectionFiles =
+          files[section] as List<Object?>? ?? <Object?>[];
+      for (final Object? rawFile in sectionFiles) {
+        final Map<String, Object?> fileEntry = rawFile! as Map<String, Object?>;
+        final String fileName = fileEntry['name']! as String;
+        final String regRelPath = fileEntry['path']! as String;
+        final String importPath = 'package:your_app/widgets/$slug/$fileName';
+        fileNameToImportPaths
+            .putIfAbsent(fileName, () => <String>[])
+            .add(importPath);
+        importPathToRegistryPath[importPath] = regRelPath;
+
+        final File regFile = File(p.join(projectRoot, 'registry', regRelPath));
+        if (!regFile.existsSync()) continue;
+        final String content = regFile.readAsStringSync();
+        for (final RegExpMatch match in symbolRegex.allMatches(content)) {
+          final String? symbol = match.group(1);
+          if (symbol != null) {
+            symbolToImportPaths
+                .putIfAbsent(symbol, () => <String>{})
+                .add(importPath);
+          }
+        }
+      }
+    }
+  }
+
+  for (final MapEntry<String, String> entry
+      in importPathToRegistryPath.entries) {
+    final File regFile = File(p.join(projectRoot, 'registry', entry.value));
+    if (!regFile.existsSync()) continue;
+    final String content = regFile.readAsStringSync();
+    final String installedDir = p.posix.dirname(entry.key);
+    for (final RegExpMatch match in exportRegex.allMatches(content)) {
+      final String target = match.group(1)!;
+      if (target.startsWith('package:') || target.startsWith('dart:')) continue;
+      final String targetName = p.posix.basename(target);
+      final String sameDirImport = p.posix.join(installedDir, targetName);
+      final List<String> candidates =
+          fileNameToImportPaths[targetName] ?? <String>[];
+      if (candidates.contains(sameDirImport)) {
+        reexportsByImportPath
+            .putIfAbsent(entry.key, () => <String>{})
+            .add(sameDirImport);
+      } else {
+        for (final String candidate in candidates) {
+          reexportsByImportPath
+              .putIfAbsent(entry.key, () => <String>{})
+              .add(candidate);
+        }
+      }
+    }
+  }
+
+  return RegistryImportMap(
+    symbolToImportPaths: symbolToImportPaths,
+    reexportsByImportPath: reexportsByImportPath,
+  );
+}
+
+Set<String> extractDartImports(String code) {
+  final Set<String> imports = <String>{};
+  final RegExp importRegex = RegExp(
+    r'''^\s*import\s+['"]([^'"]+)['"]''',
+    multiLine: true,
+  );
+  for (final RegExpMatch match in importRegex.allMatches(code)) {
+    imports.add(match.group(1)!);
+  }
+  return imports;
+}
+
+bool snippetUsesCoreApi(String code, Set<String> coreAndTokenSymbols) {
+  if (RegExp(
+    r'\bjust(?:Theme|Colors|Typo|Spacing|Radius|Shadows|Animations|Motion|PresetTokens|Preset|ThemeExtension)\b',
+  ).hasMatch(code)) {
+    return true;
+  }
+  final RegExp identRegex = RegExp(r'\b[A-Z][A-Za-z0-9_]+\b');
+  for (final RegExpMatch match in identRegex.allMatches(code)) {
+    if (coreAndTokenSymbols.contains(match.group(0)!)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+Set<String> collectCoreAndTokenSymbols(String projectRoot) {
+  final Set<String> symbols = <String>{};
+  final RegExp symbolRegex = RegExp(
+    r'\b(?:(?:abstract|base|final|interface|sealed|mixin)\s+)*(?:class|enum|mixin|extension(?:\s+type)?|typedef)\s+(?:const\s+)?([A-Z][A-Za-z0-9_]+)\b',
+  );
+  final List<Directory> dirs = <Directory>[
+    Directory(p.join(projectRoot, 'packages', 'core', 'lib', 'src', 'theme')),
+    Directory(p.join(projectRoot, 'packages', 'core', 'lib', 'src', 'overlay')),
+    Directory(p.join(projectRoot, 'packages', 'tokens', 'lib', 'src')),
+  ];
+  for (final Directory dir in dirs) {
+    if (!dir.existsSync()) continue;
+    for (final FileSystemEntity entity in dir.listSync(recursive: true)) {
+      if (entity is File && entity.path.endsWith('.dart')) {
+        final String content = entity.readAsStringSync();
+        for (final RegExpMatch match in symbolRegex.allMatches(content)) {
+          symbols.add(match.group(1)!);
+        }
+      }
+    }
+  }
+  return symbols;
+}
+
 void main(List<String> args) {
   final String scriptPath = File(Platform.script.toFilePath()).absolute
       .resolveSymbolicLinksSync();
@@ -252,6 +401,10 @@ void main(List<String> args) {
     ...collectDeclaredSymbols(coreDir),
     ...collectDeclaredSymbols(tokensDir),
   };
+  final RegistryImportMap registryImports = buildRegistryImportMap(projectRoot);
+  final Set<String> coreAndTokenSymbols = collectCoreAndTokenSymbols(
+    projectRoot,
+  );
 
   final List<File> mdxFiles = findMdxFiles(Directory(docsContentDir));
   if (mdxFiles.isEmpty) {
@@ -265,6 +418,9 @@ void main(List<String> args) {
 
   for (final File mdxFile in mdxFiles) {
     final String relPath = p.relative(mdxFile.path, from: projectRoot);
+    final String normalizedRel = relPath.replaceAll('\\', '/');
+    final bool isComponentDoc = normalizedRel.contains('/components/');
+    final String componentSlug = p.basenameWithoutExtension(mdxFile.path);
     final List<DartSnippet> snippets = extractSnippets(mdxFile);
 
     for (final DartSnippet snippet in snippets) {
@@ -292,10 +448,12 @@ void main(List<String> args) {
       }
 
       // 3. Verify Just* symbols against core/tokens declarations
+      final Set<String> usedJustSymbols = <String>{};
       for (final RegExpMatch match in justSymbolRegex.allMatches(
         snippet.code,
       )) {
         final String symbol = match.group(0)!;
+        usedJustSymbols.add(symbol);
         final bool isPrefixMatch = knownPrefixOrFoundation(symbol);
         final bool isKnown = knownSymbols.contains(symbol) || isPrefixMatch;
 
@@ -307,7 +465,55 @@ void main(List<String> args) {
         }
       }
 
-      // 4. Check for banned removed Material types and parameters in snippets
+      // 4. Component MDX docs must import widget files (never core-only)
+      if (isComponentDoc) {
+        final Set<String> imports = extractDartImports(snippet.code);
+        if (imports.isEmpty) {
+          stderr.writeln(
+            'Error in $relPath:${snippet.startLine}: component snippet is missing Dart import statements',
+          );
+          errorCount++;
+        } else {
+          final Set<String> effectiveImports = <String>{...imports};
+          for (final String imp in imports) {
+            final Set<String>? reexports =
+                registryImports.reexportsByImportPath[imp];
+            if (reexports != null) {
+              effectiveImports.addAll(reexports);
+            }
+          }
+
+          for (final String symbol in usedJustSymbols) {
+            final Set<String>? candidateImports =
+                registryImports.symbolToImportPaths[symbol];
+            if (candidateImports == null || candidateImports.isEmpty) continue;
+            final bool satisfied = candidateImports.any(
+              effectiveImports.contains,
+            );
+            if (!satisfied) {
+              final String preferred = candidateImports.firstWhere(
+                (String path) =>
+                    path.startsWith('package:your_app/widgets/$componentSlug/'),
+                orElse: () => candidateImports.first,
+              );
+              stderr.writeln(
+                'Error in $relPath:${snippet.startLine}: snippet uses $symbol without importing $preferred',
+              );
+              errorCount++;
+            }
+          }
+
+          if (imports.contains('package:your_app/core/just_ui_core.dart') &&
+              !snippetUsesCoreApi(snippet.code, coreAndTokenSymbols)) {
+            stderr.writeln(
+              'Error in $relPath:${snippet.startLine}: unused import of package:your_app/core/just_ui_core.dart',
+            );
+            errorCount++;
+          }
+        }
+      }
+
+      // 5. Check for banned removed Material types and parameters in snippets
       if (RegExp(r'\bDateTimeRange\b').hasMatch(snippet.code)) {
         stderr.writeln(
           'Error in $relPath:${snippet.startLine}: forbidden usage of DateTimeRange (use JustDateTimeRange)',
