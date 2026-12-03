@@ -261,6 +261,37 @@ final justThemeDark = JustThemeData(
 }
 
 #[test]
+fn test_update_bootstrap_preset_ignores_nested_block_comments() {
+    let dir = tempdir().unwrap();
+    let src = "\
+/* /* inner */
+final commentedOut = JustThemeData.fromSeed(
+  const Color(0xFF000000),
+);
+*/
+final justTheme = JustThemeData.fromSeed(
+  const Color(0xFF3B82F6),
+);
+";
+    let theme_path = write_theme_file(dir.path(), src);
+    let outcome = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
+    assert_eq!(outcome, ThemeUpdateOutcome::Updated);
+
+    let after = std::fs::read_to_string(&theme_path).unwrap();
+    assert!(
+        after.contains(
+            "final commentedOut = JustThemeData.fromSeed(\n  const Color(0xFF000000),\n);"
+        )
+    );
+    assert_eq!(
+        after
+            .matches("preset: JustThemePreset.neobrutalism")
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn test_update_bootstrap_preset_rejects_invalid_preset_identifier() {
     let dir = tempdir().unwrap();
     write_theme_file(dir.path(), "final x = JustThemeData();\n");

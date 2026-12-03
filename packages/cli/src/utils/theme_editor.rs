@@ -94,11 +94,21 @@ fn advance_non_code(bytes: &[u8], i: usize) -> Option<usize> {
         return Some(j);
     }
     if bytes[i..].starts_with(b"/*") {
+        // Dart allows nested /* ... */ block comments, so track nesting depth.
+        let mut depth: usize = 1;
         let mut j = i + 2;
-        while j + 1 < bytes.len() && !(bytes[j] == b'*' && bytes[j + 1] == b'/') {
-            j += 1;
+        while j + 1 < bytes.len() && depth > 0 {
+            if bytes[j] == b'/' && bytes[j + 1] == b'*' {
+                depth += 1;
+                j += 2;
+            } else if bytes[j] == b'*' && bytes[j + 1] == b'/' {
+                depth -= 1;
+                j += 2;
+            } else {
+                j += 1;
+            }
         }
-        return Some((j + 2).min(bytes.len()));
+        return Some(if depth == 0 { j } else { bytes.len() });
     }
     let is_raw = bytes[i] == b'r'
         && (i == 0 || !is_ident_byte(bytes[i - 1]))
