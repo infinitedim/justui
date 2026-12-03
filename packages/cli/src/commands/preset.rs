@@ -291,7 +291,7 @@ fn apply_components_with_preset(
                 let is_integrity = crate::errors::exit_code_for_error(&e) == 4;
                 failed.push(comp_name.clone());
                 logger::warning(&format!("Failed to apply \"{comp_name}\": {e}"));
-                if first_error.is_none() {
+                if first_error.is_none() || is_integrity {
                     first_error = Some(e);
                 }
                 if is_integrity {

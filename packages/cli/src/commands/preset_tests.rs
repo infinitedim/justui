@@ -197,11 +197,14 @@ fn test_preset_apply_aborts_config_update_on_component_failure() {
     );
 }
 
-fn write_two_component_tampered_registry(
+fn write_two_component_registry(
     registry_dir: &std::path::Path,
     alpha_default: &str,
+    alpha_neo_path: &str,
+    alpha_neo_checksum: &str,
     button_default: &str,
     button_neo: &str,
+    button_neo_checksum: &str,
 ) {
     std::fs::create_dir_all(registry_dir.join("components/alpha")).unwrap();
     std::fs::create_dir_all(registry_dir.join("components/button")).unwrap();
@@ -215,7 +218,6 @@ fn write_two_component_tampered_registry(
         button_neo,
     )
     .unwrap();
-    let bogus_hash = format!("sha256:{}", "0".repeat(64));
     let index_json = serde_json::json!({
         "version": "0.1.0",
         "presets": ["default", "neobrutalism"],
@@ -232,8 +234,8 @@ fn write_two_component_tampered_registry(
                     }],
                     "neobrutalism": [{
                         "name": "just_alpha.dart",
-                        "path": "components/alpha/just_alpha.dart",
-                        "checksum": bogus_hash
+                        "path": alpha_neo_path,
+                        "checksum": alpha_neo_checksum
                     }]
                 }
             },
@@ -250,7 +252,7 @@ fn write_two_component_tampered_registry(
                     "neobrutalism": [{
                         "name": "just_button.dart",
                         "path": "components/button/just_button.dart",
-                        "checksum": sha256_prefixed(button_neo)
+                        "checksum": button_neo_checksum
                     }]
                 }
             }
@@ -274,7 +276,16 @@ fn test_preset_apply_short_circuits_on_integrity_failure() {
     let alpha_default = "class JustAlphaDefault {}";
     let button_default = "class JustButtonDefault {}";
     let button_neo = "class JustButtonNeo {}";
-    write_two_component_tampered_registry(&registry_dir, alpha_default, button_default, button_neo);
+    let bogus_hash = format!("sha256:{}", "0".repeat(64));
+    write_two_component_registry(
+        &registry_dir,
+        alpha_default,
+        "components/alpha/just_alpha.dart",
+        &bogus_hash,
+        button_default,
+        button_neo,
+        &sha256_prefixed(button_neo),
+    );
 
     setup_initialized_project(&registry_dir, "default");
     std::fs::create_dir_all("lib/ui/alpha").unwrap();
@@ -290,4 +301,35 @@ fn test_preset_apply_short_circuits_on_integrity_failure() {
     );
     let config = std::fs::read_to_string("justui.config.yaml").unwrap();
     assert!(config.contains("preset: default"));
+}
+
+#[test]
+fn test_preset_apply_preserves_integrity_exit_code_after_prior_error() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let registry_dir = temp_dir.path().join("registry");
+    let alpha_default = "class JustAlphaDefault {}";
+    let button_default = "class JustButtonDefault {}";
+    let button_neo = "class JustButtonNeo {}";
+    let bogus_hash = format!("sha256:{}", "0".repeat(64));
+    write_two_component_registry(
+        &registry_dir,
+        alpha_default,
+        "components/alpha/missing_neo.dart",
+        &sha256_prefixed(alpha_default),
+        button_default,
+        button_neo,
+        &bogus_hash,
+    );
+
+    setup_initialized_project(&registry_dir, "default");
+    std::fs::create_dir_all("lib/ui/alpha").unwrap();
+    std::fs::write("lib/ui/alpha/just_alpha.dart", alpha_default).unwrap();
+    std::fs::write("lib/ui/button/just_button.dart", button_default).unwrap();
+
+    let err = run_apply("neobrutalism", true).expect_err("expected integrity error");
+    assert_eq!(crate::errors::exit_code_for_error(&err), 4);
 }

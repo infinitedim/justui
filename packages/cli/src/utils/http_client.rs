@@ -49,6 +49,21 @@ fn validate_parsed_url(parsed: &reqwest::Url, raw: &str) -> Result<(), HttpClien
     }
 }
 
+fn is_windows_drive_path(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/')
+}
+
+fn is_local_filesystem_path(trimmed: &str) -> bool {
+    is_windows_drive_path(trimmed)
+        || trimmed.starts_with('/')
+        || trimmed.starts_with("./")
+        || trimmed.starts_with("../")
+}
+
 /// Validates that a URL is secure HTTPS, localhost, or a local path.
 ///
 /// # Errors
@@ -56,12 +71,14 @@ fn validate_parsed_url(parsed: &reqwest::Url, raw: &str) -> Result<(), HttpClien
 /// or if a URL uses a non-HTTP(S) scheme.
 pub fn validate_url(url: &str) -> Result<(), HttpClientError> {
     let trimmed = url.trim();
-    if trimmed.contains("://") {
-        let parsed = reqwest::Url::parse(trimmed)
-            .map_err(|_| HttpClientError::InsecureHttp(url.to_string()))?;
-        validate_parsed_url(&parsed, url)?;
+    if is_local_filesystem_path(trimmed) {
+        return Ok(());
     }
-    Ok(())
+    match reqwest::Url::parse(trimmed) {
+        Ok(parsed) => validate_parsed_url(&parsed, url),
+        Err(_) if !trimmed.contains(':') => Ok(()),
+        Err(_) => Err(HttpClientError::InsecureHttp(url.to_string())),
+    }
 }
 
 /// Resolves total HTTP timeout from `JUSTUI_HTTP_TIMEOUT` or defaults to 15s.
@@ -84,6 +101,14 @@ pub fn make_client() -> Result<reqwest::Client, HttpClientError> {
     let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
         if attempt.previous().len() >= MAX_REDIRECTS {
             return attempt.stop();
+        }
+        let started_https = attempt
+            .previous()
+            .first()
+            .is_some_and(|u| u.scheme() == "https");
+        if started_https && attempt.url().scheme() != "https" {
+            let target = attempt.url().to_string();
+            return attempt.error(HttpClientError::InsecureHttp(target));
         }
         if let Err(err) = validate_parsed_url(attempt.url(), attempt.url().as_str()) {
             return attempt.error(err);
@@ -184,6 +209,10 @@ mod tests {
     fn test_validate_url_rejects_insecure_remote_http() {
         assert!(validate_url("http://insecure.example.com/index.json").is_err());
         assert!(validate_url("http://localhost:@evil.example.com/index.json").is_err());
+        assert!(validate_url("http:insecure.example.com/index.json").is_err());
+        assert!(validate_url("http:/insecure.example.com/index.json").is_err());
+        assert!(validate_url("file:/etc/passwd").is_err());
+        assert!(validate_url("ftp://example.com/index.json").is_err());
     }
 
     #[test]
