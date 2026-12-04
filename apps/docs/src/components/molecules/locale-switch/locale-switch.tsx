@@ -1,42 +1,185 @@
-import Link from 'next/link';
+'use client';
+
+// Client leaf: manages dropdown menu trigger state and outside pointer dismissal.
+import { ChevronDown } from 'lucide-react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
-import { locales } from '@/lib/i18n';
+import { type Locale, locales } from '@/lib/i18n';
 import type { LocaleSwitchProps } from './locale-switch.types';
+import { LocaleSwitchMenu } from './locale-switch-menu';
+import { animateLangClose } from './locale-switch-motion';
+
+const DEFAULT_LOCALE_NAMES: Record<Locale, string> = {
+  en: 'English',
+  id: 'Bahasa Indonesia',
+};
+
+function useOutsidePointerClose(
+  containerRef: React.RefObject<HTMLDivElement | null>,
+  open: boolean,
+  onOutside: () => void
+): void {
+  useEffect(() => {
+    if (!open) return;
+
+    function handlePointerDown(event: PointerEvent): void {
+      const container = containerRef.current;
+      if (
+        container &&
+        event.target instanceof Node &&
+        !container.contains(event.target)
+      ) {
+        onOutside();
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [containerRef, onOutside, open]);
+}
+
+interface LocaleTriggerProps {
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  triggerId: string;
+  menuId: string;
+  lang: Locale;
+  open: boolean;
+  ariaLabel: string;
+  onToggle: () => void;
+  onOpenFromKey: (index: number) => void;
+}
+
+function LocaleTrigger({
+  triggerRef,
+  triggerId,
+  menuId,
+  lang,
+  open,
+  ariaLabel,
+  onToggle,
+  onOpenFromKey,
+}: LocaleTriggerProps) {
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      onOpenFromKey(0);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      onOpenFromKey(locales.length - 1);
+    }
+  }
+
+  return (
+    <button
+      ref={triggerRef}
+      id={triggerId}
+      type="button"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      aria-controls={menuId}
+      aria-label={ariaLabel}
+      onClick={onToggle}
+      onKeyDown={handleKeyDown}
+      className={cn(
+        'text-ip-text-secondary hover:bg-ip-hover hover:text-ip-text-primary inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-[8px] px-2.5 text-[13px] font-semibold tracking-[0.04em] transition-colors duration-150',
+        open && 'bg-ip-hover text-ip-text-primary'
+      )}
+    >
+      <span className="uppercase">{lang}</span>
+      <ChevronDown
+        size={14}
+        aria-hidden="true"
+        className={cn(
+          'transition-transform duration-240 motion-reduce:transition-none',
+          open && 'rotate-180'
+        )}
+      />
+    </button>
+  );
+}
 
 /**
- * EN / ID switch. Each locale is a link (a locale change is a navigation),
- * and the current one carries `aria-current` and the ink fill.
+ * Dropdown language switcher following the Landing v3 menu spec and WAI-ARIA
+ * `menu` / `menuitemradio` keyboard interaction.
  */
 export function LocaleSwitch({
   lang,
   label,
+  localeNames = DEFAULT_LOCALE_NAMES,
+  triggerAriaLabel,
   hrefs,
   prefetch,
   className,
 }: LocaleSwitchProps) {
+  const triggerId = useId();
+  const menuId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const openIntentRef = useRef(false);
+
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [initialFocusIndex, setInitialFocusIndex] = useState(0);
+
+  function closeMenu(returnFocus: boolean): void {
+    openIntentRef.current = false;
+    setOpen(false);
+    if (returnFocus) {
+      triggerRef.current?.focus({ preventScroll: true });
+    }
+    animateLangClose(menuRef.current, () => {
+      if (!openIntentRef.current) {
+        setShown(false);
+      }
+    });
+  }
+
+  function openMenu(focusIndex: number): void {
+    openIntentRef.current = true;
+    setInitialFocusIndex(focusIndex);
+    setOpen(true);
+    setShown(true);
+  }
+
+  useOutsidePointerClose(containerRef, open, () => closeMenu(false));
+
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn('flex items-center gap-0.5', className)}
-    >
-      {locales.map((locale) => (
-        <Link
-          key={locale}
-          href={hrefs[locale]}
-          hrefLang={locale}
+    <div ref={containerRef} className={cn('relative', className)}>
+      <LocaleTrigger
+        triggerRef={triggerRef}
+        triggerId={triggerId}
+        menuId={menuId}
+        lang={lang}
+        open={open}
+        ariaLabel={triggerAriaLabel ?? label}
+        onToggle={() =>
+          open ? closeMenu(true) : openMenu(Math.max(0, locales.indexOf(lang)))
+        }
+        onOpenFromKey={openMenu}
+      />
+
+      {shown ? (
+        <LocaleSwitchMenu
+          menuId={menuId}
+          label={label}
+          lang={lang}
+          localeNames={localeNames}
+          hrefs={hrefs}
           prefetch={prefetch}
-          aria-current={locale === lang ? 'page' : undefined}
-          className={cn(
-            'flex h-8 items-center rounded-[6px] px-3 text-[13px] font-semibold uppercase transition-colors duration-150',
-            locale === lang
-              ? 'bg-ip-inverse text-ip-on-inverse'
-              : 'text-ip-text-secondary hover:text-ip-text-primary'
-          )}
-        >
-          {locale}
-        </Link>
-      ))}
+          open={open}
+          initialFocusIndex={initialFocusIndex}
+          menuRef={menuRef}
+          onClose={closeMenu}
+          onSelectOtherLocale={() => {
+            openIntentRef.current = false;
+            setOpen(false);
+            setShown(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

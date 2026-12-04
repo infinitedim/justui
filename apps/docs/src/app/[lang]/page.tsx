@@ -50,17 +50,17 @@ export default async function HomePage({
     id: localizedHref('id', ''),
   };
   return (
-    <InkPaperPage
-      nav={<SiteNav lang={lang} localeHrefs={localeHrefs} />}
-      footer={<SiteFooter lang={lang} />}
-    >
-      <InstallOsProvider>
+    <InstallOsProvider>
+      <InkPaperPage
+        nav={<SiteNav lang={lang} localeHrefs={localeHrefs} />}
+        footer={<SiteFooter lang={lang} />}
+      >
         <LandingHero lang={lang} />
         <CutSequence lang={lang} />
         <TwoRunners lang={lang} />
         <InstallSteps lang={lang} />
         <FeatureRows lang={lang} />
-      </InstallOsProvider>
-    </InkPaperPage>
+      </InkPaperPage>
+    </InstallOsProvider>
   );
 }

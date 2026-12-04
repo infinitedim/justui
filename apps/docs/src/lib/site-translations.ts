@@ -21,6 +21,15 @@ export interface SiteDictionary {
   presetLabel: string;
   footerLabel: string;
   license: string;
+  localeNames: Record<Locale, string>;
+  languageAria: string;
+  footerPitch: string;
+  footerDocs: Record<
+    'gettingStarted' | 'cliReference' | 'presets' | 'theming',
+    string
+  >;
+  footerProjectHeading: string;
+  footerProject: Record<'github' | 'changelog' | 'issues' | 'license', string>;
 }
 
 export const siteTranslations = {
@@ -44,6 +53,26 @@ export const siteTranslations = {
     presetLabel: 'Preset',
     footerLabel: 'Site footer',
     license: 'MIT licensed. Source on GitHub.',
+    localeNames: {
+      en: 'English',
+      id: 'Bahasa Indonesia',
+    },
+    languageAria: 'Language: {name}',
+    footerPitch:
+      'Flutter components you copy, not install. No Material, nothing beyond the SDK.',
+    footerDocs: {
+      gettingStarted: 'Getting started',
+      cliReference: 'CLI reference',
+      presets: 'Presets',
+      theming: 'Theming',
+    },
+    footerProjectHeading: 'Project',
+    footerProject: {
+      github: 'GitHub',
+      changelog: 'Changelog',
+      issues: 'Issues',
+      license: 'License',
+    },
   },
   id: {
     homeLabel: 'Beranda justui',
@@ -65,6 +94,26 @@ export const siteTranslations = {
     presetLabel: 'Preset',
     footerLabel: 'Footer situs',
     license: 'Lisensi MIT. Source ada di GitHub.',
+    localeNames: {
+      en: 'English',
+      id: 'Bahasa Indonesia',
+    },
+    languageAria: 'Bahasa: {name}',
+    footerPitch:
+      'Komponen Flutter yang kamu salin, bukan kamu install. Tanpa Material, cukup SDK.',
+    footerDocs: {
+      gettingStarted: 'Mulai',
+      cliReference: 'Referensi CLI',
+      presets: 'Preset',
+      theming: 'Theming',
+    },
+    footerProjectHeading: 'Project',
+    footerProject: {
+      github: 'GitHub',
+      changelog: 'Changelog',
+      issues: 'Issues',
+      license: 'Lisensi',
+    },
   },
 } satisfies Record<Locale, SiteDictionary>;
 

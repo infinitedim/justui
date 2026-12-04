@@ -4,6 +4,7 @@ import { Wordmark } from '@/components/atoms/wordmark';
 import { LocaleSwitch } from '@/components/molecules/locale-switch';
 import { SearchTrigger } from '@/components/molecules/search-trigger';
 import { ThemeToggle } from '@/components/molecules/theme-toggle';
+import { formatMessage } from '@/lib/format-message';
 import { localizedHref } from '@/lib/i18n';
 import { GITHUB_URL } from '@/lib/site';
 import { getSiteDictionary } from '@/lib/site-translations';
@@ -64,6 +65,10 @@ export function SiteNav({
           <LocaleSwitch
             lang={lang}
             label={t.language}
+            localeNames={t.localeNames}
+            triggerAriaLabel={formatMessage(t.languageAria, {
+              name: t.localeNames[lang],
+            })}
             hrefs={localeHrefs}
             prefetch={prefetchLocales}
           />
