@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleSwitch } from '@/components/molecules/locale-switch';
 import { localizedHref } from '@/lib/i18n';
 
@@ -21,12 +21,23 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-beforeAll(() => {
+const originalAnimate = HTMLElement.prototype.animate;
+
+function mockReducedMotion(matches: boolean): void {
   window.matchMedia = vi.fn().mockReturnValue({
-    matches: true,
+    matches,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   });
+}
+
+beforeEach(() => {
+  mockReducedMotion(true);
+});
+
+afterEach(() => {
+  HTMLElement.prototype.animate = originalAnimate;
+  vi.restoreAllMocks();
 });
 
 const hrefs = {
@@ -34,7 +45,7 @@ const hrefs = {
   id: localizedHref('id', ''),
 };
 
-describe('LocaleSwitch', () => {
+describe('LocaleSwitch interactions', () => {
   it('opens a menu with only English and Bahasa Indonesia options', () => {
     render(
       <LocaleSwitch
@@ -90,7 +101,9 @@ describe('LocaleSwitch', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
   });
+});
 
+describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
   it('closes on outside pointerdown and on Tab without forcing trigger focus', () => {
     render(
       <div>
@@ -125,5 +138,60 @@ describe('LocaleSwitch', () => {
     expect(english).toBeDefined();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it('cancels forwards-filling close animation when reopened rapidly', () => {
+    mockReducedMotion(false);
+    const animations: Array<{
+      fill: FillMode | undefined;
+      cancel: ReturnType<typeof vi.fn>;
+    }> = [];
+    HTMLElement.prototype.animate = vi.fn(
+      (_keyframes, options?: KeyframeAnimationOptions) => {
+        const record = { fill: options?.fill, cancel: vi.fn() };
+        animations.push(record);
+        return {
+          finished: new Promise(() => {}),
+          cancel: record.cancel,
+        } as unknown as Animation;
+      }
+    );
+
+    render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
+    const trigger = screen.getByRole('button', { name: 'Language' });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+
+    const closeAnim = animations.find((anim) => anim.fill === 'forwards');
+    expect(closeAnim).toBeDefined();
+    expect(closeAnim?.cancel).toHaveBeenCalled();
+  });
+
+  it('keeps the ink pill mounted while sliding on locale switch', () => {
+    mockReducedMotion(false);
+    const pillTargets: Array<HTMLElement> = [];
+    HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement) {
+      pillTargets.push(this);
+      return {
+        finished: Promise.resolve(),
+        cancel: vi.fn(),
+      } as unknown as Animation;
+    });
+
+    render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+
+    const idItem = screen.getByRole('menuitemradio', {
+      name: 'Bahasa Indonesia',
+    });
+    idItem.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(idItem);
+
+    const pillTarget = pillTargets.find(
+      (target) => target.getAttribute('aria-hidden') === 'true'
+    );
+    expect(pillTarget).toBeDefined();
+    expect(pillTarget?.isConnected).toBe(true);
   });
 });
