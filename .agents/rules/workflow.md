@@ -10,6 +10,8 @@ description: "How to plan, scope, test, commit and report any task in the JustUI
 Every task starts with a plan. `orchestration.md` sets its depth (tier),
 whether it runs solo or as a team, and how it is reviewed. Use the plan
 template in the `justui-team` skill for Tier 1 and Tier 2.
+Write the plan in the language of the user's request: Bahasa Indonesia when
+the user writes in Bahasa Indonesia, and English when the user writes in English.
 
 This is the one approval list; other files point here. Stop for approval
 before editing when the plan is Tier 2, or the task:
@@ -34,11 +36,13 @@ the `sequentialthinking` tool (`mcp.md`).
 
 ## Ambiguity
 
-Ask before acting only when the decision is hard to undo:
-public component API, registry or config schema, tool or SDK versions, CSP and
-headers, deleting or moving files, anything in `security.md` red zones.
-For everything else, choose the most reasonable reading, do it, and write the
-assumption in the summary.
+When creating a plan and any question or hard-to-undo decision comes up
+(public component API, registry or config schema, tool or SDK versions, CSP and
+headers, deleting or moving files, anything in `security.md` red zones), run
+interactive `grill-me` (`grilling` skill / `ask_question`, one question at a
+time with a recommended answer) before finalizing the plan. Never add an open
+questions section to a plan. For everything else, choose the most reasonable
+reading, do it, and write the assumption in the summary.
 
 ## Tests
 

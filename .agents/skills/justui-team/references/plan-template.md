@@ -3,6 +3,8 @@
 Copy this into `.agents/tmp/runs/<YYYY-MM-DD>-<slug>/plan.md` and fill every
 section. Write "none" rather than deleting a section, so the reader knows you
 thought about it. Keep it concrete: paths, names, commands.
+Resolve any questions interactively via `grill-me` before writing the plan;
+never add an open questions section to the plan.
 
 ```markdown
 # Plan: <one-line goal>
@@ -73,9 +75,6 @@ Rollback: <how to undo: revert commits X..Y, regenerate Z>
 ## 13. Changesets and commits
 - Changesets: <package: patch|minor, or none>
 - Commits: <planned Conventional Commit subjects in order>
-
-## 14. Open questions for the user
-- <Only hard-to-undo decisions. "none" is a fine answer.>
 ```
 
 ## Tier 0 short form

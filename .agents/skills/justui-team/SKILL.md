@@ -36,8 +36,10 @@ Reviewers may add new test files that demonstrate a finding.
 
 1. Read the request twice. Write down what "done" means for the user in one
    line. If two readings lead to different work and the choice is hard to
-   undo, ask now (`workflow.md`, Ambiguity). Otherwise pick one and record
-   it as an assumption.
+   undo, or if any planning question comes up, run interactive `grill-me`
+   (`ask_question` one question at a time) now before writing the plan
+   (`workflow.md`, Ambiguity). Otherwise pick one and record it as an
+   assumption.
 2. Read the code you will touch and the area rules for it. Find the tests
    that cover it. Check `SETUP-TASKS.md` when the task matches an item there.
 3. If facts are missing (library behavior, a version, an external spec),

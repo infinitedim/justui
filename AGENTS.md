@@ -2,7 +2,7 @@
 
 This file is always active. It holds the rules that apply to every task.
 Area rules live in `.agents/rules/` and load by file path or by task type.
-Write and reply in English or Bahasa Indonesia if user ask with Bahasa Indonesia (chat replies, commits, code comments, docs).
+Write and reply in English or Bahasa Indonesia if user ask with Bahasa Indonesia (chat replies, plans, commits, code comments, docs). Match the user's request language for plans: write plans in Bahasa Indonesia when the user writes in Bahasa Indonesia, and in English when the user writes in English.
 Use plain ASCII in everything you write: no em dashes, curly quotes or emoji.
 Keep chat replies casual and conversational (avoid being overly formal).
 
@@ -101,9 +101,12 @@ design-reviewer, probe). `orchestration.md` says when to use them.
   red-zone path, dependencies, and other hard-to-undo changes.
 - Do only the task. Small same-kind fixes (lint, typo) in files you already
   touch are allowed if you list them. Report everything else, do not fix it.
-- Ambiguity: ask only when the decision is hard to reverse (public component
-  API, registry format, tool versions, CSP, deleting files). Otherwise pick the
-  most reasonable reading and state it in your summary.
+- Ambiguity: when creating a plan and questions or hard-to-reverse decisions
+  arise (public component API, registry format, tool versions, CSP, deleting
+  files), run interactive `grill-me` (`grilling` / `ask_question` one question
+  at a time) before finalizing the plan. Never put an open questions section
+  inside a plan. Otherwise pick the most reasonable reading and state it in
+  your summary.
 - Bug fixes are test-first: write a test that fails, then fix, then show it
   passes.
 - Never skip, delete or loosen a failing test unless you prove the test is
