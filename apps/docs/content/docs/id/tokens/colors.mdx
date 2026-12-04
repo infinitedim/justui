@@ -37,7 +37,7 @@ JustUI memetakan palet primitif ke dalam skema warna semantik fungsional melalui
 
 Skema warna mendefinisikan beberapa kategori warna sebagai berikut:
 
-- **Surface Colors**: `background` (latar halaman), `card` (kontainer kartu), `elevated` (dialog/overlay mengambang), `overlay` (latar belakang modal transparan).
+- **Surface Colors**: `background` (latar halaman), `card` (kontainer kartu), `elevated` (dialog/overlay mengambang), `muted` (permukaan kontainer/lencana halus), `overlay` (latar belakang backdrop modal).
 - **Text Colors**: `textPrimary` (kontras tinggi/judul), `textSecondary` (keterangan/badan teks), `textDisabled` (teks nonaktif), `textInverse` (teks di atas warna kontras tinggi).
 - **Border Colors**: `borderDefault` (pembatas input/garis halus), `borderFocus` (border indikator fokus aktif), `borderError` (border status galat/error).
 - **State Colors**: `success` (sukses/aman), `warning` (peringatan/perhatian), `error` (kesalahan/bahaya), `info` (informasi/panduan).
@@ -51,6 +51,7 @@ Secara bawaan (`JustThemePreset.default_`), JustUI mendefinisikan skema warna se
 | **background**    | `JustColorPalette.neutral50`       | `JustColorPalette.neutral950`    |
 | **card**          | `JustColorPalette.white`           | `JustColorPalette.neutral900`    |
 | **elevated**      | `JustColorPalette.white`           | `JustColorPalette.neutral800`    |
+| **muted**         | `JustColorPalette.neutral100`      | `JustColorPalette.neutral800`    |
 | **overlay**       | `JustColorPalette.black`           | `JustColorPalette.neutral950`    |
 | **textPrimary**   | `JustColorPalette.neutral900`      | `JustColorPalette.neutral50`     |
 | **textSecondary** | `JustColorPalette.neutral600`      | `JustColorPalette.neutral400`    |
@@ -68,10 +69,10 @@ Secara bawaan (`JustThemePreset.default_`), JustUI mendefinisikan skema warna se
 
 ## 3. Preset Visual Neobrutalism
 
-JustUI mendukung gaya desain **Neobrutalism** (`JustThemePreset.neobrutalism`). Preset ini memaksa skema warna menggunakan kontras yang sangat tinggi dengan garis tepi hitam/putih pekat tanpa gradien atau transisi warna lembut.
+JustUI mendukung gaya desain **Neobrutalism** (`JustThemePreset.neobrutalism`). Preset ini menggunakan permukaan kontras tinggi dengan garis tepi hitam/putih tebal tanpa gradien atau transisi warna lembut.
 
-- **Neobrutalism Mode Terang**: Menggunakan latar belakang krem hangat (`Color(0xFFFFFDF5)`), warna teks utama hitam pekat (`Color(0xFF000000)`), dan memaksa warna border (`borderDefault`, `borderFocus`, `borderError`) menjadi hitam pekat di setiap keadaan.
-- **Neobrutalism Mode Gelap**: Menggunakan latar belakang abu-abu gelap pekat (`Color(0xFF121212)`), teks utama putih pekat (`Color(0xFFFFFFFF)`), dan memaksa seluruh border menjadi putih pekat.
+- **Neobrutalism Mode Terang (`JustColors.neobrutalismLight()`)**: Menggunakan latar belakang krem hangat (`Color(0xFFFFF8E7)`), warna teks utama hitam pekat (`Color(0xFF000000)`), serta memaksa `borderDefault`, `borderFocus`, dan `borderError` menjadi hitam pekat (`Color(0xFF000000)`).
+- **Neobrutalism Mode Gelap (`JustColors.neobrutalismDark()`)**: Menggunakan latar belakang charcoal gelap (`Color(0xFF1A1A1A)`), teks utama putih pekat (`Color(0xFFFFFFFF)`), `borderDefault` dan `borderFocus` putih pekat (`Color(0xFFFFFFFF)`), serta `borderError` merah tegas (`Color(0xFFFF5353)`).
 
 ---
 
@@ -115,15 +116,15 @@ print('Rasio Kontras: $ratio (Lolos WCAG AA: $isAccessible)');
 
 ## 5. Penegakan Kontras Dinamis (`JustThemeData.fromSeed`)
 
-Saat menginisialisasi tema kustom menggunakan metode generator `JustThemeData.fromSeed(Color seedColor)`, JustUI menjalankan algoritma otomatis di runtime untuk memastikan warna merek/primer yang dihasilkan tetap memenuhi kontras aksesibilitas terhadap warna latar belakang.
+Saat menginisialisasi tema kustom menggunakan metode `JustThemeData.fromSeed(Color seedColor, ...)`, JustUI menjalankan pemeriksaan kontras otomatis di runtime untuk memastikan border fokus dan warna status tetap memenuhi kontras aksesibilitas terhadap warna latar belakang.
 
 ### Algoritma Lightness Adjustment (`colors_dynamic.dart`)
 
-Jika warna primer asal tidak memenuhi rasio kontras minimum terhadap latar belakang:
+Jika suatu warna belum memenuhi rasio kontras minimum terhadap latar belakang:
 
-1. **Deteksi Arah Kecerahan**: Sistem mengevaluasi tingkat kecerahan latar belakang (`bgLuminance < 0.5`). Jika latar belakang cenderung gelap, warna primer harus disesuaikan menjadi lebih terang. Jika latar belakang terang, warna primer disesuaikan menjadi lebih gelap.
-2. **Binary Search (8 Iterasi)**: Menggunakan algoritma pencarian biner pada parameter _Lightness_ skala HSL warna asal. Algoritma ini mencari nilai lightness terdekat yang memenuhi target rasio kontras dengan tetap menjaga nilai _Hue_ (corak) dan _Saturation_ (kejenuhan) agar estetika warna merek tetap terjaga.
-3. **Bypass Preset**: Algoritma kompensasi HSL dinamis ini secara otomatis diabaikan (_bypass_) ketika preset visual yang aktif adalah `neobrutalism`, demi menjaga estetika border hitam pekat khas neobrutalism.
+1. **Deteksi Arah Kecerahan**: Sistem mengevaluasi luminansi relatif latar belakang (`bgLuminance < 0.5`). Jika latar belakang gelap, warna disesuaikan menjadi lebih terang. Jika latar belakang terang, warna disesuaikan menjadi lebih gelap.
+2. **Binary Search (12 Iterasi)**: Menjalankan pencarian biner sebanyak 12 iterasi pada koordinat Lightness di `JustColorSpaceEngine` yang dipilih (`hsl`, `oklch`, atau `hsluv`) melalui `adjustLightnessForContrast`, menjaga nilai _Hue_ dan _Chroma/Saturation_ sambil mencari kecerahan terdekat yang memenuhi `targetRatio`.
+3. **Bypass Preset**: Pada `JustThemePreset.neobrutalism`, `JustThemeData.fromSeed` melewati penyesuaian kontras untuk `borderFocus` dan menetapkannya langsung ke `0xFF000000` (terang) atau `0xFFFFFFFF` (gelap) demi menjaga estetika border khas neobrutalism.
 
 ---
 

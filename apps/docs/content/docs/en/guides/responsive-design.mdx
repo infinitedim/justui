@@ -66,7 +66,7 @@ padding: JustSpacing.insets(h: JustSpacing.lg, v: JustSpacing.md)
 
 ## Fluid Typography
 
-Text sizes that are too large on desktop monitors can look very disruptive to the layout if displayed on mobile phone screens. JustUI solves this problem with the **Fluid Typography** concept through the `JustFluidTypography` class.
+Text sizes that are too large on desktop monitors can look very disruptive to the layout if displayed on mobile phone screens. JustUI solves this problem with the **Fluid Typography** concept through the `JustFluidTypography` extension on `TextStyle` and the `JustFluidTypo` preset helper.
 
 ### 1. Linear Size Interpolation (`fluid`)
 
@@ -94,8 +94,8 @@ The side navigation drawer component (`JustSidebar`) automatically adapts to the
 
 ### 2. Dynamic Orientation on `JustSeparator`
 
-The layout divider line (`JustSeparator`) can be set to behave responsively by passing the parameter `direction: null`:
+The layout divider line (`JustSeparator`) can be configured to adapt its orientation automatically using the `JustSeparator.responsive()` constructor (which sets `direction` to `null` with a default `breakpoint` of `640.0` px):
 
-- If responsive orientation is active, the separator will read the screen width.
-- If the screen width is above the responsive breakpoint threshold (default: `640.0` px), the separator will render horizontally.
-- Once the screen width drops below that breakpoint, the separator automatically flips its orientation to vertical, which is ideal for separating stacked form input columns on mobile displays.
+- When responsive orientation is active, the separator reads the current screen width.
+- If the screen width is **below `breakpoint`** (default: `< 640.0` px), the separator renders **horizontally**, ideal for dividing stacked sections on narrow mobile displays.
+- Once the screen width reaches or exceeds `breakpoint` (`>= 640.0` px), the separator renders **vertically**, ideal for dividing side-by-side columns on tablets and desktops.

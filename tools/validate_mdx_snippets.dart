@@ -545,6 +545,12 @@ void main(List<String> args) {
         );
         errorCount++;
       }
+      if (RegExp(r'\bJustThemePreset\.default\b').hasMatch(snippet.code)) {
+        stderr.writeln(
+          'Error in $relPath:${snippet.startLine}: JustThemePreset.default does not exist (use JustThemePreset.default_)',
+        );
+        errorCount++;
+      }
     }
   }
 

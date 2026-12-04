@@ -83,12 +83,12 @@ Under the **Neobrutalism** visual preset, JustUI abandons soft fine-scale shadow
 - **Shape**: Sharp corners with thick offset shifts.
 - **Color**: Uses solid black (`Color(0xFF000000)`) in light mode and solid white (`Color(0xFFFFFFFF)`) in dark mode.
 - **Elevation Scale**:
-  - `xs`: Offset `(1.0, 1.0)`
-  - `sm`: Offset `(2.0, 2.0)`
-  - `md`: Offset `(3.0, 3.0)`
-  - `lg`: Offset `(4.0, 4.0)`
-  - `xl`: Offset `(6.0, 6.0)`
-  - `xxl`: Offset `(8.0, 8.0)`
+  - `xs`: Offset `(2.0, 2.0)`
+  - `sm`: Offset `(4.0, 4.0)`
+  - `md`: Offset `(6.0, 6.0)`
+  - `lg`: Offset `(8.0, 8.0)`
+  - `xl`: Offset `(10.0, 10.0)`
+  - `xxl`: Offset `(12.0, 12.0)`
 
 ---
 
@@ -96,9 +96,9 @@ Under the **Neobrutalism** visual preset, JustUI abandons soft fine-scale shadow
 
 One of the advantages of the JustUI Neobrutalism preset is the tightly integrated synchronization between widget physical movement and its behavior when pressed (`isPressed`):
 
-1. **Shadow Collapse**: When the widget is pressed, the solid neobrutalism shadow offset slides and shrinks to **`Offset.zero`** (the shadow hides directly behind the widget).
-2. **Geometry Translation**: Simultaneously with the shadow collapse, the widget is physically translated shifting right-down by the original offset distance (`Matrix4.translationValues(offset.dx, offset.dy, 0.0)`).
-3. **Preventing Visual Jitter**: This translation movement and shadow collapse are synchronized using instant animation duration **`JustDuration.instant` (50ms)**. This high reaction speed ensures there are no misaligned visual shifts (jitter), making the interaction feel extremely responsive and solid.
+1. **Shadow Collapse**: When the widget is pressed, `NeobrutalismPresetTokens.resolveShadow` clears the shadow (`const <BoxShadow>[]`) and `JustThemeData.resolveShadows` collapses offsets to `Offset.zero`.
+2. **Geometry Translation**: Simultaneously with the shadow collapse, `buildPressEffect` physically translates the widget right-down by `shadowOffset` (`Offset(4.0, 4.0)` by default).
+3. **Preventing Visual Jitter**: This translation movement and shadow collapse are synchronized using `animations.instant` (`40ms` in `JustMotionProfile.neobrutalism`, compared to `50ms` in `JustDuration.instant`). This ensures crisp movement with no visual jitter.
 
 ```dart
 // Example of pressed effect visualization in JustThemeData:
@@ -108,7 +108,7 @@ Widget buildPressEffect({
 }) {
   if (preset == JustThemePreset.neobrutalism) {
     return AnimatedContainer(
-      duration: animations.instant, // 50ms
+      duration: animations.instant, // 40ms under JustMotionProfile.neobrutalism
       transform: Matrix4.translationValues(
         isPressed ? shadowOffset.dx : 0.0,
         isPressed ? shadowOffset.dy : 0.0,

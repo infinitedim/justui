@@ -3,72 +3,67 @@ title: Kustomisasi Tema & Kontras Dinamis
 description: Panduan mendalam tentang arsitektur theming JustUI, inisialisasi warna dari seed, serta algoritma penjamin kontras WCAG AA.
 ---
 
-Sistem desain JustUI dilengkapi dengan mesin theming dinamis di dalam package `just_ui_core`. Pustaka ini tidak hanya memungkinkan kamu menghasilkan skema warna lengkap secara instan dari satu warna seed merek, tetapi juga secara aktif menjamin bahwa semua kombinasi warna yang dihasilkan memenuhi standar aksesibilitas kontras WCAG AA di runtime tanpa merusak estetika warna asal kamu.
+Sistem desain JustUI dilengkapi dengan mesin theming dinamis di modul theming inti lokal (`lib/core`). Mesin ini tidak hanya memungkinkan kamu menghasilkan skema warna lengkap dari satu warna seed merek, tetapi juga menjaga standar aksesibilitas kontras WCAG AA di runtime tanpa mengubah rona dasar warna kamu.
 
 ---
 
 ## Menghasilkan Tema dari Warna Seed
 
-JustUI menyediakan metode konstruktor factory `JustThemeData.fromSeed(Color seedColor)` yang memungkinkan pengembang mendefinisikan identitas visual aplikasi hanya dengan menyediakan satu warna primer dasar.
+JustUI menyediakan metode konstruktor factory `JustThemeData.fromSeed(Color seedColor, ...)` yang memungkinkan kamu mendefinisikan identitas visual aplikasi dari satu warna dasar, dengan parameter opsional `isDark`, `preset`, dan `colorSpace` (`JustColorSpaceEngine.hsl`, `oklch`, atau `hsluv`).
 
-### Cara Kerja Skala HSL
+### Cara Kerja Generasi Berbasis Color Space
 
-Di balik layar, JustUI mengonversi warna RGB seed yang kamu berikan ke dalam ruang warna **HSL (Hue, Saturation, Lightness)**. Penggunaan ruang warna HSL sangat penting karena memungkinkan manipulasi nilai kecerahan (_lightness_) dan kejenuhan (_saturation_) warna secara mandiri tanpa mengubah rona dasar (_hue_) dari warna merek kamu.
+Di balik layar, JustUI mengonversi warna RGB seed yang kamu berikan menjadi koordinat perseptual (`PerceptualColor`) menggunakan `JustColorSpaceEngine` yang dipilih (`hsl` secara default, `oklch`, atau `hsluv`). Manipulasi kecerahan (_lightness_) secara terpisah dari rona (_hue_) memungkinkan pembuatan palet dan penyesuaian kontras tanpa menggeser rona dasar warna merek kamu.
 
-Dari warna seed dasar tersebut, JustUI secara otomatis memetakan dan menghasilkan palet warna komplementer untuk berbagai kebutuhan antarmuka, seperti:
+Dari warna seed tersebut, `JustThemeData.fromSeed` menyusun konfigurasi tema lengkap:
 
-- **Warna Utama (Primary)**: Warna seed asli kamu.
-- **Warna Latar Belakang (Background)**: Warna netral yang sangat terang (pada mode terang) atau sangat gelap (pada mode gelap).
-- **Warna Permukaan (Surface/Card)**: Warna kontainer sekunder.
-- **Warna Teks (Text Primary/Secondary)**: Warna dengan kontras tinggi terhadap latar belakang.
-- **Warna Aksen/Status**: Warna sukses, info, peringatan, dan bahaya yang telah disesuaikan agar serasi dengan saturasi warna seed utama kamu.
+- **Turunan Focus & Aksen**: Menghasilkan varian primer pada lightness `0.5` (mode terang) atau `0.6` (mode gelap) untuk `borderFocus` (serta memakai `TintedShadowScheme` untuk bayangan bernuansa warna seed pada mode default).
+- **Warna Permukaan (Surface)**: Menggunakan permukaan netral pada mode terang (atau `0xFFFFFDF5` untuk neobrutalism terang), dan menghasilkan permukaan gelap bernuansa warna seed (`background`, `card`, `elevated`, `muted`, `overlay`) melalui `JustDynamicSurfaces.generateDarkSurface` pada mode gelap.
+- **Warna Teks & Border**: Menyelesaikan token teks dan border semantik (`textPrimary`, `textSecondary`, `textDisabled`, `textInverse`, `borderDefault`, `borderError`) melalui `CustomColorScheme.resolveSemantic`.
+- **Warna Status**: Mengevaluasi `success`, `warning`, `error`, dan `info` terhadap `background` hasil generasi dan menegakkan batas kontras.
 
 ---
 
 ## Algoritma Penjamin Kontras Dinamis (Dynamic Contrast Enforcement)
 
-Salah satu tantangan terbesar dalam sistem tema dinamis adalah memastikan bahwa warna yang dihasilkan secara acak atau berdasarkan input pengguna tetap dapat dibaca dengan jelas. Batas fokus input (`borderFocus`) atau warna tombol yang terlalu pudar di atas latar belakang tertentu dapat menyulitkan pengguna dengan gangguan penglihatan.
+Salah satu tantangan terbesar dalam sistem tema dinamis adalah memastikan bahwa warna yang dihasilkan tetap dapat dibaca dengan jelas. Batas fokus input (`borderFocus`) atau warna status yang terlalu pudar di atas latar belakang tertentu dapat menyulitkan pengguna dengan gangguan penglihatan.
 
-Untuk mengatasi hal ini, JustUI menyertakan modul penjamin kontras otomatis (`colors_dynamic.dart`) yang mengevaluasi rasio kontras warna terhadap latar belakangnya secara real-time.
+Untuk mengatasi hal ini, JustUI menyertakan `adjustLightnessForContrast` di `colors_dynamic.dart` (yang dipanggil oleh `JustThemeData._makeAccessible`), untuk mengevaluasi rasio kontras warna terhadap latar belakangnya di runtime.
 
 ### Langkah-Langkah Algoritma Lightness Adjustment
 
-Jika rasio kontras awal antara warna elemen interaktif/teks terhadap warna latar belakang kontainer (`background`) berada di bawah batas minimum yang ditargetkan (misalnya, rasio kontras $\ge$ 3.0:1 untuk elemen visual/fokus, atau $\ge$ 4.5:1 untuk teks normal), sistem akan mengeksekusi algoritma berikut:
+Jika rasio kontras awal antara warna elemen terhadap `background` berada di bawah batas minimum yang ditargetkan (`minRatio`: `3.0` untuk `borderFocus` dan `warning`, `4.5` untuk `success`, `error`, dan `info`), sistem akan mengeksekusi langkah-langkah berikut:
 
 #### 1. Deteksi Arah Kecerahan
 
-Pertama, algoritma menghitung luminansi relatif dari latar belakang (`bgLuminance = background.computeLuminance()`). Nilai luminansi ini berkisar dari `0.0` (hitam pekat) hingga `1.0` (putih pekat).
+Pertama, algoritma menghitung luminansi relatif dari latar belakang (`bgLuminance = background.computeLuminance()`). Nilai luminansi ini berkisar dari `0.0` (hitam pekat) hingga `1.0` (putih pekat):
 
-- Jika `bgLuminance < 0.5` (latar belakang cenderung gelap), maka warna elemen harus dibuat lebih terang (`makeLighter = true`) agar kontrasnya naik.
-- Jika `bgLuminance >= 0.5` (latar belakang cenderung terang), maka warna elemen harus dibuat lebih gelap (`makeLighter = false`) agar kontrasnya naik.
+- Jika `bgLuminance < 0.5` (latar belakang cenderung gelap), warna elemen harus dibuat lebih terang (`makeLighter = true`) agar kontrasnya naik.
+- Jika `bgLuminance >= 0.5` (latar belakang cenderung terang), warna elemen harus dibuat lebih gelap (`makeLighter = false`) agar kontrasnya naik.
 
 #### 2. Pencarian Biner Kecerahan (Binary Search Lightness)
 
-Untuk menjaga agar warna hasil penyesuaian tetap sedekat mungkin dengan warna seed asli kamu (mempertahankan Hue dan Saturation asli), algoritma menjalankan pencarian biner pada rentang Lightness HSL sebanyak **8 iterasi**:
+Untuk menjaga warna hasil penyesuaian tetap dekat dengan rona dan kejenuhan/chroma aslinya, `adjustLightnessForContrast` mengonversi warna ke `JustColorSpaceEngine` aktif (`hsl`, `oklch`, atau `hsluv`) lalu menjalankan pencarian biner pada Lightness (`0.0` hingga `1.0`) sebanyak **12 iterasi**:
 
 - Batas awal didefinisikan:
-  - Jika `makeLighter` aktif: batas bawah pencarian (`low`) diatur ke lightness awal warna seed, batas atas (`high`) disetel ke `1.0` (putih murni).
-  - Jika `makeLighter` nonaktif: batas bawah (`low`) disetel ke `0.0` (hitam murni), batas atas (`high`) diatur ke lightness awal warna seed.
+  - Jika `makeLighter` aktif: batas bawah (`low`) dimulai dari lightness awal `pc.l`, batas atas (`high`) disetel ke `1.0`.
+  - Jika `makeLighter` nonaktif: batas bawah (`low`) disetel ke `0.0`, batas atas (`high`) dimulai dari `pc.l`.
 - Di setiap iterasi:
   1. Hitung titik tengah kecerahan: `mid = (low + high) / 2`.
-  2. Konversi warna HSL baru dengan kecerahan `mid` tersebut kembali ke format RGB.
-  3. Evaluasi rasio kontras warna RGB baru tersebut terhadap warna latar belakang menggunakan formula WCAG:
+  2. Konversi `PerceptualColor(mid, pc.c, pc.h)` kembali ke `Color` sRGB.
+  3. Evaluasi rasio kontras warna baru terhadap latar belakang menggunakan formula WCAG:
      ```text
      Rasio Kontras = (L_terang + 0.05) / (L_gelap + 0.05)
      ```
   4. Sesuaikan batas pencarian:
-     - Jika warna baru telah memenuhi rasio target minimum:
-       - Jika mencari warna yang lebih terang: perkecil `high = mid` (mencari tingkat kecerahan yang lebih rendah namun tetap memenuhi kontras agar warna tidak terlalu putih).
-       - Jika mencari warna yang lebih gelap: perkecil `low = mid` (mencari tingkat kecerahan yang lebih tinggi namun tetap memenuhi kontras agar warna tidak terlalu hitam).
-     - Jika warna baru belum memenuhi rasio target minimum:
-       - Jika mencari warna yang lebih terang: tingkatkan `low = mid` (warna harus dibuat lebih terang lagi).
-       - Jika mencari warna yang lebih gelap: turunkan `high = mid` (warna harus dibuat lebih gelap lagi).
+     - Jika warna kandidat memenuhi `targetRatio`: simpan sebagai `bestColor`, lalu persempit `high = mid` (jika `makeLighter`) atau `low = mid` (jika mempergelap) agar tetap sedekat mungkin dengan kecerahan awal.
+     - Jika warna kandidat belum memenuhi `targetRatio`: geser `low = mid` (jika `makeLighter`) atau `high = mid` (jika mempergelap).
 
 #### 3. Batas Fallback Aman
 
-Jika setelah menyelesaikan 8 iterasi pencarian biner rasio kontras minimum tetap gagal dicapai (misalnya pada kombinasi warna seed ekstrem), sistem akan menggunakan mekanisme pengaman akhir:
+Di `JustThemeData._makeAccessible`, jika setelah 12 iterasi pencarian biner warna yang dikembalikan masih belum mencapai `minRatio`, sistem akan menerapkan mekanisme pengaman akhir:
 
-- Memaksa warna elemen menjadi **putih murni** (`0xFFFFFFFF`) jika latar belakang gelap.
+- Memaksa warna elemen menjadi **putih murni** (`0xFFFFFFFF`) jika latar belakang gelap (`luminance < 0.5`).
 - Memaksa warna elemen menjadi **hitam murni** (`0xFF000000`) jika latar belakang terang.
 
 ---
@@ -77,10 +72,10 @@ Jika setelah menyelesaikan 8 iterasi pencarian biner rasio kontras minimum tetap
 
 Meskipun aksesibilitas adalah prioritas utama, ada kasus desain khusus di mana manipulasi kecerahan dinamis ini justru merusak estetika visual yang diinginkan. Kasus utama tersebut adalah **Preset Neobrutalism**.
 
-Di bawah preset visual `neobrutalism`, JustUI secara otomatis melewati (_bypass_) seluruh proses `_makeAccessible` pada berkas `colors_dynamic.dart` khusus untuk default/focus border.
+Di bawah `JustThemePreset.neobrutalism`, `JustThemeData.fromSeed` melewati `_makeAccessible` untuk `borderFocus` dan menetapkannya langsung ke `0xFF000000` (mode terang) atau `0xFFFFFFFF` (mode gelap).
 
 ### Alasan Desain Neobrutalism Bypass:
 
-1. **Estetika Garis Tepi Tebal & Solid**: Desain neobrutalism sangat bergantung pada garis tepi (_border_) berwarna hitam pekat (`colors.textPrimary` atau `0xFF000000` pada mode terang) dan putih pekat (`0xFFFFFFFF` pada mode gelap) di semua status komponen (normal, hover, focused, error).
-2. **Menghindari Perubahan Warna Menjadi Tinted**: Jika algoritma kontras dinamis dibiarkan berjalan, ia akan mencoba mengubah warna hitam pekat tersebut menjadi warna berbasis tint primer untuk menyesuaikan kontras, yang akan merusak garis tepi hitam tebal yang menjadi ciri khas utama estetika neobrutalism.
-3. **Kombinasi Dimensi & Bayangan**: Kontras visual pada neobrutalism tidak hanya dijamin oleh warna border, tetapi juga oleh ketebalan garis tepi (standar ditetapkan sebesar `2.5` piksel) dan bayangan solid dengan offset tebal di belakangnya, sehingga pembacaan batas komponen tetap sangat jelas bagi pengguna tanpa memerlukan manipulasi lightness warna.
+1. **Estetika Garis Tepi Tebal & Solid**: Desain neobrutalism mengandalkan garis tepi (_border_) hitam pekat (`0xFF000000` pada mode terang) dan putih pekat (`0xFFFFFFFF` pada mode gelap) di berbagai status komponen.
+2. **Menghindari Border Bernuansa Tint**: Jika algoritma penyesuaian kontras berbasis seed dijalankan pada `borderFocus`, border hitam/putih pekat akan diganti dengan warna primer bernuansa tint sehingga merusak ciri khas neobrutalism.
+3. **Kombinasi Dimensi & Bayangan**: Kontras visual pada neobrutalism diperkuat oleh ketebalan border (standar `2.5` px, emphasized `3.0` px) dan bayangan solid dengan offset datar di belakang elemen, sehingga batas komponen tetap sangat jelas.

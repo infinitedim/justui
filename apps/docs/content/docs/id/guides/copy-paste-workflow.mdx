@@ -19,7 +19,7 @@ Saat kamu menggunakan pustaka UI dari pub.dev, kamu sering kali terbentur dengan
 - Melakukan _fork_ terhadap repositori pustaka tersebut dan memeliharanya sendiri.
 - Mengajukan _pull request_ ke repositori asli dan menunggu persetujuan pemelihara paket.
 
-Dengan JustUI, kode sumber komponen berada langsung di dalam direktori proyek kamu (`lib/widgets` atau folder tujuan pilihan kamu). Komponen tersebut sepenuhnya milik kamu. kamu bebas mengedit, menghapus, atau merombak kode tersebut sesuai dengan kebutuhan spesifik desain aplikasi kamu tanpa batasan apa pun.
+Dengan JustUI, kode sumber komponen berada langsung di dalam direktori proyek kamu (`lib/widgets` atau folder tujuan pilihan kamu). Komponen tersebut sepenuhnya milik kamu. Kamu bebas mengedit, menghapus, atau merombak kode tersebut sesuai dengan kebutuhan spesifik desain aplikasi kamu tanpa batasan apa pun.
 
 ### 2. Zero-Dependency Footprint
 
@@ -28,11 +28,11 @@ Banyak pustaka UI mengemas banyak dependensi pihak ketiga yang mungkin tidak kam
 - **Dependency Hell**: Konflik versi ketika paket UI memerlukan versi paket tertentu (seperti `provider` atau `intl`) yang berbeda dengan versi yang digunakan oleh proyek kamu.
 - **Bloated Binary**: Peningkatan ukuran berkas APK/IPA karena mengemas kode-kode eksternal yang tidak terpakai.
 
-JustUI dibangun dengan prinsip **Zero-dependency footprint**. Komponen JustUI hanya bergantung pada pustaka bawaan Flutter SDK (seperti `package:flutter/widgets.dart` atau `painting.dart`). Satu-satunya dependensi internal yang digunakan adalah token sistem desain kamu (`just_ui_tokens`) dan mesin theming dasar (`just_ui_core`).
+JustUI dibangun dengan prinsip **Zero-dependency footprint**. Komponen JustUI hanya bergantung pada pustaka bawaan Flutter SDK (seperti `package:flutter/widgets.dart` atau `painting.dart`). Satu-satunya dependensi internal yang digunakan adalah token sistem desain lokal (`lib/tokens`) dan mesin theming inti (`lib/core`), yang disalin langsung ke proyek kamu oleh `justui init`.
 
 ### 3. Kendali Penuh terhadap Pembaruan
 
-Kamu tidak akan pernah terkejut oleh perubahan merusak (_breaking changes_) akibat pembaruan otomatis paket pihak ketiga. kamu memutuskan kapan dan komponen apa saja yang ingin diperbarui secara manual menggunakan CLI.
+Kamu tidak akan pernah terkejut oleh perubahan merusak (_breaking changes_) akibat pembaruan otomatis paket pihak ketiga. Kamu memutuskan kapan dan komponen apa saja yang ingin diperbarui secara manual menggunakan CLI.
 
 ---
 
@@ -47,15 +47,15 @@ Berikut adalah alur integrasi CLI dari awal hingga komponen siap digunakan:
 Langkah pertama adalah menjalankan perintah inisialisasi di direktori akar proyek Flutter kamu:
 
 ```bash
-export HOME=/home/yourblooo/development/justui/.home && justui init --preset default
+justui init --preset default
 ```
 
 Perintah ini akan melakukan langkah-langkah berikut:
 
 1. **Verifikasi Proyek**: Memastikan perintah dipanggil dari folder root proyek Flutter yang memiliki berkas `pubspec.yaml`.
-2. **Konfigurasi Interaktif**: Meminta kamu menentukan folder tujuan untuk komponen (default: `lib/widgets`), folder token (default: `lib/tokens`), serta kode warna seed merek (format HEX).
-3. **Pembuatan Konfigurasi**: Menghasilkan berkas konfigurasi `justui.config.yaml` yang menyimpan preferensi folder kamu.
-4. **Scaffolding Tema**: Membuat berkas inisialisasi tema `lib/core/theme/just_theme.dart` sesuai dengan preset yang kamu pilih (`default` atau `neobrutalism`).
+2. **Konfigurasi Interaktif**: Meminta kamu memilih preset (`default` atau `neobrutalism`), color space engine (`hsl`, `oklch`, atau `hsluv`), folder tujuan untuk komponen (default: `lib/widgets`), folder token (default: `lib/tokens`), folder komponen bersama (default: `lib/widgets/shared`), serta kode warna seed merek (format HEX).
+3. **Pembuatan Konfigurasi**: Menghasilkan berkas konfigurasi `justui.config.yaml` yang menyimpan preferensi folder dan preset kamu.
+4. **Scaffolding Tema**: Mengekstrak file lokal tokens/core dan membuat berkas inisialisasi tema `lib/core/theme/just_theme.dart` sesuai warna seed dan preset pilihan kamu.
 
 ### 2. Memasang Komponen (`justui add`)
 
@@ -71,14 +71,14 @@ Di balik layar, CLI melakukan proses-proses penting berikut:
 
 #### A. Unduhan Rekursif & Resolusi Dependensi
 
-CLI menghubungi registry resmi untuk mengunduh berkas komponen. Jika komponen yang kamu pasang memerlukan komponen lain (misalnya, `JustInput` tipe OTP yang memerlukan sistem focus atau pendengar keyboard khusus), CLI secara otomatis mengunduh komponen dependensi tersebut secara rekursif.
+CLI menghubungi registry resmi untuk mengunduh berkas komponen. Jika komponen yang kamu pasang memerlukan komponen lain (misalnya, `icon-button` yang membutuhkan `button` serta file helper bersama seperti `_shared_pressable`), CLI secara otomatis mengunduh komponen dependensi tersebut secara rekursif.
 
 #### B. Import Rewriting (Penulisan Ulang Jalur Impor)
 
-Agar file komponen yang diunduh langsung berfungsi tanpa error linting akibat jalur berkas yang salah (_broken paths_), kelas internal CLI `ImportRewriter` secara otomatis mendeteksi jalur impor dalam berkas komponen dan melakukan penyesuaian:
+Agar file komponen yang diunduh langsung berfungsi tanpa error linting akibat jalur berkas yang salah (_broken paths_), modul internal CLI `import_rewriter` secara otomatis mendeteksi jalur impor dalam berkas komponen dan melakukan penyesuaian:
 
-- Mengalihkan referensi berkas bertema core (seperti `theme_provider.dart` atau `theme_data.dart`) menjadi paket global `package:your_app/core/just_ui_core.dart`.
-- Mengubah referensi antar komponen lokal menjadi penulisan jalur relatif dinamis sesuai lokasi direktori target yang dikonfigurasi pengguna di `justui.config.yaml` (`components_dir` dan `tokens_dir`).
+- Mengalihkan referensi berkas bertema core (seperti `theme_provider.dart` atau `theme_data.dart`) menjadi `package:your_app/core/just_ui_core.dart`, serta referensi token ke `tokens_dir` yang kamu konfigurasi.
+- Mengubah referensi antar komponen lokal dan file bersama sesuai lokasi direktori target di `justui.config.yaml` (`components_dir`, `tokens_dir`, dan `shared_dir`).
 
 #### C. Injeksi Metadata Kontrol
 
@@ -92,7 +92,7 @@ Komentar ini sangat penting karena digunakan oleh CLI untuk mendeteksi perubahan
 
 #### D. Penambahan Dependensi Pubspec
 
-Jika suatu komponen memerlukan dependensi pub.dev opsional, CLI menggunakan pustaka internal `PubspecEditor` untuk mendaftarkan dependensi tersebut secara otomatis ke dalam berkas `pubspec.yaml` proyek kamu.
+Jika suatu komponen memerlukan dependensi pub.dev opsional, CLI menggunakan modul internal `pubspec_editor` untuk mendaftarkan dependensi tersebut secara otomatis ke dalam berkas `pubspec.yaml` proyek kamu.
 
 ---
 

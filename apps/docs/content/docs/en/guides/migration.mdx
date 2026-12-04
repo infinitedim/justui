@@ -52,25 +52,24 @@ The following are the CLI commands used to perform code audits and update compon
 
 ### 1. Checking Code Differences (`justui diff`)
 
-To compare in detail between your local component files and the official version in the registry:
+To compare your local component files against the official registry version:
 
 ```bash
 justui diff [component_name]
 ```
 
-#### Verbose Option (`--verbose` or `-v`):
+Omitting `[component_name]` compares all components in the registry. By default, `justui diff` reports each file's status (up-to-date, modified locally, update available, conflict, or missing), shows a compact diff, and opens an interactive menu to:
 
-By default, the `diff` command will report a concise status (whether the component is up-to-date, modified, or outdated). By adding the `-v` flag, the CLI will display a full line-by-line code comparison in the terminal:
+- `[a] Apply all changes`: Apply all updates from the registry to local.
+- `[s] Select changes to apply`: Selectively choose which files to pull into your local project.
+- `[v] View full diff`: Display the full diff view in the terminal.
+- `[q] Quit`: Exit without modifying local files.
+
+Pass `--accept` to apply all changes without prompting, or pass `--verbose` (`-v`) to print the full line-by-line code differences directly and exit:
 
 ```bash
 justui diff input --verbose
 ```
-
-From this comparison result, the CLI will open an interactive menu to:
-
-- `Apply all`: Apply all updates from the registry to local.
-- `Select changes`: Selectively choose which changes to pull into your local file.
-- `View full diff`: Open the full diff view in the terminal.
 
 ### 2. Updating Outdated Components (`justui update`)
 

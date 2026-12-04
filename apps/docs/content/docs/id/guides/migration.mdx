@@ -40,7 +40,7 @@ Saat kamu mencoba memperbarui komponen tersebut, CLI tidak akan langsung menimpa
 - **Overwrite (Timpa)**:
   CLI akan mengunduh kode versi terbaru dari registry, menulis ulang impor berkas, lalu menimpa berkas lokal kamu sepenuhnya. **Perhatian**: Opsi ini akan menghapus seluruh modifikasi kustom lokal yang pernah kamu buat pada berkas tersebut.
 - **Skip (Lewati)**:
-  CLI mengabaikan pembaruan versi baru untuk komponen ini dan membiarkan kode komponen lokal kamu tetap seperti adanya. kamu dapat memilih opsi ini jika modifikasi kustom lokal kamu jauh lebih penting daripada fitur baru di versi remote registry.
+  CLI mengabaikan pembaruan versi baru untuk komponen ini dan membiarkan kode komponen lokal kamu tetap seperti adanya. Kamu dapat memilih opsi ini jika modifikasi kustom lokal kamu jauh lebih penting daripada fitur baru di versi remote registry.
 - **Show Diff (Tampilkan Perbedaan)**:
   CLI membandingkan kode lokal kamu saat ini dengan kode versi terbaru dari registry dan menampilkan perbedaan baris per baris secara mendetail langsung di terminal (menggunakan format output standard diff dengan pewarnaan hijau untuk baris yang ditambahkan dan merah untuk baris yang dihapus). Ini membantu kamu memindahkan kustomisasi lokal kamu ke kode yang baru secara manual.
 
@@ -52,25 +52,24 @@ Berikut adalah perintah-perintah CLI yang digunakan untuk melakukan audit kode d
 
 ### 1. Memeriksa Perbedaan Kode (`justui diff`)
 
-Untuk membandingkan secara mendetail antara berkas komponen lokal kamu dengan versi resmi di registry:
+Untuk membandingkan berkas komponen lokal kamu dengan versi resmi di registry:
 
 ```bash
 justui diff [nama_komponen]
 ```
 
-#### Opsi Verbose (`--verbose` atau `-v`):
+Jika `[nama_komponen]` dikosongkan, CLI akan membandingkan semua komponen di registry. Secara default, `justui diff` melaporkan status tiap berkas (mutakhir, dimodifikasi lokal, pembaruan tersedia, konflik, atau hilang), menampilkan ringkasan diff, lalu membuka menu interaktif untuk:
 
-Secara default, perintah `diff` akan melaporkan status ringkas (apakah komponen mutakhir, dimodifikasi, atau usang). Dengan menambahkan bendera `-v`, CLI akan menampilkan perbandingan baris per baris kode secara lengkap di terminal:
+- `[a] Apply all changes`: Mengaplikasikan seluruh pembaruan dari registry ke lokal.
+- `[s] Select changes to apply`: Memilih secara selektif berkas mana saja yang ingin ditarik ke proyek lokal kamu.
+- `[v] View full diff`: Membuka tampilan perbedaan penuh di terminal.
+- `[q] Quit`: Keluar tanpa mengubah berkas lokal.
+
+Tambahkan `--accept` untuk langsung menerapkan semua perubahan tanpa prompt, atau `--verbose` (`-v`) untuk mencetak perbedaan baris per baris lengkap langsung di terminal lalu keluar:
 
 ```bash
 justui diff input --verbose
 ```
-
-Dari hasil perbandingan ini, CLI akan membuka menu interaktif untuk:
-
-- `Apply all`: Mengaplikasikan seluruh pembaruan dari registry ke lokal.
-- `Select changes`: Memilih secara selektif bagian perubahan mana saja yang ingin ditarik ke dalam file lokal kamu.
-- `View full diff`: Membuka tampilan perbedaan penuh di terminal.
 
 ### 2. Memperbarui Komponen Usang (`justui update`)
 

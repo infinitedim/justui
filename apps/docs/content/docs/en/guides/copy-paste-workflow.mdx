@@ -28,7 +28,7 @@ Many UI libraries bundle numerous third-party dependencies that you may not need
 - **Dependency Hell**: Version conflicts when the UI package requires a specific package version (such as `provider` or `intl`) that differs from the version used by your project.
 - **Bloated Binary**: Increased APK/IPA file size due to packing unused external code.
 
-JustUI is built with the **Zero-dependency footprint** principle. JustUI components only depend on built-in Flutter SDK libraries (such as `package:flutter/widgets.dart` or `painting.dart`). The only internal dependencies used are your design system token package (`just_ui_tokens`) and the basic theming engine (`just_ui_core`).
+JustUI is built with the **Zero-dependency footprint** principle. JustUI components only depend on built-in Flutter SDK libraries (such as `package:flutter/widgets.dart` or `painting.dart`). The only internal dependencies used are your local design system tokens (`lib/tokens`) and core theming engine (`lib/core`), which `justui init` scaffolds directly into your project.
 
 ### 3. Full Control Over Updates
 
@@ -53,9 +53,9 @@ justui init --preset default
 This command performs the following steps:
 
 1. **Project Verification**: Ensures the command is called from a Flutter project root folder that has a `pubspec.yaml` file.
-2. **Interactive Configuration**: Prompts you to specify the destination folder for components (default: `lib/widgets`), the token folder (default: `lib/tokens`), and your brand seed color code (HEX format).
-3. **Configuration Creation**: Generates a configuration file `justui.config.yaml` that stores your folder preferences.
-4. **Theme Scaffolding**: Creates a theme initialization file `lib/core/theme/just_theme.dart` according to the preset you choose (`default` or `neobrutalism`).
+2. **Interactive Configuration**: Prompts you to choose the preset (`default` or `neobrutalism`), color space engine (`hsl`, `oklch`, or `hsluv`), destination folder for components (default: `lib/widgets`), tokens folder (default: `lib/tokens`), shared components folder (default: `lib/widgets/shared`), and your brand seed color code (HEX format).
+3. **Configuration Creation**: Generates a configuration file `justui.config.yaml` that stores your folder and preset preferences.
+4. **Theme Scaffolding**: Extracts local tokens/core files and creates a theme initialization file `lib/core/theme/just_theme.dart` using your seed color and chosen preset.
 
 ### 2. Installing Components (`justui add`)
 
@@ -65,20 +65,20 @@ To install a new component, you use the `add` command. For example, to add Butto
 justui add button input
 ```
 
-If you call the `justui add` command without component name arguments, the CLI will display an interactive multi-select checkbox prompt that allows you to visually select multiple components using the space and arrow keys.
+If you call the `justui add` command without component name arguments, the CLI will display an interactive multi-select prompt that allows you to select multiple components using the space and arrow keys.
 
 Behind the scenes, the CLI performs the following important processes:
 
 #### A. Recursive Download & Dependency Resolution
 
-The CLI contacts the official registry to download component files. If the component you install requires other components (for example, `JustInput` type OTP that requires a special focus system or keyboard listener), the CLI automatically downloads those dependency components recursively.
+The CLI contacts the official registry to download component files. If the component you install requires other components (for example, `icon-button` requiring `button` and shared helpers such as `_shared_pressable`), the CLI automatically downloads those dependency components recursively.
 
 #### B. Import Rewriting
 
-So that downloaded component files work immediately without linting errors due to incorrect file paths, the CLI's internal `ImportRewriter` class automatically detects import paths in component files and makes adjustments:
+So that downloaded component files work immediately without linting errors due to incorrect file paths, the CLI's internal `import_rewriter` module automatically detects import paths in component files and makes adjustments:
 
-- Redirects core theme file references (such as `theme_provider.dart` or `theme_data.dart`) to the global package `package:your_app/core/just_ui_core.dart`.
-- Changes local inter-component references to dynamic relative path notation according to the target directory location configured by the user in `justui.config.yaml` (`components_dir` and `tokens_dir`).
+- Redirects core theme file references (such as `theme_provider.dart` or `theme_data.dart`) to `package:your_app/core/just_ui_core.dart`, and token references to your configured `tokens_dir`.
+- Translates local inter-component and shared references according to the target directories configured in `justui.config.yaml` (`components_dir`, `tokens_dir`, and `shared_dir`).
 
 #### C. Control Metadata Injection
 
@@ -92,7 +92,7 @@ This comment is very important because the CLI uses it to detect local version c
 
 #### D. Pubspec Dependency Addition
 
-If a component requires optional pub.dev dependencies, the CLI uses the internal `PubspecEditor` library to automatically register those dependencies into your project's `pubspec.yaml` file.
+If a component requires optional pub.dev dependencies, the CLI uses the internal `pubspec_editor` module to automatically register those dependencies into your project's `pubspec.yaml` file.
 
 ---
 

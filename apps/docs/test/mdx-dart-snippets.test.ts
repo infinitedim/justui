@@ -74,6 +74,22 @@ const BANNED_PATTERNS = [
     name: 'JustDateRangePreset with range param',
     regex: /JustDateRangePreset\([^)]*\brange:/,
   },
+  {
+    name: 'seed_color config key',
+    regex: /\bseed_color\s*:/,
+  },
+  {
+    name: 'local home directory path',
+    regex: /\/home\/[a-zA-Z0-9_-]+\//,
+  },
+  {
+    name: 'exported local HOME env',
+    regex: /\bexport\s+HOME=/,
+  },
+  {
+    name: 'JustThemePreset.default without trailing underscore',
+    regex: /\bJustThemePreset\.default\b/,
+  },
 ];
 
 const mdxDir = path.resolve(import.meta.dirname, '../content/docs');
@@ -313,6 +329,21 @@ describe('MDX Material and Preset Cleanliness', () => {
           `File ${relative} contains forbidden pattern "${banned.name}"`
         ).toBe(false);
       }
+    }
+  });
+
+  it('ensures Indonesian MDX docs use casual "kamu" rather than "Anda"', () => {
+    const idMdxFiles = mdxFiles.filter((filePath) =>
+      filePath.split(path.sep).includes('id')
+    );
+
+    for (const filePath of idMdxFiles) {
+      const content = readFileSync(filePath, 'utf-8');
+      const relative = path.relative(mdxDir, filePath);
+      expect(
+        /\bAnda\b/i.test(content),
+        `Indonesian MDX ${relative} must use casual "kamu" instead of "Anda"`
+      ).toBe(false);
     }
   });
 });

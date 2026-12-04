@@ -37,7 +37,7 @@ JustUI maps primitive palettes into functional semantic color schemes through th
 
 The color scheme defines several color categories as follows:
 
-- **Surface Colors**: `background` (page background), `card` (card container), `elevated` (floating dialog/overlay), `overlay` (transparent modal background).
+- **Surface Colors**: `background` (page background), `card` (card container), `elevated` (floating dialog/overlay), `muted` (subtle container/badge surface), `overlay` (modal backdrop).
 - **Text Colors**: `textPrimary` (high contrast/headings), `textSecondary` (descriptions/body text), `textDisabled` (inactive text), `textInverse` (text on high-contrast backgrounds).
 - **Border Colors**: `borderDefault` (input dividers/subtle lines), `borderFocus` (active focus indicator border), `borderError` (error state border).
 - **State Colors**: `success` (success/safe), `warning` (warning/attention), `error` (error/danger), `info` (information/guidance).
@@ -51,6 +51,7 @@ By default (`JustThemePreset.default_`), JustUI defines the semantic color schem
 | **background**    | `JustColorPalette.neutral50`      | `JustColorPalette.neutral950`   |
 | **card**          | `JustColorPalette.white`          | `JustColorPalette.neutral900`   |
 | **elevated**      | `JustColorPalette.white`          | `JustColorPalette.neutral800`   |
+| **muted**         | `JustColorPalette.neutral100`     | `JustColorPalette.neutral800`   |
 | **overlay**       | `JustColorPalette.black`          | `JustColorPalette.neutral950`   |
 | **textPrimary**   | `JustColorPalette.neutral900`     | `JustColorPalette.neutral50`    |
 | **textSecondary** | `JustColorPalette.neutral600`     | `JustColorPalette.neutral400`   |
@@ -68,10 +69,10 @@ By default (`JustThemePreset.default_`), JustUI defines the semantic color schem
 
 ## 3. Neobrutalism Visual Preset
 
-JustUI supports the **Neobrutalism** design style (`JustThemePreset.neobrutalism`). This preset forces the color scheme to use extremely high contrast with thick black/white borders, without gradients or soft color transitions.
+JustUI supports the **Neobrutalism** design style (`JustThemePreset.neobrutalism`). This preset uses high-contrast surfaces and thick black/white borders without gradients or soft color transitions.
 
-- **Neobrutalism Light Mode**: Uses a warm cream background (`Color(0xFFFFFDF5)`), solid black primary text (`Color(0xFF000000)`), and forces border colors (`borderDefault`, `borderFocus`, `borderError`) to solid black in every state.
-- **Neobrutalism Dark Mode**: Uses a deep dark gray background (`Color(0xFF121212)`), solid white primary text (`Color(0xFFFFFFFF)`), and forces all borders to solid white.
+- **Neobrutalism Light Mode (`JustColors.neobrutalismLight()`)**: Uses a warm cream background (`Color(0xFFFFF8E7)`), solid black primary text (`Color(0xFF000000)`), and forces `borderDefault`, `borderFocus`, and `borderError` to solid black (`Color(0xFF000000)`).
+- **Neobrutalism Dark Mode (`JustColors.neobrutalismDark()`)**: Uses a deep charcoal background (`Color(0xFF1A1A1A)`), solid white primary text (`Color(0xFFFFFFFF)`), solid white `borderDefault` and `borderFocus` (`Color(0xFFFFFFFF)`), and bold red `borderError` (`Color(0xFFFF5353)`).
 
 ---
 
@@ -115,15 +116,15 @@ print('Contrast Ratio: $ratio (Passes WCAG AA: $isAccessible)');
 
 ## 5. Dynamic Contrast Enforcement (`JustThemeData.fromSeed`)
 
-When initializing a custom theme using the `JustThemeData.fromSeed(Color seedColor)` generator method, JustUI runs an automatic algorithm at runtime to ensure the resulting brand/primary colors still meet accessibility contrast against the background color.
+When initializing a custom theme using `JustThemeData.fromSeed(Color seedColor, ...)`, JustUI runs an automatic contrast check at runtime to ensure generated focus borders and status colors meet accessibility contrast against the background color.
 
 ### Lightness Adjustment Algorithm (`colors_dynamic.dart`)
 
-If the original primary color does not meet the minimum contrast ratio against the background:
+If a color does not meet the minimum contrast ratio against the background:
 
-1. **Brightness Direction Detection**: The system evaluates the brightness level of the background (`bgLuminance < 0.5`). If the background is dark, the primary color must be adjusted lighter. If the background is light, the primary color is adjusted darker.
-2. **Binary Search (8 Iterations)**: Uses a binary search algorithm on the Lightness parameter of the source color's HSL scale. This algorithm finds the nearest lightness value that meets the target contrast ratio while preserving the Hue and Saturation values to maintain brand color aesthetics.
-3. **Preset Bypass**: This dynamic HSL compensation algorithm is automatically bypassed when the active visual preset is `neobrutalism`, in order to preserve the characteristic thick black border aesthetics of neobrutalism.
+1. **Brightness Direction Detection**: The system evaluates the relative luminance of the background (`bgLuminance < 0.5`). If the background is dark, the color is adjusted lighter. If the background is light, the color is adjusted darker.
+2. **Binary Search (12 Iterations)**: Uses a 12-iteration binary search on the Lightness coordinate in the configured `JustColorSpaceEngine` (`hsl`, `oklch`, or `hsluv`) via `adjustLightnessForContrast`, preserving Hue and Chroma/Saturation while finding the closest lightness that satisfies `targetRatio`.
+3. **Preset Bypass**: Under `JustThemePreset.neobrutalism`, `JustThemeData.fromSeed` bypasses contrast adjustment for `borderFocus` and sets it directly to `0xFF000000` (light) or `0xFFFFFFFF` (dark) to preserve the signature neobrutalism border aesthetic.
 
 ---
 

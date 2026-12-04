@@ -66,7 +66,7 @@ padding: JustSpacing.insets(h: JustSpacing.lg, v: JustSpacing.md)
 
 ## Fluid Typography (Tipografi Cair)
 
-Ukuran teks yang terlalu besar pada layar monitor desktop dapat terlihat sangat merusak tata letak jika ditampilkan pada layar ponsel. JustUI memecahkan masalah ini dengan konsep **Fluid Typography** melalui kelas `JustFluidTypography`.
+Ukuran teks yang terlalu besar pada layar monitor desktop dapat terlihat sangat merusak tata letak jika ditampilkan pada layar ponsel. JustUI memecahkan masalah ini dengan konsep **Fluid Typography** melalui ekstensi `JustFluidTypography` pada `TextStyle` dan kelas pembantu preset `JustFluidTypo`.
 
 ### 1. Interpolasi Ukuran Linier (`fluid`)
 
@@ -94,8 +94,8 @@ Komponen laci navigasi samping (`JustSidebar`) secara otomatis menyesuaikan diri
 
 ### 2. Orientasi Dinamis pada `JustSeparator`
 
-Garis pembatas tata letak (`JustSeparator`) dapat diatur agar bertindak responsif dengan melewatkan parameter `direction: null`:
+Garis pembatas tata letak (`JustSeparator`) dapat diatur agar beradaptasi secara responsif menggunakan konstruktor `JustSeparator.responsive()` (yang menyetel `direction` menjadi `null` dengan `breakpoint` default `640.0` px):
 
-- Jika orientasi responsif aktif, separator akan membaca lebar layar.
-- Jika lebar layar berada di atas batas breakpoint responsif (default: `640.0` px), separator akan dirender secara horizontal.
-- Begitu lebar layar turun di bawah breakpoint tersebut, separator secara otomatis membalik orientasinya menjadi vertikal, sangat ideal untuk memisahkan kolom input form yang bertumpuk pada tampilan mobile.
+- Saat orientasi responsif aktif, separator akan membaca lebar layar saat ini.
+- Jika lebar layar berada **di bawah `breakpoint`** (default: `< 640.0` px), separator dirender secara **horizontal**, ideal untuk memisahkan bagian yang bertumpuk pada tampilan mobile yang sempit.
+- Begitu lebar layar mencapai atau melampaui `breakpoint` (`>= 640.0` px), separator dirender secara **vertikal**, ideal untuk memisahkan kolom berdampingan pada tampilan tablet dan desktop.
