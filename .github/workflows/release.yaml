@@ -12,6 +12,8 @@ permissions: {}
 jobs:
   apply-changesets:
     name: "Apply Changesets & Open Release PR"
+    # Scopes JUSTUI_REGISTRY_SIGNING_SEED to main-branch release automation.
+    environment: release-automation
     runs-on: ubuntu-latest
     permissions:
       contents: write
