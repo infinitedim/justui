@@ -118,11 +118,11 @@ describe('404 page', () => {
 
   it('switches locale to the same path', () => {
     renderAt('/en/date_picker');
-    const group = screen.getByRole('group', { name: 'Language' });
-    expect(within(group).getByRole('link', { name: 'id' })).toHaveAttribute(
-      'href',
-      '/id/date_picker'
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Language/ }));
+    const menu = screen.getByRole('menu', { name: 'Language' });
+    expect(
+      within(menu).getByRole('menuitemradio', { name: 'Bahasa Indonesia' })
+    ).toHaveAttribute('href', '/id/date_picker');
     expect(screen.getByRole('textbox')).toHaveValue('date-picker');
   });
 

@@ -272,4 +272,19 @@ describe('landing page tokens, locales and fonts', () => {
     const plain = codes.filter((code) => !code.classList.contains('font-mono'));
     expect(plain.map((code) => code.textContent)).toEqual([]);
   });
+
+  it('syncs the footer install command with hero OS tab switches', async () => {
+    await renderLanding('en');
+    const hero = heroSection();
+    const footer = screen.getByRole('contentinfo', { name: 'Site footer' });
+
+    expect(footer.querySelector('code')).toHaveTextContent(
+      'curl -fsSL https://justui.vercel.app/install.sh | sh'
+    );
+
+    fireEvent.click(within(hero).getByRole('tab', { name: 'Windows' }));
+    expect(footer.querySelector('code')).toHaveTextContent(
+      'irm https://justui.vercel.app/install.ps1 | iex'
+    );
+  });
 });

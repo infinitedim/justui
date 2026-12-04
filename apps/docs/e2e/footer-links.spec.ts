@@ -4,20 +4,33 @@ test.describe('Footer links', () => {
   test('landing footer links resolve', async ({ page }) => {
     await page.goto('/en');
     const footer = page.getByRole('contentinfo');
-    await expect(footer.getByRole('link', { name: 'Docs' })).toHaveAttribute(
-      'href',
-      '/en/docs/introduction'
-    );
     await expect(
-      footer.getByRole('link', { name: 'Components' })
-    ).toHaveAttribute('href', '/en/docs/components');
+      footer.getByRole('link', { name: 'Getting started' })
+    ).toHaveAttribute('href', '/en/docs/quick-start');
+    await expect(
+      footer.getByRole('link', { name: 'CLI reference' })
+    ).toHaveAttribute('href', '/en/docs/cli-setup');
+    await expect(footer.getByRole('link', { name: 'Presets' })).toHaveAttribute(
+      'href',
+      '/en/docs/guides/custom-theme'
+    );
+    await expect(footer.getByRole('link', { name: 'Theming' })).toHaveAttribute(
+      'href',
+      '/en/docs/theming'
+    );
+    await expect(footer.getByRole('link', { name: 'Actions' })).toHaveAttribute(
+      'href',
+      '/en/docs/components'
+    );
     await expect(footer.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/infinitedim/justui'
     );
 
-    const response = await page.request.get('/en/docs/introduction');
-    expect(response.status()).toBe(200);
+    const quickStartResponse = await page.request.get('/en/docs/quick-start');
+    expect(quickStartResponse.status()).toBe(200);
+    const componentsResponse = await page.request.get('/en/docs/components');
+    expect(componentsResponse.status()).toBe(200);
   });
 
   test('Indonesian installation link from the introduction page stays in id locale', async ({

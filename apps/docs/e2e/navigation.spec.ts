@@ -38,4 +38,34 @@ test.describe('Navigation Flow', () => {
       .click();
     await expect(page).toHaveURL(/\/en\/docs\/introduction$/);
   });
+
+  test('switches language via dropdown menu with keyboard and pointer', async ({
+    page,
+  }) => {
+    await page.goto('/en');
+
+    const trigger = page.getByRole('button', { name: /Language/ });
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await trigger.click();
+
+    const menu = page.getByRole('menu', { name: 'Language' });
+    await expect(menu).toBeVisible();
+    await expect(
+      menu.getByRole('menuitemradio', { name: 'English' })
+    ).toBeFocused();
+
+    await page.keyboard.press('ArrowDown');
+    await expect(
+      menu.getByRole('menuitemradio', { name: 'Bahasa Indonesia' })
+    ).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(menu).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await menu.getByRole('menuitemradio', { name: 'Bahasa Indonesia' }).click();
+    await expect(page).toHaveURL(/\/id$/);
+    await expect(page.getByRole('button', { name: /Bahasa/ })).toBeVisible();
+  });
 });
