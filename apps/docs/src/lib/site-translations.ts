@@ -20,7 +20,6 @@ export interface SiteDictionary {
   copyCommand: string;
   presetLabel: string;
   footerLabel: string;
-  license: string;
   localeNames: Record<Locale, string>;
   languageAria: string;
   footerPitch: string;
@@ -52,7 +51,6 @@ export const siteTranslations = {
     copyCommand: 'Copy command',
     presetLabel: 'Preset',
     footerLabel: 'Site footer',
-    license: 'MIT licensed. Source on GitHub.',
     localeNames: {
       en: 'English',
       id: 'Bahasa Indonesia',
@@ -93,7 +91,6 @@ export const siteTranslations = {
     copyCommand: 'Salin perintah',
     presetLabel: 'Preset',
     footerLabel: 'Footer situs',
-    license: 'Lisensi MIT. Source ada di GitHub.',
     localeNames: {
       en: 'English',
       id: 'Bahasa Indonesia',

@@ -39,6 +39,22 @@ test.describe('Navigation Flow', () => {
     await expect(page).toHaveURL(/\/en\/docs\/introduction$/);
   });
 
+  test('keeps language dropdown within viewport bounds at 360px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/en');
+    await page.getByRole('button', { name: /Language/ }).click();
+    const menu = page.getByRole('menu', { name: 'Language' });
+    await expect(menu).toBeVisible();
+    const box = await menu.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(360);
+    }
+  });
+
   test('switches language via dropdown menu with keyboard and pointer', async ({
     page,
   }) => {

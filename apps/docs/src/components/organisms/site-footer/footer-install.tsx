@@ -23,7 +23,7 @@ export function FooterInstall({
   const segments = commandSegments(command);
 
   return (
-    <div className="bg-ip-sunken border-ip-border-subtle neo:rounded-none flex items-center justify-between gap-2 rounded-[10px] border py-1.5 pr-1.5 pl-3.5">
+    <div className="bg-ip-sunken border-ip-border-subtle flex items-center justify-between gap-2 rounded-[10px] border py-1.5 pr-1.5 pl-3.5">
       <code className="text-ip-text-primary min-w-0 flex-1 font-mono text-[13px]/5">
         {segments.map((segment, index) => (
           <Fragment key={segment}>

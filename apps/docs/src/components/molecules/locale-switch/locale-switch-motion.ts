@@ -7,6 +7,31 @@ const CLOSE_DURATION_MS = 140;
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
 
+const activeAnimations = new WeakMap<HTMLElement, Animation>();
+
+function cancelAnimations(element: HTMLElement): void {
+  const prev = activeAnimations.get(element);
+  if (prev) {
+    prev.cancel();
+    activeAnimations.delete(element);
+  }
+  if (typeof element.getAnimations === 'function') {
+    element.getAnimations().forEach((anim) => anim.cancel());
+  }
+}
+
+function trackAnimation(element: HTMLElement, anim: Animation): Animation {
+  activeAnimations.set(element, anim);
+  void anim.finished
+    .catch(() => undefined)
+    .finally(() => {
+      if (activeAnimations.get(element) === anim) {
+        activeAnimations.delete(element);
+      }
+    });
+  return anim;
+}
+
 function resolveOffset(
   items: readonly (HTMLElement | null)[],
   index: number
@@ -30,6 +55,7 @@ export function placeLangPill(
   animate: boolean
 ): void {
   if (!pill) return;
+  cancelAnimations(pill);
   const targetY = resolveOffset(items, index);
   const prevY = Number(pill.dataset.pillY ?? targetY);
   pill.dataset.pillY = String(targetY);
@@ -44,21 +70,24 @@ export function placeLangPill(
     return;
   }
 
-  pill.animate(
+  const anim = pill.animate(
     [
       { transform: `translateY(${String(prevY)}px)` },
       { transform: `translateY(${String(targetY)}px)` },
     ],
     { duration: PILL_DURATION_MS, easing: EASE_OUT }
   );
+  trackAnimation(pill, anim);
 }
 
 /** Runs the clip-path reveal animation when opening the language menu. */
 export function animateLangOpen(menu: HTMLElement | null): void {
-  if (!menu || prefersReducedMotion() || typeof menu.animate !== 'function') {
+  if (!menu) return;
+  cancelAnimations(menu);
+  if (prefersReducedMotion() || typeof menu.animate !== 'function') {
     return;
   }
-  menu.animate(
+  const anim = menu.animate(
     [
       {
         opacity: 0,
@@ -73,14 +102,20 @@ export function animateLangOpen(menu: HTMLElement | null): void {
     ],
     { duration: OPEN_DURATION_MS, easing: EASE_OUT }
   );
+  trackAnimation(menu, anim);
 }
 
-/** Runs the close animation and invokes `onDone` once hidden. */
+/** Runs the close animation and invokes `onDone` if it finishes uncancelled. */
 export function animateLangClose(
   menu: HTMLElement | null,
   onDone: () => void
 ): void {
-  if (!menu || prefersReducedMotion() || typeof menu.animate !== 'function') {
+  if (!menu) {
+    onDone();
+    return;
+  }
+  cancelAnimations(menu);
+  if (prefersReducedMotion() || typeof menu.animate !== 'function') {
     onDone();
     return;
   }
@@ -91,7 +126,14 @@ export function animateLangClose(
     ],
     { duration: CLOSE_DURATION_MS, easing: EASE_IN, fill: 'forwards' }
   );
-  void anim.finished.then(onDone, onDone);
+  trackAnimation(menu, anim);
+  void anim.finished.then(
+    () => {
+      onDone();
+      return undefined;
+    },
+    () => undefined
+  );
 }
 
 /** Maps a menu arrow/home/end key to the next focusable item index. */

@@ -123,6 +123,7 @@ export function LocaleSwitch({
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   const [initialFocusIndex, setInitialFocusIndex] = useState(0);
+  const [pendingLocale, setPendingLocale] = useState<Locale | null>(null);
 
   function closeMenu(returnFocus: boolean): void {
     openIntentRef.current = false;
@@ -133,12 +134,14 @@ export function LocaleSwitch({
     animateLangClose(menuRef.current, () => {
       if (!openIntentRef.current) {
         setShown(false);
+        setPendingLocale(null);
       }
     });
   }
 
   function openMenu(focusIndex: number): void {
     openIntentRef.current = true;
+    setPendingLocale(null);
     setInitialFocusIndex(focusIndex);
     setOpen(true);
     setShown(true);
@@ -166,6 +169,7 @@ export function LocaleSwitch({
           menuId={menuId}
           label={label}
           lang={lang}
+          activeLocale={pendingLocale ?? lang}
           localeNames={localeNames}
           hrefs={hrefs}
           prefetch={prefetch}
@@ -173,10 +177,9 @@ export function LocaleSwitch({
           initialFocusIndex={initialFocusIndex}
           menuRef={menuRef}
           onClose={closeMenu}
-          onSelectOtherLocale={() => {
-            openIntentRef.current = false;
-            setOpen(false);
-            setShown(false);
+          onSelectOtherLocale={(nextLocale) => {
+            setPendingLocale(nextLocale);
+            closeMenu(false);
           }}
         />
       ) : null}
