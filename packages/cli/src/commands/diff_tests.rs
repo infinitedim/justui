@@ -353,3 +353,89 @@ fn test_diff_accept_without_yes_refuses_unconfirmed_pub_deps() {
         original_pubspec
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn test_diff_rejects_symlink_target_component() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let project_dir = temp_dir.path().join("project");
+    let outside_file = temp_dir.path().join("outside_secret.dart");
+    std::fs::create_dir_all(project_dir.join("lib/widgets/button")).unwrap();
+    std::fs::write(&outside_file, "class Secret {}").unwrap();
+    std::os::unix::fs::symlink(
+        &outside_file,
+        project_dir.join("lib/widgets/button/just_button.dart"),
+    )
+    .unwrap();
+    let _guard = crate::utils::set_dir(&project_dir);
+
+    let code = "class JustButton {}";
+    let reg_dir = write_test_registry_with_button(
+        temp_dir.path(),
+        Some(code),
+        &sha256_hex(code.as_bytes()),
+        &serde_json::json!({}),
+    );
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\ntokens_dir: lib/tokens\nshared_dir: lib/widgets/shared\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let res = run(Some("button"), false, true, true);
+    assert!(res.is_err(), "diff must reject symlink target file");
+    let err_msg = res.unwrap_err().to_string();
+    assert!(
+        err_msg.contains("symlink"),
+        "expected symlink error, got: {err_msg}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&outside_file).unwrap(),
+        "class Secret {}",
+        "symlink target outside project must not be overwritten"
+    );
+}
+
+#[test]
+fn test_diff_propagates_local_read_error() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let code = "class JustButton {}";
+    let reg_dir = write_test_registry_with_button(
+        temp_dir.path(),
+        Some(code),
+        &sha256_hex(code.as_bytes()),
+        &serde_json::json!({}),
+    );
+    // Create a directory at the target file path so reading it as a file fails.
+    std::fs::create_dir_all("lib/ui/button/just_button.dart").unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let res = run(Some("button"), false, false, false);
+    assert!(
+        res.is_err(),
+        "diff must propagate local read error instead of treating unreadable path as Missing"
+    );
+    let err_msg = res.unwrap_err().to_string();
+    assert!(
+        err_msg.contains("reading local file"),
+        "expected reading local file context, got: {err_msg}"
+    );
+}

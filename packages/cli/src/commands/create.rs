@@ -16,16 +16,36 @@ static CAMEL_BOUNDARY_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"([a-z])([A-Z])").expect("invariant: camel boundary regex literal is valid")
 });
 
+struct ScaffoldPlan {
+    class_name: String,
+    snake_name: String,
+    dir_rel: ProjectRelPath,
+    safe_target_dir: std::path::PathBuf,
+}
+
 /// Scaffolds a 4-file custom component under the configured components directory.
 ///
 /// # Errors
 /// Returns an error if the project is not initialized, config parsing fails,
-/// the component name is invalid, or writing scaffold files fails.
+/// the component name is invalid, the target path escapes the project or traverses
+/// a symlink, or writing scaffold files fails.
 pub fn run(
+    component_name_arg: Option<String>,
+    category_arg: Option<String>,
+    dry_run: bool,
+    auto_yes: bool,
+) -> Result<()> {
+    run_with_stdout(component_name_arg, category_arg, dry_run, auto_yes, |msg| {
+        logger::stdout(msg);
+    })
+}
+
+fn run_with_stdout(
     component_name_arg: Option<String>,
     _category_arg: Option<String>,
     dry_run: bool,
     auto_yes: bool,
+    mut emit_stdout: impl FnMut(&str),
 ) -> Result<()> {
     let config_path = std::path::Path::new(JustUIConfig::CONFIG_FILE_NAME);
     if !config_path.exists() {
@@ -41,7 +61,42 @@ pub fn run(
         })?;
 
     let component_name = resolve_component_name(component_name_arg)?;
-    let snake_name = to_snake_case(&component_name);
+    let plan = build_scaffold_plan(&config, &component_name)?;
+
+    if dry_run {
+        emit_stdout(&format!(
+            "[dry-run] Would scaffold component \"{}\" in {}",
+            plan.class_name, plan.dir_rel
+        ));
+        return Ok(());
+    }
+
+    logger::info(&format!(
+        "Scaffolding custom component \"{}\" in {}...",
+        plan.class_name, plan.dir_rel
+    ));
+
+    let material_target = resolve_material_target(std::path::Path::new("."));
+    write_scaffold_files(&plan, material_target, auto_yes, &mut emit_stdout)?;
+
+    logger::success(&format!(
+        "Scaffolded custom component \"{}\" successfully.",
+        plan.class_name
+    ));
+    Ok(())
+}
+
+fn scaffold_file_names(snake_name: &str) -> [String; 4] {
+    [
+        format!("{snake_name}_style.dart"),
+        format!("{snake_name}_variants.dart"),
+        format!("{snake_name}_theme.dart"),
+        format!("{snake_name}.dart"),
+    ]
+}
+
+fn build_scaffold_plan(config: &JustUIConfig, component_name: &str) -> Result<ScaffoldPlan> {
+    let snake_name = to_snake_case(component_name);
     if !COMPONENT_NAME_REGEX.is_match(&snake_name) {
         anyhow::bail!(
             "Invalid component name \"{component_name}\". \
@@ -49,39 +104,30 @@ pub fn run(
         );
     }
 
-    let pascal_name = to_pascal_case(&snake_name);
-    let component_dir_name = snake_name
-        .strip_prefix("just_")
-        .unwrap_or(&snake_name)
-        .to_string();
-    let preview_dir = format!("{}/{}", config.components_dir, component_dir_name);
+    let class_name = to_pascal_case(&snake_name);
+    let raw_target_dir = std::path::Path::new(&config.components_dir).join(&snake_name);
+    let dir_rel = ProjectRelPath::new(&raw_target_dir).map_err(|e| {
+        anyhow::anyhow!(
+            "Invalid target directory \"{}\": {e}",
+            raw_target_dir.display()
+        )
+    })?;
+    let safe_target_dir = safe_join(std::path::Path::new("."), &dir_rel)
+        .map_err(|e| anyhow::anyhow!("Unsafe target directory \"{dir_rel}\": {e}"))?;
 
-    if dry_run {
-        logger::stdout(&format!(
-            "[dry-run] Would scaffold component \"{pascal_name}\" in {preview_dir}"
-        ));
-        return Ok(());
+    for file_name in scaffold_file_names(&snake_name) {
+        let file_rel = ProjectRelPath::new(dir_rel.as_path().join(&file_name))
+            .map_err(|e| anyhow::anyhow!("Invalid target file \"{file_name}\": {e}"))?;
+        safe_join(std::path::Path::new("."), &file_rel)
+            .map_err(|e| anyhow::anyhow!("Unsafe target file \"{file_name}\": {e}"))?;
     }
 
-    let class_name = to_pascal_case(&component_name);
-    let target_dir = format!("{}/{}", config.components_dir, snake_name);
-    logger::info(&format!(
-        "Scaffolding custom component \"{class_name}\" in {target_dir}..."
-    ));
-
-    let material_target = resolve_material_target(std::path::Path::new("."));
-    write_scaffold_files(
-        &target_dir,
-        &class_name,
-        &snake_name,
-        material_target,
-        auto_yes,
-    )?;
-
-    logger::success(&format!(
-        "Scaffolded custom component \"{class_name}\" successfully."
-    ));
-    Ok(())
+    Ok(ScaffoldPlan {
+        class_name,
+        snake_name,
+        dir_rel,
+        safe_target_dir,
+    })
 }
 
 fn resolve_component_name(arg: Option<String>) -> Result<String> {
@@ -96,47 +142,38 @@ fn resolve_component_name(arg: Option<String>) -> Result<String> {
 }
 
 fn write_scaffold_files(
-    target_dir: &str,
-    class_name: &str,
-    snake_name: &str,
+    plan: &ScaffoldPlan,
     material_target: MaterialTarget,
     auto_yes: bool,
+    emit_stdout: &mut impl FnMut(&str),
 ) -> Result<()> {
+    let [style_name, variants_name, theme_name, widget_name] =
+        scaffold_file_names(&plan.snake_name);
     let files_to_write = [
+        (style_name, generate_style_template(&plan.class_name)),
+        (variants_name, generate_variants_template(&plan.class_name)),
         (
-            format!("{snake_name}_style.dart"),
-            generate_style_template(class_name),
+            theme_name,
+            generate_theme_template(&plan.class_name, &plan.snake_name, material_target),
         ),
         (
-            format!("{snake_name}_variants.dart"),
-            generate_variants_template(class_name),
-        ),
-        (
-            format!("{snake_name}_theme.dart"),
-            generate_theme_template(class_name, snake_name, material_target),
-        ),
-        (
-            format!("{snake_name}.dart"),
-            generate_widget_template(class_name, snake_name),
+            widget_name,
+            generate_widget_template(&plan.class_name, &plan.snake_name),
         ),
     ];
 
-    let dir_rel = ProjectRelPath::new(target_dir)
-        .map_err(|e| anyhow::anyhow!("Invalid target directory \"{target_dir}\": {e}"))?;
-    let safe_target_dir = safe_join(std::path::Path::new("."), &dir_rel)
-        .map_err(|e| anyhow::anyhow!("Unsafe target directory \"{target_dir}\": {e}"))?;
-    std::fs::create_dir_all(&safe_target_dir)
+    std::fs::create_dir_all(&plan.safe_target_dir)
         .map_err(|e| anyhow::anyhow!("Failed to scaffold custom component: {e}"))?;
 
     for (file_name, content) in &files_to_write {
-        let file_rel = ProjectRelPath::new(dir_rel.as_path().join(file_name))
+        let file_rel = ProjectRelPath::new(plan.dir_rel.as_path().join(file_name))
             .map_err(|e| anyhow::anyhow!("Invalid target file \"{file_name}\": {e}"))?;
         let path = safe_join(std::path::Path::new("."), &file_rel)
             .map_err(|e| anyhow::anyhow!("Unsafe target file \"{file_name}\": {e}"))?;
 
         let should_write = if path.exists() {
             if auto_yes {
-                logger::stdout(&format!("[auto] Skipping {file_name} (already exists)"));
+                emit_stdout(&format!("[auto] Skipping {file_name} (already exists)"));
                 false
             } else {
                 prompt::confirm(
@@ -151,9 +188,9 @@ fn write_scaffold_files(
         if should_write {
             atomic_write(&path, content)
                 .map_err(|e| anyhow::anyhow!("Failed to scaffold custom component: {e}"))?;
-            logger::stdout(&format!("  - Generated {file_name}"));
+            emit_stdout(&format!("  - Generated {file_name}"));
         } else if !auto_yes {
-            logger::stdout(&format!("  - Skipped {file_name}"));
+            emit_stdout(&format!("  - Skipped {file_name}"));
         }
     }
 
@@ -512,5 +549,122 @@ mod tests {
             !temp_dir.path().join("outside").exists(),
             "escaped directory must not be created"
         );
+    }
+
+    #[test]
+    fn test_create_dry_run_rejects_path_escape() {
+        let _lock = crate::utils::lock_test_mutex();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let project_dir = temp_dir.path().join("project");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        let _guard = crate::utils::set_dir(&project_dir);
+
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        std::fs::write(
+            JustUIConfig::CONFIG_FILE_NAME,
+            "components_dir: ../outside\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\n",
+        )
+        .unwrap();
+
+        let res = run(Some("my_widget".to_string()), None, true, true);
+        assert!(
+            res.is_err(),
+            "create --dry-run must reject path escape in components_dir"
+        );
+        assert!(
+            !temp_dir.path().join("outside").exists(),
+            "escaped directory must not be created"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_create_rejects_symlink_in_components_dir() {
+        let _lock = crate::utils::lock_test_mutex();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let project_dir = temp_dir.path().join("project");
+        let outside_dir = temp_dir.path().join("outside");
+        std::fs::create_dir_all(project_dir.join("lib")).unwrap();
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        std::os::unix::fs::symlink(&outside_dir, project_dir.join("lib/ui")).unwrap();
+        let _guard = crate::utils::set_dir(&project_dir);
+
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        std::fs::write(
+            JustUIConfig::CONFIG_FILE_NAME,
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\n",
+        )
+        .unwrap();
+
+        let dry_res = run(Some("my_widget".to_string()), None, true, true);
+        assert!(
+            dry_res.is_err(),
+            "create --dry-run must reject symlink in components_dir"
+        );
+
+        let write_res = run(Some("my_widget".to_string()), None, false, true);
+        assert!(
+            write_res.is_err(),
+            "create must reject symlink in components_dir"
+        );
+        assert!(
+            !outside_dir.join("my_widget").exists(),
+            "files must not be written through symlink target"
+        );
+    }
+
+    #[test]
+    fn test_create_dry_run_uses_target_dir_and_does_not_write() {
+        let _lock = crate::utils::lock_test_mutex();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let _guard = crate::utils::set_dir(temp_dir.path());
+
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        std::fs::write(
+            JustUIConfig::CONFIG_FILE_NAME,
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\n",
+        )
+        .unwrap();
+
+        let mut outputs = Vec::new();
+        let res = run_with_stdout(
+            Some("just_card".to_string()),
+            None,
+            true,
+            true,
+            &mut |msg: &str| outputs.push(msg.to_string()),
+        );
+        assert!(res.is_ok(), "dry-run should succeed: {res:?}");
+        let expected_just_card = std::path::Path::new("lib").join("ui").join("just_card");
+        let stripped_card = std::path::Path::new("lib").join("ui").join("card");
+        assert_eq!(outputs.len(), 1);
+        assert!(
+            outputs[0].contains(&expected_just_card.display().to_string()),
+            "dry-run must report snake_name target dir ({}), got: {}",
+            expected_just_card.display(),
+            outputs[0]
+        );
+        assert!(
+            !outputs[0].contains(&stripped_card.display().to_string()),
+            "dry-run must not strip just_ prefix, got: {}",
+            outputs[0]
+        );
+        assert!(!expected_just_card.exists());
+        assert!(!stripped_card.exists());
+
+        let mut my_widget_outputs = Vec::new();
+        assert!(
+            run_with_stdout(
+                Some("my_widget".to_string()),
+                None,
+                true,
+                true,
+                &mut |msg: &str| my_widget_outputs.push(msg.to_string()),
+            )
+            .is_ok()
+        );
+        let expected_my_widget = std::path::Path::new("lib").join("ui").join("my_widget");
+        assert!(my_widget_outputs[0].contains(&expected_my_widget.display().to_string()));
+        assert!(!expected_my_widget.exists());
     }
 }

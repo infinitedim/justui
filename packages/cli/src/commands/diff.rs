@@ -197,25 +197,30 @@ fn collect_files_status(
 ) -> Result<Vec<DiffFileStatus>> {
     let mut files_status = Vec::new();
     for file in component.files_for_preset(&config.preset) {
-        let raw_target = format!("{target_dir}/{}", component.local_file_name(&file.name));
+        let raw_target =
+            std::path::Path::new(target_dir).join(component.local_file_name(&file.name));
         let (target_rel, local_file_path) = resolve_safe_target_path(&raw_target)?;
         let expected_hash_str = file.checksum.replace("sha256:", "");
         let expected_hash = Sha256Hex::new(expected_hash_str.trim())
             .map_err(|e| anyhow::anyhow!("Invalid registry checksum for \"{}\": {e}", file.path))?;
 
-        if !local_file_path.exists() {
-            files_status.push(DiffFileStatus {
-                file: file.clone(),
-                target_path: target_rel,
-                status_type: DiffStatusType::Missing,
-                local_content: String::new(),
-                expected_hash,
-            });
-            continue;
-        }
-
-        let raw = std::fs::read_to_string(&local_file_path)
-            .with_context(|| format!("reading local file {}", local_file_path.display()))?;
+        let raw = match std::fs::read_to_string(&local_file_path) {
+            Ok(content) => content,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                files_status.push(DiffFileStatus {
+                    file: file.clone(),
+                    target_path: target_rel,
+                    status_type: DiffStatusType::Missing,
+                    local_content: String::new(),
+                    expected_hash,
+                });
+                continue;
+            }
+            Err(e) => {
+                return Err(e)
+                    .with_context(|| format!("reading local file {}", local_file_path.display()));
+            }
+        };
         let local_content = raw.replace("\r\n", "\n");
         let status_type = classify_status(&local_content, &expected_hash);
         let local_display = if import_rewriter::parse_metadata(&local_content).is_some() {
@@ -407,14 +412,15 @@ fn print_line_diff(file_name: &str, local: &str, remote: &str) {
     logger::stdout("-----------------------------------------\n");
 }
 
-fn resolve_safe_target_path(target_path: &str) -> Result<(ProjectRelPath, std::path::PathBuf)> {
-    let raw_dest = std::path::Path::new(target_path);
-    let project_rel = if raw_dest.is_absolute() {
+fn resolve_safe_target_path(
+    target_path: &std::path::Path,
+) -> Result<(ProjectRelPath, std::path::PathBuf)> {
+    let project_rel = if target_path.is_absolute() {
         let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-        ProjectRelPath::from_project_root(&cwd, raw_dest)
+        ProjectRelPath::from_project_root(&cwd, target_path)
             .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
     } else {
-        ProjectRelPath::new(raw_dest).map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+        ProjectRelPath::new(target_path).map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
     };
     let joined = safe_join(std::path::Path::new("."), &project_rel)
         .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
