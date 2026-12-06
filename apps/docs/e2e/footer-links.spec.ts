@@ -20,7 +20,7 @@ test.describe('Footer links', () => {
     );
     await expect(footer.getByRole('link', { name: 'Actions' })).toHaveAttribute(
       'href',
-      '/en/docs/components'
+      '/en/docs/components#runner-actions'
     );
     await expect(footer.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
@@ -31,6 +31,9 @@ test.describe('Footer links', () => {
     expect(quickStartResponse.status()).toBe(200);
     const componentsResponse = await page.request.get('/en/docs/components');
     expect(componentsResponse.status()).toBe(200);
+
+    await footer.getByRole('link', { name: 'Actions' }).click();
+    await expect(page).toHaveURL(/\/en\/docs\/components#runner-actions$/);
   });
 
   test('Indonesian installation link from the introduction page stays in id locale', async ({

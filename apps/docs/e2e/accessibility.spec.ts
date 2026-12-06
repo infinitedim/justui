@@ -18,7 +18,7 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
  */
 async function runnerViolations(page: Page): Promise<Array<unknown>> {
   const violations: Array<unknown> = [];
-  const runners = page.getByRole('region');
+  const runners = page.locator('section[aria-labelledby^="runner-"]');
   const count = await runners.count();
   for (let index = 0; index < count; index++) {
     const runner = runners.nth(index);
@@ -65,8 +65,14 @@ test.describe('Accessibility (WCAG AA Compliance)', () => {
           const response = await page.goto(path);
           expect(response?.status()).toBe(status);
           await fontsReady(page);
-          // Live Flutter parts are scanned too: axe sees their semantics DOM.
-          if (path.endsWith('/docs/components') && hasFlutterBundle()) {
+          // Live Flutter parts load near the viewport, so scroll each runner
+          // into view on pages that render PartsIndex before axe scans it.
+          const hasPartsIndex =
+            path.endsWith('/docs/components') ||
+            path === '/en' ||
+            path === '/id';
+          if (hasPartsIndex && hasFlutterBundle()) {
+            test.slow();
             expect(await runnerViolations(page)).toEqual([]);
           } else {
             await flutterSettled(page);

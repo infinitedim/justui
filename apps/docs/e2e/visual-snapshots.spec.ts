@@ -55,6 +55,13 @@ test.describe('Visual Regression Snapshots', () => {
             await page.setViewportSize({ width, height: 900 });
             await page.goto(path);
             await expect(hydrated[name](page)).toBeVisible();
+            // PresetProvider reads localStorage in useEffect; wait until
+            // client preset applies so fullPage height does not shift mid-shot.
+            if (name === 'components' || name === 'not-found') {
+              await expect(
+                page.locator(`[data-preset="${preset}"]`).first()
+              ).toBeVisible();
+            }
             await fontsReady(page);
             await expect(page).toHaveScreenshot(
               `${name}-${width}-${preset}-${theme}.png`,

@@ -28,10 +28,56 @@ test.describe('Landing interactions', () => {
     await expect(hero.getByRole('tabpanel')).toContainText(
       'irm https://justui.vercel.app/install.ps1 | iex'
     );
-    const band = page.getByRole('region', { name: 'Three steps, in order.' });
+    const band = page.getByRole('region', {
+      name: 'From an empty project to your first part.',
+    });
     await expect(band.getByRole('tabpanel')).toContainText('install.ps1');
   });
 
+  test('copies the add command of a part from landing #parts', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/en');
+    await page
+      .locator('#parts')
+      .getByRole('button', { name: '27 switch - Copy justui add switch' })
+      .click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe('justui add switch');
+  });
+
+  test('activates What You Get chapter 2 ink split when scrolled to midline', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en');
+    const features = page.getByRole('region', {
+      name: 'After the cut, the file is yours.',
+    });
+    const ch1 = features.locator('article').nth(1);
+    await ch1.evaluate((el) => {
+      window.scrollTo({
+        top: el.getBoundingClientRect().top + window.scrollY - 120,
+        behavior: 'instant',
+      });
+    });
+    await expect(features.getByText('On paper', { exact: true })).toHaveCSS(
+      'opacity',
+      '1'
+    );
+    await expect(features.getByText('On ink', { exact: true })).toHaveCSS(
+      'opacity',
+      '1'
+    );
+    await expect(
+      features.getByRole('rowheader', { name: 'canvas' }).first()
+    ).toBeVisible();
+  });
+});
+
+test.describe('Landing components and navigation', () => {
   test('copies the add command of a part', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/en/docs/components');
@@ -80,7 +126,9 @@ test.describe('Landing layout and focus', () => {
     // The band's first OS tab: the previous focusable control sits far
     // above it, in the two runners section.
     const first = page
-      .getByRole('region', { name: 'Three steps, in order.' })
+      .getByRole('region', {
+        name: 'From an empty project to your first part.',
+      })
       .getByRole('tab', { name: 'macOS / Linux' });
     await first.focus();
     await first.evaluate((el) => {

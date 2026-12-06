@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import HomePage, { generateMetadata } from '@/app/[lang]/page';
 import { PresetProvider } from '@/components/providers';
@@ -76,7 +76,9 @@ describe('landing page', () => {
     expect(
       within(hero).getByRole('button', { name: 'Copy install command' })
     ).toBeInTheDocument();
-    const band = screen.getByRole('region', { name: 'Three steps, in order.' });
+    const band = screen.getByRole('region', {
+      name: 'From an empty project to your first part.',
+    });
     expect(
       within(band).getByRole('tabpanel', { name: 'Windows' })
     ).toBeInTheDocument();
@@ -186,53 +188,145 @@ describe('landing page sections', () => {
     expect(container.querySelectorAll('[data-pbox]').length).toBeGreaterThan(0);
   });
 
-  it('lists the three install steps with what each one writes', async () => {
+  it('lists the three install steps and closing beat in vertical timeline order', async () => {
     await renderLanding('en');
-    const band = screen.getByRole('region', { name: 'Three steps, in order.' });
+    const band = screen.getByRole('region', {
+      name: 'From an empty project to your first part.',
+    });
     expect(band).toHaveClass('ink-paper-invert');
+    expect(
+      within(band).getByText(
+        'Three commands, in this order. Each one leaves something behind in your project.'
+      )
+    ).toBeInTheDocument();
+    expect(within(band).getByText('Adds')).toBeInTheDocument();
+    expect(within(band).getByText('justui on your PATH')).toBeInTheDocument();
     expect(within(band).getByText('justui init')).toBeInTheDocument();
     expect(within(band).getByText('justui.config.yaml')).toBeInTheDocument();
     expect(
       within(band).getByText('lib/core/theme/just_theme.dart')
     ).toBeInTheDocument();
     expect(within(band).getByText('justui add button')).toBeInTheDocument();
-    expect(within(band).getByText('lib/widgets/button/')).toBeInTheDocument();
-    expect(within(band).getByText('+ 4 more files')).toBeInTheDocument();
+    expect(
+      within(band).getByText('lib/widgets/button/just_button.dart')
+    ).toBeInTheDocument();
+    expect(within(band).getByText('4 more files')).toBeInTheDocument();
+    expect(
+      within(band).getByText(/is now plain Dart in your repo\./)
+    ).toBeInTheDocument();
   });
 });
 
-describe('landing page tokens, locales and fonts', () => {
-  it('compares the preset tokens and keeps covered demo buttons inert', async () => {
-    const { container } = await renderLanding('en');
+describe('landing page What You Get and Parts Index', () => {
+  it('shows 2 chapters with Checksum verified stage and no token comparison table', async () => {
+    await renderLanding('en');
     const features = screen.getByRole('region', {
-      name: 'What you actually get',
+      name: 'After the cut, the file is yours.',
     });
-    const row = within(features).getByRole('rowheader', {
-      name: 'shadow.sm',
-    }).parentElement;
-    expect(row).toHaveTextContent('shadow.smnoneoffset 4, 4');
     expect(
-      within(features).getByText('justui add button --dry-run')
+      within(features).getByText('lib/widgets/button/just_button.dart')
     ).toBeInTheDocument();
+    expect(within(features).getByText('Checksum verified')).toBeInTheDocument();
     expect(
-      within(features).getByText('justui diff button')
-    ).toBeInTheDocument();
-    expect(container.querySelectorAll('[inert]')).toHaveLength(2);
-  });
-
-  it('leaves the parts index to the components page', async () => {
-    const { container } = await renderLanding('en');
-    expect(container.querySelector('#parts')).toBeNull();
+      within(features).getAllByText('justui add button --dry-run').length
+    ).toBeGreaterThan(0);
     expect(
-      screen.queryByRole('button', { name: 'Copy justui add accordion' })
+      within(features).getAllByText('justui diff button').length
+    ).toBeGreaterThan(0);
+    expect(
+      within(features).queryByText('Presets swap tokens, not components.')
     ).not.toBeInTheDocument();
+    expect(
+      within(features).queryByRole('rowheader', { name: 'shadow.sm' })
+    ).not.toBeInTheDocument();
+    expect(within(features).getAllByRole('article')).toHaveLength(2);
+    expect(features.querySelectorAll('[inert]')).toHaveLength(1);
+  });
+});
+
+describe('landing page Parts Index', () => {
+  it('mounts the parts index (#parts) on landing while preserving the components route link', async () => {
+    const { container } = await renderLanding('en');
+    const parts = container.querySelector('#parts');
+    if (!(parts instanceof HTMLElement)) {
+      throw new Error('#parts section missing');
+    }
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Every part on the runner',
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(parts)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent)
+    ).toEqual([
+      'Actions',
+      'Inputs',
+      'Navigation',
+      'Overlays',
+      'Display',
+      'Layout',
+    ]);
+    expect(
+      within(parts).getAllByRole('button', {
+        name: / - Copy justui add /,
+      })
+    ).toHaveLength(33);
     expect(
       within(
         screen.getByRole('navigation', { name: 'Main navigation' })
       ).getByRole('link', { name: 'Components' })
     ).toHaveAttribute('href', '/en/docs/components');
   });
+});
 
+describe('landing page What You Get stage interaction', () => {
+  it('switches the sticky What You Get stage to the ink split when chapter 2 crosses 50vh', async () => {
+    await renderLanding('en');
+    const features = screen.getByRole('region', {
+      name: 'After the cut, the file is yours.',
+    });
+    const articles = within(features).getAllByRole('article');
+    const secondChapter = articles[1];
+    if (!secondChapter) throw new Error('second chapter missing');
+
+    vi.spyOn(secondChapter, 'getBoundingClientRect').mockReturnValue({
+      top: 100,
+      bottom: 500,
+      height: 400,
+      width: 400,
+      left: 0,
+      right: 400,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    });
+    await act(async () => {
+      fireEvent.scroll(window);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+
+    expect(within(features).getByText('On paper')).toHaveClass('opacity-100');
+    expect(within(features).getByText('On ink')).toHaveClass('opacity-100');
+    expect(
+      within(features).queryByText('Checksum verified')
+    ).not.toBeInTheDocument();
+    expect(
+      within(features).getAllByRole('rowheader', { name: 'canvas' }).length
+    ).toBeGreaterThan(0);
+    expect(within(features).getAllByText('textPrimary').length).toBeGreaterThan(
+      0
+    );
+    expect(within(features).getAllByText('onInverse').length).toBeGreaterThan(
+      0
+    );
+  });
+});
+
+describe('landing page locales and fonts', () => {
   it('renders the Indonesian copy on /id', async () => {
     await renderLanding('id');
     expect(

@@ -15,9 +15,16 @@ vi.mock('next/link', () => ({
     ...props
   }: {
     children: ReactNode;
-    href: string | { pathname: string };
+    href: string | { pathname: string; hash?: string };
   }) => (
-    <a href={typeof href === 'string' ? href : href.pathname} {...props}>
+    <a
+      href={
+        typeof href === 'string'
+          ? href
+          : `${href.pathname}${href.hash ? `#${href.hash}` : ''}`
+      }
+      {...props}
+    >
       {children}
     </a>
   ),
@@ -64,7 +71,7 @@ describe('SiteFooter', () => {
     ).toHaveAttribute('href', '/en/docs/quick-start');
     expect(
       within(footer).getByRole('link', { name: 'Actions' })
-    ).toHaveAttribute('href', '/en/docs/components');
+    ).toHaveAttribute('href', '/en/docs/components#runner-actions');
     expect(
       within(footer).getByRole('link', { name: 'GitHub' })
     ).toHaveAttribute('href', GITHUB_URL);
@@ -88,7 +95,7 @@ describe('SiteFooter', () => {
     );
     expect(within(footer).getByRole('link', { name: 'Aksi' })).toHaveAttribute(
       'href',
-      '/id/docs/components'
+      '/id/docs/components#runner-actions'
     );
     expect(
       within(footer).getByRole('link', { name: 'Lisensi' })
