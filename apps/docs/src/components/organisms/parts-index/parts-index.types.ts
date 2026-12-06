@@ -5,6 +5,8 @@ import type { PartGroup } from '@/lib/part-groups';
 
 export interface PartsIndexProps {
   lang: Locale;
+  /** Landing uses `h2`/`h3` inside `#parts`; components page keeps `h1`/`h2`. */
+  variant?: 'page' | 'landing';
 }
 
 /** Copy every cell needs, resolved once per page. */
@@ -18,6 +20,7 @@ export interface PartCopy {
 export interface PartRunnerProps {
   group: PartGroup;
   copy: PartCopy;
+  headingLevel?: 'h2' | 'h3';
 }
 
 export interface PartCellProps {

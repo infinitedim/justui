@@ -8,8 +8,10 @@ import { getSiteDictionary } from '@/lib/site-translations';
 import { FooterInstall } from './footer-install';
 import type { SiteFooterProps } from './site-footer.types';
 
+type InternalHref = Route | { pathname: Route; hash: string };
+
 type FooterColumnItem =
-  | { label: string; href: Route; external?: false }
+  | { label: string; href: InternalHref; external?: false }
   | { label: string; href: string; external: true };
 
 interface FooterColumnProps {
@@ -60,7 +62,10 @@ export function SiteFooter({ lang }: SiteFooterProps) {
 
   const componentItems: FooterColumnItem[] = PART_GROUPS.map((group) => ({
     label: compDict.groups[group.id],
-    href: localizedHref(lang, '/docs/components'),
+    href: {
+      pathname: localizedHref(lang, '/docs/components'),
+      hash: `runner-${group.id}`,
+    },
   }));
 
   const projectItems: FooterColumnItem[] = PROJECT_FOOTER_LINKS.map((item) => ({

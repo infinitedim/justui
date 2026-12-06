@@ -3,25 +3,36 @@ import { PartCell } from './part-cell';
 import type { PartRunnerProps } from './parts-index.types';
 
 /**
- * One runner of the components page (landing v3 Parts index): its parts in
- * a frame, with the runner's letter, name and part count set into the
- * bottom edge. The name is the section's heading, first in reading order.
+ * One runner of the parts index: its parts in a frame, with the runner's
+ * letter, name and part count set into the bottom edge. The name is the
+ * section's heading, first in reading order.
  */
-export function PartRunner({ group, copy }: PartRunnerProps) {
+export function PartRunner({
+  group,
+  copy,
+  headingLevel = 'h2',
+}: PartRunnerProps) {
   const name = copy.page.groups[group.id];
-  const headingId = `runner-${group.id}`;
+  const runnerId = `runner-${group.id}`;
+  const headingId = `${runnerId}-heading`;
+  const Heading = headingLevel;
+
   return (
-    <section aria-labelledby={headingId} className="relative pb-4">
+    <section
+      id={runnerId}
+      aria-labelledby={headingId}
+      className="relative scroll-mt-20 pb-4"
+    >
       <div className="bg-ip-canvas absolute right-6 bottom-0.5 z-10 flex h-7 items-center gap-2.5 px-2.5">
         <span aria-hidden="true" className="text-2xl/7 font-bold">
           {group.letter}
         </span>
-        <h2
+        <Heading
           id={headingId}
           className="text-ip-text-secondary text-sm font-semibold"
         >
           {name}
-        </h2>
+        </Heading>
         <span className="text-ip-text-tertiary text-sm font-medium tabular-nums">
           {group.slugs.length}
         </span>

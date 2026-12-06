@@ -25,24 +25,33 @@ export interface LandingDictionary {
   runnersLead: string;
   inHand: string;
   installTitle: string;
+  installLead: string;
   stepInstall: string;
+  stepInstallBody: string;
+  stepInstallAdds: string;
+  stepInstallPath: string;
   stepInit: string;
+  stepInitBody: string;
   stepInitWrites: string;
   stepAdd: string;
+  stepAddBody: string;
   stepAddLands: string;
   moreFiles: string;
+  installBridge: string;
   featuresTitle: string;
+  featuresLead: string;
+  checksumVerified: string;
   sourceTitle: string;
   sourceBody: string;
   dryRunNote: string;
   diffNote: string;
-  tokensTitle: string;
-  tokensBody: string;
-  tokenColumn: string;
   textTitle: string;
   textBody: string;
+  surfaceColumn: string;
+  textColumn: string;
   onPaper: string;
   onInk: string;
+  landingPartsLead: string;
 }
 
 export const landingTranslations = {
@@ -72,28 +81,41 @@ export const landingTranslations = {
     runnersLead:
       'One settings screen assembled from the same component files. Only the preset tokens differ.',
     inHand: 'In your hand',
-    installTitle: 'Three steps, in order.',
+    installTitle: 'From an empty project to your first part.',
+    installLead:
+      'Three commands, in this order. Each one leaves something behind in your project.',
     stepInstall: 'Install the CLI',
+    stepInstallBody: 'One binary for every Flutter project on this machine.',
+    stepInstallAdds: 'Adds',
+    stepInstallPath: 'justui on your PATH',
     stepInit: 'Set up your project',
+    stepInitBody:
+      'Run it once at the root of your app. It writes a config and your theme.',
     stepInitWrites: 'Writes',
     stepAdd: 'Cut a part',
+    stepAddBody: 'Name a part. Its files land in lib/widgets, ready to import.',
     stepAddLands: 'Lands in',
-    moreFiles: '+ {count} more files',
-    featuresTitle: 'What you actually get',
+    moreFiles: '{count} more files',
+    installBridge:
+      'is now plain Dart in your repo. Here is what that gets you.',
+    featuresTitle: 'After the cut, the file is yours.',
+    featuresLead:
+      'Follow one file through the two things that stay true for as long as it lives in your repo.',
+    checksumVerified: 'Checksum verified',
     sourceTitle: 'Source in your repo, checked first.',
     sourceBody:
       "Every file is verified against the registry's SHA-256 checksum before it is written. After that it is ordinary Dart in your tree: edit it, rename it, delete it.",
     dryRunNote: 'Preview without writing to disk',
     diffNote: 'Compare your files against the registry',
-    tokensTitle: 'Presets swap tokens, not components.',
-    tokensBody:
-      'A runner changes border, shadow, radius, motion, and which role paints which part. The widget file you copied stays the same.',
-    tokenColumn: 'Token',
     textTitle: 'Text follows the background.',
     textBody:
       'Text color is resolved from the surface it sits on, so the same component stays legible on paper and on ink.',
+    surfaceColumn: 'Surface',
+    textColumn: 'Text',
     onPaper: 'On paper',
     onInk: 'On ink',
+    landingPartsLead:
+      '{count} parts on six runners, drawn in the preset you picked above. Each one works: click, drag or type. Select a label to copy its justui add command.',
   },
   id: {
     metaTitle: 'Satu perintah. Satu file. Milikmu.',
@@ -121,28 +143,42 @@ export const landingTranslations = {
     runnersLead:
       'Satu layar pengaturan dirakit dari file komponen yang sama. Hanya token preset-nya yang berbeda.',
     inHand: 'Di tanganmu',
-    installTitle: 'Tiga langkah, berurutan.',
+    installTitle: 'Dari project kosong sampai part pertamamu.',
+    installLead:
+      'Tiga perintah, berurutan. Tiap perintah meninggalkan sesuatu di project kamu.',
     stepInstall: 'Pasang CLI',
+    stepInstallBody: 'Satu binary untuk semua project Flutter di mesin ini.',
+    stepInstallAdds: 'Menambah',
+    stepInstallPath: 'justui di PATH kamu',
     stepInit: 'Siapkan project',
+    stepInitBody:
+      'Jalankan sekali di root aplikasi kamu. Ia menulis config dan tema kamu.',
     stepInitWrites: 'Menulis',
     stepAdd: 'Potong satu part',
+    stepAddBody:
+      'Sebut nama part-nya. File-nya mendarat di lib/widgets, siap di-import.',
     stepAddLands: 'Mendarat di',
-    moreFiles: '+ {count} file lainnya',
-    featuresTitle: 'Yang sebenarnya kamu dapat',
+    moreFiles: '{count} file lainnya',
+    installBridge:
+      'sekarang Dart biasa di repo kamu. Ini yang kamu dapat dari situ.',
+    featuresTitle: 'Setelah dipotong, file itu milikmu.',
+    featuresLead:
+      'Ikuti satu file lewat dua hal yang tetap berlaku selama ia ada di repo kamu.',
+    checksumVerified: 'Checksum cocok',
     sourceTitle: 'Source di repo kamu, dicek dulu.',
     sourceBody:
       'Setiap file diverifikasi dengan checksum SHA-256 dari registry sebelum ditulis. Setelah itu ia hanyalah Dart biasa di project kamu: edit, ganti nama, atau hapus.',
     dryRunNote: 'Pratinjau tanpa menulis ke disk',
     diffNote: 'Bandingkan file kamu dengan registry',
-    tokensTitle: 'Preset menukar token, bukan komponen.',
-    tokensBody:
-      'Runner mengubah border, shadow, radius, motion, dan role mana yang mengecat bagian mana. File widget yang kamu salin tetap sama.',
-    tokenColumn: 'Token',
     textTitle: 'Warna teks mengikuti background.',
     textBody:
       'Warna teks ditentukan dari permukaan tempatnya berada, jadi komponen yang sama tetap terbaca di kertas maupun tinta.',
+    surfaceColumn: 'Permukaan',
+    textColumn: 'Teks',
     onPaper: 'Di kertas',
     onInk: 'Di tinta',
+    landingPartsLead:
+      '{count} part di enam runner, digambar dengan preset yang kamu pilih di atas. Semuanya berfungsi: klik, geser, atau ketik. Pilih label untuk menyalin perintah justui add-nya.',
   },
 } satisfies Record<Locale, LandingDictionary>;
 

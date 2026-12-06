@@ -1,21 +1,7 @@
-import type { ReactNode } from 'react';
 import type { Locale } from '@/lib/i18n';
 
 export interface FeatureRowsProps {
   lang: Locale;
-}
-
-export interface FeatureRowProps {
-  title: string;
-  body: string;
-  /** The last row closes the list with a bottom rule. */
-  last?: boolean;
-  children: ReactNode;
-}
-
-export interface TokenTableProps {
-  /** Header of the token-name column. */
-  tokenColumn: string;
 }
 
 export interface TextWipeProps {
@@ -23,4 +9,26 @@ export interface TextWipeProps {
   onInk: string;
   save: string;
   saveDraft: string;
+  showInk: boolean;
+}
+
+export interface StageCopy {
+  checksumVerified: string;
+  sourceTitle: string;
+  sourceBody: string;
+  dryRunNote: string;
+  diffNote: string;
+  textTitle: string;
+  textBody: string;
+  surfaceColumn: string;
+  textColumn: string;
+  onPaper: string;
+  onInk: string;
+  save: string;
+  saveDraft: string;
+}
+
+export interface WhatYouGetStageProps {
+  filePath: string;
+  copy: StageCopy;
 }

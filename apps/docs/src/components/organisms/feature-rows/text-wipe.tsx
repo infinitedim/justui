@@ -1,32 +1,14 @@
 'use client';
 
-// Client leaf: the ink field wipes in as the demo scrolls into view.
-import { useLayoutEffect, useRef } from 'react';
+// Client leaf: renders paper and inverted-ink previews inside separate PresetStages.
 import { PresetStage } from '@/components/organisms/preset-stage';
 import { KitButton } from '@/components/runner-kit/kit-actions';
-import { expoOut, viewportProgress } from '@/lib/scroll-progress';
-import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { useScrollFrame } from '@/lib/use-scroll-frame';
+import { cn } from '@/lib/cn';
 import type { TextWipeProps } from './feature-rows.types';
 
-/** At rest the ink field covers the right half. */
-const REST = 'inset(0 0 0 50%)';
-
-function ButtonGroup({
-  save,
-  saveDraft,
-  hidden,
-}: {
-  save: string;
-  saveDraft: string;
-  /** Covered at rest: out of the tab order and the accessibility tree. */
-  hidden: boolean;
-}) {
+function ButtonGroup({ save, saveDraft }: { save: string; saveDraft: string }) {
   return (
-    <div
-      inert={hidden}
-      className="flex flex-wrap items-center justify-center gap-2 px-2"
-    >
+    <div className="flex max-w-[46%] flex-wrap justify-center gap-2">
       <KitButton>{save}</KitButton>
       <KitButton variant="secondary">{saveDraft}</KitButton>
     </div>
@@ -34,55 +16,58 @@ function ButtonGroup({
 }
 
 /**
- * "Text follows the background": the same buttons on paper and on ink.
- * Each half holds its own group, so at rest nothing straddles the seam;
- * mid-wipe the right group is half paper, half ink.
+ * Sticky preview inside What You Get: centers the buttons on paper during
+ * chapter 0, then wipes in the ink panel across the right half during chapter 1.
  */
-export function TextWipe({ onPaper, onInk, save, saveDraft }: TextWipeProps) {
-  const reduced = useReducedMotion();
-  const wipe = useRef<HTMLDivElement | null>(null);
-  const ink = useRef<HTMLDivElement | null>(null);
-  useScrollFrame(!reduced, () => {
-    if (!wipe.current || !ink.current) return;
-    const top = wipe.current.getBoundingClientRect().top;
-    const p = expoOut(viewportProgress(top, window.innerHeight, 0.92, 0.5));
-    ink.current.style.clipPath = `inset(0 0 0 ${100 - 50 * p}%)`;
-  });
-  useLayoutEffect(() => {
-    if (reduced && ink.current) ink.current.style.clipPath = REST;
-  }, [reduced]);
-  const group = { save, saveDraft };
+export function TextWipe({
+  onPaper,
+  onInk,
+  save,
+  saveDraft,
+  showInk,
+}: TextWipeProps) {
   return (
-    <div
-      ref={wipe}
-      className="border-ip-border-subtle relative h-43 min-w-0 overflow-hidden rounded-[12px] border"
-    >
+    <div className="border-ip-border-subtle bg-ip-canvas relative h-[clamp(150px,16vw,200px)] min-w-0 overflow-hidden rounded-[12px] border">
       <PresetStage
         animated={false}
-        className="bg-ip-canvas absolute inset-0 flex flex-col px-4.5 py-4"
+        className="absolute inset-0 flex items-center"
       >
-        <span className="text-ip-text-tertiary text-[13px] font-semibold">
+        <span
+          className={cn(
+            'text-ip-text-tertiary absolute top-3 left-4 text-xs font-semibold transition-opacity duration-300 ease-out motion-reduce:transition-none',
+            showInk ? 'opacity-100' : 'opacity-0'
+          )}
+        >
           {onPaper}
         </span>
-        <div className="grid flex-1 grid-cols-2 items-center">
-          <ButtonGroup {...group} hidden={false} />
-          <ButtonGroup {...group} hidden />
+        <div
+          className={cn(
+            'flex w-full justify-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            showInk ? '-translate-x-1/4' : 'translate-x-0'
+          )}
+        >
+          <ButtonGroup save={save} saveDraft={saveDraft} />
         </div>
       </PresetStage>
       <div
-        ref={ink}
-        className="ink-paper-invert absolute inset-0 bg-(--ip-band) [clip-path:inset(0_0_0_50%)]"
+        inert={!showInk}
+        aria-hidden={!showInk}
+        style={{
+          clipPath: showInk ? 'inset(0 0 0 50%)' : 'inset(0 0 0 100%)',
+        }}
+        className="ink-paper-invert absolute inset-0 bg-(--ip-band) transition-[clip-path] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
       >
-        <PresetStage
-          animated={false}
-          className="flex h-full flex-col px-4.5 py-4"
-        >
-          <span className="text-ip-text-tertiary self-end text-[13px] font-semibold">
+        <PresetStage animated={false} className="flex h-full items-center">
+          <span
+            className={cn(
+              'text-ip-text-tertiary absolute top-3 right-4 text-xs font-semibold transition-opacity duration-300 ease-out motion-reduce:transition-none',
+              showInk ? 'opacity-100' : 'opacity-0'
+            )}
+          >
             {onInk}
           </span>
-          <div className="grid flex-1 grid-cols-2 items-center">
-            <ButtonGroup {...group} hidden />
-            <ButtonGroup {...group} hidden={false} />
+          <div className="flex w-full translate-x-1/4 justify-center">
+            <ButtonGroup save={save} saveDraft={saveDraft} />
           </div>
         </PresetStage>
       </div>

@@ -32,7 +32,7 @@ export function CopyGate({
         className="text-ip-text-primary hover:bg-ip-hover mt-[3px] flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-xs font-bold whitespace-nowrap transition-colors duration-150"
       >
         <span>{code}</span>{' '}
-        <code className="font-sans font-medium">{name}</code>{' '}
+        <span className="font-sans font-medium">{name}</span>{' '}
         <span className="sr-only">- {label}</span>
         <Icon
           size={12}
