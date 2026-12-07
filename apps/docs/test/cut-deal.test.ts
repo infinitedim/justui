@@ -91,7 +91,7 @@ describe('cut-deal pool and dealing', () => {
   });
 });
 
-describe('dart-highlight paths, snippets, and tokenizer', () => {
+describe('dart-highlight paths and snippets', () => {
   it('uses CLI partDir/partMainFile paths (fixing handoff DIRS drift)', () => {
     expect(getCutDartPath('avatar-group')).toBe(
       'lib/widgets/avatar-group/just_avatar_group.dart'
@@ -124,7 +124,9 @@ describe('dart-highlight paths, snippets, and tokenizer', () => {
     expect(radioSnippet).toContain("const Text('Email')");
     expect(radioSnippet).toContain("const Text('Push')");
   });
+});
 
+describe('tokenizeDartLine', () => {
   it('tokenizes Dart syntax roles matching DART_TOKS', () => {
     expect(tokenizeDartLine('')).toEqual([{ text: ' ', kind: 'plain' }]);
 
