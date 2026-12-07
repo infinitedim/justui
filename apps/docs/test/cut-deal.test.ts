@@ -105,13 +105,21 @@ describe('dart-highlight paths, snippets, and tokenizer', () => {
     );
   });
 
-  it('provides verified Dart usage snippets for all 7 CUT_POOL parts', () => {
+  it('provides verified Dart usage snippets and complete imports for all 7 CUT_POOL parts', () => {
     for (const slug of CUT_POOL) {
       const lines = getCutDartLines(slug);
-      expect(lines[0]).toMatch(/^import 'package:my_app\/widgets\/.+\.dart';$/);
-      expect(lines[1]).toBe('');
+      const blankIndex = lines.indexOf('');
+      expect(blankIndex).toBeGreaterThanOrEqual(1);
+      for (const importLine of lines.slice(0, blankIndex)) {
+        expect(importLine).toMatch(
+          /^import 'package:my_app\/widgets\/.+\.dart';$/
+        );
+      }
       expect(lines.length).toBeGreaterThan(4);
     }
+    expect(getCutDartLines('avatar-group')).toContain(
+      "import 'package:my_app/widgets/avatar/just_avatar.dart';"
+    );
     const radioSnippet = getCutDartLines('radio-group').join('\n');
     expect(radioSnippet).toContain("const Text('Email')");
     expect(radioSnippet).toContain("const Text('Push')");
@@ -157,6 +165,20 @@ describe('dart-highlight paths, snippets, and tokenizer', () => {
       { text: ': ', kind: 'plain' },
       { text: 'true', kind: 'error' },
       { text: ')', kind: 'plain' },
+    ]);
+
+    expect(tokenizeDartLine('const msg = "import const";')).toEqual([
+      { text: 'const', kind: 'error' },
+      { text: ' msg = ', kind: 'plain' },
+      { text: '"import const"', kind: 'success' },
+      { text: ';', kind: 'plain' },
+    ]);
+
+    expect(tokenizeDartLine("const esc = 'it\\'s ok';")).toEqual([
+      { text: 'const', kind: 'error' },
+      { text: ' esc = ', kind: 'plain' },
+      { text: "'it\\'s ok'", kind: 'success' },
+      { text: ';', kind: 'plain' },
     ]);
   });
 });

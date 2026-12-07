@@ -10,7 +10,15 @@ export interface DartToken {
 }
 
 const TOKEN_PATTERN =
-  /('[^']*'?)|\b(import|const|final|var|true|false|null)\b|\b(Just\w+|Text|String)\b|\b(\w+)(?=:\s)/g;
+  /('(?:\\.|[^'\\])*'?|"(?:\\.|[^"\\])*"?)|\b(import|const|final|var|true|false|null)\b|\b(Just\w+|Text|String)\b|\b(\w+)(?=:\s)/g;
+
+/**
+ * Extra dependency imports needed by a snippet when its main component file
+ * does not re-export a helper class it instantiates.
+ */
+const CUT_EXTRA_IMPORTS: Partial<Record<CutPartSlug, readonly string[]>> = {
+  'avatar-group': ['avatar'],
+};
 
 /**
  * Usage snippets verified against `packages/core/lib/src/components/`
@@ -82,17 +90,22 @@ export function getCutDartPath(slug: CutPartSlug): string {
   return `${partDir(slug)}/${partMainFile(slug)}`;
 }
 
+function packageImportLine(slug: string): string {
+  const pkgSubpath = `${partDir(slug)}/${partMainFile(slug)}`.replace(
+    /^lib\//,
+    ''
+  );
+  return `import 'package:my_app/${pkgSubpath}';`;
+}
+
 /**
  * Full Dart lines shown in the CutSequence code panel, starting with the
- * `package:my_app/` import built from the CLI's default target directory.
+ * `package:my_app/` import(s) built from the CLI's default target directory.
  */
 export function getCutDartLines(slug: CutPartSlug): readonly string[] {
-  const pkgSubpath = getCutDartPath(slug).replace(/^lib\//, '');
-  return [
-    `import 'package:my_app/${pkgSubpath}';`,
-    '',
-    ...CUT_USAGE_SNIPPETS[slug],
-  ];
+  const extra = CUT_EXTRA_IMPORTS[slug] ?? [];
+  const imports = [slug, ...extra].map(packageImportLine);
+  return [...imports, '', ...CUT_USAGE_SNIPPETS[slug]];
 }
 
 /**
