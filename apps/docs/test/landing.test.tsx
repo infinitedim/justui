@@ -110,7 +110,9 @@ describe('landing page', () => {
       within(hero).getByText('lib/widgets/switch/just_switch.dart')
     ).toBeInTheDocument();
   });
+});
 
+describe('landing page CutSequence', () => {
   it('deals 6 non-hero parts and lands the initial snippet deterministically', async () => {
     await renderLanding('en');
     const cut = screen.getByRole('region', {
@@ -120,7 +122,10 @@ describe('landing page', () => {
     expect(cut.querySelector('[data-raster-sticky]')).not.toBeInTheDocument();
     expect(
       within(cut).getAllByRole('button', { name: /^Cut part / })
-    ).toHaveLength(6);
+    ).toHaveLength(5);
+    expect(
+      within(cut).getAllByRole('button', { name: /^Inspect cut part / })
+    ).toHaveLength(1);
     expect(
       within(cut).getByText('lib/widgets/radio-group/just_radio_group.dart')
     ).toBeInTheDocument();
@@ -133,7 +138,7 @@ describe('landing page', () => {
       within(cut).getByRole('button', {
         name: 'Show usage of just_radio_group.dart',
       })
-    ).toBeInTheDocument();
+    ).toHaveAttribute('aria-current', 'true');
   });
 });
 
@@ -172,7 +177,10 @@ describe('landing page cut sequence interactive controls', () => {
     );
     expect(
       within(cut).getAllByRole('button', { name: /^Cut part / })
-    ).toHaveLength(6);
+    ).toHaveLength(5);
+    expect(
+      within(cut).getAllByRole('button', { name: /^Inspect cut part / })
+    ).toHaveLength(1);
   });
 
   it('renders Indonesian CutSequence copy and controls on /id', async () => {

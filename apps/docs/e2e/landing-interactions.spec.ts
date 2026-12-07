@@ -94,7 +94,7 @@ test.describe('Landing CutSequence', () => {
     ).toBeEnabled({
       timeout: 8000,
     });
-    const uncutGate = cut.locator('button[aria-label^="Cut part "]').nth(5);
+    const uncutGate = cut.locator('button[aria-label^="Cut part "]').nth(4);
     await uncutGate.click();
     await expect(firstRow).toHaveCount(2, { timeout: 8000 });
     await firstRow.first().click();
@@ -103,6 +103,33 @@ test.describe('Landing CutSequence', () => {
     await dealButton.click();
     await expect(dealButton).toBeEnabled({ timeout: 8000 });
     await expect(firstRow).toHaveCount(1);
+  });
+
+  test('keeps CutSequence tree rows clipped without horizontal scroll at 360px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/en');
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
+    await page.getByRole('button', { name: 'Cut part avatar-group' }).click();
+    const row = page.locator('[data-cut-row="avatar-group"]');
+    await expect(row).toBeVisible();
+    const rowOverflow = await row.evaluate(
+      (el) => el.scrollWidth - el.clientWidth
+    );
+    expect(rowOverflow).toBe(0);
+    const afterOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    );
+    expect(afterOverflow).toBe(0);
   });
 });
 

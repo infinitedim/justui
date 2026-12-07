@@ -2,9 +2,10 @@
 
 import type { CutPartSlug } from '@/lib/cut-deal';
 
+const CMD_BASE = 'justui add ';
+
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const FLY_EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
-export const CMD_BASE = 'justui add ';
 
 function clampRange(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -25,6 +26,26 @@ function cloneSlotElement(slot: HTMLElement): HTMLElement | null {
     }
   });
   return ghost;
+}
+
+function buildFlyKeyframes(dx: number, dy: number, sc: number): Keyframe[] {
+  return [
+    { transform: 'translate(0px,0px) scale(1) rotate(0deg)', opacity: 1 },
+    {
+      transform: 'translate(0px,-8px) scale(1.04) rotate(0deg)',
+      opacity: 1,
+      offset: 0.16,
+    },
+    {
+      transform: `translate(${dx * 0.55}px,${dy * 0.55 - 64}px) scale(${(1 + sc) / 2}) rotate(-3deg)`,
+      opacity: 1,
+      offset: 0.6,
+    },
+    {
+      transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(0deg)`,
+      opacity: 0,
+    },
+  ];
 }
 
 /** Flashes a newly landed tree row from inverse to selection colors. */
@@ -97,7 +118,7 @@ interface FlyArgs {
   onLand: () => void;
 }
 
-/** Flies a ghost clone of the cut part slot along a 64px arc to its row. */
+/** Flies a ghost clone to its tree row and returns a cancellation callback. */
 export function launchCutFly({
   stage,
   cli,
@@ -105,7 +126,7 @@ export function launchCutFly({
   name,
   onFlyStart,
   onLand,
-}: FlyArgs): void {
+}: FlyArgs): () => void {
   const slot = stage?.querySelector<HTMLElement>(`[data-cut-slot="${name}"]`);
   const row = cli?.querySelector<HTMLElement>(`[data-cut-row="${name}"]`);
   const ghost = slot ? cloneSlotElement(slot) : null;
@@ -118,7 +139,7 @@ export function launchCutFly({
     typeof slot.animate !== 'function'
   ) {
     onLand();
-    return;
+    return () => {};
   }
   const s = stage.getBoundingClientRect();
   const a = slot.getBoundingClientRect();
@@ -147,79 +168,20 @@ export function launchCutFly({
   );
   const dx = b.left + 30 - a.left;
   const dy = b.top + b.height / 2 - a.top - (a.height * sc) / 2;
-  const anim = ghost.animate(
-    [
-      { transform: 'translate(0px,0px) scale(1) rotate(0deg)', opacity: 1 },
-      {
-        transform: 'translate(0px,-8px) scale(1.04) rotate(0deg)',
-        opacity: 1,
-        offset: 0.16,
-      },
-      {
-        transform: `translate(${dx * 0.55}px,${dy * 0.55 - 64}px) scale(${(1 + sc) / 2}) rotate(-3deg)`,
-        opacity: 1,
-        offset: 0.6,
-      },
-      {
-        transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(0deg)`,
-        opacity: 0,
-      },
-    ],
-    { duration: 820, easing: FLY_EASE, fill: 'forwards' }
-  );
+  const anim = ghost.animate(buildFlyKeyframes(dx, dy, sc), {
+    duration: 820,
+    easing: FLY_EASE,
+    fill: 'forwards',
+  });
+  let cancelled = false;
   anim.onfinish = () => {
     ghost.remove();
-    onLand();
+    if (!cancelled) onLand();
   };
-}
-
-/** Exits current runner cells before swapping in a fresh deal. */
-export function animateRedealCells(
-  stage: HTMLElement | null,
-  onReady: () => void
-): void {
-  const cells = stage
-    ? Array.from(stage.querySelectorAll('[data-cut-cell]'))
-    : [];
-  const out = cells
-    .map((cell) =>
-      typeof cell.animate === 'function'
-        ? cell.animate(
-            [
-              { opacity: 1, transform: 'none' },
-              { opacity: 0, transform: 'translateY(-6px)' },
-            ],
-            { duration: 160, easing: 'ease-in', fill: 'forwards' }
-          )
-        : null
-    )
-    .filter((anim): anim is Animation => anim !== null);
-  const enter = () => {
-    for (const anim of out) anim.cancel();
-    onReady();
-    requestAnimationFrame(() => {
-      const fresh = stage
-        ? Array.from(stage.querySelectorAll('[data-cut-cell]'))
-        : [];
-      fresh.forEach((cell, index) => {
-        if (typeof cell.animate === 'function') {
-          cell.animate(
-            [
-              { opacity: 0, transform: 'translateY(10px)' },
-              { opacity: 1, transform: 'none' },
-            ],
-            {
-              duration: 380,
-              delay: index * 50,
-              easing: EASE,
-              fill: 'backwards',
-            }
-          );
-        }
-      });
-    });
+  return () => {
+    cancelled = true;
+    anim.onfinish = null;
+    anim.cancel();
+    ghost.remove();
   };
-  const last = out.at(-1);
-  if (last) last.onfinish = enter;
-  else enter();
 }

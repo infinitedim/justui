@@ -78,7 +78,7 @@ export function CutCliPanel({
   return (
     <div
       ref={cliRef}
-      className="bg-ip-sunken flex min-w-0 flex-[1_1_400px] flex-col rounded-[16px]"
+      className="bg-ip-sunken flex min-w-0 flex-[1_1_400px] flex-col overflow-hidden rounded-[16px]"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 pt-3.5 pr-3.5 pb-2.5 pl-5">
         <code className="text-ip-text-primary flex min-w-0 flex-[1_1_200px] items-center overflow-hidden font-mono text-[15px]/6 whitespace-nowrap">
@@ -112,10 +112,11 @@ export function CutCliPanel({
               key={slug}
               type="button"
               data-cut-row={slug}
+              aria-current={selected ? 'true' : undefined}
               onClick={() => onPick(slug)}
               aria-label={formatMessage(cutViewA, { file })}
               className={cn(
-                'text-ip-text-primary -mx-2 flex h-7 w-[calc(100%+16px)] cursor-pointer items-center gap-2 rounded-[6px] border-0 px-2 pl-7.5 text-left whitespace-nowrap transition-[opacity,background-color] duration-200',
+                'text-ip-text-primary -mx-2 flex h-7 w-[calc(100%+16px)] cursor-pointer items-center gap-2 overflow-hidden rounded-[6px] border-0 px-2 pl-7.5 text-left whitespace-nowrap transition-[opacity,background-color] duration-200',
                 selected
                   ? 'bg-ip-selection'
                   : 'hover:bg-ip-selection/60 bg-transparent',
@@ -123,8 +124,10 @@ export function CutCliPanel({
               )}
             >
               <FilePlus size={14} aria-hidden="true" className="shrink-0" />
-              <span className="font-normal">{folder}</span>
-              <span className="font-semibold">{file}</span>
+              <span className="min-w-0 truncate">
+                <span className="font-normal">{folder}</span>
+                <span className="font-semibold">{file}</span>
+              </span>
             </button>
           );
         })}

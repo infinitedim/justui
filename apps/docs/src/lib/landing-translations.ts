@@ -16,6 +16,7 @@ export interface LandingDictionary {
   cutTitle: string;
   cutLead: string;
   cutPart: string;
+  cutInspect: string;
   cutViewA: string;
   cutDeal: string;
   cutCodeEmpty: string;
@@ -69,6 +70,7 @@ export const landingTranslations = {
     cutLead:
       'Every visit deals a fresh runner and cuts a different part from it. Refresh and a new part lands.',
     cutPart: 'Cut part {name}',
+    cutInspect: 'Inspect cut part {name}',
     cutViewA: 'Show usage of {file}',
     cutDeal: 'Cut another part',
     cutCodeEmpty: '// cut a part to see how you use it',
@@ -128,6 +130,7 @@ export const landingTranslations = {
     cutLead:
       'Setiap kunjungan membagikan runner baru dan memotong part yang berbeda. Refresh, part baru yang mendarat.',
     cutPart: 'Potong part {name}',
+    cutInspect: 'Lihat part terpotong {name}',
     cutViewA: 'Lihat cara pakai {file}',
     cutDeal: 'Potong part lain',
     cutCodeEmpty: '// potong satu part untuk melihat cara pakainya',

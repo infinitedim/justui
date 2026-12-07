@@ -2,10 +2,13 @@
 
 // Client leaf: deals 6 parts, autoplays cut on 40% visibility, supports redeal.
 import { useId, useRef } from 'react';
+import { usePreset } from '@/components/providers';
+import { cn } from '@/lib/cn';
 import { formatMessage } from '@/lib/format-message';
 import { getKitDictionary } from '@/lib/kit-translations';
 import { getLandingDictionary } from '@/lib/landing-translations';
 import { PART_COUNT } from '@/lib/parts';
+import { presetScopeClass } from '@/lib/presets';
 import { CutCliPanel } from './cut-cli-panel';
 import { CutRunner } from './cut-runner';
 import { useCutAutoplay } from './use-cut-autoplay';
@@ -18,15 +21,14 @@ import type { CutSequenceProps } from './cut-sequence.types';
 export function CutSequence({ lang }: CutSequenceProps) {
   const t = getLandingDictionary(lang);
   const kit = getKitDictionary(lang);
+  const { preset } = usePreset();
   const headingId = useId();
-  const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cliRef = useRef<HTMLDivElement | null>(null);
   const codeRef = useRef<HTMLDivElement | null>(null);
   const moverRef = useRef<HTMLDivElement | null>(null);
 
   const { state, pick, redeal } = useCutAutoplay({
-    sectionRef,
     stageRef,
     cliRef,
     codeRef,
@@ -38,7 +40,6 @@ export function CutSequence({ lang }: CutSequenceProps) {
 
   return (
     <section
-      ref={sectionRef}
       aria-labelledby={headingId}
       className="border-ip-border-subtle border-t"
     >
@@ -58,11 +59,13 @@ export function CutSequence({ lang }: CutSequenceProps) {
           <CutRunner
             deal={state.deal}
             dealCut={state.dealCut}
+            cutDone={state.cutDone}
             cutCur={state.cutCur}
             cutPhase={state.cutPhase}
             kit={kit}
             partsCount={formatMessage(t.partsCount, { count: PART_COUNT })}
             cutPartTemplate={t.cutPart}
+            cutInspectTemplate={t.cutInspect}
             stageRef={stageRef}
             onPick={pick}
           />
@@ -83,7 +86,10 @@ export function CutSequence({ lang }: CutSequenceProps) {
           <div
             ref={moverRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-0 z-10 size-0"
+            className={cn(
+              presetScopeClass(preset),
+              'pointer-events-none absolute top-0 left-0 z-10 size-0'
+            )}
           />
         </div>
       </div>

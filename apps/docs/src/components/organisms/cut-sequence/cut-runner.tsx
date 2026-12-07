@@ -17,6 +17,7 @@ interface CutCellProps {
   slug: CutPartSlug;
   index: number;
   isCut: boolean;
+  inTree: boolean;
   armed: boolean;
   cutPhase: CutPhase;
   ariaLabel: string;
@@ -28,6 +29,7 @@ function CutRunnerCell({
   slug,
   index,
   isCut,
+  inTree,
   armed,
   cutPhase,
   ariaLabel,
@@ -36,6 +38,7 @@ function CutRunnerCell({
 }: CutCellProps) {
   const hidden = isCut || (armed && cutPhase === 'fly');
   const marked = isCut || armed;
+  const disabled = isCut && !inTree;
   return (
     <div
       data-cut-cell={slug}
@@ -50,10 +53,11 @@ function CutRunnerCell({
           <button
             type="button"
             aria-label={ariaLabel}
-            aria-pressed={armed}
+            disabled={disabled}
             onClick={() => onPick(slug)}
             className={cn(
-              'mt-[3px] flex min-h-6.5 cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-xs font-bold whitespace-nowrap transition-colors duration-150',
+              'mt-0.75 flex min-h-6.5 items-center gap-1.5 rounded-[6px] px-2 text-xs font-bold whitespace-nowrap transition-colors duration-150',
+              disabled ? 'cursor-default' : 'cursor-pointer',
               armed
                 ? 'bg-ip-inverse text-ip-on-inverse'
                 : marked
@@ -101,11 +105,13 @@ function CutRunnerCell({
 export function CutRunner({
   deal,
   dealCut,
+  cutDone,
   cutCur,
   cutPhase,
   kit,
   partsCount,
   cutPartTemplate,
+  cutInspectTemplate,
   stageRef,
   onPick,
 }: CutRunnerProps) {
@@ -114,19 +120,25 @@ export function CutRunner({
     <div ref={stageRef} className="relative min-w-0 flex-[1.25_1_500px] pb-4">
       <PresetStage className="border-ip-border-control relative overflow-hidden rounded-[20px] border-[1.5px]">
         <div className="grid grid-cols-3 max-[959px]:grid-cols-2 max-[599px]:grid-cols-1">
-          {deal.map((slug, index) => (
-            <CutRunnerCell
-              key={slug}
-              slug={slug}
-              index={index}
-              isCut={dealCut.includes(slug)}
-              armed={cutCur === slug}
-              cutPhase={cutPhase}
-              ariaLabel={formatMessage(cutPartTemplate, { name: slug })}
-              kit={kit}
-              onPick={onPick}
-            />
-          ))}
+          {deal.map((slug, index) => {
+            const isCut = dealCut.includes(slug);
+            const inTree = cutDone.includes(slug);
+            const template = isCut ? cutInspectTemplate : cutPartTemplate;
+            return (
+              <CutRunnerCell
+                key={slug}
+                slug={slug}
+                index={index}
+                isCut={isCut}
+                inTree={inTree}
+                armed={cutCur === slug}
+                cutPhase={cutPhase}
+                ariaLabel={formatMessage(template, { name: slug })}
+                kit={kit}
+                onPick={onPick}
+              />
+            );
+          })}
         </div>
       </PresetStage>
       <div className="bg-ip-canvas absolute right-6 bottom-0.5 flex items-center gap-2.5 px-2.5">

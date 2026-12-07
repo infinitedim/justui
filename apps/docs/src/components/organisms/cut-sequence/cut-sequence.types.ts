@@ -1,11 +1,11 @@
 import type { RefObject } from 'react';
 import type { CutPartSlug } from '@/lib/cut-deal';
+import type { Locale } from '@/lib/i18n';
 import type { KitDictionary } from '@/lib/kit-translations';
-import type { LandingDictionary } from '@/lib/landing-translations';
 
 export interface CutSequenceProps {
   /** Active docs locale (`en` or `id`). */
-  lang: string;
+  lang: Locale;
 }
 
 export type CutPhase = 'idle' | 'arm' | 'fly';
@@ -25,11 +25,13 @@ export interface CutSequenceState {
 export interface CutRunnerProps {
   deal: readonly CutPartSlug[];
   dealCut: readonly CutPartSlug[];
+  cutDone: readonly CutPartSlug[];
   cutCur: CutPartSlug | null;
   cutPhase: CutPhase;
   kit: KitDictionary;
   partsCount: string;
   cutPartTemplate: string;
+  cutInspectTemplate: string;
   stageRef: RefObject<HTMLDivElement | null>;
   onPick: (slug: CutPartSlug) => void;
 }
@@ -47,8 +49,4 @@ export interface CutCliPanelProps {
   cutView: CutPartSlug | null;
   onRedeal: () => void;
   onPick: (slug: CutPartSlug) => void;
-}
-
-export interface CutDictionarySlice {
-  t: LandingDictionary;
 }
