@@ -77,6 +77,35 @@ test.describe('Landing interactions', () => {
   });
 });
 
+test.describe('Landing CutSequence', () => {
+  test('plays CutSequence on scroll and supports gate pick, tree switch, and redeal', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en');
+    const cut = page.getByRole('region', {
+      name: 'Cut one part. One file lands.',
+    });
+    await cut.scrollIntoViewIfNeeded();
+    const firstRow = cut.getByRole('button', { name: /^Show usage of just_/ });
+    await expect(firstRow.first()).toBeVisible({ timeout: 8000 });
+    await expect(
+      cut.getByRole('button', { name: 'Cut another part' })
+    ).toBeEnabled({
+      timeout: 8000,
+    });
+    const uncutGate = cut.locator('button[aria-label^="Cut part "]').nth(5);
+    await uncutGate.click();
+    await expect(firstRow).toHaveCount(2, { timeout: 8000 });
+    await firstRow.first().click();
+    const dealButton = cut.getByRole('button', { name: 'Cut another part' });
+    await expect(dealButton).toBeEnabled({ timeout: 8000 });
+    await dealButton.click();
+    await expect(dealButton).toBeEnabled({ timeout: 8000 });
+    await expect(firstRow).toHaveCount(1);
+  });
+});
+
 test.describe('Landing components and navigation', () => {
   test('copies the add command of a part', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);

@@ -111,65 +111,82 @@ describe('landing page', () => {
     ).toBeInTheDocument();
   });
 
-  it('cuts part 07 into the files the registry lists', async () => {
+  it('deals 6 non-hero parts and lands the initial snippet deterministically', async () => {
     await renderLanding('en');
     const cut = screen.getByRole('region', {
       name: 'Cut one part. One file lands.',
     });
-    for (const file of [
-      'just_button.dart',
-      'just_button_style.dart',
-      'just_button_theme.dart',
-      'just_button_variants.dart',
-      'just_icon_button.dart',
-    ]) {
-      expect(within(cut).getAllByText(file).length).toBeGreaterThan(0);
-    }
-    expect(within(cut).getByText('+3 files')).toBeInTheDocument();
+    expect(cut).not.toHaveClass('h-[280vh]');
+    expect(cut.querySelector('[data-raster-sticky]')).not.toBeInTheDocument();
+    expect(
+      within(cut).getAllByRole('button', { name: /^Cut part / })
+    ).toHaveLength(6);
+    expect(
+      within(cut).getByText('lib/widgets/radio-group/just_radio_group.dart')
+    ).toBeInTheDocument();
     expect(
       within(cut).getByText(
-        '8 files written: 5 for button, 3 shared dependencies. Each checked against the registry checksum'
+        /package:my_app\/widgets\/radio-group\/just_radio_group\.dart/
       )
+    ).toBeInTheDocument();
+    expect(
+      within(cut).getByRole('button', {
+        name: 'Show usage of just_radio_group.dart',
+      })
+    ).toBeInTheDocument();
+  });
+});
+
+describe('landing page cut sequence interactive controls', () => {
+  it('cuts another part on gate click, switches tree rows, and supports redeal', async () => {
+    await renderLanding('en');
+    const cut = screen.getByRole('region', {
+      name: 'Cut one part. One file lands.',
+    });
+    fireEvent.click(
+      within(cut).getByRole('button', { name: 'Cut part select' })
+    );
+    expect(within(cut).getByText('justui add select')).toBeInTheDocument();
+    expect(
+      within(cut).getByRole('button', {
+        name: 'Show usage of just_select.dart',
+      })
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(cut).getByRole('button', {
+        name: 'Show usage of just_radio_group.dart',
+      })
+    );
+    expect(
+      within(cut).getByText('lib/widgets/radio-group/just_radio_group.dart')
+    ).toBeInTheDocument();
+    expect(
+      within(cut).getByText(
+        /package:my_app\/widgets\/radio-group\/just_radio_group\.dart/
+      )
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(cut).getByRole('button', { name: 'Cut another part' })
+    );
+    expect(
+      within(cut).getAllByRole('button', { name: /^Cut part / })
+    ).toHaveLength(6);
+  });
+
+  it('renders Indonesian CutSequence copy and controls on /id', async () => {
+    await renderLanding('id');
+    const cut = screen.getByRole('region', {
+      name: 'Potong satu part. Satu file mendarat.',
+    });
+    expect(
+      within(cut).getByRole('button', { name: 'Potong part lain' })
     ).toBeInTheDocument();
   });
 });
 
 describe('landing page sections', () => {
-  it('switches between before and after under reduced motion', async () => {
-    const { container } = await renderLanding('en');
-    const slot = container.querySelector<HTMLElement>('[data-cut="slot"]');
-    const verify = container.querySelector<HTMLElement>('[data-cut="verify"]');
-    expect(slot?.style.opacity).toBe('0');
-    fireEvent.click(screen.getByRole('button', { name: 'Before' }));
-    expect(slot?.style.opacity).toBe('1');
-    expect(verify?.style.opacity).toBe('0');
-    fireEvent.click(screen.getByRole('button', { name: 'After' }));
-    expect(slot?.style.opacity).toBe('0');
-    expect(verify?.style.opacity).toBe('1');
-  });
-
-  it('pins the cut stage when motion is allowed', async () => {
-    const reduced = window.matchMedia;
-    window.matchMedia = vi.fn().mockReturnValue({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    });
-    try {
-      await renderLanding('en');
-      const cut = screen.getByRole('region', {
-        name: 'Cut one part. One file lands.',
-      });
-      expect(cut).toHaveClass('h-[280vh]');
-      expect(cut.querySelector('[data-raster-sticky]')).toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'Before' })
-      ).not.toBeInTheDocument();
-    } finally {
-      window.matchMedia = reduced;
-    }
-  });
-
   it('shows one screen in both presets and marks the one in hand', async () => {
     const { container } = await renderLanding('en');
     const runners = screen.getByRole('region', {

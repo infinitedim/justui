@@ -17,8 +17,9 @@ import {
 test.describe('Visual Regression Snapshots', () => {
   /** Content that only exists once the page has hydrated. */
   const hydrated = {
-    // Reduced motion: the cut sequence offers its before/after switch.
-    landing: (page: Page) => page.getByRole('button', { name: 'After' }),
+    // CutSequence v3 mounts deterministically under reduced motion.
+    landing: (page: Page) =>
+      page.getByRole('button', { name: 'Cut another part' }),
     // The lookup reads the requested path in the browser.
     'not-found': (page: Page) =>
       page.getByText('No part named buton. Did you mean button?'),
