@@ -1,62 +1,54 @@
-import type { ReactNode, RefObject } from 'react';
-import type { Locale } from '@/lib/i18n';
+import type { RefObject } from 'react';
+import type { CutPartSlug } from '@/lib/cut-deal';
 import type { KitDictionary } from '@/lib/kit-translations';
 import type { LandingDictionary } from '@/lib/landing-translations';
 
 export interface CutSequenceProps {
-  lang: Locale;
+  /** Active docs locale (`en` or `id`). */
+  lang: string;
 }
 
-/**
- * How the sequence plays. `rest` is the prerendered finished layout,
- * `pinned` scrubs a 280vh sticky stage, `flow` scrubs in place where the
- * stage does not fit the viewport, `stepped` is reduced motion with a
- * before/after switch.
- */
-export type CutMode = 'rest' | 'pinned' | 'flow' | 'stepped';
+export type CutPhase = 'idle' | 'arm' | 'fly';
 
-export interface CutHeaderProps {
-  id: string;
-  title: string;
-  lead: string;
+export interface CutSequenceState {
+  deal: readonly CutPartSlug[];
+  target: CutPartSlug;
+  dealCut: readonly CutPartSlug[];
+  cutDone: readonly CutPartSlug[];
+  cutCur: CutPartSlug | null;
+  cutPhase: CutPhase;
+  cutView: CutPartSlug | null;
   command: string;
-  tail: string;
-  /** The before/after switch, shown only in the `stepped` mode. */
-  control: ReactNode;
+  busy: boolean;
 }
 
 export interface CutRunnerProps {
+  deal: readonly CutPartSlug[];
+  dealCut: readonly CutPartSlug[];
+  cutCur: CutPartSlug | null;
+  cutPhase: CutPhase;
   kit: KitDictionary;
-  /** Dashed tag left in the empty slot. */
-  cutEmpty: string;
   partsCount: string;
-}
-
-export interface FileTreeProps {
-  /** Part folder relative to `lib/`, e.g. `widgets/button/`. */
-  folder: string;
-  /** Shared folder relative to `lib/`. */
-  shared: string;
-  /** Files in the part folder, main widget first. */
-  files: readonly string[];
-  sharedMore: string;
-  verify: string;
-}
-
-export interface CutMoverProps {
-  label: string;
-  file: string;
-}
-
-export interface CutStageProps {
-  /** The positioned box the flight is measured in. */
+  cutPartTemplate: string;
   stageRef: RefObject<HTMLDivElement | null>;
-  /** The part being cut. */
-  part: string;
-  /** Its files, main widget first. */
-  files: readonly string[];
-  /** How many shared files come with it. */
-  shared: number;
+  onPick: (slug: CutPartSlug) => void;
+}
+
+export interface CutCliPanelProps {
+  cliRef: RefObject<HTMLDivElement | null>;
+  codeRef: RefObject<HTMLDivElement | null>;
+  command: string;
+  busy: boolean;
+  dealLabel: string;
+  codeEmpty: string;
+  cutViewA: string;
+  rows: readonly CutPartSlug[];
+  cutCur: CutPartSlug | null;
+  cutView: CutPartSlug | null;
+  onRedeal: () => void;
+  onPick: (slug: CutPartSlug) => void;
+}
+
+export interface CutDictionarySlice {
   t: LandingDictionary;
-  kit: KitDictionary;
 }

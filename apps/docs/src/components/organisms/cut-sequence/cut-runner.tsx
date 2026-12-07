@@ -1,129 +1,140 @@
-import type { ReactNode } from 'react';
+'use client';
+
+// Client leaf: renders the 6-part runner frame, gates, and empty cut holes.
 import { Scissors } from 'lucide-react';
-import { Gate } from '@/components/atoms/gate';
+import { GateLines } from '@/components/atoms/gate';
 import { PresetStage } from '@/components/organisms/preset-stage';
 import { usePreset } from '@/components/providers';
-import { KitBadge } from '@/components/runner-kit/kit-display';
-import { KitCheckbox, KitSwitch } from '@/components/runner-kit/kit-selection';
 import { cn } from '@/lib/cn';
-import {
-  kitButtonBase,
-  kitButtonSizes,
-  kitButtonVariants,
-  kitField,
-} from '@/lib/kit-classes';
+import type { CutPartSlug } from '@/lib/cut-deal';
+import { formatMessage } from '@/lib/format-message';
 import { partCode } from '@/lib/parts';
 import { PRESET_LABELS } from '@/lib/presets';
-import type { CutRunnerProps } from './cut-sequence.types';
+import { CutPartPreview } from './cut-part-demos';
+import type { CutPhase, CutRunnerProps } from './cut-sequence.types';
 
-/** The primary button look without button semantics (slot and mover). */
-export const partButton = cn(
-  kitButtonBase,
-  kitButtonSizes.md,
-  kitButtonVariants.primary,
-  'pointer-events-none'
-);
-
-/** Base state is the finished cut: the gate already narrowed to 45%. */
-const gateLine = 'bg-ip-border-control h-4 w-[1.5px] [transform:scaleY(0.45)]';
-
-function Hanging({ slug, children }: { slug: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-start">
-      <Gate
-        code={partCode(slug)}
-        name={slug}
-        selected={false}
-        className="ml-5"
-      />
-      {children}
-    </div>
-  );
+interface CutCellProps {
+  slug: CutPartSlug;
+  index: number;
+  isCut: boolean;
+  armed: boolean;
+  cutPhase: CutPhase;
+  ariaLabel: string;
+  kit: CutRunnerProps['kit'];
+  onPick: (slug: CutPartSlug) => void;
 }
 
-/** Part 07 on its gate. The scroll arms its label and narrows the gate. */
-function CutPart({ label, cutEmpty }: { label: string; cutEmpty: string }) {
+function CutRunnerCell({
+  slug,
+  index,
+  isCut,
+  armed,
+  cutPhase,
+  ariaLabel,
+  kit,
+  onPick,
+}: CutCellProps) {
+  const hidden = isCut || (armed && cutPhase === 'fly');
+  const marked = isCut || armed;
   return (
-    <div className="flex flex-col items-start">
-      <div className="ml-5 flex items-start gap-2">
-        <div aria-hidden="true" className="flex w-0.5 flex-col">
-          <span data-cut="gate" className={cn(gateLine, 'origin-top')} />
-          <span data-cut="gate" className={cn(gateLine, 'origin-bottom')} />
+    <div
+      data-cut-cell={slug}
+      className={cn(
+        'border-ip-border-control mt-[-1.5px] min-w-0 border-t-[1.5px] px-5 pb-7',
+        index >= 4 && 'max-[599px]:hidden'
+      )}
+    >
+      <div className="flex flex-col items-start">
+        <div className="flex items-start gap-2">
+          <GateLines narrow={hidden} />
+          <button
+            type="button"
+            aria-label={ariaLabel}
+            aria-pressed={armed}
+            onClick={() => onPick(slug)}
+            className={cn(
+              'mt-[3px] flex min-h-6.5 cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-xs font-bold whitespace-nowrap transition-colors duration-150',
+              armed
+                ? 'bg-ip-inverse text-ip-on-inverse'
+                : marked
+                  ? 'text-ip-text-tertiary bg-transparent'
+                  : 'text-ip-text-primary bg-transparent'
+            )}
+          >
+            {marked ? <Scissors size={13} aria-hidden="true" /> : null}
+            <span>{partCode(slug)}</span>
+            <span className="font-medium">{slug}</span>
+          </button>
         </div>
-        <span
-          data-cut="label"
-          className="bg-ip-inverse text-ip-on-inverse mt-[3px] flex h-[26px] items-center gap-1.5 rounded-[6px] px-2 text-xs font-bold whitespace-nowrap"
-        >
-          <Scissors data-cut="scissors" size={13} aria-hidden="true" />
-          <span>{partCode('button')}</span>
-          <span className="font-medium">button</span>
-        </span>
-      </div>
-      <div className="relative">
-        <span
-          data-cut="slot"
-          aria-hidden="true"
-          className={cn(partButton, 'opacity-0')}
-        >
-          {label}
-        </span>
-        <span
-          data-cut="cut-tag"
-          aria-hidden="true"
-          className="border-ip-border-control text-ip-text-tertiary absolute inset-0 flex items-center justify-center rounded-[8px] border-[1.5px] border-dashed text-xs font-semibold whitespace-nowrap"
-        >
-          {cutEmpty}
-        </span>
+        <div className="relative mt-2 w-full">
+          <div
+            data-cut-slot={slug}
+            aria-hidden={hidden}
+            className={cn(
+              'transition-opacity duration-380 ease-[cubic-bezier(0.16,1,0.3,1)]',
+              hidden
+                ? 'invisible opacity-0 transition-none'
+                : 'visible opacity-100'
+            )}
+          >
+            <CutPartPreview slug={slug} kit={kit} />
+          </div>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'border-ip-border-control neo:rounded-none pointer-events-none absolute -inset-1.25 rounded-[10px] border-[1.5px] border-dashed',
+              hidden
+                ? 'opacity-100 transition-opacity delay-260 duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
+                : 'opacity-0 transition-opacity duration-200 ease-out'
+            )}
+          />
+        </div>
       </div>
     </div>
   );
 }
 
 /**
- * The five-part runner the button is cut from (three below 960px). It
- * follows the visitor's preset and joins the preset cross-dissolve.
+ * Six-part runner (4 on <600px) hanging inside the visitor's active preset
+ * frame. Each cell supports cutting via its gate label.
  */
-export function CutRunner({ kit, cutEmpty, partsCount }: CutRunnerProps) {
+export function CutRunner({
+  deal,
+  dealCut,
+  cutCur,
+  cutPhase,
+  kit,
+  partsCount,
+  cutPartTemplate,
+  stageRef,
+  onPick,
+}: CutRunnerProps) {
   const { preset } = usePreset();
   return (
-    <PresetStage className="border-ip-border-control relative flex min-w-0 flex-[1_1_340px] items-start rounded-[20px] border-[1.5px] px-[clamp(16px,2.5vw,28px)] pb-7">
-      <div className="bg-ip-canvas absolute right-6 bottom-[-15px] flex items-center gap-2.5 px-2.5">
+    <div ref={stageRef} className="relative min-w-0 flex-[1.25_1_500px] pb-4">
+      <PresetStage className="border-ip-border-control relative overflow-hidden rounded-[20px] border-[1.5px]">
+        <div className="grid grid-cols-3 max-[959px]:grid-cols-2 max-[599px]:grid-cols-1">
+          {deal.map((slug, index) => (
+            <CutRunnerCell
+              key={slug}
+              slug={slug}
+              index={index}
+              isCut={dealCut.includes(slug)}
+              armed={cutCur === slug}
+              cutPhase={cutPhase}
+              ariaLabel={formatMessage(cutPartTemplate, { name: slug })}
+              kit={kit}
+              onPick={onPick}
+            />
+          ))}
+        </div>
+      </PresetStage>
+      <div className="bg-ip-canvas absolute right-6 bottom-0.5 flex items-center gap-2.5 px-2.5">
         <span className="text-2xl/7 font-bold">{PRESET_LABELS[preset]}</span>
         <span className="text-ip-text-secondary text-sm font-semibold">
           {partsCount}
         </span>
       </div>
-      <div className="flex flex-wrap items-start gap-x-11 gap-y-5">
-        <CutPart label={kit.saveChanges} cutEmpty={cutEmpty} />
-        <Hanging slug="switch">
-          <KitSwitch
-            label={kit.wifi}
-            defaultChecked
-            hideLabel
-            className="ml-2"
-          />
-        </Hanging>
-        <Hanging slug="checkbox">
-          <KitCheckbox label={kit.remember} defaultChecked hideLabel />
-        </Hanging>
-        <div className="max-[960px]:hidden">
-          <Hanging slug="badge">
-            <div className="flex min-h-8 items-center">
-              <KitBadge>{kit.draft}</KitBadge>
-            </div>
-          </Hanging>
-        </div>
-        <div className="max-[960px]:hidden">
-          <Hanging slug="input">
-            <input
-              aria-label={kit.project}
-              value="just_ui"
-              readOnly
-              className={cn(kitField, 'w-[180px]')}
-            />
-          </Hanging>
-        </div>
-      </div>
-    </PresetStage>
+    </div>
   );
 }

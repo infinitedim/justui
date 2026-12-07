@@ -15,12 +15,10 @@ export interface LandingDictionary {
   landsAs: string;
   cutTitle: string;
   cutLead: string;
-  cutTail: string;
-  cutEmpty: string;
-  sharedMore: string;
-  verify: string;
-  before: string;
-  after: string;
+  cutPart: string;
+  cutViewA: string;
+  cutDeal: string;
+  cutCodeEmpty: string;
   runnersTitle: string;
   runnersLead: string;
   inHand: string;
@@ -68,15 +66,12 @@ export const landingTranslations = {
     partsCount: '{count} parts',
     landsAs: 'lands as',
     cutTitle: 'Cut one part. One file lands.',
-    cutLead: 'Scroll to run',
-    cutTail:
-      '. The part leaves the runner and arrives in {dir} as plain Dart you own.',
-    cutEmpty: 'cut',
-    sharedMore: '+{count} files',
-    verify:
-      '{total} files written: {own} for {name}, {shared} shared dependencies. Each checked against the registry checksum',
-    before: 'Before',
-    after: 'After',
+    cutLead:
+      'Every visit deals a fresh runner and cuts a different part from it. Refresh and a new part lands.',
+    cutPart: 'Cut part {name}',
+    cutViewA: 'Show usage of {file}',
+    cutDeal: 'Cut another part',
+    cutCodeEmpty: '// cut a part to see how you use it',
     runnersTitle: 'Same parts, two runners.',
     runnersLead:
       'One settings screen assembled from the same component files. Only the preset tokens differ.',
@@ -130,15 +125,12 @@ export const landingTranslations = {
     partsCount: '{count} part',
     landsAs: 'mendarat sebagai',
     cutTitle: 'Potong satu part. Satu file mendarat.',
-    cutLead: 'Gulir untuk menjalankan',
-    cutTail:
-      '. Part lepas dari runner dan tiba di {dir} sebagai Dart biasa milikmu.',
-    cutEmpty: 'terpotong',
-    sharedMore: '+{count} file',
-    verify:
-      '{total} file ditulis: {own} untuk {name}, {shared} dependency shared. Masing-masing dicek dengan checksum registry',
-    before: 'Sebelum',
-    after: 'Sesudah',
+    cutLead:
+      'Setiap kunjungan membagikan runner baru dan memotong part yang berbeda. Refresh, part baru yang mendarat.',
+    cutPart: 'Potong part {name}',
+    cutViewA: 'Lihat cara pakai {file}',
+    cutDeal: 'Potong part lain',
+    cutCodeEmpty: '// potong satu part untuk melihat cara pakainya',
     runnersTitle: 'Part yang sama, dua runner.',
     runnersLead:
       'Satu layar pengaturan dirakit dari file komponen yang sama. Hanya token preset-nya yang berbeda.',

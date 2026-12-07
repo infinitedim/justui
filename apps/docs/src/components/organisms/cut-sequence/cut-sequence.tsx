@@ -1,92 +1,90 @@
 'use client';
 
-// Client leaf: scroll scrubs the cut; reduced motion gets before/after.
+// Client leaf: deals 6 parts, autoplays cut on 40% visibility, supports redeal.
 import { useId, useRef } from 'react';
-import { SegmentedPill } from '@/components/molecules/segmented-pill';
-import { cn } from '@/lib/cn';
 import { formatMessage } from '@/lib/format-message';
 import { getKitDictionary } from '@/lib/kit-translations';
 import { getLandingDictionary } from '@/lib/landing-translations';
-import { partDir, partFiles, partSharedDeps } from '@/lib/parts';
-import { CutHeader } from './cut-header';
-import { CutStage } from './cut-stage';
-import { useCutMotion } from './use-cut-motion';
+import { PART_COUNT } from '@/lib/parts';
+import { CutCliPanel } from './cut-cli-panel';
+import { CutRunner } from './cut-runner';
+import { useCutAutoplay } from './use-cut-autoplay';
 import type { CutSequenceProps } from './cut-sequence.types';
 
-/** The part the sequence cuts (part 07). */
-const PART = 'button';
-
 /**
- * "Cut one part. One file lands.": part 07 leaves the runner and lands in
- * the project as its own files plus the shared ones. File names and counts
- * come from the generated registry data.
+ * "Cut one part. One file lands.": interactive 6-part runner and CLI panel
+ * showing live fly-to-tree cuts, re-dealing, and Dart usage snippets.
  */
 export function CutSequence({ lang }: CutSequenceProps) {
   const t = getLandingDictionary(lang);
+  const kit = getKitDictionary(lang);
   const headingId = useId();
-  const section = useRef<HTMLElement | null>(null);
-  const sticky = useRef<HTMLDivElement | null>(null);
-  const content = useRef<HTMLDivElement | null>(null);
-  const stage = useRef<HTMLDivElement | null>(null);
-  const files = partFiles(PART);
-  const { mode, after, setAfter } = useCutMotion(
-    { section, sticky, content, stage },
-    Math.max(0, files.length - 1)
-  );
-  const pinned = mode === 'pinned';
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const cliRef = useRef<HTMLDivElement | null>(null);
+  const codeRef = useRef<HTMLDivElement | null>(null);
+  const moverRef = useRef<HTMLDivElement | null>(null);
+
+  const { state, pick, redeal } = useCutAutoplay({
+    sectionRef,
+    stageRef,
+    cliRef,
+    codeRef,
+    moverRef,
+  });
+
+  const rows = state.cutDone.filter((slug) => slug !== state.cutCur);
+  if (state.cutCur) rows.push(state.cutCur);
+
   return (
     <section
-      ref={section}
+      ref={sectionRef}
       aria-labelledby={headingId}
-      className={cn(
-        'border-ip-border-subtle relative border-t',
-        pinned && 'h-[280vh]'
-      )}
+      className="border-ip-border-subtle border-t"
     >
-      <div
-        ref={sticky}
-        data-raster-sticky={pinned ? '' : undefined}
-        className={
-          pinned
-            ? 'sticky top-16 h-[calc(100vh-64px)] overflow-hidden'
-            : 'relative'
-        }
-      >
-        <div className="mx-auto flex h-full max-w-360 flex-col justify-center px-[clamp(20px,4vw,48px)] py-10">
-          <div
-            ref={content}
-            className="flex flex-col gap-[clamp(28px,3.5vw,48px)]"
+      <div className="mx-auto flex max-w-360 flex-col gap-[clamp(32px,4vw,48px)] px-[clamp(20px,4vw,48px)] py-[clamp(72px,9vw,128px)]">
+        <div className="flex max-w-[64ch] flex-col gap-4">
+          <h2
+            id={headingId}
+            className="m-0 max-w-[18ch] text-[clamp(32px,4.2vw,56px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance"
           >
-            <CutHeader
-              id={headingId}
-              title={t.cutTitle}
-              lead={t.cutLead}
-              command={`justui add ${PART}`}
-              tail={formatMessage(t.cutTail, { dir: `${partDir(PART)}/` })}
-              control={
-                mode === 'stepped' ? (
-                  <SegmentedPill
-                    kind="toggle"
-                    label={t.cutTitle}
-                    options={[
-                      { value: 'before', label: t.before },
-                      { value: 'after', label: t.after },
-                    ]}
-                    value={after ? 'after' : 'before'}
-                    onChange={(value) => setAfter(value === 'after')}
-                  />
-                ) : null
-              }
-            />
-            <CutStage
-              stageRef={stage}
-              part={PART}
-              files={files}
-              shared={partSharedDeps(PART).length}
-              t={t}
-              kit={getKitDictionary(lang)}
-            />
-          </div>
+            {t.cutTitle}
+          </h2>
+          <p className="text-ip-text-secondary m-0 text-[17px] leading-[1.6] text-pretty">
+            {t.cutLead}
+          </p>
+        </div>
+        <div className="relative flex flex-wrap items-start gap-x-[clamp(24px,3vw,48px)] gap-y-8">
+          <CutRunner
+            deal={state.deal}
+            dealCut={state.dealCut}
+            cutCur={state.cutCur}
+            cutPhase={state.cutPhase}
+            kit={kit}
+            partsCount={formatMessage(t.partsCount, { count: PART_COUNT })}
+            cutPartTemplate={t.cutPart}
+            stageRef={stageRef}
+            onPick={pick}
+          />
+          <CutCliPanel
+            cliRef={cliRef}
+            codeRef={codeRef}
+            command={state.command}
+            busy={state.busy}
+            dealLabel={t.cutDeal}
+            codeEmpty={t.cutCodeEmpty}
+            cutViewA={t.cutViewA}
+            rows={rows}
+            cutCur={state.cutCur}
+            cutView={state.cutView}
+            onRedeal={redeal}
+            onPick={pick}
+          />
+          <div
+            ref={moverRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 z-10 size-0"
+          />
         </div>
       </div>
     </section>
