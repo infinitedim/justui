@@ -24,7 +24,7 @@ fn has_balanced_ansi_reset(line: &str) -> bool {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == 0x1b && bytes.get(i + 1) == Some(&b'[') {
-            if let Some(rel_end) = bytes[i + 2..].iter().position(|b| b.is_ascii_alphabetic()) {
+            if let Some(rel_end) = bytes[i + 2..].iter().position(u8::is_ascii_alphabetic) {
                 let end = i + 2 + rel_end;
                 let seq = &line[i + 2..end];
                 if bytes[end] == b'm' {
