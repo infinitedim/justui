@@ -49,12 +49,6 @@ rust-embed = "8.5"
 semver = "1"
 flate2 = "1.0"
 tempfile = "3"
-syntect = { version = "5.2", default-features = false, features = [
-    "parsing",
-    "default-syntaxes",
-    "default-themes",
-    "regex-fancy",
-] }
 
 [dev-dependencies]
 assert_cmd = "2"
