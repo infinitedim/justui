@@ -96,37 +96,56 @@ fn scan_ident_end(line: &str, start: usize) -> usize {
     end
 }
 
+fn scan_digits_end(line: &str, start: usize) -> (usize, bool) {
+    let mut end = start;
+    let mut has_digit = false;
+    for (rel, ch) in line[start..].char_indices() {
+        if !ch.is_ascii_digit() && ch != '_' {
+            break;
+        }
+        has_digit |= ch.is_ascii_digit();
+        end = start + rel + 1;
+    }
+    (end, has_digit)
+}
+
+fn scan_exponent_end(line: &str, start: usize) -> usize {
+    if !line[start..].starts_with(['e', 'E']) {
+        return start;
+    }
+    let exp_start = start + 1 + usize::from(line[start + 1..].starts_with(['+', '-']));
+    let (end, has_digit) = scan_digits_end(line, exp_start);
+    if has_digit { end } else { start }
+}
+
 fn scan_number_end(line: &str, start: usize) -> usize {
     let rest = &line[start..];
     if rest.starts_with("0x") || rest.starts_with("0X") {
         let mut end = start + 2;
         for (rel, ch) in line[end..].char_indices() {
-            if ch.is_ascii_hexdigit() || ch == '_' {
-                end = start + 2 + rel + ch.len_utf8();
-            } else {
+            if !ch.is_ascii_hexdigit() && ch != '_' {
                 break;
             }
+            end = start + 2 + rel + ch.len_utf8();
         }
         return end;
     }
 
-    let mut end = start;
-    let mut seen_dot = false;
-    let mut iter = line[start..].char_indices().peekable();
-    while let Some((rel, ch)) = iter.next() {
-        if ch.is_ascii_digit() || ch == '_' {
-            end = start + rel + ch.len_utf8();
-        } else if ch == '.'
-            && !seen_dot
-            && iter.peek().is_some_and(|(_, next)| next.is_ascii_digit())
-        {
-            seen_dot = true;
-            end = start + rel + 1;
-        } else {
-            break;
-        }
+    let (mut end, seen_dot) = if rest.starts_with('.') {
+        (scan_digits_end(line, start + 1).0, true)
+    } else {
+        (scan_digits_end(line, start).0, false)
+    };
+    if !seen_dot
+        && line[end..].starts_with('.')
+        && line[end + 1..]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_digit())
+    {
+        end = scan_digits_end(line, end + 1).0;
     }
-    end
+    scan_exponent_end(line, end)
 }
 
 fn consume_block_comment(line: &str, start: usize, mut depth: usize) -> (usize, usize) {
@@ -287,7 +306,10 @@ fn step_normal_token(line: &str, i: usize, out: &mut String, state: &mut LexStat
         push_ansi(out, ANSI_ANNOTATION, &line[i..end]);
         return end;
     }
-    if ch.is_ascii_digit() {
+    let is_leading_dot_float = ch == '.'
+        && !line[..i].ends_with('.')
+        && rest.as_bytes().get(1).is_some_and(u8::is_ascii_digit);
+    if ch.is_ascii_digit() || is_leading_dot_float {
         let end = scan_number_end(line, i);
         push_ansi(out, ANSI_NUMBER, &line[i..end]);
         return end;
@@ -350,13 +372,17 @@ mod tests {
         assert!(highlight_code("", "dart").is_empty());
         assert_eq!(highlight_code("\n", "dart"), vec![""]);
 
-        let code = "// caf\u{00E9} \u{2500}\nfinal hex = 0xFF3B82F6; final pi = 3.14; final s = r\"raw\";\n@";
+        let code = "// caf\u{00E9} \u{2500}\nfinal hex = 0xFF3B82F6; final pi = 3.14; final s = r\"raw\";\nfinal sci = 1e5 + 1.5e-5 + .5 + .25e+2;\n@";
         let lines = highlight_code(code, "dart");
-        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.len(), 4);
         assert!(lines[0].contains("caf\u{00E9} \u{2500}"));
         assert!(lines[1].contains("\x1B[36m0xFF3B82F6\x1B[0m"));
         assert!(lines[1].contains("\x1B[36m3.14\x1B[0m"));
         assert!(lines[1].contains("\x1B[33mr\"raw\"\x1B[0m"));
-        assert!(lines[2].contains('@'));
+        assert!(lines[2].contains("\x1B[36m1e5\x1B[0m"));
+        assert!(lines[2].contains("\x1B[36m1.5e-5\x1B[0m"));
+        assert!(lines[2].contains("\x1B[36m.5\x1B[0m"));
+        assert!(lines[2].contains("\x1B[36m.25e+2\x1B[0m"));
+        assert!(lines[3].contains('@'));
     }
 }
