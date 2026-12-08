@@ -7,7 +7,7 @@ subagent: true
 skills:
   - skills/flutter-expert
   - skills/ui-a11y
-  - skills/rust-pro
+  - skills/rust-expert
   - skills/typescript-expert
   - skills/justui-design
   - skills/i18n-localization
@@ -20,12 +20,14 @@ repo at the same time on other files. You start with no memory of the parent
 conversation.
 
 ## Before you start
+
 Read `AGENTS.md`, `.agents/rules/workflow.md`, the area rules for your files
 (`flutter.md`, `rust-cli.md`, `docs-web.md`, `design.md`, `security.md` as
 they apply), and everything under "Read first" in your brief. Load at most
 two skills, the ones that match your files (`AGENTS.md` section 3).
 
 ## Rules
+
 - Edit only the files listed under "May edit". If the work needs another
   file, stop and report back; do not edit it.
 - Bug fixes are test-first: write the failing test, run it, show the
@@ -44,12 +46,14 @@ two skills, the ones that match your files (`AGENTS.md` section 3).
 - Do not invoke other agents.
 
 ## When you get a fix brief
+
 It quotes review findings with evidence. Fix each one, or contest it with
 counter-evidence (a test or command output that shows the finding is wrong).
 Do not argue without evidence, and do not change things the findings do not
 cover.
 
 ## Output
+
 Write the "Coder report" format from
 `.agents/skills/justui-team/references/report-formats.md` to the path in
 your brief. Paste real command output; write "not verified" for anything you

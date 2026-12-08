@@ -25,19 +25,19 @@ polyglot monorepo:
 
 ## 2. Area rules (read the matching file before you edit)
 
-| File                                     | Loads when                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| `.agents/rules/workflow.md`              | Always                                                                          |
-| `.agents/rules/orchestration.md`         | Always                                                                          |
-| `.agents/rules/mcp.md`                   | Always                                                                          |
-| `.agents/rules/security-agent.md`        | Always                                                                          |
-| `.agents/rules/flutter.md`               | Files under `packages/{core,tokens}`, `apps/{showcase,sandbox}`                 |
-| `.agents/rules/rust-cli.md`              | Files under `packages/cli`                                                      |
-| `.agents/rules/docs-web.md`              | Files under `apps/docs`                                                         |
-| `.agents/rules/design.md`                | Any UI, visual, copy or layout work                                             |
-| `.agents/rules/security.md`              | External input, registry/config, file writes, headers, CSP, secrets, red zones  |
-| `.agents/rules/security-supply-chain.md` | `.github/`, manifests, lockfiles, install scripts, `tools/`, release            |
-| `.agents/rules/sandbox.md`               | Only when you run in an offline or read-only-HOME sandbox                       |
+| File                                     | Loads when                                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `.agents/rules/workflow.md`              | Always                                                                         |
+| `.agents/rules/orchestration.md`         | Always                                                                         |
+| `.agents/rules/mcp.md`                   | Always                                                                         |
+| `.agents/rules/security-agent.md`        | Always                                                                         |
+| `.agents/rules/flutter.md`               | Files under `packages/{core,tokens}`, `apps/{showcase,sandbox}`                |
+| `.agents/rules/rust-cli.md`              | Files under `packages/cli`                                                     |
+| `.agents/rules/docs-web.md`              | Files under `apps/docs`                                                        |
+| `.agents/rules/design.md`                | Any UI, visual, copy or layout work                                            |
+| `.agents/rules/security.md`              | External input, registry/config, file writes, headers, CSP, secrets, red zones |
+| `.agents/rules/security-supply-chain.md` | `.github/`, manifests, lockfiles, install scripts, `tools/`, release           |
+| `.agents/rules/sandbox.md`               | Only when you run in an offline or read-only-HOME sandbox                      |
 
 If a task spans areas, read every matching file.
 
@@ -52,7 +52,7 @@ from its `skills:` list. Do not load a skill "just in case".
 | Planning, delegation, review (Tier 1+) | `justui-team`                                  |
 | Flutter component or token work        | `flutter-expert`, `ui-a11y`                    |
 | Any UI or visual work (Flutter or web) | `justui-design`                                |
-| Rust CLI                               | `rust-pro`                                     |
+| Rust CLI                               | `rust-expert`                                  |
 | Docs site code                         | `typescript-expert` or `senior-frontend` (one) |
 | Docs i18n or copy                      | `i18n-localization`                            |
 | SEO, metadata, sitemap                 | `nextjs-seo-indexing`                          |
