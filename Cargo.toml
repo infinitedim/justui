@@ -1,6 +1,6 @@
 [workspace]
 members = ["packages/cli"]
-resolver = "2"
+resolver = "3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
