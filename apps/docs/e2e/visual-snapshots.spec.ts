@@ -64,6 +64,9 @@ test.describe('Visual Regression Snapshots', () => {
               ).toHaveAttribute('data-preset', preset);
             }
             await fontsReady(page);
+            if (name === 'landing' && width >= 960) {
+              await expect(page.locator('[data-asm-svg] path')).toHaveCount(12);
+            }
             await expect(page).toHaveScreenshot(
               `${name}-${width}-${preset}-${theme}.png`,
               { fullPage: name !== 'docs', animations: 'disabled' }

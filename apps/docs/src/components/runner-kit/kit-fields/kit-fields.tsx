@@ -5,16 +5,8 @@ import { useId, useState } from 'react';
 import { ChevronDown, OctagonX } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { kitField, kitFieldLabel } from '@/lib/kit-classes';
-import type {
-  KitInputProps,
-  KitInputRule,
-  KitSelectProps,
-} from './kit-fields.types';
-
-const RULES = {
-  project: /^[a-z][a-z0-9_]*$/,
-  email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
-} as const satisfies Record<KitInputRule, RegExp>;
+import { isKitInputValid } from './input-validation';
+import type { KitInputProps, KitSelectProps } from './kit-fields.types';
 
 /**
  * Text field. Invalid values get the spec 5.3 treatment: an error border
@@ -34,7 +26,7 @@ export function KitInput({
   const id = useId();
   const [localValue, setLocalValue] = useState(defaultValue ?? '');
   const value = controlledValue ?? localValue;
-  const invalid = !RULES[rule].test(value);
+  const invalid = !isKitInputValid(rule, value);
   return (
     <div className={cn('flex w-full flex-col gap-1.5', className)}>
       <label htmlFor={id} className={kitFieldLabel}>

@@ -51,6 +51,7 @@ export function KitToast({
   title,
   body,
   tone = 'success',
+  announce = true,
   size = 'sm',
   className,
 }: KitToastProps) {
@@ -59,7 +60,7 @@ export function KitToast({
   const statusColor = warning ? 'text-ip-warning' : 'text-ip-success';
   return (
     <div
-      role="status"
+      role={announce ? 'status' : undefined}
       className={cn(
         kitSurface,
         'flex max-w-full items-start gap-3 px-4 py-3.5 shadow-(--ip-shadow-lg)',

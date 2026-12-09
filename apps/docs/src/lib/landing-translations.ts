@@ -22,6 +22,10 @@ export interface LandingDictionary {
   cutCodeEmpty: string;
   runnersTitle: string;
   runnersLead: string;
+  partsUsed: string;
+  removeDevice: string;
+  digestOffTitle: string;
+  digestOffBody: string;
   inHand: string;
   installTitle: string;
   installLead: string;
@@ -76,7 +80,11 @@ export const landingTranslations = {
     cutCodeEmpty: '// cut a part to see how you use it',
     runnersTitle: 'Same parts, two runners.',
     runnersLead:
-      'One settings screen assembled from the same component files. Only the preset tokens differ.',
+      'One settings screen, assembled twice from the same numbered parts. Point at a part to find it in both builds. Only the preset tokens differ.',
+    partsUsed: 'Parts used',
+    removeDevice: 'Remove device',
+    digestOffTitle: 'Weekly digest is off',
+    digestOffBody: 'Turn it on to get one summary every Monday.',
     inHand: 'In your hand',
     installTitle: 'From an empty project to your first part.',
     installLead:
@@ -136,7 +144,11 @@ export const landingTranslations = {
     cutCodeEmpty: '// potong satu part untuk melihat cara pakainya',
     runnersTitle: 'Part yang sama, dua runner.',
     runnersLead:
-      'Satu layar pengaturan dirakit dari file komponen yang sama. Hanya token preset-nya yang berbeda.',
+      'Satu layar pengaturan dirakit dua kali dari part bernomor yang sama. Arahkan kursor ke part untuk menemukannya di kedua runner. Hanya token preset-nya yang berbeda.',
+    partsUsed: 'Part yang dipakai',
+    removeDevice: 'Hapus perangkat',
+    digestOffTitle: 'Ringkasan mingguan nonaktif',
+    digestOffBody: 'Aktifkan untuk mendapat satu ringkasan tiap Senin.',
     inHand: 'Di tanganmu',
     installTitle: 'Dari project kosong sampai part pertamamu.',
     installLead:
