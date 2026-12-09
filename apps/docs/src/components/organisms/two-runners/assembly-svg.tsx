@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { useReducedMotion } from '@/lib/use-reduced-motion';
+import {
+  prefersReducedMotion,
+  useReducedMotion,
+} from '@/lib/use-reduced-motion';
 import type { AssemblyPart, AssemblyRow } from './assembly-geometry';
 
 function drawLines(svg: SVGSVGElement): Animation[] {
@@ -30,7 +33,7 @@ function useAssemblyDraw(hasRows: boolean) {
   useEffect(() => {
     const svg = ref.current;
     if (!svg || !hasRows || played.current) return;
-    if (reduced) {
+    if (reduced || prefersReducedMotion()) {
       played.current = true;
       return;
     }
@@ -45,7 +48,7 @@ function useAssemblyDraw(hasRows: boolean) {
       if (disposed || !entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
       played.current = true;
-      animations = drawLines(svg);
+      if (!prefersReducedMotion()) animations = drawLines(svg);
     });
     observer.observe(svg);
     return () => {

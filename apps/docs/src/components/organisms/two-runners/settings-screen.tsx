@@ -48,10 +48,15 @@ function SettingsActions({
   kit,
   copy,
   onCancel,
-}: Pick<SettingsScreenProps, 'kit' | 'copy' | 'onCancel'>) {
+  onRemoveDevice,
+}: Pick<SettingsScreenProps, 'kit' | 'copy' | 'onCancel' | 'onRemoveDevice'>) {
   return (
     <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-      <KitButton variant="destructive" className="min-h-6">
+      <KitButton
+        variant="destructive"
+        onClick={onRemoveDevice}
+        className="min-h-6"
+      >
         {copy.removeDevice}
       </KitButton>
       <div className="ml-auto flex flex-wrap justify-end gap-3">
@@ -103,7 +108,8 @@ function SettingsToasts({
 }
 
 export function SettingsScreen(props: SettingsScreenProps) {
-  const { kit, copy, draft, onChange, onCancel, onSave } = props;
+  const { kit, copy, draft, onChange, onCancel, onSave, onRemoveDevice } =
+    props;
   return (
     <>
       <div data-part="card" className="w-full max-w-[420px]" tabIndex={-1}>
@@ -157,7 +163,12 @@ export function SettingsScreen(props: SettingsScreenProps) {
                 className="min-h-6"
               />
             </div>
-            <SettingsActions kit={kit} copy={copy} onCancel={onCancel} />
+            <SettingsActions
+              kit={kit}
+              copy={copy}
+              onCancel={onCancel}
+              onRemoveDevice={onRemoveDevice}
+            />
           </form>
         </KitCard>
       </div>

@@ -5,7 +5,10 @@ import { useRef, useState } from 'react';
 import { usePreset } from '@/components/providers';
 import { isKitInputValid } from '@/components/runner-kit/kit-fields/input-validation';
 import { getKitDictionary } from '@/lib/kit-translations';
-import { getLandingDictionary } from '@/lib/landing-translations';
+import {
+  getLandingDictionary,
+  type LandingDictionary,
+} from '@/lib/landing-translations';
 import { findPart, readAssemblyPart } from './assembly-dom';
 import type { AssemblyPart } from './assembly-geometry';
 import { AssemblySpine } from './assembly-spine';
@@ -16,18 +19,40 @@ import type { TwoRunnersProps } from './two-runners.types';
 import { useAsmLeaders } from './use-asm-leaders';
 import { useRunnerSettings } from './use-runner-settings';
 
-function RunnerIntro({ title, lead }: { title: string; lead: string }) {
+function RunnerIntro({ copy }: { copy: LandingDictionary }) {
   return (
     <div className="flex max-w-[64ch] flex-col gap-4">
       <h2
         id="landing-runners"
         className="max-w-[18ch] text-[clamp(32px,4.2vw,56px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance"
       >
-        {title}
+        {copy.runnersTitle}
       </h2>
       <p className="text-ip-text-secondary text-[17px] leading-[1.6] text-pretty">
-        {lead}
+        {copy.runnersLead}{' '}
+        <span className="max-[960px]:hidden">{copy.runnersTraceHint}</span>
       </p>
+    </div>
+  );
+}
+
+function RunnerStatus({
+  copy,
+  kit,
+  notice,
+}: {
+  copy: LandingDictionary;
+  kit: ReturnType<typeof getKitDictionary>;
+  notice: ReturnType<typeof useRunnerSettings>['notice'];
+}) {
+  const message = {
+    warning: `${copy.digestOffTitle}. ${copy.digestOffBody}`,
+    saved: `${kit.saved}. ${kit.notifSaved}`,
+    removed: copy.deviceRemoved,
+  };
+  return (
+    <div role="status" aria-atomic="true" className="sr-only">
+      {notice && <span key={notice.revision}>{message[notice.kind]}</span>}
     </div>
   );
 }
@@ -51,7 +76,8 @@ export function TwoRunners({ lang }: TwoRunnersProps) {
     const column =
       grid.current?.querySelector(`[data-build="${side}"]`) ?? null;
     const anchor = findPart(column, part);
-    (anchor?.querySelector<HTMLElement>('input') ?? anchor)?.focus();
+    if (part === 'card' || part === 'toast') anchor?.focus();
+    else (anchor?.querySelector<HTMLElement>('input') ?? anchor)?.focus();
   }
 
   return (
@@ -60,12 +86,8 @@ export function TwoRunners({ lang }: TwoRunnersProps) {
       className="border-ip-border-subtle border-t"
     >
       <div className="mx-auto max-w-360 px-[clamp(20px,4vw,48px)] py-[clamp(72px,9vw,128px)]">
-        <RunnerIntro title={copy.runnersTitle} lead={copy.runnersLead} />
-        <div role="status" aria-atomic="true" className="sr-only">
-          {notice === 'warning' &&
-            `${copy.digestOffTitle}. ${copy.digestOffBody}`}
-          {notice === 'saved' && `${kit.saved}. ${kit.notifSaved}`}
-        </div>
+        <RunnerIntro copy={copy} />
+        <RunnerStatus copy={copy} kit={kit} notice={notice} />
         <div
           ref={grid}
           data-asm-grid=""

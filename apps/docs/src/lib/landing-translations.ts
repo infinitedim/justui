@@ -22,8 +22,10 @@ export interface LandingDictionary {
   cutCodeEmpty: string;
   runnersTitle: string;
   runnersLead: string;
+  runnersTraceHint: string;
   partsUsed: string;
   removeDevice: string;
+  deviceRemoved: string;
   digestOffTitle: string;
   digestOffBody: string;
   inHand: string;
@@ -80,9 +82,11 @@ export const landingTranslations = {
     cutCodeEmpty: '// cut a part to see how you use it',
     runnersTitle: 'Same parts, two runners.',
     runnersLead:
-      'One settings screen, assembled twice from the same numbered parts. Point at a part to find it in both builds. Only the preset tokens differ.',
+      'One settings screen in two presets. Change a setting in either runner and see it update in both.',
+    runnersTraceHint: 'Point at a part to trace it across both presets.',
     partsUsed: 'Parts used',
     removeDevice: 'Remove device',
+    deviceRemoved: 'This demo no longer remembers the device.',
     digestOffTitle: 'Weekly digest is off',
     digestOffBody: 'Turn it on to get one summary every Monday.',
     inHand: 'In your hand',
@@ -144,9 +148,12 @@ export const landingTranslations = {
     cutCodeEmpty: '// potong satu part untuk melihat cara pakainya',
     runnersTitle: 'Part yang sama, dua runner.',
     runnersLead:
-      'Satu layar pengaturan dirakit dua kali dari part bernomor yang sama. Arahkan kursor ke part untuk menemukannya di kedua runner. Hanya token preset-nya yang berbeda.',
+      'Satu layar pengaturan dalam dua preset. Ubah pengaturan di salah satu runner dan lihat perubahannya di keduanya.',
+    runnersTraceHint:
+      'Arahkan kursor ke part untuk menelusurinya di kedua preset.',
     partsUsed: 'Part yang dipakai',
     removeDevice: 'Hapus perangkat',
+    deviceRemoved: 'Demo ini sudah tidak mengingat perangkat ini.',
     digestOffTitle: 'Ringkasan mingguan nonaktif',
     digestOffBody: 'Aktifkan untuk mendapat satu ringkasan tiap Senin.',
     inHand: 'Di tanganmu',

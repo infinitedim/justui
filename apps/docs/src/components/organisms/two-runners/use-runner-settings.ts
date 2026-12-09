@@ -12,25 +12,42 @@ const INITIAL_DRAFT: RunnerDraft = {
 };
 const SAVED_DURATION = 4000;
 
+type NoticeKind = 'warning' | 'saved' | 'removed';
+
 export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
   const [draft, setDraft] = useState(INITIAL_DRAFT);
   const [showSaved, setShowSaved] = useState(false);
-  const [notice, setNotice] = useState<'warning' | 'saved' | null>(null);
+  const [notice, setNotice] = useState<{
+    kind: NoticeKind;
+    revision: number;
+  } | null>(null);
   const saved = useRef(INITIAL_DRAFT);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  function announce(kind: NoticeKind | null) {
+    setNotice(
+      (current) => kind && { kind, revision: (current?.revision ?? 0) + 1 }
+    );
+  }
+
   const onChange: RunnerChange = (key, value) => {
     setDraft((previous) => ({ ...previous, [key]: value }));
-    if (key === 'digest') setNotice(value ? null : 'warning');
+    if (key === 'digest') announce(value ? null : 'warning');
   };
 
   function onCancel() {
     setDraft(saved.current);
     if (draft.digest !== saved.current.digest) {
-      setNotice(saved.current.digest ? null : 'warning');
+      announce(saved.current.digest ? null : 'warning');
     }
+  }
+
+  function onRemoveDevice() {
+    saved.current = { ...saved.current, remember: false };
+    setDraft((previous) => ({ ...previous, remember: false }));
+    announce('removed');
   }
 
   function onSave(form: HTMLFormElement) {
@@ -38,12 +55,12 @@ export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
       form.querySelector<HTMLInputElement>('input[type=email]')?.focus();
       clearTimeout(timer.current);
       setShowSaved(false);
-      setNotice((current) => (current === 'saved' ? null : current));
+      setNotice((current) => (current?.kind === 'saved' ? null : current));
       return;
     }
     saved.current = draft;
     setShowSaved(true);
-    setNotice('saved');
+    announce('saved');
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const active = document.activeElement;
@@ -54,9 +71,17 @@ export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
         form.querySelector<HTMLButtonElement>('[data-part=button]')?.focus();
       }
       setShowSaved(false);
-      setNotice((current) => (current === 'saved' ? null : current));
+      setNotice((current) => (current?.kind === 'saved' ? null : current));
     }, SAVED_DURATION);
   }
 
-  return { draft, showSaved, notice, onChange, onCancel, onSave };
+  return {
+    draft,
+    showSaved,
+    notice,
+    onChange,
+    onCancel,
+    onSave,
+    onRemoveDevice,
+  };
 }

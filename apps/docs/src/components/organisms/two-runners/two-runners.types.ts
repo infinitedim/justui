@@ -39,5 +39,6 @@ export interface SettingsScreenProps {
   showSaved: boolean;
   onChange: RunnerChange;
   onCancel: () => void;
+  onRemoveDevice: () => void;
   onSave: (form: HTMLFormElement) => void;
 }

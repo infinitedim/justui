@@ -78,7 +78,7 @@ describe('shared runner settings', () => {
     const { left, right } = renderRunners();
     const field = { name: 'Send to' };
     const input = right.getByRole('textbox', field);
-    fireEvent.change(input, { target: { value: 'invalid' } });
+    fireEvent.change(input, { target: { value: 'team@example..com' } });
     expect(left.getByRole('textbox', field)).toHaveAttribute(
       'aria-invalid',
       'true'
@@ -87,9 +87,26 @@ describe('shared runner settings', () => {
     expect(input).toHaveFocus();
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });
+
+  it('focuses the card itself when its spine button is activated', () => {
+    renderRunners();
+    fireEvent.click(screen.getByRole('button', { name: /08 card/ }));
+    expect(document.activeElement).toHaveAttribute('data-part', 'card');
+  });
 });
 
 describe('saved feedback', () => {
+  it('clears remembered state in both demo runners when removing a device', () => {
+    const { left, right } = renderRunners();
+    fireEvent.click(right.getByRole('button', { name: 'Remove device' }));
+    const remember = { name: 'Remember this device' };
+    expect(left.getByRole('checkbox', remember)).not.toBeChecked();
+    expect(right.getByRole('checkbox', remember)).not.toBeChecked();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'This demo no longer remembers the device.'
+    );
+  });
+
   it('restores the last accepted values when either runner cancels', () => {
     const { left, right } = renderRunners();
     const email = { name: 'Send to' };
@@ -114,8 +131,12 @@ describe('saved feedback', () => {
     expect(
       screen.getByRole('button', { name: /31 toast/ })
     ).toBeInTheDocument();
+    const status = screen.getByRole('status');
+    const firstAnnouncement = status.firstChild;
     act(() => vi.advanceTimersByTime(3999));
     fireEvent.click(right.getByRole('button', save));
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.firstChild).not.toBe(firstAnnouncement);
     act(() => vi.advanceTimersByTime(3999));
     expect(screen.getAllByText('Saved')).toHaveLength(2);
     act(() => vi.advanceTimersByTime(1));

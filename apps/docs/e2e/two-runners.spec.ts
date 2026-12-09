@@ -57,6 +57,10 @@ test('keeps the assembly aligned at the breakpoint and after validation', async 
   const svg = section.locator('[data-asm-svg]');
   const paths = svg.locator('path');
   await expect(section.locator('[data-asm-spine]')).toBeHidden();
+  const traceHint = section.getByText(
+    'Point at a part to trace it across both presets.'
+  );
+  await expect(traceHint).toBeHidden();
   await expect(paths).toHaveCount(0);
   const left = section.getByRole('group', { name: 'Default' });
   const right = section.getByRole('group', { name: 'Neobrutalism' });
@@ -65,6 +69,7 @@ test('keeps the assembly aligned at the breakpoint and after validation', async 
   expect(stackedRight?.y ?? 0).toBeGreaterThan(stackedLeft?.y ?? 0);
 
   await page.setViewportSize({ width: 960, height: 900 });
+  await expect(traceHint).toBeVisible();
   await expect(paths).toHaveCount(12);
   const desktopLeft = await left.boundingBox();
   const desktopRight = await right.boundingBox();
