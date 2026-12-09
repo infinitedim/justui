@@ -740,14 +740,29 @@ fn replace_executable_at_path(current_exe: &std::path::Path, new_bytes: &[u8]) -
 }
 
 fn replace_executable_at(current_exe: &std::path::Path, new_bytes: &[u8]) -> Result<()> {
-    let temp_exe = current_exe.with_extension("tmp_new");
-    fs::write(&temp_exe, new_bytes).context("Failed to write temporary binary")?;
+    use std::io::Write;
+
+    let parent = current_exe
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let mut temp_exe =
+        tempfile::NamedTempFile::new_in(parent).context("Failed to create temporary binary")?;
+    temp_exe
+        .write_all(new_bytes)
+        .context("Failed to write temporary binary")?;
+    temp_exe
+        .flush()
+        .context("Failed to flush temporary binary")?;
 
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let perms = fs::Permissions::from_mode(0o755);
-        let _ = fs::set_permissions(&temp_exe, perms);
+        temp_exe
+            .as_file()
+            .set_permissions(perms)
+            .context("Failed to set temporary binary permissions")?;
     }
 
     #[cfg(windows)]
@@ -758,7 +773,7 @@ fn replace_executable_at(current_exe: &std::path::Path, new_bytes: &[u8]) -> Res
         }
         fs::rename(current_exe, &old_exe).context("Failed to rename running executable to .old")?;
 
-        if let Err(e) = fs::rename(&temp_exe, current_exe) {
+        if let Err(e) = temp_exe.persist(current_exe) {
             let _ = fs::rename(&old_exe, current_exe);
             return Err(e).context("Failed to place new binary into executable path");
         }
@@ -773,7 +788,7 @@ fn replace_executable_at(current_exe: &std::path::Path, new_bytes: &[u8]) -> Res
         if current_exe.exists() {
             let _ = fs::rename(current_exe, &old_exe);
         }
-        if let Err(e) = fs::rename(&temp_exe, current_exe) {
+        if let Err(e) = temp_exe.persist(current_exe) {
             if old_exe.exists() {
                 let _ = fs::rename(&old_exe, current_exe);
             }

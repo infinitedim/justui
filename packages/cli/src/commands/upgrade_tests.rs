@@ -224,6 +224,23 @@ fn test_replace_executable_at() {
     assert_eq!(std::fs::read(&fake_exe).unwrap(), new_bytes);
 }
 
+#[cfg(unix)]
+#[test]
+fn test_upgrade_does_not_follow_preexisting_staging_symlink() {
+    use std::os::unix::fs::symlink;
+
+    let dir = tempfile::tempdir().unwrap();
+    let executable = dir.path().join("justui");
+    let unrelated = dir.path().join("unrelated");
+    std::fs::write(&executable, b"old executable").unwrap();
+    std::fs::write(&unrelated, b"keep this data").unwrap();
+    symlink(&unrelated, executable.with_extension("tmp_new")).unwrap();
+
+    replace_executable_at(&executable, b"new executable").unwrap();
+    assert_eq!(std::fs::read(&unrelated).unwrap(), b"keep this data");
+    assert_eq!(std::fs::read(&executable).unwrap(), b"new executable");
+}
+
 #[test]
 fn test_plan_upgrade_matrix() {
     // 1. Up-to-date version with force=false
