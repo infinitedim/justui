@@ -6,17 +6,23 @@ import { cn } from '@/lib/cn';
 import { kitFieldLabel } from '@/lib/kit-classes';
 import type { KitSliderProps } from './kit-range.types';
 
+const DEFAULT_VALUE = 60;
+
 /** Native range input styled by `.ip-range` in globals.css. */
 export function KitSlider({
   label,
   value: controlledValue,
-  defaultValue = 60,
+  defaultValue = DEFAULT_VALUE,
   onValueChange,
   className,
 }: KitSliderProps) {
   const id = useId();
   const [localValue, setLocalValue] = useState(defaultValue);
-  const value = controlledValue ?? localValue;
+  const requestedValue = controlledValue ?? localValue;
+  // The native range uses whole percentages. Keep its label and fill in sync.
+  const value = Number.isFinite(requestedValue)
+    ? Math.min(100, Math.max(0, Math.round(requestedValue)))
+    : DEFAULT_VALUE;
   return (
     <div className={cn('flex w-full flex-col gap-2', className)}>
       <div className="flex justify-between">

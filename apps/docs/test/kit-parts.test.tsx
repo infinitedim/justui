@@ -166,7 +166,9 @@ describe('runner kit controls owned by a parent', () => {
     expect(input).toHaveAttribute('aria-invalid', 'false');
     expect(input).not.toHaveAttribute('aria-describedby');
   });
+});
 
+describe('runner kit slider values owned by a parent', () => {
   it('shows a controlled slider at zero and follows the parent value', () => {
     const onValueChange = vi.fn();
     const { rerender } = render(
@@ -187,6 +189,24 @@ describe('runner kit controls owned by a parent', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '30%');
     expect(screen.getByText('30%')).toBeVisible();
   });
+
+  it.each([
+    [120, 100],
+    [-1, 0],
+    [13.6, 14],
+    [Number.NaN, 60],
+  ])(
+    'keeps range and value text in sync for parent value %s',
+    (value, display) => {
+      render(
+        <KitSlider label={t.volume} value={value} onValueChange={vi.fn()} />
+      );
+      const slider = screen.getByRole('slider', { name: t.volume });
+      expect(slider).toHaveValue(String(display));
+      expect(slider).toHaveAttribute('aria-valuetext', `${display}%`);
+      expect(screen.getByText(`${display}%`)).toBeVisible();
+    }
+  );
 });
 
 describe('runner kit toast tones', () => {
