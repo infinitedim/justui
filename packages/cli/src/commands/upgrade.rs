@@ -14,6 +14,28 @@ use std::fs;
 
 use crate::utils::logger;
 
+const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_MANIFEST_BYTES: usize = 1024 * 1024;
+const MAX_EXTRACTED_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES: usize = 1024;
+
+async fn read_limited_response(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|len| len > limit as u64)
+    {
+        anyhow::bail!("download size limit exceeded");
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if chunk.len() > limit.saturating_sub(bytes.len()) {
+            anyhow::bail!("download size limit exceeded");
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
+
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct GitHubAsset {
     pub name: String,
@@ -350,8 +372,7 @@ async fn download_and_unpack_async(
         );
     }
 
-    let bytes = response
-        .bytes()
+    let bytes = read_limited_response(response, MAX_ARCHIVE_BYTES)
         .await
         .context("Failed to read response bytes")?;
 
@@ -369,10 +390,9 @@ async fn download_and_unpack_async(
             manifest_response.status()
         );
     }
-    let manifest = manifest_response
-        .text()
-        .await
-        .context("Failed to read checksum manifest")?;
+    let manifest =
+        String::from_utf8(read_limited_response(manifest_response, MAX_MANIFEST_BYTES).await?)
+            .context("Failed to read checksum manifest")?;
     verify_sha256(&bytes, &manifest, &asset_name)?;
 
     let binary_name = if env::consts::OS == "windows" {
@@ -527,6 +547,7 @@ pub fn run(check_only: bool, force: bool) -> Result<()> {
             } else if let Err(e) = execute_upgrade(&client, &download_url, &target_version) {
                 logger::warning(&format!("Failed to upgrade: {e}"));
                 print_fallback_instructions();
+                return Err(e);
             }
         }
     }
@@ -622,16 +643,26 @@ fn extract_binary_from_tar_gz(gz_bytes: &[u8], binary_name: &str) -> Result<Vec<
     use flate2::read::GzDecoder;
     use std::io::Read;
 
-    let mut gz = GzDecoder::new(gz_bytes);
+    let gz = GzDecoder::new(gz_bytes);
     let mut decompressed = Vec::new();
-    gz.read_to_end(&mut decompressed)
+    gz.take(MAX_EXTRACTED_BYTES + 1)
+        .read_to_end(&mut decompressed)
         .context("Failed to decompress gzip archive")?;
+    if decompressed.len() as u64 > MAX_EXTRACTED_BYTES {
+        anyhow::bail!("archive extraction size limit exceeded");
+    }
 
     let mut cursor = 0;
+    let mut entries = 0;
+    let mut binary = None;
     while cursor + 512 <= decompressed.len() {
         let header = &decompressed[cursor..cursor + 512];
         if header.iter().all(|&b| b == 0) {
             break; // End of tar stream
+        }
+        entries += 1;
+        if entries > MAX_ARCHIVE_ENTRIES {
+            anyhow::bail!("archive entry limit exceeded");
         }
 
         let name = std::str::from_utf8(&header[0..100])
@@ -658,76 +689,63 @@ fn extract_binary_from_tar_gz(gz_bytes: &[u8], binary_name: &str) -> Result<Vec<
             .unwrap_or(binary_name);
 
         if filename == clean_binary_name || filename == binary_name {
-            if cursor + size <= decompressed.len() {
-                return Ok(decompressed[cursor..cursor + size].to_vec());
+            if let Some(end) = cursor
+                .checked_add(size)
+                .filter(|end| *end <= decompressed.len())
+            {
+                if binary.is_some() {
+                    anyhow::bail!("duplicate binary in archive");
+                }
+                binary = Some(decompressed[cursor..end].to_vec());
+            } else {
+                anyhow::bail!("Corrupted tar archive entry size");
             }
-            anyhow::bail!("Corrupted tar archive entry size");
         }
 
         let blocks = size.div_ceil(512);
-        cursor += blocks * 512;
+        cursor = blocks
+            .checked_mul(512)
+            .and_then(|len| cursor.checked_add(len))
+            .context("Corrupted tar archive entry size")?;
+        if cursor > decompressed.len() {
+            anyhow::bail!("Corrupted tar archive entry size");
+        }
     }
 
-    anyhow::bail!("Binary '{binary_name}' not found inside tar archive")
+    binary.with_context(|| format!("Binary '{binary_name}' not found inside tar archive"))
 }
 
 fn extract_binary_from_zip(zip_bytes: &[u8], binary_name: &str) -> Result<Vec<u8>> {
-    let temp_dir = tempfile::tempdir().context("Failed to create temp directory")?;
-    let zip_path = temp_dir.path().join("update.zip");
-    fs::write(&zip_path, zip_bytes).context("Failed to write zip file")?;
-
-    let output_dir = temp_dir.path().join("extracted");
-    fs::create_dir_all(&output_dir)?;
-
-    #[cfg(windows)]
-    {
-        let output = std::process::Command::new("powershell")
-            .arg("-NoProfile")
-            .arg("-Command")
-            .arg(format!(
-                "Expand-Archive -Path '{}' -DestinationPath '{}' -Force",
-                zip_path.display(),
-                output_dir.display()
-            ))
-            .output()
-            .context("Failed to run powershell Expand-Archive")?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            anyhow::bail!("Powershell Expand-Archive failed: {}", stderr.trim());
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes))?;
+    if archive.len() > MAX_ARCHIVE_ENTRIES {
+        anyhow::bail!("archive entry limit exceeded");
+    }
+    let mut total = 0u64;
+    let mut binary = None;
+    for index in 0..archive.len() {
+        let entry = archive.by_index(index)?;
+        total = total
+            .checked_add(entry.size())
+            .context("archive size overflow")?;
+        if total > MAX_EXTRACTED_BYTES {
+            anyhow::bail!("archive extraction size limit exceeded");
+        }
+        if entry.name()? == binary_name && entry.is_file() {
+            if binary.is_some() {
+                anyhow::bail!("duplicate binary in archive");
+            }
+            let mut bytes = Vec::new();
+            entry
+                .take(MAX_EXTRACTED_BYTES + 1)
+                .read_to_end(&mut bytes)?;
+            if bytes.len() as u64 > MAX_EXTRACTED_BYTES {
+                anyhow::bail!("archive extraction size limit exceeded");
+            }
+            binary = Some(bytes);
         }
     }
-
-    #[cfg(not(windows))]
-    {
-        let output = std::process::Command::new("unzip")
-            .arg("-q")
-            .arg("-o")
-            .arg(&zip_path)
-            .arg("-d")
-            .arg(&output_dir)
-            .output()
-            .context("Failed to run unzip command")?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            anyhow::bail!("unzip failed: {}", stderr.trim());
-        }
-    }
-
-    let target_file = output_dir.join(binary_name);
-    if target_file.exists() {
-        return fs::read(&target_file).context("Failed to read extracted binary");
-    }
-
-    for entry in fs::read_dir(&output_dir)? {
-        let entry = entry?;
-        if entry.file_name().to_string_lossy() == binary_name {
-            return fs::read(entry.path()).context("Failed to read extracted binary");
-        }
-    }
-
-    anyhow::bail!("Binary '{binary_name}' not found inside zip archive")
+    binary.with_context(|| format!("Binary '{binary_name}' not found inside zip archive"))
 }
 
 fn replace_current_executable(new_bytes: &[u8]) -> Result<()> {

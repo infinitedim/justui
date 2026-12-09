@@ -8,6 +8,72 @@
 use super::*;
 
 #[test]
+fn upgrade_rejects_archives_with_too_many_entries() {
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+    let mut tar = Vec::new();
+    for _ in 0..1025 {
+        let mut header = [0u8; 512];
+        header[..5].copy_from_slice(b"other");
+        header[124..136].copy_from_slice(b"00000000000 ");
+        tar.extend_from_slice(&header);
+    }
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(&tar).unwrap();
+    let error = extract_binary_from_tar_gz(&encoder.finish().unwrap(), "justui").unwrap_err();
+    assert!(format!("{error:#}").contains("entry limit"));
+}
+
+#[tokio::test]
+async fn upgrade_rejects_oversized_http_bodies() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/large"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"123456".to_vec()))
+        .mount(&server)
+        .await;
+    let response = reqwest::get(format!("{}/large", server.uri()))
+        .await
+        .unwrap();
+    assert!(read_limited_response(response, 5).await.is_err());
+}
+
+#[tokio::test]
+async fn upgrade_rejects_oversized_chunked_body_without_length() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut request = [0; 1024];
+        let _ = stream.read(&mut request).await.unwrap();
+        stream.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n3\r\n123\r\n3\r\n456\r\n0\r\n\r\n").await.unwrap();
+    });
+    let response = reqwest::get(format!("http://{addr}/")).await.unwrap();
+    assert!(read_limited_response(response, 5).await.is_err());
+    server.await.unwrap();
+}
+
+#[test]
+fn upgrade_rejects_zip_with_too_many_entries() {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for index in 0..1025 {
+        zip.start_file(
+            format!("file{index}"),
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(b"x").unwrap();
+    }
+    let bytes = zip.finish().unwrap().into_inner();
+    let error = extract_binary_from_zip(&bytes, "justui").unwrap_err();
+    assert!(format!("{error:#}").contains("entry limit"));
+}
+
+#[test]
 fn test_target_triple_not_empty() {
     let triple = get_target_triple();
     assert!(

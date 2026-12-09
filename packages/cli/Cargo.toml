@@ -49,6 +49,7 @@ rust-embed = "8.5"
 semver = "1"
 flate2 = "1.0"
 tempfile = "3"
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
 assert_cmd = "2"
