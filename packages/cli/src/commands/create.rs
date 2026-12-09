@@ -134,7 +134,7 @@ fn resolve_component_name(arg: Option<String>) -> Result<String> {
     if let Some(name) = arg {
         return Ok(name);
     }
-    let name = prompt::ask("Enter custom component name", "");
+    let name = prompt::ask("Enter custom component name", "")?;
     if name.trim().is_empty() {
         anyhow::bail!("Component name cannot be empty.");
     }
@@ -179,7 +179,7 @@ fn write_scaffold_files(
                 prompt::confirm(
                     &format!("File \"{file_name}\" already exists. Overwrite?"),
                     false,
-                )
+                )?
             }
         } else {
             true

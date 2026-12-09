@@ -205,7 +205,7 @@ fn test_add_component_execution_flow_all_types() {
         "class ThemeData {}",
     )
     .unwrap();
-    std::fs::write("pubspec.yaml", "name: my_app\n").unwrap();
+    std::fs::write("pubspec.yaml", "name: my_app\ndependencies:\n").unwrap();
 
     let config_yaml = format!(
         "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: primary\nregistry_url: {}\n",
@@ -362,7 +362,17 @@ fn test_add_component_checksum_and_unknown_dependency() {
             ]
         }"#;
 
+    let valid = "class Valid {}";
+    let first_file = format!(
+        r#"{{"name":"valid.dart","path":"components/valid.dart","checksum":"sha256:{}"}},"#,
+        sha256_hex(valid.as_bytes())
+    );
+    let index_json = index_json.replace(
+        "{\n                                \"name\": \"corrupt.dart\"",
+        &format!("{first_file}{{\n                                \"name\": \"corrupt.dart\""),
+    );
     std::fs::write(reg_dir.join("index.json"), index_json).unwrap();
+    std::fs::write(reg_dir.join("components/valid.dart"), valid).unwrap();
     std::fs::write(reg_dir.join("components/corrupt.dart"), "some content").unwrap();
 
     let config_yaml = format!(
@@ -383,6 +393,7 @@ fn test_add_component_checksum_and_unknown_dependency() {
         )
         .is_err()
     );
+    assert!(!std::path::Path::new("lib/widgets/bad_checksum/valid.dart").exists());
 
     // 2. Unknown dependency error
     assert!(
@@ -715,7 +726,7 @@ fn test_add_progress_bar_and_theme_file_candidates_and_error_handling() {
     // Create theme file at lib/core/theme_data_material.dart
     std::fs::create_dir_all("lib/core").unwrap();
     std::fs::write("lib/core/theme_data_material.dart", "class ThemeData {}").unwrap();
-    std::fs::write("pubspec.yaml", "name: app\n").unwrap();
+    std::fs::write("pubspec.yaml", "name: app\ndependencies:\n").unwrap();
 
     let config_yaml = format!(
         "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\nregistry_url: {}\n",
@@ -914,8 +925,8 @@ fn test_add_diff_formatting_and_dry_run_conflicts() {
     std::fs::write(&local_file, &meta_uptodate).unwrap();
     assert!(run(vec!["widget".to_string()], true, false, false, false, true).is_ok());
 
-    // 5. pub_deps with missing pubspec.yaml -> triggers warning branch in pubspec_editor
-    assert!(run(vec!["widget".to_string()], false, false, false, false, true).is_ok());
+    // A missing pubspec makes a requested dependency installation fail.
+    assert!(run(vec!["widget".to_string()], false, false, false, false, true).is_err());
 }
 
 #[test]

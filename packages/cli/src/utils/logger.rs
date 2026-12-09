@@ -5,23 +5,39 @@
 
 use colored::Colorize;
 use std::io::{IsTerminal, Write};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 static QUIET: AtomicBool = AtomicBool::new(false);
 static VERBOSITY: AtomicU8 = AtomicU8::new(0);
+static STDOUT_ERROR: Mutex<Option<std::io::Error>> = Mutex::new(None);
 
 /// Determines whether terminal colors should be enabled based on
 /// flags, environment variables (`NO_COLOR`, `CLICOLOR_FORCE`), and stream TTY status.
 pub fn should_color(stream_is_terminal: bool, no_color_flag: bool) -> bool {
+    color_decision(
+        stream_is_terminal,
+        no_color_flag,
+        std::env::var("NO_COLOR").ok().as_deref(),
+        std::env::var("CLICOLOR_FORCE").ok().as_deref(),
+    )
+}
+
+fn color_decision(
+    stream_is_terminal: bool,
+    no_color_flag: bool,
+    no_color: Option<&str>,
+    force: Option<&str>,
+) -> bool {
     if no_color_flag {
         return false;
     }
-    if let Ok(val) = std::env::var("NO_COLOR")
+    if let Some(val) = no_color
         && !val.is_empty()
     {
         return false;
     }
-    if let Ok(val) = std::env::var("CLICOLOR_FORCE")
+    if let Some(val) = force
         && val != "0"
     {
         return true;
@@ -90,18 +106,30 @@ pub fn trace(msg: &str) {
     eprintln!("{}", format!("[trace] {msg}").magenta());
 }
 
+fn write_stdout(out: &mut impl Write, msg: &str) -> std::io::Result<()> {
+    writeln!(out, "{msg}")?;
+    out.flush()
+}
+
 pub fn stdout(msg: &str) {
+    let mut error = STDOUT_ERROR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if error.is_some() {
+        return;
+    }
     let mut out = std::io::stdout().lock();
-    if let Err(e) = writeln!(out, "{msg}")
-        && e.kind() == std::io::ErrorKind::BrokenPipe
-    {
-        std::process::exit(0);
+    if let Err(e) = write_stdout(&mut out, msg) {
+        *error = Some(e);
     }
-    if let Err(e) = out.flush()
-        && e.kind() == std::io::ErrorKind::BrokenPipe
-    {
-        std::process::exit(0);
-    }
+}
+
+/// Returns and clears the first output failure so the entry point can report it.
+pub fn take_stdout_error() -> Option<std::io::Error> {
+    STDOUT_ERROR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
 }
 
 pub fn panel(msg: &str) {
@@ -161,6 +189,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn output_failure_is_returned_to_the_caller() {
+        struct BrokenWriter;
+        impl Write for BrokenWriter {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::BrokenPipe,
+                    "closed",
+                ))
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        assert_eq!(
+            write_stdout(&mut BrokenWriter, "hello").unwrap_err().kind(),
+            std::io::ErrorKind::BrokenPipe
+        );
+    }
+
+    #[test]
     fn test_logger_panel_and_summary() {
         panel("Test Panel Header");
         summary(
@@ -192,8 +240,11 @@ mod tests {
         trace("active trace message");
 
         // Color decisions
-        assert!(!should_color(true, true));
-        assert!(should_color(true, false));
-        assert!(!should_color(false, false));
+        assert!(!color_decision(true, true, None, None));
+        assert!(color_decision(true, false, None, None));
+        assert!(!color_decision(false, false, None, None));
+        assert!(!color_decision(true, false, Some("1"), Some("1")));
+        assert!(color_decision(false, false, None, Some("1")));
+        assert!(!color_decision(false, false, None, Some("0")));
     }
 }

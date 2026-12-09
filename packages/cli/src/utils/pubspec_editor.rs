@@ -99,9 +99,11 @@ pub fn add_dependency(
         return Ok(());
     }
 
-    let backup_path = format!("{}.bak", pubspec_path.display());
-    std::fs::write(&backup_path, &content)
-        .with_context(|| format!("Failed to write backup to {backup_path}"))?;
+    let mut backup_name = pubspec_path.as_os_str().to_os_string();
+    backup_name.push(".bak");
+    let backup_path = std::path::PathBuf::from(backup_name);
+    crate::utils::path_guard::atomic_write(&backup_path, &content)
+        .with_context(|| format!("Failed to write backup to {}", backup_path.display()))?;
 
     let lines: Vec<&str> = content.split('\n').collect();
     let mut dependencies_line_index: Option<usize> = None;

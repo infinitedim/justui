@@ -1,10 +1,39 @@
 use anyhow::Result;
 use rust_embed::RustEmbed;
+use std::io::Write;
 use std::path::Path;
 
 use crate::utils::constructor_transpiler::apply_dart_target;
 use crate::utils::env_resolver::{DartTarget, apply_material_target, resolve_material_target};
 use crate::utils::logger;
+
+fn validate_destination(path: &Path) -> Result<()> {
+    let root = std::env::current_dir()?;
+    let relative = crate::utils::path_guard::ProjectRelPath::from_project_root(&root, path)?;
+    crate::utils::path_guard::safe_join(&root, &relative)?;
+    Ok(())
+}
+
+pub(crate) fn write_scaffold(path: &Path, content: &str) -> Result<bool> {
+    validate_destination(path)?;
+    let staging = tempfile::Builder::new().suffix(".dart").tempfile()?;
+    std::fs::write(staging.path(), content)?;
+    crate::utils::dart_formatter::format_and_refresh_metadata(staging.path())?;
+    let content = std::fs::read_to_string(staging.path())?;
+    if path.exists() {
+        if std::fs::read_to_string(path)? == content {
+            return Ok(false);
+        }
+        anyhow::bail!("existing scaffold file requires review: {}", path.display());
+    }
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+    temp.write_all(content.as_bytes())?;
+    temp.flush()?;
+    temp.persist_noclobber(path)?;
+    Ok(true)
+}
 
 #[derive(RustEmbed)]
 #[folder = "../tokens/lib/"]
@@ -45,8 +74,7 @@ pub fn extract_tokens(
                 .unwrap_or(path_str);
 
             let dest_path = target_tokens_dir.join(rel_path_str);
-            crate::utils::path_guard::atomic_write(&dest_path, file_content)?;
-            crate::utils::dart_formatter::format_and_refresh_metadata(&dest_path);
+            write_scaffold(&dest_path, &file_content)?;
         }
     }
 
@@ -102,8 +130,7 @@ pub fn extract_core(
                 .unwrap_or(path_str);
 
             let dest_path = target_core_dir.join(rel_path_str);
-            crate::utils::path_guard::atomic_write(&dest_path, &file_content)?;
-            crate::utils::dart_formatter::format_and_refresh_metadata(&dest_path);
+            write_scaffold(&dest_path, &file_content)?;
         }
     }
 
@@ -187,6 +214,19 @@ pub fn sanitize_theme_data_material(content: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scaffold_retry_preserves_user_changes() {
+        let _lock = crate::utils::lock_test_mutex();
+        let dir = tempfile::tempdir().unwrap();
+        let _guard = crate::utils::set_dir(dir.path());
+        let path = Path::new("lib/core/example.dart");
+        assert!(write_scaffold(path, "class Example { final int x; Example(this.x); }").unwrap());
+        assert!(!write_scaffold(path, "class Example { final int x; Example(this.x); }").unwrap());
+        std::fs::write(path, "// user edit\n").unwrap();
+        assert!(write_scaffold(path, "class Example { final int x; Example(this.x); }").is_err());
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "// user edit\n");
+    }
 
     #[test]
     fn test_rewrite_imports_helpers() {

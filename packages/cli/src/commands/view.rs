@@ -164,7 +164,7 @@ pub fn run(
             if let Err(e) = io::stdout().flush()
                 && e.kind() == io::ErrorKind::BrokenPipe
             {
-                std::process::exit(0);
+                return Ok(());
             }
             let mut input = String::new();
             if io::stdin().read_line(&mut input).is_err() {

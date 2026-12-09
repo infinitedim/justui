@@ -8,7 +8,7 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 use std::io::Write;
 use std::path::PathBuf;
-use std::process;
+use std::process::ExitCode;
 
 use justui_cli::{commands, errors, utils};
 
@@ -283,13 +283,25 @@ enum Commands {
 
 use commands::preset::PresetSubcommands;
 
+fn finish_output() -> ExitCode {
+    let result = utils::logger::take_stdout_error().map_or_else(|| std::io::stdout().flush(), Err);
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(e) => {
+            utils::logger::error(&format!("failed to write stdout: {e}"));
+            ExitCode::FAILURE
+        }
+    }
+}
+
 #[tokio::main]
-async fn main() {
+async fn main() -> ExitCode {
     let default_panic = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let payload = info.to_string();
         if payload.contains("Broken pipe") || payload.contains("os error 32") {
-            process::exit(0);
+            return;
         }
         let _ = crossterm::terminal::disable_raw_mode();
 
@@ -308,7 +320,17 @@ async fn main() {
         }
     }));
 
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) => {
+            let code = u8::try_from(error.exit_code()).unwrap_or(1);
+            return match error.print() {
+                Ok(()) => ExitCode::from(code),
+                Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            };
+        }
+    };
     utils::logger::init(cli.quiet, cli.verbose, cli.no_color);
     if cli.trust_registry {
         utils::trust_store::set_trust_registry_flag(true);
@@ -323,22 +345,28 @@ async fn main() {
             path.display(),
             e
         ));
-        process::exit(1);
+        return ExitCode::FAILURE;
     }
 
     if cli.version_flag {
         if let Err(e) = commands::upgrade::run(true, false) {
             utils::logger::error(&e.to_string());
-            process::exit(1);
+            return ExitCode::FAILURE;
         }
-        return;
+        return finish_output();
     }
 
     let Some(command) = cli.command else {
         use clap::CommandFactory;
-        Cli::command().print_help().ok();
+        if let Err(e) = Cli::command().print_help() {
+            if e.kind() == std::io::ErrorKind::BrokenPipe {
+                return ExitCode::SUCCESS;
+            }
+            utils::logger::error(&format!("failed to print help: {e}"));
+            return ExitCode::FAILURE;
+        }
         utils::logger::stdout("");
-        return;
+        return finish_output();
     };
 
     let result = match command {
@@ -399,13 +427,20 @@ async fn main() {
         Commands::SignRegistry { dir } => sign_registry_command(dir),
     };
 
+    if let Some(e) = utils::logger::take_stdout_error() {
+        if e.kind() == std::io::ErrorKind::BrokenPipe {
+            return ExitCode::SUCCESS;
+        }
+        utils::logger::error(&format!("failed to write stdout: {e}"));
+        return ExitCode::FAILURE;
+    }
     if let Err(e) = result {
         let code = errors::exit_code_for_error(&e);
         utils::logger::error(&e.to_string());
-        process::exit(code);
+        return ExitCode::from(u8::try_from(code).unwrap_or(1));
     }
 
-    let _ = std::io::stdout().flush();
+    finish_output()
 }
 
 fn sign_registry_command(dir: Option<PathBuf>) -> anyhow::Result<()> {

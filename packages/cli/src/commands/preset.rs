@@ -227,7 +227,7 @@ fn resolve_components_to_apply(
     Ok(Some(to_apply))
 }
 
-fn confirm_preset_apply(preset_name: &str, to_apply: &[String]) -> bool {
+fn confirm_preset_apply(preset_name: &str, to_apply: &[String]) -> Result<bool> {
     logger::stdout(&format!(
         "\nApply preset \"{preset_name}\" to {} component(s)?",
         to_apply.len()
@@ -322,7 +322,7 @@ fn sync_bootstrap_theme_preset(theme_rel: &ProjectRelPath, preset_name: &str) ->
     match theme_editor::update_bootstrap_preset(root, theme_rel, preset_name)? {
         ThemeUpdateOutcome::Updated => {
             if let Ok(theme_path) = safe_join(root, theme_rel) {
-                dart_formatter::format_and_refresh_metadata(&theme_path);
+                dart_formatter::format_and_refresh_metadata(&theme_path)?;
             }
             logger::success("Updated preset in lib/core/theme/just_theme.dart");
         }
@@ -351,7 +351,7 @@ fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
         return Ok(());
     };
 
-    if !auto_yes && !confirm_preset_apply(preset_name, &to_apply) {
+    if !auto_yes && !confirm_preset_apply(preset_name, &to_apply)? {
         logger::info("Cancelled.");
         return Ok(());
     }

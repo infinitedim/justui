@@ -204,3 +204,17 @@ fn test_init_with_seed_and_dark_flags() {
     assert!(theme_content.contains("0xFFE11D48"));
     assert!(theme_content.contains("final JustThemeData justTheme = justThemeDark;"));
 }
+#[test]
+fn init_rejects_escaping_tokens_directory_before_creating_config() {
+    let _lock = crate::utils::lock_test_mutex();
+    let dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(dir.path());
+    std::fs::write("pubspec.yaml", "name: example\n").unwrap();
+    let args = InitArgs {
+        auto_yes: true,
+        tokens_dir: Some("../../outside".into()),
+        ..Default::default()
+    };
+    assert!(run(args).is_err());
+    assert!(!std::path::Path::new("justui.config.yaml").exists());
+}

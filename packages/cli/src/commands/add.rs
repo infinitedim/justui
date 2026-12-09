@@ -162,7 +162,7 @@ fn select_components_to_add(
     }
     logger::stdout("Select components to add:");
     let refs: Vec<&str> = component_names.iter().map(String::as_str).collect();
-    let selected = prompt::select_multiple("Choose components", &refs);
+    let selected = prompt::select_multiple("Choose components", &refs)?;
     if selected.is_empty() {
         logger::warning("No components selected.");
         return Ok(Vec::new());
@@ -222,7 +222,7 @@ pub(crate) fn confirm_missing_pub_deps(
     for (dep, ver) in &missing_pub_deps {
         logger::stdout(&format!("  - {dep}: \"{ver}\""));
     }
-    if !prompt::confirm("Add these dependencies to pubspec.yaml?", true) {
+    if !prompt::confirm("Add these dependencies to pubspec.yaml?", true)? {
         logger::warning("Skipping pub dependency installation.");
         return Ok(false);
     }
@@ -371,7 +371,12 @@ fn execute_add_batch(
         bar.finish_with_message("Done!");
     }
     if let Some(e) = last_error {
-        anyhow::bail!("Failed to add components: {e}");
+        if opts.dry_run {
+            anyhow::bail!("Failed to plan components: {e}");
+        }
+        return Err(e.context(
+            "failed to add components; some files or dependencies may already have changed",
+        ));
     }
     if opts.dry_run {
         logger::stdout(&format!(
@@ -564,6 +569,17 @@ pub(crate) fn add_component_with_options(
     let files = component.files_for_preset(opts.preset);
     let downloaded_contents = download_component_files(client, &files)?;
 
+    for (file, content) in files.iter().zip(&downloaded_contents) {
+        let actual = crate::utils::path_guard::Sha256Hex::from_bytes(content.as_bytes());
+        let expected =
+            crate::utils::path_guard::Sha256Hex::new(file.checksum.replace("sha256:", "").trim())?;
+        anyhow::ensure!(
+            actual == expected,
+            "checksum mismatch for downloaded file {}",
+            file.name
+        );
+    }
+
     for (file, content) in files.iter().zip(downloaded_contents.iter()) {
         if let Some(bar) = opts.pb {
             bar.inc(1);
@@ -585,7 +601,7 @@ pub(crate) fn add_component_with_options(
         && !component.pub_dependencies.is_empty()
         && !opts.dry_run
     {
-        install_pub_dependencies(&component.pub_dependencies);
+        install_pub_dependencies(&component.pub_dependencies)?;
     }
     if !opts.dry_run {
         logger::success(&format!(
@@ -797,7 +813,7 @@ fn process_and_install_file(
             &component.name,
             &local_file_name,
             opts.dry_run,
-        );
+        )?;
     }
     Ok(OperationDetail {
         file_name: local_file_name.clone(),
@@ -845,7 +861,7 @@ fn write_or_log_file(
         }
     } else if should_write {
         crate::utils::path_guard::atomic_write(target_path, final_content)?;
-        crate::utils::dart_formatter::format_and_refresh_metadata(target_path);
+        crate::utils::dart_formatter::format_and_refresh_metadata(target_path)?;
         logger::stdout(&format!("  - Copied {local_file_name} to {target_dir}/"));
     }
     Ok(())
@@ -859,14 +875,14 @@ fn maybe_register_theme_extension(
     component_name: &str,
     local_file_name: &str,
     dry_run: bool,
-) {
+) -> Result<()> {
     let theme_content = if target_path.exists() {
         std::fs::read_to_string(target_path).unwrap_or_else(|_| final_content.to_string())
     } else {
         final_content.to_string()
     };
     let Some(theme_class) = extract_theme_class_name(&theme_content) else {
-        return;
+        return Ok(());
     };
     let normalized = components_dir.replace('\\', "/");
     let trimmed = normalized.trim_matches('/');
@@ -887,6 +903,8 @@ fn maybe_register_theme_extension(
         std::path::Path::new("lib/core/theme_data_material.dart"),
     ];
     for theme_file in candidates {
+        let relative = crate::utils::path_guard::ProjectRelPath::new(theme_file)?;
+        let theme_file = crate::utils::path_guard::safe_join(std::path::Path::new("."), &relative)?;
         if !theme_file.exists() {
             continue;
         }
@@ -896,12 +914,12 @@ fn maybe_register_theme_extension(
                 theme_file.display()
             ));
             break;
-        } else if let Ok(true) = crate::utils::theme_editor::register_theme_extension(
-            theme_file,
+        } else if crate::utils::theme_editor::register_theme_extension(
+            &theme_file,
             pkg_name,
             &import_uri,
             &theme_class,
-        ) {
+        )? {
             logger::stdout(&format!(
                 "  - Registered {theme_class}.defaults in {}",
                 theme_file.display()
@@ -909,18 +927,24 @@ fn maybe_register_theme_extension(
             break;
         }
     }
+    Ok(())
 }
 
-fn install_pub_dependencies(pub_deps: &std::collections::HashMap<String, String>) {
+fn install_pub_dependencies(pub_deps: &std::collections::HashMap<String, String>) -> Result<()> {
     let pubspec_path = std::path::Path::new("pubspec.yaml");
+    let relative = crate::utils::path_guard::ProjectRelPath::new(pubspec_path)?;
+    crate::utils::path_guard::safe_join(std::path::Path::new("."), &relative)?;
+    let backup = crate::utils::path_guard::ProjectRelPath::new("pubspec.yaml.bak")?;
+    crate::utils::path_guard::safe_join(std::path::Path::new("."), &backup)?;
     for (dep, version) in pub_deps {
         match pubspec_editor::add_dependency(pubspec_path, dep, version) {
             Ok(()) => logger::success(&format!(
                 "Added dependency \"{dep}: {version}\" to pubspec.yaml."
             )),
-            Err(e) => logger::warning(&format!("Could not add dependency \"{dep}\": {e}")),
+            Err(e) => return Err(e.context(format!("could not add dependency {dep}"))),
         }
     }
+    Ok(())
 }
 
 #[allow(
@@ -1099,7 +1123,7 @@ fn conflict_prompt(
         let action = prompt::ask(
             "  Choose action: [o] Overwrite, [s] Skip, [d] Show Diff",
             "s",
-        )
+        )?
         .to_lowercase();
 
         match action.as_str() {

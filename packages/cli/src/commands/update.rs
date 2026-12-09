@@ -28,6 +28,11 @@ pub fn run(auto_yes: bool) -> Result<()> {
         }
     };
 
+    crate::utils::trust_store::ensure_registry_trusted(
+        &config.registry_url,
+        crate::utils::trust_store::get_trust_registry_flag(),
+    )?;
+
     let pb_index = indicatif::ProgressBar::new_spinner();
     pb_index.set_message("Checking for updates...");
     pb_index.enable_steady_tick(std::time::Duration::from_millis(100));
@@ -140,7 +145,7 @@ pub fn run(auto_yes: bool) -> Result<()> {
             .iter()
             .map(std::string::String::as_str)
             .collect();
-        let indices = prompt::select_multiple("Select components to update", &refs);
+        let indices = prompt::select_multiple("Select components to update", &refs)?;
         if indices.is_empty() {
             logger::warning("No updates performed.");
             return Ok(());
@@ -185,6 +190,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn update_requires_trust_before_fetching_custom_registry() {
+        let _lock = crate::utils::lock_test_mutex();
+        let dir = tempfile::tempdir().unwrap();
+        let _guard = crate::utils::set_dir(dir.path());
+        std::fs::write(
+            "justui.config.yaml",
+            "registry_url: https://untrusted.example.invalid\n",
+        )
+        .unwrap();
+        let error = run(true).unwrap_err().to_string();
+        assert!(error.to_lowercase().contains("trust"), "{error}");
+    }
+
+    #[test]
     fn test_update_run_uninitialized() {
         let _lock = crate::utils::lock_test_mutex();
         let temp_dir = tempfile::tempdir().unwrap();
@@ -215,6 +234,9 @@ mod tests {
 
         let reg_dir = temp_dir.path().join("registry");
         std::fs::create_dir_all(&reg_dir).unwrap();
+        crate::utils::trust_store::set_test_config_dir(Some(temp_dir.path().join("trust")));
+        crate::utils::trust_store::ensure_registry_trusted(&reg_dir.to_string_lossy(), true)
+            .unwrap();
         std::fs::write(
             reg_dir.join("index.json"),
             r#"{"version":"1.0.0","presets":["default"],"components":[]}"#,
@@ -236,6 +258,7 @@ mod tests {
         // 2. Empty components_dir (no subdirectories)
         std::fs::create_dir_all(&comp_dir).unwrap();
         assert!(run(true).is_ok());
+        crate::utils::trust_store::set_test_config_dir(None);
     }
 
     #[test]
@@ -246,6 +269,9 @@ mod tests {
 
         let reg_dir = temp_dir.path().join("registry");
         std::fs::create_dir_all(&reg_dir).unwrap();
+        crate::utils::trust_store::set_test_config_dir(Some(temp_dir.path().join("trust")));
+        crate::utils::trust_store::ensure_registry_trusted(&reg_dir.to_string_lossy(), true)
+            .unwrap();
         let file_content = "// new button content";
         std::fs::write(reg_dir.join("just_button.dart"), file_content).unwrap();
         let new_hash = sha256_hex(file_content.as_bytes());
@@ -300,8 +326,8 @@ mod tests {
 
         // 1. Run update with auto_yes = true (outdated detected and updated)
         assert!(run(true).is_ok());
-
         // 2. Run update again (now up-to-date)
         assert!(run(true).is_ok());
+        crate::utils::trust_store::set_test_config_dir(None);
     }
 }

@@ -8,6 +8,7 @@
 
 use anyhow::Result;
 use regex::Regex;
+use std::io::Write;
 
 use crate::config::JustUIConfig;
 use crate::utils::{embedded_templates, logger, prompt, pubspec_editor};
@@ -119,7 +120,7 @@ pub fn run(args: InitArgs) -> Result<()> {
             "Choose preset",
             &["default", "neobrutalism (alias: neo)"],
             0,
-        );
+        )?;
         if preset_idx == 1 {
             "neobrutalism".to_string()
         } else {
@@ -143,7 +144,7 @@ pub fn run(args: InitArgs) -> Result<()> {
                 "hsluv (gamut-safe)",
             ],
             0,
-        );
+        )?;
         match cs_idx {
             1 => "oklch".to_string(),
             2 => "hsluv".to_string(),
@@ -161,10 +162,10 @@ pub fn run(args: InitArgs) -> Result<()> {
         logger::stdout("");
         logger::stdout("Select UI components directory (will be created under lib/):");
         let comp_choices = &["widgets", "components", "Custom..."];
-        let comp_idx = prompt::select_one("Choose components dir", comp_choices, 0);
+        let comp_idx = prompt::select_one("Choose components dir", comp_choices, 0)?;
 
         if comp_idx == 2 {
-            let custom_name = prompt::ask("Enter folder name (under lib/)", "ui");
+            let custom_name = prompt::ask("Enter folder name (under lib/)", "ui")?;
             to_lib_path(&custom_name)
         } else {
             format!("lib/{}", comp_choices[comp_idx])
@@ -179,7 +180,7 @@ pub fn run(args: InitArgs) -> Result<()> {
         dir
     } else {
         logger::stdout("");
-        let tokens_input = prompt::ask("Enter design tokens folder name (under lib/)", "tokens");
+        let tokens_input = prompt::ask("Enter design tokens folder name (under lib/)", "tokens")?;
         to_lib_path(&tokens_input)
     };
 
@@ -194,7 +195,7 @@ pub fn run(args: InitArgs) -> Result<()> {
         let raw_shared_dir = prompt::ask(
             "Enter shared components folder name (leave blank for default)",
             "shared",
-        );
+        )?;
         resolve_shared_dir(&raw_shared_dir, &components_dir, &shared_dir_default)
     };
 
@@ -217,7 +218,7 @@ pub fn run(args: InitArgs) -> Result<()> {
         color
     } else {
         loop {
-            let input = prompt::ask("Enter your brand seed color (HEX)", "#3b82f6");
+            let input = prompt::ask("Enter your brand seed color (HEX)", "#3b82f6")?;
             if hex_regex.is_match(&input) {
                 break input;
             }
@@ -257,14 +258,14 @@ pub fn run(args: InitArgs) -> Result<()> {
         color_space: color_space.clone(),
         dart_target,
     };
-    crate::utils::path_guard::atomic_write(config_path, config.to_yaml_string())
-        .map_err(|e| anyhow::anyhow!("Failed to initialize JustUI: {e}"))?;
-
-    logger::success("JustUI configuration initialized.");
-    logger::info(&format!(
-        "Configuration written to {}",
-        JustUIConfig::CONFIG_FILE_NAME
-    ));
+    for path in [
+        &config.components_dir,
+        &config.tokens_dir,
+        &config.shared_dir,
+    ] {
+        let relative = crate::utils::path_guard::ProjectRelPath::new(path)?;
+        crate::utils::path_guard::safe_join(std::path::Path::new("."), &relative)?;
+    }
 
     let pkg_name = pubspec_editor::get_package_name(std::path::Path::new("pubspec.yaml"))
         .unwrap_or_else(|_| "flutter_app".to_string());
@@ -279,6 +280,9 @@ pub fn run(args: InitArgs) -> Result<()> {
 
     logger::success("Design tokens & Core engine scaffolded locally.");
 
+    let theme_rel =
+        crate::utils::path_guard::ProjectRelPath::new("lib/core/theme/just_theme.dart")?;
+    let theme_path = crate::utils::path_guard::safe_join(std::path::Path::new("."), &theme_rel)?;
     std::fs::create_dir_all("lib/core/theme")
         .map_err(|e| anyhow::anyhow!("Failed to create lib/core/theme: {e}"))?;
 
@@ -319,14 +323,13 @@ pub fn run(args: InitArgs) -> Result<()> {
          final JustThemeData justTheme = {default_theme_ref};\n"
     );
 
-    crate::utils::path_guard::atomic_write(
-        std::path::Path::new("lib/core/theme/just_theme.dart"),
-        &theme_content,
-    )
-    .map_err(|e| anyhow::anyhow!("Failed to write theme file: {e}"))?;
-    crate::utils::dart_formatter::format_and_refresh_metadata(std::path::Path::new(
-        "lib/core/theme/just_theme.dart",
-    ));
+    embedded_templates::write_scaffold(&theme_path, &theme_content)?;
+
+    let mut config_temp = tempfile::NamedTempFile::new_in(".")?;
+    config_temp.write_all(config.to_yaml_string().as_bytes())?;
+    config_temp.flush()?;
+    config_temp.persist_noclobber(config_path)?;
+    logger::success("JustUI configuration initialized.");
 
     logger::success("Bootstrap theme created at lib/core/theme/just_theme.dart");
 

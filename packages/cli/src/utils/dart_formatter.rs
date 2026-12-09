@@ -26,35 +26,45 @@ fn dart_available() -> bool {
 ///
 /// A no-op when the `dart` binary isn't on PATH, or when formatting fails:
 /// the file is left exactly as written.
-pub fn format_and_refresh_metadata(path: &Path) {
+///
+/// # Errors
+/// Returns an error when staging or publishing formatted content fails.
+pub fn format_and_refresh_metadata(path: &Path) -> anyhow::Result<()> {
     if !dart_available() {
-        return;
+        return Ok(());
     }
+
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let temp = tempfile::Builder::new()
+        .suffix(".dart")
+        .tempfile_in(parent)?;
+    std::fs::copy(path, temp.path())?;
 
     let formatted = Command::new("dart")
         .arg("format")
         .arg("--output=write")
-        .arg(path)
+        .arg(temp.path())
         .output();
 
     if !matches!(formatted, Ok(out) if out.status.success()) {
-        return;
+        return Ok(());
     }
 
-    let Ok(raw) = std::fs::read_to_string(path) else {
-        return;
-    };
+    let raw = std::fs::read_to_string(temp.path())?;
     let content = raw.replace("\r\n", "\n");
     let Some(meta) = import_rewriter::parse_metadata(&content) else {
-        return;
+        crate::utils::path_guard::atomic_write(path, raw)?;
+        return Ok(());
     };
     let clean = import_rewriter::strip_metadata(&content);
     let new_local_hash = crate::commands::add::sha256_hex(clean.as_bytes());
     if new_local_hash == meta.local_hash {
-        return;
+        crate::utils::path_guard::atomic_write(path, raw)?;
+        return Ok(());
     }
     let refreshed = import_rewriter::inject_metadata(&clean, &meta.registry_hash, &new_local_hash);
-    let _ = std::fs::write(path, refreshed);
+    crate::utils::path_guard::atomic_write(path, refreshed)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -80,7 +90,7 @@ mod tests {
             import_rewriter::inject_metadata(unformatted_body, &registry_hash, &pre_format_hash);
         std::fs::write(&path, &on_disk).unwrap();
 
-        format_and_refresh_metadata(&path);
+        format_and_refresh_metadata(&path).unwrap();
 
         let result = std::fs::read_to_string(&path).unwrap();
         let meta = import_rewriter::parse_metadata(&result)
@@ -113,7 +123,7 @@ mod tests {
         let content = "class Plain {\n  final int a;\n}\n";
         std::fs::write(&path, content).unwrap();
 
-        format_and_refresh_metadata(&path);
+        format_and_refresh_metadata(&path).unwrap();
 
         // No justui-meta header was present, so no hash bookkeeping happens;
         // the file may still get reformatted by dart format itself, but

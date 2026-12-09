@@ -239,8 +239,10 @@ pub fn ensure_registry_trusted(registry_url: &str, trust_flag: bool) -> Result<(
          Custom registries can distribute code that runs in your project."
     ));
 
-    let proceed =
-        crate::utils::prompt::confirm(&format!("Do you trust registry \"{registry_url}\"?"), false);
+    let proceed = crate::utils::prompt::confirm(
+        &format!("Do you trust registry \"{registry_url}\"?"),
+        false,
+    )?;
 
     if proceed {
         store.add_trust(registry_url)?;

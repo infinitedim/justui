@@ -340,7 +340,7 @@ fn prompt_diff_action(
         logger::stdout(
             "\nOptions:\n  [a] Apply all changes\n  [s] Select changes to apply\n  [v] View full diff\n  [q] Quit",
         );
-        match prompt::ask("Choose option", "q").to_lowercase().as_str() {
+        match prompt::ask("Choose option", "q")?.to_lowercase().as_str() {
             "q" => return Ok(()),
             "v" => show_all_diffs(files_status, changed_files, remote_rewritten_map, 99999),
             "a" => {
@@ -355,7 +355,7 @@ fn prompt_diff_action(
             "s" => {
                 for &idx in changed_files {
                     let fs = &files_status[idx];
-                    if prompt::confirm(&format!("Apply changes to \"{}\"?", fs.file.name), false)
+                    if prompt::confirm(&format!("Apply changes to \"{}\"?", fs.file.name), false)?
                         && let Some(rr) = remote_rewritten_map.get(&idx)
                     {
                         apply_file_change(fs, rr)?;
@@ -452,7 +452,7 @@ fn apply_file_change(fs: &DiffFileStatus, remote_rewritten: &str) -> Result<()> 
     let path = safe_join(std::path::Path::new("."), &fs.target_path)
         .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
     atomic_write(&path, &final_to_write)?;
-    crate::utils::dart_formatter::format_and_refresh_metadata(&path);
+    crate::utils::dart_formatter::format_and_refresh_metadata(&path)?;
     logger::stdout(&format!("  - Updated {}", fs.file.name));
     Ok(())
 }
