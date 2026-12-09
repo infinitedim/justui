@@ -74,7 +74,7 @@ export function KitCarousel({
         aria-live="polite"
         className={cn(
           kitSurface,
-          'text-ip-text-primary flex h-[72px] w-[200px] items-center justify-center text-sm font-semibold shadow-(--ip-shadow-md)'
+          'text-ip-text-primary flex h-18 w-50 items-center justify-center text-sm font-semibold shadow-(--ip-shadow-md)'
         )}
       >
         {formatMessage(slideTemplate, { index: current + 1, total })}
