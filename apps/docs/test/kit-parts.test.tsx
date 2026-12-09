@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { KIT_PARTS, KitPart } from '@/components/runner-kit/kit-part';
 import { KitButton } from '@/components/runner-kit/kit-actions';
+import { KitInput } from '@/components/runner-kit/kit-fields';
+import { KitSlider } from '@/components/runner-kit/kit-range';
+import { KitCheckbox, KitSwitch } from '@/components/runner-kit/kit-selection';
+import { KitToast } from '@/components/runner-kit/kit-surfaces';
 import { kitTranslations } from '@/lib/kit-translations';
 import { PART_SLUGS } from '@/lib/parts';
 
@@ -39,6 +44,11 @@ describe('runner kit', () => {
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
     expect(toggle).not.toBeChecked();
+    renderPart('checkbox');
+    const checkbox = screen.getByRole('checkbox', { name: t.remember });
+    expect(checkbox).toBeChecked();
+    fireEvent.click(checkbox);
+    expect(checkbox).not.toBeChecked();
   });
 
   it('uses a native range for the slider', () => {
@@ -92,5 +102,111 @@ describe('runner kit', () => {
     expect(screen.getByRole('button', { name: 'Discard' }).className).toMatch(
       /--ip-part-danger-bg/
     );
+  });
+});
+
+describe('runner kit controls owned by a parent', () => {
+  it.each([
+    ['switch', KitSwitch],
+    ['checkbox', KitCheckbox],
+  ] as const)(
+    'shares checked state between two %s instances',
+    (role, Control) => {
+      function Pair() {
+        const [checked, setChecked] = useState(false);
+        return (
+          <>
+            <Control
+              label="First"
+              checked={checked}
+              onCheckedChange={setChecked}
+            />
+            <Control
+              label="Second"
+              checked={checked}
+              onCheckedChange={setChecked}
+            />
+          </>
+        );
+      }
+
+      render(<Pair />);
+      const first = screen.getByRole(role, { name: 'First' });
+      const second = screen.getByRole(role, { name: 'Second' });
+      expect(first).not.toBeChecked();
+      expect(second).not.toBeChecked();
+      fireEvent.click(first);
+      expect(second).toBeChecked();
+      fireEvent.click(second);
+      expect(first).not.toBeChecked();
+    }
+  );
+
+  it('validates an empty controlled input and follows parent updates', () => {
+    const onValueChange = vi.fn();
+    const props = {
+      label: t.sendTo,
+      rule: 'email',
+      type: 'email',
+      errorMessage: t.badEmail,
+      onValueChange,
+    } as const;
+    const { rerender } = render(<KitInput {...props} value="" />);
+    const input = screen.getByRole('textbox', { name: t.sendTo });
+
+    expect(input).toHaveValue('');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(t.badEmail);
+    fireEvent.change(input, { target: { value: 'team@example.com' } });
+    expect(onValueChange).toHaveBeenCalledWith('team@example.com');
+    expect(input).toHaveValue('');
+
+    rerender(<KitInput {...props} value="team@example.com" />);
+    expect(input).toHaveValue('team@example.com');
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(input).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('shows a controlled slider at zero and follows the parent value', () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(
+      <KitSlider label={t.volume} value={0} onValueChange={onValueChange} />
+    );
+    const slider = screen.getByRole('slider', { name: t.volume });
+
+    expect(slider).toHaveValue('0');
+    expect(slider).toHaveAttribute('aria-valuetext', '0%');
+    fireEvent.change(slider, { target: { value: '30' } });
+    expect(onValueChange).toHaveBeenCalledWith(30);
+    expect(slider).toHaveValue('0');
+
+    rerender(
+      <KitSlider label={t.volume} value={30} onValueChange={onValueChange} />
+    );
+    expect(slider).toHaveValue('30');
+    expect(slider).toHaveAttribute('aria-valuetext', '30%');
+    expect(screen.getByText('30%')).toBeVisible();
+  });
+});
+
+describe('runner kit toast tones', () => {
+  it('keeps the default success surface and supports a warning surface', () => {
+    const { rerender } = render(
+      <KitToast title={t.saved} body={t.savedBody} />
+    );
+    const status = screen.getByRole('status');
+    expect(status).toHaveClass('bg-ip-raised');
+    expect(within(status).getByText(t.saved)).toHaveClass('text-ip-success');
+
+    rerender(
+      <KitToast title="Digest is off" body="Turn it on." tone="warning" />
+    );
+    expect(status).toHaveClass('bg-ip-warning-tint');
+    expect(status).not.toHaveClass('bg-ip-raised');
+    expect(within(status).getByText('Digest is off')).toHaveClass(
+      'text-ip-warning'
+    );
+    expect(status.querySelector('svg')).toHaveClass('lucide-triangle-alert');
+    expect(status.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 });

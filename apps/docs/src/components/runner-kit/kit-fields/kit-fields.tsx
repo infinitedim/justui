@@ -23,14 +23,17 @@ const RULES = {
  */
 export function KitInput({
   label,
+  value: controlledValue,
   defaultValue,
+  onValueChange,
   rule,
   errorMessage,
   type = 'text',
   className,
 }: KitInputProps) {
   const id = useId();
-  const [value, setValue] = useState(defaultValue);
+  const [localValue, setLocalValue] = useState(defaultValue ?? '');
+  const value = controlledValue ?? localValue;
   const invalid = !RULES[rule].test(value);
   return (
     <div className={cn('flex w-full flex-col gap-1.5', className)}>
@@ -43,7 +46,11 @@ export function KitInput({
         value={value}
         spellCheck={false}
         autoComplete="off"
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => {
+          const next = event.currentTarget.value;
+          if (controlledValue === undefined) setLocalValue(next);
+          onValueChange?.(next);
+        }}
         aria-invalid={invalid}
         aria-describedby={invalid ? `${id}-error` : undefined}
         className={cn(

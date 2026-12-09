@@ -9,11 +9,14 @@ import type { KitSliderProps } from './kit-range.types';
 /** Native range input styled by `.ip-range` in globals.css. */
 export function KitSlider({
   label,
+  value: controlledValue,
   defaultValue = 60,
+  onValueChange,
   className,
 }: KitSliderProps) {
   const id = useId();
-  const [value, setValue] = useState(defaultValue);
+  const [localValue, setLocalValue] = useState(defaultValue);
+  const value = controlledValue ?? localValue;
   return (
     <div className={cn('flex w-full flex-col gap-2', className)}>
       <div className="flex justify-between">
@@ -31,7 +34,11 @@ export function KitSlider({
         max={100}
         value={value}
         aria-valuetext={`${value}%`}
-        onChange={(event) => setValue(Number(event.target.value))}
+        onChange={(event) => {
+          const next = event.currentTarget.valueAsNumber;
+          if (controlledValue === undefined) setLocalValue(next);
+          onValueChange?.(next);
+        }}
         className="ip-range"
         style={{ '--ip-range-value': `${value}%` }}
       />

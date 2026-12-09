@@ -89,5 +89,31 @@ for (const preset of PRESETS) {
       const progress = page.getByRole('progressbar', { name: 'Uploading' });
       await expectHeight(progress);
     });
+
+    test('carousel targets fit a pointer and work from the keyboard', async ({
+      page,
+    }) => {
+      const dots = page.getByRole('group', { name: 'Slides' });
+      const buttons = dots.getByRole('button', { name: /Go to slide/ });
+      await expect(buttons).toHaveCount(3);
+      for (const button of await buttons.all()) {
+        const box = await button.boundingBox();
+        expect(box?.width).toBeGreaterThanOrEqual(24);
+        expect(box?.height).toBeGreaterThanOrEqual(24);
+      }
+      const second = dots.getByRole('button', { name: 'Go to slide 2' });
+      await second.click({ position: { x: 2, y: 2 } });
+      await expect(second).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByText('Slide 2 of 3')).toBeVisible();
+
+      await page.keyboard.press('Tab');
+      const third = dots.getByRole('button', { name: 'Go to slide 3' });
+      await expect(third).toBeFocused();
+      await expect(third).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('Space');
+      await expect(third).toHaveAttribute('aria-current', 'true');
+      await expect(second).not.toHaveAttribute('aria-current');
+      await expect(page.getByText('Slide 3 of 3')).toBeVisible();
+    });
   });
 }

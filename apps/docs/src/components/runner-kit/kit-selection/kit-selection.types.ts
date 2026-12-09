@@ -1,18 +1,25 @@
-export interface KitSwitchProps {
+interface KitCheckLabelProps {
   label: string;
-  defaultChecked?: boolean;
   /** Keep the label for assistive tech only. */
   hideLabel?: boolean;
   className?: string;
 }
 
-export interface KitCheckboxProps {
-  label: string;
-  defaultChecked?: boolean;
-  /** Keep the label for assistive tech only. */
-  hideLabel?: boolean;
-  className?: string;
-}
+type KitCheckedProps =
+  | {
+      checked: boolean;
+      defaultChecked?: never;
+      onCheckedChange: (checked: boolean) => void;
+    }
+  | {
+      checked?: never;
+      defaultChecked?: boolean;
+      onCheckedChange?: (checked: boolean) => void;
+    };
+
+export type KitSwitchProps = KitCheckLabelProps & KitCheckedProps;
+
+export type KitCheckboxProps = KitCheckLabelProps & KitCheckedProps;
 
 export interface KitRadioGroupProps {
   /** Accessible name of the group. */

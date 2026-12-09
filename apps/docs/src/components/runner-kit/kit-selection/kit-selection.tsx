@@ -16,7 +16,9 @@ const focusRing =
  */
 export function KitSwitch({
   label,
+  checked,
   defaultChecked,
+  onCheckedChange,
   hideLabel,
   className,
 }: KitSwitchProps) {
@@ -30,7 +32,13 @@ export function KitSwitch({
       <input
         type="checkbox"
         role="switch"
+        checked={checked}
         defaultChecked={defaultChecked}
+        onChange={
+          onCheckedChange
+            ? (event) => onCheckedChange(event.currentTarget.checked)
+            : undefined
+        }
         className="peer sr-only"
       />
       <span
@@ -56,7 +64,9 @@ export function KitSwitch({
 /** Native checkbox with an ink fill and an on-inverse check when checked. */
 export function KitCheckbox({
   label,
+  checked,
   defaultChecked,
+  onCheckedChange,
   hideLabel,
   className,
 }: KitCheckboxProps) {
@@ -69,7 +79,13 @@ export function KitCheckbox({
     >
       <input
         type="checkbox"
+        checked={checked}
         defaultChecked={defaultChecked}
+        onChange={
+          onCheckedChange
+            ? (event) => onCheckedChange(event.currentTarget.checked)
+            : undefined
+        }
         className="peer sr-only"
       />
       <span

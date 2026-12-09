@@ -1,4 +1,4 @@
-import { CircleCheck } from 'lucide-react';
+import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import {
   kitCardDescription,
@@ -46,30 +46,35 @@ export function KitCard({
   );
 }
 
-/** Status toast. Only the icon and the title carry the success color. */
+/** Status toast. Only the icon and the title carry the status text color. */
 export function KitToast({
   title,
   body,
+  tone = 'success',
   size = 'sm',
   className,
 }: KitToastProps) {
+  const warning = tone === 'warning';
+  const Icon = warning ? TriangleAlert : CircleCheck;
+  const statusColor = warning ? 'text-ip-warning' : 'text-ip-success';
   return (
     <div
       role="status"
       className={cn(
         kitSurface,
-        'bg-ip-raised flex max-w-full items-start gap-3 px-4 py-3.5 shadow-(--ip-shadow-lg)',
+        'flex max-w-full items-start gap-3 px-4 py-3.5 shadow-(--ip-shadow-lg)',
+        warning ? 'bg-ip-warning-tint' : 'bg-ip-raised',
         size === 'sm' ? 'w-65' : 'w-75',
         className
       )}
     >
-      <CircleCheck
+      <Icon
         size={18}
         aria-hidden="true"
-        className="text-ip-success mt-px shrink-0"
+        className={cn(statusColor, 'mt-px shrink-0')}
       />
       <div className="flex flex-col gap-0.5">
-        <span className="text-ip-success text-sm font-(--ip-strong-weight)">
+        <span className={cn(statusColor, 'text-sm font-(--ip-strong-weight)')}>
           {title}
         </span>
         <span className="text-ip-text-secondary text-[13px]/4.5">{body}</span>

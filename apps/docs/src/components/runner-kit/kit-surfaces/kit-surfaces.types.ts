@@ -13,6 +13,7 @@ export interface KitCardProps {
 export interface KitToastProps {
   title: string;
   body: string;
+  tone?: 'success' | 'warning';
   size?: KitSurfaceSize;
   className?: string;
 }
