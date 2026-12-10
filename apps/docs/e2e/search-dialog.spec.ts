@@ -86,25 +86,32 @@ test.describe('Long search results', () => {
       await trigger.press('Enter');
       const dialog = page.getByRole('dialog');
       const input = dialog.getByRole('combobox');
-      const options = dialog.getByRole('listbox').getByRole('option');
+      const listbox = dialog.getByRole('listbox');
+      const options = listbox.getByRole('option');
       const first = options.first();
       const last = options.last();
 
       await input.fill('button');
       await expect.poll(() => options.count()).toBeGreaterThan(20);
+      await expect(listbox).toHaveCSS('max-height', '400px');
+      await expect
+        .poll(() => listbox.evaluate((el) => el.scrollHeight - el.clientHeight))
+        .toBeGreaterThan(0);
       await expect(first).toHaveAttribute('aria-selected', 'true');
-      await input.press('ArrowUp');
-      await expect(last).toHaveAttribute('aria-selected', 'true');
-      await expect(last).toBeInViewport({ ratio: 1 });
-      await expect(input).toHaveAttribute(
-        'aria-activedescendant',
-        (await last.getAttribute('id')) ?? ''
-      );
 
-      await input.press('ArrowDown');
-      await expect(first).toHaveAttribute('aria-selected', 'true');
-      await expect(first).toBeInViewport({ ratio: 1 });
-      await expect(input).toBeFocused();
+      for (const [key, option] of [
+        ['ArrowUp', last],
+        ['ArrowDown', first],
+      ] as const) {
+        await input.press(key);
+        await expect(option).toHaveAttribute('aria-selected', 'true');
+        await expect(option).toBeInViewport({ ratio: 1 });
+        await expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          (await option.getAttribute('id')) ?? ''
+        );
+        await expect(input).toBeFocused();
+      }
       const scan = await new AxeBuilder({ page })
         .withRules('scrollable-region-focusable')
         .include('[role="dialog"]')
