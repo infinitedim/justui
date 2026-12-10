@@ -101,12 +101,20 @@ describe('shared runner settings', () => {
 
 describe('saved feedback', () => {
   it('clears remembered state in both demo runners when removing a device', () => {
+    vi.useFakeTimers();
     const { left, right, liveRegions } = renderRunners();
+    const [notice] = liveRegions;
     fireEvent.click(right.getByRole('button', { name: 'Remove device' }));
     const remember = { name: 'Remember this device' };
     expect(left.getByRole('checkbox', remember)).not.toBeChecked();
     expect(right.getByRole('checkbox', remember)).not.toBeChecked();
-    expect(liveRegions[0]).toHaveTextContent(
+    expect(notice).toHaveTextContent(
+      'This demo no longer remembers the device.'
+    );
+    fireEvent.click(left.getByRole('button', { name: 'Remove device' }));
+    expect(notice).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(100));
+    expect(notice).toHaveTextContent(
       'This demo no longer remembers the device.'
     );
   });

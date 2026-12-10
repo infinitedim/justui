@@ -21,25 +21,43 @@ export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
   const [notice, setNotice] = useState<NoticeKind | null>(null);
   const saved = useRef(INITIAL_DRAFT);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const repeatSaved = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  );
+  const repeatNotice = useRef<{
+    kind: NoticeKind;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
 
   useEffect(
     () => () => {
       clearTimeout(timer.current);
-      clearTimeout(repeatSaved.current);
+      clearTimeout(repeatNotice.current?.timer);
     },
     []
   );
 
   function announce(kind: NoticeKind | null) {
-    clearTimeout(repeatSaved.current);
-    setNotice(kind);
+    clearTimeout(repeatNotice.current?.timer);
+    repeatNotice.current = null;
+    if (kind === null || kind !== notice) {
+      setNotice(kind);
+      return;
+    }
+
+    // Clear the live text before reinserting an identical announcement.
+    setNotice(null);
+    repeatNotice.current = {
+      kind,
+      timer: setTimeout(() => {
+        repeatNotice.current = null;
+        setNotice(kind);
+      }, REPEAT_ANNOUNCEMENT_DELAY),
+    };
   }
 
   function hideSaved() {
-    clearTimeout(repeatSaved.current);
+    if (repeatNotice.current?.kind === 'saved') {
+      clearTimeout(repeatNotice.current.timer);
+      repeatNotice.current = null;
+    }
     setShowSaved(false);
     setNotice((current) => (current === 'saved' ? null : current));
   }
@@ -71,16 +89,7 @@ export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
     }
     saved.current = draft;
     setShowSaved(true);
-    if (notice === 'saved') {
-      // Clear the live text before reinserting an identical announcement.
-      announce(null);
-      repeatSaved.current = setTimeout(
-        () => setNotice('saved'),
-        REPEAT_ANNOUNCEMENT_DELAY
-      );
-    } else {
-      announce('saved');
-    }
+    announce('saved');
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const active = document.activeElement;

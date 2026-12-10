@@ -27,8 +27,21 @@ vi.mock('fumadocs-ui/components/dialog/search', () => ({
     children: React.ReactNode;
     open?: boolean;
   }) => (open ? <div data-testid="search-dialog">{children}</div> : null),
-  SearchDialogContent: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="search-content">{children}</div>
+  SearchDialogContent: ({
+    children,
+    className,
+  }: React.PropsWithChildren<{ className?: string }>) => (
+    <div data-testid="search-content" className={className}>
+      {children}
+    </div>
+  ),
+  SearchDialogHeader: ({
+    children,
+    className,
+  }: React.PropsWithChildren<{ className?: string }>) => (
+    <div data-testid="search-header" className={className}>
+      {children}
+    </div>
   ),
   SearchDialogInput: ({
     placeholder,
@@ -79,6 +92,8 @@ describe('CustomSearchDialog Component', () => {
     const input = screen.getByTestId('search-input');
     expect(input).toBeInTheDocument();
     expect(input).not.toHaveAttribute('placeholder');
+    expect(screen.getByTestId('search-content')).toHaveClass('fumadocs-theme');
+    expect(screen.getByTestId('search-header')).toContainElement(input);
 
     // Verify list renders empty state when data is 'empty'
     expect(screen.getByTestId('search-list')).toHaveTextContent('No items');

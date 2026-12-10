@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { render } from '@testing-library/react';
 
 import {
   i18n,
@@ -60,23 +61,43 @@ describe('Library Helpers', () => {
 
     it('returns correct baseOptions configuration', () => {
       const options = baseOptions('en');
-      expect(options.githubUrl).toBe('https://github.com/infinitedim/justui');
       expect(options.i18n).toBe(true);
       expect(options.nav?.url).toBe('/en');
     });
 
+    it.each(locales)('provides a named GitHub icon link in %s', (locale) => {
+      const github = baseOptions(locale).links?.find(
+        (link) => link.type === 'icon'
+      );
+      expect(github).toMatchObject({
+        url: 'https://github.com/infinitedim/justui',
+        external: true,
+        label: 'GitHub',
+        text: 'GitHub',
+      });
+      const { container } = render(github?.icon);
+      expect(container.querySelector('svg')).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
+    });
+
     it('localizes nav link labels instead of hardcoding English', () => {
       const linkText = (options: ReturnType<typeof baseOptions>) =>
-        options.links?.map((l) => (l as { text: string }).text);
+        options.links
+          ?.filter((link) => link.type === undefined || link.type === 'main')
+          .map((link) => link.text);
 
       expect(linkText(baseOptions('en'))).toEqual(['Docs', 'Components']);
       expect(linkText(baseOptions('id'))).toEqual(['Dokumentasi', 'Komponen']);
     });
 
     it('points the Components link at the components page', () => {
-      const urls = baseOptions('id').links?.map(
-        (l) => (l as { url: string }).url
-      );
+      const urls = baseOptions('id')
+        .links?.filter(
+          (link) => link.type === undefined || link.type === 'main'
+        )
+        .map((link) => link.url);
       expect(urls).toEqual(['/id/docs/introduction', '/id/docs/components']);
     });
   });
