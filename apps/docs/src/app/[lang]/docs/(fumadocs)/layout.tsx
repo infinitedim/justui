@@ -16,7 +16,11 @@ export default async function Layout({
     source.pageTree['en'] ?? { name: 'Docs', children: [] };
 
   return (
-    <DocsLayout {...baseOptions(lang)} tree={tree}>
+    <DocsLayout
+      {...baseOptions(lang)}
+      tree={tree}
+      containerProps={{ className: 'fumadocs-theme' }}
+    >
       {children}
     </DocsLayout>
   );

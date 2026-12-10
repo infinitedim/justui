@@ -51,8 +51,9 @@ function RunnerStatus({
     removed: copy.deviceRemoved,
   };
   return (
-    <div role="status" aria-atomic="true" className="sr-only">
-      {notice && <span key={notice.revision}>{message[notice.kind]}</span>}
+    // An explicit live region lets Orca announce these updates in Chromium.
+    <div aria-live="polite" aria-atomic="true" className="sr-only">
+      {notice && message[notice]}
     </div>
   );
 }

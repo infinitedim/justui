@@ -40,6 +40,7 @@ export function NotFoundRunner() {
   };
   return (
     <InkPaperPage
+      landingScrollbars
       nav={
         <SiteNav
           lang={lang}

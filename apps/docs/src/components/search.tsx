@@ -6,6 +6,7 @@ import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import {
   SearchDialog,
   SearchDialogContent,
+  SearchDialogHeader,
   SearchDialogInput,
   SearchDialogList,
 } from 'fumadocs-ui/components/dialog/search';
@@ -50,9 +51,11 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
           event.preventDefault();
           target.focus();
         }}
-        className="border-border bg-card max-w-2xl rounded-lg border-(length:--just-border-width) [box-shadow:var(--just-shadow-solid)]"
+        className="fumadocs-theme border-border max-w-2xl rounded-lg border-(length:--just-border-width) [box-shadow:var(--just-shadow-solid)]"
       >
-        <SearchDialogInput className="border-border bg-card text-foreground placeholder:text-muted w-full border-b-(length:--just-border-width) px-4 py-3 text-lg focus:outline-none" />
+        <SearchDialogHeader className="border-border focus-within:ring-accent-text focus-within:ring-2 focus-within:ring-inset">
+          <SearchDialogInput />
+        </SearchDialogHeader>
         <SearchDialogList
           items={query.data !== 'empty' ? query.data : null}
           className="max-h-100 overflow-y-auto p-2"

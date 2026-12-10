@@ -53,6 +53,7 @@ export default async function HomePage({
   return (
     <InstallOsProvider>
       <InkPaperPage
+        landingScrollbars
         nav={<SiteNav lang={lang} localeHrefs={localeHrefs} />}
         footer={<SiteFooter lang={lang} />}
       >

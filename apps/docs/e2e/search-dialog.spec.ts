@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
+import { PRESETS, THEMES, visitAs } from './helpers';
 
 test.describe('Search dialog', () => {
   test('Ctrl+K opens exactly one dialog, with locale-aware placeholder', async ({
@@ -66,10 +68,61 @@ test.describe('Search dialog', () => {
     await page.getByRole('button', { name: /Search docs/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(1);
   });
+});
 
-  test('docs pages have search too', async ({ page }) => {
-    await page.goto('/en/docs/introduction');
-    await page.keyboard.press('Control+k');
-    await expect(page.getByRole('dialog')).toHaveCount(1);
-  });
+test.describe('Documentation search and navigation', () => {
+  const locales = [
+    ['en', 'Installation', 'No results found'],
+    ['id', 'Instalasi', 'Tidak ada hasil ditemukan'],
+  ] as const;
+  for (const preset of PRESETS) {
+    for (const theme of THEMES) {
+      for (const [locale, query, empty] of locales) {
+        test(`docs search and GitHub link in ${locale} (${preset}, ${theme})`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width: 1280, height: 900 });
+          await visitAs(page, preset, theme);
+          await page.goto(`/${locale}/docs/introduction`);
+          const github = page.getByRole('link', {
+            name: 'GitHub',
+            exact: true,
+          });
+          await expect(github).toHaveAttribute(
+            'href',
+            'https://github.com/infinitedim/justui'
+          );
+          await expect(github.locator('svg')).toHaveAttribute(
+            'aria-hidden',
+            'true'
+          );
+
+          const trigger = page.locator('button[data-search-full]:visible');
+          await trigger.press('Enter');
+          const dialog = page.getByRole('dialog');
+          const input = dialog.getByRole('combobox');
+          await expect(input).toBeFocused();
+          expect((await input.boundingBox())?.width).toBeGreaterThan(120);
+
+          await input.fill('zqxvnosuchjustuipart');
+          await expect(dialog.getByRole('status')).toHaveText(empty);
+          const scan = () =>
+            new AxeBuilder({ page })
+              .withRules('color-contrast')
+              .include('[role="dialog"]')
+              .analyze();
+          expect((await scan()).violations).toEqual([]);
+
+          await input.fill(query);
+          await expect(
+            dialog.getByRole('option', { name: query, exact: true }).first()
+          ).toBeVisible();
+          expect((await scan()).violations).toEqual([]);
+          await input.press('Escape');
+          await expect(dialog).toBeHidden();
+          await expect(trigger).toBeFocused();
+        });
+      }
+    }
+  }
 });

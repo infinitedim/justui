@@ -11,25 +11,37 @@ const INITIAL_DRAFT: RunnerDraft = {
   remember: true,
 };
 const SAVED_DURATION = 4000;
+const REPEAT_ANNOUNCEMENT_DELAY = 100;
 
 type NoticeKind = 'warning' | 'saved' | 'removed';
 
 export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
   const [draft, setDraft] = useState(INITIAL_DRAFT);
   const [showSaved, setShowSaved] = useState(false);
-  const [notice, setNotice] = useState<{
-    kind: NoticeKind;
-    revision: number;
-  } | null>(null);
+  const [notice, setNotice] = useState<NoticeKind | null>(null);
   const saved = useRef(INITIAL_DRAFT);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const repeatSaved = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(repeatSaved.current);
+    },
+    []
+  );
 
   function announce(kind: NoticeKind | null) {
-    setNotice(
-      (current) => kind && { kind, revision: (current?.revision ?? 0) + 1 }
-    );
+    clearTimeout(repeatSaved.current);
+    setNotice(kind);
+  }
+
+  function hideSaved() {
+    clearTimeout(repeatSaved.current);
+    setShowSaved(false);
+    setNotice((current) => (current === 'saved' ? null : current));
   }
 
   const onChange: RunnerChange = (key, value) => {
@@ -54,13 +66,21 @@ export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
     if (!isKitInputValid('email', draft.email)) {
       form.querySelector<HTMLInputElement>('input[type=email]')?.focus();
       clearTimeout(timer.current);
-      setShowSaved(false);
-      setNotice((current) => (current?.kind === 'saved' ? null : current));
+      hideSaved();
       return;
     }
     saved.current = draft;
     setShowSaved(true);
-    announce('saved');
+    if (notice === 'saved') {
+      // Clear the live text before reinserting an identical announcement.
+      announce(null);
+      repeatSaved.current = setTimeout(
+        () => setNotice('saved'),
+        REPEAT_ANNOUNCEMENT_DELAY
+      );
+    } else {
+      announce('saved');
+    }
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const active = document.activeElement;
@@ -70,8 +90,7 @@ export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
       ) {
         form.querySelector<HTMLButtonElement>('[data-part=button]')?.focus();
       }
-      setShowSaved(false);
-      setNotice((current) => (current?.kind === 'saved' ? null : current));
+      hideSaved();
     }, SAVED_DURATION);
   }
 

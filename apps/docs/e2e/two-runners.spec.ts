@@ -146,7 +146,7 @@ test('shows and removes both toast endpoints while returning focus to Save', asy
   const pill = section.getByRole('button', { name: /31 toast/ });
   await expect(pill).toBeVisible();
   await expect(section.locator('path[data-l=toast]')).toHaveCount(2);
-  await expect(section.getByRole('status')).toHaveText(
+  await expect(section.locator('[aria-live="polite"]')).toHaveText(
     'Saved. Notification settings updated.'
   );
   await pill.focus();
