@@ -1,105 +1,239 @@
-#![expect(
-    clippy::missing_errors_doc,
-    clippy::missing_panics_doc,
-    clippy::needless_pass_by_value,
-    clippy::too_many_lines,
-    clippy::unwrap_used,
-    reason = "legacy: fix when touched"
-)]
+//! Print registry component metadata or diagnostics for the current project.
 
 use anyhow::Result;
-use regex::Regex;
+use serde::{Deserialize, Serialize};
 
+use super::inspection::{ComponentSummary, SCHEMA_VERSION, print_json};
 use crate::config::JustUIConfig;
-use crate::registry::RegistryClient;
+use crate::errors::RegistryError;
+use crate::registry::{RegistryClient, RegistryIndex};
 use crate::utils::logger;
 
-pub fn run(component_name: Option<String>) -> Result<()> {
-    let version = env!("CARGO_PKG_VERSION");
+const CLI_VERSION: &str = env!("CARGO_PKG_VERSION");
+const PUBSPEC_FILE: &str = "pubspec.yaml";
 
+#[derive(Serialize)]
+struct ComponentInfo<'a> {
+    version: u8,
+    component: ComponentSummary<'a>,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum FileStatus {
+    Found,
+    NotFound,
+    ReadError,
+}
+
+impl FileStatus {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Found => "[found]",
+            Self::NotFound => "[not found]",
+            Self::ReadError => "[read error]",
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Diagnostics<'a> {
+    version: u8,
+    cli_version: &'static str,
+    config: ConfigDiagnostics<'a>,
+    project: ProjectDiagnostics,
+    registry: RegistryDiagnostics<'a>,
+}
+
+#[derive(Serialize)]
+struct ConfigDiagnostics<'a> {
+    status: FileStatus,
+    file: &'static str,
+    components_dir: Option<&'a str>,
+    tokens_dir: Option<&'a str>,
+    shared_dir: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+struct ProjectDiagnostics {
+    status: FileStatus,
+    file: &'static str,
+    name: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum RegistryStatus {
+    Ok,
+    Unreachable,
+}
+
+#[derive(Serialize)]
+struct RegistryDiagnostics<'a> {
+    status: RegistryStatus,
+    index_version: Option<&'a str>,
+    component_count: Option<usize>,
+}
+
+impl<'a> From<Option<&'a RegistryIndex>> for RegistryDiagnostics<'a> {
+    fn from(index: Option<&'a RegistryIndex>) -> Self {
+        Self {
+            status: index.map_or(RegistryStatus::Unreachable, |_| RegistryStatus::Ok),
+            index_version: index.map(|index| index.version.as_str()),
+            component_count: index.map(|index| index.components.len()),
+        }
+    }
+}
+
+/// Prints component metadata or project diagnostics in text or versioned JSON.
+///
+/// # Errors
+/// Returns an error if a requested component is missing, its registry fails to
+/// load, or JSON serialization fails. A failed diagnostic registry probe is
+/// reported as an unreachable registry.
+pub fn run(component_name: Option<&str>, json: bool) -> Result<()> {
     let config_file = JustUIConfig::CONFIG_FILE_NAME;
-    let config_path = std::path::Path::new(config_file);
+    let (config_status, config_source) = read_diagnostic_file(config_file);
+    let config = config_source
+        .as_deref()
+        .map_or_else(JustUIConfig::default, JustUIConfig::from_yaml);
+    let client = RegistryClient::new(config.registry_url.clone());
 
-    let (config_status, config) = if config_path.exists() {
-        match std::fs::read_to_string(config_path) {
-            Ok(content) => ("[found]".to_string(), JustUIConfig::from_yaml(&content)),
-            Err(_) => ("[read error]".to_string(), JustUIConfig::default()),
-        }
-    } else {
-        ("[not found]".to_string(), JustUIConfig::default())
-    };
-
-    if let Some(ref name) = component_name {
-        logger::info(&format!("Component info for \"{name}\""));
-        let client = RegistryClient::new(config.registry_url);
-        if let Ok(index) = client.fetch_index()
-            && let Some(c) = index.components.iter().find(|comp| comp.name == *name)
-        {
-            logger::stdout(&format!("{} ({})", c.name, c.description));
-            logger::stdout(&format!("Version: {}", c.version));
-            logger::stdout(&format!("Category: {}", c.category));
-            return Ok(());
-        }
-        return Err(anyhow::anyhow!(
-            "Component \"{name}\" not found in registry"
-        ));
+    if let Some(name) = component_name {
+        return print_component(&client, name, json);
     }
 
-    logger::stdout(&format!("JustUI CLI v{version}"));
-    logger::stdout("");
+    let project = read_project();
+    // An offline registry is an ordinary result for this diagnostic command.
+    let index = client.fetch_index().ok();
+    let registry = RegistryDiagnostics::from(index.as_ref());
 
-    logger::stdout("Config");
-    logger::stdout(&format!(
-        "  {:<14}: {} {}",
-        "File", config_file, config_status
-    ));
-    logger::stdout(&format!(
-        "  {:<14}: {}",
-        "Components", config.components_dir
-    ));
-    logger::stdout(&format!("  {:<14}: {}", "Tokens", config.tokens_dir));
-    logger::stdout(&format!("  {:<14}: {}", "Shared", config.shared_dir));
-    logger::stdout(&format!(
-        "  {:<14}: {}",
-        "Registry URL", config.registry_url
-    ));
-    logger::stdout("");
-
-    let pubspec_path = std::path::Path::new("pubspec.yaml");
-    let (pubspec_status, project_name) = if pubspec_path.exists() {
-        let content = std::fs::read_to_string(pubspec_path).unwrap_or_default();
-        let re = Regex::new(r"(?m)^name:\s*(.+)$").unwrap();
-        let name = re
-            .captures(&content)
-            .and_then(|caps| caps.get(1))
-            .map_or_else(|| "-".to_string(), |m| m.as_str().trim().to_string());
-        ("[found]".to_string(), name)
+    if json {
+        let available = config_source.is_some();
+        print_json(&Diagnostics {
+            version: SCHEMA_VERSION,
+            cli_version: CLI_VERSION,
+            config: ConfigDiagnostics {
+                status: config_status,
+                file: config_file,
+                components_dir: available.then_some(config.components_dir.as_str()),
+                tokens_dir: available.then_some(config.tokens_dir.as_str()),
+                shared_dir: available.then_some(config.shared_dir.as_str()),
+            },
+            project,
+            registry,
+        })
     } else {
-        ("[not found]".to_string(), "-".to_string())
-    };
+        print_diagnostics(&config, config_status, &project, &registry);
+        Ok(())
+    }
+}
+
+fn read_diagnostic_file(path: &str) -> (FileStatus, Option<String>) {
+    match std::fs::read_to_string(path) {
+        Ok(content) => (FileStatus::Found, Some(content)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => (FileStatus::NotFound, None),
+        Err(_) => (FileStatus::ReadError, None),
+    }
+}
+
+fn read_project() -> ProjectDiagnostics {
+    #[derive(Deserialize)]
+    struct Pubspec {
+        name: Option<String>,
+    }
+
+    let (status, source) = read_diagnostic_file(PUBSPEC_FILE);
+    let name = source
+        .and_then(|source| serde_saphyr::from_str::<Pubspec>(&source).ok())
+        .and_then(|pubspec| pubspec.name);
+    ProjectDiagnostics {
+        status,
+        file: PUBSPEC_FILE,
+        name,
+    }
+}
+
+fn print_component(client: &RegistryClient, name: &str, json: bool) -> Result<()> {
+    let printable_name = logger::terminal_text(name);
+    if !json {
+        logger::info(&format!("Component info for \"{printable_name}\""));
+    }
+    let index = client.fetch_index()?;
+    let component = index
+        .components
+        .iter()
+        .find(|component| component.name == name)
+        .ok_or_else(|| RegistryError::ComponentNotFound(printable_name.into_owned()))?;
+
+    if json {
+        print_json(&ComponentInfo {
+            version: SCHEMA_VERSION,
+            component: component.into(),
+        })
+    } else {
+        logger::stdout(&format!(
+            "{} ({})",
+            component.name,
+            logger::terminal_text(&component.description)
+        ));
+        logger::stdout(&format!(
+            "Version: {}",
+            logger::terminal_text(&component.version)
+        ));
+        logger::stdout(&format!(
+            "Category: {}",
+            logger::terminal_text(&component.category)
+        ));
+        Ok(())
+    }
+}
+
+fn print_diagnostics(
+    config: &JustUIConfig,
+    config_status: FileStatus,
+    project: &ProjectDiagnostics,
+    registry: &RegistryDiagnostics<'_>,
+) {
+    fn field(label: &str, value: &str) {
+        logger::stdout(&format!("  {label:<14}: {}", logger::terminal_text(value)));
+    }
+
+    logger::stdout(&format!("JustUI CLI v{CLI_VERSION}"));
+    logger::stdout("");
+    logger::stdout("Config");
+    field(
+        "File",
+        &format!(
+            "{} {}",
+            JustUIConfig::CONFIG_FILE_NAME,
+            config_status.label()
+        ),
+    );
+    field("Components", &config.components_dir);
+    field("Tokens", &config.tokens_dir);
+    field("Shared", &config.shared_dir);
+    field("Registry URL", &config.registry_url);
+    logger::stdout("");
 
     logger::stdout("Project");
-    logger::stdout(&format!("  {:<14}: {}", "pubspec.yaml", pubspec_status));
-    logger::stdout(&format!("  {:<14}: {}", "Project name", project_name));
+    field(project.file, project.status.label());
+    field("Project name", project.name.as_deref().unwrap_or("-"));
     logger::stdout("");
 
-    let client = RegistryClient::new(config.registry_url);
     logger::stdout("Registry");
-    if let Ok(index) = client.fetch_index() {
-        logger::stdout(&format!("  {:<14}: OK", "Status"));
-        logger::stdout(&format!("  {:<14}: {}", "Index version", index.version));
-        logger::stdout(&format!(
-            "  {:<14}: {}",
-            "Components",
-            index.components.len()
-        ));
-    } else {
-        logger::stdout(&format!("  {:<14}: Unreachable", "Status"));
-        logger::stdout(&format!("  {:<14}: -", "Index version"));
-        logger::stdout(&format!("  {:<14}: -", "Components"));
-    }
-
-    Ok(())
+    let status = match registry.status {
+        RegistryStatus::Ok => "OK",
+        RegistryStatus::Unreachable => "Unreachable",
+    };
+    field("Status", status);
+    field("Index version", registry.index_version.unwrap_or("-"));
+    field(
+        "Components",
+        &registry
+            .component_count
+            .map_or_else(|| "-".to_string(), |count| count.to_string()),
+    );
 }
 
 #[cfg(test)]

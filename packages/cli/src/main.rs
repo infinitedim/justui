@@ -44,7 +44,7 @@ struct Cli {
     #[arg(short = 'v', long = "verbose", action = clap::ArgAction::Count, global = true)]
     verbose: u8,
 
-    /// Output results in machine-readable JSON format
+    /// Output list, search, or info results in machine-readable JSON format
     #[arg(long = "json", global = true)]
     json: bool,
 
@@ -149,8 +149,8 @@ enum Commands {
         /// Preview component addition without writing files to disk
         #[arg(long = "dry-run")]
         dry_run: bool,
-        /// Display file diffs before applying changes
-        #[arg(long = "diff")]
+        /// Preview component addition with file diffs and no writes
+        #[arg(long = "diff", visible_alias = "show-diff")]
         show_diff: bool,
         /// Add all available components
         #[arg(long = "all")]
@@ -414,8 +414,10 @@ async fn main() -> ExitCode {
             file,
             raw,
         } => commands::view::run(component, file, raw, auto_yes),
-        Commands::Search { query, category } => commands::search::run(query, category),
-        Commands::Info { component } => commands::info::run(component),
+        Commands::Search { query, category } => {
+            commands::search::run(&query, category.as_deref(), cli.json)
+        }
+        Commands::Info { component } => commands::info::run(component.as_deref(), cli.json),
         Commands::Preset {
             subcommand,
             name,

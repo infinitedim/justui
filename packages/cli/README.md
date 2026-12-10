@@ -74,12 +74,17 @@ justui add
 # Preview without writing files
 justui add button --dry-run
 
-# Show diff before each file write
+# Preview changes, including diffs, without writing files
 justui add button --diff
 
 # Skip all confirmation prompts
 justui add button -y
 ```
+
+For a custom registry, `--dry-run` and `--diff` (also `--show-diff`) use
+existing trust or ask for confirmation for that invocation. Pass
+`--trust-registry` or set `JUSTUI_TRUST_REGISTRY=1` to authorize a
+non-interactive preview. Previews leave the trust store untouched.
 
 The CLI will:
 
@@ -121,7 +126,13 @@ Search the registry by name, description, or category.
 ```bash
 justui search button
 justui search input --category primitives
+justui search button --json
 ```
+
+The JSON response has `version: 1` and a `components` array. Each item has
+string fields `name`, `description`, `version`, and `category`. Exact
+output order follows the search order, with name matches before other
+matches. An empty search result returns an empty array.
 
 ---
 
@@ -131,7 +142,27 @@ Show CLI version, active config, and registry connection status.
 
 ```bash
 justui info
+justui info button --json
+justui info --json
 ```
+
+`info <component> --json` returns `version: 1` and a `component` object
+with the same fields as a search result. A missing component exits with code
+1. Network and integrity errors use codes 3 and 4.
+
+`info --json` returns `version: 1` and these fields:
+
+| Field | Shape |
+| --- | --- |
+| `cli_version` | Installed CLI version. |
+| `config` | `file`, `status`, `components_dir`, `tokens_dir`, `shared_dir`. |
+| `project` | `file`, `status`, `name`. |
+| `registry` | `status` (`ok` or `unreachable`), `index_version`, `component_count`. |
+
+File statuses are `found`, `not_found`, and `read_error`. Unavailable
+values are `null`. An unreachable registry still returns a diagnostics
+document and exits successfully. JSON output goes to stdout and diagnostic
+messages go to stderr.
 
 ---
 

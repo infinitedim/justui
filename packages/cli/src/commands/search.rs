@@ -1,141 +1,130 @@
-#![expect(
-    clippy::missing_errors_doc,
-    clippy::needless_pass_by_value,
-    clippy::too_many_lines,
-    reason = "legacy: fix when touched"
-)]
+//! Search the registry by component name, description, or category.
 
 use anyhow::Result;
+use serde::Serialize;
 use std::collections::HashMap;
 
+use super::inspection::{ComponentSummary, SCHEMA_VERSION, print_json};
 use crate::config::JustUIConfig;
 use crate::registry::{RegistryClient, RegistryComponent};
 use crate::utils::logger;
 
-pub fn run(query: String, category: Option<String>) -> Result<()> {
-    let registry_url = if let Ok(content) = std::fs::read_to_string(JustUIConfig::CONFIG_FILE_NAME)
-    {
-        JustUIConfig::from_yaml(&content).registry_url
-    } else {
-        JustUIConfig::DEFAULT_REGISTRY_URL.to_string()
-    };
+#[derive(Serialize)]
+struct SearchResults<'a> {
+    version: u8,
+    components: Vec<ComponentSummary<'a>>,
+}
 
-    let client = RegistryClient::new(registry_url);
-    let index = match client.fetch_index() {
-        Ok(idx) => idx,
-        Err(e) => {
-            anyhow::bail!("Failed to fetch registry: {e}");
-        }
-    };
-
+/// Searches the registry and emits text or versioned JSON.
+///
+/// # Errors
+/// Returns an error if the registry cannot be fetched or the results cannot be serialized.
+pub fn run(query: &str, category: Option<&str>, json: bool) -> Result<()> {
+    let registry_url = std::fs::read_to_string(JustUIConfig::CONFIG_FILE_NAME).map_or_else(
+        |_| JustUIConfig::DEFAULT_REGISTRY_URL.to_string(),
+        |content| JustUIConfig::from_yaml(&content).registry_url,
+    );
+    let index = RegistryClient::new(registry_url).fetch_index()?;
     let query_lc = query.to_lowercase();
-    let category_lc = category.as_deref().map(str::to_lowercase);
+    let category_lc = category.map(str::to_lowercase);
+    let results = search_components(&index.components, &query_lc, category_lc.as_deref());
 
-    let mut name_matches: Vec<&RegistryComponent> = Vec::new();
-    let mut other_matches: Vec<&RegistryComponent> = Vec::new();
+    if json {
+        return print_json(&SearchResults {
+            version: SCHEMA_VERSION,
+            components: results.into_iter().map(ComponentSummary::from).collect(),
+        });
+    }
 
-    for comp in &index.components {
-        let name_lc = comp.name.to_lowercase();
-        let desc_lc = comp.description.to_lowercase();
-        let cat_lc = comp.category.to_lowercase();
+    print_results(&results, query, &query_lc);
+    Ok(())
+}
 
-        if let Some(ref cf) = category_lc
-            && &cat_lc != cf
-        {
+fn search_components<'a>(
+    components: &'a [RegistryComponent],
+    query: &str,
+    category: Option<&str>,
+) -> Vec<&'a RegistryComponent> {
+    let mut name_matches = Vec::new();
+    let mut other_matches = Vec::new();
+
+    for component in components {
+        let category_lc = component.category.to_lowercase();
+        if category.is_some_and(|filter| filter != category_lc) {
             continue;
         }
 
-        let name_match = name_lc.contains(&query_lc);
-        let desc_match = desc_lc.contains(&query_lc);
-        let cat_match = cat_lc.contains(&query_lc);
-
-        if name_match {
-            name_matches.push(comp);
-        } else if desc_match || cat_match {
-            other_matches.push(comp);
+        if component.name.contains(query) {
+            name_matches.push(component);
+        } else if component.description.to_lowercase().contains(query)
+            || category_lc.contains(query)
+        {
+            other_matches.push(component);
         }
     }
 
-    let results: Vec<&RegistryComponent> = name_matches.into_iter().chain(other_matches).collect();
+    name_matches.extend(other_matches);
+    name_matches
+}
 
+fn print_results(results: &[&RegistryComponent], query: &str, query_lc: &str) {
+    let query = logger::terminal_text(query);
     if results.is_empty() {
         logger::stdout(&format!("No components found matching \"{query}\"."));
-        return Ok(());
+        return;
     }
 
     logger::stdout(&format!("Search results for \"{query}\":\n"));
-
-    let mut grouped: HashMap<String, Vec<&&RegistryComponent>> = HashMap::new();
-    let mut category_order: Vec<String> = Vec::new();
-    for comp in &results {
-        if !grouped.contains_key(&comp.category) {
-            category_order.push(comp.category.clone());
+    let mut groups: HashMap<&str, Vec<&RegistryComponent>> = HashMap::new();
+    let mut category_order = Vec::new();
+    for &component in results {
+        let category = component.category.as_str();
+        if !groups.contains_key(category) {
+            category_order.push(category);
         }
-        grouped.entry(comp.category.clone()).or_default().push(comp);
+        groups.entry(category).or_default().push(component);
     }
 
-    for cat in &category_order {
-        let comps = &grouped[cat];
+    let dot = logger::paint_stdout("\u{25cf}", 32);
+    for category in category_order {
+        let mut chars = category.chars();
+        let title = chars.next().map_or_else(String::new, |c| {
+            c.to_uppercase().to_string() + chars.as_str()
+        });
+        logger::stdout(&format!("  {}:", logger::terminal_text(&title)));
 
-        let capitalized = {
-            let mut chars = cat.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(c) => c.to_uppercase().to_string() + chars.as_str(),
-            }
-        };
-        logger::stdout(&format!("  {capitalized}:"));
-
-        for comp in comps {
-            let dot = "\x1B[32m●\x1B[0m";
-
-            let highlighted_name = highlight_query(&comp.name, &query_lc);
-
-            let visible_name_len = comp.name.len();
-            let name_padding = if visible_name_len < 16 {
-                " ".repeat(16 - visible_name_len)
-            } else {
-                String::new()
-            };
-            let version_str = format!("(v{})", comp.version);
-            let version_padded = format!("{version_str:<10}");
+        for component in &groups[category] {
+            let name = highlight_name(&component.name, query_lc);
+            let padding = " ".repeat(16usize.saturating_sub(component.name.len()));
+            let version = format!("(v{})", logger::terminal_text(&component.version));
+            let description = logger::terminal_text(&component.description);
             logger::stdout(&format!(
-                "    {} {}{} {} {}",
-                dot, highlighted_name, name_padding, version_padded, comp.description
+                "    {dot} {name}{padding} {version:<10} {description}"
             ));
         }
     }
 
     logger::stdout("");
     logger::stdout(&format!("{} component(s) found.", results.len()));
-
-    Ok(())
 }
 
-fn highlight_query(text: &str, query: &str) -> String {
-    if query.is_empty() {
-        return text.to_string();
+fn highlight_name<'a>(name: &'a str, query: &str) -> std::borrow::Cow<'a, str> {
+    use std::borrow::Cow;
+
+    if !logger::stdout_has_color() || query.is_empty() {
+        return Cow::Borrowed(name);
     }
 
-    let text_lc = text.to_lowercase();
-    let mut result = String::new();
-    let mut last = 0usize;
-    let mut search_from = 0usize;
-
-    while let Some(pos) = text_lc[search_from..].find(query) {
-        let abs_pos = search_from + pos;
-        result.push_str(&text[last..abs_pos]);
-        result.push_str("\x1B[33m");
-        result.push_str(&text[abs_pos..abs_pos + query.len()]);
-        result.push_str("\x1B[0m");
-        last = abs_pos + query.len();
-        search_from = last;
-        if search_from >= text.len() {
-            break;
-        }
+    // Registry slugs are lowercase ASCII, so matching preserves byte boundaries.
+    let mut highlighted = String::new();
+    let mut last = 0;
+    for (start, matched) in name.match_indices(query) {
+        highlighted.push_str(&name[last..start]);
+        highlighted.push_str(&logger::paint_stdout(matched, 33));
+        last = start + matched.len();
     }
-    result.push_str(&text[last..]);
-    result
+    highlighted.push_str(&name[last..]);
+    Cow::Owned(highlighted)
 }
 
 #[cfg(test)]
@@ -148,7 +137,7 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let _guard = crate::utils::set_dir(temp_dir.path());
 
-        assert!(run("button".to_string(), None).is_err());
+        assert!(run("button", None, false).is_err());
     }
 
     #[test]
@@ -187,7 +176,7 @@ mod tests {
         )
         .unwrap();
 
-        assert!(run("button".to_string(), None).is_ok());
-        assert!(run("nonexistent".to_string(), None).is_ok());
+        assert!(run("button", None, false).is_ok());
+        assert!(run("nonexistent", None, false).is_ok());
     }
 }

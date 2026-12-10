@@ -83,6 +83,10 @@ pub enum RegistryError {
     #[error("failed to parse registry index: {0}")]
     Json(#[from] serde_json::Error),
 
+    /// A successful registry lookup did not contain the requested component.
+    #[error("component \"{0}\" not found in registry")]
+    ComponentNotFound(String),
+
     /// Local registry file not found.
     #[error("registry file not found at: {0}")]
     FileNotFound(PathBuf),
@@ -132,7 +136,10 @@ pub fn exit_code_for_error(err: &anyhow::Error) -> i32 {
                 | RegistryError::HttpStatus { .. } => 3,
                 RegistryError::SignatureVerification(_)
                 | RegistryError::IntegrityFailure { .. } => 4,
-                RegistryError::Json(_) | RegistryError::FileNotFound(_) | RegistryError::Io(_) => 1,
+                RegistryError::Json(_)
+                | RegistryError::ComponentNotFound(_)
+                | RegistryError::FileNotFound(_)
+                | RegistryError::Io(_) => 1,
             };
         }
     }

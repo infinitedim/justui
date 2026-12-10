@@ -1,0 +1,21 @@
+---
+source: packages/cli/tests/inspection_output_tests.rs
+expression: "json(dir.path(), &[\"search\", \"button\"])"
+---
+{
+  "components": [
+    {
+      "category": "controls",
+      "description": "A button",
+      "name": "button",
+      "version": "1.2.0"
+    },
+    {
+      "category": "forms",
+      "description": "Includes button actions",
+      "name": "input",
+      "version": "1.0.0"
+    }
+  ],
+  "version": 1
+}

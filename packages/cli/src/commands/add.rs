@@ -110,9 +110,17 @@ fn load_add_config() -> Result<JustUIConfig> {
     Ok(config)
 }
 
-fn fetch_trusted_index(registry_url: &str) -> Result<(RegistryClient, RegistryIndex)> {
-    let trust_flag = crate::utils::trust_store::get_trust_registry_flag();
-    crate::utils::trust_store::ensure_registry_trusted(registry_url, trust_flag)?;
+fn fetch_trusted_index(
+    registry_url: &str,
+    dry_run: bool,
+) -> Result<(RegistryClient, RegistryIndex)> {
+    use crate::utils::trust_store;
+
+    if dry_run {
+        trust_store::ensure_registry_trusted_for_preview(registry_url)?;
+    } else {
+        trust_store::ensure_registry_trusted(registry_url, trust_store::get_trust_registry_flag())?;
+    }
 
     let pb_index = indicatif::ProgressBar::new_spinner();
     pb_index.set_message("Fetching registry index...");
@@ -406,7 +414,7 @@ pub fn run(
     let auto_yes = auto_yes || overwrite;
     let effective_dry_run = dry_run || show_diff;
     let config = load_add_config()?;
-    let (client, index) = fetch_trusted_index(&config.registry_url)?;
+    let (client, index) = fetch_trusted_index(&config.registry_url, effective_dry_run)?;
     let components_to_add = select_components_to_add(components, &index, all, auto_yes)?;
     if components_to_add.is_empty() {
         return Ok(());

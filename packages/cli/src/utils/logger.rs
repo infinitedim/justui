@@ -1,15 +1,19 @@
+//! Central CLI output sinks and stream-specific presentation.
+
 #![allow(
     clippy::print_stderr,
     reason = "logger module is the central stderr output sink"
 )]
 
 use colored::Colorize;
+use std::borrow::Cow;
 use std::io::{IsTerminal, Write};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 static QUIET: AtomicBool = AtomicBool::new(false);
 static VERBOSITY: AtomicU8 = AtomicU8::new(0);
+static STDOUT_COLOR: AtomicBool = AtomicBool::new(false);
 static STDOUT_ERROR: Mutex<Option<std::io::Error>> = Mutex::new(None);
 
 /// Determines whether terminal colors should be enabled based on
@@ -48,8 +52,45 @@ fn color_decision(
 pub fn init(quiet: bool, verbose: u8, no_color: bool) {
     QUIET.store(quiet, Ordering::Relaxed);
     VERBOSITY.store(verbose, Ordering::Relaxed);
+    STDOUT_COLOR.store(
+        should_color(std::io::stdout().is_terminal(), no_color),
+        Ordering::Relaxed,
+    );
     let color_enabled = should_color(std::io::stderr().is_terminal(), no_color);
     colored::control::set_override(color_enabled);
+}
+
+pub(crate) fn stdout_has_color() -> bool {
+    STDOUT_COLOR.load(Ordering::Relaxed)
+}
+
+pub(crate) fn paint_stdout(text: &str, color: u8) -> Cow<'_, str> {
+    if stdout_has_color() {
+        Cow::Owned(format!("\x1B[{color}m{text}\x1B[0m"))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// Escapes control characters in untrusted text before terminal formatting.
+pub(crate) fn terminal_text(text: &str) -> Cow<'_, str> {
+    fn is_control(c: char) -> bool {
+        c.is_control()
+            || matches!(c, '\u{061c}' | '\u{200e}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    }
+
+    if !text.chars().any(is_control) {
+        return Cow::Borrowed(text);
+    }
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        if is_control(c) {
+            escaped.extend(c.escape_default());
+        } else {
+            escaped.push(c);
+        }
+    }
+    Cow::Owned(escaped)
 }
 
 pub fn is_quiet() -> bool {

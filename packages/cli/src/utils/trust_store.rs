@@ -2,7 +2,7 @@
 //!
 //! # Invariants
 //! - Official registries (matching `is_official_registry`) are inherently trusted.
-//! - Non-default registries require explicit user trust recorded in user-level storage.
+//! - Non-default registries require explicit user trust. Previews do not persist it.
 //! - Non-TTY runs require `--trust-registry` to authorize untrusted custom registries.
 
 use anyhow::Result;
@@ -204,6 +204,20 @@ pub fn is_registry_trusted(registry_url: &str) -> bool {
 /// # Errors
 /// Returns error if untrusted or user cancels.
 pub fn ensure_registry_trusted(registry_url: &str, trust_flag: bool) -> Result<()> {
+    ensure_trust(registry_url, trust_flag, TrustDuration::Persistent)
+}
+
+pub(crate) fn ensure_registry_trusted_for_preview(registry_url: &str) -> Result<()> {
+    ensure_trust(registry_url, false, TrustDuration::Preview)
+}
+
+#[derive(Clone, Copy)]
+enum TrustDuration {
+    Persistent,
+    Preview,
+}
+
+fn ensure_trust(registry_url: &str, trust_flag: bool, duration: TrustDuration) -> Result<()> {
     if crate::utils::crypto::is_official_registry(registry_url)
         || registry_url == crate::config::JustUIConfig::DEFAULT_REGISTRY_URL
     {
@@ -218,10 +232,12 @@ pub fn ensure_registry_trusted(registry_url: &str, trust_flag: bool) -> Result<(
     }
 
     if trust_flag || get_trust_registry_flag() {
-        store.add_trust(registry_url)?;
-        crate::utils::logger::info(&format!(
-            "Added \"{registry_url}\" to trusted registries store."
-        ));
+        if matches!(duration, TrustDuration::Persistent) {
+            store.add_trust(registry_url)?;
+            crate::utils::logger::info(&format!(
+                "Added \"{registry_url}\" to trusted registries store."
+            ));
+        }
         return Ok(());
     }
 
@@ -239,14 +255,19 @@ pub fn ensure_registry_trusted(registry_url: &str, trust_flag: bool) -> Result<(
          Custom registries can distribute code that runs in your project."
     ));
 
-    let proceed = crate::utils::prompt::confirm(
-        &format!("Do you trust registry \"{registry_url}\"?"),
-        false,
-    )?;
+    let question = match duration {
+        TrustDuration::Persistent => format!("Do you trust registry \"{registry_url}\"?"),
+        TrustDuration::Preview => {
+            format!("Do you trust registry \"{registry_url}\" for this preview?")
+        }
+    };
+    let proceed = crate::utils::prompt::confirm(&question, false)?;
 
     if proceed {
-        store.add_trust(registry_url)?;
-        crate::utils::logger::success(&format!("Trusted registry \"{registry_url}\"."));
+        if matches!(duration, TrustDuration::Persistent) {
+            store.add_trust(registry_url)?;
+            crate::utils::logger::success(&format!("Trusted registry \"{registry_url}\"."));
+        }
         Ok(())
     } else {
         anyhow::bail!("custom registry \"{registry_url}\" was not trusted: operation cancelled");

@@ -388,6 +388,13 @@ fn show_all_diffs(
 }
 
 fn print_line_diff(file_name: &str, local: &str, remote: &str) {
+    fn print_line(line: &str, number: usize, label: &str, prefix: char, color: u8) {
+        let line = logger::terminal_text(line);
+        let output = format!("{prefix} [Line {number}] {label}{line}");
+        logger::stdout(&logger::paint_stdout(&output, color));
+    }
+
+    let file_name = logger::terminal_text(file_name);
     logger::stdout(&format!("\n--- Line-by-line diff for {file_name} ---"));
     let local_norm = local.replace("\r\n", "\n");
     let remote_norm = remote.replace("\r\n", "\n");
@@ -400,16 +407,15 @@ fn print_line_diff(file_name: &str, local: &str, remote: &str) {
             continue;
         }
         match (l, r) {
-            (None, Some(r)) => logger::stdout(&format!("\x1B[32m+ [Line {}] {r}\x1B[0m", i + 1)),
-            (Some(l), None) => logger::stdout(&format!("\x1B[31m- [Line {}] {l}\x1B[0m", i + 1)),
+            (None, Some(r)) => print_line(r, i + 1, "", '+', 32),
+            (Some(l), None) => print_line(l, i + 1, "", '-', 31),
             (Some(l), Some(r)) => {
-                logger::stdout(&format!("\x1B[31m- [Line {}] Local:    {l}\x1B[0m", i + 1));
-                logger::stdout(&format!("\x1B[32m+ [Line {}] Registry: {r}\x1B[0m", i + 1));
+                print_line(l, i + 1, "Local:    ", '-', 31);
+                print_line(r, i + 1, "Registry: ", '+', 32);
             }
             (None, None) => {}
         }
     }
-    logger::stdout("-----------------------------------------\n");
 }
 
 fn resolve_safe_target_path(
