@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
+use crate::errors::RegistryError;
+
 /// Maximum allowable download or read size for a single registry response (10MB).
 pub const MAX_RESPONSE_BYTES: usize = 10 * 1024 * 1024;
 
@@ -282,6 +284,7 @@ impl RegistryClient {
             validate_registry_path("index.json")?;
             let path = std::path::Path::new(&self.base_url).join("index.json");
             let metadata = std::fs::metadata(&path)
+                .map_err(RegistryError::Io)
                 .with_context(|| format!("Registry file not found at: {}", path.display()))?;
             if metadata.len() > MAX_RESPONSE_BYTES as u64 {
                 anyhow::bail!(
@@ -290,6 +293,7 @@ impl RegistryClient {
                 );
             }
             let content = std::fs::read_to_string(&path)
+                .map_err(RegistryError::Io)
                 .with_context(|| format!("Registry file not found at: {}", path.display()))?;
             let sig_path = std::path::Path::new(&self.base_url).join("index.json.sig");
             if let Ok(sig_str) = std::fs::read_to_string(&sig_path) {

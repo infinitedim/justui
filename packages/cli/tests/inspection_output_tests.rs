@@ -124,6 +124,16 @@ async fn fetch_failure_and_missing_component_are_distinct() {
             .stderr(predicate::str::contains("signature"));
     }
 
+    configure(dir.path(), "./conflict-registry").unwrap();
+    for args in [["info", "button", "--json"], ["search", "button", "--json"]] {
+        cli(dir.path())
+            .args(args)
+            .assert()
+            .code(1)
+            .stdout(predicate::str::is_empty())
+            .stderr(predicate::str::contains("conflict-registry"));
+    }
+
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/index.json"))
