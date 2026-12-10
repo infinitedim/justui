@@ -341,9 +341,10 @@
    opposite mode (the install band, the ink half of the text wipe).
    ------------------------------------------------------------------------- */
 
+/* The Flutter drift test locates each palette by its first two selectors. */
 .ink-paper,
-html:has([data-landing-scrollbars]),
 body:has(.ink-paper),
+html:has([data-landing-scrollbars]),
 .dark .ink-paper .ink-paper-invert {
   --ip-canvas: #fbfaf8;
   --ip-surface: #ffffff;
@@ -376,8 +377,8 @@ body:has(.ink-paper),
 }
 
 .dark .ink-paper,
-html.dark:has([data-landing-scrollbars]),
 .dark body:has(.ink-paper),
+html.dark:has([data-landing-scrollbars]),
 .ink-paper .ink-paper-invert {
   --ip-canvas: #0d0c0a;
   --ip-surface: #151412;
