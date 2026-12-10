@@ -9,7 +9,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
-const SOURCE: &str = "class JustButton {}\n";
+const SOURCE: &str = "class JustButton {\n\tfinal int value = 1;\n}\n";
 const REGISTRY: &str = "./registry";
 
 fn configure(project: &Path, registry: &str) -> std::io::Result<()> {
@@ -250,8 +250,13 @@ fn add_previews_do_not_persist_trust() {
         .env("JUSTUI_TRUST_REGISTRY", "1")
         .args(["add", "button", "--show-diff"])
         .assert()
-        .success();
+        .success()
+        .stdout(predicate::str::contains(r"+ \tfinal int value = 1;"));
     assert_eq!(fs::read(&trust_file).unwrap(), existing);
+    assert_eq!(
+        fs::read_to_string(dir.path().join("registry/components/button.dart")).unwrap(),
+        SOURCE
+    );
     assert!(!dir.path().join("lib").exists());
 
     // Removing the index distinguishes a refusal before fetch from a read failure.

@@ -834,8 +834,10 @@ fn print_file_diff(file_exists: bool, name: &str, local_clean: &str, rewritten: 
     if file_exists {
         diff_formatter::print_unified_diff(name, local_clean, rewritten, 3);
     } else {
+        let name = logger::terminal_text(name);
         logger::stdout(&format!("[registry] {name} (file baru)"));
         for line in rewritten.lines() {
+            let line = logger::terminal_text(line);
             logger::stdout(&format!("+ {line}"));
         }
     }
