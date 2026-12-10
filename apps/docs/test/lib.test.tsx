@@ -84,20 +84,18 @@ describe('Library Helpers', () => {
 
     it('localizes nav link labels instead of hardcoding English', () => {
       const linkText = (options: ReturnType<typeof baseOptions>) =>
-        options.links
-          ?.filter((link) => link.type === undefined || link.type === 'main')
-          .map((link) => link.text);
+        options.links?.flatMap((link) =>
+          'text' in link && link.type !== 'icon' ? [link.text] : []
+        );
 
       expect(linkText(baseOptions('en'))).toEqual(['Docs', 'Components']);
       expect(linkText(baseOptions('id'))).toEqual(['Dokumentasi', 'Komponen']);
     });
 
     it('points the Components link at the components page', () => {
-      const urls = baseOptions('id')
-        .links?.filter(
-          (link) => link.type === undefined || link.type === 'main'
-        )
-        .map((link) => link.url);
+      const urls = baseOptions('id').links?.flatMap((link) =>
+        'url' in link && link.type !== 'icon' ? [link.url] : []
+      );
       expect(urls).toEqual(['/id/docs/introduction', '/id/docs/components']);
     });
   });

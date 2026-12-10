@@ -15,24 +15,14 @@ const REPEAT_ANNOUNCEMENT_DELAY = 100;
 
 type NoticeKind = 'warning' | 'saved' | 'removed';
 
-export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
-  const [draft, setDraft] = useState(INITIAL_DRAFT);
-  const [showSaved, setShowSaved] = useState(false);
+function useRunnerNotice() {
   const [notice, setNotice] = useState<NoticeKind | null>(null);
-  const saved = useRef(INITIAL_DRAFT);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const repeatNotice = useRef<{
     kind: NoticeKind;
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
 
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      clearTimeout(repeatNotice.current?.timer);
-    },
-    []
-  );
+  useEffect(() => () => clearTimeout(repeatNotice.current?.timer), []);
 
   function announce(kind: NoticeKind | null) {
     clearTimeout(repeatNotice.current?.timer);
@@ -53,13 +43,29 @@ export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
     };
   }
 
-  function hideSaved() {
+  function clearSavedNotice() {
     if (repeatNotice.current?.kind === 'saved') {
       clearTimeout(repeatNotice.current.timer);
       repeatNotice.current = null;
     }
-    setShowSaved(false);
     setNotice((current) => (current === 'saved' ? null : current));
+  }
+
+  return { notice, announce, clearSavedNotice };
+}
+
+export function useRunnerSettings(gridRef: RefObject<HTMLDivElement | null>) {
+  const [draft, setDraft] = useState(INITIAL_DRAFT);
+  const [showSaved, setShowSaved] = useState(false);
+  const { notice, announce, clearSavedNotice } = useRunnerNotice();
+  const saved = useRef(INITIAL_DRAFT);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function hideSaved() {
+    setShowSaved(false);
+    clearSavedNotice();
   }
 
   const onChange: RunnerChange = (key, value) => {
