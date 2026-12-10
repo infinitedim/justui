@@ -71,6 +71,52 @@ test.describe('Search dialog', () => {
 });
 
 test.describe('Documentation search and navigation', () => {
+  for (const width of [360, 768, 1280]) {
+    test(`keeps wrapped keyboard search results visible at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/en/docs/introduction');
+      const trigger = page.locator(
+        width < 768
+          ? '#nd-subnav button[data-search]:visible'
+          : '#nd-sidebar button[data-search-full]:visible'
+      );
+      await trigger.press('Enter');
+      const dialog = page.getByRole('dialog');
+      const input = dialog.getByRole('combobox');
+      const options = dialog.getByRole('listbox').getByRole('option');
+      const first = options.first();
+      const last = options.last();
+
+      await input.fill('button');
+      await expect.poll(() => options.count()).toBeGreaterThan(20);
+      await expect(first).toHaveAttribute('aria-selected', 'true');
+      await input.press('ArrowUp');
+      await expect(last).toHaveAttribute('aria-selected', 'true');
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        (await last.getAttribute('id')) ?? ''
+      );
+
+      await input.press('ArrowDown');
+      await expect(first).toHaveAttribute('aria-selected', 'true');
+      await expect(first).toBeInViewport({ ratio: 1 });
+      await expect(input).toBeFocused();
+      const scan = await new AxeBuilder({ page })
+        .withRules('scrollable-region-focusable')
+        .include('[role="dialog"]')
+        .analyze();
+      expect(scan.violations).toEqual([]);
+
+      await input.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    });
+  }
+
   const locales = [
     ['en', 'Installation', 'No results found'],
     ['id', 'Instalasi', 'Tidak ada hasil ditemukan'],

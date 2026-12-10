@@ -56,9 +56,10 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
         <SearchDialogHeader className="border-border focus-within:ring-accent-text focus-within:ring-2 focus-within:ring-inset">
           <SearchDialogInput />
         </SearchDialogHeader>
+        {/* Fumadocs scrolls the active option inside the listbox. */}
         <SearchDialogList
           items={query.data !== 'empty' ? query.data : null}
-          className="max-h-100 overflow-y-auto p-2"
+          className="[&>#fd-search-list]:max-h-100 [&>#fd-search-list]:p-3"
         />
       </SearchDialogContent>
     </SearchDialog>
