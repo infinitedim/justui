@@ -70,7 +70,7 @@ test.describe('Search dialog', () => {
   });
 });
 
-test.describe('Documentation search and navigation', () => {
+test.describe('Long search results', () => {
   for (const width of [360, 768, 1280]) {
     test(`keeps wrapped keyboard search results visible at ${width}px`, async ({
       page,
@@ -116,7 +116,9 @@ test.describe('Documentation search and navigation', () => {
       await expect(trigger).toBeFocused();
     });
   }
+});
 
+test.describe('Documentation search and navigation', () => {
   const locales = [
     ['en', 'Installation', 'No results found'],
     ['id', 'Instalasi', 'Tidak ada hasil ditemukan'],
