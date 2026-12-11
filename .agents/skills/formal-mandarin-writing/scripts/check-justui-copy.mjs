@@ -16,9 +16,14 @@ const isDictionary = (file) =>
   file === layout || /^apps\/docs\/src\/lib\/[a-z-]+-translations\.ts$/.test(file);
 const isPage = (file) => /^apps\/docs\/content\/docs\/(?:en|cn)\/.+\.mdx$/s.test(file);
 const nulPaths = (value) => value.toString('utf8').split('\0').filter(Boolean);
+const diagnosticText = (value) => JSON.stringify(value).replace(
+  /[^\x20-\x7e]/g,
+  (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+);
 
 function git(cwd, args) {
-  return execFileSync('git', args, {
+  const options = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'diff.autoRefreshIndex=false'];
+  return execFileSync('git', [...options, ...args], {
     cwd,
     maxBuffer: 16 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -59,7 +64,9 @@ function selectInputs(root, ref) {
     return { files: [...paths.keys()], read };
   }
   const read = worktreeReader(root);
-  const changed = nulPaths(git(root, ['diff', '--name-only', '-z', '--no-renames', 'HEAD', '--', ...scope]));
+  const changed = nulPaths(git(root, [
+    'diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', 'HEAD', '--', ...scope,
+  ]));
   const untracked = nulPaths(git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...scope]));
   const files = new Set([...changed, ...untracked]);
   if (files.has(charsetTest) || files.has(formatter)) {
@@ -152,7 +159,7 @@ async function main(args) {
   const totals = { FAIL: 0, WARN: 0, UNAVAILABLE: 0 };
   for (const { status, file, message } of diagnostics) {
     totals[status]++;
-    if (totals[status] <= 8) console.log(`${status} ${JSON.stringify(file)} ${JSON.stringify(message)}`);
+    if (totals[status] <= 8) console.log(`${status} ${diagnosticText(file)} ${diagnosticText(message)}`);
   }
   console.log(`Checked ${pairs} MDX pair(s), ${dictionaries} dictionary candidate(s): ` +
     `${totals.FAIL} FAIL, ${totals.WARN} WARN, ${totals.UNAVAILABLE} UNAVAILABLE`);
@@ -162,6 +169,6 @@ async function main(args) {
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-  console.error(`UNAVAILABLE ${JSON.stringify(error.message)}`);
+  console.error(`UNAVAILABLE ${diagnosticText(error.message)}`);
   process.exitCode = 1;
 }

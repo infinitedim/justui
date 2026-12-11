@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -126,6 +126,44 @@ test('detects changes to component nesting even when JSX element order is stable
   write(root, page('en'), fixtures.en + '\n<Outer><Inner /></Outer>\n');
   write(root, page('cn'), fixtures.cn + '\n<Outer /><Inner />\n');
   assert.match(check(root, 1, '--changed'), /Changed MDX jsx/);
+});
+
+test('resolves reference link destinations at their point of use', (t) => {
+  const root = fixture(t);
+  const definitions = '\n\n[button]: /docs/components/button\n[badge]: /docs/components/badge\n';
+  write(root, page('en'), fixtures.en + '\n[Open][button]' + definitions);
+  write(root, page('cn'), fixtures.cn + '\n[Open][badge]' + definitions);
+  assert.match(check(root, 1, '--changed'), /Changed MDX links/);
+});
+
+test('rejects a translated frontmatter field with a non-string value', (t) => {
+  const root = fixture(t);
+  write(root, page('cn'), fixtures.cn.replace(/^title: .+$/m, 'title: {unexpected: shape}'));
+  assert.match(check(root, 1, '--changed'), /Invalid MDX or frontmatter/);
+});
+
+test('allows reordering unique literal JSX attributes', (t) => {
+  const root = fixture(t);
+  write(root, page('en'), fixtures.en + '\n<Demo id="sample" enabled />\n');
+  write(root, page('cn'), fixtures.cn + '\n<Demo enabled id="sample" />\n');
+  assert.match(check(root, 0, '--changed'), /0 FAIL/);
+});
+
+test('a metadata-only worktree change does not refresh the Git index', (t) => {
+  const root = fixture(t);
+  const index = join(root, '.git/index');
+  const before = readFileSync(index);
+  utimesSync(join(root, page('en')), new Date(0), new Date(0));
+  check(root, 0, '--changed');
+  assert.ok(before.equals(readFileSync(index)), 'Git index bytes changed');
+});
+
+test('quotes directional characters in file diagnostics as ASCII', (t) => {
+  const root = fixture(t);
+  write(root, 'apps/docs/content/docs/cn/page\u202e.mdx', fixtures.cn);
+  const output = check(root, 1, '--changed');
+  assert.match(output, /page\\u202e\.mdx/i);
+  assert.doesNotMatch(output, /\u202e/);
 });
 
 test('reports invalid MDX and rejects invalid invocation or refs', (t) => {

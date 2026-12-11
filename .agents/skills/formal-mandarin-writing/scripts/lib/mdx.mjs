@@ -5,10 +5,11 @@ import { isDeepStrictEqual } from 'node:util';
 export async function loadMdxParser(packageRequire) {
   const fumadocsRequire = createRequire(packageRequire.resolve('fumadocs-mdx'));
   const load = (name) => import(pathToFileURL(fumadocsRequire.resolve(name)).href);
-  const [{ createProcessor }, { default: remarkGfm }, { parseDocument }] =
-    await Promise.all([load('@mdx-js/mdx'), load('remark-gfm'), load('yaml')]);
+  const config = pathToFileURL(packageRequire.resolve('fumadocs-mdx/config')).href;
+  const [{ createProcessor }, { default: remarkGfm }, { parseDocument }, { frontmatterSchema }] =
+    await Promise.all([load('@mdx-js/mdx'), load('remark-gfm'), load('yaml'), import(config)]);
   const parser = createProcessor({ remarkPlugins: [remarkGfm] });
-  return { parse: (source) => parser.parse(source), parseDocument };
+  return { parse: (source) => parser.parse(source), parseDocument, frontmatterSchema };
 }
 
 function frontmatter(parseDocument, source) {
@@ -58,16 +59,33 @@ function jsxShape(node) {
     if (attr.value && typeof attr.value === 'object') return [attr.name, 'expression', attr.value.value];
     return [attr.name, attr.value];
   });
+  const names = new Set(node.attributes.map(({ name }) => name));
+  const literalProps = node.attributes.every(({ type, value }) =>
+    type === 'mdxJsxAttribute' && (value === null || typeof value === 'string'));
+  if (literalProps && names.size === props.length) {
+    props.sort(([left], [right]) => left.localeCompare(right, 'en'));
+  }
   return [node.name, props];
 }
 
-function normalizeUrl(url) {
-  return url.replace(/^\/(?:en|cn)(?=\/docs(?:[/#?]|$))/, '');
+function recordLink(result, type, url) {
+  const target = url.replace(/^\/(?:en|cn)(?=\/docs(?:[/#?]|$))/, '');
+  const hash = target.indexOf('#');
+  const local = !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target);
+  result.links.push([type, local && hash >= 0 ? target.slice(0, hash) : target]);
+  if (local && hash >= 0) result.anchors.push(target);
 }
 
 function summarize(parser, source) {
   const { data, body } = frontmatter(parser.parseDocument, source);
+  if (!parser.frontmatterSchema.safeParse(data).success) throw new Error('Invalid MDX frontmatter schema');
   const ast = parser.parse(body);
+  const definitions = new Map();
+  walk(ast, (node) => {
+    if (node.type === 'definition' && !definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node.url);
+    }
+  });
   const result = {
     frontmatter: Object.keys(data).sort(),
     fixedMeta: Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'title' && key !== 'description')),
@@ -81,12 +99,11 @@ function summarize(parser, source) {
         result.invalidTabs.push(node.position.start.line);
       }
       return index;
-    } else if (['link', 'definition', 'image'].includes(node.type)) {
-      const target = normalizeUrl(node.url);
-      const hash = target.indexOf('#');
-      const local = !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target);
-      result.links.push([node.type, local && hash >= 0 ? target.slice(0, hash) : target]);
-      if (local && hash >= 0) result.anchors.push(target);
+    } else if (node.type === 'link' || node.type === 'image') {
+      recordLink(result, node.type, node.url);
+    } else if (node.type === 'linkReference' || node.type === 'imageReference') {
+      const url = definitions.get(node.identifier);
+      if (url !== undefined) recordLink(result, node.type.replace('Reference', ''), url);
     } else if (node.type === 'heading') result.headings.push(node.depth);
     else if (node.type === 'inlineCode') result.inline.push(node.value);
     else if (node.type === 'code') result.fences.push([node.lang, node.meta, node.value]);
@@ -95,8 +112,7 @@ function summarize(parser, source) {
         cell.children.length === 1 && cell.children[0].type === 'inlineCode'
           ? cell.children[0].value
           : null));
-    }
-    else if (['mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression'].includes(node.type)) {
+    } else if (['mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression'].includes(node.type)) {
       result.embedded.push([node.type, node.value.trim()]);
     }
   };
