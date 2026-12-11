@@ -1,0 +1,167 @@
+#!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { auditMdx, loadMdxParser } from './lib/mdx.mjs';
+import { auditDictionary, readContracts } from './lib/contracts.mjs';
+
+const docs = 'apps/docs';
+const content = `${docs}/content/docs`;
+const layout = `${docs}/src/lib/layout.shared.tsx`;
+const charsetTest = `${docs}/test/ascii-purity.test.ts`;
+const formatter = `${docs}/src/lib/format-message.ts`;
+const scope = [`${content}/en`, `${content}/cn`, `${docs}/src/lib`, charsetTest];
+const isDictionary = (file) =>
+  file === layout || /^apps\/docs\/src\/lib\/[a-z-]+-translations\.ts$/.test(file);
+const isPage = (file) => /^apps\/docs\/content\/docs\/(?:en|cn)\/.+\.mdx$/s.test(file);
+const nulPaths = (value) => value.toString('utf8').split('\0').filter(Boolean);
+
+function git(cwd, args) {
+  return execFileSync('git', args, {
+    cwd,
+    maxBuffer: 16 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+function worktreeReader(root) {
+  return (file) => {
+    const fullPath = join(root, file);
+    try {
+      const resolved = realpathSync(fullPath);
+      if (resolved !== fullPath || !lstatSync(fullPath).isFile()) {
+        throw new Error('Expected a regular file without symlinks');
+      }
+      return readFileSync(fullPath);
+    } catch (error) {
+      if (error.code === 'ENOENT' && !lstatSync(fullPath, { throwIfNoEntry: false })) return null;
+      throw error;
+    }
+  };
+}
+
+function selectInputs(root, ref) {
+  if (ref) {
+    const paths = new Map(nulPaths(git(root, ['ls-tree', '-r', '-z', ref, '--', ...scope]))
+      .map((entry) => {
+        const tab = entry.indexOf('\t');
+        return [entry.slice(tab + 1), entry.slice(0, tab).split(' ')];
+      }));
+    const read = (file) => {
+      const [mode, type, object] = paths.get(file) ?? [];
+      if (!mode) return null;
+      if (type !== 'blob' || !['100644', '100755'].includes(mode)) {
+        throw new Error('Expected a regular file in the snapshot');
+      }
+      return git(root, ['cat-file', 'blob', object]);
+    };
+    return { files: [...paths.keys()], read };
+  }
+  const read = worktreeReader(root);
+  const changed = nulPaths(git(root, ['diff', '--name-only', '-z', '--no-renames', 'HEAD', '--', ...scope]));
+  const untracked = nulPaths(git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...scope]));
+  const files = new Set([...changed, ...untracked]);
+  if (files.has(charsetTest) || files.has(formatter)) {
+    for (const file of nulPaths(git(root, ['ls-files', '--cached', '-z', '--', ...scope]))) {
+      files.add(file);
+    }
+  }
+  return { files: [...files], read };
+}
+
+function tryCheck(report, file, check) {
+  try {
+    check();
+  } catch (error) {
+    report('UNAVAILABLE', file, error.message);
+  }
+}
+
+function inspect(files, read, contracts, parser, report) {
+  const pairs = new Set(files.filter(isPage).map((file) => file.slice(content.length + 4)));
+  const dictionaries = files.filter(isDictionary);
+  for (const file of dictionaries) {
+    tryCheck(report, file, () => {
+      const bytes = read(file);
+      if (!bytes) return;
+      contracts.checkEncoding(file.slice(docs.length + 1), bytes, report, file);
+      auditDictionary(contracts, file, bytes.toString('utf8'), file === layout, report);
+    });
+  }
+  for (const page of pairs) {
+    const enPath = `${content}/en/${page}`;
+    const cnPath = `${content}/cn/${page}`;
+    tryCheck(report, cnPath, () => {
+      const en = read(enPath);
+      const cn = read(cnPath);
+      if (!en && !cn) return;
+      if (!en || !cn) report('FAIL', cnPath, `Missing ${en ? 'cn' : 'en'} MDX peer`);
+      if (en) contracts.checkEncoding(enPath.slice(docs.length + 1), en, report, enPath);
+      if (cn) contracts.checkEncoding(cnPath.slice(docs.length + 1), cn, report, cnPath);
+      if (en && cn && parser) auditMdx(parser, cnPath, en.toString('utf8'), cn.toString('utf8'), report);
+    });
+  }
+  return { pairs: pairs.size, dictionaries: dictionaries.length };
+}
+
+async function main(args) {
+  const usage = 'Usage: node check-justui-copy.mjs --changed | --ref <commit>';
+  if (args.length === 1 && args[0] === '--help') {
+    console.log(usage);
+    return 0;
+  }
+  const changed = args.length === 1 && args[0] === '--changed';
+  const snapshot = args.length === 2 && args[0] === '--ref' && !args[1].startsWith('-');
+  if (!changed && !snapshot) {
+    console.error(usage);
+    return 2;
+  }
+  const cwd = process.cwd();
+  const root = realpathSync(git(cwd, ['rev-parse', '--show-toplevel']).toString('utf8').replace(/\n$/, ''));
+  let ref;
+  if (snapshot) {
+    try {
+      ref = git(root, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${args[1]}^{commit}`]).toString('ascii').trim();
+    } catch {
+      console.error('Invalid Git commit reference.');
+      return 2;
+    }
+  }
+
+  const { files, read } = selectInputs(root, ref);
+  const required = (file) => {
+    const bytes = read(file);
+    if (!bytes) throw new Error(`Missing ${file}`);
+    return bytes.toString('utf8');
+  };
+  const diagnostics = [];
+  const report = (status, file, message) => diagnostics.push({ status, file, message });
+  const packageRequire = createRequire(join(root, docs, 'package.json'));
+  const contracts = readContracts(packageRequire('typescript'), required(charsetTest), required(formatter));
+  let parser;
+  if (files.some(isPage)) {
+    try {
+      parser = await loadMdxParser(packageRequire);
+    } catch {
+      report('UNAVAILABLE', 'MDX parser', 'Install the repository docs dependencies to check MDX structure.');
+    }
+  }
+
+  const { pairs, dictionaries } = inspect(files, read, contracts, parser, report);
+  const totals = { FAIL: 0, WARN: 0, UNAVAILABLE: 0 };
+  for (const { status, file, message } of diagnostics) {
+    totals[status]++;
+    if (totals[status] <= 8) console.log(`${status} ${JSON.stringify(file)} ${JSON.stringify(message)}`);
+  }
+  console.log(`Checked ${pairs} MDX pair(s), ${dictionaries} dictionary candidate(s): ` +
+    `${totals.FAIL} FAIL, ${totals.WARN} WARN, ${totals.UNAVAILABLE} UNAVAILABLE`);
+  return totals.FAIL || totals.UNAVAILABLE ? 1 : 0;
+}
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  console.error(`UNAVAILABLE ${JSON.stringify(error.message)}`);
+  process.exitCode = 1;
+}

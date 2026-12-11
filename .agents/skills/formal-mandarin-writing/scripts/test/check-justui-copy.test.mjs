@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const checker = fileURLToPath(new URL('../check-justui-copy.mjs', import.meta.url));
+const docs = fileURLToPath(new URL('../../../../../apps/docs/', import.meta.url));
+const dictionary = 'apps/docs/src/lib/fixture-translations.ts';
+const page = (locale) => `apps/docs/content/docs/${locale}/page.mdx`;
+const fixtures = {
+  en: ['---', 'title: Page', 'description: Example', '---', '', '## Heading', '',
+    '[Open](/docs/components/button#setup)', '', '<Tabs items={["Code"]}>',
+    '<Tab value="Code">', '', '```dart', 'call();', '```', '', '</Tab>', '</Tabs>', '',
+    '| Option | Type |', '| -- | -- |', '| `loading` | `bool` |', ''].join('\n'),
+  cn: ['---', 'title: \u793a\u4f8b', 'description: \u8bf4\u660e', '---', '', '## \u6807\u9898', '',
+    '[\u6253\u5f00](/cn/docs/components/button#setup)', '', '<Tabs items={["\u4ee3\u7801"]}>',
+    '<Tab value="\u4ee3\u7801">', '', '```dart', 'call();', '```', '', '</Tab>', '</Tabs>', '',
+    '| \u53c2\u6570 | \u7c7b\u578b |', '| -- | -- |', '| `loading` | `bool` |', ''].join('\n'),
+};
+
+function write(root, file, data) {
+  const path = join(root, file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, data);
+}
+
+function git(root, ...args) {
+  return execFileSync('git', [
+    '-c', 'core.hooksPath=/dev/null',
+    '-c', 'user.name=Validator Fixture',
+    '-c', 'user.email=fixture@example.com',
+    '-c', 'commit.gpgsign=false',
+    ...args,
+  ], { cwd: root, stdio: 'pipe' });
+}
+
+function fixture(t) {
+  const root = mkdtempSync(join(tmpdir(), 'justui-mandarin-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, 'init', '-q');
+  write(root, '.gitignore', 'node_modules/\n');
+  write(root, 'apps/docs/package.json', '{}');
+  symlinkSync(join(docs, 'node_modules'), join(root, 'apps/docs/node_modules'), 'dir');
+  for (const file of ['test/ascii-purity.test.ts', 'src/lib/format-message.ts']) {
+    const target = join(root, 'apps/docs', file);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(docs, file), target);
+  }
+  for (const locale of ['en', 'cn']) write(root, page(locale), fixtures[locale]);
+  write(root, dictionary, 'export const dict = { en: { tabs: ["{name} {count} {name}"] }, cn: { tabs: ["{count} {name} {name}"] } };');
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'fixture');
+  return root;
+}
+
+function check(root, expected, ...args) {
+  const result = spawnSync(process.execPath, [checker, ...args], {
+    cwd: root, encoding: 'utf8', timeout: 15_000,
+  });
+  if (result.error) throw result.error;
+  const output = result.stdout + result.stderr;
+  assert.equal(result.status, expected, output);
+  return output;
+}
+
+test('accepts translated tabs and reordered repeated placeholders in snapshot mode', (t) => {
+  const root = fixture(t);
+  const output = check(root, 0, '--ref', 'HEAD');
+  assert.match(output, /1 MDX pair\(s\), 1 dictionary candidate\(s\): 0 FAIL, 0 WARN, 0 UNAVAILABLE/);
+  assert.equal(git(root, 'status', '--porcelain').toString(), '');
+});
+
+test('checks staged and unstaged changes and keeps snapshot input independent', (t) => {
+  const root = fixture(t);
+  write(root, dictionary, 'const dict = { en: { tabs: ["{name} {name}"] }, cn: { tabs: ["{name}"] } };');
+  git(root, 'add', dictionary);
+  write(root, page('cn'), fixtures.cn.replace('call();', 'otherCall();'));
+  const output = check(root, 1, '--changed');
+  assert.match(output, /placeholder counts/);
+  assert.match(output, /Changed MDX fences/);
+  assert.match(check(root, 0, '--ref', 'HEAD'), /0 FAIL, 0 WARN, 0 UNAVAILABLE/);
+});
+
+test('reports a deleted Chinese peer and an untracked source peer', (t) => {
+  const root = fixture(t);
+  rmSync(join(root, page('cn')));
+  write(root, 'apps/docs/content/docs/cn/new.mdx', fixtures.cn);
+  const output = check(root, 1, '--changed');
+  assert.match(output, /page\.mdx.*Missing cn MDX peer/);
+  assert.match(output, /new\.mdx.*Missing en MDX peer/);
+});
+
+test('distinguishes quote encoding failures from inline-only editorial warnings', (t) => {
+  const root = fixture(t);
+  write(root, page('cn'), fixtures.cn + '\nUse `Widget` here.\n');
+  assert.match(check(root, 0, '--changed'), /0 FAIL, 1 WARN, 0 UNAVAILABLE/);
+  write(root, page('cn'), fixtures.cn + '\nA \u201cquote\u201d.\n');
+  assert.match(check(root, 1, '--changed'), /Disallowed Unicode U\+201C/);
+});
+
+test('validates tab groups, link destinations, table literals and frontmatter', (t) => {
+  const root = fixture(t);
+  write(root, page('cn'), fixtures.cn
+    .replace('description:', 'summary:')
+    .replace('button#setup', 'badge#setup')
+    .replace('<Tab value="\u4ee3\u7801">', '<Tab value="Mismatch">')
+    .replace('`bool`', '`String`'));
+  const output = check(root, 1, '--changed');
+  for (const message of ['Tabs.items', 'Changed MDX frontmatter', 'Changed MDX links', 'Changed MDX codeCells']) {
+    assert.ok(output.includes(message), output);
+  }
+});
+
+test('rejects a symlink and ignores its contents in the worktree', (t) => {
+  const root = fixture(t);
+  rmSync(join(root, page('cn')));
+  symlinkSync(join(root, page('en')), join(root, page('cn')));
+  assert.match(check(root, 1, '--changed'), /UNAVAILABLE .*without symlinks/);
+});
+
+test('detects changes to component nesting even when JSX element order is stable', (t) => {
+  const root = fixture(t);
+  write(root, page('en'), fixtures.en + '\n<Outer><Inner /></Outer>\n');
+  write(root, page('cn'), fixtures.cn + '\n<Outer /><Inner />\n');
+  assert.match(check(root, 1, '--changed'), /Changed MDX jsx/);
+});
+
+test('reports invalid MDX and rejects invalid invocation or refs', (t) => {
+  const root = fixture(t);
+  write(root, page('cn'), fixtures.cn + '\n<Unclosed>\n');
+  assert.match(check(root, 1, '--changed'), /Invalid MDX or frontmatter/);
+  assert.match(check(root, 2, '--ref', 'missing-ref'), /Invalid Git commit reference/);
+  assert.match(check(root, 2, '--changed', 'extra'), /Usage:/);
+});
+
+test('reports unsupported contract syntax as unavailable rather than guessing', (t) => {
+  const root = fixture(t);
+  write(root, 'apps/docs/src/lib/format-message.ts', 'export function formatMessage() {}');
+  assert.match(check(root, 1, '--changed'), /UNAVAILABLE .*formatMessage replacement pattern/);
+});

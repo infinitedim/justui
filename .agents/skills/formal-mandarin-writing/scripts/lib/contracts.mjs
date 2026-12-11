@@ -1,0 +1,179 @@
+import { isDeepStrictEqual } from 'node:util';
+
+const readAst = (ts, file, text) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const objectField = Symbol('object');
+const arrayField = Symbol('array');
+
+function visit(ts, node, fn) {
+  fn(node);
+  ts.forEachChild(node, (child) => visit(ts, child, fn));
+}
+
+function property(ts, member) {
+  if (ts.isPropertyAssignment(member) &&
+      (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))) {
+    return member.name.text;
+  }
+}
+
+function regex(node, source, shape, flags = '') {
+  const literal = node?.getText(source) ?? '';
+  const end = literal.lastIndexOf('/');
+  const pattern = literal.slice(1, end);
+  if (!literal.startsWith('/') || !shape.test(pattern) || literal.slice(end + 1) !== flags) {
+    throw new Error(`Unsupported regex shape in ${source.fileName}`);
+  }
+  return new RegExp(pattern, flags);
+}
+
+function pathMatcher(ts, source, node, pathName) {
+  if (ts.isParenthesizedExpression(node)) {
+    return pathMatcher(ts, source, node.expression, pathName);
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+    const left = pathMatcher(ts, source, node.left, pathName);
+    const right = pathMatcher(ts, source, node.right, pathName);
+    return (path) => left(path) || right(path);
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken &&
+      ts.isIdentifier(node.left) && node.left.text === pathName && ts.isStringLiteral(node.right)) {
+    return (path) => path === node.right.text;
+  }
+  if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.arguments.length === 1) {
+    const { name, expression: target } = node.expression;
+    const [argument] = node.arguments;
+    if (name.text === 'startsWith' && ts.isIdentifier(target) && target.text === pathName && ts.isStringLiteral(argument)) {
+      return (path) => path.startsWith(argument.text);
+    }
+    if (name.text === 'test' && ts.isRegularExpressionLiteral(target) && ts.isIdentifier(argument) && argument.text === pathName) {
+      const pattern = regex(target, source, /^\^(?:[a-z0-9_-]|\\[/.])+(?:\[[a-z-]+\]\+(?:[a-z0-9_-]|\\[/.])*)?\$$/);
+      return (path) => pattern.test(path);
+    }
+  }
+  throw new Error('Unsupported allowsChineseUtf8 expression in the canonical test');
+}
+
+function charsetRules(ts, text) {
+  const source = readAst(ts, 'ascii-purity.test.ts', text);
+  const allow = source.statements.find((node) =>
+    ts.isFunctionDeclaration(node) && node.name?.text === 'allowsChineseUtf8');
+  const name = allow?.parameters[0]?.name;
+  const statement = allow?.body?.statements[0];
+  if (!name || !ts.isIdentifier(name) || !statement || allow.body.statements.length !== 1 ||
+      !ts.isReturnStatement(statement) || !statement.expression) {
+    throw new Error('Missing or unsupported allowsChineseUtf8 in the canonical test');
+  }
+  const declarations = source.statements.filter(ts.isVariableStatement)
+    .flatMap((node) => [...node.declarationList.declarations]);
+  const disallowed = declarations.find((node) => node.name.getText(source) === 'DISALLOWED_UNICODE');
+  return {
+    allows: pathMatcher(ts, source, statement.expression, name.text),
+    excludes: regex(disallowed?.initializer, source, /^\[(?:\\u[0-9a-fA-F]{4}(?:-\\u[0-9a-fA-F]{4})?)+\]$/),
+  };
+}
+
+function placeholderPattern(ts, text) {
+  const source = readAst(ts, 'format-message.ts', text);
+  const declaration = source.statements.find((node) =>
+    ts.isFunctionDeclaration(node) && node.name?.text === 'formatMessage');
+  const matches = [];
+  if (declaration) {
+    visit(ts, declaration, (node) => {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+          node.expression.name.text === 'replace' && node.arguments.length) {
+        matches.push(node.arguments[0]);
+      }
+    });
+  }
+  if (matches.length !== 1) throw new Error('Missing or ambiguous formatMessage replacement pattern');
+  return regex(matches[0], source, /^\\\{\((?:\\w|\[[a-zA-Z0-9_-]+\])\+\)\\\}$/, 'g');
+}
+
+export function readContracts(ts, charsetText, formatterText) {
+  const { allows, excludes } = charsetRules(ts, charsetText);
+  const placeholders = placeholderPattern(ts, formatterText);
+  const checkEncoding = (file, bytes, report, path) => {
+    if (!allows(file)) {
+      if (bytes.some((byte) => byte > 127)) report('FAIL', path, 'Contains non-ASCII bytes');
+      return;
+    }
+    let decoded;
+    try {
+      decoded = utf8.decode(bytes);
+    } catch {
+      report('FAIL', path, 'Contains invalid UTF-8');
+      return;
+    }
+    const bad = excludes.exec(decoded);
+    if (bad) {
+      const point = bad[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+      report('FAIL', path, `Disallowed Unicode U+${point} at offset ${bad.index}`);
+    }
+  };
+  return { ts, placeholders, checkEncoding };
+}
+
+function localeTables(ts, source, primary) {
+  const tables = [];
+  visit(ts, source, (node) => {
+    if (!ts.isObjectLiteralExpression(node)) return;
+    const objects = new Map(node.properties
+      .filter((member) => ts.isPropertyAssignment(member) && ts.isObjectLiteralExpression(member.initializer))
+      .map((member) => [property(ts, member), member.initializer]));
+    if (objects.has(primary) && objects.has('cn')) {
+      const keys = node.properties.map((member) => property(ts, member));
+      if (keys.includes(undefined) || new Set(keys).size !== keys.length) {
+        throw new Error('Unsupported or duplicate locale property');
+      }
+      tables.push([objects.get(primary), objects.get('cn')]);
+    }
+  });
+  return tables;
+}
+
+function flatten(ts, node, target, path = []) {
+  const field = JSON.stringify(path);
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    target.set(field, node.text);
+    return;
+  }
+  if (ts.isArrayLiteralExpression(node)) {
+    target.set(field, arrayField);
+    node.elements.forEach((element, index) => flatten(ts, element, target, [...path, index]));
+    return;
+  }
+  if (!ts.isObjectLiteralExpression(node)) throw new Error(`Unsupported dictionary value at ${field}`);
+  target.set(field, objectField);
+  const used = new Set();
+  for (const member of node.properties) {
+    const key = property(ts, member);
+    if (key === undefined || used.has(key)) throw new Error('Unsupported or duplicate dictionary property');
+    used.add(key);
+    flatten(ts, member.initializer, target, [...path, key]);
+  }
+}
+
+export function auditDictionary({ ts, placeholders }, file, text, partialEnglish, report) {
+  const source = readAst(ts, file, text);
+  if (source.parseDiagnostics.length) {
+    report('FAIL', file, 'Invalid TypeScript in dictionary');
+    return;
+  }
+  const tables = localeTables(ts, source, partialEnglish ? 'id' : 'en');
+  if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
+  const [from, to] = tables[0].map((node) => {
+    const fields = new Map();
+    flatten(ts, node, fields);
+    return fields;
+  });
+
+  const tokens = (value) => typeof value === 'string' ? (value.match(placeholders) ?? []).sort() : value;
+  for (const field of new Set([...from.keys(), ...to.keys()])) {
+    if (!from.has(field) || !to.has(field)) {
+      report('FAIL', file, `Missing dictionary field ${field} in ${to.has(field) ? 'source' : 'cn'}`);
+    } else if (!isDeepStrictEqual(tokens(from.get(field)), tokens(to.get(field)))) {
+      report('FAIL', file, `Changed field shape or placeholder counts at ${field}`);
+    }
+  }
+}
