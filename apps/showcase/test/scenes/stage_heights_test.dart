@@ -49,7 +49,11 @@ Map<String, Object> kitCopy(String lang) {
   final String source = File('$_docs/lib/kit-translations.ts')
       .readAsStringSync();
   final int start = source.indexOf('  $lang: {');
-  final int end = lang == 'en' ? source.indexOf('  id: {') : source.length;
+  final int nextLocale = source.indexOf(
+    RegExp(r'^  [a-z]{2}: \{', multiLine: true),
+    start + 1,
+  );
+  final int end = nextLocale == -1 ? source.length : nextLocale;
   final RegExp entry = RegExp(r"^    (\w+): (\[.*\]|'.*'),$", multiLine: true);
   final RegExp quoted = RegExp(r"'([^']*)'");
   return <String, Object>{
@@ -118,8 +122,8 @@ void _growthAndLocaleTests(Map<String, double> heights, double fallback) {
     });
   }
 
-  // Growth and localized copy (EN/ID) that a visitor can encounter.
-  for (final String lang in <String>['en', 'id']) {
+  // Growth and localized copy (EN/ID/CN) that a visitor can encounter.
+  for (final String lang in <String>['en', 'id', 'cn']) {
     for (final JustThemePreset preset in JustThemePreset.values) {
       testWidgets('input with its error fits ($lang, ${preset.name})', (
         WidgetTester tester,
