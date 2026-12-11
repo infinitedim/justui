@@ -1,0 +1,168 @@
+---
+title: 主题系统与自定义
+description: 深入解析 JustUI 的核心主题引擎、基于切面的渲染优化以及 ThemeData 缓存管理机制。
+---
+
+# 主题系统与自定义
+
+JustUI 在设计上首要关注高性能与最小化重建开销。本文档将深入探讨 JustUI 主题引擎的架构、基于切面的重建（Aspect-Based Rebuilds）工作原理、使用 `Expando` 的惰性缓存系统，以及高效使用主题的实践指南。
+
+---
+
+## 1. 核心主题引擎概念
+
+JustUI 视觉自定义的核心由 `JustThemeData` 类管理。该类将所有视觉基础 Token 封装为统一的配置：
+
+- **Colors（`JustColorScheme`）**：语义化颜色与表面颜色集合（background、card、textPrimary、borderFocus 等）。
+- **Typography（`JustTypographyScheme`）**：基于 Inter 字体（等宽字体使用 JetBrains Mono）的现代排版比例尺，并支持流式排版（Fluid Typography）。
+- **Spacing（`JustSpacingScheme`）**：基于 4px 倍数的外边距与内边距尺寸体系。
+- **Radius（`JustRadiusScheme`）**：组件与容器的圆角大小。
+- **Shadows（`JustShadowScheme`）**：多层阴影景深效果。
+- **Animations（`JustMotionProfile`）**：动画时长与缓动曲线（standard、expressive、compact、neobrutalism 与 reduced）。
+- **Preset（`JustThemePreset`）**：主视觉风格决定器（现代 default 风格与 neobrutalism 风格）。
+
+系统通过 `JustThemeProvider` 将此配置分发至整个组件树。
+
+---
+
+## 2. 基于切面的重建（`InheritedModel`）
+
+在 Flutter 中，传统的 `InheritedWidget` 会在主题发生任何微小变化时，强制重建 _所有_ 依赖主题数据的子组件。
+
+为解决这一问题，JustUI 使用 `InheritedModel<JustThemeAspect>` 实现了 **Aspect-Based Rebuilds（基于切面的重建）**。
+
+### 切面列表（`JustThemeAspect`）
+
+每个切面都定义在 `JustThemeAspect` 枚举中：
+
+```dart
+enum JustThemeAspect {
+  colors,      // Only listens for color changes
+  typography,  // Only listens for font/text style changes
+  spacing,     // Only listens for spacing changes
+  radius,      // Only listens for corner rounding changes
+  shadows,     // Only listens for shadow changes
+  animations,  // Only listens for motion profile/duration changes
+  preset,      // Listens for visual preset changes
+}
+```
+
+### 重建评估的工作原理
+
+在内部的 `_JustThemeModel` 中，`updateShouldNotifyDependent` 方法会按切面进行精准比对：
+
+```dart
+@override
+bool updateShouldNotifyDependent(
+  _JustThemeModel oldWidget,
+  Set<JustThemeAspect> dependencies,
+) {
+  if (dependencies.contains(JustThemeAspect.colors) &&
+      themeData.colors != oldWidget.themeData.colors) {
+    return true;
+  }
+  if (dependencies.contains(JustThemeAspect.typography) &&
+      themeData.typography != oldWidget.themeData.typography) {
+    return true;
+  }
+  if (dependencies.contains(JustThemeAspect.spacing) &&
+      themeData.spacing != oldWidget.themeData.spacing) {
+    return true;
+  }
+  if (dependencies.contains(JustThemeAspect.radius) &&
+      themeData.radius != oldWidget.themeData.radius) {
+    return true;
+  }
+  if (dependencies.contains(JustThemeAspect.shadows) &&
+      themeData.shadows != oldWidget.themeData.shadows) {
+    return true;
+  }
+  if (dependencies.contains(JustThemeAspect.animations) &&
+      themeData.animations != oldWidget.themeData.animations) {
+    return true;
+  }
+  if (dependencies.contains(JustThemeAspect.preset) &&
+      themeData.preset != oldWidget.themeData.preset) {
+    return true;
+  }
+  return false;
+}
+```
+
+**真实场景示例**：当用户将主题模式从浅色切换为深色（即 `colors` 发生变化）时，仅读取间距的组件（`context.justSpacing`）**不会重建**。只有注册了颜色依赖的组件（`context.justColors`）才会重建。这能够显著节省 CPU 渲染周期，尤其是在复杂的组件树中。
+
+---
+
+## 3. 通过 `Expando` 惰性缓存 Material `ThemeData`
+
+尽管 JustUI 组件在构建时不直接依赖 Flutter 内置的 Material 组件，但 JustUI 通过 `JustThemeData` 上的 `.toThemeData()` 扩展方法提供了集成桥梁。
+
+在每次渲染周期中重新计算几何属性、颜色和装饰来生成 Material `ThemeData` 是一项计算开销很大的操作。因此，JustUI 通过 `Expando` 类采用基于**弱引用**的惰性缓存技术：
+
+```dart
+final Expando<ThemeData> _themeDataCache = Expando<ThemeData>();
+
+extension JustThemeDataMaterialExtension on JustThemeData {
+  ThemeData toThemeData() {
+    return _themeDataCache[this] ??= _buildMaterialTheme();
+  }
+}
+```
+
+### 为什么使用 `Expando`？
+
+1. **惰性求值**：在首次调用 `.toThemeData()` 之前，永远不会创建 `ThemeData` 对象。
+2. **防止内存泄漏**：`Expando` 使用弱引用将 `ThemeData` 实例映射到 `JustThemeData`。一旦某个 `JustThemeData` 实例被垃圾回收，`Expando` 中的缓存数据也会自动从内存中清除。
+
+---
+
+## 4. 主题读取指南：Build 与 Callback 的区别
+
+为了使应用保持最佳性能，你必须严格遵守从 context 读取主题的规范。
+
+### 在 `build` 方法内部（注册重建）
+
+渲染 UI 时，你必须使用特定切面的扩展 getter。这会将组件仅注册为特定切面的监听器（_listener_）：
+
+```dart
+@override
+Widget build(BuildContext context) {
+  // RECOMMENDED: Only rebuilds the widget when colors change
+  final colors = context.justColors;
+
+  // RECOMMENDED: Only rebuilds the widget when spacing changes
+  final spacing = context.justSpacing;
+
+  return Container(
+    color: colors.background,
+    padding: .all(spacing.md),
+    child: const Text('JustUI'),
+  );
+}
+```
+
+- **避免**在小型或叶子组件上使用 `context.justTheme`，因为 `justTheme` 会对 _所有_ 主题切面注册监听。结果就是当任何切面（例如间距或圆角）变化时，该组件都会随之重建。
+
+### 在回调与事件处理函数中（无重建）
+
+在交互回调（如 `onPressed`、`onTap`）或生命周期方法（如 `initState`）中，你不需要注册监听器。在这些地方使用监听型读取只会触发无意义的重建。
+
+请使用 `context.readTheme()` 方法即时获取主题值，而无需注册重建依赖：
+
+```dart
+JustButton(
+  label: 'Save',
+  onPressed: () {
+    // RECOMMENDED: Accessing theme without registering the widget for rebuild
+    final activeTheme = context.readTheme();
+
+    if (activeTheme.preset == JustThemePreset.neobrutalism) {
+      // Call haptic action or other specific logic
+    }
+
+    saveData();
+  },
+)
+```
+
+通过在 `build` 方法中采用**响应式**读取，并在回调中采用**命令式**读取，你的 Flutter 应用渲染性能将稳定保持在 60fps/120fps。

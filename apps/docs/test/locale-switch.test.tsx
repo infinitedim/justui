@@ -43,10 +43,11 @@ afterEach(() => {
 const hrefs = {
   en: localizedHref('en', ''),
   id: localizedHref('id', ''),
+  cn: localizedHref('cn', ''),
 };
 
 describe('LocaleSwitch interactions', () => {
-  it('opens a menu with only English and Bahasa Indonesia options', () => {
+  it('opens a menu with English, Bahasa Indonesia, and Simplified Chinese options', () => {
     render(
       <LocaleSwitch
         lang="en"
@@ -67,14 +68,18 @@ describe('LocaleSwitch interactions', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const menu = screen.getByRole('menu', { name: 'Language' });
     const items = within(menu).getAllByRole('menuitemradio');
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent('English');
     expect(items[0]).toHaveAttribute('aria-checked', 'true');
     expect(items[0]).toHaveFocus();
     expect(items[1]).toHaveTextContent('Bahasa Indonesia');
     expect(items[1]).toHaveAttribute('aria-checked', 'false');
     expect(items[1]).toHaveAttribute('href', '/id');
-    expect(menu).not.toHaveTextContent(/Beta|\u4e2d\u6587/);
+    expect(items[2]).toHaveTextContent('\u7b80\u4f53\u4e2d\u6587');
+    expect(items[2]).toHaveAttribute('aria-checked', 'false');
+    expect(items[2]).toHaveAttribute('href', '/cn');
+    expect(items[2]).toHaveAttribute('lang', 'zh-Hans');
+    expect(menu).not.toHaveTextContent(/Beta/);
   });
 
   it('supports WAI-ARIA keyboard navigation and returns focus on Escape', () => {
@@ -85,13 +90,13 @@ describe('LocaleSwitch interactions', () => {
 
     const menu = screen.getByRole('menu', { name: 'Language' });
     const items = within(menu).getAllByRole('menuitemradio');
-    expect(items[1]).toHaveFocus();
+    expect(items[2]).toHaveFocus();
 
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(items[0]).toHaveFocus();
 
     fireEvent.keyDown(menu, { key: 'End' });
-    expect(items[1]).toHaveFocus();
+    expect(items[2]).toHaveFocus();
 
     fireEvent.keyDown(menu, { key: 'Home' });
     expect(items[0]).toHaveFocus();

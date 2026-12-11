@@ -52,6 +52,12 @@ test.describe('Routes and Locales', () => {
     await expect(page).toHaveTitle(
       'Satu perintah. Satu file. Milikmu. | JustUI'
     );
+
+    await page.goto('/cn');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+    await expect(page).toHaveTitle(
+      '\u4e00\u6761\u547d\u4ee4\u3002\u4e00\u4e2a\u6587\u4ef6\u3002\u5f52\u4f60\u6240\u6709\u3002 | JustUI'
+    );
   });
 
   test('docs pages render correct <html lang> and localized <title>', async ({
@@ -64,5 +70,8 @@ test.describe('Routes and Locales', () => {
     await page.goto('/id/docs/introduction');
     await expect(page.locator('html')).toHaveAttribute('lang', 'id');
     await expect(page).toHaveTitle('Pendahuluan | JustUI');
+
+    await page.goto('/cn/docs/introduction');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
   });
 });

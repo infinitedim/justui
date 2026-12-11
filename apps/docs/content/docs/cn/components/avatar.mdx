@@ -1,0 +1,151 @@
+---
+title: 头像
+description: 灵活的用户头像组件，具备图片加载容错、确定性首字母配色以及头像分组支持。
+---
+
+# 头像
+
+`JustAvatar` 和 `JustAvatarGroup` 组件用于在视觉上代表用户或实体。它们内置了完善的自动降级机制（当图片加载失败时使用姓名首字母或自定义矢量图形）以及一致的首字母配色算法。
+
+---
+
+## 说明
+
+- **`JustAvatar`**：单个圆形或圆角方形头像元素。支持远程图片加载、自动提取姓名首字母、备用图标以及活动状态指示器（如在线/离线）。
+- **`JustAvatarGroup`**：用于水平堆叠多个头像的容器，支持最大显示数量限制和自动溢出计数徽标（`+X`）。
+
+---
+
+## 用法
+
+### 基础用法
+
+`JustAvatar` 使用图片 URL、姓名首字母或图标的基础示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+
+Widget buildBasicAvatars(BuildContext context) {
+  return Row(
+    spacing: context.justSpacing.md,
+    children: [
+      // Avatar with Image URL
+      JustAvatar(
+        imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb',
+        name: 'Sara Wijaya',
+      ),
+
+      // Fallback to Name Initials (Generates a consistent background color)
+      JustAvatar(
+        name: 'Budi Santoso',
+      ),
+
+      // Fallback to Icon
+      JustAvatar(
+        icon: Icons.group_outlined,
+        name: 'Developer Group',
+      ),
+    ],
+  );
+}
+```
+
+### 进阶用法
+
+展示活动状态、圆角方形外观以及堆叠头像组的进阶示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/avatar/just_avatar_group.dart';
+
+Widget buildAdvancedAvatars(BuildContext context) {
+  return Column(
+    spacing: context.justSpacing.lg,
+    children: [
+      // Square Avatar with Online Status
+      JustAvatar(
+        name: 'Rian Hidayat',
+        shape: .rounded,
+        size: .lg,
+        statusDot: .online,
+      ),
+
+      // Avatar Grouping with Maximum Display
+      JustAvatarGroup(
+        avatars: [
+          JustAvatar(name: 'Ahmad Faiz'),
+          JustAvatar(name: 'Budi Santoso'),
+          JustAvatar(name: 'Citra Dewi'),
+          JustAvatar(name: 'Dedi Setiadi'),
+        ],
+        maxDisplay: 3, // Displays 3 avatars, the rest (+1) as a count badge
+        size: .md,
+        overlap: 10.0, // Horizontal overlap distance between avatars
+      ),
+    ],
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustAvatar
+
+| 属性        | 数据类型            | 默认值    | 说明                                                                                                |
+| :---------- | :------------------ | :-------- | :-------------------------------------------------------------------------------------------------- |
+| `imageUrl`  | `String?`           | `null`    | 用户头像图片 URL。如果加载失败，系统将切换到下一级降级方案。                                        |
+| `name`      | `String?`           | `null`    | 用户名。用于自动生成文本首字母并计算背景颜色。                                                      |
+| `icon`      | `IconData?`         | `null`    | 当图片加载失败且用户名为空时显示的备用图标。                                                        |
+| `size`      | `JustAvatarSize`    | `.md`     | 头像尺寸规格：`.xs` (24px)、`.sm` (32px)、`.md` (40px)、`.lg` (48px)、`.xl` (64px)、`.xxl` (96px)。 |
+| `shape`     | `JustAvatarShape`   | `.circle` | 头像几何形状：`.circle`（正圆形）或 `.square`（圆角矩形，圆角为 `radius.xl`）。                     |
+| `statusDot` | `JustAvatarStatus?` | `null`    | 底部角落的用户状态指示点：`online`（绿色）、`offline`（灰色）、`away`（黄色）、`busy`（红色）。     |
+| `onTap`     | `VoidCallback?`     | `null`    | 点击头像时触发的交互回调。                                                                          |
+
+### JustAvatarGroup
+
+| 属性         | 数据类型           | 默认值 | 说明                                                         |
+| :----------- | :----------------- | :----- | :----------------------------------------------------------- |
+| `avatars`    | `List<JustAvatar>` | _必填_ | 需要堆叠显示的用户头像列表。                                 |
+| `maxDisplay` | `int`              | `3`    | 在其余头像被替换为 `+X` 计数徽标之前完整显示的最大头像数量。 |
+| `overlap`    | `double`           | `8.0`  | 头像之间的水平重叠距离（像素）。                             |
+| `size`       | `JustAvatarSize`   | `.md`  | 组内所有头像的统一尺寸。                                     |
+
+---
+
+## 主题与无障碍
+
+### 降级机制与渲染安全
+
+JustUI 确保 `JustAvatar` 组件在图片链接失效或设备离线时绝不会导致界面布局破损：
+
+1. **图片下载失败 / 等待中**：
+   当图片正在加载或下载失败时，系统会通过 `_generateInitials` 函数降级处理，从 `name` 属性中提取姓名首字母（例如 "Budi Santoso" 会生成首字母 "BS"）。
+2. **确定性颜色计算**：
+   姓名首字母的背景颜色通过对用户名进行哈希计算来稳定确定：
+   ```text
+   Color Index = name.hashCode.abs() % theme_color_list_length
+   ```
+   这保证了每次应用重新加载时，同名用户始终会获得一致的头像背景色。
+3. **画布矢量轮廓 (`PersonFallbackPainter`)**：
+   如果图片 URL 失效且 `name` 属性为空，系统会立即使用 Flutter 内置的 `CustomPainter` 手动绘制人物头部与肩部轮廓。这使得 JustUI 无需依赖任何第三方图标库，从而保持应用体积小巧且安全。
+
+### `JustAvatarGroup` 中的反向堆叠结构
+
+在 `JustAvatarGroup` 中，组件会在 `Stack` 内按反向顺序渲染（最后一个索引位于第一个的下方）。这种顺序可以确保：
+
+- 第一个头像始终处于最顶层（视觉上位于堆叠的最前方）。
+- 每个头像周围都带有高对比度的白色圆形外边框（视觉镂空）。该边框能够截断下方头像的阴影，避免多层阴影重叠造成视觉杂乱。
+
+### 无障碍 (符合 WCAG AA 标准)
+
+1. **首字母标签对比度**：
+   头像上显示的姓名首字母文本保证与其确定性背景色之间具备高对比度。
+2. **语义描述**：
+   当头像带有 `statusDot`（例如 `JustAvatarStatus.online`）时，屏幕阅读器会将其播报为描述性语义文本（例如 "Budi Santoso - Active"），以方便视障用户使用。

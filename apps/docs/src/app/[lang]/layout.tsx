@@ -4,7 +4,7 @@ import { translations } from '@/lib/layout.shared';
 import { HtmlLang } from '@/components/html-lang';
 import { CustomSearchDialog } from '@/components/search';
 import { notFound } from 'next/navigation';
-import { isLocale, localeStaticParams } from '@/lib/i18n';
+import { htmlLang, isLocale, localeStaticParams } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { fontVariables } from '@/lib/fonts';
 
@@ -30,15 +30,16 @@ export default async function LangLayout({
   // Belt-and-suspenders guard: dynamicParams=false handles the normal case,
   // but this protects against edge cases in development/ISR revalidation.
   if (!isLocale(lang)) notFound();
+  const docLang = htmlLang(lang);
 
   return (
-    <html lang={lang} suppressHydrationWarning>
+    <html lang={docLang} suppressHydrationWarning>
       <head />
       <body
         className={`${fontVariables} bg-background text-foreground flex min-h-screen flex-col font-sans antialiased`}
       >
         {/* Update <html lang> on client-side route transitions */}
-        <HtmlLang lang={lang} />
+        <HtmlLang lang={docLang} />
         {/*
          * theme={{ enabled: false }} -- ThemeProvider is already mounted in the
          * root layout. Disabling it here prevents a second (re-rendering) ThemeProvider

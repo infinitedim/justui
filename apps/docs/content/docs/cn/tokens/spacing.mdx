@@ -1,0 +1,141 @@
+---
+title: 间距
+description: JustUI 4px 网格间距系统数值、JustGap 辅助类、JustSpacing.insets() 工具方法以及空间布局可视化指南。
+---
+
+JustUI 空间系统建立在 **4 像素网格**（4px grid system）基础之上。采用 4px 递增比例可确保界面比例均衡、视觉对齐一致，并消除在确定外边距、内边距或元素间距时的主观猜测。
+
+---
+
+## 1. 间距目录（`JustSpacing`）
+
+JustUI 为九个标准空间尺寸级别提供了编译期数值常量（`const double`），覆盖从微观尺度（`2px`）到宏观垂直尺度（`64px`）的完整范围。
+
+| 间距 Token | 像素值  | 说明与主要用途                                           |
+| :--------- | :------ | :------------------------------------------------------- |
+| **xxs**    | 2.0 px  | 微间距（例如行内图标与简短文本标签之间的距离）。         |
+| **xs**     | 4.0 px  | 紧凑间距（例如输入框与其下方辅助提示文本之间的距离）。   |
+| **sm**     | 8.0 px  | 基础间距（列表、按钮或标签内部小元素之间的距离）。       |
+| **md**     | 12.0 px | 默认内边距（状态徽标或小型卡片的内边距）。               |
+| **lg**     | 16.0 px | 主容器内边距（移动端页面外边距或标准卡片内边距）。       |
+| **xl**     | 24.0 px | 大卡片内边距（模态对话框内边距、页面标题或仪表盘卡片）。 |
+| **xxl**    | 32.0 px | 区块间距（主要内容分组块之间的垂直分隔距离）。           |
+| **xxxl**   | 48.0 px | 布局边界（大型页面布局的分隔距离）。                     |
+| **huge**   | 64.0 px | 超大间距（着陆页/Hero 区块布局中的上下垂直距离）。       |
+
+---
+
+## 2. 间隔辅助类（`JustGap`）
+
+为了减少在 Flutter 组件结构（如 `Row` 或 `Column` 内部）中手写 `SizedBox` 带来的样板代码，JustUI 提供了 `JustGap` 辅助类。
+
+`JustGap` 中的每个 getter 都会返回一个常量 `SizedBox` 实例，其宽高尺寸等于对应的 `JustSpacing` Token 值。
+
+```dart
+// Spacer writing comparison example:
+// [X] Conventional Method (High boilerplate)
+Column(
+  children: [
+    const Text('Title'),
+    const SizedBox(height: 8.0),
+    const Text('Description'),
+  ],
+)
+
+// [OK] JustUI Method (Clean & Standard)
+Column(
+  children: [
+    const Text('Title'),
+    JustGap.sm, // Returns a constant SizedBox of size 8.0 px
+    const Text('Description'),
+  ],
+)
+```
+
+---
+
+## 3. 内边距工具方法（`JustSpacing.insets()`）
+
+JustUI 提供了 `JustSpacing.insets()` 工具方法，用于基于 Token 简化 `EdgeInsets` 对象的创建，无需手动编写 Flutter 默认构造函数。
+
+该方法按以下优先级规则解析参数：
+
+1. 如果传入了 **`all`** 参数，方法返回 `EdgeInsets.all(...)`。
+2. 如果传入了水平 **`h`** 或垂直 **`v`** 参数，方法返回 `EdgeInsets.symmetric(...)`，未指定的参数默认为 `0.0`。
+3. 如果未传入任何参数，则返回 `EdgeInsets.zero`。
+
+### 简写风格（Dart Dot Shorthand）
+
+为符合 JustUI 代码风格规范，该工具方法使用了现代 Flutter 简写特性（Dart 3.10+ 可用）：
+
+```dart
+// Internal JustSpacing.insets implementation:
+static EdgeInsets insets({double? all, double? h, double? v}) {
+  if (all != null) {
+    return .all(all); // Leverages dot shorthand for EdgeInsets.all
+  }
+  return .symmetric(horizontal: h ?? 0.0, vertical: v ?? 0.0); // EdgeInsets.symmetric
+}
+```
+
+在项目中使用 `insets` 的示例：
+
+```dart
+Padding(
+  padding: JustSpacing.insets(h: JustSpacing.lg, v: JustSpacing.md),
+  child: ChildWidget(),
+)
+```
+
+---
+
+## 4. 动态间距（`FluidSpacingScheme`）
+
+对于需要在平板或桌面屏幕上自动调整间距的布局，JustUI 提供了 `FluidSpacingScheme` 类。该属性会根据当前视口宽度对空间尺寸进行线性缩放。
+
+当屏幕宽度从 `640px`（minWidth）变化到 `1024px`（maxWidth）时，各档位按以下范围线性缩放：
+
+- **xxs**：从 `1.5px` 缩放至 `2.0px`。
+- **xs**：从 `3.0px` 缩放至 `4.0px`。
+- **sm**：从 `6.0px` 缩放至 `8.0px`。
+- **md**：从 `9.0px` 缩放至 `12.0px`。
+- **lg**：从 `12.0px` 缩放至 `16.0px`。
+- **xl**：从 `18.0px` 缩放至 `24.0px`。
+- **xxl**：从 `24.0px` 缩放至 `32.0px`。
+- **xxxl**：从 `36.0px` 缩放至 `48.0px`。
+- **huge**：从 `48.0px` 缩放至 `64.0px`。
+
+---
+
+## 5. 在 Flutter 中读取间距的最佳实践示例
+
+为配合 `just_ui_core` 中基于切面的重建优化，请始终在组件的 `build` 方法中通过 `justSpacing` context 切面读取间距 Token：
+
+```dart
+class SpacedContainer extends StatelessWidget {
+  const SpacedContainer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Registering widget to the spacing theme aspect
+    final spacing = context.justSpacing;
+
+    return Padding(
+      padding: JustSpacing.insets(h: spacing.lg, v: spacing.md),
+      child: Container(
+        padding: JustSpacing.insets(all: spacing.md),
+        decoration: const BoxDecoration(
+          borderRadius: .all(.circular(8.0)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info),
+            JustGap.sm, // Instant 8px horizontal spacer
+            const Text('Verified Spatial Information'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+```

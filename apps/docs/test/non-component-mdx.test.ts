@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const DOCS_ROOT = path.resolve(import.meta.dirname, '../content/docs');
 
-function collectNonComponentMdx(locale: 'en' | 'id'): Array<string> {
+function collectNonComponentMdx(locale: 'en' | 'id' | 'cn'): Array<string> {
   const baseDir = path.join(DOCS_ROOT, locale);
   const results: Array<string> = [];
 
@@ -25,7 +25,7 @@ function collectNonComponentMdx(locale: 'en' | 'id'): Array<string> {
   return results.sort();
 }
 
-function readMdx(locale: 'en' | 'id', relPath: string): string {
+function readMdx(locale: 'en' | 'id' | 'cn', relPath: string): string {
   return fs.readFileSync(path.join(DOCS_ROOT, locale, relPath), 'utf8');
 }
 
@@ -43,8 +43,7 @@ function extractDartCodeBlocks(content: string): Array<string> {
 }
 
 function findInvalidCliCommands(
-  enFiles: Array<string>,
-  idFiles: Array<string>
+  localeFiles: Record<'en' | 'id' | 'cn', Array<string>>
 ): Array<string> {
   const validSubcommands = new Set([
     'version',
@@ -74,8 +73,8 @@ function findInvalidCliCommands(
   const invalidCmds: Array<string> = [];
   const cmdPattern = /(?:^|\s)justui\s+([a-zA-Z0-9_-]+)/gm;
 
-  for (const locale of ['en', 'id'] as const) {
-    const files = locale === 'en' ? enFiles : idFiles;
+  for (const locale of ['en', 'id', 'cn'] as const) {
+    const files = localeFiles[locale];
     for (const relPath of files) {
       const content = readMdx(locale, relPath);
       let match = cmdPattern.exec(content);
@@ -95,13 +94,15 @@ function findInvalidCliCommands(
 describe('non-component MDX content guards', () => {
   const enFiles = collectNonComponentMdx('en');
   const idFiles = collectNonComponentMdx('id');
+  const cnFiles = collectNonComponentMdx('cn');
 
-  it('has matching non-component MDX files in en/ and id/', () => {
+  it('has matching non-component MDX files in en/, id/, and cn/', () => {
     expect(enFiles.length).toBeGreaterThan(0);
     expect(idFiles).toEqual(enFiles);
+    expect(cnFiles).toEqual(enFiles);
   });
 
-  it('has zero "Anda" and zero banned marketing filler in id/ and en/ non-component MDX', () => {
+  it('has zero "Anda" and zero banned marketing filler in id/, en/, and cn/ non-component MDX', () => {
     const andaMatches: Array<string> = [];
     const fillerMatches: Array<string> = [];
     const fillerPattern =
@@ -116,6 +117,10 @@ describe('non-component MDX content guards', () => {
       const content = readMdx('en', relPath);
       if (fillerPattern.test(content)) fillerMatches.push(`en/${relPath}`);
     }
+    for (const relPath of cnFiles) {
+      const content = readMdx('cn', relPath);
+      if (fillerPattern.test(content)) fillerMatches.push(`cn/${relPath}`);
+    }
 
     expect(andaMatches).toEqual([]);
     expect(fillerMatches).toEqual([]);
@@ -127,8 +132,9 @@ describe('non-component MDX content guards', () => {
     const badDoctorPattern =
       /doctor[^.\n]*(not yet supported|not supported|unsupported|belum didukung|tidak didukung)/i;
 
-    for (const locale of ['en', 'id'] as const) {
-      const files = locale === 'en' ? enFiles : idFiles;
+    for (const locale of ['en', 'id', 'cn'] as const) {
+      const files =
+        locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles;
       for (const relPath of files) {
         const content = readMdx(locale, relPath);
         if (/seed_color/.test(content))
@@ -147,8 +153,9 @@ describe('non-component MDX content guards', () => {
     const forbiddenImportViolations: Array<string> = [];
     const forbiddenImport = /package:just_ui_(core|tokens)\b/;
 
-    for (const locale of ['en', 'id'] as const) {
-      const files = locale === 'en' ? enFiles : idFiles;
+    for (const locale of ['en', 'id', 'cn'] as const) {
+      const files =
+        locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles;
       for (const relPath of files) {
         const content = readMdx(locale, relPath);
         for (const block of extractDartCodeBlocks(content)) {
@@ -164,6 +171,8 @@ describe('non-component MDX content guards', () => {
   });
 
   it('documents CLI subcommands that exist in packages/cli/src/main.rs', () => {
-    expect(findInvalidCliCommands(enFiles, idFiles)).toEqual([]);
+    expect(
+      findInvalidCliCommands({ en: enFiles, id: idFiles, cn: cnFiles })
+    ).toEqual([]);
   });
 });

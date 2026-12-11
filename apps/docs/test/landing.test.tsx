@@ -370,12 +370,22 @@ describe('landing page locales and fonts', () => {
     const id = await generateMetadata({
       params: Promise.resolve({ lang: 'id' }),
     });
+    const cn = await generateMetadata({
+      params: Promise.resolve({ lang: 'cn' }),
+    });
     expect(en.title).toBe('One command. One file. Yours.');
     expect(id.title).toBe('Satu perintah. Satu file. Milikmu.');
-    expect(en.alternates?.languages).toEqual({ en: '/en', id: '/id' });
+    expect(cn.title).toBe(
+      '\u4e00\u6761\u547d\u4ee4\u3002\u4e00\u4e2a\u6587\u4ef6\u3002\u5f52\u4f60\u6240\u6709\u3002'
+    );
+    expect(en.alternates?.languages).toEqual({
+      en: '/en',
+      id: '/id',
+      'zh-Hans': '/cn',
+    });
   });
 
-  it.each(['en', 'id'])(
+  it.each(['en', 'id', 'cn'])(
     'keeps the headline line height in %s',
     async (lang) => {
       await renderLanding(lang);

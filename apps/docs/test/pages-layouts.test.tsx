@@ -166,7 +166,11 @@ describe('App Router Pages and Layouts', () => {
 
     it('exports dynamicParams as false and returns static params for all locales', () => {
       expect(langDynamicParams).toBe(false);
-      expect(langStaticParams()).toEqual([{ lang: 'en' }, { lang: 'id' }]);
+      expect(langStaticParams()).toEqual([
+        { lang: 'en' },
+        { lang: 'id' },
+        { lang: 'cn' },
+      ]);
     });
   });
 });
@@ -175,7 +179,7 @@ describe('App Router Pages and Layouts (home, templates, docs layout)', () => {
   describe('HomePage', () => {
     it('returns static params for all supported languages', () => {
       const params = homeStaticParams();
-      expect(params).toEqual([{ lang: 'en' }, { lang: 'id' }]);
+      expect(params).toEqual([{ lang: 'en' }, { lang: 'id' }, { lang: 'cn' }]);
     });
   });
 

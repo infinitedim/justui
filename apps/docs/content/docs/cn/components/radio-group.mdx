@@ -1,0 +1,100 @@
+---
+title: 单选框组 (Radio Group)
+description: 在垂直或水平布局中管理互斥单选项的分组容器组件。
+---
+
+# 单选框组 (Radio Group)
+
+`JustRadioGroup` 组件提供一个统一容器，用于协调一组互斥选项的选中状态。通过将多个独立的 `JustRadio` 按钮纳入单一选中值模型进行管理，它可以简化表单数据的处理。
+
+---
+
+## 描述
+
+- **状态协同**：通过单一 `onChanged` 处理函数同步所有嵌套单选项的激活值。
+- **方向控制**：支持以垂直或水平方向排列选项，并应用主题感知间距。
+- **类型安全泛型**：支持泛型选项值类型（`String`、`int`、`enum` 或自定义领域对象）。
+- **整组禁用**：通过单一 `isDisabled` 标志同时禁用组内所有单选按钮。
+
+---
+
+## 用法
+
+### 基础用法
+
+垂直排列的订阅套餐选择：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/radio-group/just_radio_group.dart';
+
+Widget buildBasicRadioGroup(BuildContext context, String? selectedPlan, ValueChanged<String> onChanged) {
+  return JustRadioGroup<String>(
+    value: selectedPlan,
+    onChanged: onChanged,
+    options: const [
+      JustRadioOption(value: 'starter', label: Text('Starter Plan - Free')),
+      JustRadioOption(value: 'pro', label: Text('Pro Plan - \$29/mo')),
+      JustRadioOption(value: 'enterprise', label: Text('Enterprise - Custom')),
+    ],
+  );
+}
+```
+
+### 高级用法
+
+带有单个禁用项的水平单选框组：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio-group/just_radio_group.dart';
+
+Widget buildAdvancedRadioGroup(BuildContext context, String? selectedMethod, ValueChanged<String> onChanged) {
+  return JustRadioGroup<String>(
+    value: selectedMethod,
+    direction: .horizontal,
+    spacing: context.justSpacing.lg,
+    onChanged: onChanged,
+    options: const [
+      JustRadioOption(value: 'credit_card', label: Text('Credit Card')),
+      JustRadioOption(value: 'paypal', label: Text('PayPal')),
+      JustRadioOption(
+        value: 'crypto',
+        label: Text('Crypto (Offline)'),
+        isDisabled: true,
+      ),
+    ],
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### `JustRadioGroup<T>`
+
+| 属性         | 数据类型                   | 默认值          | 说明                                                   |
+| :----------- | :------------------------- | :-------------- | :----------------------------------------------------- |
+| `value`      | `T?`                       | _必填_          | 当前在组中选中的值。                                   |
+| `options`    | `List<JustRadioOption<T>>` | _必填_          | 可供选择的单选项列表。                                 |
+| `onChanged`  | `ValueChanged<T>?`         | _必填_          | 选中某个选项时执行的回调。                             |
+| `direction`  | `Axis`                     | `Axis.vertical` | 布局排列方向（`Axis.vertical` 或 `Axis.horizontal`）。 |
+| `spacing`    | `double?`                  | `null`          | 相邻单选项之间的间距，默认使用主题间距。               |
+| `isDisabled` | `bool`                     | `false`         | 为 true 时，禁用整个单选框组的交互。                   |
+
+### `JustRadioOption<T>`
+
+| 属性         | 数据类型 | 默认值  | 说明                             |
+| :----------- | :------- | :------ | :------------------------------- |
+| `value`      | `T`      | _必填_  | 用于标识该选项的值。             |
+| `label`      | `Widget` | _必填_  | 渲染在单选圆圈旁的标签 Widget。  |
+| `isDisabled` | `bool`   | `false` | 为 true 时，仅禁用当前特定选项。 |
+
+---
+
+## 无障碍支持
+
+- **单选框组语义**：向辅助技术暴露 `radiogroup` 角色，使屏幕阅读器能够播报类似 "1 of 3 options" 的进度信息。
+- **键盘遍历**：支持键盘用户通过上下或左右方向键在各选项之间循环切换。

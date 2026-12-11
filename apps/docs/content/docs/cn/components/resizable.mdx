@@ -1,0 +1,144 @@
+---
+title: 可调整大小面板 (Resizable)
+description: 带有可交互拖拽分隔手柄、键盘无障碍支持及折叠吸附功能的分栏视图容器。
+---
+
+# 可调整大小面板 (Resizable)
+
+`JustResizable` 组件将视口划分为多个由交互式分隔条隔开的按比例可调整大小的面板。它基于连续像素划分算法构建，既避免了亚像素舍入误差累积，又支持磁性吸附点与面板折叠功能。
+
+---
+
+## 描述
+
+- **双轴布局**：同时支持水平方向（并排分栏）和垂直方向（上下堆叠行）排列。
+- **磁性吸附点**：在可配置阈值范围内，面板可平滑吸附至目标比例（例如 25%、50%、75%）。
+- **可折叠面板**：拖拽越过指定的折叠阈值时，自动将面板尺寸折叠归零。
+- **防亚像素偏移**：采用离散 Bresenham 余数分配算法，保证所有面板尺寸之和始终精确等于可用空间，不产生舍入误差。
+- **键盘导航**：分隔条支持键盘聚焦，并可通过方向键按步长调整面板尺寸。
+
+---
+
+## 用法
+
+### 基础用法
+
+均等比例分配的水平双面板布局：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/resizable/just_resizable.dart';
+
+Widget buildBasicResizable(BuildContext context) {
+  return SizedBox(
+    height: 320.0,
+    child: JustResizable(
+      direction: .horizontal,
+      children: [
+        JustResizablePanel(
+          initialSize: 0.3,
+          minSize: 150.0,
+          child: Container(
+            color: context.justColors.background,
+            alignment: .center,
+            child: const Text('Sidebar (30%)'),
+          ),
+        ),
+        JustResizablePanel(
+          initialSize: 0.7,
+          minSize: 200.0,
+          child: Container(
+            color: context.justColors.card,
+            alignment: .center,
+            child: const Text('Main Content (70%)'),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+```
+
+### 高级用法
+
+带有可折叠左侧导航栏与磁性吸附点的三面板工作区布局：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/resizable/just_resizable.dart';
+
+Widget buildAdvancedResizable(BuildContext context) {
+  return SizedBox(
+    height: 480.0,
+    child: JustResizable(
+      direction: .horizontal,
+      dividerThickness: 4.0,
+      children: [
+        // Collapsible Left Navigation
+        JustResizablePanel(
+          initialSize: 0.25,
+          minSize: 180.0,
+          collapsible: true,
+          collapseThreshold: 80.0,
+          child: const Center(child: Text('Navigation')),
+        ),
+
+        // Editor Area
+        JustResizablePanel(
+          initialSize: 0.50,
+          minSize: 250.0,
+          snapPoints: const [0.50],
+          child: const Center(child: Text('Editor Area')),
+        ),
+
+        // Preview Inspector
+        JustResizablePanel(
+          initialSize: 0.25,
+          minSize: 160.0,
+          child: const Center(child: Text('Inspector')),
+        ),
+      ],
+    ),
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustResizable
+
+| 属性                     | 数据类型                      | 默认值                         | 说明                                                                                  |
+| :----------------------- | :---------------------------- | :----------------------------- | :------------------------------------------------------------------------------------ |
+| `children`               | `List<JustResizablePanel>`    | _必填_                         | 按顺序排列并支持调整大小的面板列表。                                                  |
+| `direction`              | `Axis`                        | `Axis.horizontal`              | 布局方向（`Axis.horizontal` 或 `Axis.vertical`）。                                    |
+| `dividerThickness`       | `double?`                     | `null`（通过主题设为 `1.0`）   | 可见分隔线的像素厚度。                                                                |
+| `handleHitSize`          | `double`                      | `8.0`                          | 分隔手柄在指针和触控交互时的命中区域像素大小。                                        |
+| `handleVariant`          | `JustResizableHandleVariant?` | `null`（通过主题设为 `.line`） | 分隔手柄的视觉变体（`.line`、`.grip` 或 `.none`）。                                   |
+| `controller`             | `JustResizableController?`    | `null`                         | 用于以编程方式调整或切换面板大小的控制器。                                            |
+| `keyboardStep`           | `double?`                     | `null`（通过主题设为 `16.0`）  | 分隔条聚焦时每次按下普通方向键调整的像素距离。                                        |
+| `keyboardShiftStep`      | `double?`                     | `null`（通过主题设为 `4.0`）   | 按住 Shift 键配合方向键时调整的像素距离。                                             |
+| `splitterSemanticsLabel` | `String`                      | `'Splitter divider {index}'`   | 每个分隔条屏幕阅读器标签的模板（`{index}` 为从 1 开始的分隔条位置编号，用于本地化）。 |
+| `style`                  | `JustResizableStyle?`         | `null`                         | 分隔线、手柄及激活焦点边框的视觉样式覆盖。                                            |
+
+### JustResizablePanel
+
+| 属性                | 数据类型        | 默认值  | 说明                                                    |
+| :------------------ | :-------------- | :------ | :------------------------------------------------------ |
+| `child`             | `Widget`        | _必填_  | 在此面板内展示的 Widget 内容。                          |
+| `initialSize`       | `double?`       | `null`  | 初始占比（0.0 到 1.0），会自动进行归一化处理。          |
+| `minSize`           | `double?`       | `null`  | 拖拽调整大小时允许的最小像素尺寸。                      |
+| `maxSize`           | `double?`       | `null`  | 拖拽调整大小时允许的最大像素尺寸。                      |
+| `collapsible`       | `bool`          | `false` | 拖过阈值时是否将该面板折叠为 0 尺寸。                   |
+| `collapseThreshold` | `double?`       | `null`  | 触发完全折叠的像素阈值，默认为 minSize 的 50%。         |
+| `snapPoints`        | `List<double>?` | `null`  | 拖拽手柄产生磁性吸附的目标比例列表。                    |
+| `resizable`         | `bool`          | `true`  | 为 false 时锁定相邻分隔条，禁止用户手动调整此面板大小。 |
+
+---
+
+## 无障碍支持
+
+- **键盘控制**：分隔条可通过 Tab 键接收焦点，并使用左右或上下方向键进行增量尺寸调整。
+- **屏幕阅读器语义**：分隔手柄暴露类似滑块（slider）的语义信息，指示排列方向以及当前的相对边界位置。

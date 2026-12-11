@@ -1,0 +1,164 @@
+---
+title: Skeleton
+description: '自动感知结构（structure-aware）的骨架屏加载器，自然地呈现应用加载状态。'
+---
+
+# Skeleton
+
+`JustSkeleton` 是一个骨架屏加载组件，能够自动识别其下方的 Widget 树结构（_structure-aware_），从而自然地呈现应用的加载状态。该组件支持全屏同步扫光波浪效果，也可以作为手动占位容器进行渲染。
+
+## 用法
+
+### 基本用法
+
+以下是在数据加载期间使用 `JustSkeleton` 自动包裹个人资料卡片组件的基本示例。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors;
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/card/just_card.dart';
+import 'package:your_app/widgets/skeleton/just_skeleton.dart';
+
+class BasicSkeletonExample extends StatelessWidget {
+  final bool isLoading;
+
+  const BasicSkeletonExample({super.key, required this.isLoading});
+
+  @override
+  Widget build(BuildContext context) {
+    return JustSkeleton(
+      loading: isLoading,
+      child: const UserCardWidget(),
+    );
+  }
+}
+
+class UserCardWidget extends StatelessWidget {
+  const UserCardWidget({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return JustCard(
+      child: Row(
+        children: [
+          const JustAvatar(name: 'Budi Santoso', size: .lg),
+          const SizedBox(width: 16.0),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: .start,
+              children: const [
+                Text('Budi Santoso', style: TextStyle(fontWeight: .bold)),
+                SizedBox(height: 4.0),
+                Text('Software Engineer', style: TextStyle(color: Colors.grey)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+### 高级用法
+
+使用手动圆形（`JustSkeleton.circle`）或文本行（`JustSkeleton.text`）构造器以及 _逃生舱（escape hatches）_（`JustSkeletonIgnore` 和 `JustSkeletonAtomic`）设计复杂加载骨架的高级用法示例。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors, Icons;
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+import 'package:your_app/widgets/skeleton/just_skeleton.dart';
+
+class AdvancedSkeletonExample extends StatelessWidget {
+  final bool isLoading;
+
+  const AdvancedSkeletonExample({super.key, required this.isLoading});
+
+  @override
+  Widget build(BuildContext context) {
+    return JustSkeleton(
+      loading: isLoading,
+      child: Column(
+        crossAxisAlignment: .start,
+        children: [
+          Row(
+            children: [
+              // Ignores skeleton loading so the back button remains visible normal & interactive
+              JustSkeletonIgnore(
+                child: JustIconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => Navigator.pop(context),
+                  tooltip: 'Back',
+                ),
+              ),
+              const SizedBox(width: 12.0),
+              // Using manual circle skeleton builder
+              const JustSkeleton.circle(size: 48.0),
+              const SizedBox(width: 12.0),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  children: const [
+                    JustSkeleton.text(width: 120.0, height: 16.0),
+                    SizedBox(height: 8.0),
+                    JustSkeleton.text(width: 80.0, height: 12.0),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24.0),
+          // Forces complex subtree to merge into a single solid gray block
+          JustSkeletonAtomic(
+            child: Container(
+              padding: const .all(16),
+              color: Colors.grey[200],
+              child: Row(
+                children: const [
+                  Icon(Icons.star, color: Colors.amber),
+                  SizedBox(width: 8.0),
+                  Text('5 Star Review'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+## API 参考 (Props)
+
+### JustSkeleton
+
+| 属性      | 类型                 | 默认值 | 说明                                                     |
+| --------- | -------------------- | ------ | -------------------------------------------------------- |
+| `child`   | `Widget`             | _必填_ | 需要被遮罩为加载骨架的应用 Widget 树结构。               |
+| `loading` | `bool`               | _必填_ | 骨架加载激活状态（如果为 `false`，则渲染原始 `child`）。 |
+| `style`   | `JustSkeletonStyle?` | `null` | 自定义基础颜色、闪光颜色、脉冲时长和波浪方向。           |
+
+### 子 Widget 辅助工具（逃生舱与构造器）
+
+- **`JustSkeletonIgnore`**：包裹子 Widget，使其免受骨架遮罩处理（在屏幕上保持正常显示和可交互状态）。
+- **`JustSkeletonAtomic`**：强制将复杂的子 Widget 合并为单个简单的灰色几何形状（简化视觉呈现）。
+- **`JustSkeleton.circle(double size)`**：用于创建圆形灰色占位符的快捷构造器。
+- **`JustSkeleton.text(double? width, double? height)`**：用于创建矩形文本行占位符的快捷构造器。
+
+## 主题与无障碍
+
+### 预设与样式自定义
+
+- **Default 样式**：使用 `JustDuration.slower` 时长控制器，呈现出从左向右协调滑过整个应用区域的平滑渐变闪光波浪效果。
+- **Neobrutalism 样式**：在 Neobrutalism 预设下，为保持复古简洁的美学风格，完全移除了渐变闪光波浪效果，取而代之的是纯灰色背景不透明度的线性脉冲动画（在 `0.3` 和 `0.6` 之间平滑过渡）。
+
+### 全屏扫光波浪同步
+
+- 为避免不同 Widget 之间的扫光方向各自为政、显得杂乱，JustUI 在顶层启动了单一的 `_JustSkeletonScope` 控制器。通过 `RenderBox.localToGlobal(Offset.zero).dx` 获取 Widget 在屏幕上的绝对位置坐标，并根据每个元素相对于全局屏幕轴的位置对线性渐变进行专门平移，从而产生从左向右协调滑过整个应用区域的闪光波浪效果。
+
+### 符合 WCAG AA 标准
+
+- **语义状态无障碍**：当 `loading` 状态为 `true` 时，组件会自动为自身标记 `busy: true` 语义属性，并为屏幕阅读器插入替代语音描述文本（"Loading data..."）。这可以防止屏幕阅读器朗读 Widget 树下方空置或原始的占位内容，符合 WCAG AA 在传达动态内容加载状态方面的标准。

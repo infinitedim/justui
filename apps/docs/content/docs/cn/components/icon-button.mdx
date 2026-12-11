@@ -1,0 +1,110 @@
+---
+title: 图标按钮 (Icon Button)
+description: 专用图标按钮组件，内置必填的 tooltip 无障碍提示与触控反馈。
+---
+
+# 图标按钮 (Icon Button)
+
+`JustIconButton` 组件是一个专门的紧凑型按钮，适用于仅通过图标表示的操作。它强制要求提供描述性的 tooltip，从而严格满足屏幕阅读器和辅助技术的无障碍标准。
+
+---
+
+## 描述
+
+- **聚焦图标**：居中显示单个图标而不含文本标签，保持紧凑的空间比例。
+- **无障碍断言**：强制要求传入非空的 `tooltip` 参数，确保所有纯图标按钮都能被屏幕阅读器识别。
+- **交互反馈**：内置按压缩放、悬停效果以及移动端可选的触觉反馈。
+- **变体支持**：与 JustUI 设计令牌集成，支持 ghost、primary、outline、secondary 和 destructive 样式。
+
+---
+
+## 用法
+
+### 基础用法
+
+带有必填 tooltip 的简单图标按钮：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+
+Widget buildBasicIconButton(BuildContext context) {
+  return JustIconButton(
+    icon: const Icon(Icons.share),
+    tooltip: 'Share document',
+    onPressed: () => print('Share clicked'),
+  );
+}
+```
+
+### 高级用法
+
+带有尺寸、变体、加载状态及自定义样式的图标按钮：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+
+Widget buildAdvancedIconButtons(BuildContext context) {
+  return Row(
+    spacing: context.justSpacing.md,
+    children: [
+      // Primary variant
+      JustIconButton(
+        icon: const Icon(Icons.download),
+        tooltip: 'Download file',
+        variant: .primary,
+        size: .lg,
+        onPressed: () => print('Download clicked'),
+      ),
+
+      // Destructive variant
+      JustIconButton(
+        icon: const Icon(Icons.delete_outline),
+        tooltip: 'Delete item',
+        variant: .destructive,
+        size: .md,
+        onPressed: () => print('Delete clicked'),
+      ),
+
+      // Loading state
+      JustIconButton(
+        icon: const Icon(Icons.refresh),
+        tooltip: 'Refreshing data',
+        isLoading: true,
+        onPressed: () {},
+      ),
+    ],
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustIconButton
+
+| 属性           | 数据类型            | 默认值   | 说明                                                                             |
+| :------------- | :------------------ | :------- | :------------------------------------------------------------------------------- |
+| `icon`         | `Widget`            | _必填_   | 显示在按钮中心的图标 Widget。                                                    |
+| `tooltip`      | `String`            | _必填_   | 供屏幕阅读器和提示框使用的必填无障碍描述文本。                                   |
+| `onPressed`    | `VoidCallback?`     | _必填_   | 点击时执行的回调函数。传入 null 可禁用按钮。                                     |
+| `variant`      | `JustButtonVariant` | `.ghost` | 视觉样式变体（`.ghost`、`.primary`、`.outline`、`.secondary`、`.destructive`）。 |
+| `size`         | `JustButtonSize`    | `.md`    | 物理尺寸（`.xs`、`.sm`、`.md`、`.lg`、`.xl`）。                                  |
+| `isLoading`    | `bool`              | `false`  | 为 true 时，渲染加载指示器以代替图标。                                           |
+| `isDisabled`   | `bool`              | `false`  | 显式禁用交互并应用弱化样式。                                                     |
+| `enableHaptic` | `bool?`             | `null`   | 控制按压时的触觉振动反馈，默认回退至主题配置。                                   |
+| `style`        | `JustButtonStyle?`  | `null`   | 单例样式覆盖，用于自定义背景或边框。                                             |
+
+---
+
+## 无障碍支持
+
+`JustIconButton` 符合 WCAG AA 标准：
+
+- **强制 Tooltip**：与标准文本按钮不同，这里强制要求提供 `tooltip`，以确保屏幕阅读器能播报操作的语义意图。
+- **最小触控目标**：在默认 `.md` 尺寸下，触控区域尺寸达到或超过 44x44 点，提供可靠的触摸交互体验。

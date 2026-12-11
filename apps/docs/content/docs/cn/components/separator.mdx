@@ -1,0 +1,112 @@
+---
+title: 分隔线 (Separator)
+description: 响应式布局分隔线组件，支持在中心区域插入文本标签。
+---
+
+# 分隔线 (Separator)
+
+`JustSeparator` 是一个装饰性的分隔线组件，用于在应用布局中分隔内容区块。该组件支持在分隔线中心插入可选文本标签、自定义线条粗细，以及基于屏幕宽度的动态响应式方向切换（从水平切换为垂直）。
+
+## 用法
+
+### 基础用法
+
+下面是使用 `JustSeparator` 创建简单水平分隔线的基础示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/separator/just_separator.dart';
+
+class BasicSeparatorExample extends StatelessWidget {
+  const BasicSeparatorExample({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: const [
+        Text('Top Section'),
+        JustSeparator(),
+        Text('Bottom Section'),
+      ],
+    );
+  }
+}
+```
+
+### 高级用法
+
+包含中心文本标签、自定义线条粗细、首尾缩进以及响应式方向的高级示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/separator/just_separator.dart';
+
+class AdvancedSeparatorExample extends StatelessWidget {
+  const AdvancedSeparatorExample({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Text('Login with Social Accounts'),
+        const SizedBox(height: 16.0),
+        JustSeparator.responsive(
+          breakpoint: 640.0,
+          thickness: 1.5,
+          indent: 16.0,
+          endIndent: 16.0,
+          label: 'OR',
+          labelStyle: context.justTypo.caption.copyWith(
+            color: context.justColors.textSecondary,
+            fontWeight: .bold,
+          ),
+        ),
+        const SizedBox(height: 16.0),
+        Row(
+          mainAxisAlignment: .center,
+          children: [
+            JustButton(
+              label: 'Google',
+              onPressed: () {},
+            ),
+            const SizedBox(width: 12.0),
+            JustButton(
+              label: 'GitHub',
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+```
+
+## API 参考 (Props)
+
+### JustSeparator
+
+| 属性         | 类型         | 默认值            | 说明                                                                              |
+| ------------ | ------------ | ----------------- | --------------------------------------------------------------------------------- |
+| `direction`  | `Axis?`      | `Axis.horizontal` | 分隔线方向（水平或垂直）。若设为 `null`，分隔线将根据屏幕宽度自动进行响应式调整。 |
+| `breakpoint` | `double`     | `640.0`           | 触发水平与垂直方向切换的屏幕宽度阈值（单位：像素）。                              |
+| `thickness`  | `double`     | `1.0`             | 分隔线的物理粗细尺寸。                                                            |
+| `color`      | `Color?`     | `null`            | 分隔线颜色（默认遵循主题边框颜色）。                                              |
+| `indent`     | `double`     | `0.0`             | 分隔线起始端预留的空白缩进间距。                                                  |
+| `endIndent`  | `double`     | `0.0`             | 分隔线末尾端预留的空白缩进间距。                                                  |
+| `label`      | `String?`    | `null`            | 放置在分隔线中心的可选文本标签（例如表单之间的 "OR"）。                           |
+| `labelStyle` | `TextStyle?` | `null`            | 中心标签文本的视觉样式。                                                          |
+
+## 主题与无障碍支持
+
+### 预设与样式自定义
+
+- **默认样式**：分隔线默认厚度为 `1.0`，采用与主容器背景自然融合的浅中性灰颜色。
+- **新粗野主义样式**：默认厚度强制为 `2.5`，搭配粗实黑/白边框颜色。中心标签文本会被硬边框盒及高对比度纯色背景包裹，以清晰突出内容分隔。
+
+### 符合 WCAG AA 标准
+
+- **语义角色**：默认情况下，分隔线被标记为装饰性语义角色（`excludeSemantics: true`），以便屏幕阅读器自动跳过它，避免打断残障用户的阅读流。
+- **色彩对比度**：若在中心提供了文本 `label`，文本与线条颜色均保证与周围背景满足至少 $\ge$ 4.5:1 的最小对比度测试，确保最佳可读性。

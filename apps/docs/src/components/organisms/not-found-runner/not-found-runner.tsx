@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { HtmlLang } from '@/components/html-lang';
 import { SiteNav } from '@/components/organisms/site-nav';
 import { InkPaperPage } from '@/components/templates/ink-paper-page';
-import { localeFromPath, switchLocalePath } from '@/lib/i18n';
+import { htmlLang, localeFromPath, switchLocaleHrefs } from '@/lib/i18n';
 import { getKitDictionary } from '@/lib/kit-translations';
 import { getNotFoundDictionary } from '@/lib/not-found-translations';
 import { nearestParts, normalizePartQuery } from '@/lib/part-lookup';
@@ -34,10 +34,7 @@ export function NotFoundRunner() {
     const english = getNotFoundDictionary('en').metaTitle;
     document.title = document.title.replace(english, t.metaTitle);
   }, [t.metaTitle]);
-  const localeHrefs = {
-    en: switchLocalePath(path, 'en'),
-    id: switchLocalePath(path, 'id'),
-  };
+  const localeHrefs = switchLocaleHrefs(path);
   return (
     <InkPaperPage
       landingScrollbars
@@ -51,7 +48,7 @@ export function NotFoundRunner() {
       }
       footer={null}
     >
-      <HtmlLang lang={lang} />
+      <HtmlLang lang={htmlLang(lang)} />
       <div className="mx-auto max-w-360 px-[clamp(20px,4vw,48px)] pt-[clamp(40px,5vw,64px)] pb-[clamp(48px,6vw,80px)]">
         <RunnerField
           parts={nearestParts(normalizePartQuery(query))}

@@ -1,0 +1,110 @@
+---
+title: 头像组
+description: 支持自动溢出计数器和可配置间距的重叠用户头像堆叠组件。
+---
+
+# 头像组
+
+`JustAvatarGroup` 组件用于渲染水平重叠堆叠的用户头像集合。它可以整齐地排列团队成员、项目协作者或参与者，并在超出数量限制时自动将多余用户折叠为溢出计数徽标。
+
+---
+
+## 说明
+
+- **重叠层叠**：使用一致的负外边距排列 `JustAvatar` 组件，使前面的头像自然覆盖在后面的头像之上。
+- **溢出计数器**：当头像总数超过 `maxDisplay` 时，自动显示 `+N` 徽标。
+- **主题适配**：自动调整边框镂空描边颜色，以匹配浅色与深色主题下的背景色。
+- **尺寸一致**：全面支持 JustUI 头像尺寸规格（`.xs`、`.sm`、`.md`、`.lg`、`.xl`、`.xxl`）。
+
+---
+
+## 用法
+
+### 基础用法
+
+带溢出计数的简单重叠团队头像：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/avatar-group/just_avatar_group.dart';
+
+Widget buildBasicAvatarGroup(BuildContext context) {
+  return JustAvatarGroup(
+    maxDisplay: 3,
+    avatars: const [
+      JustAvatar(name: 'Sarah Connor'),
+      JustAvatar(name: 'John Doe'),
+      JustAvatar(name: 'Alex Rivera'),
+      JustAvatar(name: 'Devon Miles'),
+      JustAvatar(name: 'Elena Rostova'),
+    ],
+  );
+}
+```
+
+### 进阶用法
+
+自定义重叠距离的大尺寸头像组：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/avatar-group/just_avatar_group.dart';
+
+Widget buildAdvancedAvatarGroup(BuildContext context) {
+  return Column(
+    crossAxisAlignment: .start,
+    spacing: context.justSpacing.lg,
+    children: [
+      // Large avatars with 12px overlap
+      JustAvatarGroup(
+        size: .lg,
+        overlap: 12.0,
+        maxDisplay: 4,
+        avatars: const [
+          JustAvatar(name: 'Marcus Vance'),
+          JustAvatar(name: 'Chloe Bennett'),
+          JustAvatar(name: 'Liam Chen'),
+          JustAvatar(name: 'Sophia Rossi'),
+          JustAvatar(name: 'Zack Taylor'),
+          JustAvatar(name: 'Aria Stark'),
+        ],
+      ),
+
+      // Compact avatars
+      JustAvatarGroup(
+        size: .sm,
+        overlap: 6.0,
+        maxDisplay: 2,
+        avatars: const [
+          JustAvatar(name: 'Alpha Bot'),
+          JustAvatar(name: 'Beta Runner'),
+          JustAvatar(name: 'Gamma Ray'),
+        ],
+      ),
+    ],
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustAvatarGroup
+
+| 属性         | 数据类型           | 默认值 | 说明                                         |
+| :----------- | :----------------- | :----- | :------------------------------------------- |
+| `avatars`    | `List<JustAvatar>` | _必填_ | 要在头像组中显示的 `JustAvatar` 组件列表。   |
+| `maxDisplay` | `int`              | `3`    | 在显示 `+N` 徽标之前最多单独渲染的头像数量。 |
+| `overlap`    | `double`           | `8.0`  | 相邻头像之间的重叠像素距离。                 |
+| `size`       | `JustAvatarSize`   | `.md`  | 应用于组内所有头像的物理尺寸。               |
+
+---
+
+## 无障碍
+
+- **组语义**：向屏幕阅读器播报协作者总数以及未显示成员数量（例如 "3 team members shown, 2 more"）。
+- **对比度合规**：溢出徽标在浅色和深色主题下均强制满足 WCAG AA 4.5:1 的文本与背景对比度。

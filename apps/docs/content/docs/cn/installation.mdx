@@ -1,0 +1,74 @@
+---
+title: 安装
+description: JustUI CLI 工具的分步安装与项目初始化指南。
+---
+
+# 安装
+
+JustUI 提供了一个快速、独立的命令行工具（CLI，使用 Rust 编写），用于将组件快速复制到你的 Flutter 项目中。
+
+## 第 1 步：安装 JustUI CLI
+
+### 通过安装脚本（推荐）
+
+通过我们的安装脚本下载的所有二进制文件，在安装前都会使用公开发布的 SHA-256 校验和进行加密验证。
+
+```bash
+# macOS / Linux
+curl -fsSL https://justui.vercel.app/install.sh | sh
+
+# Windows (PowerShell)
+irm https://justui.vercel.app/install.ps1 | iex
+```
+
+### 从源码构建（零信任）
+
+如果你更倾向于直接从源码构建：
+
+```bash
+git clone https://github.com/infinitedim/justui.git
+cd justui/packages/cli
+cargo install --path .
+```
+
+验证安装是否成功：
+
+```bash
+justui --version
+```
+
+## 第 2 步：初始化项目
+
+在你的 Flutter 项目根目录下运行以下命令：
+
+```bash
+justui init
+```
+
+该向导会创建 `justui.config.yaml` 配置文件，并在 `lib/core/theme/just_theme.dart` 中生成初始化主题文件。同时，系统还会提示你选择视觉预设（`default` 或 `neobrutalism`）。
+
+## 第 3 步：添加组件
+
+要添加新组件（例如按钮），请使用 `add` 命令：
+
+```bash
+justui add button
+```
+
+该组件及其依赖项会自动复制到你配置的组件目录中（默认：`lib/widgets/button`）。
+
+<Callout title="包名占位符说明" type="info">
+  文档中的代码片段均使用 `your_app` 作为占位符。将代码复制到你的项目中时，请将
+  `your_app` 替换为 `pubspec.yaml` 中实际的 Flutter 包名（例如：`import
+  'package:my_project/core/just_ui_core.dart';`）。
+</Callout>
+
+<Callout title="Flutter 3.50+ 与 material_ui 导入说明" type="info">
+  文档示例面向 Flutter 3.50+（无 Material 依赖代码使用
+  `package:flutter/widgets.dart`，使用 Material 图标或组件时使用
+  `package:material_ui/material_ui.dart`）。如果你的项目使用的是 Flutter &lt;
+  3.50 或未依赖 `material_ui`，`justui` CLI 会自动将组件导入重写为
+  `package:flutter/material.dart`。当你在 Flutter &lt; 3.50
+  应用中手动粘贴文档示例时，请将 `package:material_ui/material_ui.dart` 替换为
+  `package:flutter/material.dart`。
+</Callout>

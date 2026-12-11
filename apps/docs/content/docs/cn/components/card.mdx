@@ -1,0 +1,161 @@
+---
+title: 卡片
+description: 支持页眉、主体内容与页脚分离的结构化容器组件，具备平滑的点击交互过渡效果。
+---
+
+# 卡片
+
+`JustCard` 组件是一种结构化容器，用于将相关信息或操作组合到单个视觉区块中。卡片支持多种装饰变体（如柔和阴影或描边边框），并提供语义化子组件以简化布局编排。
+
+---
+
+## 说明
+
+- **`JustCard`**：主容器组件，用于构建卡片区域结构。卡片顶部可放置 `header`，底部可放置 `footer`，并自动支持带有响应式视觉反馈的点击交互效果 (`onTap`)。
+- **语义化子组件**：JustUI 提供了专用组件，包括 `JustCardHeader`、`JustCardTitle`、`JustCardDescription`、`JustCardContent` 和 `JustCardFooter`，确保卡片内部的外边距与内边距始终一致，无需手动管理间距。
+
+---
+
+## 用法
+
+### 基础用法
+
+使用描边变体展示标题与简短描述的简单卡片示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/card/just_card.dart';
+
+Widget buildBasicCard(BuildContext context) {
+  return JustCard(
+    variant: .outlined,
+    child: Column(
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.xs,
+      children: [
+        Text(
+          'System Notification',
+          style: context.justTypo.headingSm,
+        ),
+        Text(
+          'The latest software update has been successfully downloaded and is ready to install.',
+          style: context.justTypo.bodySm,
+        ),
+      ],
+    ),
+  );
+}
+```
+
+### 进阶用法
+
+使用语义化子组件、页眉/页脚分隔线以及点击交互回调的进阶示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/card/just_card.dart';
+
+Widget buildAdvancedCard(BuildContext context) {
+  return JustCard(
+    variant: .elevated,
+    onTap: () => print('Card clicked'),
+    header: JustCardHeader(
+      child: Column(
+        crossAxisAlignment: .start,
+        spacing: context.justSpacing.xxs,
+        children: [
+          const JustCardTitle(child: Text('Sales Statistics')),
+          const JustCardDescription(child: Text('Monthly report for Q2 2026')),
+        ],
+      ),
+    ),
+    footer: JustCardFooter(
+      child: Row(
+        mainAxisAlignment: .end,
+        spacing: context.justSpacing.sm,
+        children: [
+          JustButton(
+            label: 'Download CSV',
+            variant: .ghost,
+            size: .sm,
+            onPressed: () {},
+          ),
+          JustButton(
+            label: 'View Details',
+            size: .sm,
+            onPressed: () {},
+          ),
+        ],
+      ),
+    ),
+    child: JustCardContent(
+      child: Column(
+        crossAxisAlignment: .start,
+        spacing: context.justSpacing.sm,
+        children: [
+          Text(
+            'Total Revenue: Rp 124,500,000',
+            style: context.justTypo.headingLg.copyWith(
+              color: context.justColors.textPrimary,
+            ),
+          ),
+          const Text('An increase of 12% compared to last month.'),
+        ],
+      ),
+    ),
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustCard
+
+| 属性      | 数据类型          | 默认值      | 说明                                                                                                    |
+| :-------- | :---------------- | :---------- | :------------------------------------------------------------------------------------------------------ |
+| `child`   | `Widget`          | _必填_      | 卡片的主体内容（建议使用 `JustCardContent` 以保持一致的边距）。                                         |
+| `variant` | `JustCardVariant` | `.elevated` | 卡片视觉样式选项：`.elevated`（柔和阴影）、`.outlined`（细边框）、`.filled`（无阴影与边框的纯色背景）。 |
+| `header`  | `Widget?`         | `null`      | 卡片顶部区域组件（建议使用 `JustCardHeader`）。                                                         |
+| `footer`  | `Widget?`         | `null`      | 卡片底部区域组件（建议使用 `JustCardFooter`）。                                                         |
+| `onTap`   | `VoidCallback?`   | `null`      | 如果提供，卡片将支持点击操作，并带有缩放/变色按压过渡效果。                                             |
+
+### 配套语义化子组件
+
+- **`JustCardHeader`**：管理内边距与细腻的底部分隔线，用于将标题与主体内容隔开。
+- **`JustCardTitle`**：自动为子组件应用默认标题文本样式 (`headingMd`)。
+- **`JustCardDescription`**：应用默认描述文本样式（带次要文本颜色的 `caption`）。
+- **`JustCardContent`**：带有均衡标准内边距的主内容容器。
+- **`JustCardFooter`**：管理底部区域内边距与细腻的顶部分隔线，用于放置操作按钮。
+
+---
+
+## 主题与无障碍
+
+### 视觉预设
+
+卡片会自动适配当前激活的设计系统预设：
+
+- **Default 预设**：
+  - 卡片圆角曲率遵循 `radius.lg` (12px)。
+  - `.elevated` 变体通过 `JustShadows` 应用双层叠加的 `BoxShadow`，产生柔和自然的视觉景深。
+  - 如果启用了 `onTap`，卡片会响应光标移动，呈现平滑的缩放过渡 (`AnimatedScale`) 与悬停效果。
+
+- **Neobrutalism 预设**：
+  - 圆角曲率严格遵循预设的曲率令牌或锐利直角。
+  - 所有变体下的卡片均强制使用厚度为 `2.5` 的粗黑色边框 (`colors.textPrimary`)。
+  - `.elevated` 变体将柔和发光阴影替换为具有鲜明无模糊偏移坐标的实心 Neobrutalism 黑色阴影。
+  - 按压卡片时，会发生物理位置偏移（X/Y 平移），并与后方实心阴影的瞬间消失（阴影收起）保持同步。
+
+### 无障碍 (符合 WCAG AA 标准)
+
+1. **清晰的内容结构**：
+   使用语义化子组件可确保屏幕阅读器正确映射卡片内部的元素层级（先读取 Header/Title，再读取 Content，最后读取 Footer 中的操作）。
+2. **文本颜色对比度**：
+   `JustCardDescription` 中的次级描述文本颜色相对于卡片背景保证满足最低 WCAG AA 对比度标准（普通文本 $\ge$ 4.5:1）。
+3. **焦点指示器**：
+   如果卡片配置了 `onTap` 参数并通过键盘访问，卡片在获得导航焦点时会显示清晰的视觉焦点环，以支持运动障碍用户的无障碍操作。

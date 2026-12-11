@@ -41,25 +41,51 @@ const allFiles = [
   ...getFilesRecursively(srcDir, ['.ts', '.tsx', '.css']),
   ...getFilesRecursively(contentDir, ['.mdx']),
   ...getFilesRecursively(testDir, ['.ts', '.tsx']),
-].map((p) => path.relative(rootDir, p));
+].map((p) => path.relative(rootDir, p).split(path.sep).join('/'));
+
+function allowsChineseUtf8(relPath: string): boolean {
+  return (
+    relPath.startsWith('content/docs/cn/') ||
+    /^src\/lib\/[a-z-]+-translations\.ts$/.test(relPath) ||
+    relPath === 'src/lib/layout.shared.tsx'
+  );
+}
+
+const DISALLOWED_UNICODE =
+  /[\u200b-\u200d\u2013\u2014\u2018-\u201f\u2026\u202a-\u202e\u2066-\u2069\ufeff]/;
 
 describe('Strict ASCII Purity Check', () => {
   it('discovers files across src, content, and test directories', () => {
     expect(allFiles.length).toBeGreaterThan(100);
   });
 
-  it.each(allFiles)('file %s contains 100% pure ASCII bytes', (relPath) => {
-    const fullPath = path.resolve(rootDir, relPath);
-    expect(fs.existsSync(fullPath)).toBe(true);
+  it.each(allFiles)(
+    'file %s obeys ASCII purity (or safe UTF-8 for cn copy)',
+    (relPath) => {
+      const fullPath = path.resolve(rootDir, relPath);
+      expect(fs.existsSync(fullPath)).toBe(true);
 
-    const buf = fs.readFileSync(fullPath);
-    for (let i = 0; i < buf.length; i++) {
-      const byte = buf[i];
-      if (byte !== undefined && byte > 127) {
-        throw new Error(
-          `Non-ASCII byte ${byte} (0x${byte.toString(16)}) found at index ${i} in ${relPath}`
-        );
+      if (allowsChineseUtf8(relPath)) {
+        const text = fs.readFileSync(fullPath, 'utf8');
+        const match = DISALLOWED_UNICODE.exec(text);
+        if (match !== null) {
+          const code = match[0].codePointAt(0) ?? 0;
+          throw new Error(
+            `Disallowed Unicode U+${code.toString(16).toUpperCase()} found at index ${match.index} in ${relPath}`
+          );
+        }
+        return;
+      }
+
+      const buf = fs.readFileSync(fullPath);
+      for (let i = 0; i < buf.length; i++) {
+        const byte = buf[i];
+        if (byte !== undefined && byte > 127) {
+          throw new Error(
+            `Non-ASCII byte ${byte} (0x${byte.toString(16)}) found at index ${i} in ${relPath}`
+          );
+        }
       }
     }
-  });
+  );
 });

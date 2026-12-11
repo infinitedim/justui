@@ -1,0 +1,164 @@
+---
+title: 滚动区域 (Scroll Area)
+description: 独立的滚动容器组件，内置自定义滚动条、透明边缘渐隐效果以及无限滚动加载触发器。
+---
+
+# 滚动区域 (Scroll Area)
+
+`JustScrollArea` 是一个高性能滚动容器，使用符合设计系统美学的自定义滚动条替代操作系统原生滚动条。该组件支持在滚动顶部与底部边界呈现透明渐隐效果、自动返回顶部按钮以及无限滚动数据加载触发器。
+
+## 用法
+
+### 基础用法
+
+下面是使用 `JustScrollArea` 包裹简单可滚动内容列表的基础示例：
+
+```dart
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/scroll-area/just_scroll_area.dart';
+
+class BasicScrollAreaExample extends StatelessWidget {
+  const BasicScrollAreaExample({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 300.0,
+      decoration: BoxDecoration(
+        border: Border.all(color: context.justColors.borderDefault),
+        borderRadius: .all(context.justRadius.md),
+      ),
+      child: JustScrollArea(
+        child: Column(
+          children: List.generate(
+            50,
+            (index) => ListTile(
+              title: Text('Item #$index'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+### 高级用法
+
+包含基于 `ShaderMask` 的边缘渐隐、自动返回顶部按钮、键盘滚动以及无限滚动分页加载的高级示例：
+
+```dart
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/scroll-area/just_scroll_area.dart';
+
+class AdvancedScrollAreaExample extends StatefulWidget {
+  const AdvancedScrollAreaExample({super.key});
+
+  @override
+  State<AdvancedScrollAreaExample> createState() => _AdvancedScrollAreaExampleState();
+}
+
+class _AdvancedScrollAreaExampleState extends State<AdvancedScrollAreaExample> {
+  final List<String> _items = List.generate(20, (index) => 'Initial Item #$index');
+  bool _isLoadingMore = false;
+
+  void _loadMoreData() async {
+    if (_isLoadingMore) return;
+    setState(() => _isLoadingMore = true);
+
+    // Network delay simulation
+    await Future.delayed(const Duration(seconds: 2));
+
+    setState(() {
+      _items.addAll(List.generate(10, (index) => 'Additional Item #${_items.length + index}'));
+      _isLoadingMore = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 400.0,
+      decoration: BoxDecoration(
+        border: Border.all(color: context.justColors.borderDefault),
+        borderRadius: .all(context.justRadius.lg),
+      ),
+      child: JustScrollArea(
+        direction: .vertical,
+        showScrollbar: true,
+        fadeEdges: true,
+        fadeMode: .mask,
+        scrollToTopButton: true,
+        scrollToTopThreshold: 300.0,
+        keyboardScrollStep: 60.0,
+        onReachBottom: _loadMoreData, // Triggers data load when approaching bottom
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(), // Scroll fully controlled by JustScrollArea
+          itemCount: _items.length + (_isLoadingMore ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index == _items.length) {
+              return const Padding(
+                padding: .all(16.0),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return ListTile(title: Text(_items[index]));
+          },
+        ),
+      ),
+    );
+  }
+}
+```
+
+## API 参考 (Props)
+
+### JustScrollArea
+
+| 属性                   | 类型                   | 默认值                       | 说明                                                                      |
+| ---------------------- | ---------------------- | ---------------------------- | ------------------------------------------------------------------------- |
+| `child`                | `Widget`               | _必填_                       | 包含可滚动内容列表的子 Widget。                                           |
+| `direction`            | `Axis`                 | `Axis.vertical`              | 容器的主滚动方向（垂直或水平）。                                          |
+| `showScrollbar`        | `bool`                 | `true`                       | 控制是否显示自定义 JustUI 滚动条。                                        |
+| `fadeEdges`            | `bool`                 | `false`                      | 若为 true，在滚动边界边缘应用透明渐变效果（提示存在更多内容）。           |
+| `fadeMode`             | `JustScrollFadeMode`   | `JustScrollFadeMode.overlay` | 边缘渐隐技术：`.overlay` 或 `.mask`。                                     |
+| `scrollToTopButton`    | `bool`                 | `false`                      | 当向下滚动较远时自动显示返回顶部按钮。                                    |
+| `scrollToTopThreshold` | `double`               | `400.0`                      | 触发返回顶部按钮显示的最小滚动距离阈值（单位：像素）。                    |
+| `onReachBottom`        | `VoidCallback?`        | `null`                       | 当滚动接近容器底部边界时触发的回调（适用于无限滚动加载）。                |
+| `keyboardScrollStep`   | `double`               | `50.0`                       | 每次按下键盘方向键时的滚动步进距离（单位：像素）。                        |
+| `semanticsLabel`       | `String?`              | `null`                       | 可选的无障碍标签，用于播报可滚动容器区域。                                |
+| `thumbVisibility`      | `bool?`                | `null`                       | 覆盖滚动条滑块是否始终保持可见（默认为 `false`）。                        |
+| `trackVisibility`      | `bool?`                | `null`                       | 覆盖滚动条轨道是否始终保持可见（当 `thumbVisibility` 为 `true` 时生效）。 |
+| `style`                | `JustScrollAreaStyle?` | `null`                       | 针对边缘渐隐、滚动条外观、焦点环圆角及平滑滚动的逐实例视觉覆盖。          |
+
+### JustScrollAreaStyle
+
+`JustScrollAreaStyle` 允许按实例自定义边缘渐隐、滚动条几何尺寸、可见性、焦点指示器圆角以及平滑滚动行为，包括：
+
+| 属性                       | 类型            | 默认值 | 说明                                                                              |
+| -------------------------- | --------------- | ------ | --------------------------------------------------------------------------------- |
+| `thumbVisibility`          | `bool?`         | `null` | 设为 `true` 时使滚动条滑块永久可见。                                              |
+| `trackVisibility`          | `bool?`         | `null` | 设为 `true` 时使滚动条轨道保持可见（当 `thumbVisibility` 解析为 `true` 时生效）。 |
+| `scrollbarTrackRadius`     | `Radius?`       | `null` | 滚动条轨道的圆角半径（在新粗野主义预设下强制为 `Radius.zero`）。                  |
+| `scrollbarCrossAxisMargin` | `double?`       | `null` | 滚动条轨道的交叉轴外边距（默认为 `0.0`）。                                        |
+| `focusBorderRadius`        | `BorderRadius?` | `null` | 围绕滚动区域渲染的键盘 `FocusIndicator` 的圆角半径。                              |
+
+## 主题与无障碍支持
+
+### 预设与样式自定义
+
+- **默认样式**：自定义滚动条默认使用圆角（`Radius.circular(3.0)`）以及基于 `colors.textSecondary` 的柔和滑块着色，并支持通过 `thumbVisibility`、`trackVisibility` 与 `JustScrollAreaStyle` 配置常驻滑块/轨道可见性。
+- **新粗野主义样式**：强制将滚动条滑块与轨道（`scrollbarTrackRadius`）的圆角设为锐利的 `Radius.zero`，与棱角分明的几何预设令牌保持一致。
+
+### 键盘集成与 ShaderMask
+
+- **桌面端键盘导航**：为容器绑定内部 `FocusNode`，同时处理 `KeyDownEvent` 与 `KeyRepeatEvent`（长按按键可持续滚动）。`Home` 和 `End` 键分别跳转至起始位置（`0.0`）或末尾（`maxScrollExtent`），`PageUp` 和 `PageDown` 按视口尺寸翻页滚动，方向键（垂直方向使用 `ArrowUp`/`ArrowDown`，水平方向使用 `ArrowLeft`/`ArrowRight`）按 `keyboardScrollStep` 步进滚动。
+- **边缘 ShaderMasking**：当 `fadeMode` 设为 `JustScrollFadeMode.mask` 时，通过动态多段 `ShaderMask` 透明度渐变防止文本或图像在视口边缘被生硬裁剪。
+
+### 符合 WCAG AA 标准
+
+- **可见焦点指示器与语义容器**：在通过键盘聚焦时，围绕可滚动区域渲染可见的键盘 `FocusIndicator`（可通过 `JustScrollAreaStyle.focusBorderRadius` 自定义），并将该区域包裹在 `Semantics(container: true, label: semanticsLabel)` 中。
+- **返回顶部目标与减弱动态效果**：浮动返回顶部按钮强制满足至少 `48x48` 的触控目标尺寸，带有独立的 `FocusIndicator` 与语义标签 `'Scroll to top'`。当系统开启减弱动态效果（`animations.resolve(context)` 将 `fast` 解析为 `Duration.zero`）时，键盘滚动与返回顶部操作将跳过平滑/动画滚动，直接通过 `jumpTo` 立即跳转。

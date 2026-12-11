@@ -1,0 +1,81 @@
+---
+title: 自定义主题与动态对比度
+description: 深入解析 JustUI 主题架构、基于种子颜色的色彩生成，以及 WCAG AA 对比度强制保障算法。
+---
+
+JustUI 设计系统在本地核心主题模块（`lib/core`）中内置了一套动态主题引擎。该引擎不仅支持从单个品牌种子颜色（Seed Color）生成完整配色方案，还能在运行时强制执行 WCAG AA 对比度标准，同时不偏移原有的品牌色相。
+
+---
+
+## 从种子颜色生成主题
+
+JustUI 提供了 `JustThemeData.fromSeed(Color seedColor, ...)` 工厂方法，让你只需一个基础颜色即可定义应用的视觉识别体系，并支持可选参数 `isDark`、`preset` 以及 `colorSpace`（`JustColorSpaceEngine.hsl`、`oklch` 或 `hsluv`）。
+
+### 色彩空间生成的工作原理
+
+在底层，JustUI 会使用配置的 `JustColorSpaceEngine`（默认为 `hsl`，也可选 `oklch` 或 `hsluv`）将你的 RGB 种子颜色转换为感知坐标（`PerceptualColor`）。将明度与色相分离处理，使得生成调色板与调整对比度时不会改变品牌的基准色相。
+
+基于基础种子颜色，`JustThemeData.fromSeed` 会生成一套完整的主题配置：
+
+- **焦点与强调色推导**：在明度 `0.5`（浅色模式）或 `0.6`（深色模式）下推导出主色变体用于 `borderFocus`（并在默认模式下使用 `TintedShadowScheme` 生成带有种子色倾向的阴影）。
+- **表面颜色（Surface Colors）**：浅色模式下使用清晰的中性表面色（neobrutalism 浅色模式为 `0xFFFFFDF5`）；深色模式下则通过 `JustDynamicSurfaces.generateDarkSurface` 生成带有微妙种子色倾向的深色表面（`background`、`card`、`elevated`、`muted`、`overlay`）。
+- **文本与边框颜色**：通过 `CustomColorScheme.resolveSemantic` 解析语义化的文本与边框 Token（`textPrimary`、`textSecondary`、`textDisabled`、`textInverse`、`borderDefault`、`borderError`）。
+- **状态颜色**：针对生成的 `background` 评估 `success`、`warning`、`error` 和 `info`，并强制满足对比度阈值。
+
+---
+
+## 动态对比度强制保障算法
+
+动态主题系统面临的最大挑战之一，是确保自动生成的颜色保持清晰可读。在深色或带有色调的背景上，暗淡的焦点边框（`borderFocus`）或状态颜色会让视障用户难以辨识界面元素。
+
+为解决此问题，JustUI 在 `colors_dynamic.dart` 中提供了 `adjustLightnessForContrast`（由 `JustThemeData._makeAccessible` 调用），用于在运行时针对目标背景评估对比度。
+
+### 明度调整算法步骤
+
+当元素颜色与容器 `background` 之间的初始对比度低于目标最低阈值（`minRatio`：`borderFocus` 和 `warning` 为 `3.0`，`success`、`error` 和 `info` 为 `4.5`）时，系统将执行以下步骤：
+
+#### 1. 亮度方向检测
+
+首先，算法计算背景的相对亮度（`bgLuminance = background.computeLuminance()`），取值范围为 `0.0`（纯黑）到 `1.0`（纯白）：
+
+- 如果 `bgLuminance < 0.5`（背景较暗），则向更亮方向调整元素颜色（`makeLighter = true`）。
+- 如果 `bgLuminance >= 0.5`（背景较亮），则向更暗方向调整元素颜色（`makeLighter = false`）。
+
+#### 2. 二分查找明度（Binary Search）
+
+为了使调整后的颜色尽可能接近原始色相与色度/饱和度，`adjustLightnessForContrast` 会将颜色转换到当前激活的 `JustColorSpaceEngine`（`hsl`、`oklch` 或 `hsluv`），并在明度（`0.0` 至 `1.0`）上执行 **12 次迭代**的二分查找：
+
+- 确定初始边界：
+  - 若 `makeLighter` 为真：下界（`low`）从颜色初始明度 `pc.l` 开始，上界（`high`）为 `1.0`。
+  - 若 `makeLighter` 为假：下界（`low`）为 `0.0`，上界（`high`）从 `pc.l` 开始。
+- 在每次迭代中：
+  1. 计算明度中点：`mid = (low + high) / 2`。
+  2. 将 `PerceptualColor(mid, pc.c, pc.h)` 转换回 sRGB `Color`。
+  3. 使用 WCAG 公式评估与背景的对比度：
+     ```text
+     Contrast Ratio = (L_light + 0.05) / (L_dark + 0.05)
+     ```
+  4. 调整查找边界：
+     - 若候选颜色满足 `targetRatio`：将其记录为 `bestColor`，然后收紧 `high = mid`（当 `makeLighter` 为真时）或 `low = mid`（当调暗时），以尽量贴近原始明度。
+     - 若候选颜色仍低于 `targetRatio`：将 `low = mid`（当 `makeLighter` 为真时）或 `high = mid`（当调暗时）。
+
+#### 3. 安全兜底限制
+
+在 `JustThemeData._makeAccessible` 中，如果在 12 次二分查找迭代后返回的颜色仍未达到 `minRatio`，系统将应用最终的安全兜底策略：
+
+- 若背景较暗（`luminance < 0.5`），将元素颜色强制设为**纯白**（`0xFFFFFFFF`）。
+- 若背景较亮，将元素颜色强制设为**纯黑**（`0xFF000000`）。
+
+---
+
+## 何时会绕过动态对比度调整？
+
+尽管无障碍访问是最高优先级，但在某些情况下，动态明度调整会破坏预期的视觉风格。最主要的例外就是 **Neobrutalism 预设**。
+
+在 `JustThemePreset.neobrutalism` 下，`JustThemeData.fromSeed` 会跳过对 `borderFocus` 的 `_makeAccessible` 调整，直接将其设为 `0xFF000000`（浅色模式）或 `0xFFFFFFFF`（深色模式）。
+
+### Neobrutalism 绕过设计原因：
+
+1. **粗犷实心描边美学**：Neobrutalism 设计在所有组件状态下都依赖粗重、纯实的黑色（浅色模式 `0xFF000000`）与白色（深色模式 `0xFFFFFFFF`）边框。
+2. **避免彩色边框破坏风格**：对 `borderFocus` 运行基于种子色相的对比度调整，会把鲜明的黑白边框替换成带色调的主色边框，从而破坏 Neobrutalism 标志性的视觉特征。
+3. **尺寸与阴影协同**：Neobrutalism 的视觉对比度还通过粗边框（默认 `2.5` px，强调 `3.0` px）以及元素背后的纯平实心偏移阴影来强化，使组件边界清晰无比。

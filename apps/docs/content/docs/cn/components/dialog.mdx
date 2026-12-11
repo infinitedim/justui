@@ -1,0 +1,240 @@
+---
+title: 对话框 (Dialog)
+description: 通过 JustDialogController 命令式展示的模态浮层面板，用于吸引用户注意或确认操作。
+---
+
+# 对话框 (Dialog)
+
+Dialog 组件是一种模态屏幕浮层，用于展示关键信息、请求确认或显示表单内容。它通过命令式控制器与浮层系统运行，提供焦点捕获、高水准无障碍支持以及多种屏幕定位方式。
+
+---
+
+## 描述
+
+对话框既可以通过浮层控制器命令式展示，也可以使用内联表面组件直接嵌入 Widget 树中。对话框系统由以下部分组成：
+
+- **`JustDialogScope`**：用于挂接所需动画 Ticker 提供器与浮层状态绑定的包装 Widget。
+- **`JustDialogController`**：用于推入或关闭对话框实例的命令式浮层控制器。
+- **`context.justDialog`**：用于便捷展示对话框的 BuildContext 扩展。
+- **`JustDialogSurface`**：一个无状态表面组件，用于内联渲染对话框卡片外观（背景、边框、圆角、阴影、内边距，以及当 `position` 为 `.bottom` 时的可选顶部拖拽条），不包含浮层遮罩或焦点捕获。
+
+---
+
+## 用法
+
+### 安装
+
+通过 CLI 安装该组件：
+
+```bash
+justui add dialog
+```
+
+### 基础用法
+
+首先，确保应用根节点或页面已被 `JustDialogScope` 包裹：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
+
+Widget build(BuildContext context) {
+  return JustDialogScope(
+    controller: JustDialogController(),
+    child: const MyAppHome(),
+  );
+}
+```
+
+然后，通过按钮触发一个确认对话框：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
+
+Widget buildTrigger(BuildContext context) {
+  return JustButton(
+    label: 'Log Out',
+    onPressed: () async {
+      final confirmed = await context.justDialog.show<bool>(
+        content: Padding(
+          padding: .all(context.justSpacing.lg),
+          child: Column(
+            mainAxisSize: .min,
+            spacing: context.justSpacing.md,
+            children: [
+              Text('Confirm Sign Out', style: context.justTypo.headingMd),
+              Text('Are you sure you want to sign out of your account?'),
+              Row(
+                mainAxisAlignment: .end,
+                spacing: context.justSpacing.sm,
+                children: [
+                  JustButton(
+                    label: 'Cancel',
+                    variant: .ghost,
+                    onPressed: () => Navigator.of(context).pop(false),
+                  ),
+                  JustButton(
+                    label: 'Sign Out',
+                    variant: .destructive,
+                    onPressed: () => Navigator.of(context).pop(true),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (confirmed == true) {
+        // Handle logout logic
+        print('User logged out');
+      }
+    },
+  );
+}
+```
+
+> **提示**：在对话框内容 Widget 内部，可以使用标准的导航机制（例如 `Navigator.of(context).pop(result)`）关闭对话框并向调用方返回值。
+
+### 高级用法
+
+你可以自定义对话框的定位（例如像底部抽屉一样锚定在底部）并调整样式：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors, Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
+
+void showTopNotificationDialog(BuildContext context) {
+  context.justDialog.show(
+    position: .top,
+    barrierDismissable: true,
+    barrierColor: Colors.black26,
+    content: Container(
+      padding: .all(context.justSpacing.md),
+      child: Row(
+        spacing: context.justSpacing.sm,
+        children: [
+          const Icon(Icons.info_outline, color: Colors.blue),
+          const Expanded(
+            child: Text('New updates are available for your application.'),
+          ),
+          JustButton(
+            label: 'Refresh',
+            size: .sm,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+```
+
+### 内联表面 (`JustDialogSurface`)
+
+使用 `JustDialogSurface` 可直接将对话框卡片外观嵌入 Widget 树中，而不附带浮层遮罩或焦点捕获：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
+import 'package:your_app/widgets/dialog/just_dialog_style.dart';
+
+Widget buildInlineDialogCard(BuildContext context) {
+  return JustDialogSurface(
+    style: const JustDialogStyle(borderWidth: 2.0),
+    child: Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.md,
+      children: [
+        Text('Discard draft?', style: context.justTypo.headingMd),
+        const Text('Your unsaved changes will be lost.'),
+        Row(
+          mainAxisAlignment: .end,
+          spacing: context.justSpacing.sm,
+          children: [
+            JustButton(
+              label: 'Cancel',
+              variant: .ghost,
+              size: .sm,
+              onPressed: () {},
+            ),
+            JustButton(
+              label: 'Discard',
+              variant: .primary,
+              size: .sm,
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustDialogController.show() 方法
+
+`context.justDialog.show<T>(...)` 接收以下参数：
+
+| 参数                  | 数据类型                       | 默认值                  | 说明                                                                           |
+| :-------------------- | :----------------------------- | :---------------------- | :----------------------------------------------------------------------------- |
+| `content`             | `Widget`                       | _必填_                  | 对话框主体内容 Widget 树。                                                     |
+| `position`            | `DialogPosition`               | `DialogPosition.center` | 对话框在屏幕上的位置：`.center`、`.bottom`、`.top`。                           |
+| `barrierDismissable`  | `bool`                         | `true`                  | 若为 `true`，点击半透明背景遮罩将自动关闭对话框。                              |
+| `barrierColor`        | `Color?`                       | `null`                  | 覆盖默认的半透明背景遮罩颜色。                                                 |
+| `style`               | `JustDialogStyle?`             | `null`                  | 单例样式直接覆盖（最大高度、宽度、内边距、borderColor、borderWidth、阴影等）。 |
+| `animationController` | `AnimationController?`         | `null`                  | 覆盖默认的进入与退出过渡时间线。                                               |
+| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                  | 自定义布局动画过渡效果。                                                       |
+
+### JustDialogSurface
+
+`JustDialogSurface(...)` 在内联渲染时接收以下属性：
+
+| 属性          | 数据类型           | 默认值    | 说明                                                                                                |
+| :------------ | :----------------- | :-------- | :-------------------------------------------------------------------------------------------------- |
+| `child`       | `Widget`           | _必填_    | 对话框主体内容 Widget 树。                                                                          |
+| `position`    | `DialogPosition`   | `.center` | 表面定位模式（`.center`、`.bottom`、`.top`）；`.bottom` 会渲染顶部拖拽指示条。                      |
+| `style`       | `JustDialogStyle?` | `null`    | 单例样式覆盖，包括 `borderColor`、`borderWidth`、`padding` 与 `shadows`。                           |
+| `useSafeArea` | `bool`             | `false`   | 设为 `true` 时，使用方向性 `SafeArea`（`.top`/`.bottom` 对应 `top`/`bottom`）包裹表面容器内的内容。 |
+
+---
+
+## 主题与无障碍支持
+
+### 视觉预设
+
+对话框的视觉表现会根据当前激活的主题预设进行调整：
+
+- **默认预设 (Default Preset)**：
+  - 对话框容器使用 `radius.lg` 圆角。
+  - `.center` 位置从 `0.9` 缩放大小渐入放大；`.bottom` 与 `.top` 位置平滑滑入与滑出。
+  - 使用 `shadows.lg` 动态渲染投影，使其悬浮在其他层级之上。
+
+- **新粗野主义预设 (Neobrutalism Preset)**：
+  - 对话框容器采用厚度为 `2.5` 的粗黑色边框（`colors.textPrimary`）。
+  - 投影渲染为扁平偏移阴影（`shadows.lg`）。
+  - 使用即时过渡（`animations.instant`）以消除视觉延迟。
+
+### 无障碍支持（符合 WCAG AA 标准）
+
+1. **焦点捕获 (Focus Trap)**：
+   `JustDialog` 通过内部 `FocusScope` Widget 自动将键盘焦点锁定在容器内，防止模态框激活时键盘 Tab 焦点泄露到背景组件。
+2. **焦点恢复 (Focus Restore)**：
+   关闭对话框后，自动将键盘焦点恢复到此前激活的焦点节点（例如触发按钮），以保持连贯的键盘导航流。
+3. **键盘关闭 (Keyboard Dismiss)**：
+   按下键盘上的 `Escape` 键会自动关闭对话框（当 `barrierDismissable` 为 `true` 时）。
+4. **语音播报**：
+   对话框上下文带有语义标注，使屏幕阅读器能够将该模态容器播报为活动窗口。

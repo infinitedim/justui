@@ -1,0 +1,168 @@
+---
+title: 徽标
+description: 用于状态指示、分类标签或通知圆点叠加的小型视觉徽标组件。
+---
+
+# 徽标
+
+`JustBadge` 组件是一种小型视觉徽标，用于突出显示状态、提供分类标签或展示通知指示器。它具有高度灵活性，支持多种状态配色方案、描边模式以及脉冲光晕动画。
+
+---
+
+## 说明
+
+- **`JustBadge`**：标准徽标，可显示简短文本标签、附加图标以及用于移除标签的可选关闭按钮。
+- **`JustBadge.dot`**：无文本的紧凑变体，用作状态圆点指示器（例如在线/离线状态或未读通知指示器）。
+- **`JustBadge.overlay`**：包裹器变体，可将徽标或圆点指示器叠加在子组件上方，例如放置在通知图标的右上角。
+
+---
+
+## 用法
+
+### 基础用法
+
+展示不同状态颜色和样式变体的 `JustBadge` 基础用法示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/badge/just_badge.dart';
+
+Widget buildBasicBadges(BuildContext context) {
+  return Row(
+    spacing: context.justSpacing.sm,
+    children: [
+      // Solid Variant (Full Color)
+      JustBadge(
+        label: 'New',
+        color: .primary,
+        variant: .solid,
+      ),
+
+      // Soft Variant (Soft Transparent Color)
+      JustBadge(
+        label: 'Success',
+        color: .success,
+        variant: .soft,
+        leading: const Icon(Icons.check, size: 12.0),
+      ),
+
+      // Outline Variant
+      JustBadge(
+        label: 'Draft',
+        color: .neutral,
+        variant: .outline,
+      ),
+    ],
+  );
+}
+```
+
+### 进阶用法
+
+展示可关闭功能、脉冲通知圆点以及图标叠加效果的进阶用法示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/badge/just_badge.dart';
+
+class BadgeAdvancedDemo extends StatefulWidget {
+  const BadgeAdvancedDemo({super.key});
+
+  @override
+  State<BadgeAdvancedDemo> createState() => _BadgeAdvancedDemoState();
+}
+
+class _BadgeAdvancedDemoState extends State<BadgeAdvancedDemo> {
+  bool _showTag = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      spacing: context.justSpacing.md,
+      children: [
+        // Badge with Dismiss Button
+        if (_showTag)
+          JustBadge(
+            label: 'Active Filter',
+            color: .info,
+            variant: .soft,
+            onDismiss: () {
+              setState(() {
+                _showTag = false;
+              });
+            },
+          ),
+
+        // Notification Indicator Stacked on Icon (Overlay)
+        JustBadge.overlay(
+          badge: const JustBadge.dot(
+            color: .error,
+            pulse: true, // Pulsing halo animation active
+          ),
+          child: const Icon(Icons.notifications, size: 32.0),
+        ),
+      ],
+    );
+  }
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustBadge
+
+| 属性        | 数据类型           | 默认值     | 说明                                                                                                                                |
+| :---------- | :----------------- | :--------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| `label`     | `String?`          | `null`     | 徽标内部显示的文本。如果设为 `null`，徽标将自动渲染为空通知圆点。                                                                   |
+| `color`     | `JustBadgeColor`   | `.primary` | 状态配色方案选项：`.primary`、`.secondary`、`.success`、`.warning`、`.error`、`.info`、`.neutral`。                                 |
+| `variant`   | `JustBadgeVariant` | `.solid`   | 徽标视觉类型选项：`.solid`（不透明实心背景）、`.soft`（半透明柔和背景）、`.outline`（无背景，带边框）、`.dot`（仅显示圆点指示器）。 |
+| `size`      | `JustBadgeSize`    | `.md`      | 徽标尺寸：`.sm`、`.md`、`.lg`。                                                                                                     |
+| `leading`   | `Widget?`          | `null`     | 放置在标签文本前的组件（例如小图标）。                                                                                              |
+| `onDismiss` | `VoidCallback?`    | `null`     | 关闭操作的回调函数。如果提供，将在徽标右端渲染一个小叉号图标。                                                                      |
+| `maxWidth`  | `double?`          | `null`     | 徽标最大宽度。超出此限制的文本将自动截断并显示省略号 (`...`)。                                                                      |
+| `pulse`     | `bool`             | `false`    | 仅适用于 `.dot` 变体。如果为 `true`，将在圆点外围启用脉冲圆环动画。                                                                 |
+
+### JustBadge.overlay (构造函数)
+
+| 属性        | 数据类型            | 默认值               | 说明                                   |
+| :---------- | :------------------ | :------------------- | :------------------------------------- |
+| `child`     | `Widget`            | _必填_               | 被徽标叠加的主组件（例如图标或头像）。 |
+| `badge`     | `Widget`            | _必填_               | 放置在主组件角落的徽标 (`JustBadge`)。 |
+| `alignment` | `AlignmentGeometry` | `Alignment.topRight` | 徽标在主组件上的叠加对齐位置。         |
+
+---
+
+## 主题与无障碍
+
+### 视觉预设
+
+徽标的视觉外观会根据当前激活的主题预设配置自动适配：
+
+- **Default 预设**：
+  - 徽标圆角柔和地遵循 `radius.sm` 令牌（对于 `.dot` 和 `.pill` 变体则为完全正圆曲率）。
+  - `.soft` 变体的半透明背景颜色梯度会根据状态色的不透明度值（约 15-20%）动态计算，带来协调美观的视觉效果。
+
+- **Neobrutalism 预设**：
+  - 徽标强制使用与尺寸成比例的粗黑色边框（`colors.textPrimary`），厚度为 `1.5` 或 `2.5`。
+  - `.soft` 变体会被替换为高对比度实心色，以强化经典的 Neobrutalism 视觉风格。
+  - `.dot` 变体上的脉冲动画 (`pulse`) 通过缩短插值时长进行优化，以契合利落明快的视觉风格。
+
+### 闪烁与性能 (脉冲光晕)
+
+`.dot` 变体上的脉冲圆环动画 (`pulse`) 使用高性能的 **`FlowDelegate`** 高效实现：
+
+- **零布局开销**：通过 `FlowDelegate` 直接在图形画布上绘制发光圆环，无需触发布局重算流程。
+- 这能够保持应用的 FPS 稳定性，尤其是在单个列表页面上有多个通知徽标同时进行脉冲动画时。
+
+### 无障碍 (符合 WCAG AA 标准)
+
+1. **最低对比度**：
+   `JustBadge` 内部的标签文本颜色通过 `isAccessibleWith` 扩展方法计算，确保文本颜色相对于徽标背景的对比度始终符合 **WCAG AA** 标准（普通文本 $\ge$ 4.5:1）。
+2. **语义描述**：
+   当 `JustBadge` 用作状态指示器（例如消息图标右上角的红点）时，建议开发者使用 `Semantics` 组件包裹该徽标并用文本说明状态（例如："3条未读消息"），以便屏幕阅读器正确播报。

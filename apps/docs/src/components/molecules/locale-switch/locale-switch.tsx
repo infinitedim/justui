@@ -12,6 +12,7 @@ import { animateLangClose } from './locale-switch-motion';
 const DEFAULT_LOCALE_NAMES: Record<Locale, string> = {
   en: 'English',
   id: 'Bahasa Indonesia',
+  cn: '\u7b80\u4f53\u4e2d\u6587',
 };
 
 function useOutsidePointerClose(

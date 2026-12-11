@@ -1,0 +1,156 @@
+---
+title: Tabs
+description: '带有精确滑动指示器和懒加载机制的内容导航选项卡排列组件。'
+---
+
+# Tabs
+
+`JustTabs` 是用于将内容划分为多个相互关联的视图面板的组件。它通过应用懒加载技术和活动页面缓存，以及平滑的滑动指示器过渡效果，旨在最大化 Flutter 渲染性能。
+
+## 用法
+
+### 基本用法
+
+以下是使用 `JustTabs` 创建简单导航选项卡的基本用法示例。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/tabs/just_tabs.dart';
+
+class BasicTabsExample extends StatelessWidget {
+  const BasicTabsExample({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return JustTabs(
+      tabs: [
+        JustTab(
+          label: 'Profile',
+          icon: const Icon(Icons.person),
+          content: const Center(child: Text('User Profile Content')),
+        ),
+        JustTab(
+          label: 'Settings',
+          icon: const Icon(Icons.settings),
+          content: const Center(child: Text('Settings Content')),
+        ),
+      ],
+    );
+  }
+}
+```
+
+### 高级用法
+
+使用 `pill` 变体、水平可滚动选项卡标题、添加角标以及禁用选项卡的高级用法示例。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/badge/just_badge.dart';
+import 'package:your_app/widgets/tabs/just_tabs.dart';
+
+class AdvancedTabsExample extends StatefulWidget {
+  const AdvancedTabsExample({super.key});
+
+  @override
+  State<AdvancedTabsExample> createState() => _AdvancedTabsExampleState();
+}
+
+class _AdvancedTabsExampleState extends State<AdvancedTabsExample> {
+  late final JustTabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = JustTabController(length: 4, initialIndex: 0);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return JustTabs(
+      controller: _tabController,
+      variant: .pill,
+      isScrollable: true,
+      tabs: [
+        JustTab(
+          label: 'Account',
+          icon: const Icon(Icons.account_circle),
+          content: const AccountSettingsView(),
+        ),
+        JustTab(
+          label: 'Security',
+          icon: const Icon(Icons.security),
+          content: const SecuritySettingsView(),
+          badge: const JustBadge.dot(color: .error),
+        ),
+        JustTab(
+          label: 'Notifications',
+          icon: const Icon(Icons.notifications),
+          content: const NotificationSettingsView(),
+        ),
+        JustTab(
+          label: 'Transaction History',
+          icon: const Icon(Icons.history),
+          content: const TransactionHistoryView(),
+          enabled: false, // Tab visually and functionally disabled
+        ),
+      ],
+    );
+  }
+}
+```
+
+## API 参考 (Props)
+
+### JustTabs
+
+| 属性             | 类型                 | 默认值                | 说明                                                           |
+| ---------------- | -------------------- | --------------------- | -------------------------------------------------------------- |
+| `tabs`           | `List<JustTab>`      | _必填_                | 选项卡对象数组，包含每个面板的标签、图标、内容和状态。         |
+| `variant`        | `JustTabVariant`     | `JustTabVariant.line` | 视觉选项卡样式：`.line`、`.enclosed`、`.pill` 或 `.vertical`。 |
+| `controller`     | `JustTabController?` | `null`                | 用于以编程方式管理并同步当前激活索引的外部控制器。             |
+| `isScrollable`   | `bool`               | `false`               | 决定当标题文本很长时，选项卡标题栏是否支持水平滚动。           |
+| `style`          | `JustTabsStyle?`     | `null`                | 颜色、排版、内边距、指示器和底部细线的单实例视觉覆盖。         |
+| `semanticsLabel` | `String?`            | `null`                | 为选项卡列表容器（`SemanticsRole.tabBar`）声明的无障碍标签。   |
+| `showContent`    | `bool`               | `true`                | 是否在选项卡栏旁边或下方渲染选项卡内容页面。                   |
+
+### JustTab
+
+| 属性      | 类型      | 默认值 | 说明                                                              |
+| --------- | --------- | ------ | ----------------------------------------------------------------- |
+| `label`   | `String`  | _必填_ | 显示在选项卡按钮栏上的标题文本。                                  |
+| `content` | `Widget`  | _必填_ | 该选项卡处于激活状态时显示的页面内容 Widget。                     |
+| `icon`    | `Widget?` | `null` | 标签文本旁的可选图标 Widget。                                     |
+| `badge`   | `Widget?` | `null` | 用于显示选项卡通知状态的可选角标 Widget（例如 `JustBadge.dot`）。 |
+| `enabled` | `bool`    | `true` | 决定该选项卡是否可点击并激活。                                    |
+
+### JustTabsStyle
+
+`JustTabsStyle` 允许你针对单个实例覆盖内边距、颜色、排版、指示器尺寸、容器圆角和底部细线边框：
+
+| 属性                | 类型      | 默认值 | 说明                                                                                               |
+| ------------------- | --------- | ------ | -------------------------------------------------------------------------------------------------- |
+| `borderBottomColor` | `Color?`  | `null` | 选项卡栏容器的自定义底部细线颜色（例如用于 `JustTabVariant.line`）。                               |
+| `borderBottomWidth` | `double?` | `null` | 选项卡栏容器的自定义底部细线宽度（设置 `borderBottomColor` 时默认为 `presetTokens.borderWidth`）。 |
+
+## 主题与无障碍
+
+### 预设与样式自定义
+
+- **Default 预设**：使用平滑的下划线滑动效果（`JustTabVariant.line`）。在 `.enclosed` 和 `.pill` 变体上，激活切换使用由 `JustDuration.normal` 和 `JustCurves.default_` 控制的背景色渐变过渡。你可以使用 `JustTabsStyle.borderBottomColor` 和 `JustTabsStyle.borderBottomWidth` 为 `.line` 选项卡添加自定义底部细线。
+- **Neobrutalism 预设**：在 Neobrutalism 预设下，`.enclosed` 和 `.pill` 变体的选项卡边框边缘使用实色 `colors.textPrimary` 和 `presetTokens.borderWidth`。动效配置解析速度更快，带来清晰且无视觉抖动的过渡。
+
+### 符合 WCAG AA 标准
+
+- **懒加载与缓存**：为了在低配置设备上保持流畅的渲染性能，`JustTabs` 在 `Set<int> _visitedIndices` 中追踪已访问的索引。未访问的内容页面返回 `SizedBox.shrink()`，一旦打开，页面会通过 `AutomaticKeepAliveClientMixin` 保留状态，避免后续切换时重建状态。
+- **指示器几何计算**：激活指示器的位置通过 `GlobalKey` 动态测量，并在各个选项卡偏移量之间进行线性插值，以实现精确的滑动过渡。
+- **WAI-ARIA 漫游 Tabindex 与键盘导航**：选项卡列表通过将非激活选项卡标记为 `skipTraversal: true` 来暴露单一的 `Tab` 停留点。按下 `ArrowLeft`/`ArrowRight`（在 `JustTabVariant.vertical` 中为 `ArrowUp`/`ArrowDown`）以及 `Home`/`End` 会同时移动键盘焦点和选中项，并自动跳过已禁用的选项卡（`enabled: false`）。长按导航键时支持按键连发（`KeyRepeatEvent`），按下 `Enter`/`Space` 可激活当前聚焦的选项卡。
+- **焦点指示器、语义与减弱动态效果**：聚焦的选项卡会显示可见的键盘 `FocusIndicator`。头部栏暴露 `SemanticsRole.tabBar`（支持可选 `semanticsLabel`），每个项目暴露 `SemanticsRole.tab` 并带有 `selected`、`enabled` 和 `excludeSemantics: true`。激活文本与背景的对比度满足 >= 4.5:1，减弱动态效果会将 `animations.resolve(context)` 解析为 `Duration.zero`，从而通过 `jumpToPage` 立即切换页面。

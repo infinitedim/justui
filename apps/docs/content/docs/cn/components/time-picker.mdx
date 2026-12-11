@@ -1,0 +1,99 @@
+---
+title: Time Picker
+description: '支持圆形表盘、可滚动滚轮和数字输入模式的时间选择组件，兼容 12 小时制和 24 小时制。'
+---
+
+# Time Picker
+
+`JustTimePicker` 组件通过多种输入交互范式提供精确的时间选择体验。它支持交互式圆形时钟表盘、三列磁吸滚动滚轮以及直接数字文本输入，同时兼容 12 小时制（AM/PM）和 24 小时制。
+
+---
+
+## 说明
+
+- **多种交互模式**：
+  - **表盘模式（`.dial`）**：带有可拖拽时针和分针的交互式圆形时钟表盘。
+  - **滚轮模式（`.spinner`）**：带有磁吸对齐效果的三列垂直可滚动滚轮。
+  - **输入模式（`.input`）**：带有递增/递减步进器的直接数字文本输入框。
+- **显示变体**：提供内联 Widget、悬浮弹出下拉框或模态对话框/面板形式。
+- **灵活的时间格式**：轻松在 12 小时 AM/PM 制和 24 小时制之间切换。
+- **边界约束**：通过 `firstTime`、`lastTime` 和 `selectableTimePredicate` 限制可选的时间范围。
+
+---
+
+## 用法
+
+### 基本用法
+
+12 小时制下的下拉式时间选择器：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/time-picker/just_time_picker.dart';
+
+Widget buildBasicTimePicker(BuildContext context, JustTimeOfDay? selectedTime, ValueChanged<JustTimeOfDay> onTimeChanged) {
+  return JustTimePicker(
+    value: selectedTime,
+    onChanged: onTimeChanged,
+    variant: .dropdown,
+    mode: .dial,
+  );
+}
+```
+
+### 高级用法
+
+带有时间范围限制的 24 小时制滚轮模态时间选择器：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/time-picker/just_time_picker.dart';
+
+Widget buildAdvancedTimePicker(BuildContext context, JustTimeOfDay? activeTime, ValueChanged<JustTimeOfDay> onTimeChanged) {
+  return JustTimePicker(
+    value: activeTime,
+    onChanged: onTimeChanged,
+    variant: .modal,
+    mode: .spinner,
+    firstTime: const JustTimeOfDay(hour: 8, minute: 0),
+    lastTime: const JustTimeOfDay(hour: 18, minute: 0),
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustTimePicker
+
+| 属性                      | 数据类型                        | 默认值                         | 说明                                                                        |
+| :------------------------ | :------------------------------ | :----------------------------- | :-------------------------------------------------------------------------- |
+| `value`                   | `JustTimeOfDay?`                | `null`                         | 当前选中的时间值。                                                          |
+| `onChanged`               | `ValueChanged<JustTimeOfDay>?`  | `null`                         | 选择时间值时执行的回调。                                                    |
+| `variant`                 | `JustTimePickerVariant`         | `.inline`                      | 呈现变体（`.inline`、`.modal`、`.dropdown`、`.responsive`）。               |
+| `mode`                    | `JustTimePickerMode`            | `.dial`                        | 交互模式（`.dial`、`.spinner`、`.input`）。                                 |
+| `timeFormat`              | `JustTimeFormat`                | `JustTimeFormat.twelveHour`    | 时钟格式：`.twelveHour`（12 小时 AM/PM）或 `.twentyFourHour`（24 小时制）。 |
+| `firstTime`               | `JustTimeOfDay?`                | `null`                         | 允许选择的最早时间边界。                                                    |
+| `lastTime`                | `JustTimeOfDay?`                | `null`                         | 允许选择的最晚时间边界。                                                    |
+| `selectableTimePredicate` | `bool Function(JustTimeOfDay)?` | `null`                         | 自定义谓词函数，用于选择性地禁用特定时间。                                  |
+| `showContainer`           | `bool`                          | `true`                         | 在 `.inline` 模式下是否渲染外层卡片容器。                                   |
+| `locale`                  | `JustTimePickerLocale`          | `const JustTimePickerLocale()` | 零依赖的本地化字符串，用于分段标签、操作按钮和提示信息。                    |
+| `semanticsLabel`          | `String?`                       | `null`                         | 为内联容器或下拉、响应式及模态触发按钮提供的可选无障碍标签。                |
+| `style`                   | `JustTimePickerStyle?`          | `null`                         | 指针、数字和滚轮的单实例视觉样式覆盖。                                      |
+
+### JustTimePickerStyle、TimePickerSpinner 与 JustTimePickerLocale
+
+- **`JustTimePickerStyle.overAndUnderCenterOpacity`**（`double?`，默认 `null`，解析为 `0.82`）：控制当前选中行上方和下方滚轮行的不透明度，使偏离中心位置的标签仍满足 WCAG 1.4.3 对比度要求。
+- **`TimePickerSpinner.showContainer`**（`bool`，默认 `true`）：控制独立的 `TimePickerSpinner` 是否渲染其外层卡片边框与背景（当组合在 `JustTimePicker` 内部时自动设为 `false` 以避免嵌套卡片）。
+- **`JustTimePickerLocale`**：支持自定义 `hourLabel`、`minuteLabel`、`periodLabel`、`amLabel`、`pmLabel`、`cancelLabel`、`confirmLabel`、模式提示文本，以及用于 `TimePickerDial` 语义递增/递减描述的 `nextValueLabel`（默认 `'Next value'`）和 `previousValueLabel`（默认 `'Previous value'`）。
+
+---
+
+## 无障碍
+
+- **滚轮滑块语义**：`TimePickerSpinner` 中的每一列（小时、分钟，以及 12 小时制下的时段）都会暴露 `Semantics(container: true, slider: true)`，包含当前值、增加后的值、减少后的值以及 `onIncrease`/`onDecrease` 操作，同时将滚轮子项包裹在 `ExcludeSemantics` 中以避免重复播报。
+- **WCAG 1.4.3 非中心行对比度**：选中行上方和下方的滚轮行默认不透明度为 `overAndUnderCenterOpacity: 0.82`（可通过 `JustTimePickerStyle` 配置），确保相邻数值清晰可读。
+- **可见焦点指示器**：键盘聚焦会在滚轮、圆形表盘、头部段/时段/模式切换按钮以及下拉/响应式/模态触发按钮上显示可见的 `FocusIndicator`。
+- **键盘导航与按键连发**：`TimePickerDial` 和 `TimePickerSpinner` 均处理 `KeyDownEvent` 和 `KeyRepeatEvent`，支持 `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`、`PageUp`/`PageDown`、`Home`/`End` 以及 `Enter`/`Space`。在 `.input` 模式下，直接数字输入框允许用户直接键入小时和分钟数值。
+- **屏幕阅读器播报与减弱动态效果**：时间变更会以 12 小时制或 24 小时制播报。当启用减弱动态效果时，`animations.resolve(context)` 会将表盘指针、滚轮和时段切换的动画时长折叠为 `Duration.zero`（滚轮上使用 `jumpToItem`）。

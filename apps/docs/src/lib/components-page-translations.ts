@@ -52,6 +52,23 @@ export const componentsPageTranslations = {
       layout: 'Layout',
     },
   },
+  cn: {
+    metaTitle: '组件',
+    metaDescription:
+      '六组运行器上的全部 {count} 个 JustUI 组件，随当前预设实时呈现。可逐一体验、查看文档，或复制命令添加到你的项目。',
+    title: '运行器上的全部组件',
+    lead: '六组运行器共 {count} 个组件，按当前预设绘制。每个组件都可交互：点击、拖动或输入。点击标签即可复制 justui add 命令。',
+    copyPart: '复制 justui add {name}',
+    openDocs: '打开 {name} 文档',
+    groups: {
+      actions: '操作',
+      inputs: '输入',
+      navigation: '导航',
+      overlays: '浮层',
+      display: '展示',
+      layout: '布局',
+    },
+  },
 } as const satisfies Record<Locale, ComponentsPageDictionary>;
 
 /** Components page copy for `lang`, English for unknown locales. */

@@ -194,6 +194,68 @@ export const landingTranslations = {
     landingPartsLead:
       '{count} part di enam runner, digambar dengan preset yang kamu pilih di atas. Semuanya berfungsi: klik, geser, atau ketik. Pilih label untuk menyalin perintah justui add-nya.',
   },
+  cn: {
+    metaTitle: '一条命令。一个文件。归你所有。',
+    heroTitle: '一条命令。一个文件。归你所有。',
+    heroDescription:
+      '不是第三方依赖。JustUI 将 Flutter 组件以纯源码形式复制到你的项目中，无需升级包版本、不依赖 Material，也不需要除 SDK 之外的任何东西。',
+    runners: '此套件中的运行器',
+    presetNotes: {
+      default: '细线边框，柔和墨影，8px 圆角。',
+      neobrutalism: '2.5px 墨色边框，4px 平直偏移阴影，直角边框。',
+    },
+    partsCount: '{count} 个组件',
+    landsAs: '生成为',
+    cutTitle: '切下一个组件，落为一个文件。',
+    cutLead:
+      '每次访问都会随机分发一组运行器并切出不同组件。刷新即可查看新组件。',
+    cutPart: '切出组件 {name}',
+    cutInspect: '查看已切出的组件 {name}',
+    cutViewA: '查看 {file} 用法',
+    cutDeal: '换一个组件',
+    cutCodeEmpty: '// 切出一个组件以查看用法',
+    runnersTitle: '同一批组件，两种运行器。',
+    runnersLead:
+      '同一个设置界面在两种预设下的效果。修改任意一侧的设置，另一侧会同步更新。',
+    runnersTraceHint: '将指针悬停在组件上，在两种预设间追踪对应位置。',
+    partsUsed: '使用的组件',
+    removeDevice: '移除设备',
+    deviceRemoved: '此演示不再记住该设备。',
+    digestOffTitle: '每周摘要已关闭',
+    digestOffBody: '开启后每周一收到一次摘要。',
+    inHand: '已掌握',
+    installTitle: '从空白项目到你的第一个组件。',
+    installLead: '按顺序执行三条命令，每一步都会在你的项目中留下清晰的结果。',
+    stepInstall: '安装 CLI',
+    stepInstallBody: '一个二进制文件即可服务本机所有 Flutter 项目。',
+    stepInstallAdds: '添加到',
+    stepInstallPath: 'PATH 中的 justui',
+    stepInit: '初始化项目',
+    stepInitBody: '在应用根目录运行一次，生成配置文件和主题文件。',
+    stepInitWrites: '写入',
+    stepAdd: '切出组件',
+    stepAddBody: '指定组件名称，源码直接落入 lib/widgets，随时导入使用。',
+    stepAddLands: '落入',
+    moreFiles: '另有 {count} 个文件',
+    installBridge: '现在已经是仓库中的普通 Dart 文件。这为你带来以下优势。',
+    featuresTitle: '切下之后，文件完全归你。',
+    featuresLead: '跟踪一个文件，了解它在你仓库中始终成立的两项保障。',
+    checksumVerified: '校验和已验证',
+    sourceTitle: '源码进入仓库前先做校验。',
+    sourceBody:
+      '每个文件在写入前都会对照注册表的 SHA-256 校验和进行验证。写入后它就是你项目里的普通 Dart 代码：自由修改、重命名或删除。',
+    dryRunNote: '预览变更而不写入磁盘',
+    diffNote: '将本地文件与注册表对比',
+    textTitle: '文字颜色随背景自动适配。',
+    textBody:
+      '文字颜色根据所在表面动态解析，同一组件在浅色纸面和深色墨面上都保持清晰可读。',
+    surfaceColumn: '表面',
+    textColumn: '文字',
+    onPaper: '纸面',
+    onInk: '墨面',
+    landingPartsLead:
+      '六组运行器共 {count} 个组件，按上方所选预设绘制。每个都可直接点击、拖动或输入，点击标签即可复制 justui add 命令。',
+  },
 } satisfies Record<Locale, LandingDictionary>;
 
 /** Landing dictionary for a locale; unknown values fall back to English. */

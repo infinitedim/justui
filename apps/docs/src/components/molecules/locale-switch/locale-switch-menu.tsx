@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import type { Route } from 'next';
 import { cn } from '@/lib/cn';
-import { type Locale, locales } from '@/lib/i18n';
+import { htmlLang, type Locale, locales } from '@/lib/i18n';
 import {
   animateLangOpen,
   placeLangPill,
@@ -82,8 +82,8 @@ function LocaleOption({
     <Link
       ref={itemRef}
       href={href}
-      hrefLang={locale}
-      lang={locale}
+      hrefLang={htmlLang(locale)}
+      lang={htmlLang(locale)}
       prefetch={prefetch}
       role="menuitemradio"
       aria-checked={checked}

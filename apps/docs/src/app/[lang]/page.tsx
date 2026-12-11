@@ -10,7 +10,12 @@ import { SiteNav } from '@/components/organisms/site-nav';
 import { TwoRunners } from '@/components/organisms/two-runners';
 import { InstallOsProvider } from '@/components/providers/install-os-provider';
 import { InkPaperPage } from '@/components/templates/ink-paper-page';
-import { isLocale, localeStaticParams, localizedHref } from '@/lib/i18n';
+import {
+  buildLocaleHrefs,
+  isLocale,
+  localeAlternates,
+  localeStaticParams,
+} from '@/lib/i18n';
 import { getLandingDictionary } from '@/lib/landing-translations';
 
 export function generateStaticParams() {
@@ -29,7 +34,7 @@ export async function generateMetadata({
     description: t.heroDescription,
     alternates: {
       canonical: `/${lang}`,
-      languages: { en: '/en', id: '/id' },
+      languages: localeAlternates(''),
     },
     openGraph: {
       title: `${t.metaTitle} | JustUI`,
@@ -46,10 +51,7 @@ export default async function HomePage({
 }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const localeHrefs = {
-    en: localizedHref('en', ''),
-    id: localizedHref('id', ''),
-  };
+  const localeHrefs = buildLocaleHrefs('');
   return (
     <InstallOsProvider>
       <InkPaperPage

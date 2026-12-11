@@ -1,0 +1,174 @@
+---
+title: 复选框
+description: 符合设计系统主题的多选状态指示器，支持选中、未选中与不确定（混合）状态，并配备完整的键盘导航无障碍支持。
+---
+
+# 复选框
+
+`JustCheckbox` 组件是一种表单控件，允许用户从列表中选择一个或多个选项。它独立于 Material SDK 进行设计，支持不确定状态、平滑的画布绘制动画以及键盘友好的导航交互。
+
+---
+
+## 说明
+
+- **`JustCheckbox`**：可搭配文本标签使用的交互式复选框。除了支持二元的已选中 (_true_) 和未选中 (_false_) 状态外，该组件还支持混合/部分选中 (`null` / _indeterminate_) 状态，非常适用于一组子选项的父级选项。
+
+---
+
+## 用法
+
+### 基础用法
+
+用于服务条款同意场景的 `JustCheckbox` 基础用法示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/checkbox/just_checkbox.dart';
+
+class CheckboxBasicDemo extends StatefulWidget {
+  const CheckboxBasicDemo({super.key});
+
+  @override
+  State<CheckboxBasicDemo> createState() => _CheckboxBasicDemoState();
+}
+
+class _CheckboxBasicDemoState extends State<CheckboxBasicDemo> {
+  bool? _isAccepted = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return JustCheckbox(
+      value: _isAccepted,
+      label: const Text('I agree to the terms and conditions of use'),
+      onChanged: (val) {
+        setState(() {
+          _isAccepted = val;
+        });
+      },
+    );
+  }
+}
+```
+
+### 进阶用法 (不确定状态)
+
+演示带不确定状态的层级多选场景的进阶示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/checkbox/just_checkbox.dart';
+
+class CheckboxGroupDemo extends StatefulWidget {
+  const CheckboxGroupDemo({super.key});
+
+  @override
+  State<CheckboxGroupDemo> createState() => _CheckboxGroupDemoState();
+}
+
+class _CheckboxGroupDemoState extends State<CheckboxGroupDemo> {
+  final List<bool> _childValues = [false, false, false];
+
+  bool? get _parentValue {
+    final int checkedCount = _childValues.where((val) => val).length;
+    if (checkedCount == 0) return false;
+    if (checkedCount == _childValues.length) return true;
+    return null; // Indeterminate State
+  }
+
+  void _onParentChanged(bool? val) {
+    final bool targetValue = val ?? false;
+    setState(() {
+      for (int i = 0; i < _childValues.length; i++) {
+        _childValues[i] = targetValue;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.sm,
+      children: [
+        // Parent Checkbox with indeterminate status
+        JustCheckbox(
+          value: _parentValue,
+          label: Text(
+            'Select All Items',
+            style: context.justTypo.headingSm,
+          ),
+          onChanged: _onParentChanged,
+        ),
+        Padding(
+          padding: .only(left: context.justSpacing.lg),
+          child: Column(
+            spacing: context.justSpacing.xs,
+            children: List.generate(_childValues.length, (index) {
+              return JustCheckbox(
+                value: _childValues[index],
+                label: Text('Selection Item ${index + 1}'),
+                onChanged: (val) {
+                  setState(() {
+                    _childValues[index] = val ?? false;
+                  });
+                },
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+  }
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustCheckbox
+
+| 属性         | 数据类型               | 默认值  | 说明                                                                          |
+| :----------- | :--------------------- | :------ | :---------------------------------------------------------------------------- |
+| `value`      | `bool?`                | _必填_  | 决定选中状态：`true`（已选中）、`false`（未选中），或 `null`（混合/不确定）。 |
+| `onChanged`  | `ValueChanged<bool?>?` | _必填_  | 每次复选框状态变化时触发的回调。如果为 `null`，复选框将变为禁用状态。         |
+| `label`      | `Widget?`              | `null`  | 放置在复选框右侧的标签组件（通常为文本）。                                    |
+| `size`       | `JustCheckboxSize`     | `.md`   | 复选框几何尺寸：`.sm` (16px)、`.md` (20px)、`.lg` (24px)。                    |
+| `isDisabled` | `bool`                 | `false` | 设为 `true` 时禁用交互并使视觉显示变暗。                                      |
+| `style`      | `JustCheckboxStyle?`   | `null`  | 专门覆盖复选框的设计样式。                                                    |
+| `focusNode`  | `FocusNode?`           | `null`  | 用于追踪当前键盘导航焦点状态的焦点节点。                                      |
+
+---
+
+## 主题与无障碍
+
+### 视觉预设
+
+复选框的视觉样式根据当前激活的主题预设进行设置：
+
+- **Default 预设**：
+  - 复选框圆角根据尺寸遵循 `radius.xs` (2px) 或 `radius.sm` (4px) 令牌。
+  - 当处于选中状态时，复选框背景色过渡为主色，并渐进绘制白色勾选线条。
+  - 复选框周围配有柔和的焦点环动画。
+
+- **Neobrutalism 预设**：
+  - 在所有状态下（悬停、聚焦、禁用、选中），复选框均强制采用厚度为 `2.5` 的粗黑色边框 (`colors.textPrimary`)。
+  - 针对边框跳过动态 HSL 对比度调整 (`_makeAccessible`)，以呈现 Neobrutalism 的高对比度视觉美学。
+  - 圆角曲率裁切为锐利直角 (`radius.none`)。
+
+### 自定义画布绘制动画
+
+为了呈现自然流畅的勾选效果，JustUI 在动态图形画布上手动绘制线条：
+
+- **`_CheckmarkPainter`**：使用由 `AnimationController` 插值的线条坐标渐进绘制对勾，在勾选复选框时产生动态手写笔迹效果。
+- **`_IndeterminatePainter`**：当检测到混合状态 (`value == null`) 时，在复选框中心绘制一条由中心向外延伸的粗水平线。
+
+### 无障碍 (符合 WCAG AA 标准)
+
+1. **触控目标**：
+   即使复选框尺寸设为 `.sm` (16px)，整个组件行（包含标签文本）也会在内部被包裹，以确保可交互触控区域仍满足至少 **48x48px** 的尺寸要求。
+2. **完整的键盘导航**：
+   组件内部注册了键盘按键监听。使用键盘浏览的运动障碍用户在组件获得导航焦点时，可按下 **Space** 或 **Enter** 键切换复选框状态。
+3. **语义状态描述**：
+   复选框集成了 Flutter 语义节点，向屏幕阅读器清晰播报其交互状态（例如朗读 "Selected, Checkbox" 或 "Partially Selected, Checkbox"）。

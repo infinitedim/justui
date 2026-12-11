@@ -1,0 +1,148 @@
+---
+title: 排版
+description: JustUI 排版系统采用 Inter 与 JetBrains Mono 字体，提供字号比例尺以及支持动态行高适配的流式排版。
+---
+
+JustUI 排版系统旨在在各种屏幕尺寸下呈现卓越的可读性。默认界面字体采用现代无衬线字体 **Inter**，数字数据或代码元素采用 **JetBrains Mono**，同时支持静态比例尺与响应式（流式）排版缩放。
+
+---
+
+## 1. 字体家族
+
+JustUI 支持两种主要字体家族：
+
+- **默认无衬线字体（`JustTypo.fontFamily`）**：使用 **Inter** 字体。是构建整洁、中性且专业 UI 的理想选择。
+- **等宽字体（`JustTypo.monoFontFamily`）**：使用 **JetBrains Mono** 字体。非常适合展示代码片段、日志编号、财务数据或高密度格式化的元数据标签。
+
+---
+
+## 2. 静态排版比例尺（`JustTypo`）
+
+静态排版比例尺提供了编译期常量（`const TextStyle`），绑定了字号（`fontSize`）、字重（`fontWeight`）、行高（`height`）和字间距（`letterSpacing`）属性。
+
+以下是 JustUI 静态排版比例尺的完整目录：
+
+| 样式 Token    | 字号（Size） | 字重（Weight）   | 行高（Height） | 字间距（Letter Spacing） | 主要用途                 |
+| :------------ | :----------- | :--------------- | :------------- | :----------------------- | :----------------------- |
+| **displayLg** | 48.0 px      | w700 (Bold)      | 1.2            | -0.96 px                 | 主 Hero 页面大标题       |
+| **displayMd** | 36.0 px      | w700 (Bold)      | 1.2            | -0.72 px                 | 大型页面区块标题         |
+| **displaySm** | 30.0 px      | w600 (Semi-Bold) | 1.3            | -0.60 px                 | 主副标题                 |
+| **headingLg** | 24.0 px      | w600 (Semi-Bold) | 1.3            | -0.24 px                 | 标准页面标题 / 容器标题  |
+| **headingMd** | 20.0 px      | w600 (Semi-Bold) | 1.4            | -0.20 px                 | 卡片或大型组件标题       |
+| **headingSm** | 16.0 px      | w600 (Semi-Bold) | 1.4            | -0.16 px                 | 卡片内容子区块标题       |
+| **bodyLg**    | 18.0 px      | w400 (Regular)   | 1.6            | 0.00 px                  | 突出的引言段落           |
+| **bodyMd**    | 16.0 px      | w400 (Regular)   | 1.6            | 0.00 px                  | 正文文本 / 默认内容      |
+| **bodySm**    | 14.0 px      | w400 (Regular)   | 1.5            | 0.00 px                  | 详细说明文本 / 脚注      |
+| **caption**   | 12.0 px      | w400 (Regular)   | 1.4            | 0.00 px                  | 次要注释 / 辅助说明文本  |
+| **overline**  | 11.0 px      | w500 (Medium)    | 1.5            | 0.55 px                  | 大写分类标签（宽字间距） |
+
+---
+
+## 3. 流式排版（`JustFluidTypography`）
+
+为防止大号文本占据过多的移动端视口空间，或在宽屏桌面显示器上显得过小，JustUI 通过 `JustFluidTypography` 扩展提供了**流式排版**系统。
+
+该系统会在最小屏幕宽度（`minWidth`）和最大屏幕宽度（`maxWidth`）之间对文本大小进行线性拉伸（线性插值）。
+
+### 流式排版数学公式
+
+缩放尺寸在运行时使用以下公式计算：
+
+```text
+fontSize = minSize + ((maxSize - minSize) / (maxWidth - minWidth)) * (clampedWidth - minWidth)
+```
+
+其中：
+
+- `minWidth` 默认设为 `640.0` px（`JustBreakpoints.sm`）。
+- `maxWidth` 默认设为 `1024.0` px（`JustBreakpoints.lg`）。
+- `clampedWidth` 是当前激活视口宽度限制在 `minWidth` 与 `maxWidth` 范围内的值。
+
+### `fluid()` 方法
+
+此 `TextStyle` 扩展方法会根据当前屏幕尺寸返回一个带有动态计算字号的新实例：
+
+```dart
+// Example of applying fluid to any TextStyle
+TextStyle fluidStyle = JustTypo.displayLg.fluid(
+  screenWidth: MediaQuery.sizeOf(context).width,
+  minSize: 36.0,
+  maxSize: 48.0,
+);
+```
+
+---
+
+## 4. 动态行高适配（`withAdaptiveHeight`）
+
+良好的可读性要求行高与字号成合理比例：
+
+- **小号文本**：需要更宽松的行高，使眼睛能够轻松辨识词间空隙而不会疲劳。
+- **大号文本**：需要更紧凑的行高，避免多行文本显得松散割裂，保持视觉凝聚力。
+
+JustUI 通过 `.withAdaptiveHeight(context)` 方法动态实现这一调整。其评估步骤如下：
+
+1. 获取基础字号（`fontSize`，默认：`16.0`）。
+2. 应用用户操作系统的无障碍文字缩放比例（`MediaQuery.textScalerOf(context).scale(baseSize)`）。
+3. 执行新的行高计算：
+   - 若测得字号为 **12.0 px 或更小**，行高设为较宽松的 **`1.6`**。
+   - 若测得字号为 **36.0 px 或更大**，行高设为较紧凑的 **`1.15`**。
+   - 对于介于两者之间的字号，行高采用线性插值计算。
+
+---
+
+## 5. 流式排版预设（`JustFluidTypo`）
+
+为了便于使用，JustUI 提供了 `JustFluidTypo` 预设辅助类。该类会自动追踪容器屏幕宽度，并立即同时应用流式计算与自适应行高调整。
+
+你只需传入 `BuildContext` 调用对应的静态函数即可：
+
+```dart
+// Available presets in JustFluidTypo:
+TextStyle fluidLg = JustFluidTypo.displayLg(context); // Scaling 36px <-> 48px
+TextStyle fluidMd = JustFluidTypo.displayMd(context); // Scaling 30px <-> 38px
+TextStyle fluidSm = JustFluidTypo.displaySm(context); // Scaling 24px <-> 32px
+TextStyle headLg  = JustFluidTypo.headingLg(context); // Scaling 20px <-> 24px
+TextStyle headMd  = JustFluidTypo.headingMd(context); // Scaling 18px <-> 20px
+TextStyle headSm  = JustFluidTypo.headingSm(context); // Scaling 16px <-> 18px
+TextStyle bodyLg  = JustFluidTypo.bodyLg(context);    // Scaling 15px <-> 16px
+TextStyle bodyMd  = JustFluidTypo.bodyMd(context);    // Scaling 13px <-> 14px
+TextStyle bodySm  = JustFluidTypo.bodySm(context);    // Scaling 11px <-> 12px
+```
+
+---
+
+## 6. 在 Flutter 中读取排版的最佳实践示例
+
+为保持最佳的组件树渲染性能，请在 `build()` 方法中使用 `justTypo` context 切面。这可以在其他主题参数（例如颜色）发生变化时最大程度减少组件重建。
+
+```dart
+class TextCardWidget extends StatelessWidget {
+  const TextCardWidget({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Registering widget ONLY on the typography aspect
+    final typo = context.justTypo;
+
+    return Column(
+      crossAxisAlignment: .start,
+      children: [
+        Text(
+          'This is a Page Title',
+          style: typo.headingLg.copyWith(
+            color: context.justColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8.0),
+        Text(
+          'This is a clean supporting card paragraph body using Inter.',
+          style: typo.bodyMd.copyWith(
+            color: context.justColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+```

@@ -1,0 +1,218 @@
+---
+title: 按钮
+description: 带有集成触控动画的主要交互按钮组件以及专用图标按钮。
+---
+
+用于触发操作的核心元素。`JustButton` 包含标签文本、可选的前置和后置组件以及内置加载状态。`JustIconButton` 是其纯图标兄弟组件。两者均不依赖 Material。
+
+## 演练场
+
+修改任意属性，即可实时查看按钮与 Dart 代码的同步变化。
+
+<ButtonPlayground />
+
+## 添加到你的项目
+
+CLI 会将源码写入你的组件目录，不会修改 `pubspec.yaml`。
+
+```bash
+justui add button
+```
+
+## 用法
+
+### 基础用法
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/button/just_icon_button.dart';
+
+Widget buildBasicButtons(BuildContext context) {
+  return Row(
+    spacing: context.justSpacing.md,
+    children: [
+      // Standard JustButton
+      JustButton(
+        label: 'Save',
+        onPressed: () => print('Button pressed'),
+      ),
+
+      // Standard JustIconButton
+      JustIconButton(
+        icon: const Icon(Icons.share),
+        tooltip: 'Share this document',
+        onPressed: () => print('Share clicked'),
+      ),
+    ],
+  );
+}
+```
+
+### 尺寸、图标、加载状态、全宽
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+
+Widget buildAdvancedButtons(BuildContext context) {
+  return Column(
+    spacing: context.justSpacing.lg,
+    children: [
+      // Destructive Button with Front Icon
+      JustButton(
+        label: 'Delete Account',
+        variant: .destructive,
+        size: .lg,
+        leading: const Icon(Icons.delete_outline),
+        onPressed: () => _showDeleteDialog(context),
+      ),
+
+      // Button in Loading State (Displays Progress Spinner)
+      JustButton(
+        label: 'Processing...',
+        isLoading: true,
+        onPressed: () {},
+      ),
+
+      // Full Width Button
+      JustButton(
+        label: 'Proceed to Payment',
+        isFullWidth: true,
+        size: .xl,
+        trailing: const Icon(Icons.arrow_forward),
+        onPressed: () => _proceedToPayment(),
+      ),
+    ],
+  );
+}
+```
+
+## 进阶用法
+
+一个结账操作组合：包含会依次经历加载与禁用状态的异步支付按钮、位于破坏性图标按钮旁的次要操作按钮，以及一个链接按钮。右侧预览运行着与代码完全一致的状态机。
+
+<Tabs items={['代码', '预览']}>
+<Tab value="代码">
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/button/just_icon_button.dart';
+
+class CheckoutActions extends StatefulWidget {
+  const CheckoutActions({super.key});
+
+  @override
+  State<CheckoutActions> createState() => _CheckoutActionsState();
+}
+
+class _CheckoutActionsState extends State<CheckoutActions> {
+  bool _paying = false;
+  bool _paid = false;
+
+  Future<void> _pay() async {
+    setState(() => _paying = true);
+    await api.charge(amount: 49.00);
+    setState(() {
+      _paying = false;
+      _paid = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      spacing: context.justSpacing.md,
+      children: [
+        JustButton(
+          label: _paid ? 'Paid' : 'Pay now',
+          isLoading: _paying,
+          isDisabled: _paid,
+          isFullWidth: true,
+          size: .lg,
+          trailing: const Icon(Icons.lock_outline),
+          onPressed: _pay,
+        ),
+        Row(
+          spacing: context.justSpacing.sm,
+          children: [
+            Expanded(
+              child: JustButton(
+                label: 'Save draft',
+                variant: .secondary,
+                isFullWidth: true,
+                onPressed: _saveDraft,
+              ),
+            ),
+            JustIconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'Discard order',
+              variant: .destructive,
+              onPressed: _confirmDiscard,
+            ),
+          ],
+        ),
+        JustButton(
+          label: 'Need help?',
+          variant: .link,
+          onPressed: _openSupport,
+        ),
+      ],
+    );
+  }
+}
+```
+
+</Tab>
+<Tab value="预览">
+
+<CheckoutDemo />
+
+</Tab>
+</Tabs>
+
+## API 参考
+
+### JustButton
+
+| 属性           | 数据类型            | 默认值     | 说明                                                                                   |
+| :------------- | :------------------ | :--------- | :------------------------------------------------------------------------------------- |
+| `label`        | `String`            | _必填_     | 按钮内部显示的文本。                                                                   |
+| `onPressed`    | `VoidCallback?`     | _必填_     | 点击按钮时的回调函数。如果为 `null`，按钮在视觉和交互上都会自动禁用。                  |
+| `variant`      | `JustButtonVariant` | `.primary` | 按钮视觉样式选项：`.primary`、`.secondary`、`.ghost`、`.destructive`、`.link`。        |
+| `size`         | `JustButtonSize`    | `.md`      | 按钮几何尺寸：`.xs`、`.sm`、`.md`、`.lg`、`.xl`。                                      |
+| `leading`      | `Widget?`           | `null`     | 放置在标签文本前面的组件（通常为图标）。                                               |
+| `trailing`     | `Widget?`           | `null`     | 放置在标签文本后面的组件（通常为图标）。                                               |
+| `isLoading`    | `bool`              | `false`    | 控制按钮是否处于加载状态。如果为 `true`，将隐藏文本/图标并显示 `JustProgressSpinner`。 |
+| `isDisabled`   | `bool`              | `false`    | 设为 `true` 时禁用按钮交互并呈现变暗的视觉效果。                                       |
+| `isFullWidth`  | `bool`              | `false`    | 设为 `true` 时横向拉伸按钮以填满父容器宽度。                                           |
+| `style`        | `JustButtonStyle?`  | `null`     | 按实例覆盖按钮的设计样式。                                                             |
+| `enableHaptic` | `bool?`             | `null`     | 按下按钮时启用轻微触觉反馈。使用 `neobrutalism` 预设时默认开启。                       |
+
+### JustIconButton
+
+| 属性           | 数据类型            | 默认值   | 说明                                                                            |
+| :------------- | :------------------ | :------- | :------------------------------------------------------------------------------ |
+| `icon`         | `Widget`            | _必填_   | 显示在按钮中心的图标组件。                                                      |
+| `onPressed`    | `VoidCallback?`     | _必填_   | 按下按钮时的回调函数。如果为 `null`，按钮将自动禁用。                           |
+| `variant`      | `JustButtonVariant` | `.ghost` | 按钮视觉样式选项：`.primary`、`.secondary`、`.ghost`、`.destructive`、`.link`。 |
+| `size`         | `JustButtonSize`    | `.md`    | 按钮几何尺寸：`.xs`、`.sm`、`.md`、`.lg`、`.xl`。                               |
+| `tooltip`      | `String?`           | _必填_   | 用于屏幕阅读器（无障碍）和悬停提示气泡的语义按钮描述。                          |
+| `isLoading`    | `bool`              | `false`  | 如果为 `true`，将隐藏图标并显示加载指示器。                                     |
+| `isDisabled`   | `bool`              | `false`  | 设为 `true` 时禁用交互并使显示变暗。                                            |
+| `style`        | `JustButtonStyle?`  | `null`   | 针对图标按钮覆盖设计样式。                                                      |
+| `enableHaptic` | `bool?`             | `null`   | 按下按钮时启用轻微触觉反馈。                                                    |
+
+## 无障碍
+
+1. **最小触控目标**：即使按钮尺寸设置为 `.xs` 或 `.sm`，JustUI 仍能确保可交互触控区域的物理尺寸至少达到 **48x48px**，符合 WCAG AA 规范。这是通过内部的 `ConstrainedBox` 包裹器与扩展点击热区实现的。
+2. **强制语义描述**：对于 `JustIconButton`，必须提供 `tooltip` 参数 (`assert(tooltip != null)`)。这确保了屏幕阅读器能够向视障用户播报按钮的功能描述。
+3. **可见焦点指示器**：当通过键盘或其他控制器访问按钮时，内部的 `FocusIndicator` 辅助组件会在按钮周围显示粗实的高对比度焦点指示框。
+4. **自动图标着色**：通过 `IconTheme.merge`，图标颜色会自动适配当前激活按钮状态的对比度颜色（例如主按钮激活时变为高对比度白色，禁用时变为浅灰色）。

@@ -1,0 +1,104 @@
+---
+title: 轮播
+description: 高性能、触控友好的轮播滑块组件，支持虚拟无限循环、自动滚动和可定制指示器。
+---
+
+# 轮播
+
+`JustCarousel` 组件基于 Flutter 原生布局原语构建，提供针对触控体验优化的幻灯片展示功能。它支持零内存开销的虚拟无限循环、可定制指示器以及流畅的分页控制。
+
+---
+
+## 说明
+
+- **虚拟循环**：通过虚拟取模索引实现双向无缝无限循环，无需克隆组件实例。
+- **双方向支持**：支持标准水平模式，或适用于故事流与动态卡片的垂直模式。
+- **自动滚动引擎**：以可配置的时间间隔自动切换幻灯片，并在鼠标悬停或触控按压时优雅暂停。
+- **可定制指示器**：内置圆点、线条和分数分页器，支持点击直接跳转。
+- **桌面端增强**：支持鼠标滚轮滚动、箭头导航按钮以及键盘左右方向键控制。
+
+---
+
+## 用法
+
+### 基础用法
+
+带圆点指示器的简单图片或横幅轮播：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors;
+import 'package:your_app/widgets/carousel/just_carousel.dart';
+
+Widget buildBasicCarousel(BuildContext context) {
+  final items = [
+    Container(color: Colors.blueAccent, alignment: .center, child: const Text('Slide 1')),
+    Container(color: Colors.purpleAccent, alignment: .center, child: const Text('Slide 2')),
+    Container(color: Colors.orangeAccent, alignment: .center, child: const Text('Slide 3')),
+  ];
+
+  return SizedBox(
+    height: 200.0,
+    child: JustCarousel(
+      children: items,
+      loop: true,
+    ),
+  );
+}
+```
+
+### 进阶用法
+
+支持自动滚动、箭头导航以及自定义视口预览边距的轮播：
+
+```dart
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/widgets/carousel/just_carousel.dart';
+
+Widget buildAdvancedCarousel(BuildContext context) {
+  return SizedBox(
+    height: 260.0,
+    child: JustCarousel(
+      viewportFraction: 0.88,
+      loop: true,
+      showArrows: true,
+      autoScroll: const JustCarouselAutoScroll(interval: Duration(seconds: 4)),
+      children: List.generate(
+        5,
+        (index) => Card(
+          margin: const .symmetric(horizontal: 8.0),
+          child: Center(
+            child: Text('Card #${index + 1}', style: const TextStyle(fontSize: 18.0)),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustCarousel
+
+| 属性               | 数据类型                  | 默认值            | 说明                                                           |
+| :----------------- | :------------------------ | :---------------- | :------------------------------------------------------------- |
+| `children`         | `List<Widget>`            | _必填_            | 在轮播中渲染的幻灯片组件列表。                                 |
+| `controller`       | `JustCarouselController?` | `null`            | 用于编程式导航与监听索引更新的控制器。                         |
+| `orientation`      | `Axis`                    | `Axis.horizontal` | 幻灯片滚动方向（`Axis.horizontal` 或 `Axis.vertical`）。       |
+| `loop`             | `bool`                    | `true`            | 是否无限循环播放幻灯片。当项目数量为 1 个或更少时禁用。        |
+| `viewportFraction` | `double`                  | `1.0`             | 每个项目占据可见视口宽度的比例（例如设为 0.85 可露出相邻项）。 |
+| `initialPage`      | `int`                     | `0`               | 挂载时默认显示的初始幻灯片索引。                               |
+| `autoScroll`       | `Duration?`               | `null`            | 自动切换的间隔时间。用户交互时会自动暂停。                     |
+| `showArrows`       | `bool?`                   | `null`            | 显式展示或隐藏桌面端的上一页/下一页导航按钮。                  |
+| `onPageChanged`    | `ValueChanged<int>?`      | `null`            | 每当激活幻灯片索引发生变化时执行的回调函数。                   |
+
+---
+
+## 无障碍
+
+- **键盘焦点**：上一页/下一页箭头控制按钮支持接收焦点，并可通过 Enter 或 Space 键切换幻灯片。
+- **减弱动态效果**：尊重系统动画设置，当请求减弱动态效果时，切换过渡会立即完成。
+- **Aria / 语义**：向屏幕阅读器播报当前幻灯片进度（例如 "Slide 2 of 5"）。

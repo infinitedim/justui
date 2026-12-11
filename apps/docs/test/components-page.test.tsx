@@ -126,12 +126,13 @@ describe('components page locales and links', () => {
     expect(meta.alternates?.languages).toEqual({
       en: '/en/docs/components',
       id: '/id/docs/components',
+      'zh-Hans': '/cn/docs/components',
     });
   });
 
-  it('links only to docs pages that exist in both locales', () => {
+  it('links only to docs pages that exist in all locales', () => {
     const contentDir = path.resolve(__dirname, '../content/docs');
-    for (const lang of ['en', 'id']) {
+    for (const lang of ['en', 'id', 'cn']) {
       const missing = PART_SLUGS.filter(
         (slug) =>
           !fs.existsSync(

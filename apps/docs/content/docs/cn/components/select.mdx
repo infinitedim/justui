@@ -1,0 +1,222 @@
+---
+title: 选择器 (Select)
+description: 基于 OverlayPortal 构建的无障碍下拉选择输入组件，支持自定义搜索过滤与键盘导航。
+---
+
+# 选择器 (Select)
+
+Select 组件是一个自定义的下拉选择输入控件，不依赖 Flutter 默认的 Material `DropdownButton`。它内部利用 `OverlayPortal` 确保与设计系统的视觉风格保持一致，提供完整的键盘导航支持，并支持可选的前缀图标、分隔线和文本搜索功能。
+
+---
+
+## 描述
+
+- **`JustSelect<T>`**：下拉选择容器组件，负责管理选中状态、标签、校验状态、搜索输入选项以及通过 `inlineDropdown` 控制的可选内联展开模式。
+- **`JustSelectOption<T>`**：表示单个下拉选项的数据模型（支持标签文本、前缀图标、禁用状态，或作为分隔线项使用）。
+
+---
+
+## 用法
+
+### 安装
+
+通过 CLI 安装该组件：
+
+```bash
+justui add select
+```
+
+### 基础用法
+
+使用 `JustSelect` 从列表中选择简单选项。参数值推荐使用 _Dart Dot Shorthand_（例如尺寸使用 `.md`）以与代码库风格保持一致：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/select/just_select.dart';
+
+class SelectBasicDemo extends StatefulWidget {
+  const SelectBasicDemo({super.key});
+
+  @override
+  State<SelectBasicDemo> createState() => _SelectBasicDemoState();
+}
+
+class _SelectBasicDemoState extends State<SelectBasicDemo> {
+  String? _selectedFruit;
+
+  @override
+  Widget build(BuildContext context) {
+    return JustSelect<String>(
+      label: 'Favorite Fruit',
+      placeholder: 'Select a fruit...',
+      value: _selectedFruit,
+      options: const [
+        JustSelectOption(value: 'apple', label: 'Apple'),
+        JustSelectOption(value: 'banana', label: 'Banana'),
+        JustSelectOption.divider(),
+        JustSelectOption(value: 'cherry', label: 'Cherry', enabled: false), // Disabled option
+        JustSelectOption(value: 'orange', label: 'Orange'),
+      ],
+      onChanged: (val) {
+        setState(() {
+          _selectedFruit = val;
+        });
+      },
+    );
+  }
+}
+```
+
+### 高级用法
+
+你可以开启内联文本搜索（适用于较长列表），并在选择框触发器中添加自定义前缀图标：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/select/just_select.dart';
+
+class SelectAdvancedDemo extends StatefulWidget {
+  const SelectAdvancedDemo({super.key});
+
+  @override
+  State<SelectAdvancedDemo> createState() => _SelectAdvancedDemoState();
+}
+
+class _SelectAdvancedDemoState extends State<SelectAdvancedDemo> {
+  String? _selectedLanguage;
+
+  static const List<JustSelectOption<String>> _languages = [
+    JustSelectOption(value: 'en', label: 'English', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'id', label: 'Indonesian', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'jp', label: 'Japanese', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'fr', label: 'French', icon: Icon(Icons.language)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return JustSelect<String>(
+      label: 'Preferred Language',
+      value: _selectedLanguage,
+      options: _languages,
+      searchable: true, // Enables searching text input
+      size: .md,
+      prefixIcon: const Icon(Icons.translate),
+      maxDropdownHeight: 250,
+      onChanged: (val) {
+        setState(() {
+          _selectedLanguage = val;
+        });
+      },
+    );
+  }
+}
+```
+
+### 内联下拉菜单
+
+设置 `inlineDropdown: true` 可将下拉菜单直接渲染在 `Column` 内部触发器的下方文档流中，而非使用浮层门户。这适用于受限布局、滚动视图或无法使用浮层门户的嵌入面板场景。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/select/just_select.dart';
+
+class SelectInlineDemo extends StatefulWidget {
+  const SelectInlineDemo({super.key});
+
+  @override
+  State<SelectInlineDemo> createState() => _SelectInlineDemoState();
+}
+
+class _SelectInlineDemoState extends State<SelectInlineDemo> {
+  String _billingCycle = 'monthly';
+
+  static const List<JustSelectOption<String>> _cycles = [
+    JustSelectOption(value: 'monthly', label: 'Monthly'),
+    JustSelectOption(value: 'yearly', label: 'Yearly'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return JustSelect<String>(
+      label: 'Billing cycle',
+      value: _billingCycle,
+      options: _cycles,
+      inlineDropdown: true,
+      onChanged: (val) {
+        setState(() {
+          _billingCycle = val;
+        });
+      },
+    );
+  }
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### `JustSelectOption<T>`
+
+| 属性        | 数据类型  | 默认值  | 说明                                                                   |
+| :---------- | :-------- | :------ | :--------------------------------------------------------------------- |
+| `value`     | `T?`      | _必填_  | 选中后通过 `onChanged` 返回的关联模型值。对于分隔线项，该值为 `null`。 |
+| `label`     | `String`  | _必填_  | 在选择列表项上显示的文本标签。                                         |
+| `icon`      | `Widget?` | `null`  | 可选的前缀图标或国旗图形，显示在选项标签之前。                         |
+| `enabled`   | `bool`    | `true`  | 若为 `false`，使该选项不可交互（渲染为置灰状态且键盘焦点会跳过）。     |
+| `isDivider` | `bool`    | `false` | 若为 `true`，该选项作为分隔线渲染。                                    |
+
+- **命名构造函数**：`JustSelectOption.divider()` 创建一个用于对选项列表进行分类的分隔线。
+
+### `JustSelect<T>`
+
+| 属性                | 数据类型                    | 默认值  | 说明                                                                   |
+| :------------------ | :-------------------------- | :------ | :--------------------------------------------------------------------- |
+| `options`           | `List<JustSelectOption<T>>` | _必填_  | 下拉菜单内可供选择的选项与分隔线列表。                                 |
+| `value`             | `T?`                        | _必填_  | 当前选中的选项值。                                                     |
+| `onChanged`         | `ValueChanged<T>?`          | _必填_  | 选中选项时立即触发的回调。                                             |
+| `placeholder`       | `String?`                   | `null`  | 当值为空或 null 时在触发框内显示的占位文本。                           |
+| `label`             | `String?`                   | `null`  | 渲染在选择框触发器上方的可选浮动标签文本。                             |
+| `errorText`         | `String?`                   | `null`  | 错误校验消息。若设置，选择框边框会变为红色并触发屏幕阅读器无障碍提示。 |
+| `enabled`           | `bool`                      | `true`  | 若为 `false`，禁用输入触发器并置灰布局。                               |
+| `searchable`        | `bool`                      | `false` | 若为 `true`，在下拉列表顶部显示文本输入框以过滤选项。                  |
+| `size`              | `JustSelectSize`            | `.md`   | 尺寸大小规格：`.sm` (36px)、`.md` (44px)、`.lg` (52px)。               |
+| `style`             | `JustSelectStyle?`          | `null`  | 单例样式直接覆盖。                                                     |
+| `prefixIcon`        | `Widget?`                   | `null`  | 附加在选择输入触发器前方的可选图形 Widget。                            |
+| `maxDropdownHeight` | `int`                       | `300`   | 限制可滚动下拉面板最大垂直高度的约束。                                 |
+| `inlineDropdown`    | `bool`                      | `false` | 将展开的下拉菜单内联渲染在布局流中触发器的下方，而不使用浮层门户。     |
+
+---
+
+## 主题与无障碍支持
+
+### 视觉预设
+
+- **默认预设 (Default Preset)**：
+  - 选择输入触发器具有符合 `radius.md` 的圆角。
+  - 激活或打开时，边框颜色动态高亮为 `colors.borderFocus`。
+  - 下拉框通过柔和阴影（`shadows.md`）悬浮于视口之上。
+
+- **新粗野主义预设 (Neobrutalism Preset)**：
+  - 输入触发器与下拉框的边框厚度均设置为 `2.5`，并使用实色边框（`colors.textPrimary`）。
+  - 在触发器与下拉面板背后应用扁平偏移阴影（`shadows.md`）。
+  - 使用即时曲线（`animations.instant`）以跳过过渡动画。
+
+### 键盘交互
+
+JustSelect 实现了完整的键盘交互规范：
+
+- **打开下拉菜单**：当输入触发器获得键盘焦点时，按下 `Enter`、`Space`、`ArrowDown` 或 `ArrowUp` 即可打开下拉面板。
+- **关闭下拉菜单**：按下 `Escape` 会立即关闭下拉面板，并将键盘焦点恢复至输入触发器。
+- **浏览选项**：按下 `ArrowDown` 或 `ArrowUp` 可将当前高亮焦点移动至下一项或上一项。导航过程中会自动跳过禁用项和分隔线。
+- **确认选择**：按下 `Enter` 选中当前高亮的选项、关闭下拉菜单并将焦点返回触发器。
+
+### 无障碍支持（符合 WCAG AA 标准）
+
+1. **无障碍错误播报**：
+   若提供了 `errorText`，将通过 `SemanticsService` 触发屏幕阅读器播报，提示用户输入错误。
+2. **浮层边界处理与内联展开**：
+   默认情况下（`inlineDropdown: false`），下拉列表会根据屏幕空间动态定位，靠近屏幕底部时下拉框会自动向上浮动于触发器上方（动态计算 `topPosition`）。当 `inlineDropdown: true` 时，菜单会在 Widget 的 `Column` 内部渲染，其固有高度根据过滤后的选项、搜索栏与边框计算，并以 `maxDropdownHeight` 为上限。
+3. **选项语义**：
+   每个选项条目均暴露与当前 `value` 匹配的 `Semantics(selected: ...)`，以便辅助技术准确播报已选中的条目。

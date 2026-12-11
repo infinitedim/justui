@@ -1,0 +1,101 @@
+---
+title: 响应式设计与断点
+description: 使用 JustBreakpoints、网格间距系统、流式排版以及 JustUI 内置组件响应式特性构建自适应布局的指南。
+---
+
+构建在各种屏幕尺寸（从小屏智能手机、平板电脑到超宽桌面显示器）下都能呈现完美效果的界面，是现代应用的必备要求。JustUI 在 `just_ui_tokens` 包中提供了强大的响应式布局辅助工具，并结合组件级响应式优化提供全面支持。
+
+---
+
+## 屏幕尺寸断点（JustBreakpoints）
+
+JustUI 提供了屏幕宽度断点常量（位于 `breakpoints.dart` 文件中的 `JustBreakpoints`），用于即时识别设备类型并动态切换应用布局：
+
+| 断点 Token            | 宽度值      | 设备类别                                     |
+| :-------------------- | :---------- | :------------------------------------------- |
+| `JustBreakpoints.sm`  | `640.0` px  | 横屏移动设备或小尺寸平板电脑。               |
+| `JustBreakpoints.md`  | `768.0` px  | 竖屏平板电脑（例如 iPad Mini / 标准 iPad）。 |
+| `JustBreakpoints.lg`  | `1024.0` px | 横屏平板电脑或标准桌面显示器。               |
+| `JustBreakpoints.xl`  | `1280.0` px | 宽屏桌面显示器。                             |
+| `JustBreakpoints.xxl` | `1536.0` px | 高分辨率桌面显示器或超宽屏显示器。           |
+
+### 在 Flutter 中使用
+
+你可以在组件的 `build` 方法中结合当前屏幕宽度使用这些断点：
+
+```dart
+Widget build(BuildContext context) {
+  final double screenWidth = MediaQuery.sizeOf(context).width;
+
+  if (screenWidth >= JustBreakpoints.lg) {
+    return const DesktopLayout();
+  } else if (screenWidth >= JustBreakpoints.md) {
+    return const TabletLayout();
+  } else {
+    return const MobileLayout();
+  }
+}
+```
+
+---
+
+## 间距系统与网格间隔（JustSpacing）
+
+一致的间距体系对界面整洁度有着决定性影响。JustUI 采用 **4px 网格系统** 来定义外边距、内边距和元素之间的间隔。这些常量由 `JustSpacing` 类和 `JustGap` 辅助类提供：
+
+- **`xxs` / `JustGap.xxs`**（`2.0` px）：微间距，用于行内图标或极其紧凑的辅助文本。
+- **`xs` / `JustGap.xs`**（`4.0` px）：紧凑间距，用于辅助元素或徽标标签。
+- **`sm` / `JustGap.sm`**（`8.0` px）：小内容块之间的标准基础间距。
+- **`md` / `JustGap.md`**（`12.0` px）：中等间距（徽标、小卡片或按钮的默认内边距）。
+- **`lg` / `JustGap.lg`**（`16.0` px）：大间距（主卡片、容器或页面边缘边距的默认内边距）。
+- **`xl` / `JustGap.xl`**（`24.0` px）：超大间距（宽卡片内边距、大标题或大组件之间的间隔）。
+- **`xxl` / `JustGap.xxl`**（`32.0` px）：页面内容区块分隔间距。
+- **`xxxl` / `JustGap.xxxl`**（`48.0` px）：最外层应用页面布局边界。
+- **`huge` / `JustGap.huge`**（`64.0` px）：超大垂直间距（通常用于 Hero 页面或欢迎页）。
+
+### 创建基于 Token 的内边距（Insets）
+
+避免随意手写内边距数字，请使用 JustUI 的 inset 工具函数：
+
+```dart
+padding: JustSpacing.insets(h: JustSpacing.lg, v: JustSpacing.md)
+// Produces EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0)
+```
+
+---
+
+## 流式排版（Fluid Typography）
+
+在桌面显示器上合适的较大字号，如果直接放到手机屏幕上可能会严重破坏布局。JustUI 通过 `TextStyle` 上的 `JustFluidTypography` 扩展和 `JustFluidTypo` 预设辅助类，以**流式排版**理念解决了这一问题。
+
+### 1. 线性尺寸插值（`fluid`）
+
+`.fluid()` 方法根据当前屏幕宽度动态计算字号。当屏幕宽度从下限（`minWidth`：640px）过渡到上限（`maxWidth`：1024px）时，文本大小会在最小字号（`minSize`）与最大字号（`maxSize`）之间平滑线性插值变化。
+
+### 2. 自适应行高调整（`withAdaptiveHeight`）
+
+动态字号需要灵活的行高，以防止文字重叠或行距过宽：
+
+- **小号文本（$\le$ 12px）** 会获得较宽松的行高（`1.6`），确保小号文字依然易于阅读。
+- **大号文本（$\ge$ 36px）** 会获得较紧凑的行高（`1.15`），避免大标题多行之间出现过大的空白间隙。
+
+---
+
+## 内置组件级响应式能力
+
+部分 JustUI 组件内部集成了响应式智能逻辑，因此你无需额外编写手动屏幕检测代码。
+
+### 1. `JustSidebar` 自动折叠
+
+侧边导航栏组件（`JustSidebar`）会自动适应用户的设备屏幕尺寸：
+
+- 当监测到屏幕宽度**小于或等于 `JustBreakpoints.md`（768px）** 时，无论开发者定义的 `isCollapsed` 状态如何，侧边栏都会自动折叠至默认折叠宽度（`collapsedWidth` 为 68px）。
+- 当侧边栏折叠时，隐藏的菜单文本标签会在光标悬停于菜单图标上时自动以浮动提示气泡（`JustTooltipOverlay`）的形式显示，从而为平板或移动设备用户保留便捷的导航体验。
+
+### 2. `JustSeparator` 动态方向切换
+
+布局分隔线（`JustSeparator`）可以使用 `JustSeparator.responsive()` 构造函数配置为自动适应方向（该构造函数将 `direction` 设为 `null`，默认 `breakpoint` 为 `640.0` px）：
+
+- 启用响应式方向后，分隔线会读取当前屏幕宽度。
+- 若屏幕宽度**低于 `breakpoint`**（默认：`< 640.0` px），分隔线渲染为**水平方向**，非常适合分隔窄屏移动端上垂直堆叠的内容区。
+- 当屏幕宽度达到或超过 `breakpoint`（`>= 640.0` px）时，分隔线渲染为**垂直方向**，适合在平板和桌面端分隔并排排列的列。

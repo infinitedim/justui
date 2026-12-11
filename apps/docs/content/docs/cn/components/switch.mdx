@@ -1,0 +1,157 @@
+---
+title: Switch
+description: '交互式二元切换开关，支持灵敏的手柄拖拽手势、自定义手柄图标样式以及精确的 Neobrutalism 比例计算。'
+---
+
+# Switch
+
+`JustSwitch` 组件是一个交互式二元切换开关，用于即时启用或禁用某个选项。它具备拟真的拖拽手势交互、流畅的滑动动画和完整的无障碍支持。
+
+---
+
+## 说明
+
+- **`JustSwitch`**：可拖拽的切换开关（switch），提供即时的视觉反馈。该组件支持侧边附带文本标签、自定义激活态轨道颜色以及在手柄内部嵌入图标。
+
+---
+
+## 用法
+
+### 基本用法
+
+使用 `JustSwitch` 启用通知设置的基本用法示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/switch/just_switch.dart';
+
+class SwitchBasicDemo extends StatefulWidget {
+  const SwitchBasicDemo({super.key});
+
+  @override
+  State<SwitchBasicDemo> createState() => _SwitchBasicDemoState();
+}
+
+class _SwitchBasicDemoState extends State<SwitchBasicDemo> {
+  bool _isNotificationEnabled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return JustSwitch(
+      value: _isNotificationEnabled,
+      label: const Text('Allow Notifications'),
+      onChanged: (val) {
+        setState(() {
+          _isNotificationEnabled = val;
+        });
+      },
+    );
+  }
+}
+```
+
+### 高级用法
+
+展示手柄内部自定义图标、自定义激活轨道颜色以及不同尺寸变体的高级用法示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors, Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/switch/just_switch.dart';
+
+class SwitchAdvancedDemo extends StatefulWidget {
+  const SwitchAdvancedDemo({super.key});
+
+  @override
+  State<SwitchAdvancedDemo> createState() => _SwitchAdvancedDemoState();
+}
+
+class _SwitchAdvancedDemoState extends State<SwitchAdvancedDemo> {
+  bool _isDarkMode = false;
+  bool _isWifiOn = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.md,
+      children: [
+        // Switch with custom icon inside thumb
+        JustSwitch(
+          value: _isDarkMode,
+          size: .lg,
+          label: const Text('Dark Mode'),
+          thumbIcon: (val) => Icon(
+            val ? Icons.dark_mode : Icons.light_mode,
+            size: 12.0,
+            color: val ? Colors.indigo : Colors.orange,
+          ),
+          onChanged: (val) {
+            setState(() {
+              _isDarkMode = val;
+            });
+          },
+        ),
+
+        // Switch with custom color & small size
+        JustSwitch(
+          value: _isWifiOn,
+          size: .sm,
+          activeColor: Colors.teal,
+          label: const Text('Wi-Fi Active'),
+          onChanged: (val) {
+            setState(() {
+              _isWifiOn = val;
+            });
+          },
+        ),
+      ],
+    );
+  }
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustSwitch
+
+| 属性          | 类型                            | 默认值  | 说明                                                                          |
+| :------------ | :------------------------------ | :------ | :---------------------------------------------------------------------------- |
+| `value`       | `bool`                          | _必填_  | 开关的激活状态：`true`（开）或 `false`（关）。                                |
+| `onChanged`   | `ValueChanged<bool>?`           | _必填_  | 每次开关状态变更或被拖拽时触发的回调。如果为 `null`，开关会自动处于禁用状态。 |
+| `label`       | `Widget?`                       | `null`  | 放置在开关旁边的标签 Widget（通常为文本）。                                   |
+| `size`        | `JustSwitchSize`                | `.md`   | 开关的几何尺寸：`.sm`、`.md`、`.lg`。                                         |
+| `thumbIcon`   | `Widget? Function(bool value)?` | `null`  | 根据当前激活状态在圆形手柄内渲染自定义 Widget 或图标的构建函数。              |
+| `activeColor` | `Color?`                        | `null`  | 开关处于开启（ON）状态时轨道的自定义颜色。                                    |
+| `isDisabled`  | `bool`                          | `false` | 设为 `true` 时禁用交互并降低视觉亮度。                                        |
+| `style`       | `JustSwitchStyle?`              | `null`  | 自定义开关的设计样式。                                                        |
+
+---
+
+## 主题与无障碍
+
+### 灵敏的拖拽手势交互
+
+与仅支持点击操作的标准开关不同，`JustSwitch` 全面支持水平拖拽移动追踪：
+
+1. **`onHorizontalDragUpdate`**：系统直接跟踪用户在轨道上对滑块手柄的移动，提供即时且交互式的手柄滑动视觉反馈。
+2. **`onHorizontalDragEnd`**：松开触摸时，如果拖拽百分比超过轨道的一半边界（超过 50%），开关状态会自动弹性过渡到新的目标值；如果未达到 50%，手柄会滑回原位。
+
+### Neobrutalism 预设尺寸补偿
+
+根据严格的设计系统规范，该组件在 `neobrutalism` 预设激活时会执行专门的几何尺寸计算：
+
+- 由于 `BoxDecoration` 会将边框绘制在容器内部（`BorderAlign.inside`），带有 `2.5` 像素边框的轨道会缩窄内部净空区域。
+- **尺寸补偿**：手柄的物理尺寸会动态减去 `2 * borderWidth`，且堆叠布局中的手柄定位坐标也会精确调整（`Positioned(top: padding + borderWidth, left: padding + borderWidth)`）。这确保了 Neobrutalism 风格的手柄不会向外偏移（_重叠_ / _抖动_）或撞到轨道边缘边框。
+
+### 无障碍支持（符合 WCAG AA 标准）
+
+1. **触摸目标**：
+   为了确保移动端的无障碍操作舒适度，即使将开关配置为小尺寸（`.sm`），组件也会通过外层包装确保交互触摸目标至少为 **48x48px**。
+2. **键盘导航**：
+   用户可以使用键盘 Tab 键聚焦开关，并通过按下 **Space** 或 **Enter** 键即时切换开关状态值。
+3. **屏幕阅读器**：
+   组件会向操作系统屏幕阅读器发送二元 "Switch" 语义元数据，准确追踪并播报当前激活值（ON/OFF）。

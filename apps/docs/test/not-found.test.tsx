@@ -59,6 +59,8 @@ describe('localeFromPath', () => {
   it('reads the locale prefix and falls back to English', () => {
     expect(localeFromPath('/id/buton')).toBe('id');
     expect(localeFromPath('/id')).toBe('id');
+    expect(localeFromPath('/cn/buton')).toBe('cn');
+    expect(localeFromPath('/cn')).toBe('cn');
     expect(localeFromPath('/en/docs/nope')).toBe('en');
     expect(localeFromPath('/fr/xyz')).toBe('en');
     expect(localeFromPath('/identity')).toBe('en');
@@ -83,6 +85,20 @@ describe('404 page', () => {
     expect(
       screen.getByRole('link', { name: 'Baca dokumentasi' })
     ).toHaveAttribute('href', '/id/docs/introduction');
+  });
+
+  it('sets zh-Hans on documentElement for /cn paths', () => {
+    renderAt('/cn/buton');
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: '\u6b64\u8fd0\u884c\u5668\u4e0a\u6ca1\u6709 Part 404\u3002',
+      })
+    ).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe('zh-Hans');
+    expect(
+      screen.getByRole('link', { name: /\u8fd4\u56de\u9996\u9875/ })
+    ).toHaveAttribute('href', '/cn');
   });
 
   it('hangs the nearest real parts, live, with their add commands', () => {
@@ -115,7 +131,9 @@ describe('404 page', () => {
     );
     expect(field).toHaveAttribute('aria-invalid', 'true');
   });
+});
 
+describe('404 page (paths and titles)', () => {
   it('switches locale to the same path', () => {
     renderAt('/en/date_picker');
     fireEvent.click(screen.getByRole('button', { name: /Language/ }));

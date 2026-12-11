@@ -1,0 +1,106 @@
+---
+title: WCAG AA 无障碍指南
+description: JustUI 无障碍实现指南，包含对比度审计、触控目标尺寸、屏幕阅读器集成以及键盘焦点导航。
+---
+
+无障碍访问（Accessibility）并非附加功能，而是 JustUI 设计的核心支柱之一。所有组件都致力于让每位用户都能舒适使用，包括存在视觉障碍、行动受限或依赖专用辅助导航工具的用户。本文档介绍 JustUI 如何通过多种内置机制满足 **WCAG 2.0 AA** 无障碍标准。
+
+---
+
+## WCAG AA 色彩对比度计算
+
+JustUI 遵循 WCAG 2.0 无障碍标准的色彩对比度计算规范，以确保文本可读性与交互元素的边界清晰度。该审计系统直接内置在 `just_ui_tokens` 包的 `colors_accessibility.dart` 文件中。
+
+### 对比度计算公式
+
+无障碍对比度基于两个重叠颜色之间的相对亮度（$L$）比较来衡量。相对亮度由 Flutter 通过内置函数 `Color.computeLuminance()` 计算得出，取值范围为 `0.0`（纯黑）到 `1.0`（纯白）。
+
+WCAG 2.0 对比度公式为：
+
+```text
+Contrast Ratio = (L1 + 0.05) / (L2 + 0.05)
+```
+
+其中 $L_1$ 为较亮颜色的相对亮度，$L_2$ 为较暗颜色的相对亮度。加上常数 `0.05` 是为了在检测纯黑时防止除零错误，并补偿人眼对屏幕眩光效应的适应过程。
+
+### `JustColorAccessibility` 扩展实现
+
+JustUI 在 `Color` 类上提供了扩展方法，以便在代码层面执行此对比度审计：
+
+```dart
+extension JustColorAccessibility on Color {
+  double contrastRatioWith(Color other) {
+    final double l1 = computeLuminance();
+    final double l2 = other.computeLuminance();
+
+    if (l1 > l2) {
+      return (l1 + 0.05) / (l2 + 0.05);
+    } else {
+      return (l2 + 0.05) / (l1 + 0.05);
+    }
+  }
+
+  bool isAccessibleWith(Color other, {bool isLargeText = false}) {
+    final double ratio = contrastRatioWith(other);
+    return ratio >= (isLargeText ? 3.0 : 4.5);
+  }
+}
+```
+
+- **正常文本（对比度 $\ge$ 4.5:1）**：WCAG AA 最低标准，确保普通小字号文本（< 18pt）在背景上清晰可读。
+- **大号文本与交互元素（对比度 $\ge$ 3.0:1）**：针对大号文本（$\ge$ 18pt 或粗体 $\ge$ 14pt）以及聚焦输入框边框、激活状态按钮或状态图标等重要视觉组件的专用标准。
+
+---
+
+## 最小 48x48px 触控目标尺寸
+
+对于行动受限的用户或在单手使用移动设备时，点击过小的按钮会非常困难。移动端无障碍标准将最小可交互触控目标尺寸规定为 **48x48 密度无关像素（dp）**。
+
+尽管部分 JustUI 组件在视觉上可能非常小巧（例如 `xs` 或 `sm` 尺寸变体的 `JustButton`、`JustIconButton`、`JustCheckbox`、`JustSwitch` 和 `JustRadio`），但 JustUI 在内部保证了这种交互安全性：
+
+- **尺寸补偿**：交互组件外部包裹了一个 `ConstrainedBox`，强制确保最小点击检测区域达到 48x48px。
+- **透明内边距**：如果组件的视觉尺寸小于 48px，剩余的目标区域会由透明内边距填充，这些区域依然可以响应用户的手指触摸。这在保持精致视觉外观的同时，不会牺牲物理交互的舒适度。
+
+---
+
+## 屏幕阅读器集成（Semantics / 类 ARIA）
+
+JustUI 使用 Flutter 内置的 `Semantics` 组件，将视觉组件结构转换为对 Android TalkBack 和 iOS VoiceOver 等屏幕阅读器友好的语音描述。
+
+### 1. 图标按钮的强制 Tooltip 断言
+
+纯图标无文本按钮（例如 `JustIconButton`）常常因为缺少明确的文字标签而让屏幕阅读器无法准确播报。为避免这一问题，开发者在使用 `JustIconButton` 时必须传入 `tooltip` 参数。
+JustUI 在编译与调试阶段通过严格断言加以强制约束：
+
+```dart
+assert(tooltip != null, 'Icon buttons must have a tooltip for screen reader accessibility.');
+```
+
+当屏幕阅读器用户聚焦到该按钮时，此 `tooltip` 会自动作为语义标签描述被朗读出来。
+
+### 2. 表单输入的动态无障碍播报
+
+在 `JustInput` 或 `JustFormInput` 组件中，当文本校验出现错误时，错误信息不仅会在视觉上显示（输入框下方的红色提示），还会通过以下代码直接作为语音指令发送给操作系统：
+
+```dart
+SemanticsService.announce(errorText, TextDirection.ltr);
+```
+
+这确保了视障用户在输入出错时能够立即获知错误内容，而无需遍历整个屏幕去寻找错误提示文本。
+
+---
+
+## 键盘遍历与无触控导航
+
+对于无法使用鼠标的桌面电脑用户，或使用专用辅助导航设备的用户而言，键盘导航至关重要。
+
+### 1. 焦点绑定（`FocusNode`）
+
+每个 JustUI 交互组件（如 `JustCheckbox`、`JustRadio`、`JustSwitch` 和 `JustScrollArea`）都会使用 `FocusNode` 管理自身的焦点状态。当组件获得焦点时，它会在自身周围绘制焦点指示环（`FocusIndicator`），以引导用户的视觉定位。
+
+### 2. 键盘事件处理器
+
+JustUI 组件直接监听键盘按键事件：
+
+- **Space 与 Enter**：在内部 _按键事件处理器_ 中手动注册。当用户在聚焦的 `JustCheckbox`、`JustRadio` 或 `JustSwitch` 上按下空格键或回车键时，组件状态会像物理点击一样进行切换（_toggle_）。
+- **PageUp、PageDown 与方向键**：`JustScrollArea` 组件会捕获这些按键，无需鼠标滚轮即可精确滚动容器内容（PageDown/PageUp 一次滚动一个当前视口高度，方向键用于平滑滚动）。

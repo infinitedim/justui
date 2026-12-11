@@ -29,6 +29,8 @@ describe('schema', () => {
     expect(ViewConfigSchema.safeParse(config).success).toBe(true);
     const id = { ...config, locale: 'id' };
     expect(ViewConfigSchema.safeParse(id).success).toBe(true);
+    const cn = { ...config, locale: 'cn' };
+    expect(ViewConfigSchema.safeParse(cn).success).toBe(true);
     for (const scene of [
       'tabs',
       'bottom-nav',
@@ -63,6 +65,7 @@ describe('schema', () => {
       expect(ViewPatchSchema.safeParse(patch).success).toBe(false);
     }
     expect(isSafeText('Simpan perubahan')).toBe(true);
+    expect(isSafeText('\u4fdd\u5b58\u66f4\u6539')).toBe(true);
   });
 
   it('limits props to booleans, finite numbers and short printable ASCII', () => {

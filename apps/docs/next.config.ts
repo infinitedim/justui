@@ -138,7 +138,7 @@ const nextConfig: NextConfig = {
       permanent: false,
     });
     redirects.push({
-      source: '/:lang(en|id)/components/:path*',
+      source: '/:lang(en|id|cn)/components/:path*',
       destination: '/:lang/docs/components/:path*',
       permanent: false,
     });
@@ -148,7 +148,7 @@ const nextConfig: NextConfig = {
       permanent: false,
     });
     redirects.push({
-      source: '/:lang(en|id)/studio/:path*',
+      source: '/:lang(en|id|cn)/studio/:path*',
       destination: '/:lang',
       permanent: false,
     });

@@ -2,11 +2,22 @@ import type { Route } from 'next';
 import { defineI18n } from 'fumadocs-core/i18n';
 
 /** Every locale the site is authored and statically generated in. */
-export const locales = ['en', 'id'] as const;
+export const locales = ['en', 'id', 'cn'] as const;
 
 export type Locale = (typeof locales)[number];
 
 export const defaultLocale: Locale = 'en';
+
+const HTML_LANG: Record<Locale, string> = {
+  en: 'en',
+  id: 'id',
+  cn: 'zh-Hans',
+};
+
+/** BCP 47 language tag for `<html lang>` and `hreflang`. */
+export function htmlLang(locale: Locale): string {
+  return HTML_LANG[locale];
+}
 
 export function isLocale(value: string): value is Locale {
   return locales.some((loc) => loc === value);
@@ -58,4 +69,35 @@ export function switchLocalePath(pathname: string, target: Locale): Route {
     ? rawPath
     : '';
   return localizedHref(target, normalizedPath);
+}
+
+/** Builds a `Record<Locale, Route>` pointing at [path] for every locale. */
+export function buildLocaleHrefs(
+  path: `/${string}` | ''
+): Record<Locale, Route> {
+  return {
+    en: localizedHref('en', path),
+    id: localizedHref('id', path),
+    cn: localizedHref('cn', path),
+  };
+}
+
+/** Builds a `Record<Locale, Route>` that switches [pathname] to each locale. */
+export function switchLocaleHrefs(pathname: string): Record<Locale, Route> {
+  return {
+    en: switchLocalePath(pathname, 'en'),
+    id: switchLocalePath(pathname, 'id'),
+    cn: switchLocalePath(pathname, 'cn'),
+  };
+}
+
+/** Builds `metadata.alternates.languages` entries keyed by BCP 47 tag. */
+export function localeAlternates(
+  path: `/${string}` | ''
+): Record<string, string> {
+  return {
+    en: `/en${path}`,
+    id: `/id${path}`,
+    'zh-Hans': `/cn${path}`,
+  };
 }

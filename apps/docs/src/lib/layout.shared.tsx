@@ -25,6 +25,19 @@ export const translations = i18n
     en: {
       displayName: 'English',
     },
+    cn: {
+      displayName: '简体中文',
+      'Search(search dialog)': '搜索...',
+      'Search(search trigger)': '搜索',
+      'No results found(search dialog)': '未找到结果',
+      'Last updated on(page footer)': '最后更新于',
+      'On this page(table of contents)': '本页目录',
+      'No Headings(table of contents)': '暂无标题',
+      'Choose a language(language switcher)': '选择语言',
+      'Next Page(pagination)': '下一页',
+      'Previous Page(pagination)': '上一页',
+      'Edit on GitHub(edit page)': '在 GitHub 上编辑',
+    },
   });
 
 export function baseOptions(lang: string): BaseLayoutProps {

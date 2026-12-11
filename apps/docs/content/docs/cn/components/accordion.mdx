@@ -1,0 +1,154 @@
+---
+title: 手风琴
+description: 由标题控制展开与收起的垂直堆叠内容面板，专为高效传达信息而优化。
+---
+
+# 手风琴
+
+Accordion 组件用于管理可展开或收起的垂直堆叠内容面板。它提供单选或多选展开设置，支持多种布局样式（带边框、无外框或组合容器），并具备完整的键盘切换支持。
+
+---
+
+## 说明
+
+- **`JustAccordion`**：主分组组件，用于包裹一组手风琴项。
+- **`JustAccordionItem`**：数据模型，用于定义单个可折叠区域的标题、内容主体、前置图标、副标题以及交互状态。
+
+---
+
+## 用法
+
+### 安装
+
+通过 CLI 安装组件：
+
+```bash
+justui add accordion
+```
+
+### 基础用法
+
+定义一个支持单项展开限制的简单手风琴（展开一项会自动收起另一项）：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/accordion/just_accordion.dart';
+
+Widget buildBasicAccordion(BuildContext context) {
+  return JustAccordion(
+    items: const [
+      JustAccordionItem(
+        title: 'What is JustUI?',
+        content: Text('JustUI is a copy-paste component library for Flutter inspired by shadcn/ui.'),
+      ),
+      JustAccordionItem(
+        title: 'Does it require external dependencies?',
+        content: Text('No, JustUI is designed to have a zero-dependency footprint, relying only on Flutter SDK.'),
+      ),
+    ],
+  );
+}
+```
+
+### 进阶用法
+
+配置手风琴布局变体（例如 `flush` 或 `contained`）、允许同时展开多个面板，以及设置默认展开状态：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/accordion/just_accordion.dart';
+
+class AccordionAdvancedDemo extends StatelessWidget {
+  const AccordionAdvancedDemo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return JustAccordion(
+      variant: .contained, // Grouped within a single container
+      allowMultiple: true, // Expand multiple panels simultaneously
+      initialExpanded: const {0}, // First item expanded by default
+      items: const [
+        JustAccordionItem(
+          title: 'Account Settings',
+          subtitle: Text('Manage your profile and credentials'),
+          leading: Icon(Icons.person_outline),
+          content: Padding(
+            padding: .symmetric(vertical: 8.0),
+            child: Text('Edit your name, email address, or update password here.'),
+          ),
+        ),
+        JustAccordionItem(
+          title: 'Notification Preferences',
+          subtitle: Text('Configure email and push alerts'),
+          leading: Icon(Icons.notifications_outlined),
+          content: Padding(
+            padding: .symmetric(vertical: 8.0),
+            child: Text('Toggle alerts for security events, messages, and reports.'),
+          ),
+        ),
+      ],
+      onChanged: (expandedIndices) {
+        print('Active sections: $expandedIndices');
+      },
+    );
+  }
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustAccordionItem
+
+| 属性       | 数据类型  | 默认值 | 说明                                                   |
+| :--------- | :-------- | :----- | :----------------------------------------------------- |
+| `title`    | `String`  | _必填_ | 标题按钮上显示的主标题文本。                           |
+| `content`  | `Widget`  | _必填_ | 展开时显示的主体内容组件树。                           |
+| `subtitle` | `Widget?` | `null` | 渲染在标题下方的次级描述文本或标签。                   |
+| `leading`  | `Widget?` | `null` | 可选的前置图形组件（通常为图标），位于标题之前。       |
+| `enabled`  | `bool`    | `true` | 如果为 `false`，将禁用标题交互并阻止切换面板展开状态。 |
+
+### JustAccordion
+
+| 属性              | 数据类型                  | 默认值                          | 说明                                                                                                |
+| :---------------- | :------------------------ | :------------------------------ | :-------------------------------------------------------------------------------------------------- |
+| `items`           | `List<JustAccordionItem>` | _必填_                          | 可折叠手风琴项的列表。                                                                              |
+| `allowMultiple`   | `bool`                    | `false`                         | 如果为 `true`，多个项可以同时保持展开状态。如果为 `false`，展开一项会收起其他项。                   |
+| `initialExpanded` | `Set<int>?`               | `null`                          | 指定初始构建时处于展开状态的索引集合。                                                              |
+| `onChanged`       | `ValueChanged<Set<int>>?` | `null`                          | 当任一项展开或收起时触发的回调，返回当前处于激活状态的索引集合。                                    |
+| `variant`         | `JustAccordionVariant`    | `JustAccordionVariant.default_` | 布局变体：`.default_`（独立边框卡片）、`.flush`（仅分隔线）、`.contained`（统一包裹在单个卡片中）。 |
+| `style`           | `JustAccordionStyle?`     | `null`                          | 针对单个实例的直接样式覆盖。                                                                        |
+
+---
+
+## 主题与无障碍
+
+### 视觉预设与变体
+
+- **变体**：
+  - **`default_`**：每一项都包裹在独立的卡片边框中，卡片之间留有间距（默认为 `8.0`）。
+  - **`flush`**：各项目没有外层卡片边框，也没有水平内边距，仅通过细分隔线分隔。
+  - **`contained`**：整个列表包裹在单个卡片边框内，内部各项目之间通过分隔线区分。
+
+- **Neobrutalism 预设**：
+  - 在 `.default_` 和 `.contained` 变体下，标题与面板均带有粗黑色边框（`2.5`）。
+  - 交互式标题的按压效果采用物理位置位移，并与扁平阴影偏移的收起效果同步。
+  - 动画时长设为 `animations.instant`（50ms），以消除视觉拖影。
+
+### 键盘交互
+
+每个手风琴标题都作为一个可聚焦的无障碍触发器：
+
+- **切换状态**：当手风琴标题获得键盘焦点时，按下 `Space` 或 `Enter` 键可切换该区域的展开状态。
+- **焦点顺序**：标题焦点遵循标准键盘导航顺序，禁用项会自动从焦点跳转序列中忽略。
+
+### 无障碍 (符合 WCAG AA 标准)
+
+1. **状态播报**：
+   标题内部包含 `Semantics` 节点，用于注册展开状态（例如向屏幕阅读器播报已展开或已收起状态）。
+2. **平滑尺寸过渡**：
+   展开过程使用平滑的 `SizeTransition`，避免布局跳变导致用户迷失方向。
+3. **对比度合规**：
+   标题和副标题文本元素相对于其面板背景色始终保持 $\ge$ 4.5:1 的对比度。

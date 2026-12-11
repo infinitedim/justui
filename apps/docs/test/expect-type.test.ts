@@ -59,9 +59,9 @@ describe('Type Contract Checks (expectTypeOf)', () => {
 
   describe('i18n helpers type contracts', () => {
     it('verifies Locale union and routing types', () => {
-      expectTypeOf<Locale>().toEqualTypeOf<'en' | 'id'>();
+      expectTypeOf<Locale>().toEqualTypeOf<'en' | 'id' | 'cn'>();
       expectTypeOf(defaultLocale).toEqualTypeOf<Locale>();
-      expectTypeOf(locales).toEqualTypeOf<readonly ['en', 'id']>();
+      expectTypeOf(locales).toEqualTypeOf<readonly ['en', 'id', 'cn']>();
 
       expectTypeOf(isLocale).toBeCallableWith('en');
       expectTypeOf(isLocale('en')).toBeBoolean();

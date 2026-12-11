@@ -1,0 +1,157 @@
+---
+title: 阴影
+description: JustUI 双层叠加多层阴影图库、种子颜色阴影生成器以及 Neobrutalism 实心阴影指南。
+---
+
+JustUI 阴影系统旨在提供视觉景深、强化元素层级关系，并丰富界面美感。JustUI 支持三种阴影方案：默认的双层叠加多层阴影、动态种子色辉光阴影，以及 Neobrutalism 风格标志性的纯平实心阴影。
+
+---
+
+## 1. 多层阴影图库（`JustShadows`）
+
+为了在默认模式下打造细腻高级的景深效果，JustUI 同时组合了**两层 `BoxShadow`**。第一层用于强化底部边缘的物理边界（主阴影 key shadow），第二层则用于营造元素周围的环境光晕（环境阴影 ambient shadow）。
+
+### 浅色模式阴影比例尺
+
+使用纯黑十六进制透明度，在浅色表面上呈现干净利落的对比层次：
+
+- **xs**（微弱景深）：
+  - 第 1 层：偏移 `(0, 1)`，模糊 `2.0`，扩散 `0.0`，颜色 `Color(0x0D000000)`（5% 黑色）。
+- **sm**（卡片与下拉菜单）：
+  - 第 1 层：偏移 `(0, 1)`，模糊 `2.0`，扩散 `0.0`，颜色 `Color(0x08000000)`（3% 黑色）。
+  - 第 2 层：偏移 `(0, 2)`，模糊 `4.0`，扩散 `0.0`，颜色 `Color(0x14000000)`（8% 黑色）。
+- **md**（交互式弹出框）：
+  - 第 1 层：偏移 `(0, 4)`，模糊 `6.0`，扩散 `-1.0`，颜色 `Color(0x1A000000)`（10% 黑色）。
+  - 第 2 层：偏移 `(0, 2)`，模糊 `4.0`，扩散 `-1.0`，颜色 `Color(0x0F000000)`（6% 黑色）。
+- **lg**（菜单与对话框）：
+  - 第 1 层：偏移 `(0, 10)`，模糊 `15.0`，扩散 `-3.0`，颜色 `Color(0x1A000000)`（10% 黑色）。
+  - 第 2 层：偏移 `(0, 4)`，模糊 `6.0`，扩散 `-2.0`，颜色 `Color(0x0F000000)`（6% 黑色）。
+- **xl**（模态框）：
+  - 第 1 层：偏移 `(0, 20)`，模糊 `25.0`，扩散 `-5.0`，颜色 `Color(0x1A000000)`（10% 黑色）。
+  - 第 2 层：偏移 `(0, 10)`，模糊 `10.0`，扩散 `-5.0`，颜色 `Color(0x0F000000)`（6% 黑色）。
+- **xxl**（提示条与悬浮面板）：
+  - 第 1 层：偏移 `(0, 25)`，模糊 `50.0`，扩散 `-12.0`，颜色 `Color(0x40000000)`（25% 黑色）。
+
+### 深色模式阴影比例尺
+
+使用更高的纯黑不透明度，在深色表面上提供更强的景深对比：
+
+- **xsDark**：第 1 层：偏移 `(0, 1)`，模糊 `2.0`，颜色 `Color(0x33000000)`（20% 黑色）。
+- **smDark**：第 1 层：偏移 `(0, 1)`，模糊 `2.0`，颜色 `Color(0x1F000000)`（12% 黑色）；第 2 层：偏移 `(0, 2)`，模糊 `4.0`，颜色 `Color(0x3D000000)`（24% 黑色）。
+- **mdDark**：第 1 层：偏移 `(0, 4)`，模糊 `6.0`，扩散 `-1.0`，颜色 `Color(0x40000000)`（25% 黑色）；第 2 层：偏移 `(0, 2)`，模糊 `4.0`，扩散 `-1.0`，颜色 `Color(0x26000000)`（15% 黑色）。
+- **lgDark**：第 1 层：偏移 `(0, 10)`，模糊 `15.0`，扩散 `-3.0`，颜色 `Color(0x4D000000)`（30% 黑色）；第 2 层：偏移 `(0, 4)`，模糊 `6.0`，扩散 `-2.0`，颜色 `Color(0x33000000)`（20% 黑色）。
+- **xlDark**：第 1 层：偏移 `(0, 20)`，模糊 `25.0`，扩散 `-5.0`，颜色 `Color(0x59000000)`（35% 黑色）；第 2 层：偏移 `(0, 10)`，模糊 `10.0`，扩散 `-5.0`，颜色 `Color(0x40000000)`（25% 黑色）。
+- **xxlDark**：第 1 层：偏移 `(0, 25)`，模糊 `50.0`，扩散 `-12.0`，颜色 `Color(0x80000000)`（50% 黑色）。
+
+---
+
+## 2. 种子颜色阴影生成器（`JustShadows.generate`）
+
+JustUI 支持使用 `JustShadows.generate` 生成器方法创建柔和的品牌色辉光阴影（tinted glow shadow）。
+
+该方法接收以下参数：
+
+- `seedColor`（`Color`）：基础品牌颜色。
+- `elevation`（`double`）：阴影高度级别（范围为 1 到 24）。
+- `isDark`（`bool`）：确定目标背景明暗模式。
+
+### 生成器工作原理
+
+系统将一个标准的中性主阴影与一个使用 `seedColor` 着色的环境阴影组合在一起：
+
+```dart
+// Internal shadow generator implementation
+BoxShadow(
+  offset: ambientOffset,
+  blurRadius: ambientBlur,
+  spreadRadius: ambientSpread,
+  // Leverages modern color API to adjust glow opacity
+  color: seedColor.withValues(alpha: ambientOpacity),
+)
+```
+
+这种方法使元素下方的彩色辉光既能与你的应用品牌色保持比例协调、视觉和谐，又不会破坏界面对比度。
+
+---
+
+## 3. Neobrutalism 实心阴影（`NeobrutalismShadowScheme`）
+
+在 **Neobrutalism** 视觉预设下，JustUI 放弃了柔和细腻的渐变阴影美学，转而采用无模糊的纯平实心阴影（`blurRadius: 0.0`）。
+
+### Neobrutalism 阴影特征
+
+- **形状**：锐利直角，配合明显的偏移位移。
+- **颜色**：浅色模式下使用纯黑（`Color(0xFF000000)`），深色模式下使用纯白（`Color(0xFFFFFFFF)`）。
+- **高度比例尺**：
+  - `xs`：偏移 `(2.0, 2.0)`
+  - `sm`：偏移 `(4.0, 4.0)`
+  - `md`：偏移 `(6.0, 6.0)`
+  - `lg`：偏移 `(8.0, 8.0)`
+  - `xl`：偏移 `(10.0, 10.0)`
+  - `xxl`：偏移 `(12.0, 12.0)`
+
+---
+
+## 4. 按压动画同步（Pressed Effect）
+
+JustUI Neobrutalism 预设的一大优势在于组件在按压状态（`isPressed`）下的物理位移与阴影变化实现了高度同步：
+
+1. **阴影收起**：当组件被按下时，`NeobrutalismPresetTokens.resolveShadow` 会清空阴影（`const <BoxShadow>[]`），而 `JustThemeData.resolveShadows` 会将偏移折叠为 `Offset.zero`。
+2. **几何平移**：在阴影收起的同时，`buildPressEffect` 会将组件向右下方物理平移 `shadowOffset`（默认为 `Offset(4.0, 4.0)`）。
+3. **防止视觉抖动**：平移运动与阴影收起通过 `animations.instant` 实现同步（在 `JustMotionProfile.neobrutalism` 下为 `40ms`，而 `JustDuration.instant` 为 `50ms`），确保动作干脆利落且无任何视觉抖动。
+
+```dart
+// Example of pressed effect visualization in JustThemeData:
+Widget buildPressEffect({
+  required Widget child,
+  required bool isPressed,
+}) {
+  if (preset == JustThemePreset.neobrutalism) {
+    return AnimatedContainer(
+      duration: animations.instant, // 40ms under JustMotionProfile.neobrutalism
+      transform: Matrix4.translationValues(
+        isPressed ? shadowOffset.dx : 0.0,
+        isPressed ? shadowOffset.dy : 0.0,
+        0.0,
+      ),
+      child: child,
+    );
+  }
+  // Default mode uses shrinking scale effect
+  return AnimatedScale(
+    scale: isPressed ? 0.97 : 1.0,
+    duration: animations.instant,
+    child: child,
+  );
+}
+```
+
+---
+
+## 5. 在 Flutter 中读取阴影的最佳实践示例
+
+在组件的 build context 上通过 `justShadows` 切面读取阴影：
+
+```dart
+class ShadowedCard extends StatelessWidget {
+  const ShadowedCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Registering widget ONLY on the shadow theme aspect
+    final shadows = context.justShadows;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: context.justColors.card,
+        border: Border.all(color: context.justColors.borderDefault),
+        boxShadow: shadows.md, // Consuming medium shadow
+      ),
+      child: const Padding(
+        padding: .all(16.0),
+        child: Text('Dynamic Shadowed Card'),
+      ),
+    );
+  }
+}
+```

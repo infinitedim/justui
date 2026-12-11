@@ -1,0 +1,95 @@
+---
+title: 日期范围选择器 (Date Range Picker)
+description: 双日历日期范围选择组件，支持快捷预设、边界校验与连续区间高亮显示。
+---
+
+# 日期范围选择器 (Date Range Picker)
+
+`JustDateRangePicker` 组件提供直观的多日选择体验。它能够跨周、跨月连续高亮显示开始日期与结束日期之间的区间，并提供如 "Last 7 Days"（最近 7 天）或 "This Month"（本月）等快捷预设选项。
+
+---
+
+## 描述
+
+- **区间高亮**：通过实心范围色带跨日历行连接开始日期与结束日期。
+- **快捷范围预设**：内置预设快捷方式（例如今天、昨天、最近 7 天、最近 30 天、今年至今），便于快速选择。
+- **双边界校验**：确保开始日期永远不会晚于结束日期，并在拖拽或连续点选过程中提供视觉提示。
+- **响应式布局**：在桌面端并排渲染双日历，在移动端屏幕上渲染可滚动的单个日历。
+
+---
+
+## 用法
+
+### 基础用法
+
+带有自定义预设快捷方式的简单日期范围选择器：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/date-range-picker/just_date_range_picker.dart';
+
+Widget buildBasicDateRangePicker(BuildContext context, JustDateTimeRange? range, ValueChanged<JustDateTimeRange> onRangeChanged) {
+  return JustDateRangePicker(
+    value: range,
+    onChanged: onRangeChanged,
+    firstDate: DateTime(2023),
+    lastDate: DateTime(2028),
+  );
+}
+```
+
+### 高级用法
+
+带有快捷预设与周数的日期范围选择器：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/date-range-picker/just_date_range_picker.dart';
+
+Widget buildAdvancedDateRangePicker(BuildContext context, JustDateTimeRange? range, ValueChanged<JustDateTimeRange> onRangeChanged) {
+  final now = DateTime.now();
+
+  return JustDateRangePicker(
+    value: range,
+    onChanged: onRangeChanged,
+    firstDate: DateTime(now.year - 1),
+    lastDate: DateTime(now.year + 1),
+    showWeekNumbers: true,
+    presets: [
+      JustDateRangePreset(
+        label: 'Last 7 Days',
+        resolve: () => JustDateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
+      ),
+      JustDateRangePreset(
+        label: 'This Month',
+        resolve: () => JustDateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
+      ),
+    ],
+  );
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustDateRangePicker
+
+| 属性              | 数据类型                           | 默认值  | 说明                                     |
+| :---------------- | :--------------------------------- | :------ | :--------------------------------------- |
+| `value`           | `JustDateTimeRange?`               | `null`  | 当前选中的开始与结束日期范围。           |
+| `onChanged`       | `ValueChanged<JustDateTimeRange>?` | `null`  | 选中有效范围时执行的回调函数。           |
+| `firstDate`       | `DateTime?`                        | `null`  | 可选的最早日期边界。                     |
+| `lastDate`        | `DateTime?`                        | `null`  | 可选的最晚日期边界。                     |
+| `presets`         | `List<JustDateRangePreset>?`       | `null`  | 显示在日历上方或侧边的快捷选择预设列表。 |
+| `showWeekNumbers` | `bool`                             | `false` | 是否渲染周数列。                         |
+| `firstDayOfWeek`  | `int`                              | `7`     | 每周的第一天（1 = 周一，7 = 周日）。     |
+| `style`           | `JustDatePickerStyle?`             | `null`  | 范围高亮填充与端点的自定义视觉样式覆盖。 |
+| `enableHaptic`    | `bool?`                            | `null`  | 控制边界选择时的触觉反馈。               |
+
+---
+
+## 无障碍支持
+
+- **范围反馈**：在选择开始和结束日期时，分别向辅助技术播报这两个日期。
+- **键盘遍历**：支持使用左右和上下方向键通过键盘选择起止日期，无需鼠标交互。

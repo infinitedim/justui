@@ -9,6 +9,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
 import { mdxComponents } from '@/components/docs/mdx-components';
+import { localeAlternates } from '@/lib/i18n';
 
 export async function generateMetadata({
   params,
@@ -28,10 +29,7 @@ export async function generateMetadata({
     description: page.data.description,
     alternates: {
       canonical: url,
-      languages: {
-        en: `/en/docs/${cleanSlug}`,
-        id: `/id/docs/${cleanSlug}`,
-      },
+      languages: localeAlternates(`/docs/${cleanSlug}`),
     },
     openGraph: {
       title: `${page.data.title} | JustUI`,

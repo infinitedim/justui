@@ -1,0 +1,112 @@
+---
+title: 复制粘贴工作流与 CLI
+description: 深入解析复制粘贴设计理念、零依赖特性以及 JustUI 命令行工具（CLI）的集成工作流。
+---
+
+JustUI 采用了不同于传统 Flutter UI 库的组件分发模式。你无需通过 pub.dev 将 JustUI 作为第三方依赖包安装，而是直接将组件源码复制到你自己的 Flutter 项目中。本文档详细解释这一决策背后的理念、它所带来的技术优势，以及 JustUI CLI 如何助力这一工作流。
+
+---
+
+## 为什么选择复制粘贴模式？
+
+复制粘贴模式（灵感来自 Web 生态中的 **shadcn/ui** 理念）旨在解决使用外部 UI 依赖包进行 Flutter 应用开发时的几个经典痛点。
+
+### 1. 不受限的自定义能力
+
+当你使用来自 pub.dev 的 UI 库时，常常会遇到自定义限制。如果你想要修改过渡动画行为、新增样式参数或调整组件的内部布局，通常不得不：
+
+- 编写复杂的包装组件（Wrapper Widget）。
+- Fork 该代码库并自行维护。
+- 向原仓库提交 Pull Request 并等待维护者审核合并。
+
+使用 JustUI 时，组件源码直接保存在你的项目目录（`lib/widgets` 或你指定的目标文件夹）中。该组件完全属于你，你可以根据具体应用的实际设计需求，不受任何限制地自由编辑、删除或重构这些代码。
+
+### 2. 零依赖（Zero-Dependency Footprint）
+
+许多 UI 库会捆绑大量你并不需要的第三方依赖，这可能引发：
+
+- **依赖地狱（Dependency Hell）**：当 UI 库依赖特定版本的包（例如 `provider` 或 `intl`），而该版本与你项目所使用的版本冲突时产生的问题。
+- **二进制包体积膨胀**：由于打包了大量未使用的外部代码，导致 APK/IPA 安装包体积增大。
+
+JustUI 基于**零依赖**原则构建。JustUI 组件仅依赖内置的 Flutter SDK 库（例如 `package:flutter/widgets.dart` 或 `painting.dart`）。唯一的内部依赖是你本地的设计系统 Token（`lib/tokens`）和核心主题引擎（`lib/core`），它们会在运行 `justui init` 时直接生成到你的项目中。
+
+### 3. 完全掌控更新节奏
+
+你永远不会因为第三方包的自动更新带来破坏性变更（Breaking Change）而措手不及。你可以由自己决定何时更新以及通过 CLI 手动更新哪些组件。
+
+---
+
+## JustUI CLI 集成工作流
+
+JustUI CLI（`justui`）是这一工作流的核心。它自动化完成了项目初始化、组件下载、本地依赖解析和版本管理等流程。
+
+以下是组件从初始化到可投入使用的完整集成工作流：
+
+### 1. 项目初始化（`justui init`）
+
+第一步是在 Flutter 项目根目录下运行初始化命令：
+
+```bash
+justui init --preset default
+```
+
+该命令会执行以下步骤：
+
+1. **项目校验**：确保命令是在包含 `pubspec.yaml` 文件的 Flutter 项目根目录下调用的。
+2. **交互式配置**：提示你选择预设（`default` 或 `neobrutalism`）、色彩空间引擎（`hsl`、`oklch` 或 `hsluv`）、组件目标目录（默认：`lib/widgets`）、Token 目录（默认：`lib/tokens`）、共享组件目录（默认：`lib/widgets/shared`）以及品牌种子颜色（HEX 格式）。
+3. **生成配置**：生成配置文件 `justui.config.yaml`，保存你的目录和预设偏好。
+4. **主题脚手架生成**：提取本地 tokens/core 文件，并使用你的种子颜色和所选预设创建主题初始化文件 `lib/core/theme/just_theme.dart`。
+
+### 2. 安装组件（`justui add`）
+
+要安装新组件，请使用 `add` 命令。例如，同时添加 Button 和 Input：
+
+```bash
+justui add button input
+```
+
+如果在调用 `justui add` 时不传入组件名称参数，CLI 会显示一个交互式多选列表，允许你使用空格键和方向键勾选多个组件。
+
+在后台，CLI 会执行以下关键流程：
+
+#### A. 递归下载与依赖解析
+
+CLI 会请求官方注册表以下载组件文件。如果你安装的组件依赖其他组件（例如 `icon-button` 依赖 `button` 以及 `_shared_pressable` 等共享辅助文件），CLI 会自动递归下载所有依赖组件。
+
+#### B. 导入路径重写
+
+为了让下载的组件文件立即可用，不因路径错误引发静态检查报错，CLI 内置的 `import_rewriter` 模块会自动检测组件文件中的导入路径并作出调整：
+
+- 将核心主题文件引用（如 `theme_provider.dart` 或 `theme_data.dart`）重定向至 `package:your_app/core/just_ui_core.dart`，并将 Token 引用重定向至你配置的 `tokens_dir`。
+- 根据 `justui.config.yaml` 中配置的目标目录（`components_dir`、`tokens_dir` 和 `shared_dir`），转换本地组件之间及共享文件的引用路径。
+
+#### C. 注入控制元数据
+
+CLI 会在每个组件文件顶部注入一行追踪注释：
+
+```dart
+// justui-meta: registry=<sha_original_remote> local=<sha_local_rewritten>
+```
+
+这行注释非常重要，CLI 在后续迁移过程中会借助它来检测本地版本变更并识别冲突。
+
+#### D. 添加 Pubspec 依赖
+
+如果某个组件需要可选的 pub.dev 依赖，CLI 会通过内部的 `pubspec_editor` 模块自动将这些依赖注册到项目的 `pubspec.yaml` 文件中。
+
+---
+
+## 管理自定义组件（`justui create`）
+
+除了从官方注册表复制组件之外，CLI 还可以借助 `create` 命令帮助你创建符合 JustUI 设计规范的自定义组件：
+
+```bash
+justui create my_custom_card
+```
+
+该命令会自动在你的组件目录中生成一个包含 4 个模板文件的模块化组件结构：
+
+1. `my_custom_card.dart`：已连接 context 扩展主题切面读取器（`justColors`、`justSpacing`、`justRadius`）的主组件，可实现最佳的组件重建优化。
+2. `my_custom_card_style.dart`：独立的视觉自定义参数。
+3. `my_custom_card_variants.dart`：视觉变体与尺寸的枚举定义。
+4. `my_custom_card_theme.dart`：注册到 Flutter `ThemeExtension` 系统的桥接类，使你的自定义组件能够无缝融入全局 JustUI 主题。

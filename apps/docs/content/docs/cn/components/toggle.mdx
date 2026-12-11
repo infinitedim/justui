@@ -1,0 +1,204 @@
+---
+title: Toggle
+description: '交互式二元状态选择按钮或组合选项，支持单选、多选和可空选择。'
+---
+
+# Toggle
+
+Toggle 和 ToggleGroup 组件允许用户在二元状态之间切换或从一组选项中进行选择。它们不依赖任何 Material 组件，支持自定义尺寸规格、单选/多选以及可空配置。
+
+---
+
+## 说明
+
+- **`JustToggle`**：独立的切换按钮 Widget，表示简单的选中/未选中状态。
+- **`JustToggleGroup`**：容器 Widget，可将多个切换按钮（`JustToggleGroupItem`）按水平或垂直方向排列，统一管理选中索引、处理多选并控制可空行为。
+
+---
+
+## 用法
+
+### 安装
+
+通过 CLI 安装组件：
+
+```bash
+justui add toggle
+```
+
+### 基本独立切换按钮
+
+一个带有图标、表示开/关状态的简单独立切换按钮：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/toggle/just_toggle.dart';
+
+class ToggleBasicDemo extends StatefulWidget {
+  const ToggleBasicDemo({super.key});
+
+  @override
+  State<ToggleBasicDemo> createState() => _ToggleBasicDemoState();
+}
+
+class _ToggleBasicDemoState extends State<ToggleBasicDemo> {
+  bool _isBookmarked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return JustToggle(
+      selected: _isBookmarked,
+      onPressed: () {
+        setState(() {
+          _isBookmarked = !_isBookmarked;
+        });
+      },
+      child: const Icon(Icons.bookmark),
+    );
+  }
+}
+```
+
+### 切换按钮组（单选与多选）
+
+管理一组切换选项。使用 _Dart 点简写（Dart Dot Shorthand）_ 包裹参数值（例如尺寸使用 `.md`），以与代码库风格保持一致：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Divider, Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/toggle/just_toggle_group.dart';
+
+class ToggleGroupDemo extends StatefulWidget {
+  const ToggleGroupDemo({super.key});
+
+  @override
+  State<ToggleGroupDemo> createState() => _ToggleGroupDemoState();
+}
+
+class _ToggleGroupDemoState extends State<ToggleGroupDemo> {
+  // 1. Single selection index
+  Set<int> _selectedFormat = {0};
+
+  // 2. Multiple selection indices
+  Set<int> _activeStyles = {};
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.md,
+      children: [
+        // Single Selection (allowMultiple = false, nullable = false)
+        const Text('Format Selection:'),
+        JustToggleGroup(
+          allowMultiple: false,
+          nullable: false,
+          selectedIndices: _selectedFormat,
+          items: const [
+            JustToggleGroupItem(child: Text('Left')),
+            JustToggleGroupItem(child: Text('Center')),
+            JustToggleGroupItem(child: Text('Right')),
+          ],
+          onChanged: (indices) {
+            setState(() {
+              _selectedFormat = indices;
+            });
+          },
+        ),
+
+        const Divider(),
+
+        // Multiple Selection (allowMultiple = true)
+        const Text('Styles Selection:'),
+        JustToggleGroup(
+          allowMultiple: true,
+          selectedIndices: _activeStyles,
+          size: .sm,
+          items: const [
+            JustToggleGroupItem(child: Icon(Icons.format_bold)),
+            JustToggleGroupItem(child: Icon(Icons.format_italic)),
+            JustToggleGroupItem(child: Icon(Icons.format_underline)),
+          ],
+          onChanged: (indices) {
+            setState(() {
+              _activeStyles = indices;
+            });
+          },
+        ),
+      ],
+    );
+  }
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustToggle
+
+| 属性        | 数据类型           | 默认值 | 说明                                                           |
+| :---------- | :----------------- | :----- | :------------------------------------------------------------- |
+| `selected`  | `bool`             | _必填_ | 切换按钮的激活状态。如果为 `true`，按钮将以激活/选中状态渲染。 |
+| `onPressed` | `VoidCallback?`    | _必填_ | 点击按钮时触发的回调。如果为 `null`，则禁用视觉交互。          |
+| `child`     | `Widget`           | _必填_ | 居中显示在切换按钮内的子内容 Widget（例如文本或图标）。        |
+| `enabled`   | `bool`             | `true` | 如果为 `false`，在视觉上使组件变暗并阻止用户交互事件。         |
+| `size`      | `JustToggleSize`   | `.md`  | 尺寸规格分类：`.sm` (32px)、`.md` (40px)、`.lg` (48px)。       |
+| `style`     | `JustToggleStyle?` | `null` | 单实例样式覆盖。                                               |
+
+### JustToggleGroupItem
+
+| 属性      | 数据类型 | 默认值 | 说明                                                   |
+| :-------- | :------- | :----- | :----------------------------------------------------- |
+| `child`   | `Widget` | _必填_ | 居中显示在组内切换按钮中的内容 Widget。                |
+| `enabled` | `bool`   | `true` | 如果为 `false`，禁用该特定按钮项的点击交互并使其变暗。 |
+
+### JustToggleGroup
+
+| 属性              | 数据类型                    | 默认值              | 说明                                                         |
+| :---------------- | :-------------------------- | :------------------ | :----------------------------------------------------------- |
+| `items`           | `List<JustToggleGroupItem>` | _必填_              | 显示在组中的切换项列表。                                     |
+| `selectedIndices` | `Set<int>`                  | _必填_              | 包含当前激活/选中项索引的集合。                              |
+| `onChanged`       | `ValueChanged<Set<int>>?`   | _必填_              | 点击切换项时触发的回调，返回更新后的选中索引集合。           |
+| `allowMultiple`   | `bool`                      | `false`             | 如果为 `true`，允许同时选中多个切换项。                      |
+| `nullable`        | `bool`                      | `true`              | 如果为 `true`，允许清空当前选中项（选中集合可以为空）。      |
+| `size`            | `JustToggleSize`            | `JustToggleSize.md` | 应用于所有项的尺寸规格分类：`.sm`、`.md`、`.lg`。            |
+| `style`           | `JustToggleStyle?`          | `null`              | 应用于组内所有项的单实例样式覆盖。                           |
+| `direction`       | `Axis`                      | `Axis.horizontal`   | 排列切换项的方向布局：`Axis.horizontal` 或 `Axis.vertical`。 |
+
+---
+
+## 主题与无障碍
+
+### 尺寸规格
+
+| 尺寸等级 | 高度   | 水平内边距 |
+| :------- | :----- | :--------- |
+| `.sm`    | `32px` | `12px`     |
+| `.md`    | `40px` | `16px`     |
+| `.lg`    | `48px` | `20px`     |
+
+---
+
+### 视觉预设
+
+- **Default 预设**：
+  - 独立切换按钮使用基于 `radius.md` 的圆角边框。
+  - 当成组排列时（`JustToggleGroup`），相邻边框会合并在一起，仅在首尾边缘应用圆角（例如水平组中第一项的左侧和最后一项的右侧使用圆角）。
+  - 选中状态通过过渡动画平滑高亮显示。
+
+- **Neobrutalism 预设**：
+  - 在按钮元素周围渲染粗黑色边框（`2.5`）。
+  - 激活选中状态采用即时过渡速度（`animations.instant`）以消除视觉抖动。
+  - 按下状态通过相对于实色扁平阴影偏移量移动位置来模拟物理下压点击感。
+
+### 无障碍支持（符合 WCAG AA 标准）
+
+1. **触摸目标**：
+   所有尺寸均确保至少 **48x48px** 的最小触摸交互区域，以在移动设备上保持良好的无障碍体验。
+2. **键盘焦点指示器**：
+   使用键盘导航时，会使用 `FocusIndicator` 在当前激活按钮周围绘制高对比度焦点环。
+3. **屏幕阅读器语义**：
+   各个切换按钮内部都包装了选中状态标签（`Semantics(selected: true/false)`），让屏幕阅读器能够准确播报按钮状态。

@@ -1,0 +1,191 @@
+---
+title: 单选框 (Radio)
+description: 选项组内的互斥单选组件，具备平滑的径向缩放动画与内置键盘导航支持。
+---
+
+# 单选框 (Radio)
+
+`JustRadio` 与 `JustRadioGroup` 组件用于呈现一组互斥选项，用户每次只能选择其中一项。这些组件设计独立，具备平滑的过渡动画，并同时支持水平与垂直布局排列。
+
+---
+
+## 描述
+
+- **`JustRadio`**：基础圆形单选按钮。附带标签文本并支持中心圆点径向扩散动画。
+- **`JustRadioGroup`**：分组容器，用于管理一组单选项（`JustRadioOption`）中的当前选中项。该分组容器会自动处理值切换，并灵活排列选项布局（垂直或水平）。
+
+---
+
+## 用法
+
+### 基础用法
+
+使用 `JustRadioGroup` 选择性别的基础示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio/just_radio_group.dart';
+
+class RadioBasicDemo extends StatefulWidget {
+  const RadioBasicDemo({super.key});
+
+  @override
+  State<RadioBasicDemo> createState() => _RadioBasicDemoState();
+}
+
+class _RadioBasicDemoState extends State<RadioBasicDemo> {
+  String? _selectedGender;
+
+  @override
+  Widget build(BuildContext context) {
+    return JustRadioGroup<String>(
+      value: _selectedGender,
+      direction: .horizontal,
+      spacing: context.justSpacing.md,
+      options: const [
+        JustRadioOption(value: 'L', label: Text('Male')),
+        JustRadioOption(value: 'P', label: Text('Female')),
+      ],
+      onChanged: (val) {
+        setState(() {
+          _selectedGender = val;
+        });
+      },
+    );
+  }
+}
+```
+
+### 高级用法
+
+使用自定义对象模型类型选择订阅套餐，并在标签下方附带额外说明的高级示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio/just_radio_group.dart';
+
+class SubscriptionPlan {
+  final String id;
+  final String title;
+  final String price;
+
+  const SubscriptionPlan({required this.id, required this.title, required this.price});
+}
+
+class RadioAdvancedDemo extends StatefulWidget {
+  const RadioAdvancedDemo({super.key});
+
+  @override
+  State<RadioAdvancedDemo> createState() => _RadioAdvancedDemoState();
+}
+
+class _RadioAdvancedDemoState extends State<RadioAdvancedDemo> {
+  static const List<SubscriptionPlan> _plans = [
+    SubscriptionPlan(id: 'free', title: 'Free Plan', price: 'Rp 0 / month'),
+    SubscriptionPlan(id: 'pro', title: 'Pro Plan', price: 'Rp 49,000 / month'),
+    SubscriptionPlan(id: 'biz', title: 'Business Plan', price: 'Rp 149,000 / month'),
+  ];
+
+  SubscriptionPlan? _selectedPlan = _plans[0];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.sm,
+      children: [
+        Text('Select Your Plan:', style: context.justTypo.headingSm),
+        JustRadioGroup<SubscriptionPlan>(
+          value: _selectedPlan,
+          direction: .vertical,
+          spacing: context.justSpacing.sm,
+          options: _plans.map((plan) {
+            return JustRadioOption<SubscriptionPlan>(
+              value: plan,
+              label: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  Text(plan.title, style: context.justTypo.bodyMd),
+                  Text(
+                    plan.price,
+                    style: context.justTypo.caption.copyWith(
+                      color: context.justColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+          onChanged: (val) {
+            setState(() {
+              _selectedPlan = val;
+            });
+          },
+        ),
+      ],
+    );
+  }
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustRadio
+
+| 属性         | 类型               | 默认值  | 说明                                                                     |
+| :----------- | :----------------- | :------ | :----------------------------------------------------------------------- |
+| `value`      | `T`                | _必填_  | 此单选项的唯一值。                                                       |
+| `groupValue` | `T?`               | _必填_  | 当前单选组激活的选中值。若 `value == groupValue`，则单选框处于选中状态。 |
+| `onChanged`  | `ValueChanged<T>?` | _必填_  | 选中此单选项时触发的回调。                                               |
+| `label`      | `Widget?`          | `null`  | 显示在单选圆圈右侧的标签 Widget（通常为文本）。                          |
+| `isDisabled` | `bool`             | `false` | 设为 `true` 时禁用该选项。                                               |
+| `style`      | `JustRadioStyle?`  | `null`  | 单选框设计样式自定义。                                                   |
+| `focusNode`  | `FocusNode?`       | `null`  | 用于追踪键盘导航的焦点节点。                                             |
+
+### JustRadioGroup
+
+| 属性        | 类型                       | 默认值      | 说明                               |
+| :---------- | :------------------------- | :---------- | :--------------------------------- |
+| `options`   | `List<JustRadioOption<T>>` | _必填_      | 组内可用的单选项列表。             |
+| `value`     | `T?`                       | `null`      | 组内当前选中的单选项值。           |
+| `onChanged` | `ValueChanged<T>?`         | _必填_      | 选中其中某个选项时的全局分组回调。 |
+| `direction` | `Axis`                     | `.vertical` | 组内选项的排列方向。               |
+| `spacing`   | `double?`                  | `null`      | 组内各单选项之间的间距距离。       |
+| `style`     | `JustRadioStyle?`          | `null`      | 组内所有单选项的默认设计样式。     |
+
+---
+
+## 主题与无障碍支持
+
+### 径向圆点动画 (`_RadioDotPainter`)
+
+为了提供自然流畅的过渡体验，单选圆圈的中心圆点并非直接闪现：
+
+- **径向扩散**：当选中某个选项时，圆圈中心（`_RadioDotPainter`）会利用内置 `AnimationController` 从圆心向外逐渐径向扩散至安全边框边界。
+- 该动画直接绘制在像素坐标画布上，以实现高性能、无卡顿的渲染表现。
+
+### 视觉预设
+
+单选按钮的视觉样式会适配当前激活的主题预设：
+
+- **默认预设 (Default Preset)**：
+  - 外观平滑的圆形按钮，选中时边框动态过渡为主色调。
+  - 处于聚焦状态时带有柔和的圆形光晕阴影。
+
+- **新粗野主义预设 (Neobrutalism Preset)**：
+  - 在所有状态（悬停、聚焦、选中）下，外圆圈均强制带有厚度为 `2.5` 的粗黑色边框（`colors.textPrimary`）。
+  - 选中时的中心圆点采用纯黑色（`colors.textPrimary`），以保持经典的新粗野主义美感。
+  - 跳过选中边框颜色的动态 HSL 对比度调整。
+
+### 无障碍支持（符合 WCAG AA 标准）
+
+1. **触控目标**：
+   与其他表单元素一致，整个选项行（单选圆圈 + 附带标签文本）内部均经过包裹处理，以确保至少 **48x48px** 的可交互触控区域，符合 WCAG AA 标准。
+2. **内置键盘导航**：
+   全面支持内置键盘遍历。用户可使用方向键在组内各选项之间移动焦点（组内逻辑导航），并按 **Enter** 或 **Space** 选中当前激活项。
+3. **语义描述**：
+   每个单选项都会被屏幕阅读器完整播报其序号与组内总选项数（例如 "Choice 1 of 3, Radio Button"），方便视障用户清晰理解选项结构。

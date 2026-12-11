@@ -1,0 +1,168 @@
+---
+title: 底部导航
+description: 支持固定宽度、动态切换以及自定义悬浮布局选项的底部导航栏组件。
+---
+
+# 底部导航
+
+`JustBottomNav` 是用于移动端界面的主导航组件，位于屏幕底部。它支持最少 3 个、最多 5 个导航项，并提供固定宽度、动态切换以及悬浮样式变体，旨在简化应用主页面之间的切换。
+
+## 用法
+
+### 基础用法
+
+使用默认固定宽度样式展示 3 个主菜单的 `JustBottomNav` 基础示例。
+
+```dart
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/widgets/bottom-nav/just_bottom_nav.dart';
+
+class BasicBottomNavExample extends StatefulWidget {
+  const BasicBottomNavExample({super.key});
+
+  @override
+  State<BasicBottomNavExample> createState() => _BasicBottomNavExampleState();
+}
+
+class _BasicBottomNavExampleState extends State<BasicBottomNavExample> {
+  int _currentIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      bottomNavigationBar: JustBottomNav(
+        selectedIndex: _currentIndex,
+        onItemSelected: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
+        items: const [
+          JustBottomNavItem(
+            label: 'Home',
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home),
+          ),
+          JustBottomNavItem(
+            label: 'Search',
+            icon: Icon(Icons.search),
+          ),
+          JustBottomNavItem(
+            label: 'Profile',
+            icon: Icon(Icons.person_outline),
+            activeIcon: Icon(Icons.person),
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+### 进阶用法
+
+使用悬浮变体、触觉反馈以及图标对齐的进阶示例。
+
+```dart
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:your_app/widgets/bottom-nav/just_bottom_nav.dart';
+
+class AdvancedBottomNavExample extends StatefulWidget {
+  const AdvancedBottomNavExample({super.key});
+
+  @override
+  State<AdvancedBottomNavExample> createState() => _AdvancedBottomNavExampleState();
+}
+
+class _AdvancedBottomNavExampleState extends State<AdvancedBottomNavExample> {
+  int _currentIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      bottomNavigationBar: Padding(
+        padding: const .all(16.0),
+        child: JustBottomNav(
+          selectedIndex: _currentIndex,
+          variant: .floating,
+          showLabels: true,
+          onItemSelected: (index) {
+            HapticFeedback.lightImpact(); // Provides light haptic vibration
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+          items: const [
+            JustBottomNavItem(
+              label: 'Home',
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+            ),
+            JustBottomNavItem(
+              label: 'Messages',
+              icon: Icon(Icons.chat_bubble_outline),
+              activeIcon: Icon(Icons.chat_bubble),
+            ),
+            JustBottomNavItem(
+              label: 'Cart',
+              icon: Icon(Icons.shopping_cart_outlined),
+              activeIcon: Icon(Icons.shopping_cart),
+            ),
+            JustBottomNavItem(
+              label: 'Account',
+              icon: Icon(Icons.account_circle_outlined),
+              activeIcon: Icon(Icons.account_circle),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+```
+
+## API 参考 (Props)
+
+### JustBottomNav
+
+| 属性             | 数据类型                  | 默认值                       | 说明                                                                                                                                    |
+| ---------------- | ------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `items`          | `List<JustBottomNavItem>` | _必填_                       | 底部导航目标菜单集合（必须包含 3 到 5 个项）。                                                                                          |
+| `selectedIndex`  | `int`                     | `0`                          | 当前激活选中的导航项索引。                                                                                                              |
+| `onItemSelected` | `ValueChanged<int>?`      | `null`                       | 用户点击任一菜单项时触发的回调。                                                                                                        |
+| `variant`        | `JustBottomNavVariant`    | `JustBottomNavVariant.fixed` | 底部导航视觉样式：`.fixed`（固定等宽）、`.shifting`（选中时展开过渡并隐藏未选中文本），或 `.floating`（带柔和阴影自由悬浮于屏幕上方）。 |
+| `showLabels`     | `bool`                    | `true`                       | 控制是否在图标下方显示标签文本。                                                                                                        |
+| `style`          | `JustBottomNavStyle?`     | `null`                       | 实例级样式覆盖，可自定义高度、内边距、颜色、边框、指示条、排版和动效。                                                                  |
+| `semanticsLabel` | `String?`                 | `null`                       | 为底部导航容器提供可选的无障碍播报标签。                                                                                                |
+
+### JustBottomNavItem
+
+| 属性         | 数据类型  | 默认值 | 说明                                   |
+| ------------ | --------- | ------ | -------------------------------------- |
+| `label`      | `String`  | _必填_ | 导航菜单标题文本。                     |
+| `icon`       | `Widget`  | _必填_ | 菜单未激活时显示的图标。               |
+| `activeIcon` | `Widget?` | `null` | 菜单处于激活选中状态时显示的替代图标。 |
+
+### JustBottomNavStyle
+
+`JustBottomNavStyle` 支持对导航栏尺寸、颜色、排版及激活态样式进行实例级覆盖，包括：
+
+| 属性                   | 数据类型 | 默认值 | 说明                                                                                                                      |
+| ---------------------- | -------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `borderColor`          | `Color?` | `null` | 自定义导航栏容器的边框颜色（在 Neobrutalism 中默认为 `colors.textPrimary`，在 Default 中默认为 `colors.borderDefault`）。 |
+| `activeIndicatorColor` | `Color?` | `null` | 选中项下方紧凑型激活指示条的自定义颜色（默认为 `activeColor`）。                                                          |
+| `showActiveIndicator`  | `bool?`  | `null` | 是否在选中项下方渲染紧凑型激活指示条（默认为 `false`）。                                                                  |
+
+## 主题与无障碍
+
+### 预设与样式定制
+
+- **Default 样式**：使用 `colors.elevated` 作为导航栏背景、使用 `colors.borderDefault` 作为顶部分隔线（或在 `.floating` 下使用带 `BorderRadius.all(radius.full)` 的完整胶囊轮廓），并可通过 `JustBottomNavStyle.showActiveIndicator` 与 `activeIndicatorColor` 启用可选的紧凑圆角激活指示条。
+- **Neobrutalism 样式**：在整个导航栏（包括 `.floating`）、焦点环和激活指示条上应用利落的 `colors.textPrimary` 边框（`presetTokens.borderWidth`）与锐利直角 `BorderRadius.zero`，并在 `.floating` 下添加实心偏移阴影。可通过 `JustBottomNavStyle.borderColor` 覆盖边框颜色。
+
+### 符合 WCAG AA 标准
+
+- **项数限制 (触控区域)**：该组件对 `items` 施加断言限制，将导航目标数量保持在 `3` 到 `5` 之间，从而确保移动端屏幕上均衡的宽度以及 >= 48x48 的触控热区。
+- **可见焦点指示器与单标签语义**：每个导航项在通过键盘导航获得焦点时都会渲染可见的 `FocusIndicator`，并使用 `Semantics(label: item.label, selected: isSelected, button: true, excludeSemantics: true)` 包裹内容，使屏幕阅读器播报单一清晰的标签，避免重复读取子节点文本。导航栏容器暴露 `Semantics(container: true, explicitChildNodes: true, label: semanticsLabel)`。激活态文本和图标的对比度均满足 >= 4.5:1。
+- **减弱动态效果**：尊重 `MediaQuery.disableAnimationsOf(context)` 与 `animations.resolve(context)`，当启用减弱动态效果时，将图标、标签、动态伸缩以及激活指示条的过渡时长折叠为 `Duration.zero`。

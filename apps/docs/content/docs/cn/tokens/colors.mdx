@@ -1,0 +1,159 @@
+---
+title: 颜色
+description: JustUI 调色板目录、浅色/深色模式配色方案以及无障碍对比度审计系统。
+---
+
+JustUI 色彩系统在设计上首要关注视觉美感、高性能以及对 **WCAG 2.0（AA）** Web 无障碍标准的全面遵循。颜色 Token 分为原始基础调色板（Primitive）与功能性语义映射（Semantic），后者会根据当前激活的主题与所选预设动态调整。
+
+---
+
+## 1. 原始调色板（`JustColorPalette`）
+
+JustUI 原始调色板为基础颜色提供了编译期常量（`const`）。每个颜色分类（Neutral、Primary、Success、Warning、Error、Info）都包含 **11 个亮度层级**，范围从 `50`（最浅）到 `950`（最深）。
+
+以下是基础调色板的十六进制色值表：
+
+| 色阶    | Neutral（中性灰） | Primary（蓝色） | Success（绿色） | Warning（琥珀色） | Error（红色） | Info（青色） |
+| :------ | :---------------- | :-------------- | :-------------- | :---------------- | :------------ | :----------- |
+| **50**  | `0xFFF8FAFC`      | `0xFFEFF6FF`    | `0xFFF0FDF4`    | `0xFFFFFBEB`      | `0xFFFEF2F2`  | `0xFFECFEFF` |
+| **100** | `0xFFF1F5F9`      | `0xFFDBEAFE`    | `0xFFDCFCE7`    | `0xFFFEF3C7`      | `0xFFFEE2E2`  | `0xFFCFFAFE` |
+| **200** | `0xFFE2E8F0`      | `0xFFBFDBFE`    | `0xFFBBF7D0`    | `0xFFFDE68A`      | `0xFFFECACA`  | `0xFFA5F3FC` |
+| **300** | `0xFFCBD5E1`      | `0xFF93C5FD`    | `0xFF86EFAC`    | `0xFFFCD34D`      | `0xFFFCA5A5`  | `0xFF67E8F9` |
+| **400** | `0xFF94A3B8`      | `0xFF60A5FA`    | `0xFF4ADE80`    | `0xFFFBBF24`      | `0xFFF87171`  | `0xFF22D3EE` |
+| **500** | `0xFF64748B`      | `0xFF3B82F6`    | `0xFF22C55E`    | `0xFFF59E0B`      | `0xFFEF4444`  | `0xFF06B6D4` |
+| **600** | `0xFF475569`      | `0xFF2563EB`    | `0xFF16A34A`    | `0xFFD97706`      | `0xFFDC2626`  | `0xFF0891B2` |
+| **700** | `0xFF334155`      | `0xFF1D4ED8`    | `0xFF15803D`    | `0xFFB45309`      | `0xFFB91C1C`  | `0xFF0E7490` |
+| **800** | `0xFF1E293B`      | `0xFF1E40AF`    | `0xFF166534`    | `0xFF92400E`      | `0xFF991B1B`  | `0xFF155E75` |
+| **900** | `0xFF0F172A`      | `0xFF1E3A8A`    | `0xFF14532D`    | `0xFF78350F`      | `0xFF7F1D1D`  | `0xFF164E63` |
+| **950** | `0xFF020617`      | `0xFF172554`    | `0xFF052E16`    | `0xFF451A03`      | `0xFF450A0A`  | `0xFF083344` |
+
+---
+
+## 2. 语义化配色方案（`JustColorScheme`）
+
+JustUI 通过 `JustColorScheme` 类将原始调色板映射为功能性语义配色方案。这种映射确保 UI 组件在各种状态下都能使用一致的颜色 Token。
+
+### `JustColorScheme` 核心属性
+
+该配色方案定义了以下几类颜色：
+
+- **表面颜色（Surface Colors）**：`background`（页面背景）、`card`（卡片容器）、`elevated`（浮动弹窗/浮层）、`muted`（柔和容器/徽标表面）、`overlay`（模态遮罩层）。
+- **文本颜色（Text Colors）**：`textPrimary`（高对比度/标题）、`textSecondary`（描述/正文文本）、`textDisabled`（禁用状态文本）、`textInverse`（高对比度背景上的反色文本）。
+- **边框颜色（Border Colors）**：`borderDefault`（输入框分割线/柔和边框）、`borderFocus`（激活态焦点指示边框）、`borderError`（错误状态边框）。
+- **状态颜色（State Colors）**：`success`（成功/安全）、`warning`（警告/提醒）、`error`（错误/危险）、`info`（信息/提示）。
+
+### 浅色模式与深色模式对比（Default）
+
+默认情况下（`JustThemePreset.default_`），JustUI 定义的语义化配色方案如下：
+
+| 语义 Token        | 浅色模式（`JustColors.light()`） | 深色模式（`JustColors.dark()`） |
+| :---------------- | :------------------------------- | :------------------------------ |
+| **background**    | `JustColorPalette.neutral50`     | `JustColorPalette.neutral950`   |
+| **card**          | `JustColorPalette.white`         | `JustColorPalette.neutral900`   |
+| **elevated**      | `JustColorPalette.white`         | `JustColorPalette.neutral800`   |
+| **muted**         | `JustColorPalette.neutral100`    | `JustColorPalette.neutral800`   |
+| **overlay**       | `JustColorPalette.black`         | `JustColorPalette.neutral950`   |
+| **textPrimary**   | `JustColorPalette.neutral900`    | `JustColorPalette.neutral50`    |
+| **textSecondary** | `JustColorPalette.neutral600`    | `JustColorPalette.neutral400`   |
+| **textDisabled**  | `JustColorPalette.neutral400`    | `JustColorPalette.neutral600`   |
+| **textInverse**   | `JustColorPalette.neutral50`     | `JustColorPalette.neutral900`   |
+| **borderDefault** | `JustColorPalette.neutral200`    | `JustColorPalette.neutral800`   |
+| **borderFocus**   | `JustColorPalette.primary500`    | `JustColorPalette.primary400`   |
+| **borderError**   | `JustColorPalette.error500`      | `JustColorPalette.error400`     |
+| **success**       | `JustColorPalette.success600`    | `JustColorPalette.success500`   |
+| **warning**       | `JustColorPalette.warning600`    | `JustColorPalette.warning500`   |
+| **error**         | `JustColorPalette.error600`      | `JustColorPalette.error500`     |
+| **info**          | `JustColorPalette.info600`       | `JustColorPalette.info500`      |
+
+---
+
+## 3. Neobrutalism 视觉预设
+
+JustUI 支持 **Neobrutalism** 设计风格（`JustThemePreset.neobrutalism`）。该预设采用高对比度表面与粗重的纯黑/纯白边框，不使用渐变或柔和的颜色过渡。
+
+- **Neobrutalism 浅色模式（`JustColors.neobrutalismLight()`）**：使用暖奶油色背景（`Color(0xFFFFF8E7)`）、纯黑主文本（`Color(0xFF000000)`），并将 `borderDefault`、`borderFocus` 和 `borderError` 强制设为纯黑（`Color(0xFF000000)`）。
+- **Neobrutalism 深色模式（`JustColors.neobrutalismDark()`）**：使用深炭黑背景（`Color(0xFF1A1A1A)`）、纯白主文本（`Color(0xFFFFFFFF)`）、纯白 `borderDefault` 与 `borderFocus`（`Color(0xFFFFFFFF)`），以及鲜明的红色 `borderError`（`Color(0xFFFF5353)`）。
+
+---
+
+## 4. 色彩对比度无障碍审计（WCAG AA）
+
+界面可读性是首要准则。JustUI 通过在 `Color` 类上的 `JustColorAccessibility` 扩展内置了一套对比度无障碍审计系统。
+
+### 对比度计算公式
+
+相对亮度（L）基于标准 RGB 色彩曲线计算得出（通过 Flutter 内置的 `Color.computeLuminance()` 方法获取），取值范围在 `0.0`（纯黑）到 `1.0`（纯白）之间。
+
+WCAG 2.0 对比度公式为：
+
+```text
+R = (L1 + 0.05) / (L2 + 0.05)
+```
+
+其中 L1 为较亮颜色的亮度，L2 为较暗颜色的亮度。加上常数 `0.05` 是为了补偿人眼对屏幕眩光的适应效果。
+
+### `JustColorAccessibility` 扩展方法
+
+该扩展提供了两个主要 API：
+
+1. `contrastRatioWith(Color other)`：返回介于 `1.0`（无对比度/相同颜色）与 `21.0`（纯黑与纯白之间的最高对比度）之间的比值。
+2. `isAccessibleWith(Color other, {bool isLargeText = false})`：依据 WCAG AA 标准检查对比度是否合规：
+   - **正常文本**：要求与背景之间的最低对比度为 **4.5:1**。
+   - **大号文本 / 视觉组件**（例如输入框边框、焦点指示器或徽标）：要求最低对比度为 **3.0:1**。大号文本定义为字号 >= 18pt/24px（或粗体文本 >= 14pt/18.67px）。
+
+```dart
+// Example of manual contrast audit usage:
+final Color background = context.justColors.background;
+final Color textColor = context.justColors.textSecondary;
+
+final double ratio = textColor.contrastRatioWith(background);
+final bool isAccessible = textColor.isAccessibleWith(background);
+
+print('Contrast Ratio: $ratio (Passes WCAG AA: $isAccessible)');
+```
+
+---
+
+## 5. 动态对比度强制保障（`JustThemeData.fromSeed`）
+
+当使用 `JustThemeData.fromSeed(Color seedColor, ...)` 初始化自定义主题时，JustUI 会在运行时执行自动对比度检查，以确保生成的焦点边框和状态颜色与背景色之间满足无障碍对比度要求。
+
+### 明度调整算法（`colors_dynamic.dart`）
+
+如果某个颜色与背景之间的对比度未达到最低标准：
+
+1. **亮度方向检测**：系统评估背景的相对亮度（`bgLuminance < 0.5`）。如果背景较暗，则调亮该颜色；如果背景较亮，则调暗该颜色。
+2. **二分查找（12 次迭代）**：通过 `adjustLightnessForContrast` 在配置的 `JustColorSpaceEngine`（`hsl`、`oklch` 或 `hsluv`）中对明度坐标执行 12 次迭代的二分查找，在保留色相（Hue）与色度/饱和度（Chroma/Saturation）的同时，找到满足 `targetRatio` 的最接近明度。
+3. **预设绕过**：在 `JustThemePreset.neobrutalism` 下，`JustThemeData.fromSeed` 会绕过对 `borderFocus` 的对比度调整，直接将其设为 `0xFF000000`（浅色）或 `0xFFFFFFFF`（深色），以保留 Neobrutalism 标志性的边框美学。
+
+---
+
+## 6. 在 Flutter 中读取颜色的最佳实践示例
+
+为确保在颜色切换（例如切换深色模式）时组件树渲染性能保持最佳，请务必使用正确的 context 切面来读取颜色。
+
+```dart
+class CustomCardWidget extends StatelessWidget {
+  const CustomCardWidget({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Registering widget ONLY on the color aspect.
+    // Widget will not rebuild if other aspects (such as spacing/typography) change.
+    final colors = context.justColors;
+
+    return Container(
+      padding: .all(16.0),
+      decoration: BoxDecoration(
+        color: colors.card,
+        border: Border.all(color: colors.borderDefault),
+        borderRadius: const .all(.circular(8.0)),
+      ),
+      child: Text(
+        'Visual Primitive Audit',
+        style: TextStyle(color: colors.textPrimary),
+      ),
+    );
+  }
+}
+```

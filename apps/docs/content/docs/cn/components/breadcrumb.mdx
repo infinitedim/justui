@@ -1,0 +1,121 @@
+---
+title: 面包屑导航
+description: 支持自动折叠以及嵌套下拉菜单的层级页面路径导航组件。
+---
+
+# 面包屑导航
+
+`JustBreadcrumb` 是一种层级导航组件，可帮助用户了解自己在应用或站点结构中的当前位置。当路径项数量超过指定上限时，它会自动折叠中间项，并通过基于浮层的下拉菜单 (`OverlayPortal`) 优雅地展示被折叠的节点。
+
+## 用法
+
+### 基础用法
+
+使用默认分隔符进行有序页面导航的 `JustBreadcrumb` 基础示例。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/breadcrumb/just_breadcrumb.dart';
+
+class BasicBreadcrumbExample extends StatelessWidget {
+  const BasicBreadcrumbExample({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return JustBreadcrumb(
+      items: [
+        JustBreadcrumbItem(
+          label: 'Home',
+          onTap: () => Navigator.pushNamed(context, '/'),
+        ),
+        JustBreadcrumbItem(
+          label: 'Category',
+          onTap: () => Navigator.pushNamed(context, '/categories'),
+        ),
+        JustBreadcrumbItem(
+          label: 'Product Detail',
+        ), // Current active page (onTap is null)
+      ],
+    );
+  }
+}
+```
+
+### 进阶用法
+
+配置最大显示项数 (`maxItems`)、附加图标以及自定义分隔符的进阶示例。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/breadcrumb/just_breadcrumb.dart';
+
+class AdvancedBreadcrumbExample extends StatelessWidget {
+  const AdvancedBreadcrumbExample({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return JustBreadcrumb(
+      maxItems: 3,
+      separator: const Icon(Icons.chevron_right, size: 16.0),
+      items: [
+        JustBreadcrumbItem(
+          label: 'Home',
+          icon: const Icon(Icons.home, size: 14.0),
+          onTap: () => _navigateTo(context, '/'),
+        ),
+        JustBreadcrumbItem(
+          label: 'Data Management',
+          onTap: () => _navigateTo(context, '/data'),
+        ),
+        JustBreadcrumbItem(
+          label: 'Users',
+          onTap: () => _navigateTo(context, '/data/users'),
+        ),
+        JustBreadcrumbItem(
+          label: 'User Profile',
+          onTap: () => _navigateTo(context, '/data/users/profile'),
+        ),
+        JustBreadcrumbItem(
+          label: 'Access Permission Settings',
+        ), // Current active page
+      ],
+    );
+  }
+
+  void _navigateTo(BuildContext context, String path) {
+    print('Navigate to $path');
+  }
+}
+```
+
+## API 参考 (Props)
+
+### JustBreadcrumb
+
+| 属性        | 数据类型                   | 默认值      | 说明                                                                |
+| ----------- | -------------------------- | ----------- | ------------------------------------------------------------------- |
+| `items`     | `List<JustBreadcrumbItem>` | _必填_      | 层级页面导航链接集合。                                              |
+| `separator` | `Widget?`                  | `Text('/')` | 放置在面包屑各节点之间的分隔组件。                                  |
+| `maxItems`  | `int?`                     | `null`      | 在将中间项自动压缩为省略号 (`...`) 按钮之前直接渲染的最大节点数量。 |
+| `collapsed` | `Widget?`                  | `null`      | 自定义已折叠节点的可视按钮指示器。                                  |
+
+### JustBreadcrumbItem
+
+| 属性    | 数据类型        | 默认值 | 说明                                                                                      |
+| ------- | --------------- | ------ | ----------------------------------------------------------------------------------------- |
+| `label` | `String`        | _必填_ | 页面名称或链接导航文本。                                                                  |
+| `onTap` | `VoidCallback?` | `null` | 点击该节点时触发的导航操作。如果为 `null`，则该项作为当前激活页面（加粗文本且不可交互）。 |
+| `icon`  | `Widget?`       | `null` | 显示在面包屑标签文本前方的视觉图标。                                                      |
+
+## 主题与无障碍
+
+### 预设与样式定制
+
+- **Default 样式**：文本和图标颜色平滑过渡，非激活链接使用 `colors.textMuted` 令牌，当前激活页面使用 `colors.textPrimary`。悬停效果会触发细微的下划线或柔和的颜色变化。
+- **Neobrutalism 样式**：折叠按钮的圆角曲率使用 `radius.none` 或 `radius.xs` 以呈现锐利边角。分隔符和折叠按钮强制使用粗黑色边框色 (`colors.textPrimary`)，边框厚度为 `2.5`，并搭配硬朗的实心偏移阴影。
+
+### 符合 WCAG AA 标准
+
+- **面包屑浮层菜单**：当节点数量超过 `maxItems` 时，中间项会委托给省略号 (`...`) 按钮。点击后，会使用 `OverlayPortal` 弹出一个包含隐藏链接列表的悬浮菜单。浮层坐标通过 RenderBox 变换矩阵精确映射到触发按钮的全局坐标，防止被父容器裁剪。
+- **对比度与语义无障碍**：非激活（柔和）文本相对于背景的对比度始终保持在 4.5:1 以上，确保清晰可读。对于屏幕阅读器，非激活链接被标记为 `link` 角色，而当前激活页面则标记为普通静态文本，以明确语义层级流向。整个 `OverlayPortal` 下拉元素也已集成到语义树中，支持桌面端键盘导航访问。

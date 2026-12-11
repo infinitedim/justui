@@ -40,11 +40,13 @@ describe('sitemap metadata route', () => {
     // Static pages
     expect(urls).toContain('https://justui.vercel.app/en');
     expect(urls).toContain('https://justui.vercel.app/id');
+    expect(urls).toContain('https://justui.vercel.app/cn');
     // The components page lives outside the fumadocs source
     expect(urls).toContain('https://justui.vercel.app/en/docs/components');
     expect(urls).toContain('https://justui.vercel.app/id/docs/components');
+    expect(urls).toContain('https://justui.vercel.app/cn/docs/components');
     // The components catalog and the Theme Studio were removed
-    expect(urls.some((u) => /\/(en|id)\/(components|studio)$/.test(u))).toBe(
+    expect(urls.some((u) => /\/(en|id|cn)\/(components|studio)$/.test(u))).toBe(
       false
     );
 

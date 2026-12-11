@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 
 import {
+  htmlLang,
   i18n,
   isLocale,
+  localeAlternates,
   localeStaticParams,
   localizedHref,
   locales,
@@ -24,15 +26,29 @@ describe('Library Helpers', () => {
     it('defines i18n object correctly', () => {
       expect(i18n.languages).toContain('en');
       expect(i18n.languages).toContain('id');
+      expect(i18n.languages).toContain('cn');
     });
 
     it('exposes a single locale source for routing helpers', () => {
-      expect(locales).toEqual(['en', 'id']);
+      expect(locales).toEqual(['en', 'id', 'cn']);
       expect(i18n.languages).toEqual([...locales]);
-      expect(localeStaticParams()).toEqual([{ lang: 'en' }, { lang: 'id' }]);
+      expect(localeStaticParams()).toEqual([
+        { lang: 'en' },
+        { lang: 'id' },
+        { lang: 'cn' },
+      ]);
       expect(isLocale('id')).toBe(true);
+      expect(isLocale('cn')).toBe(true);
       expect(isLocale('fr')).toBe(false);
       expect(isLocale('robots.txt')).toBe(false);
+      expect(htmlLang('en')).toBe('en');
+      expect(htmlLang('id')).toBe('id');
+      expect(htmlLang('cn')).toBe('zh-Hans');
+      expect(localeAlternates('')).toEqual({
+        en: '/en',
+        id: '/id',
+        'zh-Hans': '/cn',
+      });
     });
 
     it('builds and swaps locale-prefixed routes', () => {
@@ -53,7 +69,9 @@ describe('Library Helpers', () => {
       expect(source.pageTree).toBeDefined();
     });
   });
+});
 
+describe('Library Helpers (layout.shared)', () => {
   describe('layout.shared.tsx', () => {
     it('exports translations and extends uiTranslations', () => {
       expect(translations).toBeDefined();
@@ -90,6 +108,10 @@ describe('Library Helpers', () => {
 
       expect(linkText(baseOptions('en'))).toEqual(['Docs', 'Components']);
       expect(linkText(baseOptions('id'))).toEqual(['Dokumentasi', 'Komponen']);
+      expect(linkText(baseOptions('cn'))).toEqual([
+        '\u6587\u6863',
+        '\u7ec4\u4ef6',
+      ]);
     });
 
     it('points the Components link at the components page', () => {

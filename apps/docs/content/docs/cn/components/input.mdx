@@ -1,0 +1,186 @@
+---
+title: 输入框 (Input)
+description: 高级文本输入组件，支持浮动标签、带校验的 FormField 集成以及 OTP 分段数字输入。
+---
+
+# 输入框 (Input)
+
+`JustInput` 是一个高性能文本输入组件，无需封装标准的 Material `TextField`。它直接与 Flutter 的 `EditableText` 交互，从而减少渲染开销并保持设计系统的视觉一致性。
+
+---
+
+## 描述
+
+- **`JustInput`**：基础文本输入框，支持浮动标签、前缀/后缀图标、辅助文本、错误文本、成功文本以及一键清除按钮。
+- **`JustFormInput`**：与 Flutter `Form` 系统集成的 `JustInput` 封装变体，用于满足表单输入值校验需求。
+- **`JustInput.otp`**：专用于输入 OTP（一次性密码）验证码的变体，支持每位一格、自动切换焦点以及智能文本粘贴分发。
+
+---
+
+## 用法
+
+### 基础用法
+
+`JustInput` 用于标准文本输入的基础示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/input/just_input.dart';
+
+Widget buildBasicInput(BuildContext context) {
+  return JustInput(
+    label: 'Email Address',
+    hint: 'name@domain.com',
+    keyboardType: .emailAddress,
+    onChanged: (value) => print('Email: $value'),
+  );
+}
+```
+
+### 高级用法
+
+带表单校验的密码输入框以及独立的 OTP 输入框的高级示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Divider;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/input/just_input.dart';
+
+class InputAdvancedScreen extends StatefulWidget {
+  const InputAdvancedScreen({super.key});
+
+  @override
+  State<InputAdvancedScreen> createState() => _InputAdvancedScreenState();
+}
+
+class _InputAdvancedScreenState extends State<InputAdvancedScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        spacing: context.justSpacing.lg,
+        children: [
+          // JustFormInput with Validation & Suffix
+          JustFormInput(
+            label: 'Password',
+            hint: 'Enter at least 8 characters',
+            variant: .password,
+            controller: _passwordController,
+            validator: (val) {
+              if (val == null || val.length < 8) {
+                return 'Password must be at least 8 characters';
+              }
+              return null;
+            },
+          ),
+
+          // Form Submit Button
+          JustButton(
+            label: 'Submit',
+            onPressed: () {
+              if (_formKey.currentState!.validate()) {
+                print('Form valid');
+              }
+            },
+          ),
+
+          const Divider(),
+
+          // 6-Digit OTP Segmentation
+          JustInput.otp(
+            length: 6,
+            onChanged: (otpCode) => print('OTP Code: $otpCode'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+---
+
+## API 参考 (Props)
+
+### JustInput
+
+| 属性              | 数据类型                    | 默认值  | 说明                                                         |
+| :---------------- | :-------------------------- | :------ | :----------------------------------------------------------- |
+| `label`           | `String?`                   | `null`  | 字段标签文本，当输入框激活或已填充内容时向上浮动。           |
+| `hint`            | `String?`                   | `null`  | 输入框为空时以浅色显示的占位提示文本。                       |
+| `helper`          | `String?`                   | `null`  | 显示在输入框下方的额外指导或说明文本。                       |
+| `errorText`       | `String?`                   | `null`  | 校验错误消息。若不为空，输入框变为红色并触发无障碍语音播报。 |
+| `successText`     | `String?`                   | `null`  | 成功确认消息。若不为空，输入框呈现绿色视觉状态。             |
+| `controller`      | `TextEditingController?`    | `null`  | 用于读取、写入及控制输入内容的文本控制器。                   |
+| `focusNode`       | `FocusNode?`                | `null`  | 用于追踪当前键盘焦点状态的焦点节点。                         |
+| `onChanged`       | `ValueChanged<String>?`     | `null`  | 每次输入框内文本变化时触发的回调。                           |
+| `onSubmitted`     | `ValueChanged<String>?`     | `null`  | 用户按下键盘上的完成/回车按钮时触发的回调。                  |
+| `onTap`           | `VoidCallback?`             | `null`  | 点击输入框时触发的回调。                                     |
+| `prefix`          | `Widget?`                   | `null`  | 输入框左侧的自定义 Widget（如货币符号）。                    |
+| `prefixIcon`      | `IconData?`                 | `null`  | 放置在输入框左侧的快捷内置图标。                             |
+| `suffix`          | `Widget?`                   | `null`  | 输入框右侧的自定义 Widget（如密码可见性切换按钮）。          |
+| `suffixIcon`      | `IconData?`                 | `null`  | 放置在输入框右侧的快捷内置图标。                             |
+| `maxLength`       | `int?`                      | `null`  | 可输入的最大字符长度限制。                                   |
+| `maxLines`        | `int?`                      | `1`     | 最大文本行数。设为 `null` 可支持动态多行输入。               |
+| `minLines`        | `int?`                      | `null`  | 输入框的最小初始行数。                                       |
+| `obscureText`     | `bool`                      | `false` | 掩码隐藏输入字符（适用于密码输入）。                         |
+| `enabled`         | `bool`                      | `true`  | 若为 `false`，禁用交互并使输入框变暗。                       |
+| `readOnly`        | `bool`                      | `false` | 若为 `true`，无法修改文本，但用户仍可聚焦或复制文本。        |
+| `autofocus`       | `bool`                      | `false` | 设为 `true` 时，页面打开后自动聚焦该输入框。                 |
+| `keyboardType`    | `TextInputType?`            | `null`  | 要显示的键盘类型（例如数字、邮箱、文本）。                   |
+| `textInputAction` | `TextInputAction?`          | `null`  | 键盘上的操作按钮类型（例如 Next、Done、Search）。            |
+| `inputFormatters` | `List<TextInputFormatter>?` | `null`  | 自定义文本格式化器（例如仅限数字或自动大写）。               |
+| `size`            | `JustInputSize`             | `.md`   | 输入框尺寸选项：`.sm`、`.md`、`.lg`。                        |
+| `style`           | `JustInputStyle?`           | `null`  | 专门覆盖输入框的设计样式。                                   |
+| `showClearButton` | `bool`                      | `false` | 在输入框有内容时，于右侧显示一个叉号按钮以一键清空全部文本。 |
+
+### JustInput.otp
+
+| 属性         | 数据类型                | 默认值  | 说明                                              |
+| :----------- | :---------------------- | :------ | :------------------------------------------------ |
+| `length`     | `int`                   | _必填_  | 要渲染的 OTP 格数（通常为 4 或 6）。              |
+| `onChanged`  | `ValueChanged<String>?` | `null`  | 每次任意数字变更时发送完整组合 OTP 验证码的回调。 |
+| `style`      | `JustInputStyle?`       | `null`  | 每个 OTP 输入格的视觉样式自定义。                 |
+| `isDisabled` | `bool`                  | `false` | 设为 `true` 时禁用所有 OTP 输入格。               |
+
+---
+
+## 主题与无障碍支持
+
+### 视觉预设
+
+输入框的视觉样式取决于当前激活的主题预设：
+
+- **默认预设 (Default Preset)**：
+  - 具有符合 `radius.md` 的平滑圆角。
+  - 聚焦时，边框颜色动态切换为品牌主色（`borderFocus`）。
+  - 发生错误时（`errorText` 不为 `null`），边框强制变为红色；处于成功状态时（`successText` 不为 `null`），触发绿色边框。
+
+- **新粗野主义预设 (Neobrutalism Preset)**：
+  - 在所有状态（悬停、聚焦、错误）下，输入框均具有厚度为 `2.5` 的深黑色边框（`colors.textPrimary`），边框颜色不会过渡为品牌主色。
+  - 跳过聚焦边框颜色的动态 HSL 对比度调整（`_makeAccessible`），以保持经典的高对比度视觉效果。
+
+### 无障碍支持（符合 WCAG AA 标准）
+
+1. **错误语音播报**：
+   当设置 `errorText` 且不为 `null` 时，`JustInput` 会自动通过 `SemanticsService.announce()` 工具向操作系统无障碍系统发送错误播报指令，确保视障用户无需手动浏览屏幕即可立即得知校验失败。
+2. **智能 OTP 焦点管理**：
+   在 `JustInput.otp` 中，系统会动态管理焦点。填完一位数字后，焦点会自动移至右侧输入格；若用户执行退格操作，焦点会自然向左回退。
+3. **粘贴文本分发**：
+   通过 OTP 变体内部的 `KeyboardListener`，如果用户复制完整 OTP 验证码并粘贴到任意一格中，系统会自动按顺序将字符序列分配到各个对应的输入格内。
+4. **触控目标**：
+   整个输入框区域采用宽松设计，最小垂直内边距为 12px（满足移动端便于交互的 48px 最小触控目标要求）。
+5. **视觉焦点指示器**：
+   当输入框被选中时，会显示粗线条的高对比度焦点指示框，以方便基于键盘的导航。

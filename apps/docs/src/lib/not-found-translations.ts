@@ -59,6 +59,24 @@ export const notFoundTranslations = {
     lookupNear: 'Tidak ada part bernama {query}. Maksudnya {best}?',
     lookupNone: 'Tidak ada part bernama {query}.',
   },
+  cn: {
+    metaTitle: '未找到组件',
+    description: '此页面不属于 JustUI。最相近的组件只需一条命令即可添加。',
+    title: '此运行器上没有 Part 404。',
+    thisPage: '当前页面',
+    pathTail:
+      ' 不在注册表中。最相近的组件已在上方运行器中按当前预设实时渲染，每个都只需一条命令。',
+    missing: '未找到',
+    runnerNote: '此运行器包含第 {first} 到 {last} 号组件。',
+    nearestNote: '与你请求的路径最相近的组件。',
+    lookup: '查找组件',
+    lookupPlaceholder: '例如 date_picker',
+    home: '返回首页',
+    docs: '阅读文档',
+    lookupExact: '{name} 在此运行器上的编号为 {code}。',
+    lookupNear: '没有名为 {query} 的组件。你是否在找 {best}？',
+    lookupNone: '没有名为 {query} 的组件。',
+  },
 } satisfies Record<Locale, NotFoundDictionary>;
 
 /** 404 dictionary for a locale; unknown values fall back to English. */

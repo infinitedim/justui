@@ -1,0 +1,234 @@
+---
+title: Sidebar
+description: '适用于大型应用系统或仪表盘的响应式侧边抽屉导航面板。'
+---
+
+# Sidebar
+
+`JustSidebar` 是一个健壮且响应式的侧边导航组件，适用于桌面端、平板端以及管理后台仪表盘界面。该组件支持递归嵌套路由、折叠状态，并能在检测到小屏幕时自动独立调整布局宽度。
+
+## 用法
+
+### 基本用法
+
+以下是使用 `JustSidebar` 构建单级导航菜单的基本示例。
+
+```dart
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/widgets/sidebar/just_sidebar.dart';
+
+class BasicSidebarExample extends StatefulWidget {
+  const BasicSidebarExample({super.key});
+
+  @override
+  State<BasicSidebarExample> createState() => _BasicSidebarExampleState();
+}
+
+class _BasicSidebarExampleState extends State<BasicSidebarExample> {
+  int _selectedIdx = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Row(
+        children: [
+          JustSidebar(
+            selectedIndex: _selectedIdx,
+            onItemSelected: (index) {
+              setState(() {
+                _selectedIdx = index;
+              });
+            },
+            items: const [
+              JustSidebarItem(
+                label: 'Dashboard',
+                icon: Icon(Icons.dashboard_outlined),
+              ),
+              JustSidebarItem(
+                label: 'Transactions',
+                icon: Icon(Icons.receipt_long),
+              ),
+              JustSidebarItem(
+                label: 'Settings',
+                icon: Icon(Icons.settings),
+              ),
+            ],
+          ),
+          const VerticalDivider(width: 1.0),
+          Expanded(
+            child: Center(
+              child: Text('Page Content #$_selectedIdx'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+### 高级用法
+
+包含嵌套（递归）菜单、用户资料头部、退出登录底部操作栏以及折叠状态选项的高级用法示例。
+
+```dart
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+import 'package:your_app/widgets/sidebar/just_sidebar.dart';
+
+class AdvancedSidebarExample extends StatefulWidget {
+  const AdvancedSidebarExample({super.key});
+
+  @override
+  State<AdvancedSidebarExample> createState() => _AdvancedSidebarExampleState();
+}
+
+class _AdvancedSidebarExampleState extends State<AdvancedSidebarExample> {
+  int _selectedIdx = 0;
+  bool _isSidebarCollapsed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Row(
+        children: [
+          JustSidebar(
+            isCollapsed: _isSidebarCollapsed,
+            variant: .inset,
+            header: Padding(
+              padding: const .all(16.0),
+              child: Row(
+                children: [
+                  const JustAvatar(name: 'Admin JustUI', size: .md),
+                  if (!_isSidebarCollapsed) ...[
+                    const SizedBox(width: 12.0),
+                    const Expanded(
+                      child: Text(
+                        'Administrator',
+                        style: TextStyle(fontWeight: .bold),
+                        overflow: .ellipsis,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            footer: JustIconButton(
+              icon: Icon(_isSidebarCollapsed ? Icons.chevron_right : Icons.chevron_left),
+              tooltip: _isSidebarCollapsed ? 'Open Sidebar' : 'Close Sidebar',
+              onPressed: () {
+                setState(() {
+                  _isSidebarCollapsed = !_isSidebarCollapsed;
+                });
+              },
+            ),
+            selectedIndex: _selectedIdx,
+            onItemSelected: (index) {
+              setState(() {
+                _selectedIdx = index;
+              });
+            },
+            items: [
+              const JustSidebarItem(
+                label: 'Dashboard',
+                icon: Icon(Icons.home),
+              ),
+              JustSidebarItem(
+                label: 'Data Management',
+                icon: const Icon(Icons.folder_open),
+                children: [
+                  JustSidebarItem(
+                    label: 'Client List',
+                    icon: const Icon(Icons.people_outline),
+                    onTap: () => _navigateTo('/clients'),
+                  ),
+                  JustSidebarItem(
+                    label: 'Permissions',
+                    icon: const Icon(Icons.lock_outline),
+                    onTap: () => _navigateTo('/permissions'),
+                  ),
+                ],
+              ),
+              const JustSidebarItem(
+                label: 'Analytics Reports',
+                icon: Icon(Icons.analytics),
+              ),
+            ],
+          ),
+          const VerticalDivider(width: 1.0),
+          Expanded(
+            child: Center(
+              child: Text('Active page #$_selectedIdx'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _navigateTo(String route) {
+    print('Navigating to: $route');
+  }
+}
+```
+
+## API 参考 (Props)
+
+### JustSidebar
+
+| 属性             | 类型                    | 默认值                        | 说明                                                                                             |
+| ---------------- | ----------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `items`          | `List<JustSidebarItem>` | _必填_                        | 支持递归分支（嵌套）的导航菜单项数组。                                                           |
+| `selectedIndex`  | `int`                   | `0`                           | 当前激活侧边栏菜单项的索引。                                                                     |
+| `onItemSelected` | `ValueChanged<int>?`    | `null`                        | 点击导航菜单项时触发的回调。                                                                     |
+| `header`         | `Widget?`               | `null`                        | 顶部区域 Widget（例如公司 Logo 或用户资料摘要）。                                                |
+| `footer`         | `Widget?`               | `null`                        | 底部区域 Widget（例如退出按钮或折叠切换按钮）。                                                  |
+| `width`          | `double`                | `260.0`                       | 面板完全展开状态下的宽度。                                                                       |
+| `collapsedWidth` | `double`                | `68.0`                        | 面板处于折叠状态时的最小宽度。                                                                   |
+| `isCollapsed`    | `bool`                  | `false`                       | 面板当前的折叠状态。                                                                             |
+| `autoCollapse`   | `bool`                  | `true`                        | 当视口宽度小于或等于 `JustBreakpoints.md` 时是否自动折叠。在嵌入式面板或窄面板中请设为 `false`。 |
+| `variant`        | `JustSidebarVariant`    | `JustSidebarVariant.default_` | 布局样式：`.default_`（贴边）、`.floating`（带阴影悬浮）或 `.inset`（内嵌在页面框架中）。        |
+| `style`          | `JustSidebarStyle?`     | `null`                        | 单实例视觉样式覆盖，包括面板边框、圆角、选中项颜色、间距、内边距和排版样式。                     |
+| `semanticsLabel` | `String?`               | `null`                        | 为侧边栏导航容器声明的可选无障碍标签。                                                           |
+
+### JustSidebarItem
+
+| 属性       | 类型                     | 默认值 | 说明                                 |
+| ---------- | ------------------------ | ------ | ------------------------------------ |
+| `label`    | `String`                 | _必填_ | 导航菜单项文本标签。                 |
+| `icon`     | `Widget`                 | _必填_ | 菜单文本旁边的图标。                 |
+| `onTap`    | `VoidCallback?`          | `null` | 点击菜单项时触发的可选操作回调。     |
+| `children` | `List<JustSidebarItem>?` | `null` | 用于可折叠嵌套子菜单的子菜单项列表。 |
+
+### JustSidebarStyle
+
+`JustSidebarStyle` 允许你针对单个实例覆盖面板和菜单项的呈现样式，包括：
+
+| 属性                      | 类型            | 默认值 | 说明                                                                                                                      |
+| ------------------------- | --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `borderColor`             | `Color?`        | `null` | 侧边栏面板的自定义边框颜色（在 Neobrutalism 下默认为 `colors.textPrimary`，在 Default 下默认为 `colors.borderDefault`）。 |
+| `borderRadius`            | `BorderRadius?` | `null` | 侧边栏面板的自定义边框圆角。                                                                                              |
+| `selectedBackgroundColor` | `Color?`        | `null` | 当前选中侧边栏菜单项的自定义背景颜色。                                                                                    |
+| `selectedForegroundColor` | `Color?`        | `null` | 当前选中侧边栏菜单项的自定义前景（图标和文本）颜色。                                                                      |
+| `itemSpacing`             | `double?`       | `null` | 侧边栏菜单项之间的自定义垂直间距（默认为 `0.0`）。                                                                        |
+
+## 主题与无障碍
+
+### 预设与样式自定义
+
+- **Default 样式**：面板宽度过渡使用由 `animations.normal`（`animations.resolve(context)`）驱动的 `AnimationController`。圆角在 `.floating` 变体上遵循 `radius.xl`，在 `.inset` 变体上遵循 `radius.lg`。你可以通过 `JustSidebarStyle` 自定义面板边框、圆角、选中项背景色/前景色以及垂直间距。
+- **Neobrutalism 样式**：强制使用清晰的 `colors.textPrimary` 边框（`presetTokens.borderWidth`）、直角 `BorderRadius.zero` 面板，以及在 `.floating` 和 `.inset` 变体上使用实色偏移阴影。
+
+### 自动折叠响应式、无界高度与文件夹动画
+
+- **自动折叠**：默认情况下（`autoCollapse: true`），当视口宽度小于或等于 `JustBreakpoints.md`（768px）时，侧边栏会自动折叠至 `collapsedWidth`（`68.0` px），以保证窄屏上页面内容的可读性。在紧凑预览、分栏面板或窄容器中嵌入 `JustSidebar` 且希望保持展开时，请将 `autoCollapse` 设为 `false`。
+- **无界高度安全**：`JustSidebar` 通过 `LayoutBuilder` 检查 `constraints.hasBoundedHeight`。当放置在有界垂直容器中时，它会填满可用高度并在 `Expanded(child: SingleChildScrollView(...))` 中滚动菜单项；当放置在无界布局中时，它会根据内容自适应尺寸（`MainAxisSize.min`），不会抛出布局错误。
+- **递归文件夹**：嵌套子分支在每一级都会缩进 `depth * 16.0` px，并通过 `SizeTransition` 实现垂直折叠展开。
+- **悬浮提示气泡**：当侧边栏折叠时，悬停在菜单项上会在浮动的 `JustTooltipOverlay` 中显示其标签，使纯图标导航依然清晰明了。
+
+### 符合 WCAG AA 标准
+
+- **可见焦点指示器与去重语义**：叶节点菜单项和可折叠文件夹标题在获得焦点时都会渲染可见的键盘 `FocusIndicator`，并将其内容包裹在 `Semantics(..., excludeSemantics: true)` 中（暴露 `button: true`、`selected` 或 `expanded`、`enabled` 和 `label`），避免屏幕阅读器重复播报子元素文本。外层面板暴露 `Semantics(container: true, explicitChildNodes: true, label: semanticsLabel)`。
+- **折叠文件夹的焦点与语义排除**：已折叠文件夹中的嵌套子项会包裹在 `ExcludeFocus` 和 `ExcludeSemantics`（`excluding: !_isExpanded`）中，从而在展开前将隐藏的子菜单项排除在键盘焦点遍历和屏幕阅读器树之外。
+- **减弱动态效果与对比度**：侧边栏折叠和文件夹展开控制器都会解析 `animations.resolve(context)`，并在持续时间为 `Duration.zero` 时直接跳转到目标值。文本与背景颜色满足 >= 4.5:1 的对比度要求。
