@@ -114,13 +114,24 @@ export function readContracts(ts, charsetText, formatterText) {
   return { ts, placeholders, checkEncoding };
 }
 
+function unwrap(ts, node) {
+  while (
+    node &&
+    (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node))
+  ) {
+    node = node.expression;
+  }
+  return node;
+}
+
 function localeTables(ts, source, primary) {
   const tables = [];
   visit(ts, source, (node) => {
     if (!ts.isObjectLiteralExpression(node)) return;
     const objects = new Map(node.properties
-      .filter((member) => ts.isPropertyAssignment(member) && ts.isObjectLiteralExpression(member.initializer))
-      .map((member) => [property(ts, member), member.initializer]));
+      .filter((member) => ts.isPropertyAssignment(member))
+      .map((member) => [property(ts, member), unwrap(ts, member.initializer)])
+      .filter(([, initializer]) => ts.isObjectLiteralExpression(initializer)));
     if (objects.has(primary) && objects.has('cn')) {
       const keys = node.properties.map((member) => property(ts, member));
       if (keys.includes(undefined) || new Set(keys).size !== keys.length) {
@@ -133,20 +144,21 @@ function localeTables(ts, source, primary) {
 }
 
 function flatten(ts, node, target, path = []) {
+  const value = unwrap(ts, node);
   const field = JSON.stringify(path);
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    target.set(field, node.text);
+  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
+    target.set(field, value.text);
     return;
   }
-  if (ts.isArrayLiteralExpression(node)) {
+  if (ts.isArrayLiteralExpression(value)) {
     target.set(field, arrayField);
-    node.elements.forEach((element, index) => flatten(ts, element, target, [...path, index]));
+    value.elements.forEach((element, index) => flatten(ts, element, target, [...path, index]));
     return;
   }
-  if (!ts.isObjectLiteralExpression(node)) throw new Error(`Unsupported dictionary value at ${field}`);
+  if (!ts.isObjectLiteralExpression(value)) throw new Error(`Unsupported dictionary value at ${field}`);
   target.set(field, objectField);
   const used = new Set();
-  for (const member of node.properties) {
+  for (const member of value.properties) {
     const key = property(ts, member);
     if (key === undefined || used.has(key)) throw new Error('Unsupported or duplicate dictionary property');
     used.add(key);

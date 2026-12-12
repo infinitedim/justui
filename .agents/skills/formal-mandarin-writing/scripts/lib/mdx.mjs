@@ -69,7 +69,10 @@ function jsxShape(node) {
 }
 
 function recordLink(result, type, url) {
-  const target = url.replace(/^\/(?:en|cn)(?=\/docs(?:[/#?]|$))/, '');
+  const target = url.replace(
+    /^\/(?:en|cn)(?=$|\/|[#?])/,
+    (match, _offset, whole) => (whole[match.length] === '/' ? '' : '/'),
+  );
   const hash = target.indexOf('#');
   const local = !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target);
   result.links.push([type, local && hash >= 0 ? target.slice(0, hash) : target]);

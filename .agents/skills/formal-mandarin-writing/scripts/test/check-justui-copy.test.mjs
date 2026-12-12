@@ -179,3 +179,52 @@ test('reports unsupported contract syntax as unavailable rather than guessing', 
   write(root, 'apps/docs/src/lib/format-message.ts', 'export function formatMessage() {}');
   assert.match(check(root, 1, '--changed'), /UNAVAILABLE .*formatMessage replacement pattern/);
 });
+
+test('normalizes root locale links while keeping distinct non-locale paths', (t) => {
+  const root = fixture(t);
+  write(root, page('en'), fixtures.en + '\n[Home](/en) [Jump](/en#setup)\n');
+  write(root, page('cn'), fixtures.cn + '\n[\u9996\u9875](/cn) [\u8df3\u8f6c](/cn#setup)\n');
+  assert.match(check(root, 0, '--changed'), /0 FAIL, 0 WARN, 0 UNAVAILABLE/);
+
+  write(root, page('en'), fixtures.en + '\n[Enable](/enable)\n');
+  write(root, page('cn'), fixtures.cn + '\n[\u9996\u9875](/cn)\n');
+  assert.match(check(root, 1, '--changed'), /Changed MDX links/);
+});
+
+test('unwraps nested as const and satisfies expressions in dictionary entries', (t) => {
+  const root = fixture(t);
+  write(
+    root,
+    dictionary,
+    [
+      'export const dict = {',
+      "  en: ({ items: ['{name}'] as const, nested: { label: ('ok' satisfies string) } }) as const,",
+      "  cn: { items: ['{name}'] as const, nested: { label: '\u5df2\u5b8c\u6210' } },",
+      '};',
+    ].join('\n'),
+  );
+  assert.match(check(root, 0, '--changed'), /0 FAIL, 0 WARN, 0 UNAVAILABLE/);
+
+  write(
+    root,
+    dictionary,
+    [
+      'export const dict = {',
+      "  en: { items: ['{name}'] as const },",
+      "  cn: { items: ['\u7f3a\u5931'] as const },",
+      '};',
+    ].join('\n'),
+  );
+  assert.match(check(root, 1, '--changed'), /Changed field shape or placeholder counts/);
+});
+
+test('reports omitted count when diagnostics exceed 8 per status', (t) => {
+  const root = fixture(t);
+  for (let i = 1; i <= 10; i++) {
+    write(root, `apps/docs/content/docs/en/extra-${i}.mdx`, fixtures.en);
+    write(root, `apps/docs/content/docs/cn/extra-${i}.mdx`, fixtures.cn + '\nUse `Widget`.\n');
+  }
+  const output = check(root, 0, '--changed');
+  assert.match(output, /0 FAIL, 10 WARN, 0 UNAVAILABLE/);
+  assert.match(output, /\.\.\. 2 more WARN diagnostic\(s\) omitted/);
+});

@@ -161,6 +161,9 @@ async function main(args) {
     totals[status]++;
     if (totals[status] <= 8) console.log(`${status} ${diagnosticText(file)} ${diagnosticText(message)}`);
   }
+  for (const status of ['FAIL', 'WARN', 'UNAVAILABLE']) {
+    if (totals[status] > 8) console.log(`... ${totals[status] - 8} more ${status} diagnostic(s) omitted`);
+  }
   console.log(`Checked ${pairs} MDX pair(s), ${dictionaries} dictionary candidate(s): ` +
     `${totals.FAIL} FAIL, ${totals.WARN} WARN, ${totals.UNAVAILABLE} UNAVAILABLE`);
   return totals.FAIL || totals.UNAVAILABLE ? 1 : 0;

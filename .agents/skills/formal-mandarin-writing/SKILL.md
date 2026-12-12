@@ -27,9 +27,10 @@ description: Write, translate, and review formal Simplified Chinese (zh-Hans) fo
 
 For a decision that needs a worked example, use the matching
 [docs](examples/docs-before-after.md), [UI](examples/ui-before-after.md), or
-[review](examples/review-edge-cases.md) examples. The examples use HTML
-entities for Han characters in Markdown source. Decode them when writing plain
-prose or copy in a UTF-8 locale. Use the appropriate encoding at the destination.
+[review](examples/review-edge-cases.md) examples. The examples and references use
+HTML entities for Han characters in Markdown source. Decode them when writing
+plain prose or copy in a UTF-8 locale. Use the appropriate encoding at the
+destination.
 
 For JustUI file changes or snapshot audits, use the
 [read-only checker](scripts/check-justui-copy.mjs) as described in the
