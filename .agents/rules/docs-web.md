@@ -152,8 +152,7 @@ code, fix it and remove the comment. Never add a new legacy disable.
 
 ## i18n
 
-- Locales come from `src/lib/i18n.ts` (`en`, `id`). `cn` is an inactive
-  placeholder.
+- Locales come from `src/lib/i18n.ts` (`en`, `id`, `cn`).
 - UI strings live in `src/lib/*-translations.ts` as one dictionary interface
   per module and `satisfies Record<Locale, Dict>`. Why: a missing ID key
   fails `tsc`, not a user.

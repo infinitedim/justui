@@ -54,7 +54,7 @@ from its `skills:` list. Do not load a skill "just in case".
 | Any UI or visual work (Flutter or web) | `justui-design`                                |
 | Rust CLI                               | `rust-expert`                                  |
 | Docs site code                         | `typescript-expert` or `senior-frontend` (one) |
-| Docs i18n or copy                      | `i18n-localization`                            |
+| Docs i18n or copy                      | `i18n-localization`, `formal-mandarin-writing` (`cn`) |
 | SEO, metadata, sitemap                 | `nextjs-seo-indexing`                          |
 | Security review                        | `justui-security`                              |
 | Dependency audit                       | `security-scanning-security-dependencies`      |
