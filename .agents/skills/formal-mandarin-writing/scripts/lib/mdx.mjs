@@ -70,7 +70,7 @@ function jsxShape(node) {
 
 function recordLink(result, type, url) {
   const target = url.replace(
-    /^\/(?:en|cn)(?=$|\/|[#?])/,
+    /^\/(?:en|cn)(?=$|\/(?!\/)|[#?])/,
     (match, _offset, whole) => (whole[match.length] === '/' ? '' : '/'),
   );
   const hash = target.indexOf('#');

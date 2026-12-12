@@ -189,6 +189,10 @@ test('normalizes root locale links while keeping distinct non-locale paths', (t)
   write(root, page('en'), fixtures.en + '\n[Enable](/enable)\n');
   write(root, page('cn'), fixtures.cn + '\n[\u9996\u9875](/cn)\n');
   assert.match(check(root, 1, '--changed'), /Changed MDX links/);
+
+  write(root, page('en'), fixtures.en + '\n[Ext](//evil.example/a#h)\n');
+  write(root, page('cn'), fixtures.cn + '\n[Same](/cn//evil.example/a#h)\n');
+  assert.match(check(root, 1, '--changed'), /Changed MDX links/);
 });
 
 test('unwraps nested as const and satisfies expressions in dictionary entries', (t) => {
