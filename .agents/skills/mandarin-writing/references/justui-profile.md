@@ -23,8 +23,8 @@ overrides.
 From the repository root, run the mode appropriate to the task.
 
 ```sh
-node .agents/skills/formal-mandarin-writing/scripts/check-justui-copy.mjs --changed
-node .agents/skills/formal-mandarin-writing/scripts/check-justui-copy.mjs --ref HEAD
+node .agents/skills/mandarin-writing/scripts/check-justui-copy.mjs --changed
+node .agents/skills/mandarin-writing/scripts/check-justui-copy.mjs --ref HEAD
 ```
 
 `--changed` reviews relevant staged, unstaged, deleted, and untracked copy

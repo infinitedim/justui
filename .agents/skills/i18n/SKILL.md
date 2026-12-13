@@ -1,14 +1,26 @@
 ---
-name: i18n-localization
-description: "Internationalization and localization patterns. Detecting hardcoded strings, managing translations, locale files, RTL support."
-risk: safe
-source: community
-date_added: "2026-02-27"
+name: i18n
+description: Manage internationalization and localization, including locale files, translation workflows, hardcoded strings, and RTL support. Route JustUI writing tasks to the skill for the target language.
+metadata:
+  risk: safe
+  source: community
+  date_added: "2026-02-27"
 ---
 
 # i18n & Localization
 
 > Internationalization (i18n) and Localization (L10n) best practices.
+
+## JustUI writing skills
+
+Load the skill for the target locale when writing or reviewing JustUI docs
+or UI copy. For tasks spanning locales, use the matching skill for each one.
+
+| JustUI locale | Writing skill |
+| ------------- | ------------- |
+| `cn` (Simplified Chinese) | [mandarin-writing](../mandarin-writing/SKILL.md) |
+| `en` (English) | [english-writing](../english-writing/SKILL.md) |
+| `id` (Indonesian) | [indonesian-writing](../indonesian-writing/SKILL.md) |
 
 ---
 

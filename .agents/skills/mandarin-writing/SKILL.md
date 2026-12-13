@@ -1,9 +1,11 @@
 ---
-name: formal-mandarin-writing
+name: mandarin-writing
 description: Write, translate, and review formal Simplified Chinese (zh-Hans) for developer documentation, product UI copy, and formal prose. Use for Mandarin register edits, translation fidelity, CJK typography, or JustUI cn MDX and dictionaries.
 ---
 
-# Formal Mandarin writing
+# Mandarin writing
+
+Use [i18n](../i18n/SKILL.md) for shared localization workflows.
 
 1. Identify the audience, target locale, deliverable, and source of truth.
    Default to modern Simplified Chinese and use the register suited to the task.

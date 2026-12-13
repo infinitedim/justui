@@ -33,7 +33,7 @@ do not change what the workspace or its tools currently run.
   successfully does not establish that the code type-checks.
 - A toolchain migration must account for typed ESLint, Next editor tooling,
   Fumadocs MDX, and the Mandarin checker under
-  `.agents/skills/formal-mandarin-writing/scripts/`. That checker imports the
+  `.agents/skills/mandarin-writing/scripts/`. That checker imports the
   installed compiler for AST operations. Probe its actual API calls before
   substituting a native compiler.
 

@@ -11,4 +11,4 @@ Use for Indonesian documentation, UI copy, and translations into Indonesian.
 
 ## Localization workflow
 
-Use [i18n-localization](../i18n-localization/SKILL.md) for shared localization workflows.
+Use [i18n](../i18n/SKILL.md) for shared localization workflows.
