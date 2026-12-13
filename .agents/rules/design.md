@@ -5,7 +5,7 @@ description: "Apply to any UI, visual, layout, motion, copy or accessibility wor
 
 # Design
 
-Load the `justui-design` skill for the process (design read, checklists).
+Load the `ui-ux-expert` skill and its `references/justui-profile.md` for the process (design read, checklists).
 This file holds the constraints.
 
 ## Two different design surfaces
@@ -128,7 +128,7 @@ product features, not decoration. Keep them; make them accurate.
 - New page, new section or new component: open it with the Playwright MCP
   tools, capture the 4
   preset/theme combinations at 360, 768 and 1280 widths, review them against
-  this file and the `justui-design` checklist, fix what fails, and say what
+  this file and the `ui-ux-expert` checklist, fix what fails, and say what
   you checked in the summary. Also add the Playwright visual snapshot test
   (see `docs-web.md`).
 - Small changes (spacing, a color token swap, copy): confirm the change uses

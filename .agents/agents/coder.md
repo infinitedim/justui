@@ -6,10 +6,9 @@ mainAgent: false
 subagent: true
 skills:
   - skills/flutter-expert
-  - skills/ui-a11y
+  - skills/ui-ux-expert
   - skills/rust-expert
   - skills/typescript-expert
-  - skills/justui-design
   - skills/i18n-localization
 ---
 

@@ -5,8 +5,7 @@ model: pro
 mainAgent: false
 subagent: true
 skills:
-  - skills/justui-design
-  - skills/ui-a11y
+  - skills/ui-ux-expert
 ---
 
 # Design reviewer

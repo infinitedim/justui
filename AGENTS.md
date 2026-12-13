@@ -50,8 +50,8 @@ from its `skills:` list. Do not load a skill "just in case".
 | Task                                   | Skills                                         |
 | -------------------------------------- | ---------------------------------------------- |
 | Planning, delegation, review (Tier 1+) | `justui-team`                                  |
-| Flutter component or token work        | `flutter-expert`, `ui-a11y`                    |
-| Any UI or visual work (Flutter or web) | `justui-design`                                |
+| Flutter component or token work        | `flutter-expert`, `ui-ux-expert`               |
+| Any UI or visual work (Flutter or web) | `ui-ux-expert`                                 |
 | Rust CLI                               | `rust-expert`                                  |
 | Docs site code                         | `typescript-expert` or `senior-frontend` (one) |
 | Docs i18n or copy                      | `i18n-localization`, `formal-mandarin-writing` (`cn`) |
@@ -61,8 +61,8 @@ from its `skills:` list. Do not load a skill "just in case".
 | Release, changelog                     | `changelog-generator`                          |
 | Monorepo structure                     | `monorepo-architect`                           |
 
-`taste-skill` is a generic landing-page skill and is not used in this repo.
-`justui-design` is its JustUI fork. `cc-skill-security-review` is a generic
+`taste-skill` is a generic landing-page skill and is not used in this repo;
+use `ui-ux-expert` (`references/justui-profile.md`) instead. `cc-skill-security-review` is a generic
 web-app checklist (auth, SQL, payments) and is not used; `justui-security`
 replaces it.
 
