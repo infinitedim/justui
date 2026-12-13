@@ -1,9 +1,9 @@
 # Tata bahasa dan ragam
 
 - Gunakan bahasa Indonesia baku yang lugas untuk docs. Hilangkan sapaan
-  ketika kalimat perintah sudah jelas. Gunakan `Anda` kalau situasi
-  memang formal dan memerlukan sapaan. Pertahankan `kamu` pada permukaan
-  yang sudah menggunakannya secara konsisten.
+  ketika kalimat perintah sudah jelas. JustUI memakai ragam santai
+  profesional dengan sapaan `kamu` jika diperlukan. Untuk tulisan
+  formal di luar JustUI, gunakan `Anda` jika situasinya memerlukan sapaan.
 - Dalam langkah yang mengharuskan pembaca bertindak, sebut tindakannya
   langsung. Gunakan bentuk pasif jika objek atau hasil lebih penting,
   seperti `Tombol dinonaktifkan saat onPressed bernilai null`. Sebut

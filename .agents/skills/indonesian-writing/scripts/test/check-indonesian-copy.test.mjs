@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const checker = fileURLToPath(new URL('../check-indonesian-copy.mjs', import.meta.url));
 const docs = fileURLToPath(new URL('../../../../../apps/docs/', import.meta.url));
@@ -220,4 +220,89 @@ test('missing coverage and changed canonical format contracts are surfaced', (t)
   assert.match(check(root, 1, '--changed'), /UNAVAILABLE .*formatMessage/);
   const missingDeps = fixture(t, false);
   assert.match(check(missingDeps, 1, '--ref', 'HEAD'), /UNAVAILABLE/);
+});
+
+test('oversized source input reports unavailable coverage before parsing', (t) => {
+  const root = fixture(t);
+  truncateSync(join(root, idPage), 8 * 1024 * 1024 + 1);
+  assert.match(check(root, 1, '--changed'), /UNAVAILABLE .*File exceeds the 8 MiB input limit/);
+  git(root, 'add', idPage);
+  git(root, 'commit', '-qm', 'large document fixture');
+  assert.match(check(root, 1, '--ref', 'HEAD'), /UNAVAILABLE .*File exceeds the 8 MiB input limit/);
+});
+
+test('large relative link targets are checked by metadata only', (t) => {
+  const root = fixture(t);
+  for (const locale of ['en', 'id']) {
+    const file = locale === 'en' ? enPage : idPage;
+    write(root, file, button(locale).replace('./guide', './linked.txt'));
+    const asset = `apps/docs/content/docs/${locale}/linked.txt`;
+    write(root, asset, '');
+    truncateSync(join(root, asset), 17 * 1024 * 1024);
+  }
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'large link target fixture');
+  check(root, 0, '--ref', 'HEAD');
+});
+
+test('link diagnostics omit query and fragment contents', (t) => {
+  const root = fixture(t);
+  write(root, idPage, button('id').replace('./guide', './absent?view=fixture-query#fixture-fragment'));
+  const output = check(root, 1, '--changed');
+  assert.match(output, /Broken local relative link at line/);
+  assert.doesNotMatch(output, /fixture-query|fixture-fragment/);
+});
+
+test('snapshot audit leaves missing partial-clone blobs unavailable', (t) => {
+  const source = fixture(t);
+  git(source, 'config', 'uploadpack.allowFilter', 'true');
+  git(source, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  const root = mkdtempSync(join(tmpdir(), 'justui-indonesian-partial-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(source, '-c', 'protocol.file.allow=always', 'clone', '--filter=blob:none',
+    '--no-checkout', pathToFileURL(source).href, root);
+  mkdirSync(join(root, 'apps/docs'), { recursive: true });
+  symlinkSync(join(docs, 'node_modules'), join(root, 'apps/docs/node_modules'), 'dir');
+  const packs = join(root, '.git/objects/pack');
+  const before = readdirSync(packs);
+  assert.match(check(root, 1, '--ref', 'HEAD'), /UNAVAILABLE/);
+  assert.deepEqual(readdirSync(packs), before);
+});
+
+test('checker detects moved code fences and changed inline JustUI commands', (t) => {
+  const root = fixture(t);
+  const source = button('id');
+  const fence = source.match(/~~~sh[\s\S]*?~~~/)[0];
+  write(root, idPage, source.replace(fence, '').replace('</Tabs>', `</Tabs>\n\n${fence}`));
+  assert.match(check(root, 1, '--changed'), /Changed MDX fences/);
+
+  write(root, enPage, `${button('en')}\nRun \`justui add button\`.\n`);
+  write(root, idPage, `${source}\nJalankan \`justui add card\`.\n`);
+  assert.match(check(root, 1, '--changed'), /Changed MDX commands/);
+});
+
+test('layout retains the en contract on shared fields and id MDX uses the JustUI voice', (t) => {
+  const root = fixture(t);
+  write(root, layout, overrides.replace('displayName: "English"', 'displayName: "English", search: "Find {term}"'));
+  write(root, idPage, `${button('id')}\nAnda dapat menggunakan tombol ini.\n`);
+  const output = check(root, 1, '--changed');
+  assert.match(output, /Changed field shape or placeholder counts .* between en and id/);
+  assert.match(output, /when addressing the reader in JustUI id MDX/);
+});
+
+test('locale-prefixed docs links must reach a page or the component catalog', (t) => {
+  const root = fixture(t);
+  for (const [locale, path] of [['en', enPage], ['id', idPage]]) {
+    write(root, path, button(locale).replace(`/${locale}/docs/guide`, `/${locale}/docs/absent`));
+  }
+  assert.match(check(root, 1, '--changed'), /Broken locale docs link/);
+  for (const [locale, path] of [['en', enPage], ['id', idPage]]) {
+    write(root, path, button(locale).replace(`/${locale}/docs/guide`, `/${locale}/docs/components`));
+  }
+  write(root, 'apps/docs/src/app/[lang]/docs/components/page.tsx', 'export default function Page() { return null; }\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'component catalog route');
+  check(root, 0, '--ref', 'HEAD');
+  write(root, idPage, button('id').replace('/id/docs/guide', '/id/docs/components#catalog'));
+  check(root, 0, '--changed');
 });

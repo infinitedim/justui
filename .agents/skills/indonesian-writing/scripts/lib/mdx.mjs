@@ -2,6 +2,8 @@ import { posix } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { auditPageProse } from './prose.mjs';
 
+export const catalogPage = 'apps/docs/src/app/[lang]/docs/components/page.tsx';
+
 const MAX_MDX_DEPTH = 256;
 const skippedBlockTypes = new Set([
   'code', 'mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression', 'definition', 'html',
@@ -93,22 +95,41 @@ function recordLink(result, type, url, node) {
   if (localAnchor) result.anchors.push(target);
 }
 
-function relativeLinkExists(root, path, type, read) {
-  if (path === root) return type !== 'image' && read(`${root}/index.mdx`) !== null;
-  if (type === 'image' || posix.extname(path)) return read(path) !== null;
-  return read(`${path}.mdx`) !== null || read(`${path}/index.mdx`) !== null;
+function relativeLinkExists(root, path, type, exists) {
+  if (path === root) return type !== 'image' && exists(`${root}/index.mdx`);
+  if (type === 'image' || posix.extname(path)) return exists(path);
+  return exists(`${path}.mdx`) || exists(`${path}/index.mdx`);
 }
 
-function auditLocalLinks(result, file, read, report) {
+function auditAbsoluteDocsLink({ type, url, line }, file, exists, report) {
+  if (type === 'image') return;
+  const match = /^\/(en|id)\/docs(?:\/([^?#]*))?(?:[?#]|$)/.exec(url);
+  if (!match) return;
+  const [, locale, rawSlug = ''] = match;
+  const slug = rawSlug.replace(/\/+$/, '') || 'introduction';
+  if (slug === 'components' && exists(catalogPage)) return;
+  const root = `apps/docs/content/docs/${locale}`;
+  const path = posix.normalize(posix.join(root, slug));
+  if (!path.startsWith(`${root}/`) || !relativeLinkExists(root, path, type, exists)) {
+    report('FAIL', file, `Broken locale docs link at line ${line}`);
+  }
+}
+
+function auditLocalLinks(result, file, exists, report) {
   const root = file.split('/').slice(0, 5).join('/');
-  for (const { type, url, line } of result.destinations) {
-    if (!url || /^[#?/]/.test(url) || external.test(url)) continue;
+  for (const link of result.destinations) {
+    const { type, url, line } = link;
+    if (!url || /^[#?]/.test(url) || external.test(url)) continue;
+    if (url.startsWith('/')) {
+      auditAbsoluteDocsLink(link, file, exists, report);
+      continue;
+    }
     const clean = url.split(/[?#]/, 1)[0];
     const path = posix.normalize(posix.join(posix.dirname(file), clean)).replace(/\/+$/, '');
     if (path !== root && !path.startsWith(`${root}/`)) {
-      report('FAIL', file, `Local relative link escapes locale docs root "${url}" at line ${line}`);
-    } else if (!relativeLinkExists(root, path, type, read)) {
-      report('FAIL', file, `Broken local relative link "${url}" at line ${line}`);
+      report('FAIL', file, `Local relative link escapes locale docs root at line ${line}`);
+    } else if (!relativeLinkExists(root, path, type, exists)) {
+      report('FAIL', file, `Broken local relative link at line ${line}`);
     }
   }
 }
@@ -126,7 +147,7 @@ function summarize(parser, source, file, report) {
   const result = {
     frontmatter: Object.keys(data).sort(),
     fixedMeta: Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'title' && key !== 'description')),
-    headings: [], links: [], anchors: [], fences: [], jsx: [], inline: [], embedded: [], codeCells: [],
+    headings: [], links: [], anchors: [], fences: [], jsx: [], inline: [], commands: [], embedded: [], codeCells: [],
     invalidTabs: [], destinations: [],
     prose: { title: data.title, headings: [], segments: [] },
   };
@@ -152,8 +173,10 @@ function summarize(parser, source, file, report) {
       const url = definitions.get(node.identifier);
       if (url !== undefined) recordLink(result, node.type.replace('Reference', ''), url, node);
     } else if (node.type === 'heading') result.headings.push(node.depth);
-    else if (node.type === 'inlineCode') result.inline.push(node.value);
-    else if (node.type === 'code') result.fences.push([node.lang, node.meta, node.value]);
+    else if (node.type === 'inlineCode') {
+      const target = /^justui[ \t]+\S/.test(node.value) ? result.commands : result.inline;
+      target.push(node.value);
+    } else if (node.type === 'code') result.fences.push([parents, node.lang, node.meta, node.value]);
     else if (node.type === 'tableRow') {
       result.codeCells.push(node.children.map((cell) =>
         cell.children.length === 1 && cell.children[0].type === 'inlineCode'
@@ -166,6 +189,7 @@ function summarize(parser, source, file, report) {
   walk(ast, collect);
   extractBlocks(ast, result.prose);
   result.inline.sort();
+  result.commands.sort();
   return result;
 }
 
@@ -231,7 +255,10 @@ function extractBlocks(rootAst, result) {
   }
 }
 
-export function auditMdx(parser, enFile, idFile, en, id, read, report) {
+export function auditMdx(parser, enFile, idFile, en, id, exists, report) {
+  if (/\bAnda\b/i.test(id)) {
+    report('FAIL', idFile, 'Use "kamu" when addressing the reader in JustUI id MDX');
+  }
   const source = parsePage(parser, en, enFile, report);
   const target = parsePage(parser, id, idFile, report);
   if (!source || !target) return;
@@ -239,9 +266,9 @@ export function auditMdx(parser, enFile, idFile, en, id, read, report) {
     if (page.invalidTabs.length) {
       report('FAIL', file, `Unmatched Tabs.items and Tab.value at line(s) ${page.invalidTabs.join(', ')}`);
     }
-    auditLocalLinks(page, file, read, report);
+    auditLocalLinks(page, file, exists, report);
   }
-  for (const key of ['frontmatter', 'fixedMeta', 'headings', 'links', 'fences', 'jsx', 'embedded', 'codeCells']) {
+  for (const key of ['frontmatter', 'fixedMeta', 'headings', 'links', 'fences', 'commands', 'jsx', 'embedded', 'codeCells']) {
     if (!isDeepStrictEqual(source[key], target[key])) report('FAIL', idFile, `Changed MDX ${key}`);
   }
   for (const key of ['inline', 'anchors']) {

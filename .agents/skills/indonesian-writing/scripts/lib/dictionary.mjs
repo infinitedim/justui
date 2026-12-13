@@ -89,9 +89,10 @@ function flatten(ts, rootNode, target, file, report) {
   return true;
 }
 
-function compareFields(source, target, sourceLocale, placeholders, file, report) {
+function compareFields(source, target, { sourceLocale, partial = false, placeholders, file, report }) {
   const tokens = (value) => typeof value === 'string' ? (value.match(placeholders) ?? []).sort() : value;
-  for (const field of new Set([...source.keys(), ...target.keys()])) {
+  const fields = partial ? source.keys() : new Set([...source.keys(), ...target.keys()]);
+  for (const field of fields) {
     if (!source.has(field) || !target.has(field)) {
       report('FAIL', file, `Missing dictionary field ${field} in ${source.has(field) ? 'id' : sourceLocale}`);
     } else if (!isDeepStrictEqual(tokens(source.get(field)), tokens(target.get(field)))) {
@@ -118,15 +119,20 @@ export function auditDictionary({ ts, placeholders }, file, text, partialEnglish
   if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
   const table = tables[0];
   const sourceLocale = partialEnglish ? 'cn' : 'en';
-  if (!table.has(sourceLocale) || !table.has('id')) {
-    report('FAIL', file, `Expected dictionary entries for ${sourceLocale} and id`);
+  if (!table.has('en') || !table.has(sourceLocale) || !table.has('id')) {
+    report('FAIL', file, `Expected dictionary entries for ${partialEnglish ? 'en, cn, and id' : 'en and id'}`);
     return;
   }
   const sourceFields = new Map();
   const idFields = new Map();
   if (!flatten(ts, table.get(sourceLocale), sourceFields, file, report) ||
       !flatten(ts, table.get('id'), idFields, file, report)) return;
-  compareFields(sourceFields, idFields, sourceLocale, placeholders, file, report);
+  compareFields(sourceFields, idFields, { sourceLocale, placeholders, file, report });
+  if (partialEnglish) {
+    const enFields = new Map();
+    if (!flatten(ts, table.get('en'), enFields, file, report)) return;
+    compareFields(enFields, idFields, { sourceLocale: 'en', partial: true, placeholders, file, report });
+  }
   for (const [field, value] of idFields) {
     if (typeof value !== 'string') continue;
     const isAutonym = file === autonymFile && field === autonymField;

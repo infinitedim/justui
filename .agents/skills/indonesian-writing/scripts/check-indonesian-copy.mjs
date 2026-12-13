@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { readContracts } from '../../english-writing/scripts/lib/contracts.mjs';
 import { loadMdxParser } from '../../english-writing/scripts/lib/mdx.mjs';
 import { auditDictionary } from './lib/dictionary.mjs';
-import { auditMdx } from './lib/mdx.mjs';
+import { auditMdx, catalogPage } from './lib/mdx.mjs';
 
 const docs = 'apps/docs';
 const content = `${docs}/content/docs`;
 const layout = `${docs}/src/lib/layout.shared.tsx`;
 const charsetTest = `${docs}/test/ascii-purity.test.ts`;
 const formatter = `${docs}/src/lib/format-message.ts`;
+const inputLimitMiB = 8;
+const inputLimit = inputLimitMiB * 1024 * 1024;
 const scope = [`${content}/en`, `${content}/id`, `${docs}/src/lib`, charsetTest];
 const usage = 'Usage: node check-indonesian-copy.mjs --changed | --ref <commit> [--strict]';
 const isDictionary = (file) =>
@@ -28,6 +30,7 @@ function git(cwd, args) {
   const options = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'diff.autoRefreshIndex=false'];
   return execFileSync('git', [...options, ...args], {
     cwd,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
     maxBuffer: 16 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -49,8 +52,35 @@ function verifyWorktreeSegments(root, file) {
   return 'ok';
 }
 
-function worktreeReader(root) {
-  return (file) => {
+function checkInputSize(size) {
+  if (!Number.isSafeInteger(size) || size < 0) throw new Error('Invalid input size');
+  if (size > inputLimit) throw new Error(`File exceeds the ${inputLimitMiB} MiB input limit`);
+}
+
+function readWorktreeFile(path) {
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const fd = openSync(path, flags);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw new Error('Expected a regular file without symlinks');
+    checkInputSize(stat.size);
+    // One extra byte detects growth without allocating beyond the checked size.
+    const bytes = Buffer.allocUnsafe(stat.size + 1);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const count = readSync(fd, bytes, offset, bytes.length - offset, null);
+      if (count === 0) break;
+      offset += count;
+    }
+    if (offset !== stat.size) throw new Error('File size changed while checking');
+    return bytes.subarray(0, offset);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function worktreeReaders(root) {
+  const regularPath = (file) => {
     const status = verifyWorktreeSegments(root, file);
     if (status === 'missing' || status === 'notdir') return null;
     const fullPath = join(root, file);
@@ -62,7 +92,7 @@ function worktreeReader(root) {
       if (resolved !== fullPath || relative(root, resolved).startsWith('..')) {
         throw new Error('Expected a regular file without symlinks');
       }
-      return readFileSync(fullPath);
+      return fullPath;
     } catch (error) {
       if ((error.code === 'ENOENT' || error.code === 'ENOTDIR') && verifyWorktreeSegments(root, file) !== 'ok') {
         return null;
@@ -70,26 +100,44 @@ function worktreeReader(root) {
       throw error;
     }
   };
+  return {
+    exists: (file) => regularPath(file) !== null,
+    read: (file) => {
+      const path = regularPath(file);
+      return path === null ? null : readWorktreeFile(path);
+    },
+  };
+}
+
+function snapshotReaders(root, ref) {
+  const paths = new Map(nulPaths(git(root, ['ls-tree', '-r', '-z', ref, '--', ...scope, catalogPage]))
+    .map((entry) => {
+      const tab = entry.indexOf('\t');
+      return [entry.slice(tab + 1), entry.slice(0, tab).split(' ')];
+    }));
+  const regularBlob = (file) => {
+    const [mode, type, object] = paths.get(file) ?? [];
+    if (!mode) return null;
+    if (type !== 'blob' || !['100644', '100755'].includes(mode)) {
+      throw new Error('Expected a regular file in the snapshot');
+    }
+    return object;
+  };
+  return {
+    files: [...paths.keys()],
+    exists: (file) => regularBlob(file) !== null,
+    read: (file) => {
+      const object = regularBlob(file);
+      if (object === null) return null;
+      const size = git(root, ['cat-file', '-s', object]).toString('ascii').trim();
+      checkInputSize(Number(size));
+      return git(root, ['cat-file', 'blob', object]);
+    },
+  };
 }
 
 function selectInputs(root, ref) {
-  if (ref) {
-    const paths = new Map(nulPaths(git(root, ['ls-tree', '-r', '-z', ref, '--', ...scope]))
-      .map((entry) => {
-        const tab = entry.indexOf('\t');
-        return [entry.slice(tab + 1), entry.slice(0, tab).split(' ')];
-      }));
-    const read = (file) => {
-      const [mode, type, object] = paths.get(file) ?? [];
-      if (!mode) return null;
-      if (type !== 'blob' || !['100644', '100755'].includes(mode)) {
-        throw new Error('Expected a regular file in the snapshot');
-      }
-      return git(root, ['cat-file', 'blob', object]);
-    };
-    return { files: [...paths.keys()], read };
-  }
-  const read = worktreeReader(root);
+  if (ref) return snapshotReaders(root, ref);
   const diff = ['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv'];
   const staged = nulPaths(git(root, [...diff, '--cached', 'HEAD', '--', ...scope]));
   const unstaged = nulPaths(git(root, [...diff, '--', ...scope]));
@@ -100,7 +148,7 @@ function selectInputs(root, ref) {
       files.add(file);
     }
   }
-  return { files: [...files], read };
+  return { files: [...files], ...worktreeReaders(root) };
 }
 
 function tryCheck(report, file, check) {
@@ -148,7 +196,7 @@ function inspectDictionary(file, read, contracts, report) {
   auditDictionary(contracts, file, bytes.toString('utf8'), file === layout, report);
 }
 
-function inspectPair(page, read, contracts, parser, report) {
+function inspectPair(page, { read, exists }, contracts, parser, report) {
   const enFile = `${content}/en/${page}`;
   const idFile = `${content}/id/${page}`;
   const en = read(enFile);
@@ -157,17 +205,18 @@ function inspectPair(page, read, contracts, parser, report) {
   if (!en || !id) report('FAIL', idFile, `Missing ${en ? 'id' : 'en'} MDX peer`);
   if (en) contracts.checkEncoding(enFile.slice(docs.length + 1), en, report, enFile);
   if (id) contracts.checkEncoding(idFile.slice(docs.length + 1), id, report, idFile);
-  if (en && id && parser) auditMdx(parser, enFile, idFile, en.toString('utf8'), id.toString('utf8'), read, report);
+  if (en && id && parser) auditMdx(parser, enFile, idFile, en.toString('utf8'), id.toString('utf8'), exists, report);
 }
 
-function inspect(files, read, contracts, parser, report) {
+function inspect(inputs, contracts, parser, report) {
+  const { files, read } = inputs;
   const pairs = new Set(files.filter(isPage).map((file) => file.slice(content.length + 4)));
   const dictionaries = files.filter(isDictionary);
   for (const file of dictionaries) {
     tryCheck(report, file, () => inspectDictionary(file, read, contracts, report));
   }
   for (const page of pairs) {
-    tryCheck(report, `${content}/id/${page}`, () => inspectPair(page, read, contracts, parser, report));
+    tryCheck(report, `${content}/id/${page}`, () => inspectPair(page, inputs, contracts, parser, report));
   }
   return { pairs: pairs.size, dictionaries: dictionaries.length };
 }
@@ -209,9 +258,9 @@ async function main(args) {
       return 2;
     }
   }
-  const { files, read } = selectInputs(root, ref);
+  const inputs = selectInputs(root, ref);
   const required = (file) => {
-    const bytes = read(file);
+    const bytes = inputs.read(file);
     if (!bytes) throw new Error(`Missing ${file}`);
     return bytes.toString('utf8');
   };
@@ -221,7 +270,7 @@ async function main(args) {
   const packageRequire = createRequire(join(root, docs, 'package.json'));
   const contracts = readContracts(packageRequire('typescript'), required(charsetTest), required(formatter));
   let parser;
-  if (files.some(isPage)) {
+  if (inputs.files.some(isPage)) {
     try {
       parser = await loadMdxParser(packageRequire);
     } catch {
@@ -229,7 +278,7 @@ async function main(args) {
       report('UNAVAILABLE', 'MDX parser', 'Install the repository docs dependencies to check MDX structure.');
     }
   }
-  const { pairs, dictionaries } = inspect(files, read, contracts, parser, report);
+  const { pairs, dictionaries } = inspect(inputs, contracts, parser, report);
   return emitSummary(diagnostics, pairs, dictionaries);
 }
 
