@@ -32,8 +32,23 @@ function git(cwd, args) {
   });
 }
 
+function verifyWorktreeSegments(root, file) {
+  const parts = file.split('/').filter(Boolean);
+  let cur = root;
+  for (let i = 0; i < parts.length; i++) {
+    cur = join(cur, parts[i]);
+    const st = lstatSync(cur, { throwIfNoEntry: false });
+    if (!st) return 'missing';
+    if (st.isSymbolicLink()) throw new Error('Expected a regular file without symlinks');
+    if (i < parts.length - 1 && !st.isDirectory()) return 'notdir';
+  }
+  return 'ok';
+}
+
 function worktreeReader(root) {
   return (file) => {
+    const status = verifyWorktreeSegments(root, file);
+    if (status === 'missing' || status === 'notdir') return null;
     const fullPath = join(root, file);
     try {
       const stat = lstatSync(fullPath, { throwIfNoEntry: false });
@@ -45,7 +60,9 @@ function worktreeReader(root) {
       }
       return readFileSync(fullPath);
     } catch (error) {
-      if (error.code === 'ENOENT' && !lstatSync(fullPath, { throwIfNoEntry: false })) return null;
+      if ((error.code === 'ENOENT' || error.code === 'ENOTDIR') && verifyWorktreeSegments(root, file) !== 'ok') {
+        return null;
+      }
       throw error;
     }
   };

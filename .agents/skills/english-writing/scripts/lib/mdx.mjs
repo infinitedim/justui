@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const docsRoot = 'apps/docs/content/docs/en';
+const MAX_MDX_DEPTH = 256;
 const isJsx = ({ type }) => type === 'mdxJsxFlowElement' || type === 'mdxJsxTextElement';
 const attribute = (node, name) => node.attributes.find((item) => item.name === name)?.value;
 const skippedBlockTypes = new Set([
@@ -48,9 +49,21 @@ function tabsMatch(node) {
   return labels.length > 0 && new Set(labels).size === labels.length && isDeepStrictEqual(labels, values);
 }
 
-function walk(node, callback) {
-  callback(node);
-  for (const child of node.children ?? []) walk(child, callback);
+function walk(rootNode, callback, onDepthExceeded) {
+  const stack = [{ node: rootNode, depth: 0 }];
+  while (stack.length > 0) {
+    const { node, depth } = stack.pop();
+    if (depth > MAX_MDX_DEPTH) {
+      onDepthExceeded?.();
+      return false;
+    }
+    callback(node);
+    const children = node.children ?? [];
+    for (let i = children.length - 1; i >= 0; i--) {
+      stack.push({ node: children[i], depth: depth + 1 });
+    }
+  }
+  return true;
 }
 
 function checkRelativeTarget(file, url, line, isAsset, read, report) {
@@ -63,19 +76,30 @@ function checkRelativeTarget(file, url, line, isAsset, read, report) {
     report('FAIL', file, `Local relative link escapes English docs root "${url}" at line ${line}`);
     return;
   }
-  const found = isAsset || posix.extname(normalized)
-    ? read(normalized) !== null
-    : read(`${normalized}.mdx`) !== null || read(`${normalized}/index.mdx`) !== null;
+  let found = false;
+  if (normalized === docsRoot) {
+    found = !isAsset && read(`${docsRoot}/index.mdx`) !== null;
+  } else if (isAsset || posix.extname(normalized)) {
+    found = read(normalized) !== null;
+  } else {
+    found = read(`${normalized}.mdx`) !== null || read(`${normalized}/index.mdx`) !== null;
+  }
   if (!found) report('FAIL', file, `Broken local relative link "${url}" at line ${line}`);
 }
 
 function inspectStructure(ast, file, read, report) {
   const definitions = new Map();
+  let exceeded = false;
+  const onExceed = () => { exceeded = true; };
   walk(ast, (node) => {
     if (node.type === 'definition' && !definitions.has(node.identifier)) {
       definitions.set(node.identifier, node.url);
     }
-  });
+  }, onExceed);
+  if (exceeded) {
+    report('FAIL', file, `MDX nesting depth exceeds ${MAX_MDX_DEPTH}`);
+    return;
+  }
   const invalidTabs = [];
   walk(ast, (node) => {
     const line = node.position?.start?.line ?? 1;
@@ -89,52 +113,59 @@ function inspectStructure(ast, file, read, report) {
       const url = definitions.get(node.identifier);
       if (url !== undefined) checkRelativeTarget(file, url, line, node.type === 'imageReference', read, report);
     }
-  });
+  }, onExceed);
+  if (exceeded) report('FAIL', file, `MDX nesting depth exceeds ${MAX_MDX_DEPTH}`);
   if (invalidTabs.length) {
     report('FAIL', file, `Unmatched Tabs.items and Tab.value at line(s) ${invalidTabs.join(', ')}`);
   }
 }
 
-function plainText(node) {
-  if (!node || skippedInlineTypes.has(node.type)) return '';
-  if (node.type === 'inlineCode' || node.type === 'break') return ' ';
-  if (node.type === 'text') return node.value;
-  if (node.type === 'link' && node.children?.length === 1 &&
-      node.children[0].type === 'text' && node.children[0].value === node.url) {
-    return ' ';
+function collectText(rootNode, includeInlineCode) {
+  const parts = [];
+  const stack = [rootNode];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || (!includeInlineCode && skippedInlineTypes.has(node.type))) continue;
+    if (node.type === 'inlineCode') { parts.push(includeInlineCode ? node.value : ' '); continue; }
+    if (node.type === 'break') { parts.push(' '); continue; }
+    if (node.type === 'text') { parts.push(node.value); continue; }
+    if (!includeInlineCode && node.type === 'link' && node.children?.length === 1 &&
+        node.children[0].type === 'text' && node.children[0].value === node.url) {
+      parts.push(' ');
+      continue;
+    }
+    const children = node.children ?? [];
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
   }
-  return (node.children ?? []).map(plainText).join('');
+  return parts.join('');
 }
 
-function rawHeadingText(node) {
-  if (!node) return '';
-  if (node.type === 'text' || node.type === 'inlineCode') return node.value;
-  if (node.type === 'break') return ' ';
-  return (node.children ?? []).map(rawHeadingText).join('');
-}
-
-function extractBlocks(node, result) {
-  if (!node || skippedBlockTypes.has(node.type)) return;
-  const line = node.position?.start?.line ?? 1;
-  if (node.type === 'heading') {
-    const headingText = rawHeadingText(node).trim();
-    result.headings.push({ depth: node.depth, text: headingText, line });
-    const text = plainText(node).trim();
-    if (text) result.segments.push({ line, text });
-    return;
+function extractBlocks(rootAst, result) {
+  const stack = [rootAst];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || skippedBlockTypes.has(node.type)) continue;
+    const line = node.position?.start?.line ?? 1;
+    if (node.type === 'heading') {
+      result.headings.push({ depth: node.depth, text: collectText(node, true).trim(), line });
+      const text = collectText(node, false).trim();
+      if (text) result.segments.push({ line, text });
+      continue;
+    }
+    if (node.type === 'paragraph' || node.type === 'tableCell') {
+      const text = collectText(node, false).trim();
+      if (text) result.segments.push({ line, text });
+      continue;
+    }
+    if (isJsx(node)) {
+      const inlineOnly = (node.children ?? []).filter((child) =>
+        ['text', 'emphasis', 'strong', 'delete', 'link', 'linkReference', 'inlineCode'].includes(child.type));
+      const text = inlineOnly.map((child) => collectText(child, false)).join('').trim();
+      if (text) result.segments.push({ line, text });
+    }
+    const children = node.children ?? [];
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
   }
-  if (node.type === 'paragraph' || node.type === 'tableCell') {
-    const text = plainText(node).trim();
-    if (text) result.segments.push({ line, text });
-    return;
-  }
-  if (isJsx(node)) {
-    const inlineOnly = (node.children ?? []).filter((child) =>
-      ['text', 'emphasis', 'strong', 'delete', 'link', 'linkReference', 'inlineCode'].includes(child.type));
-    const text = inlineOnly.map(plainText).join('').trim();
-    if (text) result.segments.push({ line, text });
-  }
-  for (const child of node.children ?? []) extractBlocks(child, result);
 }
 
 export function auditMdx(parser, file, source, read, report) {
@@ -148,6 +179,10 @@ export function auditMdx(parser, file, source, read, report) {
     }
     ast = parser.parse(parsed.body);
   } catch (error) {
+    if (error instanceof RangeError) {
+      report('FAIL', file, 'MDX nesting depth exceeded');
+      return null;
+    }
     const line = Number.isInteger(error.line) ? ` at line ${error.line}` : '';
     report('FAIL', file, `Invalid MDX or frontmatter${line}`);
     return null;

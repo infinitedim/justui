@@ -5,9 +5,19 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const objectField = Symbol('object');
 const arrayField = Symbol('array');
 
-function visit(ts, node, fn) {
-  fn(node);
-  ts.forEachChild(node, (child) => visit(ts, child, fn));
+const MAX_AST_DEPTH = 256;
+const ALLOWED_AUTONYM_FILE = 'apps/docs/src/lib/site-translations.ts';
+const ALLOWED_AUTONYM_FIELD = '["localeNames","cn"]';
+
+function visit(ts, rootNode, fn) {
+  const stack = [rootNode];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    fn(node);
+    const children = [];
+    ts.forEachChild(node, (child) => { children.push(child); });
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+  }
 }
 
 function property(ts, member) {
@@ -27,13 +37,16 @@ function regex(node, source, shape, flags = '') {
   return new RegExp(pattern, flags);
 }
 
-function pathMatcher(ts, source, node, pathName) {
+function pathMatcher(ts, source, node, pathName, depth = 0) {
+  if (depth > MAX_AST_DEPTH) {
+    throw new Error('Unsupported allowsChineseUtf8 expression depth in canonical test');
+  }
   if (ts.isParenthesizedExpression(node)) {
-    return pathMatcher(ts, source, node.expression, pathName);
+    return pathMatcher(ts, source, node.expression, pathName, depth + 1);
   }
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
-    const left = pathMatcher(ts, source, node.left, pathName);
-    const right = pathMatcher(ts, source, node.right, pathName);
+    const left = pathMatcher(ts, source, node.left, pathName, depth + 1);
+    const right = pathMatcher(ts, source, node.right, pathName, depth + 1);
     return (path) => left(path) || right(path);
   }
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken &&
@@ -143,27 +156,39 @@ function localeTables(ts, source) {
   return tables;
 }
 
-function flatten(ts, node, target, path = []) {
-  const value = unwrap(ts, node);
-  const field = JSON.stringify(path);
-  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
-    target.set(field, value.text);
-    return;
+function flatten(ts, rootNode, target, file, report) {
+  const stack = [{ node: rootNode, path: [], depth: 0 }];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current.depth > MAX_AST_DEPTH) {
+      report('FAIL', file, `Dictionary AST nesting depth exceeds ${MAX_AST_DEPTH}`);
+      return false;
+    }
+    const value = unwrap(ts, current.node);
+    const field = JSON.stringify(current.path);
+    if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
+      target.set(field, value.text);
+      continue;
+    }
+    if (ts.isArrayLiteralExpression(value)) {
+      target.set(field, arrayField);
+      for (let i = value.elements.length - 1; i >= 0; i--) {
+        stack.push({ node: value.elements[i], path: [...current.path, i], depth: current.depth + 1 });
+      }
+      continue;
+    }
+    if (!ts.isObjectLiteralExpression(value)) throw new Error(`Unsupported dictionary value at ${field}`);
+    target.set(field, objectField);
+    const used = new Set();
+    for (let i = value.properties.length - 1; i >= 0; i--) {
+      const member = value.properties[i];
+      const key = property(ts, member);
+      if (key === undefined || used.has(key)) throw new Error('Unsupported or duplicate dictionary property');
+      used.add(key);
+      stack.push({ node: member.initializer, path: [...current.path, key], depth: current.depth + 1 });
+    }
   }
-  if (ts.isArrayLiteralExpression(value)) {
-    target.set(field, arrayField);
-    value.elements.forEach((element, index) => flatten(ts, element, target, [...path, index]));
-    return;
-  }
-  if (!ts.isObjectLiteralExpression(value)) throw new Error(`Unsupported dictionary value at ${field}`);
-  target.set(field, objectField);
-  const used = new Set();
-  for (const member of value.properties) {
-    const key = property(ts, member);
-    if (key === undefined || used.has(key)) throw new Error('Unsupported or duplicate dictionary property');
-    used.add(key);
-    flatten(ts, member.initializer, target, [...path, key]);
-  }
+  return true;
 }
 
 function comparePeer(enFields, peerFields, sibling, placeholders, partialEnglish, file, report) {
@@ -180,7 +205,16 @@ function comparePeer(enFields, peerFields, sibling, placeholders, partialEnglish
 }
 
 export function auditDictionary({ ts, placeholders }, file, text, partialEnglish, report) {
-  const source = readAst(ts, file, text);
+  let source;
+  try {
+    source = readAst(ts, file, text);
+  } catch (error) {
+    if (error instanceof RangeError) {
+      report('FAIL', file, 'Dictionary nesting depth exceeded');
+      return [];
+    }
+    throw error;
+  }
   if (source.parseDiagnostics.length) {
     report('FAIL', file, 'Invalid TypeScript in dictionary');
     return [];
@@ -189,14 +223,20 @@ export function auditDictionary({ ts, placeholders }, file, text, partialEnglish
   if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
   const table = tables[0];
   const enFields = new Map();
-  flatten(ts, table.get('en'), enFields);
+  if (!flatten(ts, table.get('en'), enFields, file, report)) return [];
   for (const sibling of ['id', 'cn']) {
     if (!table.has(sibling)) continue;
     const peerFields = new Map();
-    flatten(ts, table.get(sibling), peerFields);
+    if (!flatten(ts, table.get(sibling), peerFields, file, report)) return [];
     comparePeer(enFields, peerFields, sibling, placeholders, partialEnglish, file, report);
   }
-  return [...enFields.entries()]
-    .filter(([, value]) => typeof value === 'string')
-    .map(([field, value]) => ({ field, text: value }));
+  const entries = [];
+  for (const [field, value] of enFields.entries()) {
+    if (typeof value !== 'string') continue;
+    if (/[^\x00-\x7f]/.test(value) && !(file === ALLOWED_AUTONYM_FILE && field === ALLOWED_AUTONYM_FIELD)) {
+      report('FAIL', file, `Non-ASCII character in en dictionary field ${field}`);
+    }
+    entries.push({ field, text: value });
+  }
+  return entries;
 }

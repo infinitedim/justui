@@ -9,6 +9,7 @@ import {
   auditContractionConsistency,
   auditDictionaryProse,
   auditHeadings,
+  auditMdxProse,
   auditProseSegment,
 } from '../lib/prose.mjs';
 
@@ -128,7 +129,7 @@ test('lib/prose skips code blocks, inline code, URLs, and safe idioms', () => {
     'Display "We saved your changes" after saving.',
   ].join('\n');
   auditProseSegment(componentPage, sample, 10, report);
-  auditProseSegment('apps/docs/content/docs/en/introduction.mdx', 'Click here on desktop web.', 4, report);
+  auditProseSegment('apps/docs/content/docs/en/introduction.mdx', 'Click Next on desktop web. Read file.etc.yaml first.', 4, report);
   assert.deepEqual(items, []);
 });
 
@@ -137,16 +138,16 @@ test('lib/prose flags fluff, boilerplate, will/would, first-person, click, e.g.,
   auditProseSegment(componentPage, 'The widget is designed to simply open.', 5, report);
   auditProseSegment(componentPage, 'The CLI will update and would prompt you.', 6, report);
   auditProseSegment(componentPage, "Let's check our docs before we continue.", 7, report);
-  auditProseSegment(componentPage, 'Try clicking outside (e.g., backdrop) for ratios \\ge 4.5 with grey tint.', 8, report);
+  auditProseSegment(componentPage, 'Row clicked (e.g., backdrop) for ratios \\ge 4.5 with customises and grey tint.', 8, report);
   const messages = items.map((entry) => entry.message).join('\n');
   assert.match(messages, /simply/);
   assert.match(messages, /is designed to/);
-  assert.match(messages, /Check if present simple applies \(use 'will' only for delayed\/async outcomes\)/);
+  assert.match(messages, /check if present simple applies \(use 'will' only for delayed\/async outcomes\)/);
   assert.match(messages, /first-person "Let's"/);
-  assert.match(messages, /instead of "clicking"/);
+  assert.match(messages, /instead of "clicked"/);
   assert.match(messages, /Latin abbreviation "e\.g\."/);
   assert.match(messages, /raw LaTeX comparison "\\ge"/);
-  assert.match(messages, /US English spelling instead of "grey"/);
+  assert.match(messages, /US English spelling instead of "customises"/);
 });
 
 test('lib/prose flags duplicate H1, trailing heading punctuation, and non-parallel Step headings', () => {
@@ -166,21 +167,30 @@ test('lib/prose flags duplicate H1, trailing heading punctuation, and non-parall
   assert.match(items[3].message, /Heading ends with ":" or "\."/);
 });
 
-test('lib/prose detects mixed contractions while accepting uniform contractions', () => {
+test('lib/prose flags contractions in MDX docs and cross-pair mixed contractions in dictionaries', () => {
   const mixed = collectReports();
   auditContractionConsistency(dictionary, [
     { field: '["description"]', text: 'This page is not valid.' },
-    { field: '["title"]', text: "This page isn't ready." },
+    { field: '["title"]', text: "This page doesn't respond." },
   ], mixed.report);
   assert.equal(mixed.items.length, 1);
-  assert.match(mixed.items[0].message, /Mixed contractions \("is not".*"isn't"/);
+  assert.match(mixed.items[0].message, /Mixed contractions \("is not".*"doesn't"/);
 
   const uniform = collectReports();
   auditDictionaryProse(dictionary, [
     { field: '["title"]', text: "Part 404 isn't here." },
-    { field: '["body"]', text: "It isn't in the registry." },
+    { field: '["body"]', text: "It doesn't exist in the registry." },
   ], uniform.report);
   assert.deepEqual(uniform.items, []);
+
+  const mdxContracted = collectReports();
+  auditMdxProse(guidePage, {
+    title: 'Guide',
+    headings: [],
+    segments: [{ line: 9, text: "This command doesn't edit `don't` literals." }],
+  }, mdxContracted.report);
+  assert.equal(mdxContracted.items.length, 1);
+  assert.match(mdxContracted.items[0].message, /Avoid contraction "doesn't" in technical docs/);
 });
 
 test('CLI handles help, argument validation, --strict ordering, and clean snapshot', (t) => {
@@ -318,4 +328,42 @@ test('CLI escapes control bytes, rejects broken symlinks, re-checks on contract 
   const purityPath = 'apps/docs/test/ascii-purity.test.ts';
   write(root, purityPath, readFileSync(join(root, purityPath), 'utf8') + '\n');
   assert.match(check(root, 0, '--changed'), /Checked 2 English MDX page\(s\), 2 dictionary candidate\(s\)/);
+});
+
+test('CLI blocks en dictionary non-ASCII, sibling en.mdx root escape, ENOTDIR leaks, and deep recursion', (t) => {
+  const root = fixture(t);
+  write(root, 'apps/docs/src/lib/site-translations.ts', [
+    'export const siteTranslations = {',
+    '  en: { label: "Home", localeNames: { cn: "\\u7b80\\u4f53\\u4e2d\\u6587" } },',
+    '  id: { label: "Beranda", localeNames: { cn: "\\u7b80\\u4f53\\u4e2d\\u6587" } },',
+    '};',
+  ].join('\n'));
+  assert.match(check(root, 0, '--changed'), /0 FAIL, 0 WARN, 0 UNAVAILABLE/);
+
+  write(root, dictionary, [
+    'export const dict = {',
+    '  en: { title: "Caf\\u00e9 5\\u22123" },',
+    '  id: { title: "Kafe" },',
+    '};',
+  ].join('\n'));
+  assert.match(check(root, 1, '--changed'), /Non-ASCII character in en dictionary field \[\\"title\\"\]/);
+
+  write(root, dictionary, readFileSync(join(root, dictionary), 'utf8'));
+  write(root, 'apps/docs/content/docs/en.mdx', '---\ntitle: Outside\ndescription: Sibling.\n---\n');
+  write(root, componentPage, cleanDoc + '\nSee [root](..), [esc](../..), and [sub](button/sub).\n');
+  const rootOut = check(root, 1, '--changed');
+  assert.match(rootOut, /Broken local relative link \\"\.\.\\"/);
+  assert.match(rootOut, /Local relative link escapes English docs root \\"\.\.\/\.\.\\"/);
+  assert.match(rootOut, /Broken local relative link \\"button\/sub\\"/);
+  assert.doesNotMatch(rootOut, /ENOTDIR|UNAVAILABLE\s+"/);
+
+  write(root, componentPage, '---\ntitle: Deep\ndescription: Deep.\n---\n\n' + '> '.repeat(3500) + 'Leaf\n');
+  const deepMdx = check(root, 1, '--changed');
+  assert.match(deepMdx, /FAIL .*nesting depth exceed(?:ed|s)|Invalid MDX/);
+  assert.doesNotMatch(deepMdx, /Maximum call stack|RangeError/);
+
+  write(root, componentPage, cleanDoc);
+  write(root, dictionary, `export const d = { en: ${'('.repeat(3500)}{ a: "Hi" }${')'.repeat(3500)}, id: { a: "Hai" } };`);
+  const deepTs = check(root, 1, '--changed');
+  assert.doesNotMatch(deepTs, /Maximum call stack|RangeError/);
 });

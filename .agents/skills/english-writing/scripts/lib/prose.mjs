@@ -10,10 +10,10 @@ const PROSE_RULES = [
   [
     /\b(?:will|would)\b/i,
     (match, loc) =>
-      `Avoid "${match}"${loc}; Check if present simple applies (use 'will' only for delayed/async outcomes)`,
+      `Avoid "${match}"${loc}; check if present simple applies (use 'will' only for delayed/async outcomes)`,
   ],
   [
-    /\b(?:e\.g\.|i\.e\.|etc\.)/i,
+    /(?<![.\w])(?:e\.g\.|i\.e\.|etc\.)(?![\w.])/i,
     (match, loc) => `Avoid Latin abbreviation "${match}"${loc} (use "for example", "that is", or omit)`,
   ],
   [
@@ -21,7 +21,7 @@ const PROSE_RULES = [
     (match, loc) => `Replace raw LaTeX comparison "${match}" with plain ASCII (>=, <=, or words)${loc}`,
   ],
   [
-    /\b(?:grey|colours?|behaviours?|customis(?:e|ed|ing)|utilis(?:e|ed|ing)|initialis(?:e|ed|ing))\b/i,
+    /\b(?:grey|colours?|behaviours?|customis(?:es?|ed|ing)|utilis(?:es?|ed|ing)|initialis(?:es?|ed|ing))\b/i,
     (match, loc) => `Use US English spelling instead of "${match}"${loc}`,
   ],
 ];
@@ -93,10 +93,10 @@ export function auditProseSegment(file, text, where, report) {
   }
   const personMatch = /\b(?:let's|our|we)\b/i.exec(stripQuotedSpans(cleaned));
   if (personMatch) {
-    report('WARN', file, `Avoid first-person "${personMatch[0]}" in docs prose${loc}`);
+    report('WARN', file, `Avoid first-person "${personMatch[0]}" in prose${loc}`);
   }
   if (file.includes('/components/') || file.includes('/guides/')) {
-    const clickMatch = /(?<!-)\bclick(?:s|ing)?\b/i.exec(cleaned);
+    const clickMatch = /(?<!-)\bclick(?:s|ed|ing)?\b/i.exec(cleaned);
     if (clickMatch) {
       report(
         'WARN',
@@ -107,21 +107,24 @@ export function auditProseSegment(file, text, where, report) {
   }
 }
 
+function findFirstMatch(entries, rxIndex) {
+  for (let i = 0; i < entries.length; i++) {
+    const text = typeof entries[i] === 'string' ? entries[i] : entries[i].text;
+    const cleaned = stripQuotedSpans(stripCodeAndUrls(text));
+    for (const pair of CONTRACTION_PAIRS) {
+      const match = pair[rxIndex].exec(cleaned);
+      if (match) return { label: match[0], where: entryLabel(entries[i], i) };
+    }
+  }
+  return null;
+}
+
 export function auditContractionConsistency(file, entries, report) {
   const items = Array.isArray(entries) ? entries : [entries];
-  for (const [fullLabel, shortLabel, fullRx, shortRx] of CONTRACTION_PAIRS) {
-    let fullWhere = null;
-    let shortWhere = null;
-    for (let i = 0; i < items.length; i++) {
-      const text = typeof items[i] === 'string' ? items[i] : items[i].text;
-      const cleaned = stripCodeAndUrls(text);
-      if (!fullWhere && fullRx.test(cleaned)) fullWhere = entryLabel(items[i], i);
-      if (!shortWhere && shortRx.test(cleaned)) shortWhere = entryLabel(items[i], i);
-      if (fullWhere && shortWhere) {
-        report('WARN', file, `Mixed contractions ("${fullLabel}" at ${fullWhere} and "${shortLabel}" at ${shortWhere})`);
-        break;
-      }
-    }
+  const fullHit = findFirstMatch(items, 2);
+  const shortHit = findFirstMatch(items, 3);
+  if (fullHit && shortHit) {
+    report('WARN', file, `Mixed contractions ("${fullHit.label}" at ${fullHit.where} and "${shortHit.label}" at ${shortHit.where})`);
   }
 }
 
@@ -129,8 +132,12 @@ export function auditMdxProse(file, extracted, report) {
   auditHeadings(file, extracted.title, extracted.headings, report);
   for (const { line, text } of extracted.segments) {
     auditProseSegment(file, text, line, report);
+    const cleaned = stripQuotedSpans(stripCodeAndUrls(text));
+    for (const pair of CONTRACTION_PAIRS) {
+      const match = pair[3].exec(cleaned);
+      if (match) report('WARN', file, `Avoid contraction "${match[0]}" in technical docs at line ${line}`);
+    }
   }
-  auditContractionConsistency(file, extracted.segments, report);
 }
 
 export function auditDictionaryProse(file, entries, report) {
