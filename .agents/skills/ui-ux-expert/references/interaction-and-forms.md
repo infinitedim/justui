@@ -23,11 +23,11 @@ effective index of difficulty `IDe = log2(De / We + 1)` and `We = 4.133 * SDx`
 
 Never conflate the legal accessibility floor with primary touch ergonomics:
 
-| Tier | Size / Spacing Rule | Standard / Evidence | When It Applies |
-| --- | --- | --- | --- |
-| Compliance floor (AA) | `>= 24 x 24 CSS px` OR `24 CSS px` diameter centered non-overlapping circle | WCAG 2.2 SC 2.5.8 (AA) | Every pointer target on web/desktop/dense toolbars (except inline text links, UA controls, equivalent targets, essential layouts). |
-| Primary touch rule | `>= 44 x 44 CSS px` (`44 pt` Cupertino / `48 x 48 dp` Material) | WCAG 2.2 SC 2.5.5 (AAA), Apple HIG / Flutter Cupertino, Material Design | All primary buttons, form controls, navigation tabs, and touch-capable layouts. |
-| Physical & motor-impaired | `>= 10 mm` (`1 cm`) floor; `15-20 mm` typical; `25-30 mm` for motor disabilities | Harley (2019); PMC8093950 (`9.2-9.6 mm`); Chen et al. (2013); Yu et al. (2022) | Physical device sizing, kiosk/accessibility-critical modes, older adults. |
+| Tier                      | Size / Spacing Rule                                                              | Standard / Evidence                                                            | When It Applies                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Compliance floor (AA)     | `>= 24 x 24 CSS px` OR `24 CSS px` diameter centered non-overlapping circle      | WCAG 2.2 SC 2.5.8 (AA)                                                         | Every pointer target on web/desktop/dense toolbars (except inline text links, UA controls, equivalent targets, essential layouts). |
+| Primary touch rule        | `>= 44 x 44 CSS px` (`44 pt` Cupertino / `48 x 48 dp` Material)                  | WCAG 2.2 SC 2.5.5 (AAA), Apple HIG / Flutter Cupertino, Material Design        | All primary buttons, form controls, navigation tabs, and touch-capable layouts.                                                    |
+| Physical & motor-impaired | `>= 10 mm` (`1 cm`) floor; `15-20 mm` typical; `25-30 mm` for motor disabilities | Harley (2019); PMC8093950 (`9.2-9.6 mm`); Chen et al. (2013); Yu et al. (2022) | Physical device sizing, kiosk/accessibility-critical modes, older adults.                                                          |
 
 ### Active Hit Area Beats Dead Spacing
 
@@ -82,19 +82,19 @@ conditions:
 
 ## 5. Perceptual Latency Budgets and Loading States
 
-| Latency Window | Cognitive / Perceptual Threshold | UI Pattern Rule |
-| --- | --- | --- |
-| `<= 0.1 s` (`100 ms`) | Instantaneous direct manipulation (Nielsen 1993) | Render immediate response; zero spinner or skeleton. |
-| `< 0.4 s` (`400 ms`) | Doherty Threshold (Laws of UX / Doherty & Thadani 1982) | Target pace ceiling for interactive feedback/filtering to maintain flow. |
-| `0.4 s - 1.0 s` | Uninterrupted flow of thought (`1.0 s`, Nielsen 1993) | Avoid spinners `< 1 s` (Sherwin 2014) and suppress skeletons `< 300 ms` to avoid flash (Tankala 2023/2026). |
-| `1.0 s - 10.0 s` | Sustained wait; user notices delay | Full-page loads: **layout-faithful skeleton screen** matching final geometry (Tankala). Short processes: **looped spinner** (`2-10 s`, Sherwin). Never show empty grey boxes with zero structural fidelity. |
-| `> 10.0 s` | Attention limit (Nielsen 1993) | Require **determinate percent-done progress bar** + step/ETA label (Myers 1985: moving bars extend wait tolerance `3x`, cited in Sherwin 2014) + cancel/parallel freedom. |
+| Latency Window        | Cognitive / Perceptual Threshold                        | UI Pattern Rule                                                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<= 0.1 s` (`100 ms`) | Instantaneous direct manipulation (Nielsen 1993)        | Render immediate response; zero spinner or skeleton.                                                                                                                                                        |
+| `< 0.4 s` (`400 ms`)  | Doherty Threshold (Laws of UX / Doherty & Thadani 1982) | Target pace ceiling for interactive feedback/filtering to maintain flow.                                                                                                                                    |
+| `0.4 s - 1.0 s`       | Uninterrupted flow of thought (`1.0 s`, Nielsen 1993)   | Avoid spinners `< 1 s` (Sherwin 2014) and suppress skeletons `< 300 ms` to avoid flash (Tankala 2023/2026).                                                                                                 |
+| `1.0 s - 10.0 s`      | Sustained wait; user notices delay                      | Full-page loads: **layout-faithful skeleton screen** matching final geometry (Tankala). Short processes: **looped spinner** (`2-10 s`, Sherwin). Never show empty grey boxes with zero structural fidelity. |
+| `> 10.0 s`            | Attention limit (Nielsen 1993)                          | Require **determinate percent-done progress bar** + step/ETA label (Myers 1985: moving bars extend wait tolerance `3x`, cited in Sherwin 2014) + cancel/parallel freedom.                                   |
 
 ### Empty States (Kaplan 2021)
 
 - Never render `"No records"` while data is still fetching (`loading` vs `empty`
   must be distinct state enums).
-- A true empty state explains *why* it is empty, teaches through context, and
+- A true empty state explains _why_ it is empty, teaches through context, and
   offers one clear primary starter action.
 
 ## 6. Form Architecture, Validation Modes, and Recovery
@@ -105,10 +105,10 @@ helpful meters like password strength or explicit character-count budgets).
 
 ### Selecting a Validation Timing Mode
 
-| Mode | Trigger Timing | Best Fit | Required Safeguards |
-| --- | --- | --- | --- |
-| Step / Submit + Error Summary (`GOV.UK`) | On step transition or form submission | Multi-step, transactional, legal/checkout, or strict screen-reader stability flows. | Render top Error Summary (`"There is a problem"`) receiving programmatic focus; link each summary item to its field with verbatim inline error text; prefix `<title>` with `"Error: "`; preserve entered values; set `novalidate` to suppress erratic native browser bubbles; label optional fields `(optional)` instead of mandatory `*`. |
-| Dirty `onblur` + Live Clear (`Baymard 2024` / `NN/g Krause`) | After a dirty field loses focus (`onblur`), then clears immediately once valid while typing | Dense single-screen settings, inline editors, or format-sensitive inputs (email, postal code, card). | Track `touched`/`dirty` so tabbing past an untouched optional field does not shout; clear errors instantaneously once valid; optionally show positive validation for complex fields; pair inline error text with icon + color. |
+| Mode                                                         | Trigger Timing                                                                              | Best Fit                                                                                             | Required Safeguards                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Step / Submit + Error Summary (`GOV.UK`)                     | On step transition or form submission                                                       | Multi-step, transactional, legal/checkout, or strict screen-reader stability flows.                  | Render top Error Summary (`"There is a problem"`) receiving programmatic focus; link each summary item to its field with verbatim inline error text; prefix `<title>` with `"Error: "`; preserve entered values; set `novalidate` to suppress erratic native browser bubbles; label optional fields `(optional)` instead of mandatory `*`. |
+| Dirty `onblur` + Live Clear (`Baymard 2024` / `NN/g Krause`) | After a dirty field loses focus (`onblur`), then clears immediately once valid while typing | Dense single-screen settings, inline editors, or format-sensitive inputs (email, postal code, card). | Track `touched`/`dirty` so tabbing past an untouched optional field does not shout; clear errors instantaneously once valid; optionally show positive validation for complex fields; pair inline error text with icon + color.                                                                                                             |
 
 Baymard (2024) found `31%` of sites omit inline validation, `4%` break it via
 premature alerts, and `32%` fail to validate fields altogether.
@@ -120,7 +120,7 @@ premature alerts, and `32%` fail to validate fields altogether.
   separate distinct fields by `12px-24px` for clear Gestalt proximity.
 - **Actionable errors**: Link inline messages via `aria-describedby` / Flutter
   `Semantics`, state both the broken rule and exact fix (`Enter a 5-digit ZIP
-  code` instead of `Invalid input`), and never rely on red borders alone.
+code` instead of `Invalid input`), and never rely on red borders alone.
 - **Undo over Confirmation (`Nielsen 2018/2026`)**:
   - Prefer non-blocking **Undo** (`Archive`, `Remove item`, `Dismiss`) for
     reversible operations.

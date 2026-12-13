@@ -8,12 +8,12 @@ normative WCAG 2.2 AA contrast math, polarity safeguards, and CVD legibility.
 Continuous reading comfort depends on character count per line (`ch`), while
 narrow mobile and zoomed layouts require a hard floor so saccades do not break.
 
-| Regime | Target / Threshold | Evidence & Standard | Boundary Condition |
-| --- | --- | --- | --- |
-| Optimal Latin body | `50-75 ch` | Scott / Baymard (2022) | Continuous Latin prose; `100+ ch` causes eye fatigue and abandonment. |
-| Standard max cap | `<= 80 ch` Latin (`<= 40` CJK) | WCAG 2.2 SC 1.4.8 (AAA) | Struggling/dyslexic readers gain `+27%` speed (`+31.80 wpm`, `p < .0001`), `-11%` fixations, and `> 2x` fewer regressions on shorter lines (Schneps et al. 2013, `N = 27`). |
-| Narrow / zoom floor | `>= 13 ch` (`>= 8 ch` low vision) | Atilgan, Xiong, & Legge (2020, `N = 30` + `10`) | Required at `320 CSS px` reflow (`WCAG 1.4.10`) or high zoom to retain `80%` max reading speed. |
-| Non-Latin boundary | Script-specific validation | Ganayim & Ibrahim (2013) | Arabic single-column reading shows distinct line-length behavior; do not extrapolate Latin caps blindly to RTL/non-Latin scripts. |
+| Regime              | Target / Threshold                | Evidence & Standard                             | Boundary Condition                                                                                                                                                          |
+| ------------------- | --------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Optimal Latin body  | `50-75 ch`                        | Scott / Baymard (2022)                          | Continuous Latin prose; `100+ ch` causes eye fatigue and abandonment.                                                                                                       |
+| Standard max cap    | `<= 80 ch` Latin (`<= 40` CJK)    | WCAG 2.2 SC 1.4.8 (AAA)                         | Struggling/dyslexic readers gain `+27%` speed (`+31.80 wpm`, `p < .0001`), `-11%` fixations, and `> 2x` fewer regressions on shorter lines (Schneps et al. 2013, `N = 27`). |
+| Narrow / zoom floor | `>= 13 ch` (`>= 8 ch` low vision) | Atilgan, Xiong, & Legge (2020, `N = 30` + `10`) | Required at `320 CSS px` reflow (`WCAG 1.4.10`) or high zoom to retain `80%` max reading speed.                                                                             |
+| Non-Latin boundary  | Script-specific validation        | Ganayim & Ibrahim (2013)                        | Arabic single-column reading shows distinct line-length behavior; do not extrapolate Latin caps blindly to RTL/non-Latin scripts.                                           |
 
 ## 2. Line Height, Text Spacing, and Crowding
 
@@ -39,25 +39,25 @@ narrow mobile and zoomed layouts require a hard floor so saccades do not break.
 
 ## 3. Stroke Weight, Typeface, and Contrast Sensitivity
 
-| Parameter | Empirical Rule | Source |
-| --- | --- | --- |
-| Body font weight | Use moderate weights (`400-700`) across body and headings; avoid hairline (`< 300`) and ultra-black (`>= 800`) at small/body sizes. | Beier & Oderkerk (2019): overly thin or overly heavy strokes impair letter recognition across sizes; moderate boldness helps small visual angles. |
-| Stroke contrast / low vision | Prefer low-stroke-contrast, open-counter faces for UI labels, small text, and low-vision reading. | Minakata et al. (2023); Sheedy et al. (2005) (threshold legibility optimal ~`9 px` / `10 pt`, wide-counter sans beat Times New Roman). |
-| Serif vs sans at normal size | Choose by hierarchy and tone; neither guarantees faster normal-size web reading. | Vecino et al. (2022, `N = 246`): no significant reading speed, comprehension, or usability difference at standard web sizes. |
-| Age-related CSF loss | Older readers exhibit reduced Barten contrast sensitivity function (CSF) at higher spatial frequencies. | Joulan et al. (2015): avoid tiny light-weight gray captions; keep secondary text crisp and sufficiently weighted. |
-| Tabular numerals | Enable `font-variant-numeric: tabular-nums` / `FontFeature.tabularFigures()` for tables, prices, timers, and counters. | Prevents horizontal jitter and aligns decimal/column comparison. |
+| Parameter                    | Empirical Rule                                                                                                                      | Source                                                                                                                                            |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Body font weight             | Use moderate weights (`400-700`) across body and headings; avoid hairline (`< 300`) and ultra-black (`>= 800`) at small/body sizes. | Beier & Oderkerk (2019): overly thin or overly heavy strokes impair letter recognition across sizes; moderate boldness helps small visual angles. |
+| Stroke contrast / low vision | Prefer low-stroke-contrast, open-counter faces for UI labels, small text, and low-vision reading.                                   | Minakata et al. (2023); Sheedy et al. (2005) (threshold legibility optimal ~`9 px` / `10 pt`, wide-counter sans beat Times New Roman).            |
+| Serif vs sans at normal size | Choose by hierarchy and tone; neither guarantees faster normal-size web reading.                                                    | Vecino et al. (2022, `N = 246`): no significant reading speed, comprehension, or usability difference at standard web sizes.                      |
+| Age-related CSF loss         | Older readers exhibit reduced Barten contrast sensitivity function (CSF) at higher spatial frequencies.                             | Joulan et al. (2015): avoid tiny light-weight gray captions; keep secondary text crisp and sufficiently weighted.                                 |
+| Tabular numerals             | Enable `font-variant-numeric: tabular-nums` / `FontFeature.tabularFigures()` for tables, prices, timers, and counters.              | Prevents horizontal jitter and aligns decimal/column comparison.                                                                                  |
 
 ## 4. Normative Contrast Floor (WCAG 2.2 AA / AAA)
 
 **WCAG 2.2 AA is the mandatory compliance floor** for all color tokens, states,
 and surfaces. Never weaken a WCAG 2.2 ratio to satisfy an aesthetic preference.
 
-| Target | WCAG 2.2 AA (Normative Floor) | WCAG 2.2 AAA (Enhanced) | Size / Scope Definition |
-| --- | --- | --- | --- |
-| Normal text | `>= 4.5:1` | `>= 7.0:1` | `< 18 pt` (`24 CSS px`) regular or `< 14 pt` (`18.66 CSS px`) bold. |
-| Large text | `>= 3.0:1` | `>= 4.5:1` | `>= 18 pt` (`24 CSS px`) regular or `>= 14 pt` (`~18.66 CSS px`) bold. |
-| Non-text UI & graphics | `>= 3.0:1` | -- | Active input borders, focus rings, toggle tracks, icons, chart lines/bars against adjacent surface (`SC 1.4.11`). |
-| Disabled / decorative | Exempt | Exempt | Inactive controls (`disabled`) and purely decorative artwork carrying no meaning. |
+| Target                 | WCAG 2.2 AA (Normative Floor) | WCAG 2.2 AAA (Enhanced) | Size / Scope Definition                                                                                           |
+| ---------------------- | ----------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Normal text            | `>= 4.5:1`                    | `>= 7.0:1`              | `< 18 pt` (`24 CSS px`) regular or `< 14 pt` (`18.66 CSS px`) bold.                                               |
+| Large text             | `>= 3.0:1`                    | `>= 4.5:1`              | `>= 18 pt` (`24 CSS px`) regular or `>= 14 pt` (`~18.66 CSS px`) bold.                                            |
+| Non-text UI & graphics | `>= 3.0:1`                    | --                      | Active input borders, focus rings, toggle tracks, icons, chart lines/bars against adjacent surface (`SC 1.4.11`). |
+| Disabled / decorative  | Exempt                        | Exempt                  | Inactive controls (`disabled`) and purely decorative artwork carrying no meaning.                                 |
 
 ### Exact WCAG 2.2 Relative Luminance Math (Piecewise sRGB `0.04045`)
 

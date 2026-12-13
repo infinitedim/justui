@@ -43,13 +43,13 @@ guarantee promised to callers before changing code.
 
 ## Plan visibility, consistency, and durability
 
-| Operation | Required reasoning |
-| --- | --- |
-| Create a new leaf | Use `create_new(true)` when no-clobber is the intended contract. Parent traversal needs its own guarantee. |
-| Publish a single file | Stage bounded, validated bytes in the destination filesystem. Keep restrictive temp permissions and choose a suitable no-clobber or replacement primitive. Check platform constraints and behavior when destination handles are open. |
-| Report crash durability | Handle short writes and propagate flush errors. Apply file sync and any directory-entry sync the platform/filesystem needs for the stated crash contract. A failure after replacement can leave new data visible. |
-| Commit multiple paths | Prefer one publish boundary if the layout supports it. Otherwise design for interruption with preconditions, recovery information, and an idempotent recovery path proportionate to the impact. |
-| Coordinate writers | Lock a stable object that remains distinct from replaced files. Check duplicate handles, process and filesystem lock behavior, the compiler floor, and lock ordering. Other writers must cooperate for this coordination to work. |
+| Operation               | Required reasoning                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create a new leaf       | Use `create_new(true)` when no-clobber is the intended contract. Parent traversal needs its own guarantee.                                                                                                                            |
+| Publish a single file   | Stage bounded, validated bytes in the destination filesystem. Keep restrictive temp permissions and choose a suitable no-clobber or replacement primitive. Check platform constraints and behavior when destination handles are open. |
+| Report crash durability | Handle short writes and propagate flush errors. Apply file sync and any directory-entry sync the platform/filesystem needs for the stated crash contract. A failure after replacement can leave new data visible.                     |
+| Commit multiple paths   | Prefer one publish boundary if the layout supports it. Otherwise design for interruption with preconditions, recovery information, and an idempotent recovery path proportionate to the impact.                                       |
+| Coordinate writers      | Lock a stable object that remains distinct from replaced files. Check duplicate handles, process and filesystem lock behavior, the compiler floor, and lock ordering. Other writers must cooperate for this coordination to work.     |
 
 Exercise a conflict, a failed final write or sync, interruption around
 publication, and a retry after recovery. Cross-compilation only provides

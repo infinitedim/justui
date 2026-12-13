@@ -5,14 +5,14 @@ prove a TypeScript change works.
 
 ## Match the evidence to the promise
 
-| Change | Minimum evidence for the relevant claim |
-| --- | --- |
-| App-level signature or implementation | Canonical project type-check and the closest behavioral regression test. |
-| Public inference or constraints | One valid consumer, one invalid consumer, and an assertion on the type the valid call or property exposes. |
-| Parser or transport boundary | Runtime tests checking accepted and rejected payloads, plus compatibility fixtures where older data is supported. |
-| Package exports or declarations | Inspect published artifacts, then compile and run consumers through supported export conditions. |
-| Build or platform settings | Check with the actual framework, runtime, and project graph. Confirm that feature flags and generated types match the normal build. |
-| Checker performance | Comparable repeated measurements with the compiler version, configuration, workload and cache state recorded. |
+| Change                                | Minimum evidence for the relevant claim                                                                                             |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| App-level signature or implementation | Canonical project type-check and the closest behavioral regression test.                                                            |
+| Public inference or constraints       | One valid consumer, one invalid consumer, and an assertion on the type the valid call or property exposes.                          |
+| Parser or transport boundary          | Runtime tests checking accepted and rejected payloads, plus compatibility fixtures where older data is supported.                   |
+| Package exports or declarations       | Inspect published artifacts, then compile and run consumers through supported export conditions.                                    |
+| Build or platform settings            | Check with the actual framework, runtime, and project graph. Confirm that feature flags and generated types match the normal build. |
+| Checker performance                   | Comparable repeated measurements with the compiler version, configuration, workload and cache state recorded.                       |
 
 For negative type tests, prefer a one-purpose `@ts-expect-error` with a
 specific reason. A directive verifies that some diagnostic occurs on its
@@ -27,7 +27,9 @@ function readTheme(): "light" | "dark" {
 
 type Assert<T extends true> = T;
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type ResultIsTheme = Assert<Equal<ReturnType<typeof readTheme>, "light" | "dark">>;
+type ResultIsTheme = Assert<
+  Equal<ReturnType<typeof readTheme>, "light" | "dark">
+>;
 
 // @ts-expect-error The public result type excludes numeric themes.
 const numericTheme: ReturnType<typeof readTheme> = 0;

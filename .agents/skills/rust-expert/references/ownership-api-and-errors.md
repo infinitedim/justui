@@ -37,13 +37,13 @@ an error and cleanup path whose behavior matters to a caller.
 
 ## Shape an interface around what callers can rely on
 
-| Need | Trade-off |
-| --- | --- |
-| One implementation or a closed set | Prefer a concrete type or enum. Exhaustive matching makes state transitions visible. Consider `#[non_exhaustive]` when an externally consumed type must grow. |
-| Compile-time substitution | Use a generic or argument-position `impl Trait` for real polymorphism. An associated type can express output selected per implementation. Every additional public bound and blanket impl deserves a compatibility check. |
-| Hidden implementation | Use return-position `impl Trait` for one opaque concrete result per instantiation. Verify lifetime capture and auto-trait commitments through callers. |
-| Runtime substitution | Use a dyn-compatible trait and choose borrowed or owned storage deliberately. A borrowed dyn trait only needs indirection and dispatch. A boxed dyn value adds allocation and ownership. |
-| An enforced state change | Validate once at the boundary. Keep constructors and state private. Review conversions, `Deserialize`, mutable access, and reopening by path for ways callers can invalidate proof. |
+| Need                               | Trade-off                                                                                                                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| One implementation or a closed set | Prefer a concrete type or enum. Exhaustive matching makes state transitions visible. Consider `#[non_exhaustive]` when an externally consumed type must grow.                                                            |
+| Compile-time substitution          | Use a generic or argument-position `impl Trait` for real polymorphism. An associated type can express output selected per implementation. Every additional public bound and blanket impl deserves a compatibility check. |
+| Hidden implementation              | Use return-position `impl Trait` for one opaque concrete result per instantiation. Verify lifetime capture and auto-trait commitments through callers.                                                                   |
+| Runtime substitution               | Use a dyn-compatible trait and choose borrowed or owned storage deliberately. A borrowed dyn trait only needs indirection and dispatch. A boxed dyn value adds allocation and ownership.                                 |
+| An enforced state change           | Validate once at the boundary. Keep constructors and state private. Review conversions, `Deserialize`, mutable access, and reopening by path for ways callers can invalidate proof.                                      |
 
 A distribution API can pass a verified staged artifact to installation.
 Bind verification to the staged bytes, then keep that artifact immutable or

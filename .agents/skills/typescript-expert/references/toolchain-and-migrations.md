@@ -21,11 +21,11 @@ from that script with the same compiler and config.
 The dates below are a release history snapshot. Resolve packages and
 capabilities locally for the task at hand.
 
-| Release | What changes the workflow |
-| --- | --- |
-| 6.0, March 23, 2026 | JavaScript compiler and legacy programmatic API. Defaults include `strict: true`, `module: esnext`, `types: []`, `noUncheckedSideEffectImports: true`, a floating target (ES2025 at launch), and `rootDir` at the config directory for project builds. |
-| 7.0, July 8, 2026 | Stable Go compiler distributed as `typescript` with `tsc`. The release lacks the legacy JS API. Microsoft documents side-by-side TypeScript 6 via `@typescript/typescript6` for consumers of the older API. |
-| 7.1 RC, December 4, 2026 | Prerelease snapshot introducing different API entry points such as `typescript/sync` and `typescript/async` and content mappers for embedded languages. Check the target package and integration before relying on these features. |
+| Release                  | What changes the workflow                                                                                                                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 6.0, March 23, 2026      | JavaScript compiler and legacy programmatic API. Defaults include `strict: true`, `module: esnext`, `types: []`, `noUncheckedSideEffectImports: true`, a floating target (ES2025 at launch), and `rootDir` at the config directory for project builds. |
+| 7.0, July 8, 2026        | Stable Go compiler distributed as `typescript` with `tsc`. The release lacks the legacy JS API. Microsoft documents side-by-side TypeScript 6 via `@typescript/typescript6` for consumers of the older API.                                            |
+| 7.1 RC, December 4, 2026 | Prerelease snapshot introducing different API entry points such as `typescript/sync` and `typescript/async` and content mappers for embedded languages. Check the target package and integration before relying on these features.                     |
 
 On a 5.x to 6.x migration, audit implicit globals, configured emit roots, and
 the effective target. Check `baseUrl`, `node/node10` and `classic` resolution,

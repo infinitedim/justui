@@ -5,14 +5,14 @@ editor latency, and evidence for performance changes.
 
 ## Pick a diagnostic that answers the question
 
-| Question | Tool or evidence |
-| --- | --- |
-| Which compiler, flags and root files are in play? | Local version plus `tsc --project CONFIG --showConfig`. Include the working directory and the canonical script. |
-| Why is a file part of the program? | `--explainFiles`, then check includes, references, imports, and ambient types. |
-| Why does an import resolve to this file? | Trace the specific import with `--traceResolution`, then compare the runtime or bundler resolution. |
-| Is the checker slow, or is time spent loading/using the graph? | `--extendedDiagnostics` on repeatable runs. Compare file counts and parse/check/emit time alongside wall time. |
-| Which relation or file dominates checking? | Use a small repro, then a local `--generateTrace` recording where supported. Compare across the same compiler and workload. |
-| Is the editor slow while CI is fast? | Record editor language server and project versions. Inspect project attachment and editor-only plugins. CLI timings do not measure editor latency. |
+| Question                                                       | Tool or evidence                                                                                                                                   |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which compiler, flags and root files are in play?              | Local version plus `tsc --project CONFIG --showConfig`. Include the working directory and the canonical script.                                    |
+| Why is a file part of the program?                             | `--explainFiles`, then check includes, references, imports, and ambient types.                                                                     |
+| Why does an import resolve to this file?                       | Trace the specific import with `--traceResolution`, then compare the runtime or bundler resolution.                                                |
+| Is the checker slow, or is time spent loading/using the graph? | `--extendedDiagnostics` on repeatable runs. Compare file counts and parse/check/emit time alongside wall time.                                     |
+| Which relation or file dominates checking?                     | Use a small repro, then a local `--generateTrace` recording where supported. Compare across the same compiler and workload.                        |
+| Is the editor slow while CI is fast?                           | Record editor language server and project versions. Inspect project attachment and editor-only plugins. CLI timings do not measure editor latency. |
 
 ## Use the installed compiler
 

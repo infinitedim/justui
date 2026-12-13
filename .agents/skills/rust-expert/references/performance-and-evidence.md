@@ -32,14 +32,14 @@ memory behavior, and targeted performance investigation.
 
 ## Match the tool to the question
 
-| Question | Starting point | Evidence limit |
-| --- | --- | --- |
-| Whole-command timing or startup | Hyperfine export on the compiled binary | Account for stdout/stderr, process launch, cache and fixture resets. Hyperfine 2 has a new JSON schema. Setup and cleanup hooks run in a shell. Use controlled hook arguments. |
-| CPU hot paths | Samply, Cargo Flamegraph, Linux perf, macOS Instruments, Windows WPR/WPA | Validate backend, sampling permissions, and matching symbols. Record on/off-CPU scope. Flame graph widths are relative to collected samples. |
-| Allocation volume or retention | DHAT on supported Valgrind hosts, Instruments Allocations, or Windows heap tracking | Allocation-site live heap, peak per-process RSS, working set, and concurrent process-tree memory are distinct metrics. Record provider, units, and scope. |
-| Counters and narrow code-path regressions | Linux perf, Criterion, Cachegrind or supported Gungraun harness | Keep native wall timing separate from simulated caches and instruction counts. Pin harness versions and validate realistic inputs. |
-| Executable sections and attribution | LLVM tools or Cargo Bloat | Format and debug symbols bound the result. Attribution is diagnostic. Count complete artifact bytes independently. |
-| Build bottlenecks | Cargo `--timings` | Stable Cargo provides HTML. Characterize build caches and jobs separately. Verify Cargo version before consuming unstable timing formats. |
+| Question                                  | Starting point                                                                      | Evidence limit                                                                                                                                                                 |
+| ----------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Whole-command timing or startup           | Hyperfine export on the compiled binary                                             | Account for stdout/stderr, process launch, cache and fixture resets. Hyperfine 2 has a new JSON schema. Setup and cleanup hooks run in a shell. Use controlled hook arguments. |
+| CPU hot paths                             | Samply, Cargo Flamegraph, Linux perf, macOS Instruments, Windows WPR/WPA            | Validate backend, sampling permissions, and matching symbols. Record on/off-CPU scope. Flame graph widths are relative to collected samples.                                   |
+| Allocation volume or retention            | DHAT on supported Valgrind hosts, Instruments Allocations, or Windows heap tracking | Allocation-site live heap, peak per-process RSS, working set, and concurrent process-tree memory are distinct metrics. Record provider, units, and scope.                      |
+| Counters and narrow code-path regressions | Linux perf, Criterion, Cachegrind or supported Gungraun harness                     | Keep native wall timing separate from simulated caches and instruction counts. Pin harness versions and validate realistic inputs.                                             |
+| Executable sections and attribution       | LLVM tools or Cargo Bloat                                                           | Format and debug symbols bound the result. Attribution is diagnostic. Count complete artifact bytes independently.                                                             |
+| Build bottlenecks                         | Cargo `--timings`                                                                   | Stable Cargo provides HTML. Characterize build caches and jobs separately. Verify Cargo version before consuming unstable timing formats.                                      |
 
 When using the Hyperfine 2 schema, record which metrics were available.
 Its documented Linux/macOS peak RSS is the largest measured individual

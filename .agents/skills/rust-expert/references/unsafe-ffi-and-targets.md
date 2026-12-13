@@ -29,8 +29,7 @@ approved design.
   panics and cannot catch a panic that aborts.
   [Unwinding across FFI](https://doc.rust-lang.org/nomicon/ffi.html#ffi-and-unwinding)
   [catch_unwind](https://doc.rust-lang.org/std/panic/fn.catch_unwind.html)
-- `unsafe extern` syntax stabilized in 1.82 and is required in edition
-  2024. Edition 2024 also marks process-global `set_var` and `remove_var`
+- `unsafe extern` syntax stabilized in 1.82 and is required in edition 2024. Edition 2024 also marks process-global `set_var` and `remove_var`
   calls unsafe. Prefer explicit configuration and `Command::env` for
   child-only settings. Older syntax retains the underlying safety and ABI
   obligations.

@@ -8,10 +8,10 @@ reading geometry, information scent, and Gestalt grouping.
 Folk lore cites Miller's `7 +/- 2`, which conflated unchunked items with
 chunked rehearsal. Controlled experiments establish a tighter core limit:
 
-| Source | Empirical Finding | UI Design Ceiling |
-| --- | --- | --- |
+| Source       | Empirical Finding                                                                          | UI Design Ceiling                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | Cowan (2001) | Core short-term memory holds `3-5` chunks (~4) when chunking and rehearsal are controlled. | Cap ungrouped peer elements (nav links, toolbar actions, KPI cards) at `3-5` (`4 +/- 1`). |
-| Cowan (2010) | Young adults hold `3-5` meaningful items (~3 when verbal rehearsal is suppressed). | Never expect users to hold >3 unprinted IDs, rules, or cross-screen values in memory. |
+| Cowan (2010) | Young adults hold `3-5` meaningful items (~3 when verbal rehearsal is suppressed).         | Never expect users to hold >3 unprinted IDs, rules, or cross-screen values in memory.     |
 
 ### Chunking Rules
 
@@ -25,11 +25,11 @@ chunked rehearsal. Controlled experiments establish a tighter core limit:
 Cognitive load theory (van Merrienboer & Sweller 2010; Klepsch et al. 2017)
 separates load into three components:
 
-| Load Type | Definition | Engineering Action |
-| --- | --- | --- |
-| Intrinsic | Inherent task complexity (element interactivity + user prior knowledge). | Sequence multi-step workflows, show defaults, and split complex decisions cleanly. |
+| Load Type  | Definition                                                                   | Engineering Action                                                                                       |
+| ---------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Intrinsic  | Inherent task complexity (element interactivity + user prior knowledge).     | Sequence multi-step workflows, show defaults, and split complex decisions cleanly.                       |
 | Extraneous | Mental effort caused by UI clutter or layout friction unrelated to the task. | Eliminate decorative containers, overly long menus, and irrelevant graphics/colors (Faudzi et al. 2024). |
-| Germane | Effort spent building a durable mental model of the product. | Use consistent component anatomy, clear mental-model grouping, and concrete microcopy. |
+| Germane    | Effort spent building a durable mental model of the product.                 | Use consistent component anatomy, clear mental-model grouping, and concrete microcopy.                   |
 
 ### Expertise Reversal and Attentional Cueing
 
@@ -54,12 +54,12 @@ Web users read roughly `28%` of words on an average page; concise rewrites
 double recall (`33% -> 65%`, Nielsen 2015). Eye-tracking shows four dominant
 scanning modes (Pernice 2017, 2019):
 
-| Pattern | Trigger | Comprehension Outcome | Design Fix |
-| --- | --- | --- | --- |
-| F-pattern | Unformatted walls of text with weak typography hierarchy. | Poor: users skip trailing lines and miss deep content; worsens on mobile reflow. | Break prose into descriptive subheadings, short bullets, and bold key phrases. |
-| Spotted | Scattered links, numerals, or bold words inside dense blocks. | Fragmented: users hunt anchors without reading surrounding context. | Highlight only actionable terms and key numbers, not decorative keywords. |
-| Layer-cake | Distinct, descriptive headings and subheadings stacked vertically. | High: eyes jump cleanly down headings and dip into matching sections. | Make every heading carry the specific point; front-load descriptive keywords. |
-| Commitment | High-intent deep reading once relevance is proven. | Highest: requires calm layout and readable measure. | Protect prose column width and suppress competing visual noise. |
+| Pattern    | Trigger                                                            | Comprehension Outcome                                                            | Design Fix                                                                     |
+| ---------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| F-pattern  | Unformatted walls of text with weak typography hierarchy.          | Poor: users skip trailing lines and miss deep content; worsens on mobile reflow. | Break prose into descriptive subheadings, short bullets, and bold key phrases. |
+| Spotted    | Scattered links, numerals, or bold words inside dense blocks.      | Fragmented: users hunt anchors without reading surrounding context.              | Highlight only actionable terms and key numbers, not decorative keywords.      |
+| Layer-cake | Distinct, descriptive headings and subheadings stacked vertically. | High: eyes jump cleanly down headings and dip into matching sections.            | Make every heading carry the specific point; front-load descriptive keywords.  |
+| Commitment | High-intent deep reading once relevance is proven.                 | Highest: requires calm layout and readable measure.                              | Protect prose column width and suppress competing visual noise.                |
 
 ## 4. Information Scent and Foraging
 
@@ -82,10 +82,10 @@ hierarchy rather than aesthetic whim (Saw & Gatzke 2024). In eye-tracking,
 Gestalt proximity, continuity, and closure override raw dynamic saliency unless
 motion directly aligns with user goals (Zou et al. 2025, `N = 42`).
 
-| Principle | Mechanism | When to Use | Failure Mode |
-| --- | --- | --- | --- |
-| Proximity (Harley 2020a) | Related elements sit closer together than unrelated groups (`inner gap < outer gap`). | Default grouping method for labels + inputs, headings + paragraphs, and list clusters. | Fails when sibling items have wildly uneven heights or narrow inter-column gutters. |
-| Common region (Harley 2020b) | Shared border, surface tint, or card encloses a group; overrides proximity. | Use when irregular card heights, dense grids, or multi-column layouts blur spacing cues. | Overuse adds visual noise, nested box clutter, and "false floors" that halt scrolling. |
+| Principle                    | Mechanism                                                                             | When to Use                                                                              | Failure Mode                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Proximity (Harley 2020a)     | Related elements sit closer together than unrelated groups (`inner gap < outer gap`). | Default grouping method for labels + inputs, headings + paragraphs, and list clusters.   | Fails when sibling items have wildly uneven heights or narrow inter-column gutters.    |
+| Common region (Harley 2020b) | Shared border, surface tint, or card encloses a group; overrides proximity.           | Use when irregular card heights, dense grids, or multi-column layouts blur spacing cues. | Overuse adds visual noise, nested box clutter, and "false floors" that halt scrolling. |
 
 ### Card and Container Boundary Rules
 
@@ -112,9 +112,9 @@ to encode importance before conscious reading:
 4. Do headings follow layer-cake scannability with high information scent?
 5. Is every group separated by space first and borders only where needed?
 
-| Failure Mode | Symptom | Root Cause | Concrete Fix |
-| --- | --- | --- | --- |
-| Wall-of-prose F-scan | Users miss critical rules in paragraph 3. | Missing headings and long unstructured blocks. | Split into descriptive `h2`/`h3` layers + `3-5` bullet chunks. |
-| Card soup / false floors | Screen looks busy; users miss content below fold. | Every minor group wrapped in bordered cards. | Strip non-essential borders; ensure outer group spacing is visibly larger than inner element gaps. |
-| Novice lockout | Power users abandon repetitive workflows. | Forced tooltips, confirm modals, or hidden shortcuts (expertise reversal). | Make guidance inline/dismissible; expose keyboard shortcuts and direct filters. |
-| Motion-hijacked attention | Users misclick or ignore form errors. | Unrelated pulsing badges or auto-playing motion overrides static hierarchy. | Reserve motion strictly for task-aligned state changes (Zou et al. 2025). |
+| Failure Mode              | Symptom                                           | Root Cause                                                                  | Concrete Fix                                                                                       |
+| ------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Wall-of-prose F-scan      | Users miss critical rules in paragraph 3.         | Missing headings and long unstructured blocks.                              | Split into descriptive `h2`/`h3` layers + `3-5` bullet chunks.                                     |
+| Card soup / false floors  | Screen looks busy; users miss content below fold. | Every minor group wrapped in bordered cards.                                | Strip non-essential borders; ensure outer group spacing is visibly larger than inner element gaps. |
+| Novice lockout            | Power users abandon repetitive workflows.         | Forced tooltips, confirm modals, or hidden shortcuts (expertise reversal).  | Make guidance inline/dismissible; expose keyboard shortcuts and direct filters.                    |
+| Motion-hijacked attention | Users misclick or ignore form errors.             | Unrelated pulsing badges or auto-playing motion overrides static hierarchy. | Reserve motion strictly for task-aligned state changes (Zou et al. 2025).                          |

@@ -33,15 +33,15 @@ description: >-
 
 ## Reference routing
 
-| Task | Read |
-| --- | --- |
-| Inference, variance, narrowing, generics, optional values, or public type design | [Types and inference](references/types-and-inference.md) |
-| External inputs, schema transformations, runtime errors, or server/client boundaries | [Runtime boundaries](references/runtime-boundaries.md) |
-| Resolver errors, ESM/CJS, package exports, or declaration emit | [Modules and declarations](references/modules-and-declarations.md) |
-| Compiler migration, JS adoption, workspace or project references | [Toolchain and migrations](references/toolchain-and-migrations.md) |
-| Config discovery, slow type checking, editor latency, or trace selection | [Diagnostics and performance](references/diagnostics-and-performance.md) |
-| Type tests, runtime verification, or consumer compatibility | [Verification](references/verification.md) |
-| Work under JustUI `apps/docs` | [JustUI profile](references/justui-profile.md) |
+| Task                                                                                 | Read                                                                     |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Inference, variance, narrowing, generics, optional values, or public type design     | [Types and inference](references/types-and-inference.md)                 |
+| External inputs, schema transformations, runtime errors, or server/client boundaries | [Runtime boundaries](references/runtime-boundaries.md)                   |
+| Resolver errors, ESM/CJS, package exports, or declaration emit                       | [Modules and declarations](references/modules-and-declarations.md)       |
+| Compiler migration, JS adoption, workspace or project references                     | [Toolchain and migrations](references/toolchain-and-migrations.md)       |
+| Config discovery, slow type checking, editor latency, or trace selection             | [Diagnostics and performance](references/diagnostics-and-performance.md) |
+| Type tests, runtime verification, or consumer compatibility                          | [Verification](references/verification.md)                               |
+| Work under JustUI `apps/docs`                                                        | [JustUI profile](references/justui-profile.md)                           |
 
 Use the [cheatsheet](references/typescript-cheatsheet.md) to look up supported
 patterns, the [utility examples](references/utility-types.ts) to inspect

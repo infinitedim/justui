@@ -10,11 +10,11 @@ while retaining useful inference. Combine it with `as const` when the exact
 literal values and readonly properties are part of the type you need.
 
 ```ts
-type Status = 'draft' | 'published';
+type Status = "draft" | "published";
 
 const statusLabels = {
-  draft: 'Draft',
-  published: 'Published',
+  draft: "Draft",
+  published: "Published",
 } as const satisfies Record<Status, string>;
 ```
 
@@ -35,7 +35,7 @@ interface Options {
 }
 
 function readCursor(options: Options): string {
-  return options.cursor ?? 'start';
+  return options.cursor ?? "start";
 }
 
 function firstItem<T>(items: readonly T[]): T | undefined {
@@ -55,18 +55,18 @@ runtime tests should exercise each meaningful outcome.
 
 ```ts
 type Lookup =
-  | { status: 'found'; label: string }
-  | { status: 'missing'; key: string };
+  | { status: "found"; label: string }
+  | { status: "missing"; key: string };
 
 function display(result: Lookup): string {
   switch (result.status) {
-    case 'found':
+    case "found":
       return result.label;
-    case 'missing':
-      return 'Missing: ' + result.key;
+    case "missing":
+      return "Missing: " + result.key;
     default: {
       const exhaustive: never = result;
-      throw new Error('Unexpected lookup result: ' + exhaustive);
+      throw new Error("Unexpected lookup result: " + exhaustive);
     }
   }
 }

@@ -14,18 +14,19 @@ Use native elements before ARIA roles. Native elements provide keyboard
 activation, form submission, disabled states, and accessibility tree roles
 for free without custom event plumbing.
 
-| Need | Use Native HTML | Avoid |
-| --- | --- | --- |
-| In-page action | `<button type="button">` (or `submit`) | `<div onClick>`, `<span role="button">`, `<a href="#">` |
-| Route/URL navigation | `<a href="/path">` | `<button>` calling `router.push` when a link fits |
-| Modal dialog | `<dialog>` + `.showModal()` | Custom `div` portal without focus trap or `inert` |
-| Light-dismiss menu/tooltip | `popover="auto"` + `popoverTarget` (`popovertarget` in HTML) | Global `document` click listeners on arbitrary `div`s |
-| Background dimming | `inert` attribute on background shells | `aria-hidden="true"` alone (leaves controls tabbable) |
-| Form field label | `<label htmlFor={id}>` | Placeholder-only inputs, clickable `<div>` labels |
-| Grouped controls | `<fieldset>` + `<legend>` | Unrelated `<div>` wrappers around radio/checkbox groups |
-| Live status vs urgent error | `role="status"` (`aria-live="polite"`) vs `role="alert"` | Focusing status text or abusing `assertive` for toasts |
+| Need                        | Use Native HTML                                              | Avoid                                                   |
+| --------------------------- | ------------------------------------------------------------ | ------------------------------------------------------- |
+| In-page action              | `<button type="button">` (or `submit`)                       | `<div onClick>`, `<span role="button">`, `<a href="#">` |
+| Route/URL navigation        | `<a href="/path">`                                           | `<button>` calling `router.push` when a link fits       |
+| Modal dialog                | `<dialog>` + `.showModal()`                                  | Custom `div` portal without focus trap or `inert`       |
+| Light-dismiss menu/tooltip  | `popover="auto"` + `popoverTarget` (`popovertarget` in HTML) | Global `document` click listeners on arbitrary `div`s   |
+| Background dimming          | `inert` attribute on background shells                       | `aria-hidden="true"` alone (leaves controls tabbable)   |
+| Form field label            | `<label htmlFor={id}>`                                       | Placeholder-only inputs, clickable `<div>` labels       |
+| Grouped controls            | `<fieldset>` + `<legend>`                                    | Unrelated `<div>` wrappers around radio/checkbox groups |
+| Live status vs urgent error | `role="status"` (`aria-live="polite"`) vs `role="alert"`     | Focusing status text or abusing `assertive` for toasts  |
 
 ### Native Modal & Popover Rules
+
 - Call `dialogRef.current?.showModal()` for modals. Browser top-layer placement
   provides `::backdrop`, blocks background interaction via automatic `inert`ness,
   closes on `Escape` (`cancel` event), and restores focus to the invoker on
@@ -39,6 +40,7 @@ for free without custom event plumbing.
   element on close.
 
 ### Form Wiring, Errors & Summaries
+
 - Bind each input to its label (`htmlFor`), hint, and error via `aria-describedby`
   and `aria-invalid={Boolean(error) || undefined}`.
 - Choose validation timing by flow:
@@ -56,13 +58,14 @@ for free without custom event plumbing.
 ## 2. React 19 and Next.js App Router Patterns
 
 ### Deterministic IDs with `useId()`
+
 - Always use React `useId()` to generate matching `htmlFor`, `aria-describedby`,
   `aria-labelledby`, and `<datalist>` IDs across SSR and client hydration:
 
 ```tsx
-'use client';
+"use client";
 
-import { useId } from 'react';
+import { useId } from "react";
 
 interface TextFieldProps {
   label: string;
@@ -84,7 +87,7 @@ export function TextField({
   const errorId = `${inputId}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null]
     .filter(Boolean)
-    .join(' ');
+    .join(" ");
 
   return (
     <div>
@@ -112,6 +115,7 @@ export function TextField({
   Server Components.
 
 ### Server Components & Leaf `'use client'` Islands
+
 - Default to Server Components for layouts, prose, tables, and static shells.
 - Place `'use client'` only on the smallest leaf island that truly requires
   state, effects, refs, or browser DOM event listeners (`PopoverTrigger`,
@@ -125,6 +129,7 @@ export function TextField({
   never to derive state from props.
 
 ### `<Suspense>`, Latency & Zero-CLS Loading
+
 - Wrap streaming or async boundaries in `<Suspense fallback={<Skeleton />}>`.
 - Pair skeleton fallbacks with exact target geometry (fixed height, aspect
   ratio, or line count) so resolved content causes zero Cumulative Layout Shift
@@ -140,6 +145,7 @@ export function TextField({
 ## 3. CSS Mechanics, Focus, Logical Layout & Media Queries
 
 ### Focus Rings & Sticky Header Clearance
+
 - Never write `outline: none` or `outline: 0` without a visible high-contrast
   replacement (`>= 3:1` against adjacent colors, `>= 2px` thickness).
 - Style keyboard focus using `:focus-visible`:
@@ -161,6 +167,7 @@ html {
 ```
 
 ### Logical Properties, Safe Areas & Zoom Resilience
+
 - Use CSS logical properties (`margin-inline`, `padding-block`, `padding-inline`,
   `inset-inline-start`, `border-inline-end`, `text-align: start`) instead of
   physical `left`/`right` so RTL and LTR layouts stay symmetric.
@@ -173,6 +180,7 @@ html {
   text zoom (maintaining `>= 13 ch` minimum column floor).
 
 ### Accessibility Media Queries
+
 Support all three user-preference media features cleanly:
 
 ```css
@@ -213,6 +221,7 @@ Support all three user-preference media features cleanly:
   box-shadows and background fills).
 
 ### Scroll & Rendering Performance
+
 - Animate `transform` and `opacity` only; avoid animating layout properties
   (`width`, `height`, `top`, `left`, `margin`) to prevent jank and CLS.
 - Avoid `backdrop-filter: blur(...)` over fast-scrolling lists or large stacked
@@ -227,26 +236,27 @@ Automated DOM scanners catch roughly 30-57% of WCAG defects; combine ARIA
 snapshots, `axe-core`, real keyboard navigation, and viewport/media emulation.
 
 ### Role-First Locators & ARIA Snapshots
+
 Query by accessible role and label first (`getByRole`, `getByLabel`, `getByText`),
 reserving `getByTestId` as a last resort. Assert structure with
 `toMatchAriaSnapshot`:
 
 ```ts
-import { expect, test } from '@playwright/test';
-import { AxeBuilder } from '@axe-core/playwright';
+import { expect, test } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
 
-test('dialog keyboard flow, ARIA snapshot, and WCAG 2.2 AA check', async ({
+test("dialog keyboard flow, ARIA snapshot, and WCAG 2.2 AA check", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.goto('/settings');
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/settings");
 
-  const trigger = page.getByRole('button', { name: 'Delete project' });
+  const trigger = page.getByRole("button", { name: "Delete project" });
   await trigger.focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press("Enter");
 
-  const dialog = page.getByRole('dialog', { name: 'Delete project' });
+  const dialog = page.getByRole("dialog", { name: "Delete project" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toMatchAriaSnapshot(`
     - dialog "Delete project":
@@ -255,18 +265,19 @@ test('dialog keyboard flow, ARIA snapshot, and WCAG 2.2 AA check', async ({
       - button "Confirm delete"
   `);
 
-  await page.keyboard.press('Escape');
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 
   const axeResults = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(axeResults.violations).toEqual([]);
 });
 ```
 
 ### Required Web E2E Coverage Matrix
+
 - **Viewports**: check `360`, `768`, and `1280` widths; verify
   `document.documentElement.scrollWidth <= window.innerWidth` (no horizontal
   page overflow).

@@ -1,12 +1,12 @@
 # UI copy
 
-| Surface | Write |
-| --- | --- |
-| Button or menu item | A short action with its object when the context needs it |
-| Status | What is happening or what happened, including the affected object when useful |
-| Error | What failed, followed by a recovery the user can actually perform |
-| Accessible name | The purpose of the control and enough context to distinguish it from peers |
-| Empty state | What is missing, with a supported next action when one exists |
+| Surface             | Write                                                                         |
+| ------------------- | ----------------------------------------------------------------------------- |
+| Button or menu item | A short action with its object when the context needs it                      |
+| Status              | What is happening or what happened, including the affected object when useful |
+| Error               | What failed, followed by a recovery the user can actually perform             |
+| Accessible name     | The purpose of the control and enough context to distinguish it from peers    |
+| Empty state         | What is missing, with a supported next action when one exists                 |
 
 Retain context-specific terminology and consistent names across the control,
 its tooltip, related messages, and documentation. Use &#x4F60; when a direct address

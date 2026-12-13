@@ -15,14 +15,15 @@ emit native accessibility nodes. Do not wrap already-accessible standard
 widgets in redundant `Semantics` nodes; add or prune semantics where custom
 composition, `GestureDetector`, or `CustomPaint` breaks screen-reader clarity.
 
-| Widget | Purpose | Watch-Out |
-| --- | --- | --- |
-| `Semantics` | Declares traits (`label`, `hint`, `value`, `button`, `header`, `slider`, `toggled`, `checked`, `selected`, `enabled`, `liveRegion`, `container`) | Include `onTap`/`onIncrease`/`onDecrease` or `enabled` state so AT announces interactivity accurately |
-| `MergeSemantics` | Combines icon + label + status rows into one focusable AT node | Never merge sibling nodes with conflicting traits or actions (e.g., two buttons in one row) |
-| `ExcludeSemantics` | Drops decorative icons, dividers, or duplicated text from the tree | Never exclude text or interactive controls without an equivalent accessible sibling |
-| `BlockSemantics` | Hides earlier nodes in the same semantic container behind modals/drawers | Place immediately under the modal barrier so TalkBack/VoiceOver stays inside the overlay |
+| Widget             | Purpose                                                                                                                                          | Watch-Out                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `Semantics`        | Declares traits (`label`, `hint`, `value`, `button`, `header`, `slider`, `toggled`, `checked`, `selected`, `enabled`, `liveRegion`, `container`) | Include `onTap`/`onIncrease`/`onDecrease` or `enabled` state so AT announces interactivity accurately |
+| `MergeSemantics`   | Combines icon + label + status rows into one focusable AT node                                                                                   | Never merge sibling nodes with conflicting traits or actions (e.g., two buttons in one row)           |
+| `ExcludeSemantics` | Drops decorative icons, dividers, or duplicated text from the tree                                                                               | Never exclude text or interactive controls without an equivalent accessible sibling                   |
+| `BlockSemantics`   | Hides earlier nodes in the same semantic container behind modals/drawers                                                                         | Place immediately under the modal barrier so TalkBack/VoiceOver stays inside the overlay              |
 
 ### Composite Control Pattern
+
 - Use `Semantics(container: true, ...)` when grouping distinct sub-elements that
   should form a boundary without merging two unrelated buttons.
 - Use `MergeSemantics` for list items or toggle rows pairing a static `Text`
@@ -48,14 +49,15 @@ MergeSemantics(
 
 Always target modern Flutter 3.x accessibility and state APIs:
 
-| Deprecated API | Deprecated After | Modern Replacement | Notes |
-| --- | --- | --- | --- |
-| `SemanticsService.announce` | `v3.35.0-0.1.pre` | Declarative `Semantics(liveRegion: true)` | `SemanticsService.sendAnnouncement(View.of(context), ...)` is platform-limited / web-only (`MediaQuery.supportsAnnounceOf(context)`); Android deprecated raw announcement events due to TalkBack queue disruption |
-| `Focus.onKey` / `RawKeyboardListener` | `v3.18.0-2.0.pre` | `Focus(onKeyEvent: (FocusNode node, KeyEvent event) => ...)` | Return `KeyEventResult.handled` or `KeyEventResult.ignored`; check `event is KeyDownEvent` |
-| `MaterialState` / `MaterialStateProperty` | `v3.19.0-0.3.pre` | `WidgetState` / `WidgetStateProperty` | Handles `hovered`, `focused`, `pressed`, `dragged`, `selected`, `scrolledUnder`, `disabled`, `error` |
-| `MediaQuery.textScaleFactorOf` / `textScaleFactor` | `v3.12.0-2.0.pre` | `TextScaler` via `MediaQuery.textScalerOf(context)` | Supports OS nonlinear text scaling; compute sizes with `scaler.scale(fontSize)` or clamp via `MediaQuery.withClampedTextScaling(...)` / `scaler.clamp(...)` |
+| Deprecated API                                     | Deprecated After  | Modern Replacement                                           | Notes                                                                                                                                                                                                             |
+| -------------------------------------------------- | ----------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SemanticsService.announce`                        | `v3.35.0-0.1.pre` | Declarative `Semantics(liveRegion: true)`                    | `SemanticsService.sendAnnouncement(View.of(context), ...)` is platform-limited / web-only (`MediaQuery.supportsAnnounceOf(context)`); Android deprecated raw announcement events due to TalkBack queue disruption |
+| `Focus.onKey` / `RawKeyboardListener`              | `v3.18.0-2.0.pre` | `Focus(onKeyEvent: (FocusNode node, KeyEvent event) => ...)` | Return `KeyEventResult.handled` or `KeyEventResult.ignored`; check `event is KeyDownEvent`                                                                                                                        |
+| `MaterialState` / `MaterialStateProperty`          | `v3.19.0-0.3.pre` | `WidgetState` / `WidgetStateProperty`                        | Handles `hovered`, `focused`, `pressed`, `dragged`, `selected`, `scrolledUnder`, `disabled`, `error`                                                                                                              |
+| `MediaQuery.textScaleFactorOf` / `textScaleFactor` | `v3.12.0-2.0.pre` | `TextScaler` via `MediaQuery.textScalerOf(context)`          | Supports OS nonlinear text scaling; compute sizes with `scaler.scale(fontSize)` or clamp via `MediaQuery.withClampedTextScaling(...)` / `scaler.clamp(...)`                                                       |
 
 ### Live Region Example (Cross-Platform)
+
 Prefer a stateful widget or conditional status banner wrapped in
 `Semantics(liveRegion: true, container: true)` over imperative announcement calls
 so TalkBack, VoiceOver, and web ARIA live regions behave consistently:
@@ -74,6 +76,7 @@ if (statusMessage != null)
 ## 3. Focus, Keyboard Traversal, and Shortcuts
 
 ### Focus Rings Are Not Automatic
+
 Unlike browser `:focus-visible`, raw `Focus` and `FocusNode` do **not** paint a
 visual focus indicator. For custom interactive widgets, use
 `FocusableActionDetector` (`onShowFocusHighlight`, `onShowHoverHighlight`,
@@ -82,6 +85,7 @@ visual focus indicator. For custom interactive widgets, use
 `onShowFocusHighlight` reports `true`).
 
 ### Traversal Order & Modal Scoping
+
 - Wrap dialogs, bottom sheets, and side drawers in `FocusScope` (with
   `autofocus: true` on the primary or dismiss control) paired with
   `BlockSemantics` on the backdrop so `Tab` / `Shift+Tab` stays inside the
@@ -96,6 +100,7 @@ visual focus indicator. For custom interactive widgets, use
     (never mix incomparable `FocusOrder` subclasses inside the same group).
 
 ### Scoped Shortcuts & Actions
+
 Prefer `Shortcuts` + `Actions` (`CallbackAction<Intent>`) or `CallbackShortcuts`
 attached via `Focus` / `FocusableActionDetector` rather than registering global
 `HardwareKeyboard.instance.addHandler` listeners. Scoped shortcuts respect the
@@ -126,6 +131,7 @@ Always `dispose()` every owned `FocusNode` and `FocusScopeNode` in
 ## 4. Touch Targets, Insets, and Adaptive Layout
 
 ### Target Sizes & Safe Areas
+
 - **Material default**: `MaterialTapTargetSize.padded` guarantees `48x48` dp
   (`kMinInteractiveDimension = 48.0`), matching Android Accessibility Scanner.
   Avoid `MaterialTapTargetSize.shrinkWrap` on touch-first controls unless large
@@ -140,8 +146,10 @@ Always `dispose()` every owned `FocusNode` and `FocusScopeNode` in
   `AlignmentDirectional` for automatic RTL mirroring.
 
 ### Aspect-Scoped MediaQuery Reads
+
 Never call monolithic `MediaQuery.of(context)` inside widgets; subscribe only to
 the property needed:
+
 - Layout & insets: `MediaQuery.sizeOf(context)`, `paddingOf(context)`,
   `viewInsetsOf(context)`
 - Accessibility & user prefs: `MediaQuery.textScalerOf(context)`,
@@ -150,6 +158,7 @@ the property needed:
   `accessibleNavigationOf(context)`, `supportsAnnounceOf(context)`
 
 ### Adaptive Breakpoints Without Portrait Locks
+
 - Branch layout structure using `LayoutBuilder` constraints (preferred for
   reusable panes) or `MediaQuery.sizeOf(context)` at Material `600` logical px:
   - Compact (`< 600` dp): single column, bottom `NavigationBar`, modal sheets.
@@ -164,6 +173,7 @@ the property needed:
   height with `VisualDensity` or `TextScaler`.
 
 ### Motion Safety
+
 Check `MediaQuery.disableAnimationsOf(context)` in custom `AnimationController`
 or implicit animation wrappers: collapse spatial slides/scales to `Duration.zero`
 or opacity crossfades while preserving visual state change feedback.
@@ -173,6 +183,7 @@ or opacity crossfades while preserving visual state change feedback.
 ## 5. Flutter Web Semantics and Widget Test Verification
 
 ### Enabling Semantics on Flutter Web
+
 Flutter Web (`CanvasKit` / `Skwasm`) keeps the shadow semantic DOM disabled by
 default until the user triggers the invisible `aria-label="Enable accessibility"`
 button. For web apps, embeds, or automated Playwright / axe-core audits, call:
@@ -184,6 +195,7 @@ if (kIsWeb) {
 ```
 
 ### Widget Test A11y Guidelines & Assertions
+
 Always pair widget tests with explicit semantics checks:
 
 ```dart

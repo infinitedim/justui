@@ -10,6 +10,7 @@ review, stop conditions). This skill is the procedure and the templates.
 When they disagree, the rule wins.
 
 Files in this skill:
+
 - `references/plan-template.md`: the plan every Tier 1 and 2 task writes.
 - `references/brief-template.md`: what every subagent receives, including
   the fix brief.
@@ -19,16 +20,16 @@ Files in this skill:
 
 The team, defined in `.agents/agents/`:
 
-| Agent | Does | Must not (by instruction) |
-| ----- | ---- | ------------------------- |
-| `orchestrator` | Plans, splits, briefs, commits units, adjudicates findings, runs final checks | Delegate the final verification |
-| `researcher` | Answers one question with cited claims | Edit repo files |
-| `research-reviewer` | Tries to refute each claim against its source | Add research beyond counter-evidence |
-| `coder` | Implements one unit inside its allowed files | Commit, touch files outside the brief |
-| `code-reviewer` | Tests the unit against the acceptance criteria, blind to the coder's reasoning | Edit source files or existing tests |
-| `security-reviewer` | Runs the `senior-security` review on the diff | Edit source files or existing tests |
-| `design-reviewer` | Runs the `design.md` visual and a11y check | Edit source files |
-| `probe` | Reports what a subagent can see (setup check only) | Anything else |
+| Agent               | Does                                                                           | Must not (by instruction)             |
+| ------------------- | ------------------------------------------------------------------------------ | ------------------------------------- |
+| `orchestrator`      | Plans, splits, briefs, commits units, adjudicates findings, runs final checks  | Delegate the final verification       |
+| `researcher`        | Answers one question with cited claims                                         | Edit repo files                       |
+| `research-reviewer` | Tries to refute each claim against its source                                  | Add research beyond counter-evidence  |
+| `coder`             | Implements one unit inside its allowed files                                   | Commit, touch files outside the brief |
+| `code-reviewer`     | Tests the unit against the acceptance criteria, blind to the coder's reasoning | Edit source files or existing tests   |
+| `security-reviewer` | Runs the `senior-security` review on the diff                                  | Edit source files or existing tests   |
+| `design-reviewer`   | Runs the `design.md` visual and a11y check                                     | Edit source files                     |
+| `probe`             | Reports what a subagent can see (setup check only)                             | Anything else                         |
 
 Reviewers may add new test files that demonstrate a finding.
 
@@ -77,6 +78,7 @@ Tier 1: implement yourself following `workflow.md` (commit per step), or
 brief one `coder` when the context you hold is already large.
 
 Tier 2:
+
 1. Check the split test again on the final unit table: allowed files must
    not overlap. Nothing enforces this except you.
 2. Brief one `coder` per unit. Coders run file-level checks and the tests
@@ -95,6 +97,7 @@ Tier 2:
 ## Phase 5: Review
 
 For each unit:
+
 1. Brief a `code-reviewer` with the acceptance criteria and the commit range
    (`git diff <before>..<unit commit>`; the range includes new files). Do not
    pass the coder's report, and tell the reviewer not to open `reports/`.
@@ -134,13 +137,13 @@ For each unit:
 
 ## Effort guide
 
-| Task shape | Typical setup |
-| ---------- | ------------- |
-| One question with a known source | You, no subagent |
-| 2-5 independent questions | One researcher each; research-reviewer if a hard-to-undo decision depends on it |
-| Change in one package, steps depend on each other | Tier 1: you + code-reviewer |
-| Same change across many independent components, pages or packages | Tier 2: up to 4 coders, one reviewer each |
-| Red-zone change | Tier 1 or 2 plus security-reviewer, always with approval |
+| Task shape                                                        | Typical setup                                                                   |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| One question with a known source                                  | You, no subagent                                                                |
+| 2-5 independent questions                                         | One researcher each; research-reviewer if a hard-to-undo decision depends on it |
+| Change in one package, steps depend on each other                 | Tier 1: you + code-reviewer                                                     |
+| Same change across many independent components, pages or packages | Tier 2: up to 4 coders, one reviewer each                                       |
+| Red-zone change                                                   | Tier 1 or 2 plus security-reviewer, always with approval                        |
 
 ## Common mistakes
 

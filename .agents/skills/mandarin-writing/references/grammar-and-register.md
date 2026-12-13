@@ -2,10 +2,10 @@
 
 Choose a register by audience and communicative purpose.
 
-| Deliverable | Default |
-| --- | --- |
-| Developer docs | Neutral technical prose with concrete verbs and stable terms |
-| Product UI | Short, direct actions and states, with explicit recovery if available |
+| Deliverable                     | Default                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| Developer docs                  | Neutral technical prose with concrete verbs and stable terms                    |
+| Product UI                      | Short, direct actions and states, with explicit recovery if available           |
 | Academic or institutional prose | Precise scope and clause relationships, with specialized terms when established |
 
 ## Topic, actor, and aspect

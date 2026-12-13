@@ -6,12 +6,12 @@ actually resolves an import. The compiler models that host.
 
 ## Choose the host before changing config
 
-| Consumer or host | What to verify |
-| --- | --- |
-| Bundled application | Inspect bundler entry points, aliases, conditions, and TypeScript's `bundler` model. Run the build as well as the checker. |
-| Node running JavaScript output | Use the Node module mode that fits the supported runtime. Check package `type`, `.mjs`/`.cjs`, and exact relative file extensions. |
-| Node running TypeScript source | Check the deployed Node version, `.ts`/`.mts`/`.cts` rules, explicit extensions, and erasable syntax. Type stripping alone performs no type-check. |
-| Published library | Check the installed artifacts in supported consumers. Node consumers may reject extensionless imports preserved in declarations even when a bundler erased them from JavaScript. |
+| Consumer or host               | What to verify                                                                                                                                                                   |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bundled application            | Inspect bundler entry points, aliases, conditions, and TypeScript's `bundler` model. Run the build as well as the checker.                                                       |
+| Node running JavaScript output | Use the Node module mode that fits the supported runtime. Check package `type`, `.mjs`/`.cjs`, and exact relative file extensions.                                               |
+| Node running TypeScript source | Check the deployed Node version, `.ts`/`.mts`/`.cts` rules, explicit extensions, and erasable syntax. Type stripping alone performs no type-check.                               |
+| Published library              | Check the installed artifacts in supported consumers. Node consumers may reject extensionless imports preserved in declarations even when a bundler erased them from JavaScript. |
 
 Use `import type` and `export type` where the symbol has no required runtime
 binding. With `verbatimModuleSyntax`, review module format and imports at the
@@ -40,7 +40,7 @@ imports between ESM and CJS.
 
 - Keep JavaScript, declaration files, and export conditions aligned per entry
   point. Dual ESM/CJS packages may need separate matching declarations
-  (*.d.mts and *.d.cts). Inspect the packing output and run a minimal consumer
+  (_.d.mts and _.d.cts). Inspect the packing output and run a minimal consumer
   for each supported module kind.
 - Use `isolatedModules` to flag constructs that are unsafe with single-file
   transpilation. `isolatedDeclarations` asks for export annotations suitable

@@ -15,11 +15,11 @@ and payments only when the scoped feature actually uses them.
 
 ## Route by surface and task
 
-| Open | When |
-| --- | --- |
-| [JustUI security controls](references/justui.md) | Registry or config, generated installs, updater, release, workflows, docs, Flutter bridge, or agent instructions |
-| [Platform and framework controls](references/platforms.md) | React/Next.js, Dart/Flutter, browser interop, mobile shells or plugins, desktop runners, or native packaging |
-| [SAST and dependency scanning](references/scanning.md) | Static analysis, scanner selection, dependency advisories, SBOMs, license checks, or CI findings |
+| Open                                                             | When                                                                                                             |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [JustUI security controls](references/justui.md)                 | Registry or config, generated installs, updater, release, workflows, docs, Flutter bridge, or agent instructions |
+| [Platform and framework controls](references/platforms.md)       | React/Next.js, Dart/Flutter, browser interop, mobile shells or plugins, desktop runners, or native packaging     |
+| [SAST and dependency scanning](references/scanning.md)           | Static analysis, scanner selection, dependency advisories, SBOMs, license checks, or CI findings                 |
 | [Weaknesses and advisory sources](references/vulnerabilities.md) | Classify a finding, look up a prevention control, or check an advisory against the resolved and shipped versions |
 
 ## Review and remediation

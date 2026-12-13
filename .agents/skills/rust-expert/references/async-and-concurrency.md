@@ -5,13 +5,13 @@ shared state, or designing a cancellable API.
 
 ## Choose the execution model from the workload
 
-| Workload | Practical default |
-| --- | --- |
-| Naturally serial command with no overlapping work | Keep existing blocking I/O if it fits the responsiveness contract. |
-| Independent I/O that benefits from overlap | Use the project's runtime, bounded concurrency, and explicit operation deadlines. |
-| Sustained CPU work | Use a measured, bounded pool or the project's CPU scheduler. Keep CPU-heavy work off async executor workers. |
-| Finite blocking API in an async path | Use the runtime's blocking adapter. Bound work before submitting it. Keep stop and result handling explicit for already started work. |
-| Long-lived resource that serializes operations | Give it one owner and use a bounded queue with an explicit full/shutdown policy. |
+| Workload                                          | Practical default                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Naturally serial command with no overlapping work | Keep existing blocking I/O if it fits the responsiveness contract.                                                                    |
+| Independent I/O that benefits from overlap        | Use the project's runtime, bounded concurrency, and explicit operation deadlines.                                                     |
+| Sustained CPU work                                | Use a measured, bounded pool or the project's CPU scheduler. Keep CPU-heavy work off async executor workers.                          |
+| Finite blocking API in an async path              | Use the runtime's blocking adapter. Bound work before submitting it. Keep stop and result handling explicit for already started work. |
+| Long-lived resource that serializes operations    | Give it one owner and use a bounded queue with an explicit full/shutdown policy.                                                      |
 
 Scope synchronous lock guards to short nonawaiting sections. Move I/O outside
 the guard or assign resource ownership to a task. Use an async lock when a

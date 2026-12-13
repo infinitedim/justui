@@ -18,16 +18,16 @@ Design and build readable, ergonomic, accessible interfaces grounded in empirica
 
 Load only the references needed for the task:
 
-| Domain | Reference | Use When |
-| --- | --- | --- |
-| Cognition & Layout | [cognition-and-hierarchy.md](references/cognition-and-hierarchy.md) | Working-memory limits, cognitive load, scanning patterns, Gestalt grouping |
-| Type & Contrast | [typography-and-contrast.md](references/typography-and-contrast.md) | Line length, spacing, stroke weights, WCAG 2.2 contrast math, polarity, CVD |
-| Interaction & Forms | [interaction-and-forms.md](references/interaction-and-forms.md) | Fitts's Law, target tiers, grip zones, choice overload, latency, form validation |
-| Accessibility & Motion | [accessibility-and-motion.md](references/accessibility-and-motion.md) | WCAG 2.2 criteria, WAI-ARIA APG roles/keyboard contracts, vestibular safety |
-| React & Modern Web | [react-and-web.md](references/react-and-web.md) | Semantic HTML, `<dialog>`/`popover`/`inert`, React 19 `useId`/`Suspense`, Playwright + axe |
-| Flutter UI & A11y | [flutter-ui-and-a11y.md](references/flutter-ui-and-a11y.md) | `Semantics`, `liveRegion`, `FocusTraversalGroup`, `TextScaler`, `meetsGuideline` |
-| JustUI Profile | [justui-profile.md](references/justui-profile.md) | Ink and Paper vs Docs vs Core tokens, Neobrutalism rules, showcase/docs gates |
-| Primary Sources | [bibliography.md](references/bibliography.md) | Verified citations, dates, and Stage 1-4 provenance limits |
+| Domain                 | Reference                                                             | Use When                                                                                   |
+| ---------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Cognition & Layout     | [cognition-and-hierarchy.md](references/cognition-and-hierarchy.md)   | Working-memory limits, cognitive load, scanning patterns, Gestalt grouping                 |
+| Type & Contrast        | [typography-and-contrast.md](references/typography-and-contrast.md)   | Line length, spacing, stroke weights, WCAG 2.2 contrast math, polarity, CVD                |
+| Interaction & Forms    | [interaction-and-forms.md](references/interaction-and-forms.md)       | Fitts's Law, target tiers, grip zones, choice overload, latency, form validation           |
+| Accessibility & Motion | [accessibility-and-motion.md](references/accessibility-and-motion.md) | WCAG 2.2 criteria, WAI-ARIA APG roles/keyboard contracts, vestibular safety                |
+| React & Modern Web     | [react-and-web.md](references/react-and-web.md)                       | Semantic HTML, `<dialog>`/`popover`/`inert`, React 19 `useId`/`Suspense`, Playwright + axe |
+| Flutter UI & A11y      | [flutter-ui-and-a11y.md](references/flutter-ui-and-a11y.md)           | `Semantics`, `liveRegion`, `FocusTraversalGroup`, `TextScaler`, `meetsGuideline`           |
+| JustUI Profile         | [justui-profile.md](references/justui-profile.md)                     | Ink and Paper vs Docs vs Core tokens, Neobrutalism rules, showcase/docs gates              |
+| Primary Sources        | [bibliography.md](references/bibliography.md)                         | Verified citations, dates, and Stage 1-4 provenance limits                                 |
 
 ## Deterministic Checker
 

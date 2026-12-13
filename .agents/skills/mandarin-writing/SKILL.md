@@ -17,15 +17,15 @@ Use [i18n](../i18n/SKILL.md) for shared localization workflows.
 4. Compare the result with its source. Report unresolved meaning or technical
    discrepancies with the affected location.
 
-| Task | Load |
-| --- | --- |
-| Developer docs, tutorials, or API descriptions | [Technical docs](references/technical-docs.md) |
-| UI labels, statuses, errors, or accessible names | [UI copy](references/ui-copy.md) |
-| Formal prose or register decisions | [Grammar and register](references/grammar-and-register.md) |
-| Translation, bilingual review, or suspected translationese | [Translation review](references/translation-review.md) |
-| New prose, numbers, punctuation, or typography review | [Punctuation and numerals](references/punctuation-and-numerals.md) |
-| Any JustUI localization task | [JustUI profile](references/justui-profile.md) |
-| Shared terminology or a linguistic claim needing a source | [Glossary](references/glossary.md) or [Bibliography](references/bibliography.md) |
+| Task                                                       | Load                                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Developer docs, tutorials, or API descriptions             | [Technical docs](references/technical-docs.md)                                   |
+| UI labels, statuses, errors, or accessible names           | [UI copy](references/ui-copy.md)                                                 |
+| Formal prose or register decisions                         | [Grammar and register](references/grammar-and-register.md)                       |
+| Translation, bilingual review, or suspected translationese | [Translation review](references/translation-review.md)                           |
+| New prose, numbers, punctuation, or typography review      | [Punctuation and numerals](references/punctuation-and-numerals.md)               |
+| Any JustUI localization task                               | [JustUI profile](references/justui-profile.md)                                   |
+| Shared terminology or a linguistic claim needing a source  | [Glossary](references/glossary.md) or [Bibliography](references/bibliography.md) |
 
 For a decision that needs a worked example, use the matching
 [docs](examples/docs-before-after.md), [UI](examples/ui-before-after.md), or
