@@ -1,0 +1,4 @@
+{
+  "extends": "../references/tsconfig-strict.json",
+  "files": ["type-contracts.ts"]
+}
