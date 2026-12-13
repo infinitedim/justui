@@ -150,6 +150,11 @@ type JsonArrayFixedPoint = Expect<AssertEqual<Jsonify<JsonArray>, JsonArray>>;
 type JsonNestedValue = Expect<AssertEqual<Jsonify<{ data: JsonValue; at: Date }>, { data: JsonValue; at: string | null }>>;
 type ToJsonUndefinedOmitted = Expect<AssertEqual<Jsonify<{ a: { toJSON(): undefined }; b: string }>, { b: string }>>;
 type ArrayToJsonUndefined = Expect<AssertEqual<Jsonify<readonly { toJSON(): undefined }[]>, readonly null[]>>;
+type UnionArrayUndefined = Expect<AssertEqual<Jsonify<(string | undefined)[]>, (string | null)[]>>;
+type UnionArrayCallable = Expect<AssertEqual<Jsonify<(string | (() => void))[]>, (string | null)[]>>;
+type UnionArrayToJsonUndefined = Expect<AssertEqual<Jsonify<(string | { toJSON(): undefined })[]>, (string | null)[]>>;
+type OptionalTupleElement = Expect<AssertEqual<Jsonify<[string, number?]>, [string, (number | null)?]>>;
+export const optionalTupleWithNull: Jsonify<[string, number?]> = ['ok', null];
 type RecordStripsUndefined = Expect<AssertEqual<Jsonify<Record<string, string | undefined>>, { [key: string]: string }>>;
 // @ts-expect-error AssertEqual rejects mismatched primitive types.
 type MismatchedExpect = Expect<AssertEqual<string, number>>;

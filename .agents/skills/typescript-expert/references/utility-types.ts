@@ -196,7 +196,8 @@ type JsonObjectProjection<T> = SimplifyObject<{
     : never]?: Jsonify<Exclude<UnwrapToJson<T[K]>, JsonOmitted>>;
 }>;
 
-type JsonArrayItem<T> = UnwrapToJson<T> extends JsonOmitted ? null : Jsonify<T>;
+type JsonArrayUnwrapped<U> = U extends JsonOmitted ? null : Jsonify<U>;
+type JsonArrayItem<T> = JsonArrayUnwrapped<UnwrapToJson<T>>;
 
 /**
  * Static projection for finite, acyclic DTOs under ordinary JSON serialization.
