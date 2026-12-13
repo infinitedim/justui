@@ -1,0 +1,27 @@
+const rules = [
+  [/\btidak\s+ada\s+hasil\s+ditemukan\b/i, 'Use the shorter "Tidak ada hasil" when the search returned nothing'],
+  [/\bdi[ -]?install\b/i, 'Use "diinstal" for installation, or name the action with "tambahkan"'],
+];
+
+export function auditProse(file, text, location, report) {
+  const prose = text
+    .replace(/(`+)[^\n]*?\1/g, ' ')
+    .replace(/(?:https?:\/\/|www\.)[^\s<>]+/gi, ' ')
+    .replace(/\{\w+\}/g, ' ');
+  for (const [pattern, message] of rules) {
+    const match = pattern.exec(prose);
+    if (match) report('WARN', file, `${message} ("${match[0]}") at ${location}`);
+  }
+}
+
+const normalizeHeading = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+export function auditPageProse(file, { title, headings, segments }, report) {
+  const headingTitle = normalizeHeading(title ?? '');
+  for (const { depth, text, line } of headings) {
+    if (depth === 1 && headingTitle && normalizeHeading(text) === headingTitle) {
+      report('WARN', file, `Duplicate H1 heading repeats frontmatter title at line ${line}`);
+    }
+  }
+  for (const { line, text } of segments) auditProse(file, text, line, report);
+}

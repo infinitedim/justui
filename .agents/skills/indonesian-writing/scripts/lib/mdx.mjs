@@ -1,0 +1,251 @@
+import { posix } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { auditPageProse } from './prose.mjs';
+
+const MAX_MDX_DEPTH = 256;
+const skippedBlockTypes = new Set([
+  'code', 'mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression', 'definition', 'html',
+]);
+const skippedInlineTypes = new Set([
+  'code', 'mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression', 'definition', 'image', 'imageReference', 'html',
+]);
+
+function frontmatter(parseDocument, source) {
+  if (!/^---[ \t]*\r?\n/.test(source)) return { data: {}, body: source };
+  const match = /^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(source);
+  if (!match || match.index !== 0) throw new Error('Unclosed MDX frontmatter');
+  const parsed = parseDocument(match[1]);
+  if (parsed.errors.length) throw new Error('Invalid MDX frontmatter');
+  const data = parsed.toJS({ maxAliasCount: 0 }) ?? {};
+  if (typeof data !== 'object' || Array.isArray(data)) throw new Error('Expected frontmatter mapping');
+  const body = match[0].replace(/[^\r\n]/g, '') + source.slice(match[0].length);
+  return { data, body };
+}
+
+const isJsx = ({ type }) => type === 'mdxJsxFlowElement' || type === 'mdxJsxTextElement';
+const attribute = (node, name) => node.attributes.find((item) => item.name === name)?.value;
+
+function walk(root, callback) {
+  const stack = [{ node: root, ancestors: [], depth: 0 }];
+  while (stack.length > 0) {
+    const { node, ancestors, depth } = stack.pop();
+    if (depth > MAX_MDX_DEPTH) throw new RangeError('MDX nesting depth exceeded');
+    const index = callback(node, ancestors);
+    const parents = index === undefined ? ancestors : [...ancestors, index];
+    const children = node.children ?? [];
+    for (let i = children.length - 1; i >= 0; i--) {
+      stack.push({ node: children[i], ancestors: parents, depth: depth + 1 });
+    }
+  }
+}
+
+function tabsMatch(node) {
+  const items = attribute(node, 'items')?.data?.estree?.body[0]?.expression;
+  if (items?.type !== 'ArrayExpression' ||
+      !items.elements.every((element) => element?.type === 'Literal' && typeof element.value === 'string')) {
+    return false;
+  }
+  const labels = items.elements.map(({ value }) => value);
+  const values = node.children
+    .filter((child) => isJsx(child) && child.name === 'Tab')
+    .map((child) => attribute(child, 'value'));
+  return labels.length > 0 && new Set(labels).size === labels.length && isDeepStrictEqual(labels, values);
+}
+
+function translatedAttr(node, attr) {
+  return (node.name === 'Callout' && attr.name === 'title' && typeof attr.value === 'string') ||
+    (node.name === 'Tabs' && attr.name === 'items') ||
+    (node.name === 'Tab' && attr.name === 'value' && typeof attr.value === 'string');
+}
+
+function jsxShape(node) {
+  const props = node.attributes.map((attr) => {
+    if (translatedAttr(node, attr)) return [attr.name, 'localized'];
+    if (attr.type === 'mdxJsxExpressionAttribute') return ['spread', attr.value];
+    if (attr.value && typeof attr.value === 'object') return [attr.name, 'expression', attr.value.value];
+    if (attr.name === 'href' && typeof attr.value === 'string') return [attr.name, 'link'];
+    return [attr.name, attr.value];
+  });
+  const names = new Set(node.attributes.map(({ name }) => name));
+  const literalProps = node.attributes.every(({ type, value }) =>
+    type === 'mdxJsxAttribute' && (value === null || typeof value === 'string'));
+  if (literalProps && names.size === props.length) {
+    props.sort(([left], [right]) => left.localeCompare(right, 'en'));
+  }
+  return [node.name, props];
+}
+
+function normalizedRoute(url) {
+  return url.replace(
+    /^\/(?:en|id)(?=$|\/(?!\/)|[#?])/,
+    (match, _offset, whole) => (whole[match.length] === '/' ? '' : '/'),
+  );
+}
+
+const external = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+
+function recordLink(result, type, url, node) {
+  const target = normalizedRoute(url);
+  const hash = target.indexOf('#');
+  const localAnchor = !external.test(target) && hash >= 0;
+  result.links.push([type, localAnchor ? target.slice(0, hash) : target]);
+  result.destinations.push({ type, url, line: node.position?.start?.line ?? 1 });
+  if (localAnchor) result.anchors.push(target);
+}
+
+function relativeLinkExists(root, path, type, read) {
+  if (path === root) return type !== 'image' && read(`${root}/index.mdx`) !== null;
+  if (type === 'image' || posix.extname(path)) return read(path) !== null;
+  return read(`${path}.mdx`) !== null || read(`${path}/index.mdx`) !== null;
+}
+
+function auditLocalLinks(result, file, read, report) {
+  const root = file.split('/').slice(0, 5).join('/');
+  for (const { type, url, line } of result.destinations) {
+    if (!url || /^[#?/]/.test(url) || external.test(url)) continue;
+    const clean = url.split(/[?#]/, 1)[0];
+    const path = posix.normalize(posix.join(posix.dirname(file), clean)).replace(/\/+$/, '');
+    if (path !== root && !path.startsWith(`${root}/`)) {
+      report('FAIL', file, `Local relative link escapes locale docs root "${url}" at line ${line}`);
+    } else if (!relativeLinkExists(root, path, type, read)) {
+      report('FAIL', file, `Broken local relative link "${url}" at line ${line}`);
+    }
+  }
+}
+
+function summarize(parser, source, file, report) {
+  const { data, body } = frontmatter(parser.parseDocument, source);
+  if (!parser.frontmatterSchema.safeParse(data).success) throw new Error('Invalid MDX frontmatter schema');
+  const ast = parser.parse(body);
+  const definitions = new Map();
+  walk(ast, (node) => {
+    if (node.type === 'definition' && !definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node.url);
+    }
+  });
+  const result = {
+    frontmatter: Object.keys(data).sort(),
+    fixedMeta: Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'title' && key !== 'description')),
+    headings: [], links: [], anchors: [], fences: [], jsx: [], inline: [], embedded: [], codeCells: [],
+    invalidTabs: [], destinations: [],
+    prose: { title: data.title, headings: [], segments: [] },
+  };
+  if (!data.title?.trim()) report('FAIL', file, 'Empty MDX frontmatter title');
+  if (!data.description?.trim()) report('FAIL', file, 'Empty MDX frontmatter description');
+  if (data.description) result.prose.segments.push({ line: 'frontmatter description', text: data.description });
+  if (data.title) result.prose.segments.push({ line: 'frontmatter title', text: data.title });
+  const collect = (node, parents) => {
+    if (isJsx(node)) {
+      const index = result.jsx.push([parents, jsxShape(node)]) - 1;
+      if (node.name === 'Tabs' && !tabsMatch(node)) {
+        result.invalidTabs.push(node.position.start.line);
+      }
+      const href = attribute(node, 'href');
+      if (typeof href === 'string') recordLink(result, 'link', href, node);
+      if (node.name === 'Callout' && typeof attribute(node, 'title') === 'string') {
+        result.prose.segments.push({ line: node.position?.start?.line ?? 1, text: attribute(node, 'title') });
+      }
+      return index;
+    } else if (node.type === 'link' || node.type === 'image') {
+      recordLink(result, node.type, node.url, node);
+    } else if (node.type === 'linkReference' || node.type === 'imageReference') {
+      const url = definitions.get(node.identifier);
+      if (url !== undefined) recordLink(result, node.type.replace('Reference', ''), url, node);
+    } else if (node.type === 'heading') result.headings.push(node.depth);
+    else if (node.type === 'inlineCode') result.inline.push(node.value);
+    else if (node.type === 'code') result.fences.push([node.lang, node.meta, node.value]);
+    else if (node.type === 'tableRow') {
+      result.codeCells.push(node.children.map((cell) =>
+        cell.children.length === 1 && cell.children[0].type === 'inlineCode'
+          ? cell.children[0].value
+          : null));
+    } else if (['mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression'].includes(node.type)) {
+      result.embedded.push([node.type, node.value.trim()]);
+    }
+  };
+  walk(ast, collect);
+  extractBlocks(ast, result.prose);
+  result.inline.sort();
+  return result;
+}
+
+function parsePage(parser, source, file, report) {
+  try {
+    return summarize(parser, source, file, report);
+  } catch (error) {
+    if (error instanceof RangeError) {
+      report('FAIL', file, 'MDX nesting depth exceeded');
+      return null;
+    }
+    const line = Number.isInteger(error.line) ? ` at line ${error.line}` : '';
+    report('FAIL', file, `Invalid MDX or frontmatter${line}`);
+    return null;
+  }
+}
+
+function collectText(rootNode, includeInlineCode) {
+  const parts = [];
+  const stack = [rootNode];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || (!includeInlineCode && skippedInlineTypes.has(node.type))) continue;
+    if (node.type === 'inlineCode') { parts.push(includeInlineCode ? node.value : ' '); continue; }
+    if (node.type === 'break') { parts.push(' '); continue; }
+    if (node.type === 'text') { parts.push(node.value); continue; }
+    if (!includeInlineCode && node.type === 'link' && node.children?.length === 1 &&
+        node.children[0].type === 'text' && node.children[0].value === node.url) {
+      parts.push(' ');
+      continue;
+    }
+    const children = node.children ?? [];
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+  }
+  return parts.join('');
+}
+
+function extractBlocks(rootAst, result) {
+  const stack = [rootAst];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || skippedBlockTypes.has(node.type)) continue;
+    const line = node.position?.start?.line ?? 1;
+    if (node.type === 'heading') {
+      result.headings.push({ depth: node.depth, text: collectText(node, true).trim(), line });
+      const text = collectText(node, false).trim();
+      if (text) result.segments.push({ line, text });
+      continue;
+    }
+    if (node.type === 'paragraph' || node.type === 'tableCell') {
+      const text = collectText(node, false).trim();
+      if (text) result.segments.push({ line, text });
+      continue;
+    }
+    if (isJsx(node)) {
+      const inlineOnly = (node.children ?? []).filter((child) =>
+        ['text', 'emphasis', 'strong', 'delete', 'link', 'linkReference', 'inlineCode'].includes(child.type));
+      const text = inlineOnly.map((child) => collectText(child, false)).join('').trim();
+      if (text) result.segments.push({ line, text });
+    }
+    const children = node.children ?? [];
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+  }
+}
+
+export function auditMdx(parser, enFile, idFile, en, id, read, report) {
+  const source = parsePage(parser, en, enFile, report);
+  const target = parsePage(parser, id, idFile, report);
+  if (!source || !target) return;
+  for (const [page, file] of [[source, enFile], [target, idFile]]) {
+    if (page.invalidTabs.length) {
+      report('FAIL', file, `Unmatched Tabs.items and Tab.value at line(s) ${page.invalidTabs.join(', ')}`);
+    }
+    auditLocalLinks(page, file, read, report);
+  }
+  for (const key of ['frontmatter', 'fixedMeta', 'headings', 'links', 'fences', 'jsx', 'embedded', 'codeCells']) {
+    if (!isDeepStrictEqual(source[key], target[key])) report('FAIL', idFile, `Changed MDX ${key}`);
+  }
+  for (const key of ['inline', 'anchors']) {
+    if (!isDeepStrictEqual(source[key], target[key])) report('WARN', idFile, `Review MDX ${key} differences`);
+  }
+  auditPageProse(idFile, target.prose, report);
+}
