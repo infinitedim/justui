@@ -26,7 +26,7 @@ The team, defined in `.agents/agents/`:
 | `research-reviewer` | Tries to refute each claim against its source | Add research beyond counter-evidence |
 | `coder` | Implements one unit inside its allowed files | Commit, touch files outside the brief |
 | `code-reviewer` | Tests the unit against the acceptance criteria, blind to the coder's reasoning | Edit source files or existing tests |
-| `security-reviewer` | Runs the `justui-security` review on the diff | Edit source files or existing tests |
+| `security-reviewer` | Runs the `senior-security` review on the diff | Edit source files or existing tests |
 | `design-reviewer` | Runs the `design.md` visual and a11y check | Edit source files |
 | `probe` | Reports what a subagent can see (setup check only) | Anything else |
 

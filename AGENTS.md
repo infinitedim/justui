@@ -56,15 +56,14 @@ from its `skills:` list. Do not load a skill "just in case".
 | Docs site code                         | `typescript-expert` or `senior-frontend` (one) |
 | Docs i18n or copy                      | `i18n-localization`, `formal-mandarin-writing` (`cn`) |
 | SEO, metadata, sitemap                 | `nextjs-seo-indexing`                          |
-| Security review                        | `justui-security`                              |
-| Dependency audit                       | `security-scanning-security-dependencies`      |
+| Security review, SAST, dependency audit | `senior-security`                              |
 | Release, changelog                     | `changelog-generator`                          |
 | Monorepo structure                     | `monorepo-architect`                           |
 
 `taste-skill` is a generic landing-page skill and is not used in this repo;
-use `ui-ux-expert` (`references/justui-profile.md`) instead. `cc-skill-security-review` is a generic
-web-app checklist (auth, SQL, payments) and is not used; `justui-security`
-replaces it.
+use `ui-ux-expert` (`references/justui-profile.md`) instead.
+Use `senior-security` for JustUI security work. Generic web-app checklists
+such as `cc-skill-security-review` are outside the JustUI workflow.
 
 Team mode uses the custom agents in `.agents/agents/` (orchestrator,
 researcher, research-reviewer, coder, code-reviewer, security-reviewer,
