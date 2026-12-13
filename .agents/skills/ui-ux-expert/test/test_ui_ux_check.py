@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SKILL = Path(__file__).resolve().parents[1]
 SCRIPT = SKILL / "scripts" / "ui_ux_check.py"
@@ -205,6 +206,36 @@ class UiUxUnitTests(unittest.TestCase):
         self.assertEqual(bad_choice.returncode, 2)
         self.assertNotIn("\x1b", bad_choice.stderr)
         self.assertNotIn("\u202e", bad_choice.stderr)
+
+    def test_audit_hardening_and_contrast_text_precision(self):
+        near_fail = self.run_cli("contrast", "--fg", "#6e7978", "--bg", "#ffffff")
+        self.assertEqual(near_fail.returncode, 1)
+        self.assertIn("FAIL:", near_fail.stdout)
+        self.assertIn("4.4976:1", near_fail.stdout)
+        self.assertNotIn("4.50:1", near_fail.stdout)
+        with tempfile.TemporaryDirectory(prefix="ui-ux-sec-") as tmp:
+            big_int = self.write_temp_json(tmp, "big.json", '{"targets":[{"width":' + ("1" + "0" * 400) + ',"height":44}]}')
+            res_big = self.run_cli("audit", "--file", str(big_int))
+            self.assertEqual(res_big.returncode, 2, res_big.stderr)
+            self.assertNotIn("Traceback", res_big.stderr)
+            deep = self.write_temp_json(tmp, "deep.json", '{"a":' * 200000 + "1" + "}" * 200000)
+            res_deep = self.run_cli("audit", "--file", str(deep))
+            self.assertEqual(res_deep.returncode, 2, res_deep.stderr)
+            self.assertNotIn("Traceback", res_deep.stderr)
+            oversized = self.write_temp_json(tmp, "big_bytes.json", {"prose": [{"chars": 65}] * 10})
+            with mock.patch.object(check, "MAX_AUDIT_BYTES", 32):
+                with self.assertRaises(check.InputError) as cap:
+                    check.load_audit_spec(str(oversized))
+                self.assertIn("byte limit", str(cap.exception))
+                proc_maps = Path("/proc/self/maps")
+                if proc_maps.exists():
+                    with self.assertRaises(check.InputError) as proc_cap:
+                        check.load_audit_spec(str(proc_maps))
+                    self.assertIn("byte limit", str(proc_cap.exception))
+            dev_null = Path("/dev/null")
+            if dev_null.exists():
+                with self.assertRaises(check.InputError):
+                    check.load_audit_spec(str(dev_null))
 
 
 if __name__ == "__main__":

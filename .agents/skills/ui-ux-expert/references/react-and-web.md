@@ -19,7 +19,7 @@ for free without custom event plumbing.
 | In-page action | `<button type="button">` (or `submit`) | `<div onClick>`, `<span role="button">`, `<a href="#">` |
 | Route/URL navigation | `<a href="/path">` | `<button>` calling `router.push` when a link fits |
 | Modal dialog | `<dialog>` + `.showModal()` | Custom `div` portal without focus trap or `inert` |
-| Light-dismiss menu/tooltip | `popover="auto"` + `popovertarget` | Global `document` click listeners on arbitrary `div`s |
+| Light-dismiss menu/tooltip | `popover="auto"` + `popoverTarget` (`popovertarget` in HTML) | Global `document` click listeners on arbitrary `div`s |
 | Background dimming | `inert` attribute on background shells | `aria-hidden="true"` alone (leaves controls tabbable) |
 | Form field label | `<label htmlFor={id}>` | Placeholder-only inputs, clickable `<div>` labels |
 | Grouped controls | `<fieldset>` + `<legend>` | Unrelated `<div>` wrappers around radio/checkbox groups |

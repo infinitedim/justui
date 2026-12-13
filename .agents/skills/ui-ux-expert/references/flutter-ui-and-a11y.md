@@ -217,6 +217,7 @@ testWidgets('custom button meets semantics and tap target guidelines', (
       isEnabled: true,
       hasTapAction: true,
       isFocusable: true,
+      hasFocusAction: true,
     ),
   );
 

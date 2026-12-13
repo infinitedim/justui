@@ -4,8 +4,10 @@
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 
 MAX_AUDIT_BYTES = 5 * 1024 * 1024
@@ -52,7 +54,10 @@ class Parser(argparse.ArgumentParser):
 def require_finite(value, name: str, *, min_val=None, exclusive_min=False, max_val=None) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise InputError(f"{name} must be a number.")
-    num = float(value)
+    try:
+        num = float(value)
+    except OverflowError as exc:
+        raise InputError(f"{name} must be finite.") from exc
     if not math.isfinite(num):
         raise InputError(f"{name} must be finite.")
     if min_val is not None and (num <= min_val if exclusive_min else num < min_val):
@@ -162,12 +167,15 @@ def evaluate_contrast(spec: dict) -> dict:
             warnings.append("Saturated red text on dark surface can blur; add margin or soften hue.")
     if passed and ratio < required + 0.2:
         warnings.append(f"Thin contrast margin ({ratio:.2f}:1 vs {required:.1f}:1 threshold).")
+    disp_ratio = round(ratio, 4)
+    if not passed and disp_ratio >= required:
+        disp_ratio = math.floor(ratio * 10000) / 10000
     return {
         "command": "contrast", "pass": passed, "label": require_optional_text(spec.get("label"), "label"),
         "fg": safe_text(spec["fg"].lower()), "bg": safe_text(spec["bg"].lower()),
         "composited_fg": format_hex_rgb(eff_fg), "fg_alpha": round(fg_alpha, 4),
         "fg_luminance": round(fg_lum, 6), "bg_luminance": round(bg_lum, 6),
-        "ratio": round(ratio, 4), "level": level, "kind": kind,
+        "ratio": disp_ratio, "level": level, "kind": kind,
         "required_ratio": required, "warnings": warnings,
     }
 
@@ -243,12 +251,14 @@ def reject_json_constant(token: str) -> None:
 def load_audit_spec(file_path: str) -> dict:
     path = Path(file_path)
     try:
-        if not path.is_file():
-            raise InputError(f"Audit file not found: {safe_text(file_path)}")
-        if path.stat().st_size > MAX_AUDIT_BYTES:
+        with path.open("rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise InputError(f"Audit file must be a regular file: {safe_text(file_path)}")
+            raw = handle.read(MAX_AUDIT_BYTES + 1)
+        if len(raw) > MAX_AUDIT_BYTES:
             raise InputError(f"Audit file exceeds {MAX_AUDIT_BYTES} byte limit.")
-        data = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_json_constant)
-    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        data = json.loads(raw.decode("utf-8"), parse_constant=reject_json_constant)
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         if isinstance(exc, InputError):
             raise
         raise InputError(f"Cannot parse audit JSON: {safe_text(str(exc))}") from exc
@@ -293,7 +303,7 @@ def format_text_result(data: dict) -> str:
     label = f" [{data['label']}]" if data.get("label") else ""
     lines = []
     if cmd == "contrast":
-        lines.append(f"{status}{label}: ratio {data['ratio']:.2f}:1 ({data['level'].upper()} {data['kind']} >= {data['required_ratio']:.1f}:1)")
+        lines.append(f"{status}{label}: ratio {data['ratio']:.4f}:1 ({data['level'].upper()} {data['kind']} >= {data['required_ratio']:.1f}:1)")
     elif cmd == "target":
         req = data["required_aa"] if data["mode"] == "aa" else data["required_touch"]
         lines.append(f"{status}{label}: {data['width']:g}x{data['height']:g} ({data['platform']} {data['mode']} >= {req:g}, aa_floor={data['aa_minimum_pass']})")
