@@ -103,9 +103,10 @@ function relativeLinkExists(root, path, type, exists) {
 
 function auditAbsoluteDocsLink({ type, url, line }, file, exists, report) {
   if (type === 'image') return;
-  const match = /^\/(en|id)\/docs(?:\/([^?#]*))?(?:[?#]|$)/.exec(url);
+  const match = /^\/(?:(en|id)\/)?docs(?:\/([^?#]*))?(?:[?#]|$)/.exec(url);
   if (!match) return;
-  const [, locale, rawSlug = ''] = match;
+  // The unprefixed docs redirect targets the default English locale.
+  const [, locale = 'en', rawSlug = ''] = match;
   const slug = rawSlug.replace(/\/+$/, '') || 'introduction';
   if (slug === 'components' && exists(catalogPage)) return;
   const root = `apps/docs/content/docs/${locale}`;

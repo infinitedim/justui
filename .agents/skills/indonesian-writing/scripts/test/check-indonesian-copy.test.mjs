@@ -290,10 +290,17 @@ test('layout retains the en contract on shared fields and id MDX uses the JustUI
   assert.match(output, /when addressing the reader in JustUI id MDX/);
 });
 
-test('locale-prefixed docs links must reach a page or the component catalog', (t) => {
+test('absolute docs links must reach a page or the component catalog', (t) => {
   const root = fixture(t);
   for (const [locale, path] of [['en', enPage], ['id', idPage]]) {
     write(root, path, button(locale).replace(`/${locale}/docs/guide`, `/${locale}/docs/absent`));
+  }
+  assert.match(check(root, 1, '--changed'), /Broken locale docs link/);
+  write(root, enPage, button('en').replace('/en/docs/guide', '/docs/guide'));
+  write(root, idPage, button('id').replace('/id/docs/guide', '/docs/guide'));
+  check(root, 0, '--changed');
+  for (const [locale, path] of [['en', enPage], ['id', idPage]]) {
+    write(root, path, button(locale).replace(`/${locale}/docs/guide`, '/docs/absent'));
   }
   assert.match(check(root, 1, '--changed'), /Broken locale docs link/);
   for (const [locale, path] of [['en', enPage], ['id', idPage]]) {
