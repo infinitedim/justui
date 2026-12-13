@@ -168,45 +168,62 @@ export type JsonValue = JsonPrimitive | JsonArray | JsonObject;
 type JsonOmitted = undefined | symbol | Callable;
 type JsonKey = string | number;
 type SimplifyObject<T> = { [K in keyof T]: T[K] } & {};
+type UnwrapToJson<T> = T extends Date ? T : T extends { toJSON(): infer R } ? UnwrapToJson<R> : T;
 
 type JsonObjectProjection<T> = SimplifyObject<{
   [K in keyof T as K extends JsonKey
-    ? [Exclude<T[K], JsonOmitted>] extends [never]
+    ? [Exclude<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
       ? never
-      : [Extract<T[K], JsonOmitted>] extends [never]
+      : string extends K
         ? K
-        : never
-    : never]: Jsonify<T[K]>;
+        : number extends K
+          ? K
+          : [Extract<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
+            ? K
+            : never
+    : never]: Jsonify<Exclude<UnwrapToJson<T[K]>, JsonOmitted>>;
 } & {
   [K in keyof T as K extends JsonKey
-    ? [Exclude<T[K], JsonOmitted>] extends [never]
+    ? string extends K
       ? never
-      : [Extract<T[K], JsonOmitted>] extends [never]
+      : number extends K
         ? never
-        : K
-    : never]?: Jsonify<T[K]>;
+        : [Exclude<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
+          ? never
+          : [Extract<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
+            ? never
+            : K
+    : never]?: Jsonify<Exclude<UnwrapToJson<T[K]>, JsonOmitted>>;
 }>;
 
-type JsonArrayItem<T> = T extends JsonOmitted ? null : Jsonify<T>;
+type JsonArrayItem<T> = UnwrapToJson<T> extends JsonOmitted ? null : Jsonify<T>;
 
 /**
  * Static projection for finite, acyclic DTOs under ordinary JSON serialization.
  * This model ignores custom replacers, property descriptors, runtime exceptions,
  * and non-finite numbers. Validate actual serialization at the runtime boundary.
  */
-export type Jsonify<T> = T extends JsonPrimitive
-  ? T
-  : T extends JsonOmitted | bigint
-    ? never
-    : T extends Date
-      ? string | null
-      : T extends { toJSON(): infer R }
-        ? Jsonify<R>
-        : T extends readonly unknown[]
-          ? { [K in keyof T]: JsonArrayItem<T[K]> }
-          : T extends object
-            ? JsonObjectProjection<T>
-            : never;
+export type Jsonify<T> = [IsAny<T>] extends [true]
+  ? JsonValue
+  : AssertEqual<T, JsonValue> extends true
+    ? JsonValue
+    : AssertEqual<T, JsonObject> extends true
+      ? JsonObject
+      : AssertEqual<T, JsonArray> extends true
+        ? JsonArray
+        : T extends JsonPrimitive
+          ? T
+          : T extends JsonOmitted | bigint
+            ? never
+            : T extends Date
+              ? string | null
+              : T extends { toJSON(): infer R }
+                ? Jsonify<R>
+                : T extends readonly unknown[]
+                  ? { [K in keyof T]: JsonArrayItem<T[K]> }
+                  : T extends object
+                    ? JsonObjectProjection<T>
+                    : never;
 
 export function assertNever(value: never, message?: string): never {
   throw new Error(message ?? `Unexpected value: ${value}`);

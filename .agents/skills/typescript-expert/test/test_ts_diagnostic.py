@@ -54,19 +54,23 @@ if (args.includes('--version')) {
   console.error('index.ts(1,7): error TS2322: Type a cannot be used.');
   process.exitCode = 2;
 } else {
-  if (args.includes('--tsBuildInfoFile')) {
-    const cache = args[args.indexOf('--tsBuildInfoFile') + 1];
-    if (!args.includes('--noEmit') || !cache || cache.startsWith(process.cwd())) {
-      throw new Error('Missing isolated cache or noEmit');
+    if (args.includes('--tsBuildInfoFile')) {
+      const cache = args[args.indexOf('--tsBuildInfoFile') + 1];
+      if (!args.includes('--noEmit') || !cache || cache.startsWith(process.cwd())) {
+        throw new Error('Missing isolated cache or noEmit');
+      }
+      fs.writeFileSync(cache, 'fixture');
+    } else if (!args.includes('--noEmit')) {
+      throw new Error('Missing noEmit');
     }
-    fs.writeFileSync(cache, 'fixture');
-  } else if (!args.includes('--noEmit')) {
-    throw new Error('Missing noEmit');
-  }
-  if (args.includes('--extendedDiagnostics') && scenario !== 'no-metrics') {
-    console.log('Files:  25\\nInstantiations: 12\\nCheck time: 0.02s\\nTotal time: 0.05s');
-    console.log('Unrequested detail');
-  }
+    if (args.includes('--extendedDiagnostics') && scenario !== 'no-metrics') {
+      if (scenario === 'bad-metrics') {
+        console.log('Files: 1\\x1fs\\nFiles: \\u0661\\u0662s\\nFiles:\\t25');
+      } else {
+        console.log('Files:  25\\nInstantiations: 12\\nCheck time: 0.02s\\nTotal time: 0.05s');
+        console.log('Unrequested detail');
+      }
+    }
 }
 """
 
@@ -177,6 +181,7 @@ class DiagnosticsFixture(unittest.TestCase):
             with self.subTest(scenario=scenario):
                 self.assert_failure(self.run_helper(scenario=scenario), 2)
         self.assert_failure(self.run_helper("--mode", "perf", scenario="no-metrics"), 2)
+        self.assert_failure(self.run_helper("--mode", "perf", scenario="bad-metrics"), 2)
         sanitized = self.run_helper("--mode", "config", scenario="target-del")
         self.assertEqual(sanitized.returncode, 0, sanitized.stderr)
         self.assertNotIn("\x7f", sanitized.stdout)
@@ -232,6 +237,34 @@ class DiagnosticsFixture(unittest.TestCase):
             'export const value: number = "wrong";\n', encoding="ascii"
         )
         self.assert_failure(self.run_helper(), 1)
+
+    @unittest.skipUnless(
+        LOCAL_TYPESCRIPT.is_dir() and os.name == "posix",
+        "The JustUI TypeScript installation is unavailable for this integration fixture",
+    )
+    def test_broken_imported_json_reports_project_diagnostic(self):
+        packages = self.root / "node_modules"
+        packages.mkdir()
+        (packages / "typescript").symlink_to(LOCAL_TYPESCRIPT, target_is_directory=True)
+        (self.workdir / "data.json").write_text("{ invalid", encoding="ascii")
+        (self.workdir / "index.ts").write_text(
+            'import data from "./data.json"; export const value = data;\n',
+            encoding="ascii",
+        )
+        self.config.write_text(
+            json.dumps({
+                "compilerOptions": {
+                    "resolveJsonModule": True,
+                    "module": "ESNext",
+                    "moduleResolution": "Bundler",
+                },
+                "files": ["./index.ts"],
+            }),
+            encoding="ascii",
+        )
+        result = self.run_helper()
+        self.assert_failure(result, 1)
+        self.assertIn("TS1136", result.stderr)
 
 
 if __name__ == "__main__":

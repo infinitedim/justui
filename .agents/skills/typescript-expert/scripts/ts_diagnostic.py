@@ -16,13 +16,18 @@ from tempfile import TemporaryDirectory, TemporaryFile
 
 CONFIG_OUTPUT_LIMIT = 4 * 1024 * 1024
 CHECK_OUTPUT_LIMIT = 512 * 1024
-DIAGNOSTIC = re.compile(r"^(?:(.+\(\d+,\d+\)):\s*)?error (TS\d{4,}):")
+DIAGNOSTIC = re.compile(r"^(?:(.+\(\d+,\d+\)):[ ]*)?error (TS\d{4,}):", re.ASCII)
 OPTION_ERROR_CODES = {
     "TS5023", "TS5024", "TS5025", "TS5052", "TS5053", "TS5055", "TS5058",
     "TS5069", "TS5074", "TS5083", "TS5088", "TS5090", "TS5095", "TS5096",
-    "TS5098", "TS5101", "TS5107", "TS5110", "TS5112", "TS18002", "TS18003",
+    "TS5098", "TS5101", "TS5107", "TS5110", "TS5112", "TS6046", "TS6064",
+    "TS6379", "TS18002", "TS18003",
 }
-METRIC = re.compile(r"^([A-Za-z ]+):\s*(\d+(?:\.\d+)?\s*(?:s|ms|K|KB|MB|GB|KiB|MiB|GiB)?)$")
+METRIC = re.compile(
+    r"^([A-Za-z ]+):[ ]*(\d+(?:\.\d+)?[ ]*(?:s|ms|K|KB|MB|GB|KiB|MiB|GiB)?)$",
+    re.ASCII,
+)
+VERSION_PATTERN = re.compile(r"Version (\d+\.\d+\.\d+(?:[-.][A-Za-z0-9.-]+)?)", re.ASCII)
 METRICS = {
     "Files", "Lines of Library", "Lines of Definitions", "Lines of TypeScript",
     "Identifiers", "Symbols", "Types", "Instantiations", "Memory used",
@@ -170,12 +175,27 @@ def print_diagnostics(diagnostics):
     # Codes and locations remain useful without echoing source-derived messages.
     for location, code in diagnostics[:12]:
         suffix = f" at {safe_text(location[:300])}" if location else ""
-        print(f"  {code}{suffix}", file=sys.stderr)
+        print(f"  {safe_text(code)}{suffix}", file=sys.stderr)
     if len(diagnostics) > 12:
         print(f"  {len(diagnostics) - 12} more diagnostics", file=sys.stderr)
 
 
-def compiler_exit_code(result):
+def is_config_diagnostic(location, code, config, cwd):
+    if code in OPTION_ERROR_CODES:
+        return True
+    if not location:
+        return False
+    candidate = Path(location.rsplit("(", 1)[0])
+    try:
+        resolved = candidate.resolve() if candidate.is_absolute() else (cwd / candidate).resolve()
+    except OSError:
+        resolved = candidate
+    if resolved == config:
+        return True
+    return candidate.name.startswith(("tsconfig", "jsconfig")) and candidate.suffix in {".json", ".jsonc"}
+
+
+def compiler_exit_code(result, config=None, cwd=None):
     diagnostics = compiler_diagnostics(result)
     print_diagnostics(diagnostics)
     if result.truncated:
@@ -184,11 +204,7 @@ def compiler_exit_code(result):
         return 0
     if result.returncode not in (1, 2) or not diagnostics:
         raise Unavailable(f"Compiler did not complete a recognized check (exit {result.returncode}).")
-    if any(
-        code in OPTION_ERROR_CODES
-        or (location and Path(location.rsplit("(", 1)[0]).suffix in {".json", ".jsonc"})
-        for location, code in diagnostics
-    ):
+    if any(is_config_diagnostic(location, code, config, cwd or Path.cwd()) for location, code in diagnostics):
         raise Unavailable("Compiler rejected the effective project configuration.")
     print(f"FAIL: {len(diagnostics)} compiler diagnostics (exit {result.returncode}).", file=sys.stderr)
     return 1
@@ -197,7 +213,7 @@ def compiler_exit_code(result):
 def show_summary(config, cwd, version, options, root_count):
     project = os.path.relpath(config, cwd) if config.drive == cwd.drive else str(config)
     print(f"Project: {safe_text(project)}")
-    print(f"TypeScript: {version} (installed package launcher)")
+    print(f"TypeScript: {safe_text(version)} (installed package launcher)")
     print(f"Root files: {root_count}")
     settings = [
         f"{name}={safe_text(json.dumps(options[name], ensure_ascii=True)[:120])}"
@@ -210,9 +226,9 @@ def show_summary(config, cwd, version, options, root_count):
 def show_metrics(result):
     rows = []
     for line in result.stdout.splitlines():
-        match = METRIC.fullmatch(line.strip())
+        match = METRIC.fullmatch(line.strip(" \r"))
         if match and match[1] in METRICS:
-            rows.append(f"{match[1]}: {match[2].strip()}")
+            rows.append(safe_text(f"{match[1]}: {match[2].strip(' ')}"))
     if not rows:
         raise Unavailable("This compiler did not emit recognized performance metrics.")
     print("Cold compiler run (one sample, isolated build-info cache):")
@@ -233,7 +249,7 @@ def check_project(command, config, options, args, cwd):
         if options.get("incremental") or options.get("composite") or "tsBuildInfoFile" in options:
             check.extend(("--tsBuildInfoFile", str(Path(scratch) / "isolated.tsbuildinfo")))
         result = run_compiler(check, cwd, args.timeout, CHECK_OUTPUT_LIMIT)
-    exit_code = compiler_exit_code(result)
+    exit_code = compiler_exit_code(result, config, cwd)
     if exit_code:
         return exit_code
     if args.mode == "perf":
@@ -253,7 +269,7 @@ def main():
         config = select_config(args.project, cwd)
         command = compiler_command(config.parent)
         result = run_compiler([*command, "--version"], cwd, args.timeout, 4096)
-        version = re.fullmatch(r"Version (\d+\.\d+\.\d+(?:[-.][A-Za-z0-9.-]+)?)", result.stdout.strip())
+        version = VERSION_PATTERN.fullmatch(result.stdout.strip(" \r\n"))
         if result.returncode != 0 or result.truncated or not version:
             raise Unavailable("Installed TypeScript launcher did not report a compiler version.")
         options, root_count = config_evidence(command, config, cwd, args.timeout)

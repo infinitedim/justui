@@ -1,33 +1,47 @@
-import { assertNever, err, ok } from '../references/utility-types';
+import { assertNever, err, exhaustiveCheck, none, ok, some } from '../references/utility-types';
 import type {
   Arguments,
   AssertEqual,
   AsyncFunction,
   AtLeast,
+  Brand,
   DeepMutable,
   DeepPartial,
   DeepReadonly,
   DeepRequired,
   ElementOf,
+  Email,
   FirstArgument,
   IsAny,
   IsNever,
   IsUnknown,
   Join,
+  JsonArray,
+  JsonObject,
+  JsonPrimitive,
+  JsonValue,
   Jsonify,
   KeysOfType,
   Merge,
   NonEmptyArray,
+  None,
   OmitByType,
+  Option,
   PartialBy,
   PathOf,
   PickByType,
+  PositiveNumber,
   Promisify,
   ReadonlyBy,
   RequiredBy,
   Result,
+  Some,
   Split,
+  Timestamp,
   Tuple,
+  UnionLast,
+  UnionToIntersection,
+  UnionToTuple,
   UserId,
   UUID,
 } from '../references/utility-types';
@@ -130,6 +144,41 @@ type DroppedOptionalFnJson = Expect<AssertEqual<Jsonify<{ fn?: () => void; drop?
 export const omittedOptionalKey: Jsonify<{ opt?: string }> = {};
 // @ts-expect-error An optional property without explicit undefined rejects undefined.
 export const undefinedOptionalKey: Jsonify<{ opt?: string }> = { opt: undefined };
+type JsonObjectFixedPoint = Expect<AssertEqual<Jsonify<JsonObject>, JsonObject>>;
+type JsonValueFixedPoint = Expect<AssertEqual<Jsonify<JsonValue>, JsonValue>>;
+type JsonArrayFixedPoint = Expect<AssertEqual<Jsonify<JsonArray>, JsonArray>>;
+type JsonNestedValue = Expect<AssertEqual<Jsonify<{ data: JsonValue; at: Date }>, { data: JsonValue; at: string | null }>>;
+type ToJsonUndefinedOmitted = Expect<AssertEqual<Jsonify<{ a: { toJSON(): undefined }; b: string }>, { b: string }>>;
+type ArrayToJsonUndefined = Expect<AssertEqual<Jsonify<readonly { toJSON(): undefined }[]>, readonly null[]>>;
+type RecordStripsUndefined = Expect<AssertEqual<Jsonify<Record<string, string | undefined>>, { [key: string]: string }>>;
+// @ts-expect-error AssertEqual rejects mismatched primitive types.
+type MismatchedExpect = Expect<AssertEqual<string, number>>;
+
+const primitiveValue: JsonPrimitive = 'ok';
+const arrayValue: JsonArray = [primitiveValue, 1, false, null];
+const objectValue: JsonObject = { items: arrayValue };
+export const jsonValueSample: JsonValue = objectValue;
+
+export function readOption(opt: Option<string>): string {
+  switch (opt.type) {
+    case 'some':
+      return opt.value;
+    case 'none':
+      return 'empty';
+    default:
+      exhaustiveCheck(opt);
+      return 'unreachable';
+  }
+}
+
+export const someNumber: Some<number> = some(1);
+export const noneValue: None = none;
+// @ts-expect-error exhaustiveCheck rejects non-never inputs.
+export const invalidExhaustive = (raw: string): void => exhaustiveCheck(raw);
+
+type UnionTail = Expect<AssertEqual<UnionLast<'x' | 'y'>, 'y'>>;
+type IntersectedUnion = Expect<AssertEqual<UnionToIntersection<{ a: string } | { b: number }>, { a: string } & { b: number }>>;
+type TupleFromUnion = Expect<AssertEqual<UnionToTuple<'x' | 'y'>, ['x', 'y']>>;
 
 export function labelFor(result: Result<string>): string {
   switch (result.success) {
@@ -148,6 +197,13 @@ export const unavailable = labelFor(err(new Error('offline')));
 export function needsUserId(id: UserId): UserId {
   return id;
 }
+
+declare const emailBrand: Email;
+declare const timestampBrand: Timestamp;
+declare const positiveBrand: PositiveNumber;
+// @ts-expect-error Distinct nominal brands are incompatible.
+export const wrongBrand: Brand<string, 'UUID'> = emailBrand;
+export { timestampBrand, positiveBrand };
 
 export function acceptsCheckedUuid(id: UUID): void {
   // @ts-expect-error These two opaque domain values are incompatible.
