@@ -62,6 +62,7 @@ and payments only when the scoped feature actually uses them.
   with additional preconditions, or compromise of the release pipeline, is
   generally high. Bounded disclosure or a weakened defense is often medium.
   Hardening with no demonstrated impact is usually low.
-- In JustUI, write standalone reports under ignored `.agents/tmp/` or the brief's
-  ignored review path, and summarize findings privately to the user. For public
-  disclosure follow `SECURITY.md`. End with checks run and coverage gaps.
+- In JustUI, write standalone reports under ignored `.agents/tmp/`, including
+  any review path specified by the brief within that directory. Summarize
+  findings privately to the user. For public disclosure follow `SECURITY.md`.
+  End with checks run and coverage gaps.

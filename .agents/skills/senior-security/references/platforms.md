@@ -23,9 +23,12 @@ entitlements, sandbox or installer settings, and release build flags.
 
 ## Web with React and Next.js
 
-- Inspect raw HTML, Markdown/MDX, rich text, link and image URL props, DOM sinks,
+- Inspect raw HTML, Markdown, rich text, link and image URL props, DOM sinks,
   and dynamic evaluation. Render ordinary text through React, restrict URL
   schemes, and use approved sanitization where untrusted HTML is a requirement.
+- Compile and evaluate MDX only from trusted sources. For untrusted rich text,
+  use a Markdown pipeline that treats input as data and applies HTML controls
+  at rendering. [MDX evaluation API](https://mdxjs.com/packages/mdx/#evaluatefile-options).
 - Treat every Server Action, Route Handler, API route, and data access layer
   operation as a security boundary. Enforce authorization there and return
   minimal data. Keep secrets out of Client Components, hydration/RSC payloads,
@@ -51,8 +54,13 @@ Primary references [OWASP ASVS](https://asvs.owasp.org/), [OWASP API Security To
   boundaries, and least-privilege native methods. Review pointer ownership,
   lengths, lifetimes, and dynamic library loading for FFI.
 - Review `dart:io` clients for TLS validation, credential scoping, and redirect
-  handling. Review `Platform`, `Process`, and file APIs for path containment,
-  trusted executable resolution, explicit argument arrays, and race-safe writes.
+  handling. Check file APIs for path containment and race-safe writes.
+- Prefer platform APIs for system operations. When spawning a process, use a
+  trusted executable path, avoid shell interpretation, and validate flags and
+  operands for that command before passing an explicit argument array. Keep
+  untrusted input out of Windows `.bat` and `.cmd` invocations because the OS
+  can interpret them in a shell even when `runInShell` is `false`.
+  [Dart Process.start](https://api.dart.dev/dart-io/Process/start.html).
 - Inspect package plugins and each platform implementation. Inspect release
   builds for bundled secrets, debug behavior, permissive network settings, and
   embedded environment data. Treat obfuscation as a symbol protection measure.
