@@ -2,12 +2,13 @@
 
 ## Set the source and scope
 
-Use one approved source revision for the text under review. For existing
-JustUI docs and UI dictionaries, start with the English peer. If an approved
-Indonesian or Simplified Chinese draft introduced the change, use that draft
-as the source for the affected text. Review the technical claims against the
-implementation or public API. Treat a conflict between the source and
-observable behavior as `Needs clarification` and show the conflicting evidence.
+Use one source revision for the text under review. When the task specifies a
+source, use that text in its original locale. Otherwise use the approved draft
+that introduced the change, in any locale. For existing JustUI docs and UI
+dictionaries without a specified source or approved draft, start with the
+English peer. Review technical claims against the implementation or public
+API. Treat a conflict between the source and observable behavior as
+`Needs clarification` and show the conflicting evidence.
 
 | Surface | How to align peers |
 | --- | --- |
@@ -43,7 +44,7 @@ surface-specific meaning, such as a button label versus a status.
 
 1. Compare the target itself with the source and note. Check that the same
    actions and outcomes follow under the same conditions. Watch for a
-   sufficient condition being rewritten as the only condition, an option
+   sufficient condition being rewritten as a necessary condition, an option
    becoming a requirement, or a warning losing its negation.
 2. For a risky passage, give a separate reviewer the target text, the
    requested source locale, and the context of use. Hold back the original

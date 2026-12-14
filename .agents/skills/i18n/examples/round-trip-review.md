@@ -31,9 +31,8 @@ review.
   formatter replaces every occurrence of the two placeholders.
 - **Source.** {name} was copied. Add {name} to {target}.
 - **Candidate.** &#x5DF2;&#x590D;&#x5236; {name}&#x3002;&#x5C06;&#x5176;&#x6DFB;&#x52A0;&#x5230; {target}&#x3002;
-- **Expected review.** The action and referent can be understood in context,
-  but the candidate fails the file contract. It uses `{name}` once instead
-  of twice.
+- **Expected review.** `Equivalent` in context. The file contract fails
+  because the candidate uses `{name}` once instead of twice.
 - **Equivalent target with matching placeholders.** &#x5DF2;&#x590D;&#x5236; {name}&#x3002;&#x5C06; {name} &#x6DFB;&#x52A0;&#x5230; {target}&#x3002;
 
 ## 4. cn to en
@@ -42,8 +41,9 @@ review.
   interaction. Other conditions may also prevent it.
 - **Source.** &#x5982;&#x679C; `onPressed` &#x4E3A; `null`&#xFF0C;&#x6309;&#x94AE;&#x65E0;&#x6CD5;&#x4EA4;&#x4E92;&#x3002;
 - **Candidate.** The button is non-interactive only if `onPressed` is `null`.
-- **Expected review.** `Meaning shift`. The candidate makes this the only
-  condition. Both literals should remain as written in the API.
+- **Expected review.** `Meaning shift`. The candidate treats `null` as
+  necessary for preventing interaction. The source says `null` is sufficient.
+  Both literals should remain as written in the API.
 - **Equivalent target.** If `onPressed` is `null`, the button is non-interactive.
 - **Acceptable reverse.** `onPressed` &#x4E3A; `null` &#x65F6;&#xFF0C;&#x65E0;&#x6CD5;&#x4E0E;&#x6309;&#x94AE;&#x4EA4;&#x4E92;&#x3002;
 
