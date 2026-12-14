@@ -124,20 +124,20 @@ The CLI automatically resolves recursive dependencies, verifies SHA-256 checksum
 
 ## All CLI Commands
 
-| Command                      | Description                                     |
-| ---------------------------- | ----------------------------------------------- |
-| `justui init [--preset]`     | Initialize config and theme in the project root |
-| `justui add [components...]` | Copy components and their dependencies          |
-| `justui list`                | List all available registry components          |
-| `justui search <query>`      | Search by name, description, or category        |
-| `justui info`                | Show CLI version, config, and registry info     |
-| `justui view <component>`    | Print component source code to terminal         |
-| `justui diff <component>`    | Compare local files against registry            |
-| `justui update`              | Check for and apply registry updates            |
-| `justui create <name>`       | Scaffold a new custom component                 |
-| `justui preset <list\|apply\|info>` | Inspect or switch the active design preset |
-| `justui upgrade [--check]`   | Check for and install the latest CLI release    |
-| `justui doctor`              | Diagnose Flutter/Dart SDK and project setup     |
+| Command                             | Description                                     |
+| ----------------------------------- | ----------------------------------------------- |
+| `justui init [--preset]`            | Initialize config and theme in the project root |
+| `justui add [components...]`        | Copy components and their dependencies          |
+| `justui list`                       | List all available registry components          |
+| `justui search <query>`             | Search by name, description, or category        |
+| `justui info`                       | Show CLI version, config, and registry info     |
+| `justui view <component>`           | Print component source code to terminal         |
+| `justui diff <component>`           | Compare local files against registry            |
+| `justui update`                     | Check for and apply registry updates            |
+| `justui create <name>`              | Scaffold a new custom component                 |
+| `justui preset <list\|apply\|info>` | Inspect or switch the active design preset      |
+| `justui upgrade [--check]`          | Check for and install the latest CLI release    |
+| `justui doctor`                     | Diagnose Flutter/Dart SDK and project setup     |
 
 ---
 

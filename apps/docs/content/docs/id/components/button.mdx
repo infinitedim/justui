@@ -210,9 +210,13 @@ class _CheckoutActionsState extends State<CheckoutActions> {
 | `style`        | `JustButtonStyle?`  | `null`                 | Meng-override gaya desain tombol ikon secara spesifik.                                       |
 | `enableHaptic` | `bool?`             | `null`                 | Mengaktifkan umpan balik getaran ringan (_haptic feedback_) saat tombol ditekan.             |
 
+## Preset visual
+
+Default memakai sudut membulat dan mengecilkan tombol ke 97% saat ditekan. Neobrutalism memakai sudut siku-siku untuk `JustButton` secara bawaan, dengan garis tepi setebal 2,5 piksel logis pada varian yang menampilkannya. Saat ditekan, tombol bergeser dan bayangan jatuhnya menghilang jika ada.
+
 ## Aksesibilitas
 
-1. **Target sentuh minimum.** Untuk ukuran `.xs` dan `.sm`, `ConstrainedBox` menyediakan area sentuh minimal 48 x 48 piksel logis.
+1. **Ukuran layout.** Pada ukuran `.xs` dan `.sm`, kedua tombol menyediakan ruang dengan tinggi minimal 48 piksel logis. Lebar ruang untuk `JustIconButton` juga minimal 48 piksel logis. Ketukan diterima oleh tombol di bagian dalam.
 2. **Deskripsi semantik wajib.** Sertakan `tooltip` pada `JustIconButton`. Assert `tooltip != null` memeriksa nilai tersebut dalam mode debug. Pembaca layar memakai label ini untuk mengumumkan fungsi tombol.
 3. **Indikator fokus.** Saat tombol menerima fokus dari keyboard atau kontroler, `FocusIndicator` menampilkan indikator fokus di sekelilingnya.
 4. **Warna ikon otomatis.** `IconTheme.merge` menyesuaikan warna ikon dengan status tombol, termasuk saat tombol dinonaktifkan.

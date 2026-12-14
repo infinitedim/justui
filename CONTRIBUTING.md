@@ -263,16 +263,16 @@ The checksum tool updates `index.json` automatically, but you must ensure the co
 
 **Field reference:**
 
-| Field                  | Description                                                                     |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| `name`                 | Kebab-case component name (used in `justui add <name>`)                         |
-| `version`              | Semver string matching the registry version                                     |
+| Field                  | Description                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| `name`                 | Kebab-case component name (used in `justui add <name>`)                                              |
+| `version`              | Semver string matching the registry version                                                          |
 | `category`             | One of: `primitive`, `composite`, `form`, `layout`, `navigation`, `overlay`, `selection`, `internal` |
-| `hidden`               | `true` hides from `justui list` (use for internal/WIP components)               |
-| `internal`             | `true` for `_shared_*` utilities - files go to `shared/` not a named subfolder  |
-| `registryDependencies` | Other JustUI components this one depends on                                     |
-| `pubDependencies`      | External pub.dev packages required (user-confirmed before `pubspec.yaml` edits) |
-| `files`                | Object grouped by preset (`common`, `default`, `neobrutalism`) via checksum tool|
+| `hidden`               | `true` hides from `justui list` (use for internal/WIP components)                                    |
+| `internal`             | `true` for `_shared_*` utilities - files go to `shared/` not a named subfolder                       |
+| `registryDependencies` | Other JustUI components this one depends on                                                          |
+| `pubDependencies`      | External pub.dev packages required (user-confirmed before `pubspec.yaml` edits)                      |
+| `files`                | Object grouped by preset (`common`, `default`, `neobrutalism`) via checksum tool                     |
 
 ### Step 4 - Do not export components from packages/core/
 
@@ -285,6 +285,7 @@ Add widget tests under `packages/core/test/<name>_test.dart`. Tests must include
 ### Step 6 - Preview in Showcase
 
 To preview and test your component interactively during development:
+
 - Add a scene builder under `apps/showcase/lib/scenes/<group>/` and register it in `apps/showcase/lib/scenes/scene_registry.dart`.
 - Alternatively, test component installation directly inside `apps/sandbox` using `cargo run -p justui -- add <name>`.
 

@@ -47,18 +47,18 @@ Pick skills by the path and the kind of task. Load at most 2 skills per
 task, not counting `justui-team`. An agent in `.agents/agents/` picks those
 from its `skills:` list. Do not load a skill "just in case".
 
-| Task                                   | Skills                                         |
-| -------------------------------------- | ---------------------------------------------- |
-| Planning, delegation, review (Tier 1+) | `justui-team`                                  |
-| Flutter component or token work        | `flutter-expert`, `ui-ux-expert`               |
-| Any UI or visual work (Flutter or web) | `ui-ux-expert`                                 |
-| Rust CLI                               | `rust-expert`                                  |
-| Docs site code                         | `typescript-expert` or `senior-frontend` (one) |
-| Docs i18n or copy                      | `i18n-localization`, `formal-mandarin-writing` (`cn`) |
-| SEO, metadata, sitemap                 | `nextjs-seo-indexing`                          |
-| Security review, SAST, dependency audit | `senior-security`                              |
-| Release, changelog                     | `changelog-generator`                          |
-| Monorepo structure                     | `monorepo-architect`                           |
+| Task                                    | Skills                                                |
+| --------------------------------------- | ----------------------------------------------------- |
+| Planning, delegation, review (Tier 1+)  | `justui-team`                                         |
+| Flutter component or token work         | `flutter-expert`, `ui-ux-expert`                      |
+| Any UI or visual work (Flutter or web)  | `ui-ux-expert`                                        |
+| Rust CLI                                | `rust-expert`                                         |
+| Docs site code                          | `typescript-expert` or `senior-frontend` (one)        |
+| Docs i18n or copy                       | `i18n-localization`, `formal-mandarin-writing` (`cn`) |
+| SEO, metadata, sitemap                  | `nextjs-seo-indexing`                                 |
+| Security review, SAST, dependency audit | `senior-security`                                     |
+| Release, changelog                      | `changelog-generator`                                 |
+| Monorepo structure                      | `monorepo-architect`                                  |
 
 `taste-skill` is a generic landing-page skill and is not used in this repo;
 use `ui-ux-expert` (`references/justui-profile.md`) instead.

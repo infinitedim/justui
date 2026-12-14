@@ -210,9 +210,13 @@ class _CheckoutActionsState extends State<CheckoutActions> {
 | `style`        | `JustButtonStyle?`  | `null`        | Overrides the icon button design style specifically.                                      |
 | `enableHaptic` | `bool?`             | `null`        | Enables light haptic feedback when the button is pressed.                                 |
 
+## Visual presets
+
+Default uses rounded corners and scales the button to 97% when pressed. Neobrutalism gives `JustButton` square corners by default and uses a 2.5-logical-pixel border on variants that draw one. Pressing shifts the button and removes its offset shadow when present.
+
 ## Accessibility
 
-1. **Minimum touch targets.** For `.xs` and `.sm` sizes, `ConstrainedBox` provides a touch target of at least 48 x 48 logical pixels.
+1. **Layout size.** At `.xs` and `.sm`, both buttons reserve at least 48 logical pixels in height. `JustIconButton` also reserves at least 48 logical pixels in width. Taps are handled by the inner button.
 2. **Mandatory semantic description.** For `JustIconButton`, the `tooltip` parameter must be provided (`assert(tooltip != null)`). This ensures that screen readers can announce the button function description to users with visual impairments.
 3. **Visible focus indicator.** When the button is accessed using a keyboard or other controller, a thick, high-contrast focus indicator is displayed around the button through the internal `FocusIndicator` helper widget.
 4. **Automatic icon coloring.** Through `IconTheme.merge`, icon colors are automatically adjusted to match the contrast color of the active button status (for example, becoming high-contrast white when the primary button is active, or pale gray when disabled).
