@@ -65,7 +65,13 @@ not verified. The exact constraints and red-zone paths live in
   search handlers retain intentional `Content-Type` and `Cache-Control`, and
   `/api/search` retains its length cap and rate limit. Check `security.txt`
   expiry when editing that path.
-- Keep the showcase loader and Dart controller module-private. Preserve both
+- Record configured headers, headers on an actual response, and browser
+  behavior separately. Check that CSP tests reject unexpected or duplicate
+  directives and assert values for the full production baseline. On a local
+  production build, verify response headers, browser isolation and worker
+  startup when the task covers the live bridge.
+- Keep JustUI's engine state and Dart controller module-private. The Flutter
+  SDK supplies its own loader globals. Preserve both
   the TypeScript schema and Dart allowlist, printable ASCII and length limits
   for playground text, and the bridge's current no-`postMessage` design. Where
   a separately authorized message channel is introduced, validate origin, sender

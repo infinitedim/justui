@@ -90,19 +90,29 @@ function cspDirectives(csp: string): Map<string, Array<string>> {
       continue;
     }
     const parts = trimmed.split(/\s+/);
-    const name = parts[0]!;
+    const name = parts[0]!.toLowerCase();
+    if (directives.has(name)) {
+      throw new Error(`Duplicate CSP directive: ${name}`);
+    }
     directives.set(name, parts.slice(1));
   }
   return directives;
 }
 
 describe('security headers and CSP baseline', () => {
+  it('rejects duplicate CSP directive names before values can be overwritten', () => {
+    expect(() =>
+      cspDirectives("default-src 'self'; DEFAULT-SRC 'self';")
+    ).toThrow('Duplicate CSP directive: default-src');
+  });
+
   it('locks all required production security headers', async () => {
     const headerMap = await productionHeaders();
 
     // Required security headers
     expect(headerMap.get('X-Content-Type-Options')).toBe('nosniff');
     expect(headerMap.get('X-Frame-Options')).toBe('SAMEORIGIN');
+    expect(headerMap.get('X-DNS-Prefetch-Control')).toBe('on');
     expect(headerMap.get('Referrer-Policy')).toBe(
       'strict-origin-when-cross-origin'
     );
@@ -126,6 +136,22 @@ describe('security headers and CSP baseline', () => {
     const csp = headerMap.get('Content-Security-Policy');
     expect(csp).toBeDefined();
     const directives = cspDirectives(csp!);
+    expect([...directives.keys()].sort()).toEqual([
+      'base-uri',
+      'connect-src',
+      'default-src',
+      'font-src',
+      'form-action',
+      'frame-ancestors',
+      'frame-src',
+      'img-src',
+      'object-src',
+      'script-src',
+      'style-src',
+      'upgrade-insecure-requests',
+      'worker-src',
+    ]);
+    expect(directives.get('upgrade-insecure-requests')).toEqual([]);
 
     expect(directives.get('default-src')).toEqual(["'self'"]);
     expect(directives.get('object-src')).toEqual(["'none'"]);

@@ -466,6 +466,27 @@ test.describe('Flutter bridge assets and HTTP headers', () => {
     'no Flutter bundle: run bun run flutter:build'
   );
 
+  test('delivers production isolation headers and starts a Flutter worker', async ({
+    page,
+  }) => {
+    const workers: string[] = [];
+    page.on('worker', (worker) => workers.push(worker.url()));
+    await visitAs(page, 'default', 'light');
+    const response = await page.goto(PATH);
+    const headers = response?.headers();
+
+    expect(headers?.['cross-origin-opener-policy']).toBe('same-origin');
+    expect(headers?.['cross-origin-embedder-policy']).toBe('credentialless');
+    expect(headers?.['x-dns-prefetch-control']).toBe('on');
+    expect(headers?.['content-security-policy']).toContain(
+      'upgrade-insecure-requests'
+    );
+    expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+    await expect
+      .poll(() => workers.some((url) => url.startsWith('blob:')))
+      .toBe(true);
+  });
+
   test('serves zero /flutter/ 404s and splits Cache-Control with CSP intact', async ({
     page,
   }) => {
