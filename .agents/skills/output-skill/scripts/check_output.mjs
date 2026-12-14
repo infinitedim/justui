@@ -3,12 +3,12 @@
  * Deterministic completeness, placeholder, and encoding checker for output-skill.
  */
 
-import { dirname, extname, resolve } from "node:path";
+import { realpathSync } from "node:fs";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   collectDirectoryFiles,
   decodeUtf8Strict,
-  MAX_MANIFEST_BYTES,
   readBoundedRegularBytes,
   readBoundedStdin,
   readRegularUtf8,
@@ -16,7 +16,7 @@ import {
   scanGitChanged,
   scanGitRef,
 } from "./lib/io.mjs";
-import { verifyManifest } from "./lib/manifest.mjs";
+import { prepareManifest } from "./lib/manifest.mjs";
 import { scanContent } from "./lib/scanner.mjs";
 import { safeText } from "./lib/unicode.mjs";
 
@@ -50,7 +50,7 @@ Modes (select exactly one):
 Options:
   --root <dir>           Git repository root for --changed or --ref
   --ext <ext>            Syntax extension for --stdin (default .md)
-  --manifest <spec.json> Verify expected deliverables, symbols, and JSON keys
+  --manifest <spec.json> Require all declared deliverables in the content scan
   --strict               Promote WARN findings to FAIL (exit 1)
   --ascii                Fail on any byte above 0x7F
   --json                 Write JSON (schemaVersion 1) to stdout
@@ -107,12 +107,15 @@ function parseCli(argv) {
   return validateOptionValues(parsed.values);
 }
 
-async function scanTargets(values, ascii) {
+async function scanTargets(values, ascii, gitRoot, manifest) {
   if (values.file) {
     const findings = [];
     for (const fileArg of values.file) {
-      const text = readRegularUtf8(resolve(fileArg), "file");
+      let path = resolve(fileArg);
+      if (manifest) path = join(realpathSync(dirname(path)), basename(path));
+      const text = readRegularUtf8(path, "file");
       findings.push(...scanContent(text, extname(fileArg), fileArg, { ascii }));
+      manifest?.checkFile(path, text);
     }
     return { scanned: values.file.length, findings };
   }
@@ -123,7 +126,9 @@ async function scanTargets(values, ascii) {
       const bytes = readBoundedRegularBytes(item.path, "dir");
       if (bytes.includes(0)) continue;
       scanned++;
-      findings.push(...scanContent(decodeUtf8Strict(bytes, item.display), extname(item.path), item.display, { ascii }));
+      const text = decodeUtf8Strict(bytes, item.display);
+      findings.push(...scanContent(text, extname(item.path), item.display, { ascii }));
+      manifest?.checkFile(item.path, text);
     }
     return { scanned, findings };
   }
@@ -131,21 +136,21 @@ async function scanTargets(values, ascii) {
     const ext = values.ext ? (values.ext.startsWith(".") ? values.ext : `.${values.ext}`) : ".md";
     return { scanned: 1, findings: scanContent(await readBoundedStdin(), ext, "<stdin>", { ascii }) };
   }
-  if (values.changed) return scanGitChanged(resolveGitRoot(values.root), ascii);
-  return scanGitRef(resolveGitRoot(values.root), values.ref, ascii);
+  if (values.changed) return scanGitChanged(gitRoot, ascii, manifest);
+  return scanGitRef(gitRoot, values.ref, ascii, manifest);
 }
 
 async function evaluateRun(values) {
   const ascii = Boolean(values.ascii);
   const strict = Boolean(values.strict);
-  const { scanned, findings } = await scanTargets(values, ascii);
-
-  let manifest = null;
-  if (values.manifest !== undefined) {
-    const manifestPath = resolve(values.manifest);
-    manifest = verifyManifest(manifestPath, dirname(manifestPath), readRegularUtf8, MAX_MANIFEST_BYTES);
-    findings.push(...manifest.findings);
-  }
+  const gitRoot = values.changed || values.ref !== undefined ? resolveGitRoot(values.root) : undefined;
+  const manifest = values.manifest === undefined ? null : prepareManifest(resolve(values.manifest), {
+    refRoot: values.ref === undefined ? undefined : gitRoot,
+    stdin: values.stdin,
+  });
+  const { scanned, findings } = await scanTargets(values, ascii, gitRoot, manifest);
+  const manifestReport = manifest?.report() ?? null;
+  if (manifestReport) findings.push(...manifestReport.findings);
 
   const normalized = findings.map((item) =>
     strict && item.severity === "WARN" ? { ...item, severity: "FAIL" } : item,
@@ -159,7 +164,7 @@ async function evaluateRun(values) {
     ascii,
     summary: { filesScanned: scanned, errors, warnings },
     findings: normalized,
-    manifest: manifest ? { ...manifest, findings: undefined } : null,
+    manifest: manifestReport ? { ...manifestReport, findings: undefined } : null,
   };
 }
 

@@ -4,8 +4,14 @@
 
 import { execFileSync } from "node:child_process";
 import {
-  closeSync, constants, fstatSync, lstatSync, openSync,
-  readdirSync, readSync, realpathSync,
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readSync,
+  realpathSync,
 } from "node:fs";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import { scanContent } from "./scanner.mjs";
@@ -15,29 +21,78 @@ export const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 export const MAX_MANIFEST_BYTES = 1024 * 1024;
 const MAX_DIR_FILES = 5000;
 const MAX_DIR_DEPTH = 64;
-const SKIP_DIRS = new Set([".git", "node_modules", "target", ".dart_tool", ".next", "build", "dist", ".source", ".fvm"]);
+const SKIP_DIRS = new Set([
+  ".git",
+  "node_modules",
+  "target",
+  ".dart_tool",
+  ".next",
+  "build",
+  "dist",
+  ".source",
+  ".fvm",
+]);
 const BINARY_EXTS = new Set([
-  ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".zip", ".gz", ".tar",
-  ".tgz", ".wasm", ".woff", ".woff2", ".ttf", ".eot", ".pdf", ".exe", ".bin", ".so", ".dylib",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".ico",
+  ".webp",
+  ".zip",
+  ".gz",
+  ".tar",
+  ".tgz",
+  ".wasm",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".eot",
+  ".pdf",
+  ".exe",
+  ".bin",
+  ".so",
+  ".dylib",
 ]);
 const GIT_BASE_OPTS = [
-  "--no-optional-locks", "-c", "core.fsmonitor=false",
-  "-c", "diff.autoRefreshIndex=false", "-c", "diff.external=", "-c", "core.pager=cat",
+  "--no-optional-locks",
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "diff.autoRefreshIndex=false",
+  "-c",
+  "diff.external=",
+  "-c",
+  "core.pager=cat",
 ];
-const GIT_FILTER_REGEXP = "^(filter\\..*\\.(clean|smudge|process|required)|diff\\..*\\.(textconv|command))$";
+const GIT_FILTER_REGEXP =
+  "^(filter\\..*\\.(clean|smudge|process|required)|diff\\..*\\.(textconv|command))$";
 
-export function readBoundedRegularBytes(filePath, flag, maxBytes = MAX_TEXT_BYTES) {
+export function readBoundedRegularBytes(
+  filePath,
+  flag,
+  maxBytes = MAX_TEXT_BYTES,
+) {
   let fd = -1;
   try {
     const linkInfo = lstatSync(filePath);
-    if (linkInfo.isSymbolicLink() || !linkInfo.isFile()) throw new Error("expected a regular non-symlink file");
-    const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0);
+    if (linkInfo.isSymbolicLink() || !linkInfo.isFile())
+      throw new Error("expected a regular non-symlink file");
+    const flags =
+      constants.O_RDONLY |
+      (constants.O_NONBLOCK ?? 0) |
+      (constants.O_NOFOLLOW ?? 0);
     fd = openSync(filePath, flags);
     const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.dev !== linkInfo.dev || stat.ino !== linkInfo.ino) {
+    if (
+      !stat.isFile() ||
+      stat.dev !== linkInfo.dev ||
+      stat.ino !== linkInfo.ino
+    ) {
       throw new Error("file changed before reading");
     }
-    if (stat.size > maxBytes) throw new Error(`file exceeds ${maxBytes} byte limit`);
+    if (stat.size > maxBytes)
+      throw new Error(`file exceeds ${maxBytes} byte limit`);
     const buf = Buffer.allocUnsafe(stat.size);
     let offset = 0;
     while (offset < stat.size) {
@@ -45,17 +100,20 @@ export function readBoundedRegularBytes(filePath, flag, maxBytes = MAX_TEXT_BYTE
       if (n === 0) throw new Error("file shrank while reading");
       offset += n;
     }
-    if (readSync(fd, Buffer.allocUnsafe(1), 0, 1, null) !== 0) throw new Error("file grew while reading");
+    if (readSync(fd, Buffer.allocUnsafe(1), 0, 1, null) !== 0)
+      throw new Error("file grew while reading");
     return buf;
   } catch (error) {
-    throw new Error(`--${flag}: ${error.code ?? error.message}`, { cause: error });
+    throw new Error(`--${flag}: ${error.code ?? error.message}`, {
+      cause: error,
+    });
   } finally {
     if (fd !== -1) closeSync(fd);
   }
 }
 
-export function decodeUtf8Strict(buf, label) {
-  const decoder = new TextDecoder("utf-8", { fatal: true });
+export function decodeUtf8Strict(buf, label, { ignoreBOM = false } = {}) {
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM });
   try {
     return decoder.decode(buf);
   } catch (error) {
@@ -64,7 +122,10 @@ export function decodeUtf8Strict(buf, label) {
 }
 
 export function readRegularUtf8(filePath, flag, maxBytes = MAX_TEXT_BYTES) {
-  return decodeUtf8Strict(readBoundedRegularBytes(filePath, flag, maxBytes), `--${flag}`);
+  return decodeUtf8Strict(
+    readBoundedRegularBytes(filePath, flag, maxBytes),
+    `--${flag}`,
+  );
 }
 
 export async function readBoundedStdin() {
@@ -90,17 +151,27 @@ export function collectDirectoryFiles(dirPath) {
   const rootReal = realpathSync(dirPath);
   const files = [];
   const walk = (cur, depth) => {
-    if (depth > MAX_DIR_DEPTH) throw new Error(`--dir: exceeds ${MAX_DIR_DEPTH} directory depth limit`);
-    const entries = readdirSync(cur, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    if (depth > MAX_DIR_DEPTH)
+      throw new Error(`--dir: exceeds ${MAX_DIR_DEPTH} directory depth limit`);
+    const entries = readdirSync(cur, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
     for (const entry of entries) {
       const full = join(cur, entry.name);
       const st = lstatSync(full);
       if (st.isSymbolicLink()) continue;
       if (st.isDirectory() && !SKIP_DIRS.has(entry.name)) {
         walk(full, depth + 1);
-      } else if (st.isFile() && !BINARY_EXTS.has(extname(entry.name).toLowerCase())) {
-        if (files.length >= MAX_DIR_FILES) throw new Error(`--dir: exceeds ${MAX_DIR_FILES} file limit`);
-        files.push({ display: relative(rootReal, full) || entry.name, path: full });
+      } else if (
+        st.isFile() &&
+        !BINARY_EXTS.has(extname(entry.name).toLowerCase())
+      ) {
+        if (files.length >= MAX_DIR_FILES)
+          throw new Error(`--dir: exceeds ${MAX_DIR_FILES} file limit`);
+        files.push({
+          display: relative(rootReal, full) || entry.name,
+          path: full,
+        });
       }
     }
   };
@@ -152,7 +223,9 @@ export function resolveGitRoot(rootArg) {
     throw new Error("--root: expected a regular non-symlink directory");
   }
   const candidateReal = realpathSync(candidate);
-  const top = runGit(candidateReal, ["rev-parse", "--show-toplevel"]).toString("utf8").trim();
+  const top = runGit(candidateReal, ["rev-parse", "--show-toplevel"])
+    .toString("utf8")
+    .trim();
   const topStat = lstatSync(top, { throwIfNoEntry: false });
   if (!topStat || topStat.isSymbolicLink() || !topStat.isDirectory()) {
     throw new Error("--root: git worktree root cannot be a symlink");
@@ -169,17 +242,24 @@ function resolveGitWorktreeFile(root, rel) {
   const segments = rel.split("/").filter(Boolean);
   let cur = root;
   for (let i = 0; i < segments.length; i++) {
-    if (segments[i] === "." || segments[i] === "..") throw new Error(`--changed: invalid worktree path ${safeText(rel)}`);
+    if (segments[i] === "." || segments[i] === "..")
+      throw new Error(`--changed: invalid worktree path ${safeText(rel)}`);
     cur = join(cur, segments[i]);
     const st = lstatSync(cur, { throwIfNoEntry: false });
     if (!st) return null;
-    if (st.isSymbolicLink()) throw new Error(`--changed: symlink disallowed at ${safeText(rel)}`);
+    if (st.isSymbolicLink())
+      throw new Error(`--changed: symlink disallowed at ${safeText(rel)}`);
     if (i < segments.length - 1 && !st.isDirectory()) return null;
     if (i === segments.length - 1 && !st.isFile()) return null;
   }
   const realTarget = realpathSync(cur);
   const relFromRoot = relative(root, realTarget);
-  if (!relFromRoot || relFromRoot === ".." || relFromRoot.startsWith("../") || isAbsolute(relFromRoot)) {
+  if (
+    !relFromRoot ||
+    relFromRoot === ".." ||
+    relFromRoot.startsWith("../") ||
+    isAbsolute(relFromRoot)
+  ) {
     throw new Error(`--changed: path escapes git root at ${safeText(rel)}`);
   }
   return realTarget;
@@ -187,11 +267,22 @@ function resolveGitWorktreeFile(root, rel) {
 
 function hasGitHead(root, overrides) {
   try {
-    execFileSync("git", [...GIT_BASE_OPTS, ...overrides, "rev-parse", "--verify", "--quiet", "HEAD"], {
-      cwd: root,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat" },
-      stdio: ["ignore", "ignore", "ignore"],
-    });
+    execFileSync(
+      "git",
+      [
+        ...GIT_BASE_OPTS,
+        ...overrides,
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        "HEAD",
+      ],
+      {
+        cwd: root,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat" },
+        stdio: ["ignore", "ignore", "ignore"],
+      },
+    );
     return true;
   } catch (error) {
     // Exit 1 means an unborn repository without HEAD; anything else is fatal.
@@ -200,14 +291,36 @@ function hasGitHead(root, overrides) {
   }
 }
 
-export function scanGitChanged(root, ascii) {
+function parseGitList(bytes, flag, strictPaths) {
+  // Preserve a leading BOM when it is part of a filename.
+  const text = strictPaths
+    ? decodeUtf8Strict(bytes, `--${flag} path list`, { ignoreBOM: true })
+    : bytes.toString("utf8");
+  return text.split("\0").filter(Boolean);
+}
+
+export function scanGitChanged(root, ascii, manifest) {
   const overrides = readDisabledGitOverrides(root);
-  const nulList = (args) => runGit(root, args, overrides).toString("utf8").split("\0").filter(Boolean);
+  const nulList = (args) =>
+    parseGitList(runGit(root, args, overrides), "changed", Boolean(manifest));
   const trackedArgs = hasGitHead(root, overrides)
-    ? ["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD"]
+    ? [
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        "HEAD",
+      ]
     : ["diff", "--cached", "--name-only", "-z", "--no-renames"];
   const tracked = nulList(trackedArgs);
-  const untracked = nulList(["ls-files", "--others", "--exclude-standard", "-z"]);
+  const untracked = nulList([
+    "ls-files",
+    "--others",
+    "--exclude-standard",
+    "-z",
+  ]);
   const findings = [];
   let scanned = 0;
   for (const rel of [...new Set([...tracked, ...untracked])].sort()) {
@@ -216,30 +329,41 @@ export function scanGitChanged(root, ascii) {
     if (!target) continue;
     const bytes = readBoundedRegularBytes(target, "changed");
     if (bytes.includes(0)) continue;
-    if (++scanned > MAX_DIR_FILES) throw new Error(`--changed: exceeds ${MAX_DIR_FILES} file limit`);
-    findings.push(...scanContent(decodeUtf8Strict(bytes, rel), extname(rel), rel, { ascii }));
+    if (++scanned > MAX_DIR_FILES)
+      throw new Error(`--changed: exceeds ${MAX_DIR_FILES} file limit`);
+    const text = decodeUtf8Strict(bytes, rel);
+    findings.push(...scanContent(text, extname(rel), rel, { ascii }));
+    manifest?.checkFile(target, text);
   }
   return { scanned, findings };
 }
 
-export function scanGitRef(root, ref, ascii) {
+export function scanGitRef(root, ref, ascii, manifest) {
   if (ref.startsWith("-")) throw new Error("--ref cannot start with '-'");
   const overrides = readDisabledGitOverrides(root);
-  const raw = runGit(root, ["ls-tree", "-r", "-z", ref, "--"], overrides).toString("utf8").split("\0").filter(Boolean);
+  const entries = runGit(root, ["ls-tree", "-r", "-z", ref, "--"], overrides);
   const findings = [];
   let scanned = 0;
-  for (const entry of raw) {
+  for (const entry of parseGitList(entries, "ref", Boolean(manifest))) {
     const tab = entry.indexOf("\t");
     if (tab === -1) continue;
     const [mode, type, oid] = entry.slice(0, tab).split(" ");
     const rel = entry.slice(tab + 1);
     if (type !== "blob" || (mode !== "100644" && mode !== "100755")) continue;
-    if (!/^[0-9a-f]{40,64}$/i.test(oid) || BINARY_EXTS.has(extname(rel).toLowerCase())) continue;
+    if (!/^[0-9a-f]{40,64}$/i.test(oid)) continue;
+    manifest?.markPresent(rel);
+    if (BINARY_EXTS.has(extname(rel).toLowerCase())) continue;
     const bytes = runGit(root, ["cat-file", "blob", oid], overrides);
-    if (bytes.length > MAX_TEXT_BYTES) throw new Error(`--ref: ${safeText(rel)} exceeds ${MAX_TEXT_BYTES} byte limit`);
+    if (bytes.length > MAX_TEXT_BYTES)
+      throw new Error(
+        `--ref: ${safeText(rel)} exceeds ${MAX_TEXT_BYTES} byte limit`,
+      );
     if (bytes.includes(0)) continue;
-    if (++scanned > MAX_DIR_FILES) throw new Error(`--ref: exceeds ${MAX_DIR_FILES} file limit`);
-    findings.push(...scanContent(decodeUtf8Strict(bytes, rel), extname(rel), rel, { ascii }));
+    if (++scanned > MAX_DIR_FILES)
+      throw new Error(`--ref: exceeds ${MAX_DIR_FILES} file limit`);
+    const text = decodeUtf8Strict(bytes, rel);
+    findings.push(...scanContent(text, extname(rel), rel, { ascii }));
+    manifest?.checkFile(rel, text);
   }
   return { scanned, findings };
 }

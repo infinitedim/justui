@@ -34,8 +34,8 @@ test("rejects symlinked dir/root/changed, malformed UTF-8, exact size caps, and 
     schemaVersion: 1,
     expectedJsonKeys: { "proto.json": ["toString", "constructor"] },
   });
-  fx.writeJson("proto.json", { ok: 1 });
-  const protoReport = runJson(["--file", join(targetDir, "ok.ts"), "--manifest", protoManifest], 1);
+  const protoFile = fx.writeJson("proto.json", { ok: 1 });
+  const protoReport = runJson(["--file", protoFile, "--manifest", protoManifest], 1);
   assert.equal(protoReport.findings.filter((f) => f.rule === "manifest-missing-json-key").length, 2);
 });
 
@@ -83,7 +83,7 @@ test("rejects manifest baseDir traversal, absolute paths, and symlinks while all
   mkdirSync(join(workDir, "sub"), { recursive: true });
   writeFileSync(join(outsideDir, "secret.txt"), "TOKEN=synthetic_secret_value\n");
   writeFileSync(join(outsideDir, "sub", "secret.txt"), "TOKEN=synthetic_nested\n");
-  writeFileSync(join(workDir, "sub", "ok.ts"), "export const subOk = 1;\n");
+  const subFile = fx.write("work/sub/ok.ts", "export const subOk = 1;\n");
   const okFile = join(workDir, "ok.ts");
   writeFileSync(okFile, "export const ok = 1;\n");
   symlinkSync(outsideDir, join(workDir, "sym"));
@@ -91,7 +91,7 @@ test("rejects manifest baseDir traversal, absolute paths, and symlinks while all
   await t.test("valid-subdir", () => {
     const validPath = join(workDir, "valid-sub.json");
     writeFileSync(validPath, JSON.stringify({ schemaVersion: 1, baseDir: "sub", expectedFiles: ["ok.ts"] }));
-    assert.equal(runJson(["--file", okFile, "--manifest", validPath], 0).status, "PASS");
+    assert.equal(runJson(["--file", subFile, "--manifest", validPath], 0).status, "PASS");
   });
 
   for (const [name, baseDir] of [

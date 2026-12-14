@@ -22,7 +22,8 @@ third-party dependencies). Resolve `<skill_dir>` from the directory holding
 
 ### Policy modifiers and output flags
 
-- `--manifest <spec.json>`: verify expected deliverables from a JSON spec.
+- `--manifest <spec.json>` requires every target declared in a JSON spec to
+  be included in the selected content scan.
 - `--strict`: promote `WARN` findings (such as ticketed `TODO(#123)`) to `FAIL`.
 - `--ascii`: require 7-bit printable ASCII (`0x20..0x7E`, `\t`, `\n`, `\r`) in
   every scanned file (hidden bidi/zero-width Unicode is always rejected).
@@ -68,15 +69,27 @@ Supply a UTF-8 JSON file (at most 1 MiB) describing expected deliverables:
 }
 ```
 
-- `baseDir`: must resolve to `.` or a relative subpath without symlinks inside
-  the directory containing the manifest file (`baseDir` escapes and symlinks
-  exit `2`).
-- `expectedFiles`: every path must resolve inside `baseDir` as a non-empty
+- `baseDir` uses `.` or a relative subpath below the directory containing
+  the manifest file. Working-tree scans require this directory to exist
+  without symlinks in the path from the manifest.
+- `expectedFiles` requires every path to resolve inside `baseDir` as a non-empty
   regular file without symlinks (`manifest-missing-file`, `manifest-empty-file`).
-- `expectedSymbols`: every listed literal substring must appear in the target
+- `expectedSymbols` requires every listed literal substring to appear in the target
   file (`manifest-missing-symbol`).
-- `expectedJsonKeys`: target JSON must parse and define every named top-level
+- `expectedJsonKeys` requires the target JSON to parse and define every named top-level
   key (`manifest-missing-json-key`, `manifest-invalid-json`).
+
+Every path in any of the three lists must be content-scanned. A file that
+exists outside the selected inputs, or is skipped by the selected input
+mode, produces `manifest-unscanned-file` and exit `1`. Symbol and JSON key
+checks use the same text as the content scan.
+
+With `--ref`, place the manifest inside the Git worktree for the selected
+repository. The manifest is read from disk. Its worktree-relative directory
+and `baseDir` locate the deliverables in the selected commit. Deliverables
+must be regular blobs from that commit. Both Git modes reject invalid UTF-8
+paths when checking a manifest. With `--stdin`, a manifest with named targets
+exits `2`.
 
 ## Reconciling with native toolchain checks
 

@@ -52,9 +52,12 @@ Resolve `<skill_dir>` from the directory containing this `SKILL.md`:
 
 ```sh
 node .agents/skills/output-skill/scripts/check_output.mjs --changed --ascii --json
-node .agents/skills/output-skill/scripts/check_output.mjs --file src/a.ts --manifest deliverables.json
+node .agents/skills/output-skill/scripts/check_output.mjs --file src/a.ts --file src/b.ts --manifest deliverables.json
 printf '%s\n' "$RESPONSE" | node .agents/skills/output-skill/scripts/check_output.mjs --stdin --ext .md --strict
 ```
+
+Include every manifest target in the selected content scan, including files
+listed only for symbol or JSON key checks.
 
 Default policy fails on placeholder comments, runtime stubs (`todo!()`,
 `unimplemented!()`, `UnimplementedError`, `NotImplementedError`), unticketed
