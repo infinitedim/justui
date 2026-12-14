@@ -1,0 +1,85 @@
+# Verification and Gates
+
+Output completeness is proven with deterministic checks and compiler or test
+runs, not by eyeballing a response. Run `scripts/check_output.mjs` alongside
+the target ecosystem's native toolchain before reporting completion.
+
+## Deterministic checker (`scripts/check_output.mjs`)
+
+Requires Node.js >= 20 LTS and uses Node standard library modules only (zero
+third-party dependencies). Resolve `<skill_dir>` from the directory holding
+`SKILL.md`.
+
+### Input modes (select exactly one)
+
+| Flag                         | Target inspected                                                        | Typical use case                               |
+| ---------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------- |
+| `--file <path>` (repeatable) | Explicit regular files                                                  | Checking newly written or edited files         |
+| `--dir <path>`               | Recursive directory scan (skips `.git`, `node_modules`, `target`, etc.) | Auditing a package, docs folder, or skill tree |
+| `--stdin [--ext <ext>]`      | Piped text stream (defaults to `.md` heuristics when `--ext` omitted)   | Auditing a chat output or generated snippet    |
+| `--changed [--root <dir>]`   | Git staged, unstaged, and untracked files against `HEAD`                | Pre-commit completeness gate in a git repo     |
+| `--ref <commit> [--root]`    | Tracked git tree snapshot at `<commit>` via `git ls-tree`               | Auditing an immutable commit or release branch |
+
+### Policy modifiers and output flags
+
+- `--manifest <spec.json>`: verify expected deliverables from a JSON spec.
+- `--strict`: promote `WARN` findings (such as ticketed `TODO(#123)`) to `FAIL`.
+- `--ascii`: require 7-bit printable ASCII (`0x20..0x7E`, `\t`, `\n`, `\r`) in
+  every scanned file (hidden bidi/zero-width Unicode is always rejected).
+- `--json`: write machine-readable report (`schemaVersion: 1`) to stdout.
+- `--help`: print usage and exit `0` without reading files.
+
+### Common invocations
+
+```sh
+node .agents/skills/output-skill/scripts/check_output.mjs --changed --ascii --json
+node .agents/skills/output-skill/scripts/check_output.mjs --file src/a.ts --file src/b.ts --manifest deliverables.json
+printf '%s\n' "$RESPONSE" | node .agents/skills/output-skill/scripts/check_output.mjs --stdin --ext .md --strict
+```
+
+### Exit codes and JSON schema
+
+| Exit code | Meaning                                                                           |
+| --------- | --------------------------------------------------------------------------------- |
+| `0`       | All checks passed (or only `WARN` findings when `--strict` is not set)            |
+| `1`       | One or more `FAIL` findings (or `WARN` under `--strict`), or unmet manifest item  |
+| `2`       | Invalid CLI flags, unsafe path/symlink, missing/oversized file, or malformed JSON |
+
+JSON reports emit `schemaVersion: 1`, `status` (`PASS` | `WARN` | `FAIL`),
+`strict`, `ascii`, `summary` (`filesScanned`, `errors`, `warnings`),
+`findings[]` (`severity`, `rule`, `file`, `line`, `column`, `message`,
+`excerpt`), and `manifest` (nullable deliverable report).
+
+## Manifest specification (`--manifest`)
+
+Supply a UTF-8 JSON file (at most 1 MiB) describing expected deliverables:
+
+```json
+{
+  "schemaVersion": 1,
+  "baseDir": ".",
+  "expectedFiles": ["src/service.ts", "test/service.test.ts"],
+  "expectedSymbols": {
+    "src/service.ts": ["export class AuthService", "async verifyToken("]
+  },
+  "expectedJsonKeys": {
+    "config/schema.json": ["version", "targets"]
+  }
+}
+```
+
+- `expectedFiles`: every path must resolve inside `baseDir` as a non-empty
+  regular file without symlinks (`manifest-missing-file`, `manifest-empty-file`).
+- `expectedSymbols`: every listed literal substring must appear in the target
+  file (`manifest-missing-symbol`).
+- `expectedJsonKeys`: target JSON must parse and define every named top-level
+  key (`manifest-missing-json-key`, `manifest-invalid-json`).
+
+## Reconciling with native toolchain checks
+
+`check_output.mjs` verifies textual, structural, and manifest completeness, not
+type safety or runtime correctness. Always pair it with:
+
+1. Compiler and static analyzer checks (`cargo clippy`, `dart analyze`, `tsc`).
+2. Unit and integration tests exercising edge cases and failure paths.
+3. Exact command output recorded in the final response without extrapolating.
