@@ -1,178 +1,36 @@
 ---
 name: i18n
-description: Manage internationalization and localization, including locale files, translation workflows, hardcoded strings, and RTL support. Route JustUI writing tasks to the skill for the target language.
+description: Plan and review internationalization and localization. Use to keep JustUI English, Indonesian, and Simplified Chinese docs or UI copy synchronized, review translations in either direction, or check locale files, formatting, and RTL behavior.
 metadata:
   risk: safe
   source: community
   date_added: "2026-02-27"
 ---
 
-# i18n & Localization
+# Internationalization and localization
 
-> Internationalization (i18n) and Localization (L10n) best practices.
+Use [Translation sync](references/translation-sync.md) for shared decisions
+about meaning, source revisions, and equivalence across JustUI locales.
 
-## JustUI writing skills
+| JustUI locale | Writing skill |
+| --- | --- |
+| `en` (English) | [english-writing](../english-writing/SKILL.md) |
+| `id` (Indonesian) | [indonesian-writing](../indonesian-writing/SKILL.md) |
+| `cn` (Simplified Chinese, HTML `zh-Hans`) | [mandarin-writing](../mandarin-writing/SKILL.md) |
 
-Load the skill for the target locale when writing or reviewing JustUI docs
-or UI copy. For tasks spanning locales, use the matching skill for each one.
+1. Identify the source, location, and context. Start from `en` for
+   existing JustUI docs. Use an approved `id` or `cn` draft when it
+   introduced the change. Verify technical claims against the code.
+2. Note the meaning that must travel with the text. Preserve who acts,
+   what happens, when it applies, and whether it is required, optional,
+   or forbidden. Keep literal identifiers and placeholder counts exact.
+3. Write each target directly from the same source and use its writing
+   skill for natural phrasing. Compare the actual target against the
+   source. Use independent back-translation to investigate risky wording.
+4. Run the relevant child checker and docs tests for file contracts.
+   Resolve meaning changes before marking a locale synchronized. Report
+   conflicts and unclear source text with their location.
 
-| JustUI locale             | Writing skill                                        |
-| ------------------------- | ---------------------------------------------------- |
-| `cn` (Simplified Chinese) | [mandarin-writing](../mandarin-writing/SKILL.md)     |
-| `en` (English)            | [english-writing](../english-writing/SKILL.md)       |
-| `id` (Indonesian)         | [indonesian-writing](../indonesian-writing/SKILL.md) |
-
----
-
-## 1. Core Concepts
-
-| Term       | Meaning                                        |
-| ---------- | ---------------------------------------------- |
-| **i18n**   | Internationalization - making app translatable |
-| **L10n**   | Localization - actual translations             |
-| **Locale** | Language + Region (en-US, tr-TR)               |
-| **RTL**    | Right-to-left languages (Arabic, Hebrew)       |
-
----
-
-## 2. When to Use i18n
-
-| Project Type      | i18n Needed?       |
-| ----------------- | ------------------ |
-| Public web app    | ✅ Yes             |
-| SaaS product      | ✅ Yes             |
-| Internal tool     | ⚠️ Maybe           |
-| Single-region app | ⚠️ Consider future |
-| Personal project  | ❌ Optional        |
-
----
-
-## 3. Implementation Patterns
-
-### React (react-i18next)
-
-```tsx
-import { useTranslation } from "react-i18next";
-
-function Welcome() {
-  const { t } = useTranslation();
-  return <h1>{t("welcome.title")}</h1>;
-}
-```
-
-### Next.js (next-intl)
-
-```tsx
-import { useTranslations } from "next-intl";
-
-export default function Page() {
-  const t = useTranslations("Home");
-  return <h1>{t("title")}</h1>;
-}
-```
-
-### Python (gettext)
-
-```python
-from gettext import gettext as _
-
-print(_("Welcome to our app"))
-```
-
----
-
-## 4. File Structure
-
-```
-locales/
-├── en/
-│   ├── common.json
-│   ├── auth.json
-│   └── errors.json
-├── tr/
-│   ├── common.json
-│   ├── auth.json
-│   └── errors.json
-└── ar/          # RTL
-    └── ...
-```
-
----
-
-## 5. Best Practices
-
-### DO ✅
-
-- Use translation keys, not raw text
-- Namespace translations by feature
-- Support pluralization
-- Handle date/number formats per locale
-- Plan for RTL from the start
-- Use ICU message format for complex strings
-
-### DON'T ❌
-
-- Hardcode strings in components
-- Concatenate translated strings
-- Assume text length (German is 30% longer)
-- Forget about RTL layout
-- Mix languages in same file
-
----
-
-## 6. Common Issues
-
-| Issue               | Solution                     |
-| ------------------- | ---------------------------- |
-| Missing translation | Fallback to default language |
-| Hardcoded strings   | Use linter/checker script    |
-| Date format         | Use Intl.DateTimeFormat      |
-| Number format       | Use Intl.NumberFormat        |
-| Pluralization       | Use ICU message format       |
-
----
-
-## 7. RTL Support
-
-```css
-/* CSS Logical Properties */
-.container {
-  margin-inline-start: 1rem; /* Not margin-left */
-  padding-inline-end: 1rem; /* Not padding-right */
-}
-
-[dir="rtl"] .icon {
-  transform: scaleX(-1);
-}
-```
-
----
-
-## 8. Checklist
-
-Before shipping:
-
-- [ ] All user-facing strings use translation keys
-- [ ] Locale files exist for all supported languages
-- [ ] Date/number formatting uses Intl API
-- [ ] RTL layout tested (if applicable)
-- [ ] Fallback language configured
-- [ ] No hardcoded strings in components
-
----
-
-## Script
-
-| Script                    | Purpose                                         | Command                                         |
-| ------------------------- | ----------------------------------------------- | ----------------------------------------------- |
-| `scripts/i18n_checker.py` | Detect hardcoded strings & missing translations | `python scripts/i18n_checker.py <project_path>` |
-
-## When to Use
-
-This skill is applicable to execute the workflow or actions described in the overview.
-
-## Limitations
-
-- Use this skill only when the task clearly matches the scope described above.
-- Do not treat the output as a substitute for environment-specific validation, testing, or expert review.
-- Stop and ask for clarification if required inputs, permissions, safety boundaries, or success criteria are missing.
+Use [Round-trip review examples](examples/round-trip-review.md) for
+worked cases in all six directions. Use [General i18n](references/general-i18n.md)
+for locale resources, date and number formatting, fallback, and RTL.
