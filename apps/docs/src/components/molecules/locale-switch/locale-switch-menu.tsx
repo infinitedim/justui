@@ -90,7 +90,7 @@ function LocaleOption({
       tabIndex={-1}
       onClick={onSelect}
       className={cn(
-        'relative z-1 flex h-10 items-center justify-between rounded-[8px] px-3 text-[14px] font-medium transition-colors duration-150',
+        'relative z-1 flex h-11 items-center justify-between rounded-[8px] px-3 text-[14px] font-medium transition-colors duration-150',
         selected
           ? 'text-ip-on-inverse'
           : 'text-ip-text-primary hover:bg-ip-hover'
@@ -144,7 +144,7 @@ export function LocaleSwitchMenu({
         <span
           ref={pillRef}
           aria-hidden="true"
-          className="bg-ip-inverse pointer-events-none absolute inset-x-0 top-0 h-10 rounded-[8px]"
+          className="bg-ip-inverse pointer-events-none absolute inset-x-0 top-0 h-11 rounded-[8px]"
         />
         {locales.map((locale, index) => (
           <LocaleOption

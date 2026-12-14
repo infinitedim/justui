@@ -25,9 +25,15 @@ Never conflate the legal accessibility floor with primary touch ergonomics:
 
 | Tier                      | Size / Spacing Rule                                                              | Standard / Evidence                                                            | When It Applies                                                                                                                    |
 | ------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Compliance floor (AA)     | `>= 24 x 24 CSS px` OR `24 CSS px` diameter centered non-overlapping circle      | WCAG 2.2 SC 2.5.8 (AA)                                                         | Every pointer target on web/desktop/dense toolbars (except inline text links, UA controls, equivalent targets, essential layouts). |
+| Target size (AA)          | `>= 24 x 24 CSS px` or an applicable exception                                    | WCAG 2.2 SC 2.5.8 (AA)                                                         | Web pointer targets. Exceptions cover spacing, equivalent targets, inline targets, user-agent control, and essential presentation. |
 | Primary touch rule        | `>= 44 x 44 CSS px` (`44 pt` Cupertino / `48 x 48 dp` Material)                  | WCAG 2.2 SC 2.5.5 (AAA), Apple HIG / Flutter Cupertino, Material Design        | All primary buttons, form controls, navigation tabs, and touch-capable layouts.                                                    |
 | Physical & motor-impaired | `>= 10 mm` (`1 cm`) floor; `15-20 mm` typical; `25-30 mm` for motor disabilities | Harley (2019); PMC8093950 (`9.2-9.6 mm`); Chen et al. (2013); Yu et al. (2022) | Physical device sizing, kiosk/accessibility-critical modes, older adults.                                                          |
+
+Check that the clickable area can contain a `24 x 24` CSS px square aligned to
+the page axes. For the spacing exception, center a circle with a diameter of
+`24` CSS px on the bounding box of each undersized target. Each circle must
+avoid intersecting other targets and other undersized targets' circles.
+See [WCAG 2.2 SC 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
 
 ### Active Hit Area Beats Dead Spacing
 

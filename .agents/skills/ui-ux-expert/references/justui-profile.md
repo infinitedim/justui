@@ -194,10 +194,10 @@ Never guess or state an uncomputed contrast ratio.
   - `bool isAccessibleWith(Color other, {bool isLargeText = false})` (`>= 4.5`
     normal text, `>= 3.0` large text `18pt/24px` or bold `14pt/18.67px`; doc
     note cites WCAG 2.0 contrast calculation).
-- **In CLI / pre-flight checks**: run `.agents/skills/ui-ux-expert/scripts/ui_ux_check.py`
-  (`contrast`, `target`, `prose`, `audit`, `--json`) to check exact WCAG 2.2
-  contrast (`0.04045` threshold), target sizing (`24x24` vs `44x44`/`48x48`), and
-  prose line length/spacing.
+- **In CLI preflight checks**, run `.agents/skills/ui-ux-expert/scripts/ui_ux_check.py`
+  (`contrast`, `target`, `prose`, `audit`, `--json`) to measure contrast and
+  target dimensions and flag prose readability heuristics. Verify spacing
+  exceptions and text-spacing overrides in the browser.
 
 ### Docs Site Visual & Functional Gate (`apps/docs`)
 

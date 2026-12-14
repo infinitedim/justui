@@ -48,7 +48,7 @@ interface LocaleTriggerProps {
   lang: Locale;
   open: boolean;
   ariaLabel: string;
-  onToggle: () => void;
+  onToggle: (pointerActivated: boolean) => void;
   onOpenFromKey: (index: number) => void;
 }
 
@@ -81,10 +81,11 @@ function LocaleTrigger({
       aria-expanded={open}
       aria-controls={menuId}
       aria-label={ariaLabel}
-      onClick={onToggle}
+      // Native keyboard activation dispatches a click with zero click count.
+      onClick={(event) => onToggle(event.detail > 0)}
       onKeyDown={handleKeyDown}
       className={cn(
-        'text-ip-text-secondary hover:bg-ip-hover hover:text-ip-text-primary inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-[8px] px-2.5 text-[13px] font-semibold tracking-[0.04em] transition-colors duration-150',
+        'text-ip-text-secondary hover:bg-ip-hover hover:text-ip-text-primary inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[8px] px-2.5 text-[13px] font-semibold tracking-[0.04em] transition-colors duration-150',
         open && 'bg-ip-hover text-ip-text-primary'
       )}
     >
@@ -159,9 +160,13 @@ export function LocaleSwitch({
         lang={lang}
         open={open}
         ariaLabel={triggerAriaLabel ?? label}
-        onToggle={() =>
-          open ? closeMenu(true) : openMenu(Math.max(0, locales.indexOf(lang)))
-        }
+        onToggle={(pointerActivated) => {
+          if (open) {
+            closeMenu(true);
+          } else {
+            openMenu(pointerActivated ? Math.max(0, locales.indexOf(lang)) : 0);
+          }
+        }}
         onOpenFromKey={openMenu}
       />
 

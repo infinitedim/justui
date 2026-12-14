@@ -174,10 +174,9 @@ html {
 - Keep touch bars and edge-to-edge mobile UI clear of hardware notches and home
   indicators with `env(safe-area-inset-top|right|bottom|left)` and padding:
   `padding-bottom: max(1rem, env(safe-area-inset-bottom));`.
-- Keep prose containers readable (`50-75 ch`, max `80 ch`), never lock font
-  sizes to `px` alone when user zoom/font-size preferences apply, and ensure
-  zero horizontal overflow from `320-360 px` viewport width and `200%+` browser
-  text zoom (maintaining `>= 13 ch` minimum column floor).
+- Aim for `50-75` characters per line in Latin prose. Test reflow from `320`
+  CSS px and at `200%` text resize so readers still have access to content
+  and controls. Use relative font sizes and check short lines for readability.
 
 ### Accessibility Media Queries
 

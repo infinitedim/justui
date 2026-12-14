@@ -10,7 +10,7 @@ Design and build readable, ergonomic, accessible interfaces grounded in empirica
 ## Workflow
 
 1. **Identify surface & posture**: Determine target platform (`React / Modern Web`, `Flutter`, or a `JustUI` surface) and primary grip/viewport posture. In JustUI repos, read `.agents/rules/design.md` and [justui-profile.md](references/justui-profile.md) before touching tokens or layouts.
-2. **Design from human-factors limits**: Cap unchunked groups at `3-5` items, support progressive disclosure for novices without hiding shortcuts for experts, keep Latin prose within `50-75 ch` (WCAG `80 ch` cap, `>= 13 ch` floor at `320 px`), meet WCAG 2.2 AA contrast (`4.5:1` normal, `3:1` large/UI), and size primary touch targets `>= 44x44` (`48x48` Material, `24x24` AA floor).
+2. **Design from human-factors limits**. Cap unchunked groups at `3-5` items and support progressive disclosure for novices while keeping expert shortcuts. Aim for `50-75` characters per line in continuous Latin prose. Meet WCAG 2.2 AA contrast and aim for `44x44` CSS px touch targets (`48x48` dp on Material). WCAG 2.2 SC 2.5.8 uses a `24x24` CSS px size floor and defines exceptions.
 3. **Implement with native platform parity**: Use native HTML/ARIA widgets, logical CSS, and React SSR-safe `useId()` on Web; use `Semantics`, `MergeSemantics`, `Focus`/`onKeyEvent`, `WidgetState`, `TextScaler`, and aspect `MediaQuery.*Of` on Flutter alongside `flutter-expert`.
 4. **Verify objectively**: Run `scripts/ui_ux_check.py` for contrast, target sizes, and line measure; verify Web ARIA snapshots, `@axe-core/playwright`, viewports (`360`/`768`/`1280`), dark mode, and reduced motion; verify Flutter `meetsGuideline` and `SemanticsBinding.instance.ensureSemantics()` on Web.
 
@@ -31,7 +31,7 @@ Load only the references needed for the task:
 
 ## Deterministic Checker
 
-Use `scripts/ui_ux_check.py` (Python stdlib, `--json`, exit `0` pass / `1` violation / `2` invalid input):
+Use `scripts/ui_ux_check.py` (Python stdlib, `--json`). Exit `0` means the selected checks passed, `1` means at least one check did not pass, and `2` means invalid input.
 
 ```bash
 python3 -B .agents/skills/ui-ux-expert/scripts/ui_ux_check.py contrast --fg '#18181b' --bg '#f8fafc' --json
@@ -40,9 +40,20 @@ python3 -B .agents/skills/ui-ux-expert/scripts/ui_ux_check.py prose --chars 65 -
 python3 -B .agents/skills/ui-ux-expert/scripts/ui_ux_check.py audit --file audit-spec.json --json
 ```
 
+`target --mode aa` checks both dimensions of an axis-aligned rectangular hit
+area against the `24` CSS px floor. For other shapes, verify that a square of
+that size fits inside the clickable area before using its dimensions.
+`--spacing` records a scalar gap for review. An undersized target returns
+exit `1`. Check neighboring target geometry or another applicable exception
+before deciding conformance. See [WCAG 2.2 SC 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
+
+`prose` checks readability heuristics for line length and authored spacing.
+Verify that text and controls remain usable with all four user-spacing
+overrides applied together in the browser. See [WCAG 2.2 SC 1.4.12](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html).
+
 ## Pre-Output Gates
 
-- **Contrast & non-hue cues**: Every text, icon, focus ring, and border passes WCAG 2.2 AA (`4.5:1` / `3:1`); state never relies on color alone; dark surfaces avoid saturated red body text.
-- **Ergonomic hit targets & measure**: Primary touch targets meet `>= 44x44` px (`>= 48x48` dp on Material) with `SafeArea`/edge inset; prose wraps cleanly inside `50-75 ch` (`<= 80 ch`, `>= 13 ch` at `320 px` reflow).
+- Confirm `4.5:1` for normal text and `3:1` for large text. Check `3:1` against adjacent colors for visual cues needed to identify controls or states and for meaningful graphics. Pair color with another cue and avoid saturated red body text on dark surfaces. See [WCAG 2.2 SC 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
+- Confirm primary touch targets meet `44x44` CSS px or `48x48` dp on Material and respect safe area or edge insets. Inspect readable line lengths and reflow at `320` CSS px.
 - **Motion & keyboard parity**: Spatial transforms swap to opacity/state dissolve under reduced motion; keyboard traversal and modal focus restore work with zero traps; form validation follows `GOV.UK` or dirty `onblur` + live clear.
 - **Verified evidence**: All `ui_ux_check.py` checks, platform accessibility checks, and screenshot/runtime inspections pass with zero console/network/overflow errors before claiming completion.

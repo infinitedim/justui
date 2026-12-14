@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from '@/lib/use-reduced-motion';
 
-const ITEM_STEP_PX = 42;
+const ITEM_STEP_PX = 46;
 const PILL_DURATION_MS = 240;
 const OPEN_DURATION_MS = 220;
 const CLOSE_DURATION_MS = 140;

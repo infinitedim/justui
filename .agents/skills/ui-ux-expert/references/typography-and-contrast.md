@@ -5,14 +5,14 @@ normative WCAG 2.2 AA contrast math, polarity safeguards, and CVD legibility.
 
 ## 1. Prose Measure and Script Boundaries
 
-Continuous reading comfort depends on character count per line (`ch`), while
-narrow mobile and zoomed layouts require a hard floor so saccades do not break.
+Evaluate continuous prose by actual characters or glyphs per line. CSS `ch`
+uses the width of the font's zero glyph and is an estimate for layout.
 
 | Regime              | Target / Threshold                | Evidence & Standard                             | Boundary Condition                                                                                                                                                          |
 | ------------------- | --------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Optimal Latin body  | `50-75 ch`                        | Scott / Baymard (2022)                          | Continuous Latin prose; `100+ ch` causes eye fatigue and abandonment.                                                                                                       |
-| Standard max cap    | `<= 80 ch` Latin (`<= 40` CJK)    | WCAG 2.2 SC 1.4.8 (AAA)                         | Struggling/dyslexic readers gain `+27%` speed (`+31.80 wpm`, `p < .0001`), `-11%` fixations, and `> 2x` fewer regressions on shorter lines (Schneps et al. 2013, `N = 27`). |
-| Narrow / zoom floor | `>= 13 ch` (`>= 8 ch` low vision) | Atilgan, Xiong, & Legge (2020, `N = 30` + `10`) | Required at `320 CSS px` reflow (`WCAG 1.4.10`) or high zoom to retain `80%` max reading speed.                                                                             |
+| Latin body measure  | `50-75` characters                | Scott / Baymard (2022)                          | Suggested range for continuous Latin prose.                                                                                                                               |
+| Visual presentation | `<= 80` characters or glyphs (`<= 40` CJK) | [WCAG 2.2 SC 1.4.8 (AAA)](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html) | One of the settings the user must be able to achieve for blocks of text at AAA.                                                                                              |
+| Narrow or zoomed    | About `13` characters (`8` for low vision in the study) | Atilgan, Xiong, & Legge (2020, `N = 30` + `10`) | Reading-speed heuristic. For `320` CSS px reflow, check access to content and functionality with the scrolling required by SC 1.4.10. |
 | Non-Latin boundary  | Script-specific validation        | Ganayim & Ibrahim (2013)                        | Arabic single-column reading shows distinct line-length behavior; do not extrapolate Latin caps blindly to RTL/non-Latin scripts.                                           |
 
 ## 2. Line Height, Text Spacing, and Crowding
@@ -20,12 +20,16 @@ narrow mobile and zoomed layouts require a hard floor so saccades do not break.
 - **Minimum body line height**: `>= 1.5x` font size for continuous prose;
   short headings (`<= 2-3` lines) may tighten line height provided ascenders
   and descenders never collide.
-- **WCAG 2.2 SC 1.4.12 Text Spacing (AA)**: Layouts must remain readable with no
-  clipped text or overlapping controls when users apply ALL four overrides:
+- **WCAG 2.2 SC 1.4.12 Text Spacing (AA)**. Test for loss of content or functionality
+  by applying only these four user overrides together.
+  Use the applicable settings for the language and script. Each value is relative
+  to the font size.
   - Line height `>= 1.5x` font size
   - Paragraph spacing `>= 2x` font size
   - Letter spacing `>= 0.12x` font size
   - Word spacing `>= 0.16x` font size
+
+  Authored spacing can use different values. See [WCAG 2.2 SC 1.4.12](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html).
 - **When spacing helps most**: Blackmore-Wright, Georgeson, & Anderson (2013)
   showed double line + word spacing increased reading speed `+26%` (high
   contrast) and `+46%` (low contrast) and halved errors in macular disease;
@@ -49,14 +53,14 @@ narrow mobile and zoomed layouts require a hard floor so saccades do not break.
 
 ## 4. Normative Contrast Floor (WCAG 2.2 AA / AAA)
 
-**WCAG 2.2 AA is the mandatory compliance floor** for all color tokens, states,
-and surfaces. Never weaken a WCAG 2.2 ratio to satisfy an aesthetic preference.
+Evaluate color pairs where they render. Apply the AA contrast thresholds to
+text, required control or state cues, and meaningful graphics.
 
 | Target                 | WCAG 2.2 AA (Normative Floor) | WCAG 2.2 AAA (Enhanced) | Size / Scope Definition                                                                                           |
 | ---------------------- | ----------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Normal text            | `>= 4.5:1`                    | `>= 7.0:1`              | `< 18 pt` (`24 CSS px`) regular or `< 14 pt` (`18.66 CSS px`) bold.                                               |
-| Large text             | `>= 3.0:1`                    | `>= 4.5:1`              | `>= 18 pt` (`24 CSS px`) regular or `>= 14 pt` (`~18.66 CSS px`) bold.                                            |
-| Non-text UI & graphics | `>= 3.0:1`                    | --                      | Active input borders, focus rings, toggle tracks, icons, chart lines/bars against adjacent surface (`SC 1.4.11`). |
+| Normal text            | `>= 4.5:1`                    | `>= 7.0:1`              | `< 18 pt` (`24 CSS px`) regular or `< 14 pt` (`56/3 CSS px`) bold.                                                 |
+| Large text             | `>= 3.0:1`                    | `>= 4.5:1`              | `>= 18 pt` (`24 CSS px`) regular or `>= 14 pt` (`56/3 CSS px`) bold.                                                |
+| Non-text UI & graphics | `>= 3.0:1`                    | --                      | Measure adjacent colors for cues required to identify controls or states and for graphics required to understand content. See [SC 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). |
 | Disabled / decorative  | Exempt                        | Exempt                  | Inactive controls (`disabled`) and purely decorative artwork carrying no meaning.                                 |
 
 ### Exact WCAG 2.2 Relative Luminance Math (Piecewise sRGB `0.04045`)

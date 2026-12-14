@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic UI/UX checker for contrast, touch targets, and prose metrics."""
+"""Check contrast ratios, target dimensions, and prose heuristics."""
 
 import argparse
 import json
@@ -19,10 +19,9 @@ CONTRAST_THRESHOLDS = {
 TOUCH_MIN_BY_PLATFORM = {"web": 44.0, "ios": 44.0, "android": 48.0}
 AA_TARGET_MIN = 24.0
 # WCAG 2.2 large text: >= 18pt (24px) or >= 14pt bold (14 * 96 / 72 = 18.666..px).
-# Aligns with packages/tokens/lib/src/colors/colors_accessibility.dart (18.67px rounded).
 LARGE_TEXT_PX = 24.0
-LARGE_BOLD_TEXT_PX = 18.66
-SPACING_THRESHOLDS = (
+LARGE_BOLD_TEXT_PX = 14 * 96 / 72
+PROSE_SPACING_GUIDELINES = (
     ("line_height", 1.5, "line-height"),
     ("paragraph_spacing", 2.0, "paragraph-spacing"),
     ("letter_spacing", 0.12, "letter-spacing"),
@@ -187,15 +186,16 @@ def evaluate_target(spec: dict) -> dict:
     spacing = require_finite(spacing_raw, "spacing", min_val=0.0) if spacing_raw is not None else None
     platform = require_choice(spec.get("platform", "web"), "platform", ("web", "ios", "android"))
     mode = require_choice(spec.get("mode", "touch"), "mode", ("aa", "touch"))
-    aa_pass = (width >= AA_TARGET_MIN and height >= AA_TARGET_MIN) or (
-        spacing is not None and width + spacing >= AA_TARGET_MIN and height + spacing >= AA_TARGET_MIN
-    )
+    aa_pass = width >= AA_TARGET_MIN and height >= AA_TARGET_MIN
     touch_min = TOUCH_MIN_BY_PLATFORM[platform]
     touch_pass = width >= touch_min and height >= touch_min
     passed = aa_pass if mode == "aa" else touch_pass
     warnings = []
-    if mode == "aa" and aa_pass and not touch_pass:
-        warnings.append(f"Target meets 24px AA floor but is under {int(touch_min)}px {platform} touch target.")
+    if mode == "aa":
+        if not aa_pass:
+            warnings.append("Check WCAG 2.5.8 exceptions separately. The spacing exception requires target geometry.")
+        elif not touch_pass:
+            warnings.append(f"Target meets the 24px AA size floor. {platform} touch guidance is {int(touch_min)}px.")
     return {
         "command": "target", "pass": passed, "aa_minimum_pass": aa_pass,
         "label": require_optional_text(spec.get("label"), "label"),
@@ -211,11 +211,11 @@ def evaluate_prose(spec: dict) -> dict:
     failed_checks = [] if chars_pass else ["chars"]
     warnings = []
     if chars_pass and chars > 75:
-        warnings.append("Line length is above ideal 50-75 ch range (near 80 ch cap).")
+        warnings.append("Line length is above the suggested 50-75 character range.")
     elif chars_pass and viewport == "standard" and chars < 50:
-        warnings.append("Line length is below ideal 50-75 ch range for standard viewport.")
+        warnings.append("Line length is below the suggested 50-75 character range for a standard viewport.")
     spacings = {}
-    for key, threshold, label in SPACING_THRESHOLDS:
+    for key, threshold, label in PROSE_SPACING_GUIDELINES:
         raw = spec.get(key)
         if raw is None:
             spacings[key] = None
@@ -225,7 +225,7 @@ def evaluate_prose(spec: dict) -> dict:
         if val < threshold:
             failed_checks.append(label)
     return {
-        "command": "prose", "pass": not failed_checks,
+        "command": "prose", "pass": not failed_checks, "assessment": "readability_heuristic",
         "label": require_optional_text(spec.get("label"), "label"),
         "chars": chars, "viewport": viewport, "chars_pass": chars_pass,
         **spacings, "failed_checks": failed_checks, "warnings": warnings,
@@ -309,7 +309,7 @@ def format_text_result(data: dict) -> str:
         lines.append(f"{status}{label}: {data['width']:g}x{data['height']:g} ({data['platform']} {data['mode']} >= {req:g}, aa_floor={data['aa_minimum_pass']})")
     elif cmd == "prose":
         failed = ", ".join(data["failed_checks"]) if data["failed_checks"] else "none"
-        lines.append(f"{status}{label}: {data['chars']} ch ({data['viewport']}, failed={failed})")
+        lines.append(f"{status}{label}: prose heuristic, {data['chars']} characters ({data['viewport']}, failed={failed})")
     elif cmd == "audit":
         s = data["summary"]
         lines.append(f"{status}: {s['passed']}/{s['total']} passed, {s['failed']} failed, {s['warnings']} warnings ({data['file']})")
@@ -329,18 +329,18 @@ def build_parser() -> Parser:
     p_c.add_argument("--level", type=str.lower, choices=("aa", "aaa"), default="aa")
     p_c.add_argument("--kind", type=str.lower, choices=("normal", "large", "ui"), default="normal")
     p_c.add_argument("--font-size", type=float, help="Font size in px to classify normal vs large")
-    p_c.add_argument("--bold", action="store_true", help="Mark text as bold (>= 18.66px large threshold)")
+    p_c.add_argument("--bold", action="store_true", help="Mark text as bold (14pt large text threshold)")
     p_c.add_argument("--label", help="Optional sanitized label")
     p_c.add_argument("--json", dest="sub_json", action="store_true", help="Emit JSON output")
-    p_t = sub.add_parser("target", help="Check WCAG 2.2 AA and platform touch target size")
+    p_t = sub.add_parser("target", help="Check dimensions against the AA size floor or platform touch guidance")
     p_t.add_argument("--width", type=float, required=True, help="Target width (> 0)")
     p_t.add_argument("--height", type=float, required=True, help="Target height (> 0)")
-    p_t.add_argument("--spacing", type=float, help="Adjacent spacing in px (>= 0)")
+    p_t.add_argument("--spacing", type=float, help="Record a gap in px (>= 0) for manual review")
     p_t.add_argument("--platform", type=str.lower, choices=("web", "ios", "android"), default="web")
     p_t.add_argument("--mode", type=str.lower, choices=("aa", "touch"), default="touch")
     p_t.add_argument("--label", help="Optional sanitized label")
     p_t.add_argument("--json", dest="sub_json", action="store_true", help="Emit JSON output")
-    p_p = sub.add_parser("prose", help="Check reading line length and WCAG 1.4.12 spacing")
+    p_p = sub.add_parser("prose", help="Check line length and authored spacing against readability heuristics")
     p_p.add_argument("--chars", type=int, required=True, help="Characters per line (> 0)")
     p_p.add_argument("--line-height", type=float, help="Line-height multiplier (>= 1.5)")
     p_p.add_argument("--paragraph-spacing", type=float, help="Paragraph spacing multiple (>= 2.0)")

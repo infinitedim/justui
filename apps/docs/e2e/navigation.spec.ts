@@ -38,13 +38,17 @@ test.describe('Navigation Flow', () => {
       .click();
     await expect(page).toHaveURL(/\/en\/docs\/introduction$/);
   });
+});
 
+test.describe('Language menu', () => {
   test('keeps language dropdown within viewport bounds at 360px', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/en');
-    await page.getByRole('button', { name: /Language/ }).click();
+    const trigger = page.getByRole('button', { name: /Language/ });
+    await trigger.click();
     const menu = page.getByRole('menu', { name: 'Language' });
     await expect(menu).toBeVisible();
     const box = await menu.boundingBox();
@@ -52,6 +56,14 @@ test.describe('Navigation Flow', () => {
     if (box) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(360);
+    }
+
+    const items = menu.getByRole('menuitemradio');
+    await expect(items).toHaveCount(3);
+    for (const target of [trigger, ...(await items.all())]) {
+      const bounds = await target.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
     }
   });
 
@@ -85,3 +97,36 @@ test.describe('Navigation Flow', () => {
     await expect(page.getByRole('button', { name: /Bahasa/ })).toBeVisible();
   });
 });
+
+for (const { lang, name, key } of [
+  { lang: 'id', name: 'Bahasa', key: 'Enter' },
+  { lang: 'cn', name: '\u8bed\u8a00', key: 'Space' },
+]) {
+  test(`${key} opens the ${lang} language menu on its first item`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${lang}`);
+    const trigger = page.getByRole('button', { name: new RegExp(`^${name}`) });
+    const menu = page.getByRole('menu', { name, exact: true });
+    const items = menu.getByRole('menuitemradio');
+
+    await trigger.press(key);
+    await expect(items.first()).toBeFocused();
+    await expect(
+      menu.getByRole('menuitemradio', { checked: true })
+    ).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.press('ArrowUp');
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.press('ArrowDown');
+    await expect(items.first()).toBeFocused();
+  });
+}

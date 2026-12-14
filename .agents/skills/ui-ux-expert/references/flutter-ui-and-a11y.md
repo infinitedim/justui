@@ -134,11 +134,11 @@ Always `dispose()` every owned `FocusNode` and `FocusScopeNode` in
 
 - **Material default**: `MaterialTapTargetSize.padded` guarantees `48x48` dp
   (`kMinInteractiveDimension = 48.0`), matching Android Accessibility Scanner.
-  Avoid `MaterialTapTargetSize.shrinkWrap` on touch-first controls unless large
-  spacing compensates and `>= 24x24` dp WCAG 2.2 AA is still preserved.
+  Keep touch-first controls at that size when customizing tap targets.
 - **Cupertino floor**: `44x44` pt (`kMinInteractiveDimensionCupertino = 44.0`).
-- **Hard AA minimum**: never ship an interactive hit area below `24x24` logical
-  pixels (`24px` target / circle spacing per WCAG 2.2 SC 2.5.8).
+- On Flutter Web, assess pointer target areas in CSS px. Measure rendered hit
+  areas and check the geometry for any undersized target using the spacing
+  exception. See [WCAG 2.2 SC 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
 - Wrap screen edges, bottom toolbars, and floating action bars in `SafeArea`
   (or read `MediaQuery.paddingOf(context)` / `viewInsetsOf(context)`) to prevent
   notch clipping and bezel overshoot on edge gestures.

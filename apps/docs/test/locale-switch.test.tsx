@@ -106,6 +106,37 @@ describe('LocaleSwitch interactions', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
   });
+
+  it.each(['id', 'cn'] as const)(
+    'focuses the first item on non-pointer activation in %s',
+    (lang) => {
+      render(<LocaleSwitch lang={lang} label="Language" hrefs={hrefs} />);
+      const trigger = screen.getByRole('button', { name: 'Language' });
+
+      // Native button activation with Enter or Space produces a click with detail 0.
+      fireEvent.click(trigger, { detail: 0 });
+
+      const menu = screen.getByRole('menu', { name: 'Language' });
+      expect(
+        within(menu).getByRole('menuitemradio', { name: 'English' })
+      ).toHaveFocus();
+      expect(
+        within(menu).getByRole('menuitemradio', { checked: true })
+      ).not.toHaveFocus();
+    }
+  );
+
+  it('focuses the current language on pointer activation', () => {
+    render(<LocaleSwitch lang="id" label="Language" hrefs={hrefs} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Language' }), {
+      detail: 1,
+    });
+
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Bahasa Indonesia' })
+    ).toHaveFocus();
+  });
 });
 
 describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {

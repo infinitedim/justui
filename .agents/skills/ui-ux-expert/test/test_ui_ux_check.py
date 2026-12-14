@@ -65,7 +65,7 @@ class UiUxUnitTests(unittest.TestCase):
 
     def test_contrast_font_size_levels_and_dark_red_warning(self):
         bold_large = self.run_json(
-            "contrast", "--fg", "#777777", "--bg", "#ffffff", "--font-size", "18.66", "--bold", "--json", expected_code=0
+            "contrast", "--fg", "#777777", "--bg", "#ffffff", "--font-size", "18.67", "--bold", "--json", expected_code=0
         )
         self.assertEqual(bold_large["kind"], "large")
         nonbold_normal = self.run_json(
@@ -108,14 +108,11 @@ class UiUxUnitTests(unittest.TestCase):
         touch_24 = self.run_json("target", "--width", "24", "--height", "24", "--mode", "touch", "--json", expected_code=1)
         self.assertFalse(touch_24["pass"])
         self.assertTrue(touch_24["aa_minimum_pass"])
-        spaced_pass = self.run_json(
-            "target", "--width", "20", "--height", "20", "--spacing", "6", "--mode", "aa", "--json", expected_code=0
-        )
-        self.assertTrue(spaced_pass["pass"])
-        spaced_fail = self.run_json(
-            "target", "--width", "20", "--height", "20", "--spacing", "3", "--mode", "aa", "--json", expected_code=1
-        )
-        self.assertFalse(spaced_fail["pass"])
+        for gap in ("3", "6"):
+            spaced_unverified = self.run_json(
+                "target", "--width", "20", "--height", "20", "--spacing", gap, "--mode", "aa", "--json", expected_code=1
+            )
+            self.assertFalse(spaced_unverified["pass"])
         for platform in ("web", "ios"):
             self.assertTrue(self.run_json("target", "--width", "44", "--height", "44", "--platform", platform, "--json")["pass"])
         self.assertFalse(
@@ -125,9 +122,34 @@ class UiUxUnitTests(unittest.TestCase):
         self.assertEqual(self.run_cli("target", "--width", "-1", "--height", "44").returncode, 2)
         self.assertEqual(self.run_cli("target", "--width", "44", "--height", "44", "--spacing", "-0.5").returncode, 2)
 
+    def test_target_scalar_spacing_cannot_verify_aa_exception(self):
+        # A 16px target and a 12px target with an 8px gap have centers 22px apart.
+        target = {"width": 16, "height": 16, "spacing": 8, "mode": "aa"}
+        result = self.run_json(
+            "target", "--width", "16", "--height", "16", "--spacing", "8", "--mode", "aa", "--json", expected_code=1
+        )
+        self.assertFalse(result["pass"])
+        self.assertFalse(result["aa_minimum_pass"])
+        self.assertEqual(result["spacing"], 8)
+        self.assertTrue(any("geometry" in warning for warning in result["warnings"]))
+
+        with tempfile.TemporaryDirectory(prefix="ui-ux-target-") as tmp:
+            path = self.write_temp_json(tmp, "audit.json", {"targets": [target]})
+            audit = self.run_json("audit", "--file", str(path), "--json", expected_code=1)
+            self.assertFalse(audit["pass"])
+            self.assertFalse(audit["results"][0]["aa_minimum_pass"])
+
+    def test_contrast_large_bold_boundary_uses_fourteen_points(self):
+        args = ("contrast", "--fg", "#808080", "--bg", "#ffffff", "--bold", "--json")
+        below = self.run_json(*args, "--font-size", "18.66", expected_code=1)
+        above = self.run_json(*args, "--font-size", "18.67")
+        self.assertEqual(below["kind"], "normal")
+        self.assertEqual(above["kind"], "large")
+
     def test_prose_line_length_and_spacing_thresholds(self):
         clean_65 = self.run_json("prose", "--chars", "65", "--line-height", "1.5", "--json", expected_code=0)
         self.assertTrue(clean_65["pass"])
+        self.assertEqual(clean_65["assessment"], "readability_heuristic")
         self.assertEqual(clean_65["warnings"], [])
         warn_78 = self.run_json("prose", "--chars", "78", "--json", expected_code=0)
         self.assertTrue(warn_78["pass"])
