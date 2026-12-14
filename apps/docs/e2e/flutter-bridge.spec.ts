@@ -469,7 +469,7 @@ test.describe('Flutter bridge assets and HTTP headers', () => {
   test('delivers production isolation headers and starts a Flutter worker', async ({
     page,
   }) => {
-    const workers: string[] = [];
+    const workers: Array<string> = [];
     page.on('worker', (worker) => workers.push(worker.url()));
     await visitAs(page, 'default', 'light');
     const response = await page.goto(PATH);
