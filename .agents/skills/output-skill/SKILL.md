@@ -1,50 +1,74 @@
 ---
-name: full-output-enforcement
-description: Overrides default LLM truncation behavior. Enforces complete code generation, bans placeholder patterns, and handles token-limit splits cleanly. Apply to any task requiring exhaustive, unabridged output.
+name: output-skill
+description: >-
+  Enforce complete, verified, unabridged outputs across code, structured data,
+  documentation, and multi-file deliverables. Use to prevent placeholder comments,
+  unimplemented stubs, silent deliverable drops, truncated JSON/Markdown, or
+  end-of-context compression, and to verify outputs with deterministic checks.
 ---
 
-# Full-Output Enforcement
+# Output Completeness
 
-## Baseline
+Deliver every requested file, symbol, edge case, and format invariant in full.
+Treat omitted paths, stub placeholders, and unverified completion claims as
+broken output.
 
-Treat every task as production-critical. A partial output is a broken output. Do not optimize for brevity — optimize for completeness. If the user asks for a full file, deliver the full file. If the user asks for 5 components, deliver 5 components. No exceptions.
+## Workflow
 
-## Banned Output Patterns
+1. **Lock the deliverable ledger**: Read the full request and enumerate every
+   expected file, public symbol, variant, field, doc section, and test case.
+   Record exact expected counts before editing or generating output.
+2. **Choose delivery mode and boundaries**: In repo workflows with file tools,
+   write complete verified files directly to disk in atomic units rather than
+   dumping multi-file listings into chat. Preserve unrelated comments, guards,
+   and invariants on partial edits, and stay strictly inside requested scope.
+3. **Load only the references needed**: Open the routing table entries for the
+   surfaces and failure modes involved. Never weaken checks or invent values to
+   appear finished; report blockers or unrun checks honestly.
+4. **Verify deterministically before closing**: Run `scripts/check_output.mjs`
+   on changed or generated targets alongside native compilers, linters, and
+   tests. Reconcile actual delivered counts against the locked ledger.
 
-The following patterns are hard failures. Never produce them:
+## Reference routing
 
-**In code blocks:** `// ...`, `// rest of code`, `// implement here`, `// TODO`, `/* ... */`, `// similar to above`, `// continue pattern`, `// add more as needed`, bare `...` standing in for omitted code
+| Task or failure mode                                        | Load                                                                             |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Placeholders, stubs, `TODO` policy, or valid syntax edge cases | [Completeness and placeholders](references/completeness-and-placeholders.md)    |
+| Multi-file ledgers, partial edits, scope, or blocked checks | [Deliverable accounting and scope](references/deliverable-accounting-and-scope.md) |
+| Long outputs, panic compression, and `[PAUSED]` checkpoints | [Long output and chunking](references/long-output-and-chunking.md)               |
+| JSON/JSONL, Markdown/MDX, diffs, language invariants, ASCII | [Structured and text formats](references/structured-and-text-formats.md)         |
+| Deterministic CLI checks, `--manifest`, and native gates    | [Verification and gates](references/verification-and-gates.md)                   |
+| JustUI ASCII, generated outputs, and team verification      | [JustUI profile](references/justui-profile.md)                                   |
 
-**In prose:** "Let me know if you want me to continue", "I can provide more details if needed", "for brevity", "the rest follows the same pattern", "similarly for the remaining", "and so on" (when replacing actual content), "I'll leave that as an exercise"
+Review worked cases in [code and data](examples/code-and-data-before-after.md),
+[docs and chunking](examples/docs-and-chunking-before-after.md), and
+[syntax edge cases](examples/edge-cases.md).
 
-**Structural shortcuts:** Outputting a skeleton when the request was for a full implementation. Showing the first and last section while skipping the middle. Replacing repeated logic with one example and a description. Describing what code should do instead of writing it.
+## Deterministic checker
 
-## Execution Process
+Run [check_output.mjs](scripts/check_output.mjs) (Node.js >= 20 LTS, zero
+third-party dependencies; exit `0` pass, `1` violations, `2` invalid input).
+Resolve `<skill_dir>` from the directory containing this `SKILL.md`:
 
-1. **Scope** — Read the full request. Count how many distinct deliverables are expected (files, functions, sections, answers). Lock that number.
-2. **Build** — Generate every deliverable completely. No partial drafts, no "you can extend this later."
-3. **Cross-check** — Before output, re-read the original request. Compare your deliverable count against the scope count. If anything is missing, add it before responding.
-
-## Handling Long Outputs
-
-When a response approaches the token limit:
-
-- Do not compress remaining sections to squeeze them in.
-- Do not skip ahead to a conclusion.
-- Write at full quality up to a clean breakpoint (end of a function, end of a file, end of a section).
-- End with:
-
+```sh
+node .agents/skills/output-skill/scripts/check_output.mjs --changed --ascii --json
+node .agents/skills/output-skill/scripts/check_output.mjs --file src/a.ts --manifest deliverables.json
+printf '%s\n' "$RESPONSE" | node .agents/skills/output-skill/scripts/check_output.mjs --stdin --ext .md --strict
 ```
-[PAUSED — X of Y complete. Send "continue" to resume from: next section name]
-```
 
-On "continue", pick up exactly where you stopped. No recap, no repetition.
+Default policy fails on placeholder comments, runtime stubs (`todo!()`,
+`unimplemented!()`, `UnimplementedError`, `NotImplementedError`), unticketed
+`TODO`/`FIXME`, prose truncation phrases, unclosed fences, and broken JSON,
+while warning on ticketed `TODO(#123)` unless `--strict` is passed.
 
-## Quick Check
+## Before reporting completion
 
-Before finalizing any response, verify:
-
-- No banned patterns from the list above appear anywhere in the output
-- Every item the user requested is present and finished
-- Code blocks contain actual runnable code, not descriptions of what code would do
-- Nothing was shortened to save space
+- Verify zero banned placeholders, unimplemented stubs, or omitted edge cases
+  remain in modified or emitted artifacts.
+- Confirm every deliverable count, symbol, JSON key, and cleanup/error path in
+  the locked ledger is complete and checked.
+- Confirm any paused chat response stopped at a closed top-level boundary with
+  a valid `[PAUSED - X of Y complete. Send "continue" to resume from: ...]`
+  line outside code fences.
+- Record exact commands and outcomes run after the final edit; mark unrun
+  checks explicitly as `not verified` rather than claiming completion.
