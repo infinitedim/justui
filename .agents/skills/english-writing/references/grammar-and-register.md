@@ -2,11 +2,11 @@
 
 Choose register by audience and communicative purpose.
 
-| Deliverable | Register defaults |
-| --- | --- |
+| Deliverable    | Register defaults                                                         |
+| -------------- | ------------------------------------------------------------------------- |
 | Developer docs | Neutral instructional prose, concrete verbs, active default, uncontracted |
-| Product UI | Short direct actions and states, consistent contractions per screen/dict |
-| Normative spec | Explicit actors, RFC 2119/8174 modal caps, uncontracted |
+| Product UI     | Short direct actions and states, consistent contractions per screen/dict  |
+| Normative spec | Explicit actors, RFC 2119/8174 modal caps, uncontracted                   |
 
 ## Information flow and clause complexity
 
@@ -61,8 +61,8 @@ Guard against Indonesian (`id` -> `en`) L1 transfer:
 - Use `Set up` as a verb (`Setup` is only a noun or prenominal modifier).
 - Check missing or wrong articles (`a`, `an`, `the`), number `-s`, and copula +
   bare verb errors (`Septiana 2020`, `Putriani 2020`).
-- Resolve `which`/`who`/`that` mismatches from invariant *yang* (`Kusdianty
-  2017`): `who` for people, `which`/`that` for things, comma before
+- Resolve `which`/`who`/`that` mismatches from invariant _yang_ (`Kusdianty
+2017`): `who` for people, `which`/`that` for things, comma before
   non-restrictive `which`.
 
 See [the bibliography](./bibliography.md) for empirical linguistics and style

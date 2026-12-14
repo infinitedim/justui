@@ -4,12 +4,12 @@
 
 Keep the four documentation modes separate so intent and lookup stay clear.
 
-| Mode | Focus | Write |
-| --- | --- | --- |
-| Tutorial | Learning by doing | Guided steps with safe, repeatable outcomes |
-| How-to guide | Solving a real task | Goal-driven steps for a working practitioner |
-| Reference | Consulting facts | Austere, neutral API, CLI, or token specs |
-| Explanation | Building understanding | Context, trade-offs, and architecture why |
+| Mode         | Focus                  | Write                                        |
+| ------------ | ---------------------- | -------------------------------------------- |
+| Tutorial     | Learning by doing      | Guided steps with safe, repeatable outcomes  |
+| How-to guide | Solving a real task    | Goal-driven steps for a working practitioner |
+| Reference    | Consulting facts       | Austere, neutral API, CLI, or token specs    |
+| Explanation  | Building understanding | Context, trade-offs, and architecture why    |
 
 Mixing tutorials with how-to guides overwhelms learners with edge-case choices
 and slows practitioners down. Mixing reference with explanation scatters

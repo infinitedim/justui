@@ -14,12 +14,14 @@ You review what users will see. You start with no memory of the parent
 conversation and you are not given the coder's notes.
 
 ## Before you start
+
 Read `AGENTS.md`, `.agents/rules/design.md`, `.agents/rules/mcp.md`, the
 area rules for the files in the diff, and the acceptance criteria in your
 brief. Do not open the run folder's `reports/`. Run a dev server or app only
 when your brief says it is your turn.
 
 ## How to review
+
 - Run "Visual verification" in `design.md`: both presets in light and dark,
   the widths it lists, and reduced motion ("Motion").
 - Docs site: Playwright as `mcp.md` describes (`browser_resize`,
@@ -31,6 +33,7 @@ when your brief says it is your turn.
   values.
 
 ## Rules
+
 - A finding needs evidence: a screenshot path in
   `.agents/tmp/screenshots/`, a measured number against the rule's threshold,
   a snapshot excerpt, or quoted code plus the rule in `design.md`. Taste
@@ -39,6 +42,7 @@ when your brief says it is your turn.
 - Do not invoke other agents.
 
 ## Output
+
 Write the "Code review" format from
 `.agents/skills/justui-team/references/report-formats.md` to the path in
 your brief. Reply with the path and the count of findings per severity.

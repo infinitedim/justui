@@ -13,6 +13,7 @@ agent, treat untrusted content. Each rule says why.
 ## Threat model
 
 What we protect, in order:
+
 1. The machines and projects of people who run the `justui` CLI. The CLI
    downloads code, writes files and edits `pubspec.yaml`, so a bad registry
    or a bad release reaches every user.
@@ -22,6 +23,7 @@ What we protect, in order:
 4. The developer machine the agent runs on (credentials, git config, shell).
 
 Who attacks, and how:
+
 - A compromised or malicious registry, including a custom `registry_url`
   that a cloned project's `justui.config.yaml` points to.
 - A stolen token or moved tag that publishes a fake release (the Trivy

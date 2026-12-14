@@ -16,11 +16,11 @@ metadata:
 Load the skill for the target locale when writing or reviewing JustUI docs
 or UI copy. For tasks spanning locales, use the matching skill for each one.
 
-| JustUI locale | Writing skill |
-| ------------- | ------------- |
-| `cn` (Simplified Chinese) | [mandarin-writing](../mandarin-writing/SKILL.md) |
-| `en` (English) | [english-writing](../english-writing/SKILL.md) |
-| `id` (Indonesian) | [indonesian-writing](../indonesian-writing/SKILL.md) |
+| JustUI locale             | Writing skill                                        |
+| ------------------------- | ---------------------------------------------------- |
+| `cn` (Simplified Chinese) | [mandarin-writing](../mandarin-writing/SKILL.md)     |
+| `en` (English)            | [english-writing](../english-writing/SKILL.md)       |
+| `id` (Indonesian)         | [indonesian-writing](../indonesian-writing/SKILL.md) |
 
 ---
 

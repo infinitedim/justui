@@ -67,15 +67,15 @@ Each rule says why. A named lint wins over your reading of the prose.
 
 ## Exit codes
 
-| Code | Meaning                                                    |
-| ---- | ---------------------------------------------------------- |
-| 0    | success                                                    |
-| 1    | other error                                                |
-| 2    | usage error (clap), or a prompt needed without a TTY       |
-| 3    | network or registry unreachable                            |
-| 4    | integrity failure (checksum, binary magic, arch, size)     |
-| 5    | file conflict the user must resolve                        |
-| 130  | cancelled by the user (Ctrl-C, Esc in a prompt)            |
+| Code | Meaning                                                |
+| ---- | ------------------------------------------------------ |
+| 0    | success                                                |
+| 1    | other error                                            |
+| 2    | usage error (clap), or a prompt needed without a TTY   |
+| 3    | network or registry unreachable                        |
+| 4    | integrity failure (checksum, binary magic, arch, size) |
+| 5    | file conflict the user must resolve                    |
+| 130  | cancelled by the user (Ctrl-C, Esc in a prompt)        |
 
 Map typed errors to codes in one place in `main.rs`. Add a code only by
 updating this table and the docs. Why: users' CI scripts depend on these.
@@ -188,6 +188,7 @@ These paths protect users' machines and projects. See `security.md`.
   `install/install.ps1`
 
 Rules for the red zone:
+
 - Never remove, skip or weaken a verification (checksum, magic bytes,
   architecture, size, signature) to make a test or a flow pass.
 - Writes keep a safe failure (atomic write, no half-written files).
@@ -196,6 +197,7 @@ Rules for the red zone:
 ## Transpiler and rewriters
 
 They are regex based. When you extend them:
+
 - Fail safe: return the input unchanged when a pattern does not match.
 - Add an `insta` snapshot with the exact Dart input and expected output.
 - Add or extend a `proptest` that unknown input comes back unchanged.

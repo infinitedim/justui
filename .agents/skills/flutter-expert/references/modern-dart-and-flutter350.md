@@ -9,6 +9,7 @@ Read this reference when authoring or refactoring Dart/Flutter code to apply Dar
 ## 1. Syntax Hygiene vs Runtime/Size Impact
 
 Do not confuse syntax conciseness with runtime speedups:
+
 - **Syntax & Deprecation Hygiene (No Direct Speedup):** Dot shorthands (Dart 3.10+), non-`const` primary constructors (Dart 3.13+), null-aware collection elements (Dart 3.8+), `package:material_ui` / `cupertino_ui`, `scrollCacheExtent`, `PopScope<T>`, `WidgetState`.
 - **Actual Compiler / Runtime / Size Impact:** `const` canonicalization, zero-`dynamic` typing (enables AOT Type Flow Analysis devirtualization), unboxed `extension type`s, `Matrix4.*ByDouble` (avoids dynamic dispatch in deprecated `translate`/`scale`), and importing `package:flutter/widgets.dart` when building custom design systems without Material/Cupertino overhead.
 
@@ -19,6 +20,7 @@ Do not confuse syntax conciseness with runtime speedups:
 Prefer dot shorthands wherever the target type is statically inferred (parameter type, variable annotation, return type, `FutureOr<T>`, nullable `T?`, collection elements/keys/values, `switch` cases, `==`). Use `.new(...)` / `const .new(...)` when the inferred type matches the owning class.
 
 ### Style Guardrails
+
 1. **Explicit Leading Zeroes (`0.0`, `0.5`):** Always write `0.0` and `0.5` (not `.0` or `.5`) for readability and compatibility with standard Dart formatters/codebases. Write explicit `.0` (`10.0`, `22.0`) on whole-number `double` literals.
 2. **Strict Typing (`always_specify_types` / `prefer_final_locals`):** Never use `dynamic` or unchecked casts; use `Object?`, `Map<String, Object?>`, constrained generics, `sealed` hierarchies, or typed records. When the project enables `always_specify_types: true`, annotate local variables (`final double width = ...`), typed collection literals (`<Widget>[...]`, `<BoxShadow>[...]`), loop variables (`for (final FrameTiming t in list)`), and closure parameters (`(Duration _)`).
 3. **Static Members & Forwarding Geometry:** Replace `double.*` with `.infinity`, `.maxFinite`, `.parse(...)`, `.tryParse(...)` only when the context type is `double`/`double?`. Use named forwarding factories (`.all`, `.symmetric`, `.only`, `.xy`, `.directional`) for `EdgeInsetsGeometry`, `AlignmentGeometry`, and `BorderRadiusGeometry`, and `.new(...)` / `const .new(...)` when the static type owns a matching generative constructor.
@@ -157,11 +159,11 @@ class const MetricBadge(
 - **Material / Cupertino Packages:** `package:flutter/material.dart` and `package:flutter/cupertino.dart` were deprecated after `v3.47.0-0.0.pre` in favor of `package:material_ui/material_ui.dart` and `package:cupertino_ui/cupertino_ui.dart` (added via `flutter pub add material_ui cupertino_ui`). Inspect `pubspec.yaml` first: use `material_ui` when already declared (or import `package:flutter/material.dart show ...` only as a codebase requires); do not silently edit `pubspec.yaml` or emit unresolvable imports on projects that have not migrated yet.
 - Run `dart fix --apply` for mechanical widget/rendering updates (`scrollCacheExtent`, `PopScope<T>`, `WidgetState`), and update Material/Cupertino imports manually when adopting `material_ui`.
 
-| Deprecated / Legacy API | Flutter 3.50 Replacement |
-| :--- | :--- |
-| `package:flutter/material.dart` / `cupertino.dart` | `package:material_ui/material_ui.dart` / `package:cupertino_ui/cupertino_ui.dart` (when in `pubspec.yaml`) |
-| `cacheExtent` / `cacheExtentStyle` | `scrollCacheExtent: const ScrollCacheExtent.pixels(...)` or `.viewport(...)` |
-| `color.withOpacity(a)`, `.value`, `.red`/`.green`/`.blue`/`.alpha` | `color.withValues(alpha: a)`, `.toARGB32()`, `.r`/`.g`/`.b`/`.a` |
-| `Matrix4.translate(...)` / `Matrix4.scale(...)` | `Matrix4.translateByDouble(...)` / `translateByVector3(...)`, `scaleByDouble(...)` / `scaleByVector3(...)` |
-| `WillPopScope`, `MaterialStateProperty` / `MaterialState` | `PopScope<T>`, `WidgetStateProperty` / `WidgetState` |
-| Physical-only `cacheWidth` / `cacheHeight` | `useLogicalCacheSize: true` (when passing logical dp on native) |
+| Deprecated / Legacy API                                            | Flutter 3.50 Replacement                                                                                   |
+| :----------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| `package:flutter/material.dart` / `cupertino.dart`                 | `package:material_ui/material_ui.dart` / `package:cupertino_ui/cupertino_ui.dart` (when in `pubspec.yaml`) |
+| `cacheExtent` / `cacheExtentStyle`                                 | `scrollCacheExtent: const ScrollCacheExtent.pixels(...)` or `.viewport(...)`                               |
+| `color.withOpacity(a)`, `.value`, `.red`/`.green`/`.blue`/`.alpha` | `color.withValues(alpha: a)`, `.toARGB32()`, `.r`/`.g`/`.b`/`.a`                                           |
+| `Matrix4.translate(...)` / `Matrix4.scale(...)`                    | `Matrix4.translateByDouble(...)` / `translateByVector3(...)`, `scaleByDouble(...)` / `scaleByVector3(...)` |
+| `WillPopScope`, `MaterialStateProperty` / `MaterialState`          | `PopScope<T>`, `WidgetStateProperty` / `WidgetState`                                                       |
+| Physical-only `cacheWidth` / `cacheHeight`                         | `useLogicalCacheSize: true` (when passing logical dp on native)                                            |

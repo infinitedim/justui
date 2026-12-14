@@ -15,6 +15,7 @@ the user writes in Bahasa Indonesia, and English when the user writes in English
 
 This is the one approval list; other files point here. Stop for approval
 before editing when the plan is Tier 2, or the task:
+
 - touches more than 3 files, or
 - touches any red-zone path listed in `security.md`, or
 - changes a public component API, the registry format, a config schema, CSP
@@ -56,7 +57,7 @@ reading, do it, and write the assumption in the summary.
   if you show the test itself is wrong. Explain why in the summary.
 - Never mark a check as passed if you did not run it. If a check cannot run
   (missing SDK, no display, no network), write `not verified: <check>
-  (<reason>)`.
+(<reason>)`.
 
 ## Verification
 
@@ -84,6 +85,7 @@ do the visual check in `design.md`.
 ## Changesets
 
 User-facing changes need a changeset in the same commit series:
+
 - `docs` package: `.changeset/<short-name>.md`
 - `just_ui_core`, `just_ui_tokens`, `justui_cli`:
   `.changeset-polyglot/<short-name>.md`

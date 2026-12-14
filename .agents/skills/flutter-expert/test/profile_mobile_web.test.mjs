@@ -1,17 +1,17 @@
-import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
-const SCRIPT_PATH = path.resolve(TEST_DIR, '../scripts/profile_mobile_web.mjs');
+const SCRIPT_PATH = path.resolve(TEST_DIR, "../scripts/profile_mobile_web.mjs");
 
 function makeTempDir(files) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-profile-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fe-profile-test-"));
   for (const [rel, content] of Object.entries(files)) {
     const full = path.join(dir, rel);
     fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -20,15 +20,21 @@ function makeTempDir(files) {
   return dir;
 }
 
-test('static server handles malformed URI (400), traversal (403), missing asset (404), and useLocalCanvasKit:false patch', async (t) => {
+test("static server handles malformed URI (400), traversal (403), missing asset (404), and useLocalCanvasKit:false patch", async (t) => {
   const mod = await import(SCRIPT_PATH);
   const dir = makeTempDir({
-    'index.html': '<html><body>ok</body></html>',
-    'flutter_bootstrap.js':
+    "index.html": "<html><body>ok</body></html>",
+    "flutter_bootstrap.js":
       '_flutter.buildConfig = {"engineRevision":"123","useLocalCanvasKit":false};',
-    'canvaskit/skwasm.wasm': Buffer.from([0, 97, 115, 109]),
+    "canvaskit/skwasm.wasm": Buffer.from([0, 97, 115, 109]),
   });
-  const handle = await mod.startStaticServer(dir, false, 'require-corp', true, false);
+  const handle = await mod.startStaticServer(
+    dir,
+    false,
+    "require-corp",
+    true,
+    false,
+  );
   t.after(() => {
     handle.server.closeAllConnections?.();
     handle.server.close();
@@ -59,7 +65,7 @@ test('static server handles malformed URI (400), traversal (403), missing asset 
   assert.equal(sandbox._flutter.buildConfig.useLocalCanvasKit, true);
 });
 
-test('injected probe avoids URL false positives and distinguishes canvaskit-wasm vs canvaskit-js', async () => {
+test("injected probe avoids URL false positives and distinguishes canvaskit-wasm vs canvaskit-js", async () => {
   const mod = await import(SCRIPT_PATH);
   const runProbe = (resourceUrls) => {
     let bufferLimit = 0;
@@ -72,7 +78,7 @@ test('injected probe avoids URL false positives and distinguishes canvaskit-wasm
     };
     const sandbox = {
       window: windowObj,
-      navigator: { vendor: 'Google Inc.' },
+      navigator: { vendor: "Google Inc." },
       document: {
         documentElement: { scrollWidth: 390 },
         querySelector: () => null,
@@ -84,7 +90,7 @@ test('injected probe avoids URL false positives and distinguishes canvaskit-wasm
           bufferLimit = n;
         },
         getEntriesByType: (kind) =>
-          kind === 'resource' ? resourceUrls.map((name) => ({ name })) : [],
+          kind === "resource" ? resourceUrls.map((name) => ({ name })) : [],
       },
       requestAnimationFrame: () => 1,
       PerformanceObserver: class {
@@ -103,21 +109,21 @@ test('injected probe avoids URL false positives and distinguishes canvaskit-wasm
   };
 
   const jsRun = runProbe([
-    'https://example.test/my-wimp-demo/canvaskit/canvaskit.wasm',
-    'https://example.test/my-wimp-demo/main.dart.js',
+    "https://example.test/my-wimp-demo/canvaskit/canvaskit.wasm",
+    "https://example.test/my-wimp-demo/main.dart.js",
   ]);
-  assert.equal(jsRun.snapshot.renderer, 'canvaskit-js');
+  assert.equal(jsRun.snapshot.renderer, "canvaskit-js");
   assert.ok(jsRun.bufferLimit >= 1000);
 
   const wasmCanvasRun = runProbe([
-    'https://example.test/app/canvaskit/canvaskit.wasm',
-    'https://example.test/app/main.dart.wasm',
+    "https://example.test/app/canvaskit/canvaskit.wasm",
+    "https://example.test/app/main.dart.wasm",
   ]);
-  assert.equal(wasmCanvasRun.snapshot.renderer, 'canvaskit-wasm');
+  assert.equal(wasmCanvasRun.snapshot.renderer, "canvaskit-wasm");
   assert.ok(Array.isArray(wasmCanvasRun.snapshot.bootLongTasks));
 });
 
-test('evaluateReport emits both interactive and boot long-task warnings independently', async () => {
+test("evaluateReport emits both interactive and boot long-task warnings independently", async () => {
   const mod = await import(SCRIPT_PATH);
   const result = mod.evaluateReport(
     {
@@ -129,7 +135,7 @@ test('evaluateReport emits both interactive and boot long-task warnings independ
         flutterDetectedAtMs: 500,
         firstSceneAtMs: 600,
         flutterFirstFrameMs: 600,
-        renderer: 'skwasm-wasm',
+        renderer: "skwasm-wasm",
         viewport: { width: 390, height: 844 },
         horizontalOverflowPx: 0,
         domScrollDeltaPx: 0,
@@ -145,16 +151,20 @@ test('evaluateReport emits both interactive and boot long-task warnings independ
     null,
     {
       cpu: 4,
-      network: '4g',
+      network: "4g",
       scrollSweeps: 0,
       simulateWebkitFallback: false,
-      device: 'mid-android',
+      device: "mid-android",
       expectedViewportWidth: 390,
-    }
+    },
   );
 
-  assert.ok(result.findings.some((f) => /Interactive Long Task/i.test(f.message)));
-  assert.ok(result.findings.some((f) => /Cold-boot Long Task/i.test(f.message)));
+  assert.ok(
+    result.findings.some((f) => /Interactive Long Task/i.test(f.message)),
+  );
+  assert.ok(
+    result.findings.some((f) => /Cold-boot Long Task/i.test(f.message)),
+  );
 
   const interactiveOnly = mod.evaluateReport(
     {
@@ -166,7 +176,7 @@ test('evaluateReport emits both interactive and boot long-task warnings independ
         flutterDetectedAtMs: 500,
         firstSceneAtMs: 600,
         flutterFirstFrameMs: 600,
-        renderer: 'skwasm-wasm',
+        renderer: "skwasm-wasm",
         viewport: { width: 390, height: 844 },
         horizontalOverflowPx: 0,
         domScrollDeltaPx: 0,
@@ -183,21 +193,27 @@ test('evaluateReport emits both interactive and boot long-task warnings independ
     null,
     {
       cpu: 4,
-      network: '4g',
+      network: "4g",
       scrollSweeps: 0,
       simulateWebkitFallback: false,
-      device: 'mid-android',
+      device: "mid-android",
       expectedViewportWidth: 390,
-    }
+    },
   );
-  assert.ok(interactiveOnly.findings.some((f) => /Interactive Long Task/i.test(f.message)));
+  assert.ok(
+    interactiveOnly.findings.some((f) =>
+      /Interactive Long Task/i.test(f.message),
+    ),
+  );
   assert.equal(
-    interactiveOnly.findings.some((f) => /Cold-boot Long Task/i.test(f.message)),
-    false
+    interactiveOnly.findings.some((f) =>
+      /Cold-boot Long Task/i.test(f.message),
+    ),
+    false,
   );
 });
 
-test('CdpClient rejects pending send() promises on close and error', async () => {
+test("CdpClient rejects pending send() promises on close and error", async () => {
   const mod = await import(SCRIPT_PATH);
   const listeners = new Map();
   class FakeWebSocket {
@@ -211,42 +227,58 @@ test('CdpClient rejects pending send() promises on close and error', async () =>
   const origWs = globalThis.WebSocket;
   globalThis.WebSocket = FakeWebSocket;
   try {
-    const client = new mod.CdpClient('ws://127.0.0.1:1/test');
+    const client = new mod.CdpClient("ws://127.0.0.1:1/test");
     const connectPromise = client.connect();
-    for (const fn of listeners.get('open') || []) fn();
+    for (const fn of listeners.get("open") || []) fn();
     await connectPromise;
 
-    const pending = client.send('Runtime.evaluate', { expression: '1' });
-    for (const fn of listeners.get('close') || []) fn({ code: 1006, reason: 'lost' });
+    const pending = client.send("Runtime.evaluate", { expression: "1" });
+    for (const fn of listeners.get("close") || [])
+      fn({ code: 1006, reason: "lost" });
     await assert.rejects(pending, /closed|disconnected|error/i);
   } finally {
     globalThis.WebSocket = origWs;
   }
 });
 
-test('supports --fail-on parsing and exit code resolution', async () => {
+test("supports --fail-on parsing and exit code resolution", async () => {
   const mod = await import(SCRIPT_PATH);
-  const parsedDefault = mod.parseArgs(['--url', 'http://127.0.0.1:8080']);
-  assert.equal(parsedDefault.failOn, 'none');
+  const parsedDefault = mod.parseArgs(["--url", "http://127.0.0.1:8080"]);
+  assert.equal(parsedDefault.failOn, "none");
 
-  const parsedWarn = mod.parseArgs(['--url', 'http://127.0.0.1:8080', '--fail-on', 'warn']);
-  assert.equal(parsedWarn.failOn, 'warn');
+  const parsedWarn = mod.parseArgs([
+    "--url",
+    "http://127.0.0.1:8080",
+    "--fail-on",
+    "warn",
+  ]);
+  assert.equal(parsedWarn.failOn, "warn");
 
-  assert.throws(() => mod.parseArgs(['--url', 'http://127.0.0.1:8080', '--fail-on', 'bogus']));
-  assert.equal(mod.resolveExitCode('FAIL', 'none'), 0);
-  assert.equal(mod.resolveExitCode('FAIL', 'fail'), 1);
-  assert.equal(mod.resolveExitCode('WARN', 'fail'), 0);
-  assert.equal(mod.resolveExitCode('WARN', 'warn'), 1);
+  assert.throws(() =>
+    mod.parseArgs(["--url", "http://127.0.0.1:8080", "--fail-on", "bogus"]),
+  );
+  assert.equal(mod.resolveExitCode("FAIL", "none"), 0);
+  assert.equal(mod.resolveExitCode("FAIL", "fail"), 1);
+  assert.equal(mod.resolveExitCode("WARN", "fail"), 0);
+  assert.equal(mod.resolveExitCode("WARN", "warn"), 1);
 });
 
 test('static server mounts <base href="/subpath/"> builds and keeps 403 traversal + 404 asset guards', async (t) => {
   const mod = await import(SCRIPT_PATH);
   const dir = makeTempDir({
-    'index.html': '<!doctype html><html><head><base href="/flutter/"></head><body>sub</body></html>',
-    'flutter_bootstrap.js': '_flutter.buildConfig = {"useLocalCanvasKit":true};',
-    'canvaskit/skwasm.wasm': Buffer.from([0, 97, 115, 109]),
+    "index.html":
+      '<!doctype html><html><head><base href="/flutter/"></head><body>sub</body></html>',
+    "flutter_bootstrap.js":
+      '_flutter.buildConfig = {"useLocalCanvasKit":true};',
+    "canvaskit/skwasm.wasm": Buffer.from([0, 97, 115, 109]),
   });
-  const handle = await mod.startStaticServer(dir, false, 'require-corp', true, false);
+  const handle = await mod.startStaticServer(
+    dir,
+    false,
+    "require-corp",
+    true,
+    false,
+  );
   t.after(() => {
     handle.server.closeAllConnections?.();
     handle.server.close();
@@ -268,8 +300,10 @@ test('static server mounts <base href="/subpath/"> builds and keeps 403 traversa
   assert.equal(traversal.status, 403);
 });
 
-test('CLI help mentions --fail-on and exits 0', () => {
-  const res = spawnSync(process.execPath, [SCRIPT_PATH, '--help'], { encoding: 'utf8' });
+test("CLI help mentions --fail-on and exits 0", () => {
+  const res = spawnSync(process.execPath, [SCRIPT_PATH, "--help"], {
+    encoding: "utf8",
+  });
   assert.equal(res.status, 0);
   assert.match(res.stdout, /--fail-on/);
 });

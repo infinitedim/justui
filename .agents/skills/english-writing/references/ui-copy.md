@@ -1,13 +1,13 @@
 # UI copy
 
-| Surface | Write |
-| --- | --- |
+| Surface             | Write                                                                   |
+| ------------------- | ----------------------------------------------------------------------- |
 | Button or menu item | Short imperative verb and object when context needs it (`Save changes`) |
-| Status | Current or completed state with the affected object (`Copied token`) |
-| Error | What failed plus a concrete recovery or expected format |
-| Accessible name | Control purpose plus context that distinguishes it from peers |
-| Empty state | What is missing plus a supported next action when one exists |
-| Tooltip or banner | Brief helper text; period only on full sentences |
+| Status              | Current or completed state with the affected object (`Copied token`)    |
+| Error               | What failed plus a concrete recovery or expected format                 |
+| Accessible name     | Control purpose plus context that distinguishes it from peers           |
+| Empty state         | What is missing plus a supported next action when one exists            |
+| Tooltip or banner   | Brief helper text; period only on full sentences                        |
 
 ## Controls, errors, and forms
 

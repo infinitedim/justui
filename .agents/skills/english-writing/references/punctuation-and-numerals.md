@@ -38,7 +38,7 @@ layout is well designed`), except permanent dictionary forms (`copy-paste`,
 awkward doubled vowels, or capitalized stems (`non-Dart`).
 
 Write descriptive standalone link text matching the target topic, and place
-trailing punctuation outside link syntax (``See the [CLI guide](https://example.com/cli).``).
+trailing punctuation outside link syntax (`See the [CLI guide](https://example.com/cli).`).
 
 ## Numerals and code protection
 

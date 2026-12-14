@@ -31,5 +31,5 @@ dart run tools/generate_checksums.dart --dry-run
 
 - Flutter widget tests may fail to start without a display or sockets. Run
   what you can, and report the rest as `not verified: flutter test (no
-  display in sandbox)`. Never report them as passing.
+display in sandbox)`. Never report them as passing.
 - Playwright and browser checks may be unavailable; report them the same way.

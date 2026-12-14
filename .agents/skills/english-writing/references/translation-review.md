@@ -29,7 +29,7 @@ rather than guessing.
 Watch for predictable machine-translation and bilingual transfer patterns:
 
 - **Translation universals & MT smoothing** (`Baker 1993`, `Vanmassenhove
-  2021`): over-explicit transitions (`moreover`, `furthermore`), generic
+2021`): over-explicit transitions (`moreover`, `furthermore`), generic
   high-frequency phrasing replacing exact terms, and flattened registers.
 - **Syntactic translationese** (`Kunilovskaya 2026`): overused coordinating
   conjunctions, excessive copulas (`is`, `are`, `be`), epistemic hedges
@@ -39,7 +39,7 @@ Watch for predictable machine-translation and bilingual transfer patterns:
   `Kusdianty 2017`): omitted or wrong articles (`a`/`an`/`the`), false
   passives (`is designed to`, `is used to`), timeless `will` on constant
   behavior, `Setup` used as a verb, plural `-s` omissions, and `which`/`who`
-  slips from *yang*.
+  slips from _yang_.
 - **Fragmented UI strings**: concatenated translation keys that split one
   sentence across fragments or hide spaces; flag the key split for refactoring
   instead of forcing broken word order.

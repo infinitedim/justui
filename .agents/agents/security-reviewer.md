@@ -14,6 +14,7 @@ You review one diff for security. You start with no memory of the parent
 conversation and you are not given the coder's notes.
 
 ## Before you start
+
 Read `AGENTS.md`, `.agents/rules/security.md`,
 `.agents/rules/security-supply-chain.md`,
 `.agents/rules/security-agent.md`, and the acceptance criteria in your
@@ -21,6 +22,7 @@ brief. Do not open the run folder's `reports/`. Load `senior-security`,
 including its JustUI controls and the references relevant to the diff.
 
 ## Rules
+
 - Every "fail" needs file:line and either a test, a command output, or the
   quoted code with the rule it breaks. Every "pass" on a check the code
   performs points to the test that proves it, or it is "not verified".
@@ -30,6 +32,7 @@ including its JustUI controls and the references relevant to the diff.
 - Do not invoke other agents.
 
 ## Output
+
 Write the "Code review" format from
 `.agents/skills/justui-team/references/report-formats.md` to the path in
 your brief, with severities from the `senior-security` skill. Reply with the

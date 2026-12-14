@@ -5,7 +5,8 @@ const PROSE_RULES = [
   ],
   [
     /\b(?:is|are)\s+designed\s+to\b/i,
-    (match, loc) => `Avoid passive boilerplate ("${match}") in favor of direct behavior${loc}`,
+    (match, loc) =>
+      `Avoid passive boilerplate ("${match}") in favor of direct behavior${loc}`,
   ],
   [
     /\b(?:will|would)\b/i,
@@ -14,11 +15,13 @@ const PROSE_RULES = [
   ],
   [
     /(?<![.\w])(?:e\.g\.|i\.e\.|etc\.)(?![\w.])/i,
-    (match, loc) => `Avoid Latin abbreviation "${match}"${loc} (use "for example", "that is", or omit)`,
+    (match, loc) =>
+      `Avoid Latin abbreviation "${match}"${loc} (use "for example", "that is", or omit)`,
   ],
   [
     /\\(?:ge|le)q?\b/,
-    (match, loc) => `Replace raw LaTeX comparison "${match}" with plain ASCII (>=, <=, or words)${loc}`,
+    (match, loc) =>
+      `Replace raw LaTeX comparison "${match}" with plain ASCII (>=, <=, or words)${loc}`,
   ],
   [
     /\b(?:grey|colours?|behaviours?|customis(?:es?|ed|ing)|utilis(?:es?|ed|ing)|initialis(?:es?|ed|ing))\b/i,
@@ -27,12 +30,12 @@ const PROSE_RULES = [
 ];
 
 const CONTRACTION_PAIRS = [
-  ['is not', "isn't", /\bis\s+not\b/i, /\bisn't\b/i],
-  ['do not', "don't", /\bdo\s+not\b/i, /\bdon't\b/i],
-  ['does not', "doesn't", /\bdoes\s+not\b/i, /\bdoesn't\b/i],
-  ['cannot', "can't", /\bcan(?:\s+not|not)\b/i, /\bcan't\b/i],
-  ['will not', "won't", /\bwill\s+not\b/i, /\bwon't\b/i],
-  ['are not', "aren't", /\bare\s+not\b/i, /\baren't\b/i],
+  ["is not", "isn't", /\bis\s+not\b/i, /\bisn't\b/i],
+  ["do not", "don't", /\bdo\s+not\b/i, /\bdon't\b/i],
+  ["does not", "doesn't", /\bdoes\s+not\b/i, /\bdoesn't\b/i],
+  ["cannot", "can't", /\bcan(?:\s+not|not)\b/i, /\bcan't\b/i],
+  ["will not", "won't", /\bwill\s+not\b/i, /\bwon't\b/i],
+  ["are not", "aren't", /\bare\s+not\b/i, /\baren't\b/i],
 ];
 
 const STEP_HEADING = /^Step\s+\d+\s*:/i;
@@ -41,27 +44,25 @@ const BAD_STEP_START =
 
 export function stripCodeAndUrls(text) {
   return text
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`\n]*`/g, ' ')
-    .replace(/https?:\/\/\S+/gi, ' ');
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`[^`\n]*`/g, " ")
+    .replace(/https?:\/\/\S+/gi, " ");
 }
 
 function stripQuotedSpans(text) {
-  return text
-    .replace(/"[^"\n]*"/g, ' ')
-    .replace(/(^|[\s(])'[^'\n]*'/g, '$1 ');
+  return text.replace(/"[^"\n]*"/g, " ").replace(/(^|[\s(])'[^'\n]*'/g, "$1 ");
 }
 
 function formatLocation(where) {
-  if (typeof where === 'number') return ` at line ${where}`;
-  if (typeof where === 'string' && where.length > 0) return ` in ${where}`;
-  return '';
+  if (typeof where === "number") return ` at line ${where}`;
+  if (typeof where === "string" && where.length > 0) return ` in ${where}`;
+  return "";
 }
 
 function entryLabel(entry, index) {
-  if (typeof entry === 'string') return `entry ${index + 1}`;
-  if (typeof entry.line === 'number') return `line ${entry.line}`;
-  if (typeof entry.field === 'string') return entry.field;
+  if (typeof entry === "string") return `entry ${index + 1}`;
+  if (typeof entry.line === "number") return `line ${entry.line}`;
+  if (typeof entry.field === "string") return entry.field;
   return `entry ${index + 1}`;
 }
 
@@ -70,16 +71,32 @@ export function auditHeadings(file, title, headings, report) {
   for (const { depth, text, line } of headings) {
     const trimmed = text.trim();
     if (depth === 1) {
-      const repeats = normalizedTitle.length > 0 && trimmed.toLowerCase() === normalizedTitle;
-      report('WARN', file, repeats
-        ? `Duplicate H1 heading "${trimmed}" repeats frontmatter title at line ${line}`
-        : `Avoid H1 heading "${trimmed}" below frontmatter title at line ${line}`);
+      const repeats =
+        normalizedTitle.length > 0 && trimmed.toLowerCase() === normalizedTitle;
+      report(
+        "WARN",
+        file,
+        repeats
+          ? `Duplicate H1 heading "${trimmed}" repeats frontmatter title at line ${line}`
+          : `Avoid H1 heading "${trimmed}" below frontmatter title at line ${line}`,
+      );
     }
     if (/[:.]$/.test(trimmed)) {
-      report('WARN', file, `Heading ends with ":" or "." at line ${line}: "${trimmed}"`);
+      report(
+        "WARN",
+        file,
+        `Heading ends with ":" or "." at line ${line}: "${trimmed}"`,
+      );
     }
-    if (STEP_HEADING.test(trimmed) && (BAD_STEP_START.test(trimmed) || /^Step\s+\d+\s*:\s*$/i.test(trimmed))) {
-      report('WARN', file, `Non-parallel Step heading (use base imperative verb) at line ${line}: "${trimmed}"`);
+    if (
+      STEP_HEADING.test(trimmed) &&
+      (BAD_STEP_START.test(trimmed) || /^Step\s+\d+\s*:\s*$/i.test(trimmed))
+    ) {
+      report(
+        "WARN",
+        file,
+        `Non-parallel Step heading (use base imperative verb) at line ${line}: "${trimmed}"`,
+      );
     }
   }
 }
@@ -89,17 +106,21 @@ export function auditProseSegment(file, text, where, report) {
   const loc = formatLocation(where);
   for (const [pattern, message] of PROSE_RULES) {
     const match = pattern.exec(cleaned);
-    if (match) report('WARN', file, message(match[0], loc));
+    if (match) report("WARN", file, message(match[0], loc));
   }
   const personMatch = /\b(?:let's|our|we)\b/i.exec(stripQuotedSpans(cleaned));
   if (personMatch) {
-    report('WARN', file, `Avoid first-person "${personMatch[0]}" in prose${loc}`);
+    report(
+      "WARN",
+      file,
+      `Avoid first-person "${personMatch[0]}" in prose${loc}`,
+    );
   }
-  if (file.includes('/components/') || file.includes('/guides/')) {
+  if (file.includes("/components/") || file.includes("/guides/")) {
     const clickMatch = /(?<!-)\bclick(?:s|ed|ing)?\b/i.exec(cleaned);
     if (clickMatch) {
       report(
-        'WARN',
+        "WARN",
         file,
         `Use input-neutral verb ("select", "activate", or "tap" for touch) instead of "${clickMatch[0]}"${loc}`,
       );
@@ -109,7 +130,7 @@ export function auditProseSegment(file, text, where, report) {
 
 function findFirstMatch(entries, rxIndex) {
   for (let i = 0; i < entries.length; i++) {
-    const text = typeof entries[i] === 'string' ? entries[i] : entries[i].text;
+    const text = typeof entries[i] === "string" ? entries[i] : entries[i].text;
     const cleaned = stripQuotedSpans(stripCodeAndUrls(text));
     for (const pair of CONTRACTION_PAIRS) {
       const match = pair[rxIndex].exec(cleaned);
@@ -124,7 +145,11 @@ export function auditContractionConsistency(file, entries, report) {
   const fullHit = findFirstMatch(items, 2);
   const shortHit = findFirstMatch(items, 3);
   if (fullHit && shortHit) {
-    report('WARN', file, `Mixed contractions ("${fullHit.label}" at ${fullHit.where} and "${shortHit.label}" at ${shortHit.where})`);
+    report(
+      "WARN",
+      file,
+      `Mixed contractions ("${fullHit.label}" at ${fullHit.where} and "${shortHit.label}" at ${shortHit.where})`,
+    );
   }
 }
 
@@ -135,7 +160,12 @@ export function auditMdxProse(file, extracted, report) {
     const cleaned = stripQuotedSpans(stripCodeAndUrls(text));
     for (const pair of CONTRACTION_PAIRS) {
       const match = pair[3].exec(cleaned);
-      if (match) report('WARN', file, `Avoid contraction "${match[0]}" in technical docs at line ${line}`);
+      if (match)
+        report(
+          "WARN",
+          file,
+          `Avoid contraction "${match[0]}" in technical docs at line ${line}`,
+        );
     }
   }
 }

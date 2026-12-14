@@ -15,11 +15,11 @@ why; the sources are in `.agents/skills/justui-team/references/research-basis.md
 
 Pick the lowest tier that fits. Write the tier and the reason in the plan.
 
-| Tier | When | Plan | Who works | Review |
-| ---- | ---- | ---- | --------- | ------ |
-| 0 Trivial | One file, no logic change (typo, copy, comment, rename of a local), no red-zone path, no public API | 3 lines in chat: goal, file, check | You | None |
-| 1 Standard | Anything that is not Tier 0 and does not pass the split test | Full template, saved to the run folder | You or one `coder`; `researcher`s for research questions | `code-reviewer`, plus specialists |
-| 2 Team | Passes the split test below | Full template with a unit table | Parallel `coder`s (and `researcher`s) | `code-reviewer` per unit, plus specialists |
+| Tier       | When                                                                                                | Plan                                   | Who works                                                | Review                                     |
+| ---------- | --------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------- | ------------------------------------------ |
+| 0 Trivial  | One file, no logic change (typo, copy, comment, rename of a local), no red-zone path, no public API | 3 lines in chat: goal, file, check     | You                                                      | None                                       |
+| 1 Standard | Anything that is not Tier 0 and does not pass the split test                                        | Full template, saved to the run folder | You or one `coder`; `researcher`s for research questions | `code-reviewer`, plus specialists          |
+| 2 Team     | Passes the split test below                                                                         | Full template with a unit table        | Parallel `coder`s (and `researcher`s)                    | `code-reviewer` per unit, plus specialists |
 
 Research: a question that one known source answers, you answer yourself.
 Independent questions get one `researcher` each (max 5). Add a
@@ -28,6 +28,7 @@ Independent questions get one `researcher` each (max 5). Add a
 ## Split test (Tier 2)
 
 Split into parallel units only when all of these hold:
+
 1. There are at least 2 units and no unit needs another unit's output.
 2. No two units edit the same file. Generated or shared outputs
    (`registry/`, `index.json`, `*.generated.ts`, `CHANGELOG.md`, lockfiles)

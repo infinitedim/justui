@@ -16,15 +16,15 @@ description: Write, edit, and review technical English (en-US) for developer doc
 4. Compare revisions against the source and repo contracts. Report unresolved
    meaning or technical discrepancies with the affected file and line.
 
-| Task | Load |
-| --- | --- |
-| Developer docs, procedures, headings, or API prose | [Technical docs](references/technical-docs.md) |
-| UI labels, errors, status text, or accessible names | [UI copy](references/ui-copy.md) |
-| Voice, tense, register, cohesion, or L1 calque checks | [Grammar and register](references/grammar-and-register.md) |
-| Rewrites, bilingual checks, or translationese review | [Translation review](references/translation-review.md) |
-| Punctuation, hyphens, numerals, units, or inline code | [Punctuation and numerals](references/punctuation-and-numerals.md) |
-| Any JustUI docs or dictionary task | [JustUI profile](references/justui-profile.md) |
-| Canonical terms or research citations | [Glossary](references/glossary.md) or [Bibliography](references/bibliography.md) |
+| Task                                                  | Load                                                                             |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Developer docs, procedures, headings, or API prose    | [Technical docs](references/technical-docs.md)                                   |
+| UI labels, errors, status text, or accessible names   | [UI copy](references/ui-copy.md)                                                 |
+| Voice, tense, register, cohesion, or L1 calque checks | [Grammar and register](references/grammar-and-register.md)                       |
+| Rewrites, bilingual checks, or translationese review  | [Translation review](references/translation-review.md)                           |
+| Punctuation, hyphens, numerals, units, or inline code | [Punctuation and numerals](references/punctuation-and-numerals.md)               |
+| Any JustUI docs or dictionary task                    | [JustUI profile](references/justui-profile.md)                                   |
+| Canonical terms or research citations                 | [Glossary](references/glossary.md) or [Bibliography](references/bibliography.md) |
 
 For worked revisions, read the [docs](examples/docs-before-after.md),
 [UI](examples/ui-before-after.md), or [review](examples/review-edge-cases.md)

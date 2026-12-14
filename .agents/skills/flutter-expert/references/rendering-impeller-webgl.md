@@ -12,12 +12,12 @@ At 120 Hz, the total frame budget is **8.33 ms** (16.67 ms at 60 Hz).
 - `Gradient` itself (`const LinearGradient(...)`) is immutable; `gradient.createShader(rect)` allocates a disposable `ui.Shader` and must be cached until `size` or gradient inputs change.
 - Pre-allocate and mutate buffers in place (`_wavePath.reset()`). Cache `late final _painter` in `State` only when inputs are fixed or driven by a `Listenable` (`super(repaint: phase)`) -- never share one mutable `CustomPainter` across multiple `CustomPaint` widgets, and reconstruct when widget inputs change.
 - **Pre-Recording `ui.Picture` vs Rasterized `ui.Image` under Impeller & Web:**
-  * Recording a `ui.Picture` once outside `paint()` and replaying `canvas.drawPicture(picture)` eliminates **Dart CPU `paint()` and `DisplayList` recording overhead**, **not** GPU rasterization.
-  * When dense static vector geometry still bottlenecks the **Raster thread**, benchmark rasterizing once with `picture.toImageSync(physicalW, physicalH)` (or `toImage`), trading VRAM and fixed pixel resolution for a texture blit. **Mobile Web caveat:** On Skwasm/CanvasKit, `toImageSync` allocates WebGL textures -- at 3x DPR on mobile tabs with tight GPU memory, bound cached sizes and dispose promptly to avoid WebGL context loss.
-  * Dispose all cached `Picture`, `Image`, and `Shader` objects in `dispose()`.
+  - Recording a `ui.Picture` once outside `paint()` and replaying `canvas.drawPicture(picture)` eliminates **Dart CPU `paint()` and `DisplayList` recording overhead**, **not** GPU rasterization.
+  - When dense static vector geometry still bottlenecks the **Raster thread**, benchmark rasterizing once with `picture.toImageSync(physicalW, physicalH)` (or `toImage`), trading VRAM and fixed pixel resolution for a texture blit. **Mobile Web caveat:** On Skwasm/CanvasKit, `toImageSync` allocates WebGL textures -- at 3x DPR on mobile tabs with tight GPU memory, bound cached sizes and dispose promptly to avoid WebGL context loss.
+  - Dispose all cached `Picture`, `Image`, and `Shader` objects in `dispose()`.
 - **`TextPainter` & Shader Warmup (Impeller Native vs Web WebGL2):**
-  * Cache `TextPainter` outside `paint()` and call `textPainter.layout(maxWidth: ...)` only when text, `TextStyle`, `TextDirection`, or `maxWidth` changes.
-  * **Impeller (Native) vs Skwasm/CanvasKit (Web):** Impeller pre-compiles built-in PSOs ahead of time on native backends, whereas **Flutter Web (`Skwasm` and `CanvasKit`) renders via Skia over WebGL2/ANGLE**. Load custom `FragmentProgram`s asynchronously outside `build()`/`paint()` and draw once off-screen before the first user interaction. (`ThemeData` already sets `useInkSparkle = platform == TargetPlatform.android && !kIsWeb`, so Web uses `InkRipple` by default; never force `InkSparkle.splashFactory` unconditionally on Web targets.)
+  - Cache `TextPainter` outside `paint()` and call `textPainter.layout(maxWidth: ...)` only when text, `TextStyle`, `TextDirection`, or `maxWidth` changes.
+  - **Impeller (Native) vs Skwasm/CanvasKit (Web):** Impeller pre-compiles built-in PSOs ahead of time on native backends, whereas **Flutter Web (`Skwasm` and `CanvasKit`) renders via Skia over WebGL2/ANGLE**. Load custom `FragmentProgram`s asynchronously outside `build()`/`paint()` and draw once off-screen before the first user interaction. (`ThemeData` already sets `useInkSparkle = platform == TargetPlatform.android && !kIsWeb`, so Web uses `InkRipple` by default; never force `InkSparkle.splashFactory` unconditionally on Web targets.)
 
 ```dart
 import 'package:flutter/foundation.dart';
@@ -66,20 +66,23 @@ When rendering 3D carousels, cylindrical galleries, or perspective cards:
 ## 3. Batch Canvas Primitives, `saveLayer()` Elimination & Surgical `RepaintBoundary`
 
 ### A. Batch Draw Calls
+
 Prefer `Canvas.drawRawPoints`, `Canvas.drawRawAtlas`, or `Canvas.drawVertices` (backed by pre-allocated `Float32List` / `Int32List` buffers) over hundreds of individual `drawCircle` / `drawRect` calls.
 
 ### B. Eliminate `saveLayer()` Stalls
+
 - **Avoid `Opacity` / `AnimatedOpacity` / `FadeTransition` over multi-child or overlapping subtrees when leaf alpha works.** `RenderOpacity` sets `alwaysNeedsCompositing => child != null && _alpha > 0` and `isRepaintBoundary => alwaysNeedsCompositing` -- so **even `Opacity(opacity: 1.0)` forces a `RepaintBoundary` and `OpacityLayer`**, while intermediate alpha (`0 < alpha < 255`) on multi-primitive subtrees triggers an offscreen `saveLayer()` pass.
 - **Best:** Modulate alpha on leaf primitives (`color.withValues(alpha: a)`, `Image(..., opacity: cachedAnimation)` on native/canvas targets -- cache an `AlwaysStoppedAnimation` in `State` or pass an `AnimationController`; note `opacity` is ignored on Web HTML `<img>` platform views, `TextStyle`, or `Paint.color`).
 - **When fading a composite group is unavoidable:** Prefer `FadeTransition` (explicit `Animation<double>`) or `AnimatedOpacity` over animating `Opacity` via `setState`, keep the subtree tight, and unmount/hide when `opacity == 0.0`.
 - **Binary Show/Hide:**
-  * `Visibility(visible: ..., child: ...)` replaces hidden content with `SizedBox.shrink()`.
-  * `Visibility(visible: ..., maintainState: true, child: ...)` uses `Offstage` (non-interactive).
-  * To preserve layout, animations, and state while blocking touches and focus, use `Visibility(visible: ..., maintainState: true, maintainAnimation: true, maintainSize: true, child: ...)`, which wraps `IgnorePointer` and `ExcludeFocus`.
-  * Avoid `Visibility.maintain`, because `.maintain` sets `maintainInteractivity: true` and `maintainFocusability: true`.
+  - `Visibility(visible: ..., child: ...)` replaces hidden content with `SizedBox.shrink()`.
+  - `Visibility(visible: ..., maintainState: true, child: ...)` uses `Offstage` (non-interactive).
+  - To preserve layout, animations, and state while blocking touches and focus, use `Visibility(visible: ..., maintainState: true, maintainAnimation: true, maintainSize: true, child: ...)`, which wraps `IgnorePointer` and `ExcludeFocus`.
+  - Avoid `Visibility.maintain`, because `.maintain` sets `maintainInteractivity: true` and `maintainFocusability: true`.
 - **Avoid `Clip.antiAliasWithSaveLayer`:** Use `Clip.antiAlias` or `BoxDecoration(borderRadius: ...)`.
 
 ### C. Surgical `RepaintBoundary` (Impeller vs Skia)
+
 - **How it works:** `RepaintBoundary` stops `markNeedsPaint()` propagation and isolates `DisplayList` recording (`PictureLayer` / `OffsetLayer`) so static ancestors/siblings do not re-run `paint()` on the UI thread. Unlike legacy Skia, **Impeller removed the persistent `PictureLayer` raster texture cache** -- do not expect `RepaintBoundary` to cache static subtrees as persistent offscreen GPU bitmaps under Impeller.
 - **When to USE (Asymmetric Repaints):** Tightly wrap high-frequency `CustomPaint` canvases, continuous tickers, or localized animations so static siblings do not re-record; or isolate a genuinely heavy static background beneath an independently animating overlay.
 - **When to AVOID:**
