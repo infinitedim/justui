@@ -23,29 +23,28 @@ const PLACEHOLDER_COMMENT_PATTERNS = [
   /\b(?:placeholder|stub) implementation\b/i,
 ];
 
-const TICKET_REF =
-  /^(?:\s*\(\s*(?:#\d+|[A-Z][A-Z0-9_-]{1,15}-\d+)\s*\)|\s*#\d+)/;
+const TICKET_REF = /^(?:\s*\(\s*(?:#\d+|[A-Z][A-Z0-9_-]{1,15}-\d+)\s*\)|\s*#\d+)/;
 const DEFERRED_MARKER = /\b(TODO|FIXME|TBD|XXX)\b/g;
 
 export { extractHtmlComments };
 
+function trimCommentBody(body) {
+  let start = 0;
+  let end = body.length;
+  const isEdge = (ch) => ch === "*" || ch === "/" || ch === "!" || ch === "-" || ch.trim() === "";
+  while (start < end && isEdge(body[start])) start++;
+  while (end > start && isEdge(body[end - 1])) end--;
+  return body.slice(start, end);
+}
+
 export function auditComments(comments, starts, file, baseLine, findings) {
   for (const comment of comments) {
-    const cleaned = comment.body.replace(/^[*\s/!-]+|[*\s/-]+$/g, "").trim();
+    const cleaned = trimCommentBody(comment.body);
     const { line, column } = offsetToLineCol(starts, comment.offset);
     if (PLACEHOLDER_COMMENT_PATTERNS.some((re) => re.test(cleaned))) {
       findings.push(
-        makeFinding(
-          "FAIL",
-          "placeholder-comment",
-          file,
-          baseLine + line - 1,
-          column,
-          "Placeholder or omission comment found",
-          cleaned,
-        ),
+        makeFinding("FAIL", "placeholder-comment", file, baseLine + line - 1, column, "Placeholder or omission comment found", cleaned),
       );
-      continue;
     }
     DEFERRED_MARKER.lastIndex = 0;
     let match;
@@ -60,9 +59,7 @@ export function auditComments(comments, starts, file, baseLine, findings) {
           file,
           baseLine + pos.line - 1,
           pos.column,
-          ticketed
-            ? `Ticketed deferred marker ${match[1]}`
-            : `Unticketed deferred marker ${match[1]} without issue reference`,
+          ticketed ? `Ticketed deferred marker ${match[1]}` : `Unticketed deferred marker ${match[1]} without issue reference`,
           cleaned,
         ),
       );
@@ -70,101 +67,83 @@ export function auditComments(comments, starts, file, baseLine, findings) {
   }
 }
 
-function isPythonAbstractContext(lines, index) {
-  for (let k = index - 1; k >= Math.max(0, index - 4); k--) {
-    const prev = lines[k].trim();
-    if (!prev) continue;
-    if (/^@(?:overload|abstractmethod)\b/.test(prev)) return true;
-    if (/^class\s+\w+\([^)]*\b(?:Protocol|ABC)\b/.test(prev)) return true;
+function leadingSpaces(line) {
+  let count = 0;
+  while (count < line.length && (line[count] === " " || line[count] === "\t")) count++;
+  return count;
+}
+
+function findEnclosingDefLine(lines, index, stmtIndent) {
+  for (let k = index - 1; k >= 0; k--) {
+    const trimmed = lines[k].trim();
+    if (!trimmed) continue;
+    const indent = leadingSpaces(lines[k]);
+    if (indent < stmtIndent && /^class\s/.test(trimmed)) return -1;
+    if (indent < stmtIndent && /^(?:async\s+)?def\s+\w+/.test(trimmed)) return k;
   }
-  for (let k = index - 1; k >= Math.max(0, index - 30); k--) {
-    if (/^class\s+\w+\([^)]*\b(?:Protocol|ABC)\b/.test(lines[k].trim()))
-      return true;
-    if (/^\S/.test(lines[k]) && !/^class\s/.test(lines[k])) break;
+  return -1;
+}
+
+function hasAbstractDecorator(lines, defLine) {
+  const defIndent = leadingSpaces(lines[defLine]);
+  for (let k = defLine - 1; k >= 0; k--) {
+    const trimmed = lines[k].trim();
+    if (!trimmed) continue;
+    if (leadingSpaces(lines[k]) !== defIndent || !trimmed.startsWith("@")) break;
+    if (/^@(?:overload|abstractmethod)\b/.test(trimmed)) return true;
   }
   return false;
+}
+
+function isPythonAbstractContext(lines, index) {
+  const stmtIndent = leadingSpaces(lines[index]);
+  const defLine = findEnclosingDefLine(lines, index, stmtIndent);
+  if (defLine !== -1 && hasAbstractDecorator(lines, defLine)) return true;
+  const memberIndent = defLine !== -1 ? leadingSpaces(lines[defLine]) : stmtIndent;
+  for (let k = (defLine !== -1 ? defLine : index) - 1; k >= 0; k--) {
+    const trimmed = lines[k].trim();
+    if (!trimmed) continue;
+    const indent = leadingSpaces(lines[k]);
+    if (indent < memberIndent && /^class\s+\w+/.test(trimmed)) {
+      return /^class\s+\w+\([^)]*\b(?:Protocol|ABC)\b/.test(trimmed);
+    }
+    if (indent === 0 && !trimmed.startsWith("@")) return false;
+  }
+  return false;
+}
+
+function auditCodeLine(lineText, lines, idx, family, file, lineNum, findings) {
+  if (/^\s*\.\.\.\s*$/.test(lineText)) {
+    const allowStub = family === "python-stub" || (family === "python" && isPythonAbstractContext(lines, idx));
+    if (!allowStub) {
+      findings.push(makeFinding("FAIL", "bare-ellipsis-line", file, lineNum, 1, "Bare ellipsis placeholder in code", lineText));
+    }
+    return;
+  }
+  if (family === "rust" && /\b(?:todo|unimplemented)!\s*\(/.test(lineText)) {
+    findings.push(makeFinding("FAIL", "runtime-stub", file, lineNum, 1, "Unimplemented Rust stub macro", lineText));
+  }
+  if (/\bUnimplementedError\s*\(/.test(lineText)) {
+    findings.push(makeFinding("FAIL", "runtime-stub", file, lineNum, 1, "Dart UnimplementedError stub", lineText));
+  }
+  if (family === "python" && /\braise\s+NotImplementedError\b/.test(lineText) && !isPythonAbstractContext(lines, idx)) {
+    findings.push(makeFinding("FAIL", "runtime-stub", file, lineNum, 1, "Python NotImplementedError stub", lineText));
+  }
 }
 
 function auditCodeLines(code, family, file, baseLine, findings) {
   const lines = code.split(/\r?\n/);
   for (let idx = 0; idx < lines.length; idx++) {
-    const lineText = lines[idx];
-    const lineNum = baseLine + idx;
-    if (/^\s*\.\.\.\s*$/.test(lineText)) {
-      const allowStub =
-        family === "python-stub" ||
-        (family === "python" && isPythonAbstractContext(lines, idx));
-      if (!allowStub) {
-        findings.push(
-          makeFinding(
-            "FAIL",
-            "bare-ellipsis-line",
-            file,
-            lineNum,
-            1,
-            "Bare ellipsis placeholder in code",
-            lineText,
-          ),
-        );
-      }
-      continue;
-    }
-    if (family === "rust" && /\b(?:todo|unimplemented)!\s*\(/.test(lineText)) {
-      findings.push(
-        makeFinding(
-          "FAIL",
-          "runtime-stub",
-          file,
-          lineNum,
-          1,
-          "Unimplemented Rust stub macro",
-          lineText,
-        ),
-      );
-    }
-    if (/\bUnimplementedError\s*\(/.test(lineText)) {
-      findings.push(
-        makeFinding(
-          "FAIL",
-          "runtime-stub",
-          file,
-          lineNum,
-          1,
-          "Dart UnimplementedError stub",
-          lineText,
-        ),
-      );
-    }
-    if (
-      family === "python" &&
-      /\braise\s+NotImplementedError\b/.test(lineText) &&
-      !isPythonAbstractContext(lines, idx)
-    ) {
-      findings.push(
-        makeFinding(
-          "FAIL",
-          "runtime-stub",
-          file,
-          lineNum,
-          1,
-          "Python NotImplementedError stub",
-          lineText,
-        ),
-      );
-    }
+    auditCodeLine(lines[idx], lines, idx, family, file, baseLine + idx, findings);
   }
 }
 
 export function scanCode(text, family, file, baseLine, findings) {
   const starts = lineIndexOffsets(text);
   let extracted;
-  if (family === "c" || family === "rust") {
-    extracted = extractCStyle(text, family === "rust");
-  } else if (
-    family === "python" ||
-    family === "python-stub" ||
-    family === "hash"
-  ) {
+  if (family === "c" || family === "rust" || family === "dart") {
+    extracted = extractCStyle(text, family);
+  } else if (family === "python" || family === "python-stub" || family === "toml" || family === "hash") {
     extracted = extractHashStyle(text, family !== "hash");
   } else if (family === "sql") {
     extracted = extractSqlStyle(text);
@@ -173,17 +152,7 @@ export function scanCode(text, family, file, baseLine, findings) {
   }
   for (const hit of extracted.rawThrows) {
     const { line, column } = offsetToLineCol(starts, hit.offset);
-    findings.push(
-      makeFinding(
-        "FAIL",
-        "runtime-stub",
-        file,
-        baseLine + line - 1,
-        column,
-        "JS/TS not-implemented Error stub",
-        hit.excerpt,
-      ),
-    );
+    findings.push(makeFinding("FAIL", "runtime-stub", file, baseLine + line - 1, column, "JS/TS not-implemented Error stub", hit.excerpt));
   }
   auditComments(extracted.comments, starts, file, baseLine, findings);
   auditCodeLines(extracted.code, family, file, baseLine, findings);

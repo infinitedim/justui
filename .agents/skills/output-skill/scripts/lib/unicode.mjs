@@ -57,11 +57,21 @@ export function makeFinding(
   };
 }
 
+function isAllowedAscii(code) {
+  return (
+    (code >= 0x20 && code <= 0x7e) ||
+    code === 0x09 ||
+    code === 0x0a ||
+    code === 0x0d
+  );
+}
+
 export function scanUnicode(text, file, asciiOnly) {
   const findings = [];
   const starts = lineIndexOffsets(text);
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
+  for (let i = 0; i < text.length; ) {
+    const code = text.codePointAt(i);
+    const step = code > 0xffff ? 2 : 1;
     const isBidi =
       (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
     const isZeroWidth = code >= 0x200b && code <= 0x200d;
@@ -80,9 +90,7 @@ export function scanUnicode(text, file, asciiOnly) {
           "",
         ),
       );
-      continue;
-    }
-    if (asciiOnly && code > 0x7f) {
+    } else if (asciiOnly && !isAllowedAscii(code)) {
       const { line, column } = offsetToLineCol(starts, i);
       const hex = code.toString(16).toUpperCase().padStart(4, "0");
       findings.push(
@@ -92,11 +100,12 @@ export function scanUnicode(text, file, asciiOnly) {
           file,
           line,
           column,
-          `Non-ASCII character U+${hex}`,
+          `Non-ASCII or control char U+${hex}`,
           "",
         ),
       );
     }
+    i += step;
   }
   return findings;
 }

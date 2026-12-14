@@ -144,6 +144,34 @@ test("supports --dir, --changed, and --ref including deletions and binary skips"
   assert.match(mdOut.stdout, /Status: \*\*PASS\*\*/);
 });
 
+test("handles unborn git repo --changed, TOML triple quotes, YAML apostrophes, and multi-line @overload", (t) => {
+  const fx = makeFixture(t);
+  gitRun(fx.dir, "init");
+  fx.write("draft.ts", "// TODO: implement\n");
+  const unborn = runJson(["--changed", "--root", fx.dir], 1);
+  assert.equal(unborn.findings[0].rule, "untracked-deferred-marker");
+
+  const toml = 'desc = """\n// TODO: inside toml string\n# ... inside string\n"""\nkey = "ok"\n';
+  assert.equal(runJson(["--stdin", "--ext", ".toml"], 0, toml).status, "PASS");
+
+  const yaml = "note: don't break\n# TODO: fix yaml key\n";
+  assert.equal(runJson(["--stdin", "--ext", ".yaml"], 1, yaml).findings[0].rule, "untracked-deferred-marker");
+
+  const longOverload = [
+    "from typing import overload",
+    "@overload",
+    "def build(",
+    "    a: int,",
+    "    b: int,",
+    "    c: int,",
+    "    d: int,",
+    "    e: int,",
+    ") -> str:",
+    "    ...",
+  ].join("\n");
+  assert.equal(runJson(["--stdin", "--ext", ".py"], 0, longOverload).status, "PASS");
+});
+
 test("rejects symlinks, traversal manifests, oversized files, invalid flags, and hidden Unicode", (t) => {
   const fx = makeFixture(t);
   const realFile = fx.write("real.ts", "export const v = 1;\n");

@@ -68,6 +68,9 @@ Supply a UTF-8 JSON file (at most 1 MiB) describing expected deliverables:
 }
 ```
 
+- `baseDir`: must resolve to `.` or a relative subpath without symlinks inside
+  the directory containing the manifest file (`baseDir` escapes and symlinks
+  exit `2`).
 - `expectedFiles`: every path must resolve inside `baseDir` as a non-empty
   regular file without symlinks (`manifest-missing-file`, `manifest-empty-file`).
 - `expectedSymbols`: every listed literal substring must appear in the target

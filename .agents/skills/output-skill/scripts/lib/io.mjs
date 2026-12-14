@@ -4,14 +4,8 @@
 
 import { execFileSync } from "node:child_process";
 import {
-  closeSync,
-  constants,
-  fstatSync,
-  lstatSync,
-  openSync,
-  readdirSync,
-  readSync,
-  realpathSync,
+  closeSync, constants, fstatSync, lstatSync, openSync,
+  readdirSync, readSync, realpathSync,
 } from "node:fs";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import { scanContent } from "./scanner.mjs";
@@ -20,31 +14,25 @@ import { safeText } from "./unicode.mjs";
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 export const MAX_MANIFEST_BYTES = 1024 * 1024;
 const MAX_DIR_FILES = 5000;
-const SKIP_DIRS = new Set([
-  ".git",
-  "node_modules",
-  "target",
-  ".dart_tool",
-  ".next",
-  "build",
-  "dist",
-  ".source",
-  ".fvm",
-]);
+const MAX_DIR_DEPTH = 64;
+const SKIP_DIRS = new Set([".git", "node_modules", "target", ".dart_tool", ".next", "build", "dist", ".source", ".fvm"]);
 const BINARY_EXTS = new Set([
   ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".zip", ".gz", ".tar",
-  ".tgz", ".wasm", ".woff", ".woff2", ".ttf", ".eot", ".pdf", ".exe",
-  ".bin", ".so", ".dylib",
+  ".tgz", ".wasm", ".woff", ".woff2", ".ttf", ".eot", ".pdf", ".exe", ".bin", ".so", ".dylib",
 ]);
+const GIT_BASE_OPTS = [
+  "--no-optional-locks", "-c", "core.fsmonitor=false",
+  "-c", "diff.autoRefreshIndex=false", "-c", "diff.external=", "-c", "core.pager=cat",
+];
+const GIT_FILTER_REGEXP = "^(filter\\..*\\.(clean|smudge|process|required)|diff\\..*\\.(textconv|command))$";
 
 export function readBoundedRegularBytes(filePath, flag, maxBytes = MAX_TEXT_BYTES) {
   let fd = -1;
   try {
     const linkInfo = lstatSync(filePath);
-    if (linkInfo.isSymbolicLink() || !linkInfo.isFile()) {
-      throw new Error("expected a regular non-symlink file");
-    }
-    fd = openSync(filePath, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    if (linkInfo.isSymbolicLink() || !linkInfo.isFile()) throw new Error("expected a regular non-symlink file");
+    const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0);
+    fd = openSync(filePath, flags);
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.dev !== linkInfo.dev || stat.ino !== linkInfo.ino) {
       throw new Error("file changed before reading");
@@ -57,9 +45,7 @@ export function readBoundedRegularBytes(filePath, flag, maxBytes = MAX_TEXT_BYTE
       if (n === 0) throw new Error("file shrank while reading");
       offset += n;
     }
-    if (readSync(fd, Buffer.allocUnsafe(1), 0, 1, null) !== 0) {
-      throw new Error("file grew while reading");
-    }
+    if (readSync(fd, Buffer.allocUnsafe(1), 0, 1, null) !== 0) throw new Error("file grew while reading");
     return buf;
   } catch (error) {
     throw new Error(`--${flag}: ${error.code ?? error.message}`, { cause: error });
@@ -103,30 +89,54 @@ export function collectDirectoryFiles(dirPath) {
   }
   const rootReal = realpathSync(dirPath);
   const files = [];
-  const walk = (cur) => {
+  const walk = (cur, depth) => {
+    if (depth > MAX_DIR_DEPTH) throw new Error(`--dir: exceeds ${MAX_DIR_DEPTH} directory depth limit`);
     const entries = readdirSync(cur, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       const full = join(cur, entry.name);
       const st = lstatSync(full);
       if (st.isSymbolicLink()) continue;
-      if (st.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) walk(full);
+      if (st.isDirectory() && !SKIP_DIRS.has(entry.name)) {
+        walk(full, depth + 1);
       } else if (st.isFile() && !BINARY_EXTS.has(extname(entry.name).toLowerCase())) {
         if (files.length >= MAX_DIR_FILES) throw new Error(`--dir: exceeds ${MAX_DIR_FILES} file limit`);
         files.push({ display: relative(rootReal, full) || entry.name, path: full });
       }
     }
   };
-  walk(rootReal);
+  walk(rootReal, 0);
   return files;
 }
 
-function runGit(root, args) {
-  const prefix = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
+function readDisabledGitOverrides(root) {
+  let raw;
   try {
-    return execFileSync("git", [...prefix, ...args], {
+    raw = execFileSync(
+      "git",
+      [...GIT_BASE_OPTS, "config", "--null", "--get-regexp", GIT_FILTER_REGEXP],
+      { cwd: root, maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] },
+    ).toString("utf8");
+  } catch (error) {
+    // `git config --get-regexp` exits 1 when zero matching keys exist.
+    if (error.status === 1) return [];
+    const detail = error.stderr?.toString("utf8").trim() || error.message;
+    throw new Error(`git config failed: ${detail}`, { cause: error });
+  }
+  const args = [];
+  for (const entry of raw.split("\0")) {
+    if (!entry) continue;
+    const key = entry.split("\n")[0];
+    args.push("-c", key.endsWith(".required") ? `${key}=false` : `${key}=`);
+  }
+  return args;
+}
+
+function runGit(root, args, extraOverrides = []) {
+  try {
+    return execFileSync("git", [...GIT_BASE_OPTS, ...extraOverrides, ...args], {
       cwd: root,
       maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat" },
       stdio: ["ignore", "pipe", "pipe"],
     });
   } catch (error) {
@@ -141,17 +151,25 @@ export function resolveGitRoot(rootArg) {
   if (!st || st.isSymbolicLink() || !st.isDirectory()) {
     throw new Error("--root: expected a regular non-symlink directory");
   }
-  const top = runGit(realpathSync(candidate), ["rev-parse", "--show-toplevel"]).toString("utf8").trim();
-  return realpathSync(top);
+  const candidateReal = realpathSync(candidate);
+  const top = runGit(candidateReal, ["rev-parse", "--show-toplevel"]).toString("utf8").trim();
+  const topStat = lstatSync(top, { throwIfNoEntry: false });
+  if (!topStat || topStat.isSymbolicLink() || !topStat.isDirectory()) {
+    throw new Error("--root: git worktree root cannot be a symlink");
+  }
+  const topReal = realpathSync(top);
+  const rel = relative(topReal, candidateReal);
+  if (rel === ".." || rel.startsWith("../") || isAbsolute(rel)) {
+    throw new Error("--root: git worktree escapes requested root");
+  }
+  return topReal;
 }
 
 function resolveGitWorktreeFile(root, rel) {
   const segments = rel.split("/").filter(Boolean);
   let cur = root;
   for (let i = 0; i < segments.length; i++) {
-    if (segments[i] === "." || segments[i] === "..") {
-      throw new Error(`--changed: invalid worktree path ${safeText(rel)}`);
-    }
+    if (segments[i] === "." || segments[i] === "..") throw new Error(`--changed: invalid worktree path ${safeText(rel)}`);
     cur = join(cur, segments[i]);
     const st = lstatSync(cur, { throwIfNoEntry: false });
     if (!st) return null;
@@ -167,9 +185,27 @@ function resolveGitWorktreeFile(root, rel) {
   return realTarget;
 }
 
+function hasGitHead(root, overrides) {
+  try {
+    execFileSync("git", [...GIT_BASE_OPTS, ...overrides, "rev-parse", "--verify", "--quiet", "HEAD"], {
+      cwd: root,
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+    return true;
+  } catch (error) {
+    // Exit 1 means an unborn repository without HEAD; anything else is fatal.
+    if (error.status === 1) return false;
+    throw new Error(`git rev-parse failed: ${error.message}`, { cause: error });
+  }
+}
+
 export function scanGitChanged(root, ascii) {
-  const nulList = (args) => runGit(root, args).toString("utf8").split("\0").filter(Boolean);
-  const tracked = nulList(["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD"]);
+  const overrides = readDisabledGitOverrides(root);
+  const nulList = (args) => runGit(root, args, overrides).toString("utf8").split("\0").filter(Boolean);
+  const trackedArgs = hasGitHead(root, overrides)
+    ? ["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD"]
+    : ["diff", "--cached", "--name-only", "-z", "--no-renames"];
+  const tracked = nulList(trackedArgs);
   const untracked = nulList(["ls-files", "--others", "--exclude-standard", "-z"]);
   const findings = [];
   let scanned = 0;
@@ -179,7 +215,7 @@ export function scanGitChanged(root, ascii) {
     if (!target) continue;
     const bytes = readBoundedRegularBytes(target, "changed");
     if (bytes.includes(0)) continue;
-    scanned++;
+    if (++scanned > MAX_DIR_FILES) throw new Error(`--changed: exceeds ${MAX_DIR_FILES} file limit`);
     findings.push(...scanContent(decodeUtf8Strict(bytes, rel), extname(rel), rel, { ascii }));
   }
   return { scanned, findings };
@@ -187,7 +223,8 @@ export function scanGitChanged(root, ascii) {
 
 export function scanGitRef(root, ref, ascii) {
   if (ref.startsWith("-")) throw new Error("--ref cannot start with '-'");
-  const raw = runGit(root, ["ls-tree", "-r", "-z", ref, "--"]).toString("utf8").split("\0").filter(Boolean);
+  const overrides = readDisabledGitOverrides(root);
+  const raw = runGit(root, ["ls-tree", "-r", "-z", ref, "--"], overrides).toString("utf8").split("\0").filter(Boolean);
   const findings = [];
   let scanned = 0;
   for (const entry of raw) {
@@ -197,10 +234,10 @@ export function scanGitRef(root, ref, ascii) {
     const rel = entry.slice(tab + 1);
     if (type !== "blob" || (mode !== "100644" && mode !== "100755")) continue;
     if (!/^[0-9a-f]{40,64}$/i.test(oid) || BINARY_EXTS.has(extname(rel).toLowerCase())) continue;
-    const bytes = runGit(root, ["cat-file", "blob", oid]);
+    const bytes = runGit(root, ["cat-file", "blob", oid], overrides);
     if (bytes.length > MAX_TEXT_BYTES) throw new Error(`--ref: ${safeText(rel)} exceeds ${MAX_TEXT_BYTES} byte limit`);
     if (bytes.includes(0)) continue;
-    scanned++;
+    if (++scanned > MAX_DIR_FILES) throw new Error(`--ref: exceeds ${MAX_DIR_FILES} file limit`);
     findings.push(...scanContent(decodeUtf8Strict(bytes, rel), extname(rel), rel, { ascii }));
   }
   return { scanned, findings };

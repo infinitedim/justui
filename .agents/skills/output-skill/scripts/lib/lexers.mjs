@@ -2,8 +2,16 @@
  * Language-family lexical extractors separating comments and string literals from code.
  */
 
-const NOT_IMPLEMENTED_THROW =
-  /^throw\s+new\s+Error\s*\(\s*(['"`])([^'"`\n]*\bnot\s+implemented\b[^'"`\n]*)\1/i;
+const NOT_IMPLEMENTED_THROW = /throw\s+new\s+Error\s*\(\s*(['"`])([^'"`\n]*)\1/iy;
+const NOT_IMPLEMENTED_WORDS = /\bnot\s+implemented\b/i;
+const REGEX_PREV_KEYWORDS = new Set([
+  "return", "case", "throw", "yield", "await", "typeof", "delete", "void",
+  "else", "do", "in", "of", "new",
+]);
+
+function isIdentChar(ch) {
+  return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || (ch >= "0" && ch <= "9") || ch === "_" || ch === "$";
+}
 
 function readQuoted(text, start, quote, allowMultiline) {
   let i = start + 1;
@@ -20,8 +28,31 @@ function readQuoted(text, start, quote, allowMultiline) {
   return i;
 }
 
+function readTripleQuoted(text, start, delim, raw) {
+  let i = start + delim.length;
+  while (i < text.length) {
+    if (!raw && text[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (text.startsWith(delim, i)) return i + delim.length;
+    i++;
+  }
+  return text.length;
+}
+
+function readRawSingleQuoted(text, start, quote) {
+  let i = start;
+  while (i < text.length) {
+    if (text[i] === quote) return i + 1;
+    if (text[i] === "\n") return i;
+    i++;
+  }
+  return i;
+}
+
 function readRustRawString(text, start) {
-  const match = /^r(#*)"/.exec(text.slice(start));
+  const match = /^r(#*)"/.exec(text.slice(start, start + 64));
   if (!match) return 0;
   const close = `"${match[1]}`;
   const end = text.indexOf(close, start + match[0].length);
@@ -33,106 +64,136 @@ function isRustCharLiteral(text, start) {
     const end = text.indexOf("'", start + 2);
     return end !== -1 && end - start <= 5 ? end + 1 : 0;
   }
-  return text[start + 1] !== undefined &&
-    text[start + 2] === "'" &&
-    text[start + 1] !== "\n"
+  return text[start + 1] !== undefined && text[start + 2] === "'" && text[start + 1] !== "\n"
     ? start + 3
     : 0;
 }
 
-function readRegexLiteral(text, start, prevToken) {
-  if (!"(,=:[!&|?{};\n".includes(prevToken)) return 0;
+function canStartRegex(prevSig, prevWord) {
+  return "(,=:[!&|?{};\n".includes(prevSig) || REGEX_PREV_KEYWORDS.has(prevWord);
+}
+
+function readRegexLiteral(text, start, prevSig, prevWord, deadCache) {
+  if (!canStartRegex(prevSig, prevWord)) return 0;
   let i = start + 1;
   let inClass = false;
+  const visitedOut = [];
+  const visitedIn = [];
   while (i < text.length) {
+    if ((inClass ? deadCache.inside : deadCache.out).has(i)) break;
+    (inClass ? visitedIn : visitedOut).push(i);
     const ch = text[i];
     if (ch === "\\") {
       i += 2;
       continue;
     }
-    if (ch === "\n") return 0;
+    if (ch === "\n") break;
     if (ch === "[" && !inClass) inClass = true;
     else if (ch === "]" && inClass) inClass = false;
     else if (ch === "/" && !inClass) return i + 1;
     i++;
   }
+  for (const pos of visitedOut) deadCache.out.add(pos);
+  for (const pos of visitedIn) deadCache.inside.add(pos);
   return 0;
 }
 
-function stepCStyleToken(text, i, isRust, prevSig, comments, rawThrows) {
+function readDartString(text, i) {
   const ch = text[i];
+  if (ch === "r" && (text[i + 1] === "'" || text[i + 1] === '"')) {
+    const q = text[i + 1];
+    if (text.startsWith(q.repeat(3), i + 1)) return readTripleQuoted(text, i + 1, q.repeat(3), true);
+    return readRawSingleQuoted(text, i + 2, q);
+  }
+  if ((ch === "'" || ch === '"') && text.startsWith(ch.repeat(3), i)) {
+    return readTripleQuoted(text, i, ch.repeat(3), false);
+  }
+  if (ch === '"' || ch === "'") return readQuoted(text, i, ch, false);
+  return 0;
+}
+
+function readSlashToken(text, i, mode, prevSig, prevWord, comments, deadCache) {
   const next = text[i + 1];
-  if (ch === "/" && next === "/") {
+  if (next === "/") {
     const end = text.indexOf("\n", i + 2);
     const stop = end === -1 ? text.length : end;
     comments.push({ offset: i, body: text.slice(i + 2, stop) });
-    return { nextIndex: stop, chunk: " ".repeat(stop - i), prevSig };
+    return { nextIndex: stop, chunk: " ".repeat(stop - i), prevSig, prevWord };
   }
-  if (ch === "/" && next === "*") {
+  if (next === "*") {
     const end = text.indexOf("*/", i + 2);
     const stop = end === -1 ? text.length : end + 2;
-    comments.push({
-      offset: i,
-      body: text.slice(i + 2, end === -1 ? text.length : end),
-    });
-    return {
-      nextIndex: stop,
-      chunk: text.slice(i, stop).replace(/[^\n]/g, " "),
-      prevSig,
-    };
+    comments.push({ offset: i, body: text.slice(i + 2, end === -1 ? text.length : end) });
+    return { nextIndex: stop, chunk: text.slice(i, stop).replace(/[^\n]/g, " "), prevSig, prevWord };
   }
-  if (!isRust && ch === "/" && next !== "/" && next !== "*") {
-    const stop = readRegexLiteral(text, i, prevSig);
-    if (stop > 0)
-      return {
-        nextIndex: stop,
-        chunk: text.slice(i, stop).replace(/[^\n]/g, " "),
-        prevSig: ")",
-      };
+  if (mode === "c") {
+    const stop = readRegexLiteral(text, i, prevSig, prevWord, deadCache);
+    if (stop > 0) return { nextIndex: stop, chunk: text.slice(i, stop).replace(/[^\n]/g, " "), prevSig: ")", prevWord: "" };
   }
-  if (isRust && ch === "r" && (next === '"' || next === "#")) {
+  return null;
+}
+
+function readStringToken(text, i, mode) {
+  const ch = text[i];
+  const next = text[i + 1];
+  if (mode === "dart") {
+    const dartStop = readDartString(text, i);
+    if (dartStop > 0) return { nextIndex: dartStop, chunk: text.slice(i, dartStop).replace(/[^\n]/g, " "), prevSig: '"', prevWord: "" };
+  }
+  if (mode === "rust" && ch === "r" && (next === '"' || next === "#")) {
     const stop = readRustRawString(text, i);
-    if (stop > 0)
-      return {
-        nextIndex: stop,
-        chunk: text.slice(i, stop).replace(/[^\n]/g, " "),
-        prevSig: '"',
-      };
+    if (stop > 0) return { nextIndex: stop, chunk: text.slice(i, stop).replace(/[^\n]/g, " "), prevSig: '"', prevWord: "" };
   }
   if (ch === '"' || ch === "`") {
     const stop = readQuoted(text, i, ch, ch === "`");
-    return {
-      nextIndex: stop,
-      chunk: text.slice(i, stop).replace(/[^\n]/g, " "),
-      prevSig: ch,
-    };
+    return { nextIndex: stop, chunk: text.slice(i, stop).replace(/[^\n]/g, " "), prevSig: ch, prevWord: "" };
   }
   if (ch === "'") {
-    const rustEnd = isRust ? isRustCharLiteral(text, i) : 0;
-    const stop = isRust ? rustEnd || i + 1 : readQuoted(text, i, "'", false);
-    const chunk =
-      isRust && !rustEnd ? "'" : text.slice(i, stop).replace(/[^\n]/g, " ");
-    return { nextIndex: stop, chunk, prevSig: "'" };
+    const rustEnd = mode === "rust" ? isRustCharLiteral(text, i) : 0;
+    const stop = mode === "rust" ? (rustEnd || i + 1) : readQuoted(text, i, "'", false);
+    const chunk = mode === "rust" && !rustEnd ? "'" : text.slice(i, stop).replace(/[^\n]/g, " ");
+    return { nextIndex: stop, chunk, prevSig: "'", prevWord: "" };
   }
-  if (!isRust && ch === "t" && text.startsWith("throw", i)) {
-    const hit = NOT_IMPLEMENTED_THROW.exec(text.slice(i));
-    if (hit) rawThrows.push({ offset: i, excerpt: hit[0] });
-  }
-  const nextPrev = ch !== " " && ch !== "\t" && ch !== "\r" ? ch : prevSig;
-  return { nextIndex: i + 1, chunk: ch, prevSig: nextPrev };
+  return null;
 }
 
-export function extractCStyle(text, isRust) {
+export function extractCStyle(text, mode) {
   const comments = [];
   const rawThrows = [];
+  const deadCache = { out: new Set(), inside: new Set() };
   let code = "";
   let prevSig = "\n";
-  let i = 0;
-  while (i < text.length) {
-    const step = stepCStyleToken(text, i, isRust, prevSig, comments, rawThrows);
-    code += step.chunk;
-    prevSig = step.prevSig;
-    i = step.nextIndex;
+  let prevWord = "";
+  for (let i = 0; i < text.length; ) {
+    const token = text[i] === "/"
+      ? readSlashToken(text, i, mode, prevSig, prevWord, comments, deadCache)
+      : readStringToken(text, i, mode);
+    if (token) {
+      code += token.chunk;
+      prevSig = token.prevSig;
+      prevWord = token.prevWord;
+      i = token.nextIndex;
+      continue;
+    }
+    const ch = text[i];
+    if (ch === "\n") {
+      deadCache.out.clear();
+      deadCache.inside.clear();
+    }
+    if (mode !== "rust" && ch === "t" && text.startsWith("throw", i)) {
+      NOT_IMPLEMENTED_THROW.lastIndex = i;
+      const hit = NOT_IMPLEMENTED_THROW.exec(text);
+      if (hit && NOT_IMPLEMENTED_WORDS.test(hit[2])) rawThrows.push({ offset: i, excerpt: hit[0] });
+    }
+    if (isIdentChar(ch)) {
+      prevWord = isIdentChar(text[i - 1] ?? "") ? prevWord + ch : ch;
+      prevSig = ch;
+    } else if (ch !== " " && ch !== "\t" && ch !== "\r") {
+      prevSig = ch;
+      prevWord = "";
+    }
+    code += ch;
+    i++;
   }
   return { comments, code, rawThrows };
 }
@@ -140,19 +201,16 @@ export function extractCStyle(text, isRust) {
 export function extractHashStyle(text, allowTripleQuotes) {
   const comments = [];
   let code = "";
-  let i = 0;
-  while (i < text.length) {
+  for (let i = 0; i < text.length; ) {
     const ch = text[i];
-    if (
-      allowTripleQuotes &&
-      (text.startsWith('"""', i) || text.startsWith("'''", i))
-    ) {
-      const delim = text.slice(i, i + 3);
-      const end = text.indexOf(delim, i + 3);
-      const stop = end === -1 ? text.length : end + 3;
+    const triplePrefix = allowTripleQuotes && /^[rRbBfFuU]{0,2}(?:"""|''')/.exec(text.slice(i, i + 5));
+    if (triplePrefix) {
+      const delim = triplePrefix[0].slice(-3);
+      const raw = /r/i.test(triplePrefix[0].slice(0, -3));
+      const stop = readTripleQuoted(text, i + triplePrefix[0].length - 3, delim, raw);
       code += text.slice(i, stop).replace(/[^\n]/g, " ");
       i = stop;
-    } else if (ch === '"' || ch === "'") {
+    } else if (ch === '"' || (ch === "'" && !isIdentChar(text[i - 1] ?? ""))) {
       const stop = readQuoted(text, i, ch, false);
       code += text.slice(i, stop).replace(/[^\n]/g, " ");
       i = stop;
@@ -173,8 +231,7 @@ export function extractHashStyle(text, allowTripleQuotes) {
 export function extractSqlStyle(text) {
   const comments = [];
   let code = "";
-  let i = 0;
-  while (i < text.length) {
+  for (let i = 0; i < text.length; ) {
     if (text[i] === "-" && text[i + 1] === "-") {
       const end = text.indexOf("\n", i + 2);
       const stop = end === -1 ? text.length : end;
@@ -184,10 +241,7 @@ export function extractSqlStyle(text) {
     } else if (text[i] === "/" && text[i + 1] === "*") {
       const end = text.indexOf("*/", i + 2);
       const stop = end === -1 ? text.length : end + 2;
-      comments.push({
-        offset: i,
-        body: text.slice(i + 2, end === -1 ? text.length : end),
-      });
+      comments.push({ offset: i, body: text.slice(i + 2, end === -1 ? text.length : end) });
       code += text.slice(i, stop).replace(/[^\n]/g, " ");
       i = stop;
     } else if (text[i] === "'") {
@@ -205,15 +259,11 @@ export function extractSqlStyle(text) {
 export function extractHtmlComments(text) {
   const comments = [];
   let code = "";
-  let i = 0;
-  while (i < text.length) {
+  for (let i = 0; i < text.length; ) {
     if (text.startsWith("<!--", i)) {
       const end = text.indexOf("-->", i + 4);
       const stop = end === -1 ? text.length : end + 3;
-      comments.push({
-        offset: i,
-        body: text.slice(i + 4, end === -1 ? text.length : end),
-      });
+      comments.push({ offset: i, body: text.slice(i + 4, end === -1 ? text.length : end) });
       code += text.slice(i, stop).replace(/[^\n]/g, " ");
       i = stop;
     } else {
