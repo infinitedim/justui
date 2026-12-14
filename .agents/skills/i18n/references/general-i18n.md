@@ -41,5 +41,10 @@ possible hardcoded strings. Run it against the intended project path.
 python3 .agents/skills/i18n/scripts/i18n_checker.py <project_path>
 ```
 
+For JSON paths such as `locales/en/common.json`, the parent folder is the
+locale and the filename stem is the namespace. The scanner compares every
+discovered locale for every discovered namespace. An unreadable or invalid
+JSON dictionary, missing namespace, or missing key fails the check.
+
 For JustUI's TypeScript dictionaries and MDX, use the child checkers and
 the semantic review described in [Translation sync](translation-sync.md).

@@ -1,3 +1,4 @@
+import { locales } from '@/lib/i18n';
 import { PART_SLUGS } from '@/lib/parts';
 
 /** Parts shown when the 404 has no query to rank against. */
@@ -9,6 +10,7 @@ export const DEFAULT_NEAREST_PARTS: readonly string[] = [
 
 /** Distance at or below which a missed lookup gets a "did you mean". */
 const NEAR_MISS_DISTANCE = 2;
+const LOCALE_PREFIX = new RegExp(`^/(${locales.join('|')})(?=/|$)`, 'i');
 
 /** Levenshtein edit distance between two strings, one row of memory. */
 export function levenshteinDistance(a: string, b: string): number {
@@ -45,7 +47,7 @@ export function levenshteinDistance(a: string, b: string): number {
  */
 export function normalizePartQuery(input: string): string {
   const withoutOrigin = input.trim().replace(/^https?:\/\/[^/]+/i, '');
-  const withoutLocale = withoutOrigin.replace(/^\/(en|id)(?=\/|$)/i, '');
+  const withoutLocale = withoutOrigin.replace(LOCALE_PREFIX, '');
   const segment =
     withoutLocale
       .replace(/^\/+|\/+$/g, '')

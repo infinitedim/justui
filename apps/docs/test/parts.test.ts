@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { locales } from '@/lib/i18n';
 import {
   PART_COUNT,
   PART_SLUGS,
@@ -65,6 +66,15 @@ describe('part lookup', () => {
     expect(normalizePartQuery('/id/docs/date_picker/')).toBe('date-picker');
     expect(normalizePartQuery('https://justui.vercel.app/en')).toBe('');
     expect(normalizePartQuery('  Time Picker ')).toBe('time-picker');
+    expect(normalizePartQuery('/english')).toBe('english');
+  });
+
+  it.each(locales)('strips the %s locale from requested paths', (locale) => {
+    expect(normalizePartQuery(`/${locale}`)).toBe('');
+    expect(normalizePartQuery(`https://justui.vercel.app/${locale}/`)).toBe('');
+    expect(normalizePartQuery(`/${locale.toUpperCase()}/date_picker`)).toBe(
+      'date-picker'
+    );
   });
 
   // Expected values come from running the `nearest()` reference in the

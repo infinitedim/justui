@@ -71,58 +71,65 @@ def check_locale_completeness(locale_files: list) -> dict:
     """Check if all locales have the same keys."""
     issues = []
     passed = []
-    
+
     if not locale_files:
         return {'passed': [], 'issues': ["[!] No locale files found"]}
-    
-    # Group by parent folder (language)
+
     locales = {}
-    for f in locale_files:
-        if f.suffix == '.json':
-            try:
-                lang = f.parent.name
-                content = json.loads(f.read_text(encoding='utf-8'))
-                if lang not in locales:
-                    locales[lang] = {}
-                locales[lang][f.stem] = set(flatten_keys(content))
-            except:
-                continue
-    
+    for file in sorted(set(locale_files)):
+        if file.suffix != '.json':
+            continue
+        lang, namespace = file.parent.name, file.stem
+        namespaces = locales.setdefault(lang, {})
+        if namespace in namespaces:
+            issues.append(f"[X] {lang}/{namespace}: Duplicate namespace")
+            continue
+        namespaces[namespace] = None
+        try:
+            content = json.loads(
+                file.read_text(encoding='utf-8'), parse_constant=reject_json_constant
+            )
+            if not isinstance(content, dict):
+                raise ValueError('Expected a JSON object')
+            namespaces[namespace] = flatten_keys(content)
+        except (OSError, ValueError, RecursionError) as error:
+            issues.append(f"[X] {lang}/{namespace}: Could not read JSON dictionary ({error})")
+
     if len(locales) < 2:
         passed.append(f"[OK] Found {len(locale_files)} locale file(s)")
         return {'passed': passed, 'issues': issues}
-    
-    passed.append(f"[OK] Found {len(locales)} language(s): {', '.join(locales.keys())}")
-    
-    # Compare keys across locales
-    all_langs = list(locales.keys())
-    base_lang = all_langs[0]
-    
-    for namespace in locales.get(base_lang, {}):
-        base_keys = locales[base_lang].get(namespace, set())
-        
-        for lang in all_langs[1:]:
-            other_keys = locales.get(lang, {}).get(namespace, set())
-            
-            missing = base_keys - other_keys
-            if missing:
-                issues.append(f"[X] {lang}/{namespace}: Missing {len(missing)} keys")
-            
-            extra = other_keys - base_keys
-            if extra:
-                issues.append(f"[!] {lang}/{namespace}: {len(extra)} extra keys")
-    
+
+    languages = sorted(locales)
+    passed.append(f"[OK] Found {len(languages)} language(s): {', '.join(languages)}")
+
+    namespace_names = {name for namespaces in locales.values() for name in namespaces}
+    for namespace in sorted(namespace_names):
+        expected = set().union(*(namespaces.get(namespace) or () for namespaces in locales.values()))
+        for lang in languages:
+            namespaces = locales[lang]
+            if namespace not in namespaces:
+                issues.append(f"[X] {lang}/{namespace}: Missing namespace")
+            elif namespaces[namespace] is not None:
+                missing = expected - namespaces[namespace]
+                if missing:
+                    issues.append(f"[X] {lang}/{namespace}: Missing {len(missing)} keys")
+
     if not issues:
         passed.append("[OK] All locales have matching keys")
-    
+
     return {'passed': passed, 'issues': issues}
 
-def flatten_keys(d, prefix=''):
-    """Flatten nested dict keys."""
+
+def reject_json_constant(value):
+    raise ValueError(f'Invalid JSON number {value}')
+
+
+def flatten_keys(d, prefix=()):
+    """Collect leaf paths without conflating literal dots and nesting."""
     keys = set()
     for k, v in d.items():
-        new_key = f"{prefix}.{k}" if prefix else k
-        if isinstance(v, dict):
+        new_key = (*prefix, k)
+        if isinstance(v, dict) and v:
             keys.update(flatten_keys(v, new_key))
         else:
             keys.add(new_key)
