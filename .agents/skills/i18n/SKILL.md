@@ -19,9 +19,9 @@ about meaning, source revisions, and equivalence across JustUI locales.
 | `cn` (Simplified Chinese, HTML `zh-Hans`) | [mandarin-writing](../mandarin-writing/SKILL.md) |
 
 1. Identify the source, location, and context. Use the source specified
-   for the task or the approved draft that introduced the change. For
-   existing JustUI copy without a specified source, start from `en`.
-   Verify technical claims against the code.
+   for the task. Otherwise, use the approved draft that introduced the
+   change. For existing JustUI copy with neither, start from `en`. Verify
+   technical claims against the code.
 2. Note the meaning that must travel with the text. Preserve who acts,
    what happens, when it applies, and whether it is required, optional,
    or forbidden. Keep literal identifiers and placeholder counts exact.
