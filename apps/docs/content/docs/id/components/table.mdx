@@ -53,7 +53,7 @@ Widget buildBasicTable(BuildContext context) {
     rows: users,
     columns: [
       JustTableColumn(
-        header: 'Nama',
+        header: 'Name',
         cell: (user) => Text(
           user.name,
           style: context.justTypo.bodyMd.copyWith(fontWeight: .w600),
@@ -64,7 +64,7 @@ Widget buildBasicTable(BuildContext context) {
         cell: (user) => Text(user.email),
       ),
       JustTableColumn(
-        header: 'Peran',
+        header: 'Role',
         cell: (user) => Text(user.role),
       ),
     ],
@@ -98,9 +98,9 @@ class ProductTableDemo extends StatefulWidget {
 
 class _ProductTableDemoState extends State<ProductTableDemo> {
   final List<Product> _products = [
-    const Product(sku: 'A001', name: 'Keyboard Mekanikal Premium', price: 149.99),
-    const Product(sku: 'B002', name: 'Mouse Nirkabel Ergonomis', price: 79.99),
-    const Product(sku: 'C003', name: 'Monitor Ultra-Wide 4K', price: 449.99),
+    const Product(sku: 'A001', name: 'Premium Mechanical Keyboard', price: 149.99),
+    const Product(sku: 'B002', name: 'Ergonomic Wireless Mouse', price: 79.99),
+    const Product(sku: 'C003', name: '4K Ultra-Wide Monitor', price: 449.99),
   ];
 
   Set<int> _selectedRows = {};
@@ -111,14 +111,14 @@ class _ProductTableDemoState extends State<ProductTableDemo> {
   Widget build(BuildContext context) {
     return JustTable<Product>(
       rows: _products,
-      variant: .striped, // Warna latar belakang baris berselang-seling
+      variant: .striped, // Alternating row background colors
       selectable: true,
       selectedRows: _selectedRows,
       sortColumnIndex: _sortColumn,
       sortAscending: _sortAscending,
       stickyHeader: true,
       rowHeight: 60.0,
-      emptyState: const Center(child: Text('Tidak ada produk tersedia')),
+      emptyState: const Center(child: Text('No products available')),
       columns: [
         JustTableColumn(
           header: 'SKU',
@@ -126,7 +126,7 @@ class _ProductTableDemoState extends State<ProductTableDemo> {
           width: 80.0,
         ),
         JustTableColumn(
-          header: 'Nama Produk',
+          header: 'Product Name',
           cell: (prod) => Text(
             prod.name,
             style: context.justTypo.bodyMd.copyWith(fontWeight: .w600),
@@ -134,7 +134,7 @@ class _ProductTableDemoState extends State<ProductTableDemo> {
           sortable: true,
         ),
         JustTableColumn(
-          header: 'Harga',
+          header: 'Price',
           alignment: .end,
           cell: (prod) => Text('\$${prod.price.toStringAsFixed(2)}'),
           width: 100.0,
@@ -154,7 +154,7 @@ class _ProductTableDemoState extends State<ProductTableDemo> {
             _sortColumn = columnIndex;
             _sortAscending = true;
           }
-          // Lakukan logika pengurutan pada dataset kamu
+          // Perform actual sorting logic in your dataset
         });
       },
     );

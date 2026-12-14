@@ -56,7 +56,7 @@ import 'package:your_app/widgets/dialog/just_dialog.dart';
 
 Widget buildTrigger(BuildContext context) {
   return JustButton(
-    label: 'Keluar',
+    label: 'Log Out',
     onPressed: () async {
       final confirmed = await context.justDialog.show<bool>(
         content: Padding(
@@ -65,19 +65,19 @@ Widget buildTrigger(BuildContext context) {
             mainAxisSize: .min,
             spacing: context.justSpacing.md,
             children: [
-              Text('Konfirmasi Keluar', style: context.justTypo.headingMd),
-              Text('Apakah kamu yakin ingin keluar dari akun kamu?'),
+              Text('Confirm Sign Out', style: context.justTypo.headingMd),
+              Text('Are you sure you want to sign out of your account?'),
               Row(
                 mainAxisAlignment: .end,
                 spacing: context.justSpacing.sm,
                 children: [
                   JustButton(
-                    label: 'Batal',
+                    label: 'Cancel',
                     variant: .ghost,
                     onPressed: () => Navigator.of(context).pop(false),
                   ),
                   JustButton(
-                    label: 'Keluar',
+                    label: 'Sign Out',
                     variant: .destructive,
                     onPressed: () => Navigator.of(context).pop(true),
                   ),
@@ -89,8 +89,8 @@ Widget buildTrigger(BuildContext context) {
       );
 
       if (confirmed == true) {
-        // Logika logout
-        print('Pengguna berhasil keluar');
+        // Handle logout logic
+        print('User logged out');
       }
     },
   );
@@ -122,10 +122,10 @@ void showTopNotificationDialog(BuildContext context) {
         children: [
           const Icon(Icons.info_outline, color: Colors.blue),
           const Expanded(
-            child: Text('Pembaruan baru tersedia untuk aplikasi kamu.'),
+            child: Text('New updates are available for your application.'),
           ),
           JustButton(
-            label: 'Segarkan',
+            label: 'Refresh',
             size: .sm,
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -155,20 +155,20 @@ Widget buildInlineDialogCard(BuildContext context) {
       crossAxisAlignment: .start,
       spacing: context.justSpacing.md,
       children: [
-        Text('Buang draf?', style: context.justTypo.headingMd),
-        const Text('Perubahan yang belum disimpan akan hilang.'),
+        Text('Discard draft?', style: context.justTypo.headingMd),
+        const Text('Your unsaved changes will be lost.'),
         Row(
           mainAxisAlignment: .end,
           spacing: context.justSpacing.sm,
           children: [
             JustButton(
-              label: 'Batal',
+              label: 'Cancel',
               variant: .ghost,
               size: .sm,
               onPressed: () {},
             ),
             JustButton(
-              label: 'Buang',
+              label: 'Discard',
               variant: .primary,
               size: .sm,
               onPressed: () {},

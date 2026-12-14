@@ -29,8 +29,8 @@ import 'package:your_app/widgets/input/just_input.dart';
 
 Widget buildBasicInput(BuildContext context) {
   return JustInput(
-    label: 'Alamat Email',
-    hint: 'nama@domain.com',
+    label: 'Email Address',
+    hint: 'name@domain.com',
     keyboardType: .emailAddress,
     onChanged: (value) => print('Email: $value'),
   );
@@ -72,23 +72,23 @@ class _InputAdvancedScreenState extends State<InputAdvancedScreen> {
       child: Column(
         spacing: context.justSpacing.lg,
         children: [
-          // JustFormInput dengan Validasi & Suffix
+          // JustFormInput with Validation & Suffix
           JustFormInput(
-            label: 'Kata Sandi',
-            hint: 'Masukkan minimal 8 karakter',
+            label: 'Password',
+            hint: 'Enter at least 8 characters',
             variant: .password,
             controller: _passwordController,
             validator: (val) {
               if (val == null || val.length < 8) {
-                return 'Kata sandi harus minimal 8 karakter';
+                return 'Password must be at least 8 characters';
               }
               return null;
             },
           ),
 
-          // Tombol Submit Form
+          // Form Submit Button
           JustButton(
-            label: 'Kirim',
+            label: 'Submit',
             onPressed: () {
               if (_formKey.currentState!.validate()) {
                 print('Form valid');
@@ -98,10 +98,10 @@ class _InputAdvancedScreenState extends State<InputAdvancedScreen> {
 
           const Divider(),
 
-          // Segmentasi OTP 6 Digit
+          // 6-Digit OTP Segmentation
           JustInput.otp(
             length: 6,
-            onChanged: (otpCode) => print('Kode OTP: $otpCode'),
+            onChanged: (otpCode) => print('OTP Code: $otpCode'),
           ),
         ],
       ),

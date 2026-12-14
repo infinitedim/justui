@@ -33,22 +33,22 @@ Widget buildBasicBadges(BuildContext context) {
   return Row(
     spacing: context.justSpacing.sm,
     children: [
-      // Varian Solid (Warna Penuh)
+      // Solid Variant (Full Color)
       JustBadge(
-        label: 'Terbaru',
+        label: 'New',
         color: .primary,
         variant: .solid,
       ),
 
-      // Varian Soft (Warna Transparan Lembut)
+      // Soft Variant (Soft Transparent Color)
       JustBadge(
-        label: 'Berhasil',
+        label: 'Success',
         color: .success,
         variant: .soft,
         leading: const Icon(Icons.check, size: 12.0),
       ),
 
-      // Varian Outline
+      // Outline Variant
       JustBadge(
         label: 'Draft',
         color: .neutral,
@@ -84,10 +84,10 @@ class _BadgeAdvancedDemoState extends State<BadgeAdvancedDemo> {
     return Column(
       spacing: context.justSpacing.md,
       children: [
-        // Badge dengan Tombol Hapus (Dismissible)
+        // Badge with Dismiss Button
         if (_showTag)
           JustBadge(
-            label: 'Filter Aktif',
+            label: 'Active Filter',
             color: .info,
             variant: .soft,
             onDismiss: () {
@@ -97,11 +97,11 @@ class _BadgeAdvancedDemoState extends State<BadgeAdvancedDemo> {
             },
           ),
 
-        // Penumpukan Indikator Pemberitahuan pada Ikon (Overlay)
+        // Notification Indicator Stacked on Icon (Overlay)
         JustBadge.overlay(
           badge: const JustBadge.dot(
             color: .error,
-            pulse: true, // Animasi pendaran halo aktif
+            pulse: true, // Pulsing halo animation active
           ),
           child: const Icon(Icons.notifications, size: 32.0),
         ),

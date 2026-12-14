@@ -102,14 +102,14 @@ Ekstensi ini menyediakan dua API utama:
    - **Teks Besar / Komponen Visual** (seperti border input, fokus, atau lencana): Membutuhkan rasio kontras minimal **3.0:1**. Teks besar didefinisikan sebagai teks berukuran >= 18pt/24px (atau teks tebal >= 14pt/18.67px).
 
 ```dart
-// Contoh penggunaan audit kontras secara manual:
+// Example of manual contrast audit usage:
 final Color background = context.justColors.background;
 final Color textColor = context.justColors.textSecondary;
 
 final double ratio = textColor.contrastRatioWith(background);
 final bool isAccessible = textColor.isAccessibleWith(background);
 
-print('Rasio Kontras: $ratio (Lolos WCAG AA: $isAccessible)');
+print('Contrast Ratio: $ratio (Passes WCAG AA: $isAccessible)');
 ```
 
 ---
@@ -138,8 +138,8 @@ class CustomCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Mendaftarkan widget HANYA pada aspek warna.
-    // Widget tidak akan di-rebuild jika aspek lain (seperti spacing/typography) berubah.
+    // Registering widget ONLY on the color aspect.
+    // Widget will not rebuild if other aspects (such as spacing/typography) change.
     final colors = context.justColors;
 
     return Container(

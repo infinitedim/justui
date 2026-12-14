@@ -39,11 +39,11 @@ import 'package:your_app/widgets/tooltip/just_tooltip.dart';
 
 Widget buildTooltipExample(BuildContext context) {
   return JustTooltip(
-    message: 'Tambahkan item ke daftar belanja',
+    message: 'Add item to shopping list',
     preferredPosition: .top,
     child: JustIconButton(
       icon: const Icon(Icons.add),
-      tooltip: 'Tambah item', // Wajib untuk aksesibilitas tombol ikon
+      tooltip: 'Add item', // Mandatory for icon button accessibility
       onPressed: () {},
     ),
   );
@@ -60,13 +60,13 @@ import 'package:your_app/widgets/tooltip/just_tooltip.dart';
 
 Widget buildAdvancedTooltip(BuildContext context) {
   return JustTooltip(
-    message: 'Panel pengaturan dan konfigurasi.',
+    message: 'Settings and configuration panels.',
     preferredPosition: .right,
-    showDelay: const Duration(milliseconds: 300), // Penundaan kemunculan
-    hideDelay: const Duration(milliseconds: 200), // Penundaan penutupan
+    showDelay: const Duration(milliseconds: 300), // Delayed appearance
+    hideDelay: const Duration(milliseconds: 200), // Delayed fadeout
     triggerOnHover: true,
     triggerOnLongPress: true,
-    child: const Text('Arahkan kursor atau tekan lama teks ini'),
+    child: const Text('Hover or long-press this text'),
   );
 }
 ```
@@ -82,7 +82,7 @@ import 'package:your_app/widgets/tooltip/just_tooltip_style.dart';
 
 Widget buildInlineTooltipBubble(BuildContext context) {
   return const JustTooltipBubble(
-    message: 'Disalin ke papan klip',
+    message: 'Copied to clipboard',
     style: JustTooltipStyle(maxWidth: 200.0),
   );
 }

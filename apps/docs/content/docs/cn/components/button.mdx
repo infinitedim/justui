@@ -212,7 +212,7 @@ class _CheckoutActionsState extends State<CheckoutActions> {
 
 ## 无障碍
 
-1. **最小触控目标**：即使按钮尺寸设置为 `.xs` 或 `.sm`，JustUI 仍能确保可交互触控区域的物理尺寸至少达到 **48x48px**，符合 WCAG AA 规范。这是通过内部的 `ConstrainedBox` 包裹器与扩展点击热区实现的。
+1. **&#x6700;&#x5C0F;&#x89E6;&#x63A7;&#x76EE;&#x6807;&#x3002;** &#x5BF9;&#x4E8E; `.xs` &#x548C; `.sm` &#x5C3A;&#x5BF8;&#xFF0C;`ConstrainedBox` &#x5C06;&#x89E6;&#x63A7;&#x76EE;&#x6807;&#x9650;&#x5236;&#x5728;&#x81F3;&#x5C11; 48 x 48 &#x903B;&#x8F91;&#x50CF;&#x7D20;&#x3002;
 2. **强制语义描述**：对于 `JustIconButton`，必须提供 `tooltip` 参数 (`assert(tooltip != null)`)。这确保了屏幕阅读器能够向视障用户播报按钮的功能描述。
 3. **可见焦点指示器**：当通过键盘或其他控制器访问按钮时，内部的 `FocusIndicator` 辅助组件会在按钮周围显示粗实的高对比度焦点指示框。
 4. **自动图标着色**：通过 `IconTheme.merge`，图标颜色会自动适配当前激活按钮状态的对比度颜色（例如主按钮激活时变为高对比度白色，禁用时变为浅灰色）。

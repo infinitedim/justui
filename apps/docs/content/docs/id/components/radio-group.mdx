@@ -33,9 +33,9 @@ Widget buildBasicRadioGroup(BuildContext context, String? selectedPlan, ValueCha
     value: selectedPlan,
     onChanged: onChanged,
     options: const [
-      JustRadioOption(value: 'starter', label: Text('Paket Starter - Gratis')),
-      JustRadioOption(value: 'pro', label: Text('Paket Pro - Rp 299.000/bln')),
-      JustRadioOption(value: 'enterprise', label: Text('Paket Enterprise - Kustom')),
+      JustRadioOption(value: 'starter', label: Text('Starter Plan - Free')),
+      JustRadioOption(value: 'pro', label: Text('Pro Plan - \$29/mo')),
+      JustRadioOption(value: 'enterprise', label: Text('Enterprise - Custom')),
     ],
   );
 }
@@ -57,11 +57,11 @@ Widget buildAdvancedRadioGroup(BuildContext context, String? selectedMethod, Val
     spacing: context.justSpacing.lg,
     onChanged: onChanged,
     options: const [
-      JustRadioOption(value: 'credit_card', label: Text('Kartu Kredit')),
-      JustRadioOption(value: 'qris', label: Text('QRIS')),
+      JustRadioOption(value: 'credit_card', label: Text('Credit Card')),
+      JustRadioOption(value: 'paypal', label: Text('PayPal')),
       JustRadioOption(
         value: 'crypto',
-        label: Text('Kripto (Tidak Tersedia)'),
+        label: Text('Crypto (Offline)'),
         isDisabled: true,
       ),
     ],

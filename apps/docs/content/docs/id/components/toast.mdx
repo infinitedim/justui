@@ -58,10 +58,10 @@ import 'package:your_app/widgets/toast/just_toast.dart';
 
 Widget buildButton(BuildContext context) {
   return JustButton(
-    label: 'Tampilkan Toast',
+    label: 'Show Toast',
     onPressed: () {
       context.justToast.show(
-        message: 'Perubahan berhasil disimpan!',
+        message: 'Changes saved successfully!',
         variant: .success,
       );
     },
@@ -81,21 +81,21 @@ import 'package:your_app/widgets/toast/just_toast.dart';
 
 void triggerAdvancedToast(BuildContext context) {
   context.justToast.show(
-    message: 'Gagal terhubung ke server.',
+    message: 'Unable to connect to the server.',
     variant: .error,
     duration: const Duration(seconds: 5),
     icon: const Icon(Icons.cloud_off),
     action: JustButton(
-      label: 'Coba Lagi',
+      label: 'Retry',
       size: .sm,
       variant: .ghost,
       onPressed: () {
-        print('Mencoba lagi koneksi...');
-        // Tutup toast aktif secara terprogram jika diperlukan
+        print('Retrying connection...');
+        // Dismiss the active toasts programmatically if needed
         context.justToast.dismiss();
       },
     ),
-    onDismissed: () => print('Toast telah ditutup'),
+    onDismissed: () => print('Toast was dismissed'),
   );
 }
 ```
@@ -111,8 +111,8 @@ import 'package:your_app/widgets/toast/just_toast_style.dart';
 
 Widget buildInlineToast(BuildContext context) {
   return const JustToastSurface(
-    message: 'Perubahan tersimpan',
-    description: 'Pengaturan project diperbarui.',
+    message: 'Changes saved',
+    description: 'Project settings updated.',
     variant: .success,
     style: JustToastStyle(borderWidth: 2.0),
     showCloseButton: false,

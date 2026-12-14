@@ -32,22 +32,22 @@ Untuk mengurangi boilerplate kode penulisan `SizedBox` manual di dalam struktur 
 Setiap getter di dalam `JustGap` mengembalikan instans `SizedBox` konstan dengan dimensi tinggi (`height`) dan lebar (`width`) yang sama dengan nilai token `JustSpacing` terkait.
 
 ```dart
-// Contoh perbandingan penulisan spacer:
-// [X] Metode Konvensional (Boilerplate tinggi)
+// Spacer writing comparison example:
+// [X] Conventional Method (High boilerplate)
 Column(
   children: [
-    const Text('Judul'),
+    const Text('Title'),
     const SizedBox(height: 8.0),
-    const Text('Deskripsi'),
+    const Text('Description'),
   ],
 )
 
-// [OK] Metode JustUI (Bersih & Terstandar)
+// [OK] JustUI Method (Clean & Standard)
 Column(
   children: [
-    const Text('Judul'),
-    JustGap.sm, // Mengembalikan SizedBox konstan berukuran 8.0 px
-    const Text('Deskripsi'),
+    const Text('Title'),
+    JustGap.sm, // Returns a constant SizedBox of size 8.0 px
+    const Text('Description'),
   ],
 )
 ```
@@ -69,10 +69,10 @@ Metode ini mengevaluasi parameter dengan aturan prioritas sebagai berikut:
 Sesuai dengan panduan gaya pengodean JustUI, utilitas ini ditulis menggunakan fitur shorthand modern Flutter (tersedia sejak Dart 3.10+):
 
 ```dart
-// Implementasi internal JustSpacing.insets:
+// Internal JustSpacing.insets implementation:
 static EdgeInsets insets({double? all, double? h, double? v}) {
   if (all != null) {
-    return .all(all); // Memanfaatkan dot shorthand untuk EdgeInsets.all
+    return .all(all); // Leverages dot shorthand for EdgeInsets.all
   }
   return .symmetric(horizontal: h ?? 0.0, vertical: v ?? 0.0); // EdgeInsets.symmetric
 }
@@ -117,7 +117,7 @@ class SpacedContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Meregistrasikan widget ke aspek spacing tema
+    // Registering widget to the spacing theme aspect
     final spacing = context.justSpacing;
 
     return Padding(
@@ -130,8 +130,8 @@ class SpacedContainer extends StatelessWidget {
         child: Row(
           children: [
             const Icon(Icons.info),
-            JustGap.sm, // Spacer horizontal instan 8px
-            const Text('Informasi Spasial Terverifikasi'),
+            JustGap.sm, // Instant 8px horizontal spacer
+            const Text('Verified Spatial Information'),
           ],
         ),
       ),

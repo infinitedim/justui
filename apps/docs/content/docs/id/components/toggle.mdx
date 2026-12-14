@@ -78,10 +78,10 @@ class ToggleGroupDemo extends StatefulWidget {
 }
 
 class _ToggleGroupDemoState extends State<ToggleGroupDemo> {
-  // 1. Indeks seleksi tunggal
+  // 1. Single selection index
   Set<int> _selectedFormat = {0};
 
-  // 2. Indeks seleksi ganda
+  // 2. Multiple selection indices
   Set<int> _activeStyles = {};
 
   @override
@@ -90,16 +90,16 @@ class _ToggleGroupDemoState extends State<ToggleGroupDemo> {
       crossAxisAlignment: .start,
       spacing: context.justSpacing.md,
       children: [
-        // Seleksi Tunggal (allowMultiple = false, nullable = false)
-        const Text('Pilihan Format:'),
+        // Single Selection (allowMultiple = false, nullable = false)
+        const Text('Format Selection:'),
         JustToggleGroup(
           allowMultiple: false,
           nullable: false,
           selectedIndices: _selectedFormat,
           items: const [
-            JustToggleGroupItem(child: Text('Kiri')),
-            JustToggleGroupItem(child: Text('Tengah')),
-            JustToggleGroupItem(child: Text('Kanan')),
+            JustToggleGroupItem(child: Text('Left')),
+            JustToggleGroupItem(child: Text('Center')),
+            JustToggleGroupItem(child: Text('Right')),
           ],
           onChanged: (indices) {
             setState(() {
@@ -110,8 +110,8 @@ class _ToggleGroupDemoState extends State<ToggleGroupDemo> {
 
         const Divider(),
 
-        // Seleksi Ganda (allowMultiple = true)
-        const Text('Pilihan Gaya:'),
+        // Multiple Selection (allowMultiple = true)
+        const Text('Styles Selection:'),
         JustToggleGroup(
           allowMultiple: true,
           selectedIndices: _activeStyles,

@@ -32,8 +32,8 @@ import 'package:your_app/widgets/icon-button/just_icon_button.dart';
 Widget buildBasicIconButton(BuildContext context) {
   return JustIconButton(
     icon: const Icon(Icons.share),
-    tooltip: 'Bagikan dokumen',
-    onPressed: () => print('Tombol bagikan ditekan'),
+    tooltip: 'Share document',
+    onPressed: () => print('Share clicked'),
   );
 }
 ```
@@ -52,28 +52,28 @@ Widget buildAdvancedIconButtons(BuildContext context) {
   return Row(
     spacing: context.justSpacing.md,
     children: [
-      // Varian Primary
+      // Primary variant
       JustIconButton(
         icon: const Icon(Icons.download),
-        tooltip: 'Unduh berkas',
+        tooltip: 'Download file',
         variant: .primary,
         size: .lg,
-        onPressed: () => print('Unduh ditekan'),
+        onPressed: () => print('Download clicked'),
       ),
 
-      // Varian Destructive
+      // Destructive variant
       JustIconButton(
         icon: const Icon(Icons.delete_outline),
-        tooltip: 'Hapus item',
+        tooltip: 'Delete item',
         variant: .destructive,
         size: .md,
-        onPressed: () => print('Hapus ditekan'),
+        onPressed: () => print('Delete clicked'),
       ),
 
-      // Status Memuat (Loading)
+      // Loading state
       JustIconButton(
         icon: const Icon(Icons.refresh),
-        tooltip: 'Memperbarui data',
+        tooltip: 'Refreshing data',
         isLoading: true,
         onPressed: () {},
       ),

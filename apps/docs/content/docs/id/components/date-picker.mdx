@@ -34,7 +34,7 @@ Widget buildBasicDatePicker(BuildContext context, DateTime? selectedDate, ValueC
     onChanged: onDateSelected,
     firstDate: DateTime(2020),
     lastDate: DateTime(2030),
-    placeholder: 'Pilih tanggal jadwal',
+    placeholder: 'Select appointment date',
     variant: .dropdown,
   );
 }
@@ -54,10 +54,10 @@ Widget buildAdvancedDatePicker(BuildContext context, DateTime? activeDate, Value
     onChanged: onDateSelected,
     variant: .inline,
     showWeekNumbers: true,
-    firstDayOfWeek: 1, // Senin
+    firstDayOfWeek: 1, // Monday
     firstDate: DateTime.now(),
     lastDate: DateTime.now().add(const Duration(days: 90)),
-    // Nonaktifkan hari Sabtu dan Minggu
+    // Exclude weekends
     selectableDayPredicate: (date) {
       return date.weekday != DateTime.saturday && date.weekday != DateTime.sunday;
     },
@@ -82,7 +82,7 @@ Widget buildAdvancedDatePicker(BuildContext context, DateTime? activeDate, Value
 | `initialView`            | `JustCalendarView`         | `.day`            | Tingkat tampilan awal kalender (`.day`, `.month`, `.year`).                 |
 | `showWeekNumbers`        | `bool`                     | `false`           | Menampilkan kolom nomor minggu di sisi kiri kalender.                       |
 | `firstDayOfWeek`         | `int`                      | `7`               | Hari pertama dalam seminggu (1 = Senin, 7 = Minggu).                        |
-| `placeholder`            | `String`                   | `'Pilih tanggal'` | Teks placeholder saat belum ada tanggal terpilih.                           |
+| `placeholder`            | `String`                   | `'Select date'` | Teks placeholder saat belum ada tanggal terpilih.                           |
 | `style`                  | `JustDatePickerStyle?`     | `null`            | Kustomisasi visual untuk sel hari, tanggal aktif, dan header.               |
 
 ---

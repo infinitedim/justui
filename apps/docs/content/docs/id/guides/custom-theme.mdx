@@ -53,7 +53,7 @@ Untuk menjaga warna hasil penyesuaian tetap dekat dengan rona dan kejenuhan/chro
   2. Konversi `PerceptualColor(mid, pc.c, pc.h)` kembali ke `Color` sRGB.
   3. Evaluasi rasio kontras warna baru terhadap latar belakang menggunakan formula WCAG:
      ```text
-     Rasio Kontras = (L_terang + 0.05) / (L_gelap + 0.05)
+     Contrast Ratio = (L_light + 0.05) / (L_dark + 0.05)
      ```
   4. Sesuaikan batas pencarian:
      - Jika warna kandidat memenuhi `targetRatio`: simpan sebagai `bestColor`, lalu persempit `high = mid` (jika `makeLighter`) atau `low = mid` (jika mempergelap) agar tetap sedekat mungkin dengan kecerahan awal.

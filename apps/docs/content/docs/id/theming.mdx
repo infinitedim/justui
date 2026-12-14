@@ -37,13 +37,13 @@ Setiap aspek didefinisikan dalam enum `JustThemeAspect`:
 
 ```dart
 enum JustThemeAspect {
-  colors,      // Hanya mendengarkan perubahan warna
-  typography,  // Hanya mendengarkan perubahan font/gaya teks
-  spacing,     // Hanya mendengarkan perubahan jarak/spacing
-  radius,      // Hanya mendengarkan kelengkungan sudut
-  shadows,     // Hanya mendengarkan bayangan
-  animations,  // Hanya mendengarkan profil gerakan/durasi animasi
-  preset,      // Mendengarkan pergantian preset visual
+  colors,      // Only listens for color changes
+  typography,  // Only listens for font/text style changes
+  spacing,     // Only listens for spacing changes
+  radius,      // Only listens for corner rounding changes
+  shadows,     // Only listens for shadow changes
+  animations,  // Only listens for motion profile/duration changes
+  preset,      // Listens for visual preset changes
 }
 ```
 
@@ -127,10 +127,10 @@ Saat merender UI, kamu wajib menggunakan getter ekstensi aspek spesifik. Ini men
 ```dart
 @override
 Widget build(BuildContext context) {
-  // [OK] REKOMENDASI: Hanya me-rebuild widget jika warna berubah
+  // RECOMMENDED: Only rebuilds the widget when colors change
   final colors = context.justColors;
 
-  // [OK] REKOMENDASI: Hanya me-rebuild widget jika spacing berubah
+  // RECOMMENDED: Only rebuilds the widget when spacing changes
   final spacing = context.justSpacing;
 
   return Container(
@@ -151,13 +151,13 @@ Gunakan metode `context.readTheme()` untuk mengambil nilai tema secara instan ta
 
 ```dart
 JustButton(
-  label: 'Simpan',
+  label: 'Save',
   onPressed: () {
-    // [OK] REKOMENDASI: Mengakses tema tanpa mendaftarkan widget untuk rebuild
+    // RECOMMENDED: Accessing theme without registering the widget for rebuild
     final activeTheme = context.readTheme();
 
     if (activeTheme.preset == JustThemePreset.neobrutalism) {
-      // Panggil aksi haptic atau logika spesifik lainnya
+      // Call haptic action or other specific logic
     }
 
     saveData();

@@ -44,8 +44,8 @@ class _RadioBasicDemoState extends State<RadioBasicDemo> {
       direction: .horizontal,
       spacing: context.justSpacing.md,
       options: const [
-        JustRadioOption(value: 'L', label: Text('Laki-laki')),
-        JustRadioOption(value: 'P', label: Text('Perempuan')),
+        JustRadioOption(value: 'L', label: Text('Male')),
+        JustRadioOption(value: 'P', label: Text('Female')),
       ],
       onChanged: (val) {
         setState(() {
@@ -83,9 +83,9 @@ class RadioAdvancedDemo extends StatefulWidget {
 
 class _RadioAdvancedDemoState extends State<RadioAdvancedDemo> {
   static const List<SubscriptionPlan> _plans = [
-    SubscriptionPlan(id: 'free', title: 'Paket Gratis', price: 'Rp 0 / bulan'),
-    SubscriptionPlan(id: 'pro', title: 'Paket Pro', price: 'Rp 49.000 / bulan'),
-    SubscriptionPlan(id: 'biz', title: 'Paket Bisnis', price: 'Rp 149.000 / bulan'),
+    SubscriptionPlan(id: 'free', title: 'Free Plan', price: 'Rp 0 / month'),
+    SubscriptionPlan(id: 'pro', title: 'Pro Plan', price: 'Rp 49,000 / month'),
+    SubscriptionPlan(id: 'biz', title: 'Business Plan', price: 'Rp 149,000 / month'),
   ];
 
   SubscriptionPlan? _selectedPlan = _plans[0];
@@ -96,7 +96,7 @@ class _RadioAdvancedDemoState extends State<RadioAdvancedDemo> {
       crossAxisAlignment: .start,
       spacing: context.justSpacing.sm,
       children: [
-        Text('Pilih Paket kamu:', style: context.justTypo.headingSm),
+        Text('Select Your Plan:', style: context.justTypo.headingSm),
         JustRadioGroup<SubscriptionPlan>(
           value: _selectedPlan,
           direction: .vertical,

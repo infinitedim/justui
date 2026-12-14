@@ -39,7 +39,7 @@ class _SwitchBasicDemoState extends State<SwitchBasicDemo> {
   Widget build(BuildContext context) {
     return JustSwitch(
       value: _isNotificationEnabled,
-      label: const Text('Izinkan Notifikasi'),
+      label: const Text('Allow Notifications'),
       onChanged: (val) {
         setState(() {
           _isNotificationEnabled = val;
@@ -77,11 +77,11 @@ class _SwitchAdvancedDemoState extends State<SwitchAdvancedDemo> {
       crossAxisAlignment: .start,
       spacing: context.justSpacing.md,
       children: [
-        // Switch dengan Ikon Kustom di dalam Thumb
+        // Switch with custom icon inside thumb
         JustSwitch(
           value: _isDarkMode,
           size: .lg,
-          label: const Text('Mode Gelap'),
+          label: const Text('Dark Mode'),
           thumbIcon: (val) => Icon(
             val ? Icons.dark_mode : Icons.light_mode,
             size: 12.0,
@@ -94,12 +94,12 @@ class _SwitchAdvancedDemoState extends State<SwitchAdvancedDemo> {
           },
         ),
 
-        // Switch dengan Warna Kustom & Ukuran Kecil
+        // Switch with custom color & small size
         JustSwitch(
           value: _isWifiOn,
           size: .sm,
           activeColor: Colors.teal,
-          label: const Text('Wi-Fi Aktif'),
+          label: const Text('Wi-Fi Active'),
           onChanged: (val) {
             setState(() {
               _isWifiOn = val;

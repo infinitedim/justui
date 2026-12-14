@@ -25,16 +25,16 @@ class BasicBreadcrumbExample extends StatelessWidget {
     return JustBreadcrumb(
       items: [
         JustBreadcrumbItem(
-          label: 'Beranda',
+          label: 'Home',
           onTap: () => Navigator.pushNamed(context, '/'),
         ),
         JustBreadcrumbItem(
-          label: 'Kategori',
+          label: 'Category',
           onTap: () => Navigator.pushNamed(context, '/categories'),
         ),
         JustBreadcrumbItem(
-          label: 'Detail Produk',
-        ), // Halaman aktif saat ini (onTap bernilai null)
+          label: 'Product Detail',
+        ), // Current active page (onTap is null)
       ],
     );
   }
@@ -60,31 +60,31 @@ class AdvancedBreadcrumbExample extends StatelessWidget {
       separator: const Icon(Icons.chevron_right, size: 16.0),
       items: [
         JustBreadcrumbItem(
-          label: 'Beranda',
+          label: 'Home',
           icon: const Icon(Icons.home, size: 14.0),
           onTap: () => _navigateTo(context, '/'),
         ),
         JustBreadcrumbItem(
-          label: 'Manajemen Data',
+          label: 'Data Management',
           onTap: () => _navigateTo(context, '/data'),
         ),
         JustBreadcrumbItem(
-          label: 'Pengguna',
+          label: 'Users',
           onTap: () => _navigateTo(context, '/data/users'),
         ),
         JustBreadcrumbItem(
-          label: 'Profil Pengguna',
+          label: 'User Profile',
           onTap: () => _navigateTo(context, '/data/users/profile'),
         ),
         JustBreadcrumbItem(
-          label: 'Pengaturan Hak Akses',
-        ), // Halaman aktif
+          label: 'Access Permission Settings',
+        ), // Current active page
       ],
     );
   }
 
   void _navigateTo(BuildContext context, String path) {
-    print('Navigasi ke $path');
+    print('Navigate to $path');
   }
 }
 ```

@@ -57,11 +57,11 @@ Widget buildAdvancedDateRangePicker(BuildContext context, JustDateTimeRange? ran
     showWeekNumbers: true,
     presets: [
       JustDateRangePreset(
-        label: '7 Hari Terakhir',
+        label: 'Last 7 Days',
         resolve: () => JustDateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
       ),
       JustDateRangePreset(
-        label: 'Bulan Ini',
+        label: 'This Month',
         resolve: () => JustDateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
       ),
     ],

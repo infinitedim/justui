@@ -63,8 +63,8 @@ Di mana:
 Metode ekstensi pada `TextStyle` ini mengembalikan instans baru dengan ukuran font yang dihitung secara dinamis berdasarkan ukuran layar saat ini:
 
 ```dart
-// Contoh penerapan fluid pada TextStyle apa pun
-TextStyle gayaFluid = JustTypo.displayLg.fluid(
+// Example of applying fluid to any TextStyle
+TextStyle fluidStyle = JustTypo.displayLg.fluid(
   screenWidth: MediaQuery.sizeOf(context).width,
   minSize: 36.0,
   maxSize: 48.0,
@@ -98,16 +98,16 @@ Untuk kemudahan implementasi, JustUI menyediakan presets kelas helper `JustFluid
 Kamu cukup memanggil fungsi instans dengan melewatkan `BuildContext`:
 
 ```dart
-// Presets yang tersedia di JustFluidTypo:
-TextStyle fluidLg = JustFluidTypo.displayLg(context); // Penskalaan 36px <-> 48px
-TextStyle fluidMd = JustFluidTypo.displayMd(context); // Penskalaan 30px <-> 38px
-TextStyle fluidSm = JustFluidTypo.displaySm(context); // Penskalaan 24px <-> 32px
-TextStyle headLg  = JustFluidTypo.headingLg(context); // Penskalaan 20px <-> 24px
-TextStyle headMd  = JustFluidTypo.headingMd(context); // Penskalaan 18px <-> 20px
-TextStyle headSm  = JustFluidTypo.headingSm(context); // Penskalaan 16px <-> 18px
-TextStyle bodyLg  = JustFluidTypo.bodyLg(context);    // Penskalaan 15px <-> 16px
-TextStyle bodyMd  = JustFluidTypo.bodyMd(context);    // Penskalaan 13px <-> 14px
-TextStyle bodySm  = JustFluidTypo.bodySm(context);    // Penskalaan 11px <-> 12px
+// Available presets in JustFluidTypo:
+TextStyle fluidLg = JustFluidTypo.displayLg(context); // Scaling 36px <-> 48px
+TextStyle fluidMd = JustFluidTypo.displayMd(context); // Scaling 30px <-> 38px
+TextStyle fluidSm = JustFluidTypo.displaySm(context); // Scaling 24px <-> 32px
+TextStyle headLg  = JustFluidTypo.headingLg(context); // Scaling 20px <-> 24px
+TextStyle headMd  = JustFluidTypo.headingMd(context); // Scaling 18px <-> 20px
+TextStyle headSm  = JustFluidTypo.headingSm(context); // Scaling 16px <-> 18px
+TextStyle bodyLg  = JustFluidTypo.bodyLg(context);    // Scaling 15px <-> 16px
+TextStyle bodyMd  = JustFluidTypo.bodyMd(context);    // Scaling 13px <-> 14px
+TextStyle bodySm  = JustFluidTypo.bodySm(context);    // Scaling 11px <-> 12px
 ```
 
 ---
@@ -122,21 +122,21 @@ class TextCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Mendaftarkan widget HANYA pada aspek tipografi
+    // Registering widget ONLY on the typography aspect
     final typo = context.justTypo;
 
     return Column(
       crossAxisAlignment: .start,
       children: [
         Text(
-          'Ini Judul Halaman',
+          'This is a Page Title',
           style: typo.headingLg.copyWith(
             color: context.justColors.textPrimary,
           ),
         ),
         const SizedBox(height: 8.0),
         Text(
-          'Ini isi paragraf pendukung kartu yang bersih menggunakan Inter.',
+          'This is a clean supporting card paragraph body using Inter.',
           style: typo.bodyMd.copyWith(
             color: context.justColors.textSecondary,
           ),

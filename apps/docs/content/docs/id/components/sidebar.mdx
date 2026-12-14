@@ -45,11 +45,11 @@ class _BasicSidebarExampleState extends State<BasicSidebarExample> {
                 icon: Icon(Icons.dashboard_outlined),
               ),
               JustSidebarItem(
-                label: 'Transaksi',
+                label: 'Transactions',
                 icon: Icon(Icons.receipt_long),
               ),
               JustSidebarItem(
-                label: 'Pengaturan',
+                label: 'Settings',
                 icon: Icon(Icons.settings),
               ),
             ],
@@ -57,7 +57,7 @@ class _BasicSidebarExampleState extends State<BasicSidebarExample> {
           const VerticalDivider(width: 1.0),
           Expanded(
             child: Center(
-              child: Text('Konten Halaman Ke-$_selectedIdx'),
+              child: Text('Page Content #$_selectedIdx'),
             ),
           ),
         ],
@@ -116,7 +116,7 @@ class _AdvancedSidebarExampleState extends State<AdvancedSidebarExample> {
             ),
             footer: JustIconButton(
               icon: Icon(_isSidebarCollapsed ? Icons.chevron_right : Icons.chevron_left),
-              tooltip: _isSidebarCollapsed ? 'Buka Sidebar' : 'Tutup Sidebar',
+              tooltip: _isSidebarCollapsed ? 'Open Sidebar' : 'Close Sidebar',
               onPressed: () {
                 setState(() {
                   _isSidebarCollapsed = !_isSidebarCollapsed;
@@ -135,23 +135,23 @@ class _AdvancedSidebarExampleState extends State<AdvancedSidebarExample> {
                 icon: Icon(Icons.home),
               ),
               JustSidebarItem(
-                label: 'Manajemen Data',
+                label: 'Data Management',
                 icon: const Icon(Icons.folder_open),
                 children: [
                   JustSidebarItem(
-                    label: 'Daftar Klien',
+                    label: 'Client List',
                     icon: const Icon(Icons.people_outline),
                     onTap: () => _navigateTo('/clients'),
                   ),
                   JustSidebarItem(
-                    label: 'Hak Akses',
+                    label: 'Permissions',
                     icon: const Icon(Icons.lock_outline),
                     onTap: () => _navigateTo('/permissions'),
                   ),
                 ],
               ),
               const JustSidebarItem(
-                label: 'Laporan Analisis',
+                label: 'Analytics Reports',
                 icon: Icon(Icons.analytics),
               ),
             ],
@@ -159,7 +159,7 @@ class _AdvancedSidebarExampleState extends State<AdvancedSidebarExample> {
           const VerticalDivider(width: 1.0),
           Expanded(
             child: Center(
-              child: Text('Halaman aktif ke-$_selectedIdx'),
+              child: Text('Active page #$_selectedIdx'),
             ),
           ),
         ],
@@ -168,7 +168,7 @@ class _AdvancedSidebarExampleState extends State<AdvancedSidebarExample> {
   }
 
   void _navigateTo(String route) {
-    print('Navigasi ke: $route');
+    print('Navigating to: $route');
   }
 }
 ```

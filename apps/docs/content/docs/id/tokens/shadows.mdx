@@ -60,12 +60,12 @@ Metode ini menerima parameter:
 Sistem menggabungkan satu key shadow netral standar dengan satu ambient shadow yang diwarnai menggunakan `seedColor`:
 
 ```dart
-// Implementasi internal generator bayangan
+// Internal shadow generator implementation
 BoxShadow(
   offset: ambientOffset,
   blurRadius: ambientBlur,
   spreadRadius: ambientSpread,
-  // Memanfaatkan API warna modern untuk mengubah opasitas pendaran
+  // Leverages modern color API to adjust glow opacity
   color: seedColor.withValues(alpha: ambientOpacity),
 )
 ```
@@ -101,14 +101,14 @@ Salah satu keunggulan preset Neobrutalism JustUI adalah integrasi sinkronisasi y
 3. **Mencegah Visual Jitter**: Pergerakan translasi dan keruntuhan bayangan ini disinkronisasikan menggunakan `animations.instant` (`40ms` pada `JustMotionProfile.neobrutalism`, dibandingkan `50ms` pada `JustDuration.instant`), sehingga interaksi terasa responsif dan bebas jitter.
 
 ```dart
-// Contoh visualisasi efek tekan di JustThemeData:
+// Example of pressed effect visualization in JustThemeData:
 Widget buildPressEffect({
   required Widget child,
   required bool isPressed,
 }) {
   if (preset == JustThemePreset.neobrutalism) {
     return AnimatedContainer(
-      duration: animations.instant, // 40ms pada JustMotionProfile.neobrutalism
+      duration: animations.instant, // 40ms under JustMotionProfile.neobrutalism
       transform: Matrix4.translationValues(
         isPressed ? shadowOffset.dx : 0.0,
         isPressed ? shadowOffset.dy : 0.0,
@@ -117,7 +117,7 @@ Widget buildPressEffect({
       child: child,
     );
   }
-  // Mode default menggunakan efek skala mengecil
+  // Default mode uses shrinking scale effect
   return AnimatedScale(
     scale: isPressed ? 0.97 : 1.0,
     duration: animations.instant,
@@ -138,18 +138,18 @@ class ShadowedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Mendaftarkan widget HANYA pada aspek bayangan tema
+    // Registering widget ONLY on the shadow theme aspect
     final shadows = context.justShadows;
 
     return Container(
       decoration: BoxDecoration(
         color: context.justColors.card,
         border: Border.all(color: context.justColors.borderDefault),
-        boxShadow: shadows.md, // Mengonsumsi bayangan medium
+        boxShadow: shadows.md, // Consuming medium shadow
       ),
       child: const Padding(
         padding: .all(16.0),
-        child: Text('Kartu Berbayangan Dinamis'),
+        child: Text('Dynamic Shadowed Card'),
       ),
     );
   }

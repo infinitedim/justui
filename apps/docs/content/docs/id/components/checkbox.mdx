@@ -39,7 +39,7 @@ class _CheckboxBasicDemoState extends State<CheckboxBasicDemo> {
   Widget build(BuildContext context) {
     return JustCheckbox(
       value: _isAccepted,
-      label: const Text('Saya menyetujui syarat dan ketentuan penggunaan'),
+      label: const Text('I agree to the terms and conditions of use'),
       onChanged: (val) {
         setState(() {
           _isAccepted = val;
@@ -73,7 +73,7 @@ class _CheckboxGroupDemoState extends State<CheckboxGroupDemo> {
     final int checkedCount = _childValues.where((val) => val).length;
     if (checkedCount == 0) return false;
     if (checkedCount == _childValues.length) return true;
-    return null; // Status campuran (Indeterminate)
+    return null; // Indeterminate State
   }
 
   void _onParentChanged(bool? val) {
@@ -91,11 +91,11 @@ class _CheckboxGroupDemoState extends State<CheckboxGroupDemo> {
       crossAxisAlignment: .start,
       spacing: context.justSpacing.sm,
       children: [
-        // Checkbox Induk dengan status campuran
+        // Parent Checkbox with indeterminate status
         JustCheckbox(
           value: _parentValue,
           label: Text(
-            'Pilih Semua Item',
+            'Select All Items',
             style: context.justTypo.headingSm,
           ),
           onChanged: _onParentChanged,
@@ -107,7 +107,7 @@ class _CheckboxGroupDemoState extends State<CheckboxGroupDemo> {
             children: List.generate(_childValues.length, (index) {
               return JustCheckbox(
                 value: _childValues[index],
-                label: Text('Item Pilihan ${index + 1}'),
+                label: Text('Selection Item ${index + 1}'),
                 onChanged: (val) {
                   setState(() {
                     _childValues[index] = val ?? false;

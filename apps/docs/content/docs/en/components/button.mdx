@@ -212,7 +212,7 @@ class _CheckoutActionsState extends State<CheckoutActions> {
 
 ## Accessibility
 
-1. **Minimum touch targets.** Even when the button size is set to `.xs` or `.sm`, JustUI guarantees the interactive touch target area still has a minimum physical size of **48x48px** according to WCAG AA guidelines. This is implemented internally through a `ConstrainedBox` wrapper and an expanded hit-test area.
+1. **Minimum touch targets.** For `.xs` and `.sm` sizes, `ConstrainedBox` provides a touch target of at least 48 x 48 logical pixels.
 2. **Mandatory semantic description.** For `JustIconButton`, the `tooltip` parameter must be provided (`assert(tooltip != null)`). This ensures that screen readers can announce the button function description to users with visual impairments.
 3. **Visible focus indicator.** When the button is accessed using a keyboard or other controller, a thick, high-contrast focus indicator is displayed around the button through the internal `FocusIndicator` helper widget.
 4. **Automatic icon coloring.** Through `IconTheme.merge`, icon colors are automatically adjusted to match the contrast color of the active button status (for example, becoming high-contrast white when the primary button is active, or pale gray when disabled).

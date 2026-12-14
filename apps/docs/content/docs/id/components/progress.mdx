@@ -40,13 +40,13 @@ Widget buildBasicProgress(BuildContext context) {
   return Column(
     spacing: context.justSpacing.md,
     children: const [
-      // Progress Bar Linier (Selesai 50%)
+      // Linear Progress Bar (50% complete)
       JustProgress(
         value: 0.5,
-        showLabel: true, // Menampilkan '50%'
+        showLabel: true, // Displays '50%'
       ),
 
-      // Progress Bar Linier Indeterminate (Berputar secara kontinu)
+      // Indeterminate Linear Loader (Loops continuously)
       JustProgress(
         value: null,
       ),
@@ -68,13 +68,13 @@ Widget buildCircularProgress(BuildContext context) {
   return Row(
     spacing: context.justSpacing.lg,
     children: const [
-      // Progress Melingkar Determinate
+      // Determinate Circular Progress
       JustProgress.circular(
         value: 0.75,
         size: .lg,
       ),
 
-      // Spinner Melingkar Indeterminate
+      // Indeterminate Circular Spinner
       JustProgress.circular(
         value: null,
         size: .md,

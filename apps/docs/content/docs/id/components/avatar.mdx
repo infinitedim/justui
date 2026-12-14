@@ -32,21 +32,21 @@ Widget buildBasicAvatars(BuildContext context) {
   return Row(
     spacing: context.justSpacing.md,
     children: [
-      // Avatar dengan URL Gambar
+      // Avatar with Image URL
       JustAvatar(
         imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb',
         name: 'Sara Wijaya',
       ),
 
-      // Fallback ke Inisial Nama (Menghasilkan warna background konsisten)
+      // Fallback to Name Initials (Generates a consistent background color)
       JustAvatar(
         name: 'Budi Santoso',
       ),
 
-      // Fallback ke Ikon
+      // Fallback to Icon
       JustAvatar(
         icon: Icons.group_outlined,
-        name: 'Grup Pengembang',
+        name: 'Developer Group',
       ),
     ],
   );
@@ -67,7 +67,7 @@ Widget buildAdvancedAvatars(BuildContext context) {
   return Column(
     spacing: context.justSpacing.lg,
     children: [
-      // Avatar Kotak dengan Status Online
+      // Square Avatar with Online Status
       JustAvatar(
         name: 'Rian Hidayat',
         shape: .rounded,
@@ -75,7 +75,7 @@ Widget buildAdvancedAvatars(BuildContext context) {
         statusDot: .online,
       ),
 
-      // Pengelompokan Avatar (Avatar Group) dengan Maksimal Tampilan
+      // Avatar Grouping with Maximum Display
       JustAvatarGroup(
         avatars: [
           JustAvatar(name: 'Ahmad Faiz'),
@@ -83,9 +83,9 @@ Widget buildAdvancedAvatars(BuildContext context) {
           JustAvatar(name: 'Citra Dewi'),
           JustAvatar(name: 'Dedi Setiadi'),
         ],
-        maxDisplay: 3, // Menampilkan 3 avatar, sisanya (+1) sebagai lencana angka
+        maxDisplay: 3, // Displays 3 avatars, the rest (+1) as a count badge
         size: .md,
-        overlap: 10.0, // Jarak tumpang-tindih horizontal antar avatar
+        overlap: 10.0, // Horizontal overlap distance between avatars
       ),
     ],
   );
@@ -130,7 +130,7 @@ JustUI menjamin komponen `JustAvatar` tidak akan memicu kesalahan visual layar (
 2. **Kalkulasi Warna Deterministik**:
    Warna latar belakang inisial nama ditentukan secara konsisten menggunakan kode hash nama pengguna:
    ```text
-   Indeks Warna = name.hashCode.abs() % panjang_daftar_warna_tema
+   Color Index = name.hashCode.abs() % theme_color_list_length
    ```
    Hal ini menjamin bahwa setiap pengguna dengan nama yang sama akan selalu mendapatkan warna latar belakang avatar yang konsisten setiap kali aplikasi dimuat ulang.
 3. **Vektor Silhouette Kanvas (`PersonFallbackPainter`)**:

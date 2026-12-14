@@ -47,15 +47,15 @@ class _SelectBasicDemoState extends State<SelectBasicDemo> {
   @override
   Widget build(BuildContext context) {
     return JustSelect<String>(
-      label: 'Buah Favorit',
-      placeholder: 'Pilih buah...',
+      label: 'Favorite Fruit',
+      placeholder: 'Select a fruit...',
       value: _selectedFruit,
       options: const [
-        JustSelectOption(value: 'apple', label: 'Apel'),
-        JustSelectOption(value: 'banana', label: 'Pisang'),
+        JustSelectOption(value: 'apple', label: 'Apple'),
+        JustSelectOption(value: 'banana', label: 'Banana'),
         JustSelectOption.divider(),
-        JustSelectOption(value: 'cherry', label: 'Ceri', enabled: false), // Opsi nonaktif
-        JustSelectOption(value: 'orange', label: 'Jeruk'),
+        JustSelectOption(value: 'cherry', label: 'Cherry', enabled: false), // Disabled option
+        JustSelectOption(value: 'orange', label: 'Orange'),
       ],
       onChanged: (val) {
         setState(() {
@@ -87,19 +87,19 @@ class _SelectAdvancedDemoState extends State<SelectAdvancedDemo> {
   String? _selectedLanguage;
 
   static const List<JustSelectOption<String>> _languages = [
-    JustSelectOption(value: 'en', label: 'Bahasa Inggris', icon: Icon(Icons.language)),
-    JustSelectOption(value: 'id', label: 'Bahasa Indonesia', icon: Icon(Icons.language)),
-    JustSelectOption(value: 'jp', label: 'Bahasa Jepang', icon: Icon(Icons.language)),
-    JustSelectOption(value: 'fr', label: 'Bahasa Prancis', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'en', label: 'English', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'id', label: 'Indonesian', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'jp', label: 'Japanese', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'fr', label: 'French', icon: Icon(Icons.language)),
   ];
 
   @override
   Widget build(BuildContext context) {
     return JustSelect<String>(
-      label: 'Bahasa Preferensi',
+      label: 'Preferred Language',
       value: _selectedLanguage,
       options: _languages,
-      searchable: true, // Mengaktifkan bidang input pencarian
+      searchable: true, // Enables searching text input
       size: .md,
       prefixIcon: const Icon(Icons.translate),
       maxDropdownHeight: 250,
@@ -132,14 +132,14 @@ class _SelectInlineDemoState extends State<SelectInlineDemo> {
   String _billingCycle = 'monthly';
 
   static const List<JustSelectOption<String>> _cycles = [
-    JustSelectOption(value: 'monthly', label: 'Bulanan'),
-    JustSelectOption(value: 'yearly', label: 'Tahunan'),
+    JustSelectOption(value: 'monthly', label: 'Monthly'),
+    JustSelectOption(value: 'yearly', label: 'Yearly'),
   ];
 
   @override
   Widget build(BuildContext context) {
     return JustSelect<String>(
-      label: 'Siklus tagihan',
+      label: 'Billing cycle',
       value: _billingCycle,
       options: _cycles,
       inlineDropdown: true,

@@ -18,7 +18,7 @@ Aksesibilitas kontras diukur berdasarkan perbandingan luminansi relatif ($L$) an
 Formula rasio kontras WCAG 2.0 adalah:
 
 ```text
-Rasio Kontras = (L1 + 0.05) / (L2 + 0.05)
+Contrast Ratio = (L1 + 0.05) / (L2 + 0.05)
 ```
 
 Di mana $L_1$ adalah luminansi relatif warna yang lebih terang, dan $L_2$ adalah luminansi relatif warna yang lebih gelap. Penambahan konstanta `0.05` berfungsi untuk mencegah pembagian dengan nol ketika mendeteksi hitam pekat, serta mengimbangi adaptasi mata manusia terhadap efek pendaran cahaya (_glare_).
@@ -73,7 +73,7 @@ Tombol tanpa teks (seperti `JustIconButton`) sering kali membingungkan pembaca l
 JustUI menerapkan penegasan ketat pada tingkat kompilasi:
 
 ```dart
-assert(tooltip != null, 'Tombol ikon wajib memiliki tooltip untuk aksesibilitas pembaca layar.');
+assert(tooltip != null, 'Icon buttons must have a tooltip for screen reader accessibility.');
 ```
 
 Tooltip ini secara otomatis dibaca sebagai label deskripsi semantik ketika pengguna pembaca layar mengarahkan fokus ke tombol tersebut.

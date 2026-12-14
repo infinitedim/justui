@@ -56,7 +56,7 @@ import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget buildTrigger(BuildContext context) {
   return JustButton(
-    label: 'Buka Bottom Drawer',
+    label: 'Open Bottom Drawer',
     onPressed: () {
       context.justSheet.show(
         direction: .bottom,
@@ -66,15 +66,15 @@ Widget buildTrigger(BuildContext context) {
             mainAxisSize: .min,
             spacing: context.justSpacing.md,
             children: [
-              Text('Opsi Drawer', style: context.justTypo.headingMd),
+              Text('Drawer Options', style: context.justTypo.headingMd),
               ListTile(
                 leading: const Icon(Icons.share),
-                title: const Text('Bagikan Item'),
+                title: const Text('Share Item'),
                 onTap: () => Navigator.of(context).pop('share'),
               ),
               ListTile(
                 leading: const Icon(Icons.link),
-                title: const Text('Salin Tautan'),
+                title: const Text('Copy Link'),
                 onTap: () => Navigator.of(context).pop('copy'),
               ),
             ],
@@ -99,7 +99,7 @@ void showLeftSidebarSheet(BuildContext context) {
   context.justSheet.show(
     direction: .left,
     draggable: true,
-    size: 0.75, // Mengambil 75% dari lebar viewport
+    size: 0.75, // Occupies 75% of the viewport width
     content: SafeArea(
       child: Padding(
         padding: .all(context.justSpacing.md),
@@ -107,15 +107,15 @@ void showLeftSidebarSheet(BuildContext context) {
           crossAxisAlignment: .start,
           spacing: context.justSpacing.md,
           children: [
-            Text('Menu Navigasi', style: context.justTypo.headingMd),
+            Text('Navigation Menu', style: context.justTypo.headingMd),
             const Divider(),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Beranda'),
+              child: const Text('Home'),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Profil'),
+              child: const Text('Profile'),
             ),
           ],
         ),
@@ -144,8 +144,8 @@ Widget buildInlineSheet(BuildContext context) {
       crossAxisAlignment: .start,
       spacing: context.justSpacing.xs,
       children: [
-        Text('Ubah tata letak', style: context.justTypo.headingMd),
-        const Text('Atur kepadatan sidebar dan spasi.'),
+        Text('Edit layout', style: context.justTypo.headingMd),
+        const Text('Adjust sidebar density and spacing.'),
       ],
     ),
   );

@@ -39,16 +39,16 @@ class _BasicBottomNavExampleState extends State<BasicBottomNavExample> {
         },
         items: const [
           JustBottomNavItem(
-            label: 'Beranda',
+            label: 'Home',
             icon: Icon(Icons.home_outlined),
             activeIcon: Icon(Icons.home),
           ),
           JustBottomNavItem(
-            label: 'Cari',
+            label: 'Search',
             icon: Icon(Icons.search),
           ),
           JustBottomNavItem(
-            label: 'Profil',
+            label: 'Profile',
             icon: Icon(Icons.person_outline),
             activeIcon: Icon(Icons.person),
           ),
@@ -88,29 +88,29 @@ class _AdvancedBottomNavExampleState extends State<AdvancedBottomNavExample> {
           variant: .floating,
           showLabels: true,
           onItemSelected: (index) {
-            HapticFeedback.lightImpact(); // Memberikan getaran haptic ringan
+            HapticFeedback.lightImpact(); // Provides light haptic vibration
             setState(() {
               _currentIndex = index;
             });
           },
           items: const [
             JustBottomNavItem(
-              label: 'Beranda',
+              label: 'Home',
               icon: Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home),
             ),
             JustBottomNavItem(
-              label: 'Pesan',
+              label: 'Messages',
               icon: Icon(Icons.chat_bubble_outline),
               activeIcon: Icon(Icons.chat_bubble),
             ),
             JustBottomNavItem(
-              label: 'Keranjang',
+              label: 'Cart',
               icon: Icon(Icons.shopping_cart_outlined),
               activeIcon: Icon(Icons.shopping_cart),
             ),
             JustBottomNavItem(
-              label: 'Akun',
+              label: 'Account',
               icon: Icon(Icons.account_circle_outlined),
               activeIcon: Icon(Icons.account_circle),
             ),

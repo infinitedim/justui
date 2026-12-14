@@ -34,7 +34,7 @@ class BasicScrollAreaExample extends StatelessWidget {
           children: List.generate(
             50,
             (index) => ListTile(
-              title: Text('Item Ke-$index'),
+              title: Text('Item #$index'),
             ),
           ),
         ),
@@ -61,18 +61,18 @@ class AdvancedScrollAreaExample extends StatefulWidget {
 }
 
 class _AdvancedScrollAreaExampleState extends State<AdvancedScrollAreaExample> {
-  final List<String> _items = List.generate(20, (index) => 'Item Awal Ke-$index');
+  final List<String> _items = List.generate(20, (index) => 'Initial Item #$index');
   bool _isLoadingMore = false;
 
   void _loadMoreData() async {
     if (_isLoadingMore) return;
     setState(() => _isLoadingMore = true);
 
-    // Simulasi delay jaringan
+    // Network delay simulation
     await Future.delayed(const Duration(seconds: 2));
 
     setState(() {
-      _items.addAll(List.generate(10, (index) => 'Item Tambahan Ke-${_items.length + index}'));
+      _items.addAll(List.generate(10, (index) => 'Additional Item #${_items.length + index}'));
       _isLoadingMore = false;
     });
   }
@@ -93,10 +93,10 @@ class _AdvancedScrollAreaExampleState extends State<AdvancedScrollAreaExample> {
         scrollToTopButton: true,
         scrollToTopThreshold: 300.0,
         keyboardScrollStep: 60.0,
-        onReachBottom: _loadMoreData, // Memicu muat data saat mendekati batas bawah
+        onReachBottom: _loadMoreData, // Triggers data load when approaching bottom
         child: ListView.builder(
           shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(), // Scroll dikontrol penuh oleh JustScrollArea
+          physics: const NeverScrollableScrollPhysics(), // Scroll fully controlled by JustScrollArea
           itemCount: _items.length + (_isLoadingMore ? 1 : 0),
           itemBuilder: (context, index) {
             if (index == _items.length) {

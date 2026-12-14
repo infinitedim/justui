@@ -38,12 +38,12 @@ Widget buildBasicAccordion(BuildContext context) {
   return JustAccordion(
     items: const [
       JustAccordionItem(
-        title: 'Apa itu JustUI?',
-        content: Text('JustUI adalah library komponen copy-paste untuk Flutter yang terinspirasi oleh shadcn/ui.'),
+        title: 'What is JustUI?',
+        content: Text('JustUI is a copy-paste component library for Flutter inspired by shadcn/ui.'),
       ),
       JustAccordionItem(
-        title: 'Apakah memerlukan dependensi eksternal?',
-        content: Text('Tidak, JustUI dirancang dengan zero-dependency footprint yang hanya mengandalkan Flutter SDK.'),
+        title: 'Does it require external dependencies?',
+        content: Text('No, JustUI is designed to have a zero-dependency footprint, relying only on Flutter SDK.'),
       ),
     ],
   );
@@ -65,31 +65,31 @@ class AccordionAdvancedDemo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return JustAccordion(
-      variant: .contained, // Dikelompokkan dalam satu kontainer
-      allowMultiple: true, // Membuka beberapa panel secara bersamaan
-      initialExpanded: const {0}, // Item pertama terbuka secara default
+      variant: .contained, // Grouped within a single container
+      allowMultiple: true, // Expand multiple panels simultaneously
+      initialExpanded: const {0}, // First item expanded by default
       items: const [
         JustAccordionItem(
-          title: 'Pengaturan Akun',
-          subtitle: Text('Kelola profil dan kredensial kamu'),
+          title: 'Account Settings',
+          subtitle: Text('Manage your profile and credentials'),
           leading: Icon(Icons.person_outline),
           content: Padding(
             padding: .symmetric(vertical: 8.0),
-            child: Text('Ubah nama, alamat email, atau perbarui kata sandi kamu di sini.'),
+            child: Text('Edit your name, email address, or update password here.'),
           ),
         ),
         JustAccordionItem(
-          title: 'Preferensi Notifikasi',
-          subtitle: Text('Atur peringatan email dan notifikasi push'),
+          title: 'Notification Preferences',
+          subtitle: Text('Configure email and push alerts'),
           leading: Icon(Icons.notifications_outlined),
           content: Padding(
             padding: .symmetric(vertical: 8.0),
-            child: Text('Aktifkan atau nonaktifkan peringatan untuk peristiwa keamanan, pesan, dan laporan.'),
+            child: Text('Toggle alerts for security events, messages, and reports.'),
           ),
         ),
       ],
       onChanged: (expandedIndices) {
-        print('Bagian aktif: $expandedIndices');
+        print('Active sections: $expandedIndices');
       },
     );
   }

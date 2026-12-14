@@ -26,14 +26,14 @@ class BasicTabsExample extends StatelessWidget {
     return JustTabs(
       tabs: [
         JustTab(
-          label: 'Profil',
+          label: 'Profile',
           icon: const Icon(Icons.person),
-          content: const Center(child: Text('Konten Profil Pengguna')),
+          content: const Center(child: Text('User Profile Content')),
         ),
         JustTab(
-          label: 'Pengaturan',
+          label: 'Settings',
           icon: const Icon(Icons.settings),
-          content: const Center(child: Text('Konten Pengaturan')),
+          content: const Center(child: Text('Settings Content')),
         ),
       ],
     );
@@ -81,26 +81,26 @@ class _AdvancedTabsExampleState extends State<AdvancedTabsExample> {
       isScrollable: true,
       tabs: [
         JustTab(
-          label: 'Akun',
+          label: 'Account',
           icon: const Icon(Icons.account_circle),
           content: const AccountSettingsView(),
         ),
         JustTab(
-          label: 'Keamanan',
+          label: 'Security',
           icon: const Icon(Icons.security),
           content: const SecuritySettingsView(),
           badge: const JustBadge.dot(color: .error),
         ),
         JustTab(
-          label: 'Notifikasi',
+          label: 'Notifications',
           icon: const Icon(Icons.notifications),
           content: const NotificationSettingsView(),
         ),
         JustTab(
-          label: 'Riwayat Transaksi',
+          label: 'Transaction History',
           icon: const Icon(Icons.history),
           content: const TransactionHistoryView(),
-          enabled: false, // Tab dinonaktifkan secara visual dan fungsional
+          enabled: false, // Tab visually and functionally disabled
         ),
       ],
     );

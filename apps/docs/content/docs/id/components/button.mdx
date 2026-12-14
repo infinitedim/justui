@@ -3,24 +3,25 @@ title: Button
 description: Komponen tombol interaktif utama dengan dukungan animasi sentuh terintegrasi dan tombol ikon khusus.
 ---
 
-# Button
+Gunakan `JustButton` untuk menjalankan tindakan atau membuka tujuan navigasi. Tombol ini memiliki label, widget opsional sebelum atau sesudah label, dan status pemuatan bawaan. `JustIconButton` menampilkan ikon saja. Kedua komponen tidak bergantung pada Material.
 
-Komponen `JustButton` dan `JustIconButton` adalah elemen interaktif utama yang digunakan untuk memicu tindakan atau navigasi. Komponen ini dirancang tanpa dependensi Material eksternal, menawarkan performa tinggi, animasi sentuh yang halus, serta kepatuhan penuh terhadap standar aksesibilitas.
+## Playground
 
----
+Ubah properti untuk melihat perubahan pada tombol dan kode Dart.
 
-## Deskripsi
+<ButtonPlayground />
 
-- **`JustButton`**: Tombol standar dengan label teks yang dapat dikombinasikan dengan ikon di bagian depan (`leading`) atau belakang (`trailing`). Tombol ini mendukung status loading bawaan dengan pemutar progres.
-- **`JustIconButton`**: Tombol khusus berbentuk lingkaran atau persegi yang hanya menampilkan ikon tanpa label teks. Komponen ini mewajibkan parameter `tooltip` untuk menjamin keterbacaan oleh pembaca layar (_screen reader_).
+## Tambahkan ke proyek
 
----
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
-## Usage
+```bash
+justui add button
+```
 
-### Basic Usage
+## Penggunaan
 
-Contoh penggunaan dasar untuk `JustButton` dan `JustIconButton`:
+### Dasar
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -33,26 +34,24 @@ Widget buildBasicButtons(BuildContext context) {
   return Row(
     spacing: context.justSpacing.md,
     children: [
-      // JustButton Standar
+      // Standard JustButton
       JustButton(
-        label: 'Simpan',
-        onPressed: () => print('Tombol ditekan'),
+        label: 'Save',
+        onPressed: () => print('Button pressed'),
       ),
 
-      // JustIconButton Standar
+      // Standard JustIconButton
       JustIconButton(
         icon: const Icon(Icons.share),
-        tooltip: 'Bagikan dokumen ini',
-        onPressed: () => print('Bagikan diklik'),
+        tooltip: 'Share this document',
+        onPressed: () => print('Share clicked'),
       ),
     ],
   );
 }
 ```
 
-### Advanced Usage
-
-Contoh penggunaan tingkat lanjut yang menunjukkan variasi ukuran, ikon, status loading, dan full-width:
+### Ukuran, ikon, pemuatan, dan lebar penuh
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -64,25 +63,25 @@ Widget buildAdvancedButtons(BuildContext context) {
   return Column(
     spacing: context.justSpacing.lg,
     children: [
-      // Tombol Destructive dengan Ikon di Depan
+      // Destructive Button with Front Icon
       JustButton(
-        label: 'Hapus Akun',
+        label: 'Delete Account',
         variant: .destructive,
         size: .lg,
         leading: const Icon(Icons.delete_outline),
         onPressed: () => _showDeleteDialog(context),
       ),
 
-      // Tombol dalam Keadaan Loading (Menampilkan Progress Spinner)
+      // Button in Loading State (Displays Progress Spinner)
       JustButton(
-        label: 'Memproses...',
+        label: 'Processing...',
         isLoading: true,
         onPressed: () {},
       ),
 
-      // Tombol Lebar Penuh (Full Width)
+      // Full Width Button
       JustButton(
-        label: 'Lanjutkan ke Pembayaran',
+        label: 'Proceed to Payment',
         isFullWidth: true,
         size: .xl,
         trailing: const Icon(Icons.arrow_forward),
@@ -93,9 +92,93 @@ Widget buildAdvancedButtons(BuildContext context) {
 }
 ```
 
----
+## Penggunaan lanjutan
 
-## API Reference (Props)
+Contoh ini mengelompokkan tindakan checkout. Tombol pembayaran menjalankan proses asinkron, menampilkan status pemuatan, lalu dinonaktifkan setelah pembayaran selesai. Tindakan sekunder berada di samping tombol ikon destruktif. Tindakan bantuan memakai tombol tautan. Pratinjau mengikuti urutan status yang sama dengan kode.
+
+<Tabs items={['Kode', 'Pratinjau']}>
+<Tab value="Kode">
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/button/just_icon_button.dart';
+
+class CheckoutActions extends StatefulWidget {
+  const CheckoutActions({super.key});
+
+  @override
+  State<CheckoutActions> createState() => _CheckoutActionsState();
+}
+
+class _CheckoutActionsState extends State<CheckoutActions> {
+  bool _paying = false;
+  bool _paid = false;
+
+  Future<void> _pay() async {
+    setState(() => _paying = true);
+    await api.charge(amount: 49.00);
+    setState(() {
+      _paying = false;
+      _paid = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      spacing: context.justSpacing.md,
+      children: [
+        JustButton(
+          label: _paid ? 'Paid' : 'Pay now',
+          isLoading: _paying,
+          isDisabled: _paid,
+          isFullWidth: true,
+          size: .lg,
+          trailing: const Icon(Icons.lock_outline),
+          onPressed: _pay,
+        ),
+        Row(
+          spacing: context.justSpacing.sm,
+          children: [
+            Expanded(
+              child: JustButton(
+                label: 'Save draft',
+                variant: .secondary,
+                isFullWidth: true,
+                onPressed: _saveDraft,
+              ),
+            ),
+            JustIconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'Discard order',
+              variant: .destructive,
+              onPressed: _confirmDiscard,
+            ),
+          ],
+        ),
+        JustButton(
+          label: 'Need help?',
+          variant: .link,
+          onPressed: _openSupport,
+        ),
+      ],
+    );
+  }
+}
+```
+
+</Tab>
+<Tab value="Pratinjau">
+
+<CheckoutDemo />
+
+</Tab>
+</Tabs>
+
+## Referensi API
 
 ### JustButton
 
@@ -127,31 +210,9 @@ Widget buildAdvancedButtons(BuildContext context) {
 | `style`        | `JustButtonStyle?`  | `null`                 | Meng-override gaya desain tombol ikon secara spesifik.                                       |
 | `enableHaptic` | `bool?`             | `null`                 | Mengaktifkan umpan balik getaran ringan (_haptic feedback_) saat tombol ditekan.             |
 
----
+## Aksesibilitas
 
-## Theming & Accessibility
-
-### Visual Presets
-
-Gaya visual tombol sangat bergantung pada preset tema aktif yang dikonfigurasi melalui `JustThemeProvider`:
-
-- **Default Preset**:
-  - Tombol memiliki kelengkungan sudut yang dinamis (mengikuti `radius.md` atau `radius.full`).
-  - Animasi sentuh menggunakan `AnimatedScale` yang memberikan efek menekan ke dalam dengan memperkecil ukuran tombol secara dinamis ke skala `0.97` selama transisi.
-  - Kontras warna teks dengan latar belakang dievaluasi secara dinamis menggunakan algoritma `_makeAccessible` berbasis HSL.
-
-- **Neobrutalism Preset**:
-  - Tombol dipaksa memiliki border tebal berwarna hitam pekat (`colors.textPrimary`) sebesar `2.5` di semua status (hover, pressed, focused, disabled) tanpa transisi warna border ke warna primer.
-  - Penyesuaian kontras dinamis HSL dilewati (_bypass_) demi mempertahankan warna solid asli neobrutalism.
-  - Untuk mencegah _visual drift_ (pergeseran visual yang tidak sinkron) saat ditekan, durasi animasi disetel ke `animations.instant` (50ms). Tombol berpindah posisi secara fisik (translasi X/Y) bersamaan dengan hilangnya bayangan padat dibelakangnya secara instan.
-
-### Accessibility (WCAG AA Compliance)
-
-1. **Target Sentuh Minimum (Touch Targets)**:
-   Meskipun ukuran tombol disetel ke `.xs` atau `.sm`, JustUI menjamin area target sentuh interaktif tetap memiliki ukuran fisik minimal **48x48px** sesuai pedoman WCAG AA. Ini diimplementasikan secara internal melalui pembungkus `ConstrainedBox` dan area hit-test yang diperluas.
-2. **Deskripsi Semantik Wajib**:
-   Untuk `JustIconButton`, parameter `tooltip` wajib diberikan (`assert(tooltip != null)`). Hal ini memastikan bahwa pembaca layar (_screen reader_) dapat membacakan deskripsi fungsi tombol kepada pengguna dengan keterbatasan penglihatan.
-3. **Indikator Fokus Visual (Focus Ring)**:
-   Ketika tombol diakses menggunakan keyboard atau kontroler lainnya, indikator fokus yang tebal dan kontras tinggi akan ditampilkan di sekeliling tombol melalui widget pembantu internal `FocusIndicator`.
-4. **Pewarnaan Ikon Otomatis**:
-   Melalui `IconTheme.merge`, warna ikon secara otomatis disesuaikan dengan kontras warna status tombol aktif (misalnya menjadi putih kontras tinggi saat tombol utama aktif, atau abu-abu pudar saat dinonaktifkan).
+1. **Target sentuh minimum.** Untuk ukuran `.xs` dan `.sm`, `ConstrainedBox` menyediakan area sentuh minimal 48 x 48 piksel logis.
+2. **Deskripsi semantik wajib.** Sertakan `tooltip` pada `JustIconButton`. Assert `tooltip != null` memeriksa nilai tersebut dalam mode debug. Pembaca layar memakai label ini untuk mengumumkan fungsi tombol.
+3. **Indikator fokus.** Saat tombol menerima fokus dari keyboard atau kontroler, `FocusIndicator` menampilkan indikator fokus di sekelilingnya.
+4. **Warna ikon otomatis.** `IconTheme.merge` menyesuaikan warna ikon dengan status tombol, termasuk saat tombol dinonaktifkan.

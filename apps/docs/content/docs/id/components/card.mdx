@@ -35,11 +35,11 @@ Widget buildBasicCard(BuildContext context) {
       spacing: context.justSpacing.xs,
       children: [
         Text(
-          'Pemberitahuan Sistem',
+          'System Notification',
           style: context.justTypo.headingSm,
         ),
         Text(
-          'Pembaruan perangkat lunak versi terbaru telah berhasil diunduh dan siap dipasang.',
+          'The latest software update has been successfully downloaded and is ready to install.',
           style: context.justTypo.bodySm,
         ),
       ],
@@ -61,14 +61,14 @@ import 'package:your_app/widgets/card/just_card.dart';
 Widget buildAdvancedCard(BuildContext context) {
   return JustCard(
     variant: .elevated,
-    onTap: () => print('Kartu diklik'),
+    onTap: () => print('Card clicked'),
     header: JustCardHeader(
       child: Column(
         crossAxisAlignment: .start,
         spacing: context.justSpacing.xxs,
         children: [
-          const JustCardTitle(child: Text('Statistik Penjualan')),
-          const JustCardDescription(child: Text('Laporan bulanan kuartal kedua 2026')),
+          const JustCardTitle(child: Text('Sales Statistics')),
+          const JustCardDescription(child: Text('Monthly report for Q2 2026')),
         ],
       ),
     ),
@@ -78,13 +78,13 @@ Widget buildAdvancedCard(BuildContext context) {
         spacing: context.justSpacing.sm,
         children: [
           JustButton(
-            label: 'Unduh CSV',
+            label: 'Download CSV',
             variant: .ghost,
             size: .sm,
             onPressed: () {},
           ),
           JustButton(
-            label: 'Lihat Detail',
+            label: 'View Details',
             size: .sm,
             onPressed: () {},
           ),
@@ -97,12 +97,12 @@ Widget buildAdvancedCard(BuildContext context) {
         spacing: context.justSpacing.sm,
         children: [
           Text(
-            'Total Pendapatan: Rp 124.500.000',
+            'Total Revenue: Rp 124,500,000',
             style: context.justTypo.headingLg.copyWith(
               color: context.justColors.textPrimary,
             ),
           ),
-          const Text('Peningkatan sebesar 12% dibandingkan bulan lalu.'),
+          const Text('An increase of 12% compared to last month.'),
         ],
       ),
     ),

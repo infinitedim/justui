@@ -85,16 +85,16 @@ class AdvancedSkeletonExample extends StatelessWidget {
         children: [
           Row(
             children: [
-              // Mengabaikan pemuatan skeleton agar tombol kembali tetap terlihat normal & interaktif
+              // Ignores skeleton loading so the back button remains visible normal & interactive
               JustSkeletonIgnore(
                 child: JustIconButton(
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () => Navigator.pop(context),
-                  tooltip: 'Kembali',
+                  tooltip: 'Back',
                 ),
               ),
               const SizedBox(width: 12.0),
-              // Menggunakan pembuat lingkaran manual skeleton
+              // Using manual circle skeleton builder
               const JustSkeleton.circle(size: 48.0),
               const SizedBox(width: 12.0),
               Expanded(
@@ -110,7 +110,7 @@ class AdvancedSkeletonExample extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24.0),
-          // Memaksa subtree yang kompleks melebur menjadi satu blok kotak abu-abu polos tunggal
+          // Forces complex subtree to merge into a single solid gray block
           JustSkeletonAtomic(
             child: Container(
               padding: const .all(16),
@@ -119,7 +119,7 @@ class AdvancedSkeletonExample extends StatelessWidget {
                 children: const [
                   Icon(Icons.star, color: Colors.amber),
                   SizedBox(width: 8.0),
-                  Text('Ulasan Bintang 5'),
+                  Text('5 Star Review'),
                 ],
               ),
             ),
