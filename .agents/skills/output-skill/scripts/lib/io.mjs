@@ -189,6 +189,7 @@ function hasGitHead(root, overrides) {
   try {
     execFileSync("git", [...GIT_BASE_OPTS, ...overrides, "rev-parse", "--verify", "--quiet", "HEAD"], {
       cwd: root,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat" },
       stdio: ["ignore", "ignore", "ignore"],
     });
     return true;

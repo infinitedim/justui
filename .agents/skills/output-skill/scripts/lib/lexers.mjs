@@ -18,7 +18,7 @@ function readQuoted(text, start, quote, allowMultiline) {
   while (i < text.length) {
     const ch = text[i];
     if (ch === "\\") {
-      i += 2;
+      i = Math.min(i + 2, text.length);
       continue;
     }
     if (ch === quote) return i + 1;
@@ -84,6 +84,8 @@ function readRegexLiteral(text, start, prevSig, prevWord, deadCache) {
     (inClass ? visitedIn : visitedOut).push(i);
     const ch = text[i];
     if (ch === "\\") {
+      const next = text[i + 1];
+      if (next === undefined || next === "\n" || next === "\r") break;
       i += 2;
       continue;
     }

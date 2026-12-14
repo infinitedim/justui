@@ -73,48 +73,56 @@ function leadingSpaces(line) {
   return count;
 }
 
-function findEnclosingDefLine(lines, index, stmtIndent) {
-  for (let k = index - 1; k >= 0; k--) {
-    const trimmed = lines[k].trim();
-    if (!trimmed) continue;
-    const indent = leadingSpaces(lines[k]);
-    if (indent < stmtIndent && /^class\s/.test(trimmed)) return -1;
-    if (indent < stmtIndent && /^(?:async\s+)?def\s+\w+/.test(trimmed)) return k;
+function popScopesForLine(scopes, indent, trimmed) {
+  while (scopes.length > 0) {
+    const top = scopes[scopes.length - 1];
+    const closesDefHeader = top.kind === "def" && indent === top.indent && /^[)\]]/.test(trimmed);
+    if (indent > top.indent || closesDefHeader) break;
+    scopes.pop();
   }
-  return -1;
 }
 
-function hasAbstractDecorator(lines, defLine) {
-  const defIndent = leadingSpaces(lines[defLine]);
-  for (let k = defLine - 1; k >= 0; k--) {
-    const trimmed = lines[k].trim();
+function computePythonAbstractMask(lines) {
+  const mask = new Uint8Array(lines.length);
+  const scopes = [];
+  let decIndent = -1;
+  let decAbstract = false;
+  for (let idx = 0; idx < lines.length; idx++) {
+    const trimmed = lines[idx].trim();
     if (!trimmed) continue;
-    if (leadingSpaces(lines[k]) !== defIndent || !trimmed.startsWith("@")) break;
-    if (/^@(?:overload|abstractmethod)\b/.test(trimmed)) return true;
-  }
-  return false;
-}
-
-function isPythonAbstractContext(lines, index) {
-  const stmtIndent = leadingSpaces(lines[index]);
-  const defLine = findEnclosingDefLine(lines, index, stmtIndent);
-  if (defLine !== -1 && hasAbstractDecorator(lines, defLine)) return true;
-  const memberIndent = defLine !== -1 ? leadingSpaces(lines[defLine]) : stmtIndent;
-  for (let k = (defLine !== -1 ? defLine : index) - 1; k >= 0; k--) {
-    const trimmed = lines[k].trim();
-    if (!trimmed) continue;
-    const indent = leadingSpaces(lines[k]);
-    if (indent < memberIndent && /^class\s+\w+/.test(trimmed)) {
-      return /^class\s+\w+\([^)]*\b(?:Protocol|ABC)\b/.test(trimmed);
+    const indent = leadingSpaces(lines[idx]);
+    if (trimmed.startsWith("@")) {
+      decAbstract = indent === decIndent ? decAbstract || /^@(?:overload|abstractmethod)\b/.test(trimmed) : /^@(?:overload|abstractmethod)\b/.test(trimmed);
+      decIndent = indent;
+      continue;
     }
-    if (indent === 0 && !trimmed.startsWith("@")) return false;
+    popScopesForLine(scopes, indent, trimmed);
+    if (/^class\s+\w+/.test(trimmed)) {
+      scopes.push({ kind: "class", indent, isAbstract: /^class\s+\w+\([^)]*\b(?:Protocol|ABC)\b/.test(trimmed) });
+      decIndent = -1;
+      decAbstract = false;
+      continue;
+    }
+    if (/^(?:async\s+)?def\s+\w+/.test(trimmed)) {
+      const parent = scopes[scopes.length - 1];
+      const classAbstract = parent?.kind === "class" && parent.isAbstract;
+      scopes.push({ kind: "def", indent, isAbstract: (decAbstract && decIndent === indent) || classAbstract });
+      decIndent = -1;
+      decAbstract = false;
+      continue;
+    }
+    if (indent <= decIndent) {
+      decIndent = -1;
+      decAbstract = false;
+    }
+    mask[idx] = scopes[scopes.length - 1]?.isAbstract ? 1 : 0;
   }
-  return false;
+  return mask;
 }
 
-function auditCodeLine(lineText, lines, idx, family, file, lineNum, findings) {
+function auditCodeLine(lineText, isAbstractPy, family, file, lineNum, findings) {
   if (/^\s*\.\.\.\s*$/.test(lineText)) {
-    const allowStub = family === "python-stub" || (family === "python" && isPythonAbstractContext(lines, idx));
+    const allowStub = family === "python-stub" || (family === "python" && isAbstractPy);
     if (!allowStub) {
       findings.push(makeFinding("FAIL", "bare-ellipsis-line", file, lineNum, 1, "Bare ellipsis placeholder in code", lineText));
     }
@@ -126,15 +134,16 @@ function auditCodeLine(lineText, lines, idx, family, file, lineNum, findings) {
   if (/\bUnimplementedError\s*\(/.test(lineText)) {
     findings.push(makeFinding("FAIL", "runtime-stub", file, lineNum, 1, "Dart UnimplementedError stub", lineText));
   }
-  if (family === "python" && /\braise\s+NotImplementedError\b/.test(lineText) && !isPythonAbstractContext(lines, idx)) {
+  if (family === "python" && /\braise\s+NotImplementedError\b/.test(lineText) && !isAbstractPy) {
     findings.push(makeFinding("FAIL", "runtime-stub", file, lineNum, 1, "Python NotImplementedError stub", lineText));
   }
 }
 
 function auditCodeLines(code, family, file, baseLine, findings) {
   const lines = code.split(/\r?\n/);
+  const pyAbstract = family === "python" ? computePythonAbstractMask(lines) : null;
   for (let idx = 0; idx < lines.length; idx++) {
-    auditCodeLine(lines[idx], lines, idx, family, file, baseLine + idx, findings);
+    auditCodeLine(lines[idx], Boolean(pyAbstract?.[idx]), family, file, baseLine + idx, findings);
   }
 }
 
