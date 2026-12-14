@@ -12,11 +12,11 @@ metadata:
 Use [Translation sync](references/translation-sync.md) for shared decisions
 about meaning, source revisions, and equivalence across JustUI locales.
 
-| JustUI locale | Writing skill |
-| --- | --- |
-| `en` (English) | [english-writing](../english-writing/SKILL.md) |
-| `id` (Indonesian) | [indonesian-writing](../indonesian-writing/SKILL.md) |
-| `cn` (Simplified Chinese, HTML `zh-Hans`) | [mandarin-writing](../mandarin-writing/SKILL.md) |
+| JustUI locale                             | Writing skill                                        |
+| ----------------------------------------- | ---------------------------------------------------- |
+| `en` (English)                            | [english-writing](../english-writing/SKILL.md)       |
+| `id` (Indonesian)                         | [indonesian-writing](../indonesian-writing/SKILL.md) |
+| `cn` (Simplified Chinese, HTML `zh-Hans`) | [mandarin-writing](../mandarin-writing/SKILL.md)     |
 
 1. Identify the source, location, and context. Use the source specified
    for the task. Otherwise, use the approved draft that introduced the
