@@ -87,6 +87,15 @@ test.describe('Landing CutSequence', () => {
       name: 'Cut one part. One file lands.',
     });
     await cut.scrollIntoViewIfNeeded();
+    // The server renders a landed part before client autoplay runs.
+    await expect
+      .poll(
+        () => page.evaluate(() => localStorage.getItem('justui-last-cut')),
+        {
+          timeout: 8000,
+        }
+      )
+      .not.toBeNull();
     const firstRow = cut.getByRole('button', { name: /^Show usage of just_/ });
     await expect(firstRow.first()).toBeVisible({ timeout: 8000 });
     await expect(
