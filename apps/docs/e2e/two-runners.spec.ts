@@ -50,6 +50,57 @@ async function expectInputEndpoint(section: Locator, side: 'a' | 'b') {
     .toBeLessThan(1);
 }
 
+test('fills both stages and gives offset parts short elbows at 1920px', async ({
+  page,
+}) => {
+  const section = await openRunners(page, 1920);
+  await expect(section.locator('[data-asm-row=slider] path')).toHaveCount(2);
+  const layout = await section.evaluate((node) => {
+    const insets = Array.from(
+      node.querySelectorAll('[data-build]'),
+      (build) => {
+        const card = build.querySelector('[data-part=card]');
+        const stage = card?.parentElement?.getBoundingClientRect();
+        const bounds = card?.firstElementChild?.getBoundingClientRect();
+        if (!stage || !bounds) throw new Error('Missing settings card surface');
+        return [
+          bounds.left - stage.left,
+          stage.right - bounds.right,
+          bounds.width,
+        ];
+      }
+    );
+    const elbows = Array.from(
+      node.querySelectorAll<SVGPathElement>('[data-asm-row=slider] path'),
+      (path) => {
+        const length = path.getTotalLength();
+        const start = path.getPointAtLength(0);
+        const firstElbow = path.getPointAtLength(14);
+        const lastElbow = path.getPointAtLength(length - 12);
+        const end = path.getPointAtLength(length);
+        return {
+          firstRun: Math.abs(firstElbow.x - start.x),
+          lastRun: Math.abs(end.x - lastElbow.x),
+          rise: Math.abs(lastElbow.y - firstElbow.y),
+          length: Math.abs(end.x - start.x),
+        };
+      }
+    );
+    return { insets, elbows };
+  });
+  for (const [left, right, width] of layout.insets) {
+    expect(left).toBeCloseTo(32);
+    expect(right).toBeCloseTo(32);
+    expect(width).toBeCloseTo(534);
+  }
+  for (const elbow of layout.elbows) {
+    expect(elbow.firstRun).toBeCloseTo(14);
+    expect(elbow.lastRun).toBeCloseTo(12);
+    expect(elbow.rise).toBeGreaterThan(2);
+    expect(elbow.length).toBeLessThan(80);
+  }
+});
+
 test('keeps the assembly aligned at the breakpoint and after validation', async ({
   page,
 }) => {
@@ -58,7 +109,7 @@ test('keeps the assembly aligned at the breakpoint and after validation', async 
   const paths = svg.locator('path');
   await expect(section.locator('[data-asm-spine]')).toBeHidden();
   const traceHint = section.getByText(
-    'Point at a part to trace it across both presets.'
+    'Point at a part to find it in both builds.'
   );
   await expect(traceHint).toBeHidden();
   await expect(paths).toHaveCount(0);

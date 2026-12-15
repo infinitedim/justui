@@ -33,13 +33,20 @@ export interface AssemblyRow {
 
 const SPACING = 34;
 const PILL_GUTTER = 6;
+const CARD_RUN = 14;
+const PILL_RUN = 12;
 
 function elbow(from: Point, endX: number, endY: number, direction: 1 | -1) {
   const room = Math.max(0, (endX - from.x) * direction);
+  // Keep the handoff runs when they fit and reserve room for the diagonal.
+  const scale = Math.min(1, room / (CARD_RUN + PILL_RUN + 2));
+  const bendStart =
+    Math.round((from.x + CARD_RUN * scale * direction) * 10) / 10;
+  const bendEnd = Math.round((endX - PILL_RUN * scale * direction) * 10) / 10;
   return [
     `M${from.x} ${from.y}`,
-    `H${from.x + Math.min(14, room / 3) * direction}`,
-    `L${endX - Math.min(12, room / 3) * direction} ${endY}`,
+    `H${bendStart}`,
+    `L${bendEnd} ${endY}`,
     `H${endX}`,
   ].join(' ');
 }

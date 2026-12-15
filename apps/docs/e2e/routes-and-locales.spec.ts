@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { flutterSettled } from './helpers';
 
 test.describe('Routes and Locales', () => {
   test('an invalid locale is a 404 with the runner page', async ({ page }) => {
@@ -74,4 +75,41 @@ test.describe('Routes and Locales', () => {
     await page.goto('/cn/docs/introduction');
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
   });
+});
+
+test('the 404 lookup only takes up feedback space when it has a message', async ({
+  page,
+}) => {
+  await page.goto('/en/buton');
+  const field = page.getByRole('textbox', { name: 'Look up a part' });
+  const main = page.getByRole('main');
+  const status = main.getByRole('status');
+  const home = main.getByRole('link', { name: 'Back to home' });
+  const feedbackSpace = async () => {
+    const inputBox = await field.boundingBox();
+    const homeBox = await home.boundingBox();
+    if (!inputBox || !homeBox) throw new Error('Missing lookup or home link');
+    return homeBox.y - inputBox.y - inputBox.height;
+  };
+  await expect(status).toHaveText('No part named buton. Did you mean button?');
+  const withMessage = await feedbackSpace();
+  await field.clear();
+  await expect(status).toBeEmpty();
+  expect(withMessage - (await feedbackSpace())).toBeGreaterThanOrEqual(25);
+  await field.fill('card');
+  await expect(status).toHaveText('card is 08 on this runner.');
+});
+
+test('keeps the 404 title localized after Flutter and metadata settle', async ({
+  page,
+}) => {
+  for (const [path, title] of [
+    ['/id/buton', 'Part tidak ditemukan | JustUI'],
+    ['/cn/buton', '\u672a\u627e\u5230\u7ec4\u4ef6 | JustUI'],
+  ] as const) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+    await flutterSettled(page);
+    await expect(page).toHaveTitle(title);
+  }
 });

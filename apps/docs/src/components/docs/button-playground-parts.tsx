@@ -1,7 +1,7 @@
 'use client';
 
 // Client leaf: the props panel and the copy button keep local state.
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { CodeLines } from './highlight';
 import type { JustButtonSize, JustButtonVariant } from './just-button-preview';
@@ -152,16 +152,42 @@ interface CopyCodeProps {
 
 /** The Dart code with a copy button in its corner. */
 export function CopyCode({ code }: CopyCodeProps) {
-  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState({ code, copied: false });
+  const attempt = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+
+  if (feedback.code !== code) {
+    setFeedback({ code, copied: false });
+  }
+
+  useLayoutEffect(
+    () => () => {
+      // Retire pending writes as soon as the snippet changes or unmounts.
+      attempt.current += 1;
+      window.clearTimeout(timer.current);
+    },
+    [code]
+  );
 
   async function copy() {
+    const latestAttempt = ++attempt.current;
+    window.clearTimeout(timer.current);
+    setFeedback({ code, copied: false });
+
     try {
+      if (!navigator.clipboard) return;
       await navigator.clipboard.writeText(code);
     } catch {
-      /* clipboard unavailable: ignore */
+      // Clipboard permissions may be denied. The snippet stays selectable.
+      return;
     }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
+    if (attempt.current !== latestAttempt) return;
+
+    setFeedback({ code, copied: true });
+    timer.current = window.setTimeout(
+      () => setFeedback({ code, copied: false }),
+      1400
+    );
   }
 
   return (
@@ -173,7 +199,7 @@ export function CopyCode({ code }: CopyCodeProps) {
         }}
         className="bg-card text-secondary border-border absolute top-2.5 right-2.5 h-6.5 rounded-(--just-radius-sm) border-(length:--just-border-width) px-2.5 font-mono text-xs font-medium"
       >
-        {copied ? 'Copied' : 'Copy'}
+        {feedback.copied ? 'Copied' : 'Copy'}
       </button>
       <CodeLines code={code} />
     </div>

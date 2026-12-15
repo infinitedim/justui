@@ -29,8 +29,12 @@ function RunnerIntro({ copy }: { copy: LandingDictionary }) {
         {copy.runnersTitle}
       </h2>
       <p className="text-ip-text-secondary text-[17px] leading-[1.6] text-pretty">
-        {copy.runnersLead}{' '}
-        <span className="max-[960px]:hidden">{copy.runnersTraceHint}</span>
+        {copy.runnersLead}
+        <span className="max-[960px]:hidden">
+          {' '}
+          {copy.runnersTraceHint}
+        </span>{' '}
+        {copy.runnersTail}
       </p>
     </div>
   );
@@ -108,12 +112,7 @@ export function TwoRunners({ lang }: TwoRunnersProps) {
           className="relative mt-[clamp(32px,4vw,48px)] grid max-[960px]:grid-cols-1 max-[960px]:gap-6 min-[960px]:grid-cols-[minmax(0,1fr)_148px_minmax(0,1fr)]"
         >
           <AssemblySvg rows={rows} active={active} />
-          <RunnerColumn
-            side="a"
-            preset="default"
-            inHand={copy.inHand}
-            current={preset}
-          >
+          <RunnerColumn side="a" preset="default">
             <SettingsScreen kit={kit} copy={copy} {...settings} />
           </RunnerColumn>
           <AssemblySpine
@@ -123,12 +122,7 @@ export function TwoRunners({ lang }: TwoRunnersProps) {
             active={active}
             onPick={focusPart}
           />
-          <RunnerColumn
-            side="b"
-            preset="neobrutalism"
-            inHand={copy.inHand}
-            current={preset}
-          >
+          <RunnerColumn side="b" preset="neobrutalism">
             <SettingsScreen kit={kit} copy={copy} {...settings} />
           </RunnerColumn>
         </div>

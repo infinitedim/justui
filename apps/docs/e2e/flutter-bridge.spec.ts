@@ -112,6 +112,148 @@ test.describe('Flutter bridge on the 404', () => {
   });
 });
 
+async function expectDayButtonsInHost(
+  part: ReturnType<Page['locator']>
+): Promise<void> {
+  const host = part.locator('[data-live-host]');
+  const day = part.getByRole('button', { name: /^October 31, 2025/ });
+  await expect(day).toBeVisible();
+  const days = await part
+    .getByRole('button', { name: /^October \d+, 2025/ })
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { top, right, bottom, left } = button.getBoundingClientRect();
+        return { top, right, bottom, left };
+      })
+    );
+  const bounds = await host.boundingBox();
+  if (!bounds) throw new Error('Missing calendar viewport');
+  expect(bounds.width).toBeGreaterThanOrEqual(286);
+  expect(days).toHaveLength(31);
+  for (const dayBox of days) {
+    expect(dayBox.left).toBeGreaterThanOrEqual(bounds.x);
+    expect(dayBox.right).toBeLessThanOrEqual(bounds.x + bounds.width);
+    expect(dayBox.top).toBeGreaterThanOrEqual(bounds.y);
+    expect(dayBox.bottom).toBeLessThanOrEqual(bounds.y + bounds.height);
+  }
+  await day.click();
+}
+
+async function expectSliderInHost(
+  part: ReturnType<Page['locator']>,
+  page: Page
+): Promise<void> {
+  const host = part.locator('[data-live-host]');
+  const sliderInput = host.locator('input[type="range"][role="slider"]');
+  await expect(sliderInput).toBeVisible();
+  await sliderInput.focus();
+  for (let step = 0; step < 10; step++) {
+    const current = await sliderInput.getAttribute('aria-valuetext');
+    if (current === '100%') break;
+    await page.keyboard.press('ArrowRight');
+    await expect(sliderInput).not.toHaveAttribute(
+      'aria-valuetext',
+      current ?? '',
+      { timeout: 5_000 }
+    );
+  }
+  await expect(sliderInput).toHaveAttribute('aria-valuetext', '100%');
+  const [hostBox, sliderBox] = await Promise.all([
+    host.boundingBox(),
+    sliderInput.boundingBox(),
+  ]);
+  if (!hostBox || !sliderBox) throw new Error('Missing slider bounds');
+  expect(sliderBox.x).toBeGreaterThanOrEqual(hostBox.x);
+  expect(sliderBox.x + sliderBox.width).toBeLessThanOrEqual(
+    hostBox.x + hostBox.width
+  );
+}
+
+test('keeps all calendar and time controls in sight on the 404', async ({
+  page,
+}) => {
+  test.skip(
+    !hasFlutterBundle(),
+    'no Flutter bundle: run bun run flutter:build'
+  );
+  for (const preset of ['default', 'neobrutalism'] as const) {
+    await visitAs(page, preset, 'light');
+    for (const width of [360, 768, 1280, 1350, 1920]) {
+      await page.setViewportSize({ width, height: 965 });
+      await page.goto('/en/date-picker');
+      for (const [slug, minHeight] of [
+        ['date-picker', 336],
+        ['time-picker', 280],
+        ['date-range-picker', 336],
+      ] as const) {
+        const part = page.locator(`[data-live-part="${slug}"]`);
+        await part.scrollIntoViewIfNeeded();
+        await expect(part).toHaveAttribute('data-state', 'live', {
+          timeout: 30_000,
+        });
+        const hostBox = await part.locator('[data-live-host]').boundingBox();
+        if (!hostBox) throw new Error(`Missing host box for ${slug}`);
+        expect(hostBox.width).toBeGreaterThanOrEqual(286);
+        expect(hostBox.height).toBeGreaterThanOrEqual(minHeight);
+        if (slug !== 'time-picker') {
+          await expectDayButtonsInHost(part);
+        }
+      }
+    }
+  }
+});
+
+test('gives 240px parts enough room without clipping on the 404', async ({
+  page,
+}) => {
+  test.skip(
+    !hasFlutterBundle(),
+    'no Flutter bundle: run bun run flutter:build'
+  );
+  for (const preset of ['default', 'neobrutalism'] as const) {
+    await visitAs(page, preset, 'light');
+    for (const width of [360, 768, 1280, 1350, 1920]) {
+      await page.setViewportSize({ width, height: 965 });
+      for (const [path, checks] of [
+        [
+          '/en/toast',
+          [
+            ['toast', 248, 128],
+            ['tabs', 248, 112],
+            ['card', 248, 112],
+          ],
+        ],
+        [
+          '/en/select',
+          [
+            ['select', 248, 184],
+            ['sheet', 248, 120],
+          ],
+        ],
+        ['/en/input', [['input', 248, 120]]],
+        ['/en/switch', [['slider', 260, 88]]],
+      ] as const) {
+        await page.goto(path);
+        await flutterSettled(page);
+        for (const [slug, minWidth, minHeight] of checks) {
+          const part = page.locator(`[data-live-part="${slug}"]`);
+          await part.scrollIntoViewIfNeeded();
+          await expect(part).toHaveAttribute('data-state', 'live', {
+            timeout: 30_000,
+          });
+          const box = await part.locator('[data-live-host]').boundingBox();
+          if (!box) throw new Error(`Missing host box for ${slug}`);
+          expect(box.width).toBeGreaterThanOrEqual(minWidth);
+          expect(box.height).toBeGreaterThanOrEqual(minHeight);
+          if (slug === 'slider' && (width === 360 || width === 1350)) {
+            await expectSliderInHost(part, page);
+          }
+        }
+      }
+    }
+  }
+});
+
 test.describe('Flutter bridge on the 404: theme and layout', () => {
   test.skip(
     !hasFlutterBundle(),

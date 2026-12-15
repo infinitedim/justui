@@ -55,54 +55,68 @@ function isFlutterApp(value: unknown): value is FlutterApp {
   );
 }
 
-function injectBootstrap(): Promise<Result<void>> {
-  return new Promise((resolve) => {
-    const script = document.createElement('script');
-    script.src = `${FLUTTER_BASE}flutter_bootstrap.js`;
-    script.async = true;
-    script.addEventListener('load', () => resolve(ok(undefined)));
-    script.addEventListener('error', () =>
-      resolve(err('flutter_bootstrap.js failed to load'))
-    );
-    document.head.append(script);
-  });
+async function injectBootstrap(): Promise<Result<void>> {
+  try {
+    return await new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = `${FLUTTER_BASE}flutter_bootstrap.js`;
+      script.async = true;
+      script.addEventListener('load', () => resolve(ok(undefined)), {
+        once: true,
+      });
+      script.addEventListener(
+        'error',
+        () => resolve(err('flutter_bootstrap.js failed to load')),
+        { once: true }
+      );
+      document.head.append(script);
+    });
+  } catch {
+    return err('flutter_bootstrap.js could not be attached');
+  }
 }
 
 /** Starts the engine through Flutter's loader; resolves with the app. */
 function runLoader(): Promise<Result<FlutterApp>> {
   return new Promise((resolve) => {
+    let settled = false;
+    let initializing = false;
     const timer = window.setTimeout(
-      () => resolve(err('Flutter did not start in time')),
+      () => settle(err('Flutter did not start in time')),
       START_TIMEOUT_MS
     );
     const settle = (result: Result<FlutterApp>) => {
+      if (settled) return;
+      settled = true;
       window.clearTimeout(timer);
       resolve(result);
     };
-    // flutter_bootstrap.js defines `_flutter` (Flutter's own global).
-    const flutterGlobal: unknown = Reflect.get(globalThis, '_flutter');
-    const loader = isRecord(flutterGlobal) ? flutterGlobal.loader : undefined;
-    const started = callMethod(loader, 'load', [
-      {
-        config: CONFIG,
-        onEntrypointLoaded: async (initializer: unknown) => {
-          try {
-            const engine: unknown = await callMethod(
-              initializer,
-              'initializeEngine',
-              [{ ...CONFIG, multiViewEnabled: true }]
-            );
-            const app: unknown = await callMethod(engine, 'runApp', []);
-            settle(isFlutterApp(app) ? ok(app) : err('no multi-view app'));
-          } catch {
-            // Engine start failures (wasm, workers, CSP) keep the fallbacks.
-            settle(err('the Flutter engine failed to start'));
-          }
-        },
-      },
-    ]);
-    if (!(started instanceof Promise)) settle(err('no Flutter loader'));
-    else started.catch(() => settle(err('the Flutter loader failed')));
+    async function onEntrypointLoaded(initializer: unknown) {
+      if (settled || initializing) return;
+      initializing = true;
+      try {
+        const engine = await callMethod(initializer, 'initializeEngine', [
+          { ...CONFIG, multiViewEnabled: true },
+        ]);
+        if (settled) return;
+        const app = await callMethod(engine, 'runApp', []);
+        settle(isFlutterApp(app) ? ok(app) : err('no multi-view app'));
+      } catch {
+        settle(err('the Flutter engine failed to start'));
+      }
+    }
+    try {
+      // flutter_bootstrap.js defines `_flutter` (Flutter's own global).
+      const flutterGlobal: unknown = Reflect.get(globalThis, '_flutter');
+      const loader = isRecord(flutterGlobal) ? flutterGlobal.loader : undefined;
+      const started = callMethod(loader, 'load', [
+        { config: CONFIG, onEntrypointLoaded },
+      ]);
+      if (!(started instanceof Promise)) settle(err('no Flutter loader'));
+      else void started.catch(() => settle(err('the Flutter loader failed')));
+    } catch {
+      settle(err('the Flutter loader failed'));
+    }
   });
 }
 

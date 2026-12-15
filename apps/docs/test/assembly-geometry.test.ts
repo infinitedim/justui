@@ -38,9 +38,23 @@ describe('assembly leader geometry', () => {
       ],
       100
     );
-    expect(row?.leftPath).toMatch(/^M86 50 H86\.66[\d]+ L87\.33[\d]+ 50 H88$/);
-    expect(row?.rightPath).toMatch(
-      /^M114 50 H113\.33[\d]+ L112\.66[\d]+ 50 H112$/
+    expect(row?.leftPath).toBe('M86 50 H87 L87.1 50 H88');
+    expect(row?.rightPath).toBe('M114 50 H113 L112.9 50 H112');
+  });
+
+  it('keeps the handoff elbow lengths when a compact gap has room', () => {
+    const [row] = computeAsmGeometry(
+      [
+        {
+          part: 'slider',
+          left: { x: 58, y: 54 },
+          right: { x: 142, y: 66 },
+          pillWidth: 12,
+        },
+      ],
+      100
     );
+    expect(row?.leftPath).toBe('M58 54 H72 L76 60 H88');
+    expect(row?.rightPath).toBe('M142 66 H128 L124 60 H112');
   });
 });

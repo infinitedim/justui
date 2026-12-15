@@ -25,7 +25,7 @@ function SettingRow({
     <div
       data-part="switch"
       className={cn(
-        'flex items-center justify-between gap-4 py-3',
+        'neo:py-3 flex items-center justify-between gap-4 py-[11px]',
         separator,
         first && 'mt-4 border-t-(length:--ip-separator-width)'
       )}
@@ -51,7 +51,7 @@ function SettingsActions({
   onRemoveDevice,
 }: Pick<SettingsScreenProps, 'kit' | 'copy' | 'onCancel' | 'onRemoveDevice'>) {
   return (
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+    <div className="neo:mt-5 mt-4 flex flex-wrap items-center justify-between gap-3">
       <KitButton
         variant="destructive"
         onClick={onRemoveDevice}
@@ -66,7 +66,7 @@ function SettingsActions({
         <KitButton
           type="submit"
           data-part="button"
-          className="min-h-11 min-[960px]:min-h-9"
+          className="max-[960px]:min-h-11"
         >
           {kit.save}
         </KitButton>
@@ -81,7 +81,6 @@ function SettingsToasts({
   draft,
   showSaved,
 }: Pick<SettingsScreenProps, 'kit' | 'copy' | 'draft' | 'showSaved'>) {
-  if (draft.digest && !showSaved) return null;
   return (
     <div className="flex flex-col items-end gap-3">
       {!draft.digest && (
@@ -112,11 +111,12 @@ export function SettingsScreen(props: SettingsScreenProps) {
     props;
   return (
     <>
-      <div data-part="card" className="w-full max-w-[420px]" tabIndex={-1}>
+      <div data-part="card" className="w-full" tabIndex={-1}>
         <KitCard
           title={kit.notifications}
           description={kit.notificationsBody}
           size="md"
+          className="max-w-none"
         >
           <form
             noValidate
@@ -141,7 +141,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
                 label={kit.alertVolume}
                 value={draft.volume}
                 onValueChange={(value) => onChange('volume', value)}
-                className="mt-3.5"
+                className="neo:[&>input]:h-7 mt-3.5 gap-1.5"
               />
             </div>
             <div data-part="input">
@@ -152,10 +152,10 @@ export function SettingsScreen(props: SettingsScreenProps) {
                 rule="email"
                 type="email"
                 errorMessage={kit.badEmail}
-                className="mt-3"
+                className="mt-2 [&>label]:leading-4"
               />
             </div>
-            <div data-part="checkbox" className="mt-3.5">
+            <div data-part="checkbox" className="mt-3">
               <KitCheckbox
                 label={kit.remember}
                 checked={draft.remember}

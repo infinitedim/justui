@@ -48,7 +48,8 @@ export function AssemblySpine({
                 y !== undefined && 'absolute left-1/2 -translate-1/2'
               )}
             >
-              <span className="font-mono">{partCode(part)}</span> {part}
+              <span className="font-mono font-bold">{partCode(part)}</span>{' '}
+              <span className="font-medium">{part}</span>
             </button>
           );
         })}

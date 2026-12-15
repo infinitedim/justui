@@ -23,12 +23,12 @@ export interface LandingDictionary {
   runnersTitle: string;
   runnersLead: string;
   runnersTraceHint: string;
+  runnersTail: string;
   partsUsed: string;
   removeDevice: string;
   deviceRemoved: string;
   digestOffTitle: string;
   digestOffBody: string;
-  inHand: string;
   installTitle: string;
   installLead: string;
   stepInstall: string;
@@ -82,14 +82,14 @@ export const landingTranslations = {
     cutCodeEmpty: '// cut a part to see how you use it',
     runnersTitle: 'Same parts, two runners.',
     runnersLead:
-      'One settings screen in two presets. Change a setting in either runner and see it update in both.',
-    runnersTraceHint: 'Point at a part to trace it across both presets.',
+      'One settings screen, assembled twice from the same numbered parts.',
+    runnersTraceHint: 'Point at a part to find it in both builds.',
+    runnersTail: 'Only the preset tokens differ.',
     partsUsed: 'Parts used',
     removeDevice: 'Remove device',
     deviceRemoved: 'This demo no longer remembers the device.',
     digestOffTitle: 'Weekly digest is off',
     digestOffBody: 'Turn it on to get one summary every Monday.',
-    inHand: 'In your hand',
     installTitle: 'From an empty project to your first part.',
     installLead:
       'Three commands, in this order. Each one leaves something behind in your project.',
@@ -148,15 +148,15 @@ export const landingTranslations = {
     cutCodeEmpty: '// potong satu part untuk melihat cara pakainya',
     runnersTitle: 'Part yang sama, dua runner.',
     runnersLead:
-      'Satu layar pengaturan dalam dua preset. Ubah pengaturan di salah satu runner dan lihat perubahannya di keduanya.',
+      'Satu layar pengaturan, dirakit dua kali dari part bernomor yang sama.',
     runnersTraceHint:
-      'Arahkan kursor ke part untuk menelusurinya di kedua preset.',
+      'Arahkan ke satu part untuk menemukannya di kedua rakitan.',
+    runnersTail: 'Yang beda hanya token preset.',
     partsUsed: 'Part yang dipakai',
     removeDevice: 'Hapus perangkat',
     deviceRemoved: 'Demo ini sudah tidak mengingat perangkat ini.',
     digestOffTitle: 'Ringkasan mingguan nonaktif',
     digestOffBody: 'Aktifkan untuk mendapat satu ringkasan tiap Senin.',
-    inHand: 'Di tanganmu',
     installTitle: 'Dari project kosong sampai part pertamamu.',
     installLead:
       'Tiga perintah, berurutan. Tiap perintah meninggalkan sesuatu di project kamu.',
@@ -216,14 +216,16 @@ export const landingTranslations = {
     cutCodeEmpty: '// 切出一个组件以查看用法',
     runnersTitle: '同一批组件，两种运行器。',
     runnersLead:
-      '同一个设置界面在两种预设下的效果。修改任意一侧的设置，另一侧会同步更新。',
-    runnersTraceHint: '将指针悬停在组件上，在两种预设间追踪对应位置。',
+      '\u540c\u4e00\u4e2a\u8bbe\u7f6e\u754c\u9762\u7531\u76f8\u540c\u7f16\u53f7\u7684\u7ec4\u4ef6\u7ec4\u88c5\u4e86\u4e24\u6b21\u3002',
+    runnersTraceHint:
+      '\u5c06\u6307\u9488\u60ac\u505c\u5728\u7ec4\u4ef6\u4e0a\uff0c\u5373\u53ef\u5728\u4e24\u4fa7\u627e\u5230\u5b83\u3002',
+    runnersTail:
+      '\u552f\u4e00\u7684\u533a\u522b\u662f\u9884\u8bbe\u7684\u8bbe\u8ba1\u4ee4\u724c\u3002',
     partsUsed: '使用的组件',
     removeDevice: '移除设备',
     deviceRemoved: '此演示不再记住该设备。',
     digestOffTitle: '每周摘要已关闭',
     digestOffBody: '开启后每周一收到一次摘要。',
-    inHand: '已掌握',
     installTitle: '从空白项目到你的第一个组件。',
     installLead: '按顺序执行三条命令，每一步都会在你的项目中留下清晰的结果。',
     stepInstall: '安装 CLI',

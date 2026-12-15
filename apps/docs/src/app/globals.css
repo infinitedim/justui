@@ -735,3 +735,18 @@ html:has([data-landing-scrollbars]) {
   box-shadow: none;
   transform: translate(2.5px, 2.5px);
 }
+
+/* The Two Runners handoff uses a circular knob on both tracks. */
+.ink-paper [data-asm-grid] .theme-neobrutalism .ip-range::-webkit-slider-thumb {
+  border-radius: 999px;
+  background: var(--ip-canvas);
+  box-shadow: none;
+  transform: none;
+}
+
+.ink-paper [data-asm-grid] .theme-neobrutalism .ip-range::-moz-range-thumb {
+  border-radius: 999px;
+  background: var(--ip-canvas);
+  box-shadow: none;
+  transform: none;
+}

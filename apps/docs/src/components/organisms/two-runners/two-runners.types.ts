@@ -11,8 +11,6 @@ export interface TwoRunnersProps {
 export interface RunnerColumnProps {
   side: 'a' | 'b';
   preset: JustUIPreset;
-  inHand: string;
-  current: JustUIPreset;
   children: ReactNode;
 }
 

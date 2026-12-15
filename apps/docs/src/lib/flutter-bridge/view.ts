@@ -1,5 +1,5 @@
 import { err, ok, type Result } from '@/lib/result';
-import { callMethod, loadEngine } from './engine';
+import { callMethod, loadEngine, type FlutterApp } from './engine';
 import { keepEmptyViewOutOfTabOrder } from './tab-stop';
 import {
   ViewConfigSchema,
@@ -38,6 +38,65 @@ function liveView(controller: unknown, remove: () => void): LiveView {
   };
 }
 
+function mountReadyView(
+  app: FlutterApp,
+  host: HTMLElement,
+  config: ViewConfig
+): Promise<Result<LiveView>> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let viewId: number | null = null;
+    let unwatch: (() => void) | undefined;
+    const remove = () => {
+      const id = viewId;
+      viewId = null;
+      unwatch?.();
+      unwatch = undefined;
+      if (id === null) return;
+      try {
+        app.removeView(id);
+      } catch {
+        console.warn('Flutter view removal failed');
+      }
+    };
+    const timer = window.setTimeout(
+      () => settle(err('the view did not report ready')),
+      READY_TIMEOUT_MS
+    );
+    const settle = (result: Result<LiveView>) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (!result.ok) remove();
+      resolve(result);
+    };
+    const onReady = (controller: unknown) => {
+      // Store the ID before handling a callback made inside addView().
+      queueMicrotask(() => {
+        if (settled) return;
+        try {
+          if (!hasUpdate(controller)) {
+            settle(err('the view sent no controller'));
+            return;
+          }
+          unwatch = keepEmptyViewOutOfTabOrder(host);
+          settle(ok(liveView(controller, remove)));
+        } catch {
+          settle(err('the Flutter view could not become ready'));
+        }
+      });
+    };
+    try {
+      viewId = app.addView({
+        hostElement: host,
+        initialData: { config, onReady },
+      });
+    } catch {
+      settle(err('the Flutter view could not be added'));
+    }
+  });
+}
+
 /**
  * Adds a Flutter view to [host] for [config]. Resolves once Dart has
  * painted the first frame and handed over its controller, so the caller
@@ -51,34 +110,5 @@ export async function mountView(
   if (!parsed.success) return err('invalid view config');
   const engine = await loadEngine();
   if (!engine.ok) return engine;
-  const app = engine.value;
-  return new Promise((resolve) => {
-    let viewId: number | null = null;
-    let unwatch = () => {};
-    const remove = () => {
-      unwatch();
-      if (viewId !== null) app.removeView(viewId);
-      viewId = null;
-    };
-    const timer = window.setTimeout(() => {
-      remove();
-      resolve(err('the view did not report ready'));
-    }, READY_TIMEOUT_MS);
-    viewId = app.addView({
-      hostElement: host,
-      initialData: {
-        config: parsed.data,
-        onReady: (controller: unknown) => {
-          window.clearTimeout(timer);
-          if (hasUpdate(controller)) {
-            unwatch = keepEmptyViewOutOfTabOrder(host);
-            resolve(ok(liveView(controller, remove)));
-          } else {
-            remove();
-            resolve(err('the view sent no controller'));
-          }
-        },
-      },
-    });
-  });
+  return mountReadyView(engine.value, host, parsed.data);
 }

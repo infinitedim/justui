@@ -195,7 +195,7 @@ describe('landing page cut sequence interactive controls', () => {
 });
 
 describe('landing page sections', () => {
-  it('shows one screen in both presets and marks the one in hand', async () => {
+  it('shows the same numbered parts in both presets', async () => {
     const { container } = await renderLanding('en');
     const runners = screen.getByRole('region', {
       name: 'Same parts, two runners.',
@@ -204,12 +204,15 @@ describe('landing page sections', () => {
     const stages = runners.querySelectorAll('[data-preset]');
     expect(stages[0]).toHaveClass('preset-default');
     expect(stages[1]).toHaveClass('theme-neobrutalism');
-    const chip = () => within(runners).getByText('In your hand');
-    expect(chip().parentElement).toHaveTextContent('Default');
+    expect(runners).toHaveTextContent(
+      'One settings screen, assembled twice from the same numbered parts.'
+    );
+    expect(within(runners).queryByText('In your hand')).not.toBeInTheDocument();
     const shelf = screen.getByRole('radiogroup', { name: 'Preset' });
     fireEvent.click(within(shelf).getByRole('radio', { name: /Neobrutalism/ }));
-    expect(chip().parentElement).toHaveTextContent('Neobrutalism');
+    expect(within(runners).queryByText('In your hand')).not.toBeInTheDocument();
     expect(stages[0]).toHaveClass('preset-default');
+    expect(stages[1]).toHaveClass('theme-neobrutalism');
     expect(container.querySelectorAll('[data-pbox]').length).toBeGreaterThan(0);
   });
 

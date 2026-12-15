@@ -76,6 +76,33 @@ describe('LivePart', () => {
     expect(host?.previousElementSibling).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('keeps a failed view on its fallback while a neighbor mounts, then retries on re-entry', async () => {
+    const fake = installFakeFlutter();
+    const observe = vi.spyOn(VisibleObserver.prototype, 'observe');
+    fake.app.addView.mockImplementationOnce(() => {
+      throw new Error('fixture: view unavailable');
+    });
+    const failed = await renderPart();
+    await waitFor(() => expect(fake.app.addView).toHaveBeenCalledTimes(1));
+
+    const neighbor = await renderPart();
+    await waitFor(() => expect(neighbor.part.dataset.state).toBe('live'));
+    expect(failed.part.dataset.state).toBe('fallback');
+    expect(failed.part.querySelector('[data-live-host]')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+
+    const observer = observe.mock.instances[0];
+    if (!(observer instanceof VisibleObserver)) {
+      throw new Error('expected the first view to be observed');
+    }
+    observer.observe(failed.part);
+    await waitFor(() => expect(failed.part.dataset.state).toBe('live'));
+    expect(neighbor.part.dataset.state).toBe('live');
+    expect(fake.engineConfig).toHaveLength(1);
+  });
+
   it('mounts every view at one fixed size, clipped to the part box', async () => {
     const fake = installFakeFlutter();
     const { part } = await renderPart();

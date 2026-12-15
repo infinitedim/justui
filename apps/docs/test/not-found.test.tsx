@@ -87,7 +87,8 @@ describe('404 page', () => {
     ).toHaveAttribute('href', '/id/docs/introduction');
   });
 
-  it('sets zh-Hans on documentElement for /cn paths', () => {
+  it('sets zh-Hans on documentElement and localized title for /cn paths', () => {
+    document.title = 'Part not found | JustUI';
     renderAt('/cn/buton');
     expect(
       screen.getByRole('heading', {
@@ -96,6 +97,7 @@ describe('404 page', () => {
       })
     ).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('zh-Hans');
+    expect(document.title).toBe('\u672a\u627e\u5230\u7ec4\u4ef6 | JustUI');
     expect(
       screen.getByRole('link', { name: /\u8fd4\u56de\u9996\u9875/ })
     ).toHaveAttribute('href', '/cn');
@@ -131,6 +133,25 @@ describe('404 page', () => {
     );
     expect(field).toHaveAttribute('aria-invalid', 'true');
   });
+
+  it('gives roomy 260px flex slots to slider and other 240px parts', () => {
+    const first = renderAt('/en/switch');
+    const sliderSlot = document
+      .querySelector('[data-live-part="slider"]')
+      ?.closest('[class*="1_1_"]');
+    const switchSlot = document
+      .querySelector('[data-live-part="switch"]')
+      ?.closest('[class*="1_1_"]');
+    expect(sliderSlot).toHaveClass('flex-[1_1_260px]');
+    expect(switchSlot).toHaveClass('flex-[1_1_220px]');
+    first.unmount();
+
+    renderAt('/en/table');
+    const tableSlot = document
+      .querySelector('[data-live-part="table"]')
+      ?.closest('[class*="1_1_"]');
+    expect(tableSlot).toHaveClass('flex-[1_1_320px]');
+  });
 });
 
 describe('404 page (paths and titles)', () => {
@@ -165,6 +186,29 @@ describe('404 page (paths and titles)', () => {
     document.title = 'Part not found | JustUI';
     renderAt('/id/buton');
     expect(document.title).toBe('Part tidak ditemukan | JustUI');
+  });
+
+  it('re-applies the localized title if metadata resets the head title after mount', async () => {
+    for (const [path, expected] of [
+      ['/id/buton', 'Part tidak ditemukan | JustUI'],
+      ['/cn/buton', '\u672a\u627e\u5230\u7ec4\u4ef6 | JustUI'],
+    ] as const) {
+      document.title = 'Part not found | JustUI';
+      const { unmount } = renderAt(path);
+      expect(document.title).toBe(expected);
+
+      const titleEl = document.querySelector('title');
+      if (titleEl) {
+        titleEl.textContent = 'Part not found | JustUI';
+      } else {
+        const created = document.createElement('title');
+        created.textContent = 'Part not found | JustUI';
+        document.head.appendChild(created);
+      }
+      await Promise.resolve();
+      expect(document.title).toBe(expected);
+      unmount();
+    }
   });
 
   it('has an English title for the prerendered page', () => {

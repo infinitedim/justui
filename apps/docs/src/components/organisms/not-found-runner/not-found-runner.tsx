@@ -6,7 +6,12 @@ import { useEffect, useState } from 'react';
 import { HtmlLang } from '@/components/html-lang';
 import { SiteNav } from '@/components/organisms/site-nav';
 import { InkPaperPage } from '@/components/templates/ink-paper-page';
-import { htmlLang, localeFromPath, switchLocaleHrefs } from '@/lib/i18n';
+import {
+  htmlLang,
+  localeFromPath,
+  locales,
+  switchLocaleHrefs,
+} from '@/lib/i18n';
 import { getKitDictionary } from '@/lib/kit-translations';
 import { getNotFoundDictionary } from '@/lib/not-found-translations';
 import { nearestParts, normalizePartQuery } from '@/lib/part-lookup';
@@ -15,6 +20,19 @@ import { useRequestPath } from '@/lib/use-request-path';
 import { NotFoundExits, NotFoundStatement } from './not-found-statement';
 import { PartLookupField } from './part-lookup-field';
 import { RunnerField } from './runner-field';
+
+const META_TITLES = locales.map(
+  (locale) => getNotFoundDictionary(locale).metaTitle
+);
+
+function applyLocalizedTitle(metaTitle: string): void {
+  const source = META_TITLES.find(
+    (candidate) => candidate !== metaTitle && document.title.includes(candidate)
+  );
+  if (source) {
+    document.title = document.title.replace(source, metaTitle);
+  }
+}
 
 /**
  * The 404 for every unknown URL. One static page serves them all, so the
@@ -30,9 +48,18 @@ export function NotFoundRunner() {
   const query = typed ?? normalizePartQuery(path);
   useEffect(() => {
     // The page is prerendered once in English; swap the title text in place
-    // so the layout's title template stays the single source.
-    const english = getNotFoundDictionary('en').metaTitle;
-    document.title = document.title.replace(english, t.metaTitle);
+    // so the layout's title template stays the single source, and watch for
+    // Next.js streaming metadata updates that restore the English <title>.
+    applyLocalizedTitle(t.metaTitle);
+    const observer = new MutationObserver(() => {
+      applyLocalizedTitle(t.metaTitle);
+    });
+    observer.observe(document.head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => observer.disconnect();
   }, [t.metaTitle]);
   const localeHrefs = switchLocaleHrefs(path);
   return (

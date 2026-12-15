@@ -142,14 +142,19 @@ describe('support', () => {
   });
 });
 
-describe('engine and views', () => {
+function resetEngineBetweenTests() {
   beforeEach(() => {
     vi.resetModules();
   });
 
   afterEach(() => {
     removeFakeFlutter();
+    vi.useRealTimers();
   });
+}
+
+describe('Flutter engine startup', () => {
+  resetEngineBetweenTests();
 
   it('starts one multi-view skwasm engine with same-origin URLs', async () => {
     const fake = installFakeFlutter();
@@ -185,6 +190,74 @@ describe('engine and views', () => {
     expect((await loadEngine()).ok).toBe(false);
     expect(document.head.append).not.toHaveBeenCalled();
   });
+});
+
+describe('Flutter engine startup failures', () => {
+  resetEngineBetweenTests();
+
+  it('returns a cached failure if the bootstrap script cannot be attached', async () => {
+    const fake = installFakeFlutter();
+    vi.mocked(document.head.append).mockImplementation(() => {
+      throw new Error('fixture: bootstrap insertion failed');
+    });
+    const { loadEngine } = await import('@/lib/flutter-bridge/engine');
+    const first = loadEngine();
+    await expect(first).resolves.toMatchObject({ ok: false });
+    expect(loadEngine()).toBe(first);
+    expect(fake.engineConfig).toHaveLength(0);
+  });
+
+  it('clears the startup timer if the loader throws synchronously', async () => {
+    vi.useFakeTimers();
+    installFakeFlutter();
+    Reflect.set(globalThis, '_flutter', {
+      loader: {
+        load() {
+          throw new Error('fixture: loader failed');
+        },
+      },
+    });
+    const { loadEngine } = await import('@/lib/flutter-bridge/engine');
+    const first = loadEngine();
+    const outcome = Promise.allSettled([first]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await outcome).toMatchObject([
+      { status: 'fulfilled', value: { ok: false } },
+    ]);
+    expect(loadEngine()).toBe(first);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ignores a loader callback that arrives after the startup deadline', async () => {
+    vi.useFakeTimers();
+    installFakeFlutter();
+    let reportEntrypoint: (initializer: unknown) => Promise<void> = async () =>
+      undefined;
+    Reflect.set(globalThis, '_flutter', {
+      loader: {
+        load(options: {
+          onEntrypointLoaded: (initializer: unknown) => Promise<void>;
+        }) {
+          reportEntrypoint = options.onEntrypointLoaded;
+          return Promise.resolve();
+        },
+      },
+    });
+    const { loadEngine } = await import('@/lib/flutter-bridge/engine');
+    const outcome = loadEngine();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await expect(outcome).resolves.toEqual({
+      ok: false,
+      error: 'Flutter did not start in time',
+    });
+    const initializeEngine = vi.fn();
+    await reportEntrypoint({ initializeEngine });
+    expect(initializeEngine).not.toHaveBeenCalled();
+  });
+});
+
+describe('Flutter view mount', () => {
+  resetEngineBetweenTests();
 
   it('mounts a view and sends only validated patches', async () => {
     const fake = installFakeFlutter();
@@ -223,5 +296,97 @@ describe('engine and views', () => {
     const result = await mountView(document.createElement('div'), config);
     expect(result.ok).toBe(false);
     expect(fake.app.removeView).toHaveBeenCalledWith(7);
+  });
+
+  it('returns a failed Result for one view without delaying a sibling view', async () => {
+    vi.useFakeTimers();
+    const fake = installFakeFlutter();
+    fake.app.addView.mockImplementationOnce(() => {
+      throw new Error('fixture: addView failed');
+    });
+    const { mountView } = await import('@/lib/flutter-bridge/view');
+    const failed = mountView(document.createElement('div'), config);
+    const sibling = mountView(document.createElement('div'), config);
+    const outcomes = Promise.allSettled([failed, sibling]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await outcomes).toMatchObject([
+      { status: 'fulfilled', value: { ok: false } },
+      { status: 'fulfilled', value: { ok: true } },
+    ]);
+    expect(vi.getTimerCount()).toBe(0);
+    const live = await sibling;
+    if (live.ok) live.value.remove();
+    expect(fake.app.removeView.mock.calls).toEqual([[1]]);
+  });
+
+  it('can remove a view whose invalid controller arrived synchronously', async () => {
+    const fake = installFakeFlutter({ ready: false });
+    fake.app.addView.mockImplementation(
+      (options: { initialData: { onReady: (c: unknown) => void } }) => {
+        options.initialData.onReady({});
+        return 7;
+      }
+    );
+    const { mountView } = await import('@/lib/flutter-bridge/view');
+    await expect(
+      mountView(document.createElement('div'), config)
+    ).resolves.toMatchObject({ ok: false });
+    expect(fake.app.removeView.mock.calls).toEqual([[7]]);
+  });
+});
+
+describe('Flutter view cleanup', () => {
+  resetEngineBetweenTests();
+
+  it('ignores a ready callback received after the view timed out', async () => {
+    vi.useFakeTimers();
+    const fake = installFakeFlutter({ ready: false });
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    let ready: (controller: unknown) => void = () => undefined;
+    fake.app.addView.mockImplementation(
+      (options: { initialData: { onReady: (c: unknown) => void } }) => {
+        ready = options.initialData.onReady;
+        return 7;
+      }
+    );
+    const { mountView } = await import('@/lib/flutter-bridge/view');
+    const result = mountView(document.createElement('div'), config);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect(result).resolves.toEqual({
+      ok: false,
+      error: 'the view did not report ready',
+    });
+    ready(fake.controller);
+    await Promise.resolve();
+    expect(observe).not.toHaveBeenCalled();
+    expect(fake.app.removeView.mock.calls).toEqual([[7]]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('watches a view once and reports a failed removal without retrying it', async () => {
+    const fake = installFakeFlutter({ ready: false });
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fake.app.addView.mockImplementation(
+      (options: { initialData: { onReady: (c: unknown) => void } }) => {
+        options.initialData.onReady(fake.controller);
+        options.initialData.onReady(fake.controller);
+        return 7;
+      }
+    );
+    fake.app.removeView.mockImplementation(() => {
+      throw new Error('fixture: removal failed');
+    });
+    const { mountView } = await import('@/lib/flutter-bridge/view');
+    const result = await mountView(document.createElement('div'), config);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected a live view');
+    result.value.remove();
+    result.value.remove();
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(fake.app.removeView.mock.calls).toEqual([[7]]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith('Flutter view removal failed');
   });
 });
