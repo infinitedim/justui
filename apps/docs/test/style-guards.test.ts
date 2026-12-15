@@ -47,10 +47,24 @@ const COLOR_ALLOWANCES: Array<{
     counts: { 'components/docs/just-button-preview.tsx': 1 },
   },
   {
-    rule: 'hard-coded color utility',
-    pattern:
-      /\b(?:focus-visible:outline-accent|bg-black|bg-white|text-white)\b/g,
+    rule: 'bg-black utility',
+    pattern: /\bbg-black\b/g,
     counts: { 'components/docs/checkout-demo-parts.tsx': 1 },
+  },
+  {
+    rule: 'bg-white utility',
+    pattern: /\bbg-white\b/g,
+    counts: {},
+  },
+  {
+    rule: 'text-white utility',
+    pattern: /\btext-white\b/g,
+    counts: {},
+  },
+  {
+    rule: 'focus-visible:outline-accent utility',
+    pattern: /\bfocus-visible:outline-accent\b/g,
+    counts: {},
   },
 ];
 
