@@ -23,6 +23,57 @@ const files = listFiles(srcDir).map((full) => ({
   text: fs.readFileSync(full, 'utf8'),
 }));
 
+const COLOR_ALLOWANCES: Array<{
+  rule: string;
+  pattern: RegExp;
+  counts: Record<string, number>;
+}> = [
+  {
+    rule: 'accent utility',
+    pattern:
+      /\b[a-z:-]*(?:bg|text|border|fill|caret|accent|outline|ring|decoration)-accent[a-z/0-9-]*/g,
+    counts: {
+      'components/search.tsx': 1,
+      'lib/layout.shared.tsx': 1,
+      'components/docs/button-playground-parts.tsx': 3,
+      'components/docs/just-button-preview.tsx': 3,
+      'components/molecules/segmented-toggle/segmented-toggle.tsx': 2,
+    },
+  },
+  {
+    rule: 'status utility',
+    pattern:
+      /\b(?:bg|text|border)-(?:success|warning|error|info|destructive)\b/g,
+    counts: { 'components/docs/just-button-preview.tsx': 1 },
+  },
+  {
+    rule: 'hard-coded color utility',
+    pattern:
+      /\b(?:focus-visible:outline-accent|bg-black|bg-white|text-white)\b/g,
+    counts: { 'components/docs/checkout-demo-parts.tsx': 1 },
+  },
+];
+
+describe('color migration ratchets', () => {
+  it.each(COLOR_ALLOWANCES)(
+    'locks the current $rule count',
+    ({ rule, pattern, counts }) => {
+      const actual = Object.fromEntries(
+        files
+          .map(
+            ({ rel, text }) =>
+              [rel, [...text.matchAll(pattern)].length] as const
+          )
+          .filter(([, count]) => count > 0)
+      );
+      expect(
+        actual,
+        `${rule}: lower stale allowances or migrate new uses`
+      ).toEqual(counts);
+    }
+  );
+});
+
 /** Docs demos under components/docs are MDX content, outside the audited UI. */
 const uiFiles = files.filter(
   (f) => f.rel.endsWith('.tsx') && !f.rel.startsWith('components/docs/')
