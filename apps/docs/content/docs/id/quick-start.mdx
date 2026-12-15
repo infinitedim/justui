@@ -7,12 +7,9 @@ description: Panduan langkah awal (5 menit) mengintegrasikan komponen JustUI ke 
 
 Selamat datang di panduan langkah awal JustUI! Dalam waktu kurang dari 5 menit, kamu akan mempelajari cara menyiapkan sistem desain JustUI di aplikasi Flutter baru kamu, mengonfigurasi visual preset, dan menggunakan komponen pertama kamu.
 
-## Prasyarat
+## Sebelum mulai
 
-Sebelum memulai, pastikan kamu telah menyelesaikan langkah-langkah di halaman [Instalasi](./installation):
-
-1. Instal CLI tool: lihat panduan [Instalasi](./installation).
-2. Menjalankan inisialisasi: `justui init` di root proyek Flutter kamu.
+Selesaikan [Instalasi](./installation) sampai `justui init`. Sebelum mengubah aplikasi, pastikan `justui.config.yaml` dan `lib/core/theme/just_theme.dart` ada di proyek Flutter kamu.
 
 <Callout title="Placeholder Nama Package" type="info">
   Contoh kode menggunakan `your_app` sebagai placeholder untuk nama package
@@ -27,7 +24,7 @@ Sebelum memulai, pastikan kamu telah menyelesaikan langkah-langkah di halaman [I
 
 JustUI menggunakan `JustThemeProvider` untuk mengelola mode tema (terang, gelap, atau sistem) dan menyebarkan data tema secara efisien menggunakan _Aspect-Based Rebuilds_.
 
-Buka file entry point aplikasi kamu (biasanya `lib/main.dart`) dan bungkus root widget kamu dengan `JustThemeProvider`:
+Buka file entry point aplikasi kamu (biasanya `lib/main.dart`) dan bungkus root widget dengan `JustThemeProvider`. `HomeScreen` pada contoh ini dibuat di langkah 2:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -48,7 +45,10 @@ class MyApp extends StatelessWidget {
       // Generated from your seed color, or use JustThemeData.light / JustThemeData.dark
       lightTheme: justThemeLight,
       darkTheme: justThemeDark,
-      child: const HomeScreen(),
+      child: const Directionality(
+        textDirection: TextDirection.ltr,
+        child: HomeScreen(),
+      ),
     );
   }
 }
@@ -67,30 +67,7 @@ class MyApp extends StatelessWidget {
 
 ---
 
-## Langkah 2: Menggunakan Visual Preset
-
-JustUI mendukung dua preset visual utama yang dapat dikonfigurasi saat inisialisasi atau diubah secara dinamis pada `JustThemeData`:
-
-1. **Default Preset (`JustThemePreset.default_`)**: Desain modern, bersih, dengan sudut melengkung halus dan bayangan lembut.
-2. **Neobrutalism Preset (`JustThemePreset.neobrutalism`)**: Estetika berani dengan border tebal (2.5px), sudut tegas, bayangan solid dengan offset datar, dan kontras warna yang tinggi (hitam pekat di mode terang, putih pekat di mode gelap).
-
-Contoh inisialisasi menggunakan preset **Neobrutalism**:
-
-```dart
-import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
-
-// Inside main.dart or your theme configuration file
-final neobrutalismTheme = JustThemeData(
-  colors: JustColors.neobrutalismLight(),
-  shadows: const NeobrutalismShadowScheme(),
-  preset: JustThemePreset.neobrutalism, // Using the neobrutalism preset
-);
-```
-
----
-
-## Langkah 3: Menambahkan dan Menggunakan Komponen Pertama
+## Langkah 2: Tambahkan dan Gunakan Komponen Pertama
 
 Mari tambahkan komponen tombol (`JustButton`) ke proyek kamu menggunakan CLI:
 
@@ -99,6 +76,8 @@ justui add button
 ```
 
 CLI akan mengunduh dan menyalin kode sumber `JustButton` ke dalam folder komponen kamu (misalnya `lib/widgets/button/just_button.dart`).
+
+Pastikan `lib/widgets/button/just_button.dart` sudah ada. Jika kamu memilih direktori komponen lain saat inisialisasi, sesuaikan path import di bawah.
 
 Sekarang, kamu dapat langsung mengimpor dan menggunakan tombol tersebut di widget halaman kamu.
 
@@ -152,7 +131,32 @@ class HomeScreen extends StatelessWidget {
 }
 ```
 
+Jalankan `flutter run` dari root proyek Flutter kamu. Aplikasi seharusnya menampilkan tombol utama dan tombol loading. Saat tombol utama ditekan, terminal menampilkan `Button pressed!`.
+
 ### Aturan Penting Konsumsi Tema:
 
 - **Gunakan aspek spesifik** di dalam metode `build`: `context.justColors` untuk warna, `context.justSpacing` untuk jarak, dan `context.justTypo` untuk tipografi. Ini memastikan widget kamu hanya me-rebuild saat aspek yang digunakan mengalami perubahan.
 - **Gunakan API non-registering** di dalam callback interaksi (seperti `onPressed`): gunakan `context.readTheme()` alih-alih getter aktif untuk menghindari pemanggilan rebuild pohon widget yang tidak perlu.
+
+---
+
+## Opsional: Ubah Preset Visual
+
+JustUI mendukung dua preset visual utama yang dapat dikonfigurasi saat inisialisasi atau diubah secara dinamis pada `JustThemeData`:
+
+1. **Default Preset (`JustThemePreset.default_`)**: Desain modern, bersih, dengan sudut melengkung halus dan bayangan lembut.
+2. **Neobrutalism Preset (`JustThemePreset.neobrutalism`)**: Estetika berani dengan border tebal (2.5px), sudut tegas, bayangan solid dengan offset datar, dan kontras warna yang tinggi (hitam pekat di mode terang, putih pekat di mode gelap).
+
+Contoh inisialisasi menggunakan preset **Neobrutalism**:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+// Inside main.dart or your theme configuration file
+final neobrutalismTheme = JustThemeData(
+  colors: JustColors.neobrutalismLight(),
+  shadows: const NeobrutalismShadowScheme(),
+  preset: JustThemePreset.neobrutalism, // Using the neobrutalism preset
+);
+```

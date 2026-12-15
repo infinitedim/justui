@@ -7,12 +7,9 @@ description: A 5-minute guide to integrating JustUI components into a new Flutte
 
 Welcome to the JustUI quick start guide! In less than 5 minutes, you will learn how to set up the JustUI design system in your new Flutter application, configure visual presets, and use your first component.
 
-## Prerequisites
+## Before you begin
 
-Before starting, make sure you have completed the steps on the [Installation](./installation) page:
-
-1. Install the CLI tool: see the [Installation](./installation) guide.
-2. Run initialization: `justui init` in your Flutter project root.
+Complete [Installation](./installation) through `justui init`. Check that `justui.config.yaml` and `lib/core/theme/just_theme.dart` exist in your Flutter project before editing your app.
 
 <Callout title="Package Name Placeholder" type="info">
   Code examples use `your_app` as a placeholder. Replace `your_app` with the
@@ -26,7 +23,7 @@ Before starting, make sure you have completed the steps on the [Installation](./
 
 JustUI uses `JustThemeProvider` to manage theme modes (light, dark, or system) and distribute theme data efficiently using _Aspect-Based Rebuilds_.
 
-Open your application's entry point file (usually `lib/main.dart`) and wrap your root widget with `JustThemeProvider`:
+Open your application's entry point file (usually `lib/main.dart`) and wrap your root widget with `JustThemeProvider`. The `HomeScreen` used here is defined in step 2:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -47,7 +44,10 @@ class MyApp extends StatelessWidget {
       // Generated from your seed color, or use JustThemeData.light / JustThemeData.dark
       lightTheme: justThemeLight,
       darkTheme: justThemeDark,
-      child: const HomeScreen(),
+      child: const Directionality(
+        textDirection: TextDirection.ltr,
+        child: HomeScreen(),
+      ),
     );
   }
 }
@@ -66,30 +66,7 @@ class MyApp extends StatelessWidget {
 
 ---
 
-## Step 2: Using a Visual Preset
-
-JustUI supports two main visual presets that can be configured during initialization or changed dynamically on `JustThemeData`:
-
-1. **Default Preset (`JustThemePreset.default_`)**: A modern, clean design with soft rounded corners and gentle shadows.
-2. **Neobrutalism Preset (`JustThemePreset.neobrutalism`)**: A bold aesthetic with thick borders (2.5px), sharp corners, solid flat-offset shadows, and high color contrast (deep black in light mode, stark white in dark mode).
-
-Example initialization using the **Neobrutalism** preset:
-
-```dart
-import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
-
-// Inside main.dart or your theme configuration file
-final neobrutalismTheme = JustThemeData(
-  colors: JustColors.neobrutalismLight(),
-  shadows: const NeobrutalismShadowScheme(),
-  preset: JustThemePreset.neobrutalism, // Using the neobrutalism preset
-);
-```
-
----
-
-## Step 3: Adding and Using Your First Component
+## Step 2: Add and Use Your First Component
 
 Let's add the button component (`JustButton`) to your project using the CLI:
 
@@ -98,6 +75,8 @@ justui add button
 ```
 
 The CLI will download and copy the `JustButton` source code into your component folder (for example, `lib/widgets/button/just_button.dart`).
+
+Check that `lib/widgets/button/just_button.dart` exists. If you chose a different components directory during initialization, use that directory in the import below.
 
 Now, you can directly import and use the button in your page widget.
 
@@ -151,7 +130,32 @@ class HomeScreen extends StatelessWidget {
 }
 ```
 
+Run `flutter run` from your Flutter project root. The app should show a primary button and a loading button. Pressing the primary button prints `Button pressed!` in the terminal.
+
 ### Important Theme Consumption Rules:
 
 - **Use specific aspects** inside the `build` method: `context.justColors` for colors, `context.justSpacing` for spacing, and `context.justTypo` for typography. This ensures your widget only rebuilds when the aspect it uses changes.
 - **Use the non-registering API** inside interaction callbacks (such as `onPressed`): use `context.readTheme()` instead of active getters to avoid unnecessary widget tree rebuilds.
+
+---
+
+## Optional: Change the Visual Preset
+
+JustUI supports two main visual presets that can be configured during initialization or changed dynamically on `JustThemeData`:
+
+1. **Default Preset (`JustThemePreset.default_`)**: A modern, clean design with soft rounded corners and gentle shadows.
+2. **Neobrutalism Preset (`JustThemePreset.neobrutalism`)**: A bold aesthetic with thick borders (2.5px), sharp corners, solid flat-offset shadows, and high color contrast (deep black in light mode, stark white in dark mode).
+
+Example initialization using the **Neobrutalism** preset:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+// Inside main.dart or your theme configuration file
+final neobrutalismTheme = JustThemeData(
+  colors: JustColors.neobrutalismLight(),
+  shadows: const NeobrutalismShadowScheme(),
+  preset: JustThemePreset.neobrutalism, // Using the neobrutalism preset
+);
+```

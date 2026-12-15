@@ -7,12 +7,9 @@ description: 5 分钟快速上手指南，在新的 Flutter 应用中集成 Just
 
 欢迎阅读 JustUI 快速开始指南！在不到 5 分钟的时间内，你将学会如何在新的 Flutter 应用中配置 JustUI 设计系统、设置视觉预设，并使用你的第一个组件。
 
-## 前置条件
+## 开始之前
 
-在开始之前，请确保你已完成[安装](./installation)页面中的步骤：
-
-1. 安装 CLI 工具：参阅[安装](./installation)指南。
-2. 运行初始化：在 Flutter 项目根目录执行 `justui init`。
+按照[安装](./installation)指南完成 `justui init`。修改应用前，确认 Flutter 项目中已生成 `justui.config.yaml` 和 `lib/core/theme/just_theme.dart`。
 
 <Callout title="包名占位符说明" type="info">
   代码示例均使用 `your_app` 作为占位符。请将 `your_app` 替换为你的
@@ -26,7 +23,7 @@ description: 5 分钟快速上手指南，在新的 Flutter 应用中集成 Just
 
 JustUI 使用 `JustThemeProvider` 管理主题模式（浅色、深色或跟随系统），并通过 _Aspect-Based Rebuilds（基于切面的重建）_ 高效分发主题数据。
 
-打开应用的入口文件（通常是 `lib/main.dart`），使用 `JustThemeProvider` 包裹你的根组件：
+打开应用的入口文件（通常是 `lib/main.dart`），使用 `JustThemeProvider` 包裹根组件。这里的 `HomeScreen` 会在第 2 步定义：
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -47,7 +44,10 @@ class MyApp extends StatelessWidget {
       // Generated from your seed color, or use JustThemeData.light / JustThemeData.dark
       lightTheme: justThemeLight,
       darkTheme: justThemeDark,
-      child: const HomeScreen(),
+      child: const Directionality(
+        textDirection: TextDirection.ltr,
+        child: HomeScreen(),
+      ),
     );
   }
 }
@@ -66,30 +66,7 @@ class MyApp extends StatelessWidget {
 
 ---
 
-## 第 2 步：使用视觉预设
-
-JustUI 支持两种主要的视觉预设，可在初始化期间配置，也可在 `JustThemeData` 上动态更改：
-
-1. **Default 预设（`JustThemePreset.default_`）**：现代简洁的设计，带有柔和圆角与细腻阴影。
-2. **Neobrutalism 预设（`JustThemePreset.neobrutalism`）**：大胆鲜明的风格，带有粗边框（2.5px）、锐利边角、纯平偏移实心阴影以及高色彩对比度（浅色模式为纯黑，深色模式为纯白）。
-
-使用 **Neobrutalism** 预设的初始化示例：
-
-```dart
-import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
-
-// Inside main.dart or your theme configuration file
-final neobrutalismTheme = JustThemeData(
-  colors: JustColors.neobrutalismLight(),
-  shadows: const NeobrutalismShadowScheme(),
-  preset: JustThemePreset.neobrutalism, // Using the neobrutalism preset
-);
-```
-
----
-
-## 第 3 步：添加并使用你的第一个组件
+## 第 2 步：添加并使用你的第一个组件
 
 使用 CLI 将按钮组件（`JustButton`）添加到项目中：
 
@@ -98,6 +75,8 @@ justui add button
 ```
 
 CLI 会下载并将 `JustButton` 源码复制到你的组件文件夹中（例如 `lib/widgets/button/just_button.dart`）。
+
+确认 `lib/widgets/button/just_button.dart` 已生成。如果初始化时选择了其他组件目录，请相应调整下方的导入路径。
 
 现在，你可以在页面组件中直接导入并使用该按钮。
 
@@ -151,7 +130,32 @@ class HomeScreen extends StatelessWidget {
 }
 ```
 
+在 Flutter 项目根目录运行 `flutter run`。应用应显示一个主按钮和一个加载中的按钮。点击主按钮后，终端会输出 `Button pressed!`。
+
 ### 重要的主题读取规范：
 
 - **在 `build` 方法中使用特定切面（Aspect）**：颜色使用 `context.justColors`，间距使用 `context.justSpacing`，排版使用 `context.justTypo`。这样可以确保组件仅在所依赖的切面发生变化时才会重建。
 - **在交互回调中使用非注册式 API**（如 `onPressed`）：使用 `context.readTheme()` 替代响应式 getter，以避免触发不必要的组件树重建。
+
+---
+
+## 可选：更改视觉预设
+
+JustUI 支持两种主要的视觉预设，可在初始化期间配置，也可在 `JustThemeData` 上动态更改：
+
+1. **Default 预设（`JustThemePreset.default_`）**：现代简洁的设计，带有柔和圆角与细腻阴影。
+2. **Neobrutalism 预设（`JustThemePreset.neobrutalism`）**：大胆鲜明的风格，带有粗边框（2.5px）、锐利边角、纯平偏移实心阴影以及高色彩对比度（浅色模式为纯黑，深色模式为纯白）。
+
+使用 **Neobrutalism** 预设的初始化示例：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+// Inside main.dart or your theme configuration file
+final neobrutalismTheme = JustThemeData(
+  colors: JustColors.neobrutalismLight(),
+  shadows: const NeobrutalismShadowScheme(),
+  preset: JustThemePreset.neobrutalism, // Using the neobrutalism preset
+);
+```

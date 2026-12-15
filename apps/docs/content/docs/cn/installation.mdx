@@ -47,15 +47,7 @@ justui init
 
 该向导会创建 `justui.config.yaml` 配置文件，并在 `lib/core/theme/just_theme.dart` 中生成初始化主题文件。同时，系统还会提示你选择视觉预设（`default` 或 `neobrutalism`）。
 
-## 第 3 步：添加组件
-
-要添加新组件（例如按钮），请使用 `add` 命令：
-
-```bash
-justui add button
-```
-
-该组件及其依赖项会自动复制到你配置的组件目录中（默认：`lib/widgets/button`）。
+`justui init` 完成后，确认 Flutter 项目中已生成 `justui.config.yaml` 和 `lib/core/theme/just_theme.dart`。然后继续阅读[快速开始](./quick-start)，添加并使用第一个组件。
 
 <Callout title="包名占位符说明" type="info">
   文档中的代码片段均使用 `your_app` 作为占位符。将代码复制到你的项目中时，请将
