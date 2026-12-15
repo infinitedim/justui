@@ -1,0 +1,313 @@
+{
+  "meta": {
+    "version": 1,
+    "name": "Ink and Paper"
+  },
+  "tint": {
+    "default": {
+      "hue": 80,
+      "chroma": 0.0035
+    },
+    "graphite": {
+      "hue": 260,
+      "chroma": 0.0035
+    }
+  },
+  "neutral": {
+    "n1000": {"$type": "color", "$value": "#ffffff", "$description": "Neutral lightness 1.0000", "oklchL": 1.0000},
+    "n985": {"$type": "color", "$value": "#fbfaf8", "$description": "Neutral lightness 0.9850", "oklchL": 0.9850},
+    "n959": {"$type": "color", "$value": "#f3f1ef", "$description": "Neutral lightness 0.9590", "oklchL": 0.9590},
+    "n955": {"$type": "color", "$value": "#f1f0ee", "$description": "Neutral lightness 0.9550", "oklchL": 0.9550},
+    "n905": {"$type": "color", "$value": "#e1dfdd", "$description": "Neutral lightness 0.9050", "oklchL": 0.9050},
+    "n861": {"$type": "color", "$value": "#d2d1ce", "$description": "Neutral lightness 0.8610", "oklchL": 0.8610},
+    "n815": {"$type": "color", "$value": "#c4c2c0", "$description": "Neutral lightness 0.8150", "oklchL": 0.8150},
+    "n799": {"$type": "color", "$value": "#bfbdbb", "$description": "Neutral lightness 0.7990", "oklchL": 0.7990},
+    "n745": {"$type": "color", "$value": "#aeaca9", "$description": "Neutral lightness 0.7450", "oklchL": 0.7450},
+    "n660": {"$type": "color", "$value": "#93928f", "$description": "Neutral lightness 0.6600", "oklchL": 0.6600},
+    "n600": {"$type": "color", "$value": "#81807d", "$description": "Neutral lightness 0.6000", "oklchL": 0.6000},
+    "n560": {"$type": "color", "$value": "#767472", "$description": "Neutral lightness 0.5600", "oklchL": 0.5600},
+    "n500": {"$type": "color", "$value": "#646361", "$description": "Neutral lightness 0.5000", "oklchL": 0.5000},
+    "n431": {"$type": "color", "$value": "#51504d", "$description": "Neutral lightness 0.4310", "oklchL": 0.4310},
+    "n376": {"$type": "color", "$value": "#42413f", "$description": "Neutral lightness 0.3760", "oklchL": 0.3760},
+    "n349": {"$type": "color", "$value": "#3b3a38", "$description": "Neutral lightness 0.3490", "oklchL": 0.3490},
+    "n285": {"$type": "color", "$value": "#2b2a28", "$description": "Neutral lightness 0.2850", "oklchL": 0.2850},
+    "n227": {"$type": "color", "$value": "#1d1c1a", "$description": "Neutral lightness 0.2270", "oklchL": 0.2270},
+    "n192": {"$type": "color", "$value": "#151412", "$description": "Neutral lightness 0.1920", "oklchL": 0.1920},
+    "n174": {"$type": "color", "$value": "#11100f", "$description": "Neutral lightness 0.1740", "oklchL": 0.1740},
+    "n155": {"$type": "color", "$value": "#0d0c0a", "$description": "Neutral lightness 0.1550", "oklchL": 0.1550},
+    "n135": {"$type": "color", "$value": "#090807", "$description": "Neutral lightness 0.1350", "oklchL": 0.1350}
+  },
+  "status": {
+    "error": {
+      "light": {"$type": "color", "$value": "#901114", "$description": "error in light mode"},
+      "dark": {"$type": "color", "$value": "#f8a59b", "$description": "error in dark mode"}
+    },
+    "errorHover": {
+      "light": {"$type": "color", "$value": "#9a1f1d", "$description": "errorHover in light mode"},
+      "dark": {"$type": "color", "$value": "#e9978d", "$description": "errorHover in dark mode"}
+    },
+    "errorTint": {
+      "light": {"$type": "color", "$value": "#fef0ee", "$description": "errorTint in light mode"},
+      "dark": {"$type": "color", "$value": "#241513", "$description": "errorTint in dark mode"}
+    },
+    "success": {
+      "light": {"$type": "color", "$value": "#115629", "$description": "success in light mode"},
+      "dark": {"$type": "color", "$value": "#99cda3", "$description": "success in dark mode"}
+    },
+    "successTint": {
+      "light": {"$type": "color", "$value": "#edf6ee", "$description": "successTint in light mode"},
+      "dark": {"$type": "color", "$value": "#111d13", "$description": "successTint in dark mode"}
+    },
+    "warning": {
+      "light": {"$type": "color", "$value": "#723f00", "$description": "warning in light mode"},
+      "dark": {"$type": "color", "$value": "#e3b47d", "$description": "warning in dark mode"}
+    },
+    "warningTint": {
+      "light": {"$type": "color", "$value": "#faf2e9", "$description": "warningTint in light mode"},
+      "dark": {"$type": "color", "$value": "#21170c", "$description": "warningTint in dark mode"}
+    }
+  },
+  "alpha": {
+    "scrim": {
+      "light": {
+        "base": "{neutral.n174}",
+        "alpha": 0.48
+      },
+      "dark": {
+        "base": "{neutral.n135}",
+        "alpha": 0.72
+      }
+    }
+  },
+  "roles": {
+    "light": {
+      "canvas": "{neutral.n985}",
+      "surface": "{neutral.n1000}",
+      "raised": "{neutral.n1000}",
+      "sunken": "{neutral.n959}",
+      "hoverFill": "{neutral.n959}",
+      "selection": "{neutral.n905}",
+      "textPrimary": "{neutral.n174}",
+      "textSecondary": "{neutral.n376}",
+      "textTertiary": "{neutral.n431}",
+      "textDisabled": "{neutral.n660}",
+      "onInverse": "{neutral.n985}",
+      "borderSubtle": "{neutral.n905}",
+      "borderControl": "{neutral.n600}",
+      "focusRing": "{neutral.n174}",
+      "inverse": "{neutral.n174}",
+      "inverseHover": "{neutral.n285}",
+      "inversePressed": "{neutral.n349}",
+      "error": "{status.error.light}",
+      "errorHover": "{status.errorHover.light}",
+      "errorTint": "{status.errorTint.light}",
+      "success": "{status.success.light}",
+      "successTint": "{status.successTint.light}",
+      "warning": "{status.warning.light}",
+      "warningTint": "{status.warningTint.light}",
+      "scrim": "{alpha.scrim.light}"
+    },
+    "dark": {
+      "canvas": "{neutral.n155}",
+      "surface": "{neutral.n192}",
+      "raised": "{neutral.n227}",
+      "sunken": "{neutral.n135}",
+      "hoverFill": "{neutral.n227}",
+      "selection": "{neutral.n349}",
+      "textPrimary": "{neutral.n955}",
+      "textSecondary": "{neutral.n815}",
+      "textTertiary": "{neutral.n745}",
+      "textDisabled": "{neutral.n500}",
+      "onInverse": "{neutral.n155}",
+      "borderSubtle": "{neutral.n285}",
+      "borderControl": "{neutral.n560}",
+      "focusRing": "{neutral.n955}",
+      "inverse": "{neutral.n955}",
+      "inverseHover": "{neutral.n861}",
+      "inversePressed": "{neutral.n799}",
+      "error": "{status.error.dark}",
+      "errorHover": "{status.errorHover.dark}",
+      "errorTint": "{status.errorTint.dark}",
+      "success": "{status.success.dark}",
+      "successTint": "{status.successTint.dark}",
+      "warning": "{status.warning.dark}",
+      "warningTint": "{status.warningTint.dark}",
+      "scrim": "{alpha.scrim.dark}"
+    }
+  },
+  "presets": {
+    "default": {
+      "parts": {
+        "primaryBg": "inverse",
+        "primaryFg": "onInverse",
+        "primaryBorder": "inverse",
+        "secondaryBg": "transparent",
+        "secondaryBorder": "borderControl",
+        "containerBorder": "borderSubtle",
+        "controlBorder": "borderControl",
+        "shadowColor": "textPrimary",
+        "selectedBg": "inverse",
+        "selectedFg": "onInverse"
+      },
+      "roleOverrides": {}
+    },
+    "neobrutalism": {
+      "parts": {
+        "primaryBg": "surface",
+        "primaryFg": "textPrimary",
+        "primaryBorder": "textPrimary",
+        "secondaryBg": "transparent",
+        "secondaryBorder": "textPrimary",
+        "containerBorder": "textPrimary",
+        "controlBorder": "textPrimary",
+        "shadowColor": "textPrimary",
+        "selectedBg": "inverse",
+        "selectedFg": "onInverse"
+      },
+      "roleOverrides": {}
+    }
+  },
+  "contrast": [
+    {
+      "fg": "textPrimary",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised",
+        "hoverFill"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "textSecondary",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised",
+        "hoverFill"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "textTertiary",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised",
+        "hoverFill"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "textPrimary",
+      "on": [
+        "selection",
+        "errorTint",
+        "successTint",
+        "warningTint"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "onInverse",
+      "on": [
+        "inverse",
+        "inverseHover",
+        "inversePressed",
+        "error",
+        "errorHover"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "error",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised",
+        "errorTint"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "success",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised",
+        "successTint"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "warning",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised",
+        "warningTint"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "borderControl",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised",
+        "hoverFill"
+      ],
+      "min": 3.0
+    },
+    {
+      "fg": "focusRing",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised"
+      ],
+      "min": 3.0
+    },
+    {
+      "fg": "inverse",
+      "on": [
+        "canvas",
+        "surface",
+        "sunken",
+        "raised"
+      ],
+      "min": 3.0
+    },
+    {
+      "fg": "part:primaryFg",
+      "on": [
+        "part:primaryBg"
+      ],
+      "min": 7.0
+    },
+    {
+      "fg": "part:selectedFg",
+      "on": [
+        "part:selectedBg"
+      ],
+      "min": 7.0
+    }
+  ],
+  "fonts": {
+    "sans": {
+      "css": "Plus Jakarta Sans",
+      "flutter": "PlusJakartaSans"
+    },
+    "mono": {
+      "css": "IBM Plex Mono"
+    }
+  }
+}

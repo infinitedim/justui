@@ -1,0 +1,312 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+const Set<String> partNames = <String>{
+  'primaryBg',
+  'primaryFg',
+  'primaryBorder',
+  'secondaryBg',
+  'secondaryBorder',
+  'containerBorder',
+  'controlBorder',
+  'shadowColor',
+  'selectedBg',
+  'selectedFg',
+};
+const List<String> modes = <String>['light', 'dark'];
+const List<String> presets = <String>['default', 'neobrutalism'];
+
+class TokenFailure implements Exception {
+  final String message;
+  TokenFailure(this.message);
+  @override
+  String toString() => message;
+}
+
+class TokenSource {
+  final Map<String, dynamic> data;
+  TokenSource(this.data);
+
+  factory TokenSource.parse(String input) {
+    final decoded = jsonDecode(input);
+    if (decoded is! Map<String, dynamic>) {
+      throw TokenFailure('Token source must be an object');
+    }
+    return TokenSource(decoded);
+  }
+
+  Map<String, dynamic> section(String name) {
+    final value = data[name];
+    if (value is! Map<String, dynamic>) {
+      throw TokenFailure('$name must be an object');
+    }
+    return value;
+  }
+
+  String resolve(String reference, [List<String> path = const <String>[]]) {
+    if (!reference.startsWith('{') || !reference.endsWith('}')) {
+      throw TokenFailure('Expected reference at ${path.join('.')}');
+    }
+    final String key = reference.substring(1, reference.length - 1);
+    if (path.contains(key)) {
+      throw TokenFailure(
+        'Reference cycle: ${<String>[...path, key].join(' -> ')}',
+      );
+    }
+    dynamic value = data;
+    for (final String segment in key.split('.')) {
+      if (value is! Map<String, dynamic> || !value.containsKey(segment)) {
+        throw TokenFailure('Unknown reference: $key');
+      }
+      value = value[segment];
+    }
+    if (value is Map<String, dynamic>) {
+      if (value['\$value'] is String) return value['\$value'] as String;
+      if (value['base'] is String && value['alpha'] is num) {
+        return rgba(
+          resolve(value['base'] as String, <String>[...path, key]),
+          (value['alpha'] as num).toDouble(),
+        );
+      }
+    }
+    if (value is String) return resolve(value, <String>[...path, key]);
+    throw TokenFailure('Reference $key is not a color');
+  }
+
+  String role(String mode, String name, [String? preset]) {
+    final Map<String, dynamic> roleMap =
+        section('roles')[mode] as Map<String, dynamic>;
+    final override = preset == null
+        ? null
+        : ((section('presets')[preset] as Map<String, dynamic>)['roleOverrides']
+              as Map<String, dynamic>)[name];
+    final value = override ?? roleMap[name];
+    if (value is! String) throw TokenFailure('Unknown role: $name');
+    return resolve(value);
+  }
+
+  String part(String mode, String preset, String name) {
+    final Map<String, dynamic> partMap =
+        (section('presets')[preset] as Map<String, dynamic>)['parts']
+            as Map<String, dynamic>;
+    final roleName = partMap[name];
+    if (roleName == 'transparent') return 'transparent';
+    if (roleName is! String) throw TokenFailure('Unknown part: $name');
+    return role(mode, roleName, preset);
+  }
+
+  void validate() {
+    const Set<String> top = <String>{
+      'meta',
+      'tint',
+      'neutral',
+      'status',
+      'alpha',
+      'roles',
+      'presets',
+      'contrast',
+      'fonts',
+    };
+    if (data.keys.toSet().difference(top).isNotEmpty ||
+        top.difference(data.keys.toSet()).isNotEmpty) {
+      throw TokenFailure('Unknown or missing top-level section');
+    }
+    final Map<String, dynamic> meta = section('meta');
+    if (meta['version'] != 1) {
+      throw TokenFailure('Unsupported token format version');
+    }
+    _validateColors();
+    _validatePresets();
+    _validateContrast();
+  }
+
+  void _validateColors() {
+    final Map<String, dynamic> tint =
+        section('tint')['default'] as Map<String, dynamic>;
+    final double hue = (tint['hue'] as num).toDouble();
+    final double chroma = (tint['chroma'] as num).toDouble();
+    for (final MapEntry<String, dynamic> entry in section('neutral').entries) {
+      final Map<String, dynamic> color = entry.value as Map<String, dynamic>;
+      final hex = color['\$value'];
+      final lightness = color['oklchL'];
+      if (color['\$type'] != 'color' ||
+          hex is! String ||
+          !RegExp(r'^#[0-9a-f]{6}$').hasMatch(hex) ||
+          lightness is! num) {
+        throw TokenFailure('Invalid neutral ${entry.key}');
+      }
+      final String rebuilt = oklchHex(
+        lightness.toDouble(),
+        entry.key == 'n1000' ? 0 : chroma,
+        hue,
+      );
+      for (int channel = 1; channel < 7; channel += 2) {
+        final int expected = int.parse(
+          hex.substring(channel, channel + 2),
+          radix: 16,
+        );
+        final int actual = int.parse(
+          rebuilt.substring(channel, channel + 2),
+          radix: 16,
+        );
+        if ((expected - actual).abs() > 1) {
+          throw TokenFailure(
+            'OKLCH drift at neutral.${entry.key}: $hex vs $rebuilt',
+          );
+        }
+      }
+    }
+    for (final MapEntry<String, dynamic> entry in section('status').entries) {
+      if (entry.value is! Map<String, dynamic>) {
+        throw TokenFailure('Invalid status ${entry.key}');
+      }
+      final Map<String, dynamic> values = entry.value as Map<String, dynamic>;
+      for (final String mode in modes) {
+        final dynamic color = values[mode];
+        if (color is! Map<String, dynamic> ||
+            color['\$type'] != 'color' ||
+            color['\$value'] is! String ||
+            !RegExp(r'^#[0-9a-f]{6}$').hasMatch(color['\$value'] as String)) {
+          throw TokenFailure('Invalid status ${entry.key}.$mode');
+        }
+      }
+    }
+    for (final String mode in modes) {
+      resolve('{alpha.scrim.$mode}');
+    }
+    for (final String mode in modes) {
+      for (final MapEntry<String, dynamic> entry
+          in (section('roles')[mode] as Map<String, dynamic>).entries) {
+        if (entry.value is! String) {
+          throw TokenFailure('Invalid role ${entry.key}');
+        }
+        resolve(entry.value as String);
+      }
+    }
+  }
+
+  void _validatePresets() {
+    final Set<String> roleNames =
+        (section('roles')['light'] as Map<String, dynamic>).keys.toSet();
+    final Map<String, dynamic> presetMap = section('presets');
+    if (presetMap.keys.toSet().difference(presets.toSet()).isNotEmpty) {
+      throw TokenFailure('Unknown preset');
+    }
+    for (final String preset in presets) {
+      final Map<String, dynamic> spec =
+          presetMap[preset] as Map<String, dynamic>;
+      final Map<String, dynamic> parts = spec['parts'] as Map<String, dynamic>;
+      if (parts.keys.toSet().difference(partNames).isNotEmpty ||
+          partNames.difference(parts.keys.toSet()).isNotEmpty) {
+        throw TokenFailure('Missing or unknown parts in $preset');
+      }
+      for (final MapEntry<String, dynamic> entry in parts.entries) {
+        if (entry.value != 'transparent' && !roleNames.contains(entry.value)) {
+          throw TokenFailure(
+            'Invalid part $preset.${entry.key}: ${entry.value}',
+          );
+        }
+      }
+      final Map<String, dynamic> overrides =
+          spec['roleOverrides'] as Map<String, dynamic>;
+      for (final MapEntry<String, dynamic> entry in overrides.entries) {
+        if (!roleNames.contains(entry.key) ||
+            entry.value is! String ||
+            !(entry.value as String).startsWith('{neutral.') &&
+                !(entry.value as String).startsWith('{status.')) {
+          throw TokenFailure('Invalid role override $preset.${entry.key}');
+        }
+        resolve(entry.value as String);
+      }
+    }
+  }
+
+  void _validateContrast() {
+    final rules = data['contrast'];
+    if (rules is! List) throw TokenFailure('contrast must be a list');
+    for (final raw in rules) {
+      final Map<String, dynamic> rule = raw as Map<String, dynamic>;
+      final String foreground = rule['fg'] as String;
+      final List<String> backgrounds = (rule['on'] as List).cast<String>();
+      final double minimum = (rule['min'] as num).toDouble();
+      final List<String> ruleModes =
+          (rule['modes'] as List?)?.cast<String>() ?? modes;
+      final List<String> rulePresets =
+          (rule['presets'] as List?)?.cast<String>() ?? presets;
+      for (final String preset in rulePresets) {
+        for (final String mode in ruleModes) {
+          final String fg = foreground.startsWith('part:')
+              ? part(mode, preset, foreground.substring(5))
+              : role(mode, foreground, preset);
+          for (final String background in backgrounds) {
+            final String bg = background.startsWith('part:')
+                ? part(mode, preset, background.substring(5))
+                : role(mode, background, preset);
+            final double ratio = contrastRatio(fg, bg);
+            if (ratio < minimum) {
+              throw TokenFailure(
+                'CONTRAST FAIL $preset/$mode: '
+                '$foreground on $background = ${ratio.toStringAsFixed(2)} < $minimum',
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+String rgba(String hex, double alpha) {
+  final Iterable<int> channels = <int>[
+    1,
+    3,
+    5,
+  ].map((int i) => int.parse(hex.substring(i, i + 2), radix: 16));
+  return 'rgba(${channels.join(', ')}, $alpha)';
+}
+
+double contrastRatio(String foreground, String background) {
+  double luminance(String hex) {
+    final List<double> channels = <int>[1, 3, 5].map((int i) {
+      final double channel =
+          int.parse(hex.substring(i, i + 2), radix: 16) / 255;
+      return channel <= 0.04045
+          ? channel / 12.92
+          : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
+    }).toList();
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  }
+
+  final double a = luminance(foreground);
+  final double b = luminance(background);
+  return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05);
+}
+
+String oklchHex(double lightness, double chroma, double hue) {
+  final double angle = hue * math.pi / 180;
+  final double a = chroma * math.cos(angle);
+  final double b = chroma * math.sin(angle);
+  final double l = math
+      .pow(lightness + 0.3963377774 * a + 0.2158037573 * b, 3)
+      .toDouble();
+  final double m = math
+      .pow(lightness - 0.1055613458 * a - 0.0638541728 * b, 3)
+      .toDouble();
+  final double s = math
+      .pow(lightness - 0.0894841775 * a - 1.2914855480 * b, 3)
+      .toDouble();
+  final List<double> linear = <double>[
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+  ];
+  final Iterable<String> channels = linear.map((double channel) {
+    final double srgb = channel <= 0.0031308
+        ? 12.92 * channel
+        : 1.055 * math.pow(channel, 1 / 2.4) - 0.055;
+    return ((srgb.toDouble().clamp(0, 1) * 255).round())
+        .toRadixString(16)
+        .padLeft(2, '0');
+  });
+  return '#${channels.join()}';
+}

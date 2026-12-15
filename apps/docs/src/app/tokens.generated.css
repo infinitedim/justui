@@ -1,0 +1,179 @@
+/* GENERATED FILE. Do not edit. Source: packages/tokens/design/ink_and_paper.tokens.json. Regenerate: dart run tools/generate_tokens.dart */
+:root,
+.preset-default {
+  --just-border-control: #81807d;
+  --just-border-subtle: #e1dfdd;
+  --just-canvas: #fbfaf8;
+  --just-error: #901114;
+  --just-error-hover: #9a1f1d;
+  --just-error-tint: #fef0ee;
+  --just-focus-ring: #11100f;
+  --just-hover-fill: #f3f1ef;
+  --just-inverse: #11100f;
+  --just-inverse-hover: #2b2a28;
+  --just-inverse-pressed: #3b3a38;
+  --just-on-inverse: #fbfaf8;
+  --just-raised: #ffffff;
+  --just-scrim: rgba(17, 16, 15, 0.48);
+  --just-selection: #e1dfdd;
+  --just-success: #115629;
+  --just-success-tint: #edf6ee;
+  --just-sunken: #f3f1ef;
+  --just-surface: #ffffff;
+  --just-text-disabled: #93928f;
+  --just-text-primary: #11100f;
+  --just-text-secondary: #42413f;
+  --just-text-tertiary: #51504d;
+  --just-warning: #723f00;
+  --just-warning-tint: #faf2e9;
+  --just-part-container-border: #e1dfdd;
+  --just-part-control-border: #81807d;
+  --just-part-primary-bg: #11100f;
+  --just-part-primary-border: #11100f;
+  --just-part-primary-fg: #fbfaf8;
+  --just-part-secondary-bg: transparent;
+  --just-part-secondary-border: #81807d;
+  --just-part-selected-bg: #11100f;
+  --just-part-selected-fg: #fbfaf8;
+  --just-part-shadow-color: #11100f;
+}
+
+.dark,
+.dark .preset-default {
+  --just-border-control: #767472;
+  --just-border-subtle: #2b2a28;
+  --just-canvas: #0d0c0a;
+  --just-error: #f8a59b;
+  --just-error-hover: #e9978d;
+  --just-error-tint: #241513;
+  --just-focus-ring: #f1f0ee;
+  --just-hover-fill: #1d1c1a;
+  --just-inverse: #f1f0ee;
+  --just-inverse-hover: #d2d1ce;
+  --just-inverse-pressed: #bfbdbb;
+  --just-on-inverse: #0d0c0a;
+  --just-raised: #1d1c1a;
+  --just-scrim: rgba(9, 8, 7, 0.72);
+  --just-selection: #3b3a38;
+  --just-success: #99cda3;
+  --just-success-tint: #111d13;
+  --just-sunken: #090807;
+  --just-surface: #151412;
+  --just-text-disabled: #646361;
+  --just-text-primary: #f1f0ee;
+  --just-text-secondary: #c4c2c0;
+  --just-text-tertiary: #aeaca9;
+  --just-warning: #e3b47d;
+  --just-warning-tint: #21170c;
+  --just-part-container-border: #2b2a28;
+  --just-part-control-border: #767472;
+  --just-part-primary-bg: #f1f0ee;
+  --just-part-primary-border: #f1f0ee;
+  --just-part-primary-fg: #0d0c0a;
+  --just-part-secondary-bg: transparent;
+  --just-part-secondary-border: #767472;
+  --just-part-selected-bg: #f1f0ee;
+  --just-part-selected-fg: #0d0c0a;
+  --just-part-shadow-color: #f1f0ee;
+}
+
+.theme-neobrutalism {
+  --just-border-control: #81807d;
+  --just-border-subtle: #e1dfdd;
+  --just-canvas: #fbfaf8;
+  --just-error: #901114;
+  --just-error-hover: #9a1f1d;
+  --just-error-tint: #fef0ee;
+  --just-focus-ring: #11100f;
+  --just-hover-fill: #f3f1ef;
+  --just-inverse: #11100f;
+  --just-inverse-hover: #2b2a28;
+  --just-inverse-pressed: #3b3a38;
+  --just-on-inverse: #fbfaf8;
+  --just-raised: #ffffff;
+  --just-scrim: rgba(17, 16, 15, 0.48);
+  --just-selection: #e1dfdd;
+  --just-success: #115629;
+  --just-success-tint: #edf6ee;
+  --just-sunken: #f3f1ef;
+  --just-surface: #ffffff;
+  --just-text-disabled: #93928f;
+  --just-text-primary: #11100f;
+  --just-text-secondary: #42413f;
+  --just-text-tertiary: #51504d;
+  --just-warning: #723f00;
+  --just-warning-tint: #faf2e9;
+  --just-part-container-border: #11100f;
+  --just-part-control-border: #11100f;
+  --just-part-primary-bg: #ffffff;
+  --just-part-primary-border: #11100f;
+  --just-part-primary-fg: #11100f;
+  --just-part-secondary-bg: transparent;
+  --just-part-secondary-border: #11100f;
+  --just-part-selected-bg: #11100f;
+  --just-part-selected-fg: #fbfaf8;
+  --just-part-shadow-color: #11100f;
+}
+
+.dark.theme-neobrutalism,
+.dark .theme-neobrutalism {
+  --just-border-control: #767472;
+  --just-border-subtle: #2b2a28;
+  --just-canvas: #0d0c0a;
+  --just-error: #f8a59b;
+  --just-error-hover: #e9978d;
+  --just-error-tint: #241513;
+  --just-focus-ring: #f1f0ee;
+  --just-hover-fill: #1d1c1a;
+  --just-inverse: #f1f0ee;
+  --just-inverse-hover: #d2d1ce;
+  --just-inverse-pressed: #bfbdbb;
+  --just-on-inverse: #0d0c0a;
+  --just-raised: #1d1c1a;
+  --just-scrim: rgba(9, 8, 7, 0.72);
+  --just-selection: #3b3a38;
+  --just-success: #99cda3;
+  --just-success-tint: #111d13;
+  --just-sunken: #090807;
+  --just-surface: #151412;
+  --just-text-disabled: #646361;
+  --just-text-primary: #f1f0ee;
+  --just-text-secondary: #c4c2c0;
+  --just-text-tertiary: #aeaca9;
+  --just-warning: #e3b47d;
+  --just-warning-tint: #21170c;
+  --just-part-container-border: #f1f0ee;
+  --just-part-control-border: #f1f0ee;
+  --just-part-primary-bg: #151412;
+  --just-part-primary-border: #f1f0ee;
+  --just-part-primary-fg: #f1f0ee;
+  --just-part-secondary-bg: transparent;
+  --just-part-secondary-border: #f1f0ee;
+  --just-part-selected-bg: #f1f0ee;
+  --just-part-selected-fg: #0d0c0a;
+  --just-part-shadow-color: #f1f0ee;
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  .preset-default,
+  .theme-neobrutalism {
+    --just-text-secondary: var(--just-text-primary);
+    --just-text-tertiary: var(--just-text-primary);
+    --just-border-control: var(--just-text-primary);
+    --just-border-subtle: #81807d;
+    --just-inverse-hover: var(--just-inverse);
+    --just-inverse-pressed: var(--just-inverse);
+  }
+  .dark,
+  .dark .preset-default,
+  .dark.theme-neobrutalism,
+  .dark .theme-neobrutalism {
+    --just-text-secondary: var(--just-text-primary);
+    --just-text-tertiary: var(--just-text-primary);
+    --just-border-control: var(--just-text-primary);
+    --just-border-subtle: #767472;
+    --just-inverse-hover: var(--just-inverse);
+    --just-inverse-pressed: var(--just-inverse);
+  }
+}

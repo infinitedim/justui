@@ -1,0 +1,183 @@
+import 'dart:convert';
+import 'dart:io';
+
+import '../tokens/source.dart';
+
+const String sourcePath = 'packages/tokens/design/ink_and_paper.tokens.json';
+const List<String> outputPaths = <String>[
+  'packages/tokens/lib/src/colors/brand_palette.dart',
+  'packages/tokens/test/contrast_contract_generated.dart',
+  'apps/docs/src/app/tokens.generated.css',
+  'apps/docs/src/lib/tokens.generated.ts',
+];
+
+void check(bool condition, String name) {
+  if (!condition) throw StateError(name);
+  stdout.writeln('PASS $name');
+}
+
+void rejects(void Function() action, String expected, String name) {
+  try {
+    action();
+  } on TokenFailure catch (error) {
+    check(error.message.contains(expected), name);
+    return;
+  }
+  throw StateError('$name did not fail');
+}
+
+Map<String, dynamic> clone(Map<String, dynamic> value) =>
+    jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
+
+void testSource(TokenSource source) {
+  source.validate();
+  check(source.role('light', 'canvas') == '#fbfaf8', 'reference resolution');
+  rejects(
+    () => source.resolve('{neutral.missing}'),
+    'Unknown reference',
+    'unknown reference',
+  );
+
+  final Map<String, dynamic> cyclic = clone(source.data);
+  final Map<String, dynamic> light =
+      (cyclic['roles'] as Map<String, dynamic>)['light']
+          as Map<String, dynamic>;
+  light['canvas'] = '{roles.light.surface}';
+  light['surface'] = '{roles.light.canvas}';
+  rejects(
+    () => TokenSource(cyclic).validate(),
+    'Reference cycle',
+    'reference cycle',
+  );
+
+  final Map<String, dynamic> driftOne = clone(source.data);
+  final Map<String, dynamic> neutralOne =
+      (driftOne['neutral'] as Map<String, dynamic>)['n1000']
+          as Map<String, dynamic>;
+  neutralOne['\$value'] = '#feffff';
+  TokenSource(driftOne).validate();
+  check(true, 'one-channel unit drift accepted');
+
+  final Map<String, dynamic> driftTwo = clone(source.data);
+  final Map<String, dynamic> neutralTwo =
+      (driftTwo['neutral'] as Map<String, dynamic>)['n1000']
+          as Map<String, dynamic>;
+  neutralTwo['\$value'] = '#fdffff';
+  rejects(
+    () => TokenSource(driftTwo).validate(),
+    'OKLCH drift',
+    'two-channel unit drift rejected',
+  );
+
+  final Map<String, dynamic> override = clone(source.data);
+  final Map<String, dynamic> preset =
+      (override['presets'] as Map<String, dynamic>)['default']
+          as Map<String, dynamic>;
+  (preset['roleOverrides'] as Map<String, dynamic>)['canvas'] = '#000000';
+  rejects(
+    () => TokenSource(override).validate(),
+    'Invalid role override',
+    'raw role override rejected',
+  );
+
+  final Map<String, dynamic> badStatus = clone(source.data);
+  final Map<String, dynamic> error =
+      (badStatus['status'] as Map<String, dynamic>)['error']
+          as Map<String, dynamic>;
+  (error['light'] as Map<String, dynamic>)['\$value'] = 'red';
+  rejects(
+    () => TokenSource(badStatus).validate(),
+    'Invalid status error.light',
+    'invalid status color rejected',
+  );
+
+  final Map<String, dynamic> badContrast = clone(source.data);
+  (badContrast['contrast'] as List).add(<String, Object>{
+    'fg': 'textDisabled',
+    'on': <String>['canvas'],
+    'min': 7.0,
+  });
+  rejects(
+    () => TokenSource(badContrast).validate(),
+    'CONTRAST FAIL default/light: textDisabled on canvas',
+    'contrast failure names pair',
+  );
+}
+
+void testContrast() {
+  check(
+    contrastRatio('#11100f', '#fbfaf8').toStringAsFixed(2) == '18.22',
+    'primary contrast',
+  );
+  check(
+    contrastRatio('#51504d', '#f3f1ef').toStringAsFixed(2) == '7.16',
+    'tertiary contrast',
+  );
+  check(
+    contrastRatio('#81807d', '#f3f1ef').toStringAsFixed(2) == '3.51',
+    'control border contrast',
+  );
+}
+
+void testCheckMode() {
+  final Directory root = Directory.systemTemp.createTempSync('justui-tokens-');
+  try {
+    for (final String path in <String>[sourcePath, ...outputPaths]) {
+      final File target = File('${root.path}/$path');
+      target.parent.createSync(recursive: true);
+      File(path).copySync(target.path);
+    }
+    final String script = File('tools/generate_tokens.dart').absolute.path;
+    ProcessResult run([List<String> flags = const <String>['--check']]) =>
+        Process.runSync(Platform.resolvedExecutable, <String>[
+          script,
+          ...flags,
+        ], workingDirectory: root.path);
+    final ProcessResult clean = run();
+    check(clean.exitCode == 0, 'clean --check succeeds');
+    final File drifted = File('${root.path}/${outputPaths.first}');
+    drifted.writeAsStringSync('${drifted.readAsStringSync()}x');
+    final ProcessResult drift = run();
+    check(
+      drift.exitCode == 1 &&
+          drift.stderr.toString().contains('Token output drift'),
+      'one-character drift fails --check',
+    );
+    check(
+      run(<String>['--only=css', '--check']).exitCode == 0,
+      'targeted check ignores unrelated output drift',
+    );
+    check(
+      run(<String>['--dry-run']).exitCode == 0 &&
+          drifted.readAsStringSync().endsWith('x'),
+      'dry run leaves outputs untouched',
+    );
+    check(
+      run(<String>['--only=unknown']).exitCode == 2,
+      'invalid target is a usage error',
+    );
+  } finally {
+    root.deleteSync(recursive: true);
+  }
+}
+
+void main() {
+  final TokenSource source = TokenSource.parse(
+    File(sourcePath).readAsStringSync(),
+  );
+  testSource(source);
+  testContrast();
+  testCheckMode();
+  final String css = File('apps/docs/src/app/tokens.generated.css')
+      .readAsStringSync();
+  check(
+    css.contains('.dark.theme-neobrutalism,') &&
+        css.contains('.dark .preset-default'),
+    'dark preset selectors present',
+  );
+  check(
+    css.contains('--just-border-subtle: #81807d;') &&
+        css.contains('--just-border-subtle: #767472;'),
+    'high contrast collapses borderSubtle to borderControl',
+  );
+}
