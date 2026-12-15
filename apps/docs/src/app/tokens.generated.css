@@ -1,6 +1,7 @@
 /* GENERATED FILE. Do not edit. Source: packages/tokens/design/ink_and_paper.tokens.json. Regenerate: dart run tools/generate_tokens.dart */
 :root,
-.preset-default {
+.preset-default,
+.dark .ink-paper .ink-paper-invert {
   --just-border-control: #81807d;
   --just-border-subtle: #e1dfdd;
   --just-canvas: #fbfaf8;
@@ -26,6 +27,8 @@
   --just-text-tertiary: #51504d;
   --just-warning: #723f00;
   --just-warning-tint: #faf2e9;
+  --just-opposite-canvas: #0d0c0a;
+  --just-opposite-ink: #f1f0ee;
   --just-part-container-border: #e1dfdd;
   --just-part-control-border: #81807d;
   --just-part-primary-bg: #11100f;
@@ -39,7 +42,8 @@
 }
 
 .dark,
-.dark .preset-default {
+.dark .preset-default,
+.ink-paper .ink-paper-invert {
   --just-border-control: #767472;
   --just-border-subtle: #2b2a28;
   --just-canvas: #0d0c0a;
@@ -65,6 +69,8 @@
   --just-text-tertiary: #aeaca9;
   --just-warning: #e3b47d;
   --just-warning-tint: #21170c;
+  --just-opposite-canvas: #fbfaf8;
+  --just-opposite-ink: #11100f;
   --just-part-container-border: #2b2a28;
   --just-part-control-border: #767472;
   --just-part-primary-bg: #f1f0ee;
@@ -157,7 +163,8 @@
 @media (prefers-contrast: more) {
   :root,
   .preset-default,
-  .theme-neobrutalism {
+  .theme-neobrutalism,
+  .dark .ink-paper .ink-paper-invert {
     --just-text-secondary: var(--just-text-primary);
     --just-text-tertiary: var(--just-text-primary);
     --just-border-control: var(--just-text-primary);
@@ -168,7 +175,8 @@
   .dark,
   .dark .preset-default,
   .dark.theme-neobrutalism,
-  .dark .theme-neobrutalism {
+  .dark .theme-neobrutalism,
+  .ink-paper .ink-paper-invert {
     --just-text-secondary: var(--just-text-primary);
     --just-text-tertiary: var(--just-text-primary);
     --just-border-control: var(--just-text-primary);

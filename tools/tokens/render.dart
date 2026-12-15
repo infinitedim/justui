@@ -52,11 +52,24 @@ String renderCss(TokenSource source) {
   final Map<String, dynamic> roles =
       source.section('roles')['light'] as Map<String, dynamic>;
   final List<String> names = roles.keys.toList()..sort();
-  void block(String selector, String mode, String preset) {
+  void block(
+    String selector,
+    String mode,
+    String preset, {
+    String? oppositeMode,
+  }) {
     buffer.writeln('${selector.replaceAll(', ', ',\n')} {');
     for (final String name in names) {
       buffer.writeln(
         '  --just-${_kebab(name)}: ${source.role(mode, name, preset)};',
+      );
+    }
+    if (oppositeMode != null) {
+      buffer.writeln(
+        '  --just-opposite-canvas: ${source.role(oppositeMode, 'canvas', preset)};',
+      );
+      buffer.writeln(
+        '  --just-opposite-ink: ${source.role(oppositeMode, 'textPrimary', preset)};',
       );
     }
     for (final String name in partNames.toList()..sort()) {
@@ -67,8 +80,18 @@ String renderCss(TokenSource source) {
     buffer.writeln('}\n');
   }
 
-  block(':root, .preset-default', 'light', 'default');
-  block('.dark, .dark .preset-default', 'dark', 'default');
+  block(
+    ':root, .preset-default, .dark .ink-paper .ink-paper-invert',
+    'light',
+    'default',
+    oppositeMode: 'dark',
+  );
+  block(
+    '.dark, .dark .preset-default, .ink-paper .ink-paper-invert',
+    'dark',
+    'default',
+    oppositeMode: 'light',
+  );
   block('.theme-neobrutalism', 'light', 'neobrutalism');
   block(
     '.dark.theme-neobrutalism, .dark .theme-neobrutalism',
@@ -78,8 +101,8 @@ String renderCss(TokenSource source) {
   buffer.writeln('@media (prefers-contrast: more) {');
   for (final String mode in modes) {
     final String selector = mode == 'light'
-        ? ':root,\n  .preset-default,\n  .theme-neobrutalism'
-        : '.dark,\n  .dark .preset-default,\n  .dark.theme-neobrutalism,\n  .dark .theme-neobrutalism';
+        ? ':root,\n  .preset-default,\n  .theme-neobrutalism,\n  .dark .ink-paper .ink-paper-invert'
+        : '.dark,\n  .dark .preset-default,\n  .dark.theme-neobrutalism,\n  .dark .theme-neobrutalism,\n  .ink-paper .ink-paper-invert';
     buffer.writeln('  $selector {');
     for (final String role in <String>[
       'textSecondary',
