@@ -1,45 +1,54 @@
+import { roles } from './tokens.generated';
+
 /**
- * Shiki themes for docs code blocks, built from the same palette as the
- * --just-syn-* tokens in globals.css so fenced code (Shiki) and the
- * playground (CodeLines) match.
+ * Monochrome Shiki themes for docs code blocks, reading Ink and Paper roles
+ * from `tokens.generated.ts` so fenced code (Shiki) and the playground
+ * (`CodeLines`) share the same contrast-verified palette on `sunken`.
  */
 type Mode = 'light' | 'dark';
 
-const PALETTE = {
-  light: {
-    fg: '#18181b',
-    bg: '#ffffff',
-    keyword: '#733ea4',
-    string: '#0f6a31',
-    type: '#005c9b',
-    number: '#994a00',
-    comment: '#6b6b6b',
-  },
-  dark: {
-    fg: '#f8fafc',
-    bg: '#27272a',
-    keyword: '#c9a3f5',
-    string: '#83d494',
-    type: '#74c2ee',
-    number: '#f6ab6b',
-    comment: '#8f8f96',
-  },
-} as const;
+interface TokenRule {
+  scope: string[];
+  settings: {
+    foreground: string;
+    fontStyle?: string;
+  };
+}
 
-function build(mode: Mode) {
-  const p = PALETTE[mode];
-  const tokenRules = [
+interface JustuiShikiTheme {
+  name: string;
+  type: Mode;
+  colors: {
+    'editor.foreground': string;
+    'editor.background': string;
+  };
+  settings: TokenRule[];
+  tokenColors: TokenRule[];
+}
+
+function build(mode: Mode): JustuiShikiTheme {
+  const r = roles[mode];
+  const tokenRules: TokenRule[] = [
+    {
+      scope: [
+        'punctuation',
+        'punctuation.separator',
+        'punctuation.terminator',
+        'meta.brace',
+      ],
+      settings: { foreground: r.textSecondary },
+    },
     {
       scope: ['comment', 'punctuation.definition.comment'],
-      settings: { foreground: p.comment, fontStyle: 'italic' },
+      settings: { foreground: r.textTertiary, fontStyle: 'italic' },
     },
     {
       scope: ['string', 'string.quoted', 'punctuation.definition.string'],
-      settings: { foreground: p.string },
+      settings: { foreground: r.textSecondary },
     },
     {
       scope: ['constant.numeric', 'constant.language', 'constant.character'],
-      settings: { foreground: p.number },
+      settings: { foreground: r.textSecondary },
     },
     {
       scope: [
@@ -50,7 +59,7 @@ function build(mode: Mode) {
         'storage.type',
         'storage.modifier',
       ],
-      settings: { foreground: p.keyword },
+      settings: { foreground: r.textPrimary, fontStyle: 'bold' },
     },
     {
       scope: [
@@ -60,7 +69,7 @@ function build(mode: Mode) {
         'entity.name.class',
         'entity.other.inherited-class',
       ],
-      settings: { foreground: p.type },
+      settings: { foreground: r.textPrimary },
     },
   ];
 
@@ -68,13 +77,16 @@ function build(mode: Mode) {
     name: `justui-${mode}`,
     type: mode,
     colors: {
-      'editor.foreground': p.fg,
-      'editor.background': p.bg,
+      'editor.foreground': r.textPrimary,
+      'editor.background': r.sunken,
     },
     settings: tokenRules,
     tokenColors: tokenRules,
   };
 }
 
-export const justuiLight = build('light');
-export const justuiDark = build('dark');
+/** Monochrome Ink and Paper Shiki theme for light mode. */
+export const justuiLight: JustuiShikiTheme = build('light');
+
+/** Monochrome Ink and Paper Shiki theme for dark mode. */
+export const justuiDark: JustuiShikiTheme = build('dark');

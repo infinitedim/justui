@@ -1,42 +1,91 @@
 @import 'tailwindcss';
 @import 'fumadocs-ui/style.css';
+@import './tokens.generated.css';
 
 @source '../node_modules/fumadocs-ui/dist';
 @source '../node_modules/fumadocs-core/dist';
 
-@theme {
-  /* Colors - mapped to JustUI primitives */
-  --color-background: var(--just-background);
+@theme inline {
+  /* Semantic color roles mapped to generated Ink and Paper tokens */
+  --color-background: var(--just-canvas);
   --color-foreground: var(--just-text-primary);
   --color-secondary: var(--just-text-secondary);
-  --color-muted: var(--just-text-muted);
-  --color-border: var(--just-border);
-  --color-card: var(--just-card-bg);
-  --color-surface: var(--just-card-bg);
-  --color-surface-muted: var(--just-accent-muted);
-  --color-elevated: var(--just-elevated-bg);
-  --color-fill: var(--just-fill);
-  --color-accent: var(--just-accent);
-  --color-accent-foreground: var(--just-accent-foreground);
-  --color-accent-text: var(--just-accent-text);
-  --color-accent-light: var(--just-accent-light);
-  --color-accent-dark: var(--just-accent-dark);
-  --color-accent-deep: var(--just-accent-deep);
-  --color-accent-muted: var(--just-accent-muted);
-  --color-success: var(--just-success);
-  --color-warning: var(--just-warning);
+  --color-tertiary: var(--just-text-tertiary);
+  --color-disabled: var(--just-text-disabled);
+  --color-card: var(--just-surface);
+  --color-elevated: var(--just-raised);
+  --color-sunken: var(--just-sunken);
+  --color-hover: var(--just-hover-fill);
+  --color-scrim: var(--just-scrim);
+  --color-selection: var(--just-selection);
+  --color-border: var(--just-part-container-border);
+  --color-border-control: var(--just-border-control);
+  --color-border-subtle: var(--just-border-subtle);
+  --color-inverse: var(--just-inverse);
+  --color-inverse-hover: var(--just-inverse-hover);
+  --color-inverse-pressed: var(--just-inverse-pressed);
+  --color-on-inverse: var(--just-on-inverse);
+  --color-focus: var(--just-focus-ring);
   --color-error: var(--just-error);
-  --color-destructive: var(--just-error);
-  --color-destructive-solid: var(--just-destructive);
-  --color-on-destructive: var(--just-on-destructive);
-  --color-info: var(--just-info);
+  --color-error-hover: var(--just-error-hover);
+  --color-error-tint: var(--just-error-tint);
+  --color-success: var(--just-success);
+  --color-success-tint: var(--just-success-tint);
+  --color-warning: var(--just-warning);
+  --color-warning-tint: var(--just-warning-tint);
+  --color-primary-bg: var(--just-part-primary-bg);
+  --color-primary-fg: var(--just-part-primary-fg);
+  --color-primary-border: var(--just-part-primary-border);
+  --color-primary-shadow: var(--just-part-shadow-color);
 
-  /* Syntax highlighting (used by docs code blocks and the playground) */
-  --color-syn-keyword: var(--just-syn-keyword);
-  --color-syn-string: var(--just-syn-string);
-  --color-syn-type: var(--just-syn-type);
-  --color-syn-number: var(--just-syn-number);
-  --color-syn-comment: var(--just-syn-comment);
+  /* Syntax highlighting (monochrome roles on sunken) */
+  --color-syn-keyword: var(--just-text-primary);
+  --color-syn-string: var(--just-text-secondary);
+  --color-syn-type: var(--just-text-primary);
+  --color-syn-number: var(--just-text-secondary);
+  --color-syn-comment: var(--just-text-tertiary);
+
+  /* Transitional aliases: kept until P7 sweeps remaining docs components */
+  --color-accent: var(--just-inverse);
+  --color-accent-foreground: var(--just-on-inverse);
+  --color-accent-text: var(--just-text-primary);
+  --color-accent-light: var(--just-inverse-hover);
+  --color-accent-dark: var(--just-inverse-hover);
+  --color-accent-deep: var(--just-inverse-hover);
+  --color-accent-muted: var(--just-hover-fill);
+  --color-surface-muted: var(--just-hover-fill);
+  --color-muted: var(--just-text-tertiary);
+  --color-fill: var(--just-sunken);
+  --color-surface: var(--just-surface);
+  --color-destructive: var(--just-error);
+  --color-destructive-solid: var(--just-error);
+  --color-on-destructive: var(--just-on-inverse);
+  --color-info: var(--just-text-primary);
+
+  /* Scoped Ink and Paper utilities used by landing, catalog, 404, and runner-kit */
+  --color-ip-canvas: var(--ip-canvas);
+  --color-ip-surface: var(--ip-surface);
+  --color-ip-raised: var(--ip-raised);
+  --color-ip-sunken: var(--ip-sunken);
+  --color-ip-hover: var(--ip-hover);
+  --color-ip-selection: var(--ip-selection);
+  --color-ip-text-primary: var(--ip-text-primary);
+  --color-ip-text-secondary: var(--ip-text-secondary);
+  --color-ip-text-tertiary: var(--ip-text-tertiary);
+  --color-ip-text-disabled: var(--ip-text-disabled);
+  --color-ip-border-subtle: var(--ip-border-subtle);
+  --color-ip-border-control: var(--ip-border-control);
+  --color-ip-inverse: var(--ip-inverse);
+  --color-ip-inverse-hover: var(--ip-inverse-hover);
+  --color-ip-inverse-pressed: var(--ip-inverse-pressed);
+  --color-ip-on-inverse: var(--ip-on-inverse);
+  --color-ip-error: var(--ip-error);
+  --color-ip-error-hover: var(--ip-error-hover);
+  --color-ip-error-tint: var(--ip-error-tint);
+  --color-ip-success: var(--ip-success);
+  --color-ip-success-tint: var(--ip-success-tint);
+  --color-ip-warning: var(--ip-warning);
+  --color-ip-warning-tint: var(--ip-warning-tint);
 
   /* Border radius */
   --radius: var(--just-radius-sm);
@@ -55,64 +104,55 @@
   --shadow-lg: var(--just-shadow-lg);
 
   /* Fonts */
-  --font-sans: 'IBM Plex Sans', sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
-  --font-heading: 'IBM Plex Sans', sans-serif;
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+  --font-heading: var(--font-sans), system-ui, sans-serif;
+  --font-ip: var(--font-sans), system-ui, sans-serif;
+}
+
+@layer base {
+  /* next/font exposes --font-sans/--font-mono on <body>, so bind Tailwind's
+     default font variables here rather than inheriting circular :root values. */
+  body {
+    --default-font-family: var(--font-sans), system-ui, sans-serif;
+    --default-mono-font-family: var(--font-mono), ui-monospace, monospace;
+  }
 }
 
 /* ---------------------------------------------------------------------------
-   Preset token sets.
-   `.preset-default` and `.theme-neobrutalism` are each a COMPLETE token set,
-   so either can be applied to any subtree (a preview scope) regardless of the
-   preset applied to <body>. Values mirror packages/core (preset_tokens.dart,
-   shadow_scheme.dart) and packages/tokens (color_tokens.dart).
+   Preset geometry, motion, and derived token aliases.
+   Color values come exclusively from ./tokens.generated.css.
    ------------------------------------------------------------------------- */
 
-/* Raw palette (preset independent) */
-:root {
-  --color-black: #18181b;
-  --color-black-1: #18181b;
-  --color-black-2: #27272a;
-  --color-white: #f8fafc;
-  --color-gray: #333333;
-  --color-gray-1: #4f4f4f;
-  --color-gray-2: #828282;
-  --color-gray-3: #bdbdbd;
-  --color-gray-4: #e0e0e0;
+:root,
+.preset-default,
+.theme-neobrutalism,
+.dark,
+.dark .preset-default,
+.dark.theme-neobrutalism,
+.dark .theme-neobrutalism,
+.ink-paper .ink-paper-invert,
+.dark .ink-paper .ink-paper-invert {
+  --just-primary-bg: var(--just-part-primary-bg);
+  --just-primary-fg: var(--just-part-primary-fg);
+  --just-primary-border: var(--just-part-primary-border);
+  --just-primary-shadow: var(--just-part-shadow-color);
+  --just-syn-keyword: var(--just-text-primary);
+  --just-syn-string: var(--just-text-secondary);
+  --just-syn-type: var(--just-text-primary);
+  --just-syn-number: var(--just-text-secondary);
+  --just-syn-comment: var(--just-text-tertiary);
+}
 
-  --just-accent: #a3e635;
-  --just-accent-light: #bef264;
-  --just-accent-dark: #84cc16;
-  --just-accent-deep: #65a30d;
-  --just-accent-muted: rgba(163, 230, 53, 0.12);
+/* Default preset geometry and motion */
+:root,
+.preset-default {
   --just-spacing-sm: 8px;
   --just-spacing-md: 16px;
   --just-spacing-lg: 24px;
-}
-
-/* Default preset, light */
-:root,
-.preset-default {
-  --just-background: #f8fafc;
-  --just-text-primary: #18181b;
-  --just-text-secondary: #4f4f4f;
-  /* was #828282 (3.6:1 on the page background); #6b6b6b clears 4.5:1 */
-  --just-text-muted: #6b6b6b;
-  --just-border: #e0e0e0;
   --just-border-width: 1px;
   --just-border-width-emphasis: 2px;
-  --just-card-bg: #ffffff;
-  --just-elevated-bg: #ffffff;
-  --just-fill: #e0e0e0;
-  --just-accent-foreground: #18181b;
-  /* accent used AS TEXT: lime-700, 4.9:1 on white */
-  --just-accent-text: #4d7c0f;
-  --just-success: #16a34a;
-  --just-warning: #d97706;
-  --just-error: #dc2626;
-  --just-info: #0891b2;
-  --just-destructive: #dc2626;
-  --just-on-destructive: #ffffff;
+  --just-focus-ring-width: 2px;
   --just-radius-xs: 2px;
   --just-radius-sm: 4px;
   --just-radius-md: 6px;
@@ -128,121 +168,36 @@
   --just-press-shadow: none;
   --just-motion: transform 120ms ease, box-shadow 120ms ease;
   --just-motion-duration: 120ms;
-  --just-syn-keyword: #733ea4;
-  --just-syn-string: #0f6a31;
-  --just-syn-type: #005c9b;
-  --just-syn-number: #994a00;
-  --just-syn-comment: #6b6b6b;
 }
 
-/* Default preset, dark */
-.dark,
-.dark .preset-default {
-  --just-background: #18181b;
-  --just-text-primary: #f8fafc;
-  --just-text-secondary: #bdbdbd;
-  --just-text-muted: #9a9a9f;
-  --just-border: #333333;
-  --just-card-bg: #27272a;
-  --just-elevated-bg: #27272a;
-  --just-fill: #333333;
-  --just-accent-text: #a3e635;
-  --just-success: #4ade80;
-  --just-warning: #fbbf24;
-  --just-error: #f87171;
-  --just-info: #22d3ee;
-  --just-destructive: #b91c1c;
-  --just-on-destructive: #ffffff;
-  --just-radius-xs: 2px;
-  --just-radius-sm: 4px;
-  --just-radius-md: 6px;
-  --just-radius-lg: 12px;
-  --just-radius-xl: 16px;
-  --just-radius-2xl: 24px;
-  --just-syn-keyword: #c9a3f5;
-  --just-syn-string: #83d494;
-  --just-syn-type: #74c2ee;
-  --just-syn-number: #f6ab6b;
-  --just-syn-comment: #8f8f96;
-}
-
-/* Neobrutalism, light: thick black borders, flat offset shadows, sharp
-   corners (pills and circles stay round), cream background. */
+/* Neobrutalism geometry, offset shadows, and zero-easing press */
 .theme-neobrutalism {
-  --just-background: #fff8e7;
-  --just-text-primary: #000000;
-  --just-text-secondary: #222222;
-  --just-text-muted: #555555;
-  --just-border: #000000;
   --just-border-width: 2.5px;
   --just-border-width-emphasis: 3px;
-  --just-card-bg: #ffffff;
-  --just-elevated-bg: #ffffff;
-  --just-fill: #e6dcc0;
-  --just-accent: #a3e635;
-  --just-accent-light: #bef264;
-  --just-accent-dark: #84cc16;
-  --just-accent-deep: #65a30d;
-  --just-accent-foreground: #000000;
-  --just-accent-text: #000000;
-  --just-success: #38e54d;
-  --just-warning: #f59e0b;
-  --just-error: #ff4b4b;
-  --just-info: #4d96ff;
-  --just-destructive: #ff4b4b;
-  --just-on-destructive: #000000;
+  --just-focus-ring-width: 2.5px;
   --just-radius-xs: 0px;
   --just-radius-sm: 0px;
   --just-radius-md: 0px;
   --just-radius-lg: 0px;
   --just-radius-xl: 0px;
   --just-radius-2xl: 0px;
-  --just-shadow-xs: 2px 2px 0 0 #000;
-  --just-shadow-sm: 4px 4px 0 0 #000;
-  --just-shadow-md: 6px 6px 0 0 #000;
-  --just-shadow-lg: 8px 8px 0 0 #000;
+  --just-shadow-xs: 2px 2px 0 0 var(--just-part-shadow-color);
+  --just-shadow-sm: 4px 4px 0 0 var(--just-part-shadow-color);
+  --just-shadow-md: 6px 6px 0 0 var(--just-part-shadow-color);
+  --just-shadow-lg: 8px 8px 0 0 var(--just-part-shadow-color);
   --just-shadow-solid: var(--just-shadow-sm);
-  /* press: translate into the surface while the shadow collapses; no easing */
   --just-press-transform: translate(4px, 4px);
   --just-press-shadow: none;
   --just-motion: none;
   --just-motion-duration: 0ms;
 }
 
-/* Neobrutalism, dark */
-.dark.theme-neobrutalism,
-.dark .theme-neobrutalism {
-  --just-background: #1a1a1a;
-  --just-text-primary: #ffffff;
-  --just-text-secondary: #cccccc;
-  --just-text-muted: #a8a8a8;
-  --just-border: #ffffff;
-  --just-card-bg: #262626;
-  --just-elevated-bg: #333333;
-  --just-fill: #444444;
-  --just-accent: #a3e635;
-  --just-accent-light: #bef264;
-  --just-accent-dark: #84cc16;
-  --just-accent-deep: #65a30d;
-  --just-accent-foreground: #000000;
-  --just-accent-text: #a3e635;
-  --just-success: #4ade80;
-  --just-warning: #fbbf24;
-  --just-error: #ff5353;
-  --just-info: #60a5fa;
-  --just-destructive: #ff5353;
-  --just-on-destructive: #000000;
-  --just-radius-xs: 0px;
-  --just-radius-sm: 0px;
-  --just-radius-md: 0px;
-  --just-radius-lg: 0px;
-  --just-radius-xl: 0px;
-  --just-radius-2xl: 0px;
-  --just-shadow-xs: 2px 2px 0 0 #fff;
-  --just-shadow-sm: 4px 4px 0 0 #fff;
-  --just-shadow-md: 6px 6px 0 0 #fff;
-  --just-shadow-lg: 8px 8px 0 0 #fff;
-  --just-shadow-solid: var(--just-shadow-sm);
+@media (prefers-contrast: more) {
+  :root,
+  .preset-default,
+  .theme-neobrutalism {
+    --just-focus-ring-width: 3px;
+  }
 }
 
 /* Neobrutalism interaction is instant (core: focus 50ms, dropdown 80ms linear) */
@@ -250,7 +205,7 @@
   transition-duration: 0s !important;
 }
 
-/* Flat-offset solid shadow overrides under Neobrutalism (bypassing blurry framework defaults) */
+/* Flat-offset solid shadow overrides under Neobrutalism */
 .theme-neobrutalism .shadow-xs,
 .theme-neobrutalism.shadow-xs {
   box-shadow: var(--just-shadow-xs) !important;
@@ -269,19 +224,18 @@
 }
 .theme-neobrutalism .shadow-xl,
 .theme-neobrutalism.shadow-xl {
-  box-shadow: 10px 10px 0 0 var(--just-border) !important;
+  box-shadow: 10px 10px 0 0 var(--just-part-shadow-color) !important;
 }
 .theme-neobrutalism .shadow-2xl,
 .theme-neobrutalism.shadow-2xl {
-  box-shadow: 12px 12px 0 0 var(--just-border) !important;
+  box-shadow: 12px 12px 0 0 var(--just-part-shadow-color) !important;
 }
 .theme-neobrutalism .shadow-solid,
 .theme-neobrutalism.shadow-solid {
   box-shadow: var(--just-shadow-solid) !important;
 }
 
-/* Press effect shared by every solid button. Usage:
-   className="just-press"  (transition + :active transform) */
+/* Press effect shared by solid buttons */
 .just-press {
   transition: var(--just-motion);
 }
@@ -294,24 +248,49 @@
   box-shadow: none !important;
 }
 
-/* The docs shell and the search portal each inherit the active JustUI theme. */
-@utility fumadocs-theme {
-  --color-fd-background: var(--just-background);
+/* Text selection across docs and landing */
+::selection {
+  background: var(--just-selection);
+  color: var(--just-text-primary);
+}
+
+/* Fumadocs mapping on body (also inherited by portals) and .fumadocs-theme */
+body {
+  --color-fd-background: var(--just-canvas);
   --color-fd-foreground: var(--just-text-primary);
-  --color-fd-muted: var(--just-card-bg);
-  --color-fd-muted-foreground: var(--just-text-secondary);
-  --color-fd-card: var(--just-card-bg);
+  --color-fd-muted: var(--just-sunken);
+  --color-fd-muted-foreground: var(--just-text-tertiary);
+  --color-fd-card: var(--just-surface);
   --color-fd-card-foreground: var(--just-text-primary);
-  --color-fd-popover: var(--just-elevated-bg);
+  --color-fd-popover: var(--just-raised);
   --color-fd-popover-foreground: var(--just-text-primary);
-  --color-fd-border: var(--just-border);
+  --color-fd-border: var(--just-border-subtle);
   --color-fd-primary: var(--just-text-primary);
-  --color-fd-primary-foreground: var(--just-background);
-  --color-fd-secondary: var(--just-card-bg);
-  --color-fd-secondary-foreground: var(--just-text-secondary);
-  --color-fd-accent: var(--just-accent-muted);
+  --color-fd-primary-foreground: var(--just-on-inverse);
+  --color-fd-secondary: var(--just-sunken);
+  --color-fd-secondary-foreground: var(--just-text-primary);
+  --color-fd-accent: var(--just-hover-fill);
   --color-fd-accent-foreground: var(--just-text-primary);
-  --color-fd-ring: var(--just-accent-text);
+  --color-fd-ring: var(--just-focus-ring);
+}
+
+@utility fumadocs-theme {
+  --color-fd-background: var(--just-canvas);
+  --color-fd-foreground: var(--just-text-primary);
+  --color-fd-muted: var(--just-sunken);
+  --color-fd-muted-foreground: var(--just-text-tertiary);
+  --color-fd-card: var(--just-surface);
+  --color-fd-card-foreground: var(--just-text-primary);
+  --color-fd-popover: var(--just-raised);
+  --color-fd-popover-foreground: var(--just-text-primary);
+  --color-fd-border: var(--just-border-subtle);
+  --color-fd-primary: var(--just-text-primary);
+  --color-fd-primary-foreground: var(--just-on-inverse);
+  --color-fd-secondary: var(--just-sunken);
+  --color-fd-secondary-foreground: var(--just-text-primary);
+  --color-fd-accent: var(--just-hover-fill);
+  --color-fd-accent-foreground: var(--just-text-primary);
+  --color-fd-ring: var(--just-focus-ring);
 }
 
 /* Fumadocs declares these on the dark sidebar itself. */
@@ -319,6 +298,73 @@
   --color-fd-muted: inherit;
   --color-fd-muted-foreground: inherit;
   --color-fd-secondary: inherit;
+}
+
+/* Visible focus outline across docs and Fumadocs interactive controls */
+:focus-visible,
+.fumadocs-theme :focus-visible {
+  outline-style: solid;
+  outline-width: var(--just-focus-ring-width);
+  outline-offset: 2px;
+  outline-color: var(--just-focus-ring);
+}
+
+/* Underlined MDX prose links; navigation and heading anchors stay clean */
+.prose
+  :where(a:not([data-card])):not(
+    :where([class~='not-prose'], [class~='not-prose'] *)
+  ) {
+  text-decoration-line: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--just-text-primary);
+}
+
+.prose
+  :where(a:not([data-card])):not(
+    :where([class~='not-prose'], [class~='not-prose'] *)
+  ):hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Forced colors (Windows High Contrast) */
+@media (forced-colors: active) {
+  [class*='bg-inverse'],
+  [class*='bg-ip-inverse'],
+  [class*='bg-primary-bg'],
+  [class*='bg-fd-primary'],
+  [class*='bg-accent'],
+  [class*='bg-(--ip-part-primary-bg)'] {
+    border-style: solid;
+    border-color: ButtonBorder;
+  }
+
+  [class*='bg-inverse']:not([class*='border-']),
+  [class*='bg-ip-inverse']:not([class*='border-']),
+  [class*='bg-fd-primary']:not([class*='border-']),
+  [class*='bg-accent']:not([class*='border-']) {
+    border-width: 1px;
+  }
+
+  [aria-selected='true'],
+  [aria-current='page'],
+  [aria-current='true'],
+  [data-active='true'],
+  [aria-checked='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  :focus-visible,
+  .fumadocs-theme :focus-visible,
+  .ink-paper :focus-visible {
+    outline-color: Highlight;
+  }
+
+  svg {
+    color: currentColor;
+  }
 }
 
 /* Reduced motion safeguard */
@@ -334,44 +380,51 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Ink and Paper (scoped) -- replace with tokens.generated.css in PRD P6.
-   Role values come from prd/02-design-spec.md section 4. They apply only
-   inside `.ink-paper` (the landing and the 404); docs pages keep the
-   `--just-*` identity above. `.ink-paper-invert` renders a subtree in the
-   opposite mode (the install band, the ink half of the text wipe).
+   Ink and Paper compatibility aliases (--ip-* -> --just-*).
+   Existing landing, catalog, 404, and runner-kit components read --ip-*
+   while sharing the single generated token source from tokens.generated.css.
    ------------------------------------------------------------------------- */
 
-/* The Flutter drift test locates each palette by its first two selectors. */
+.ink-paper,
+body:has(.ink-paper),
+html:has([data-landing-scrollbars]),
+.dark .ink-paper .ink-paper-invert,
+.dark .ink-paper,
+.dark body:has(.ink-paper),
+html.dark:has([data-landing-scrollbars]),
+.ink-paper .ink-paper-invert {
+  --ip-canvas: var(--just-canvas);
+  --ip-surface: var(--just-surface);
+  --ip-raised: var(--just-raised);
+  --ip-sunken: var(--just-sunken);
+  --ip-hover: var(--just-hover-fill);
+  --ip-selection: var(--just-selection);
+  --ip-text-primary: var(--just-text-primary);
+  --ip-text-secondary: var(--just-text-secondary);
+  --ip-text-tertiary: var(--just-text-tertiary);
+  --ip-text-disabled: var(--just-text-disabled);
+  --ip-border-subtle: var(--just-border-subtle);
+  --ip-border-control: var(--just-border-control);
+  --ip-inverse: var(--just-inverse);
+  --ip-inverse-hover: var(--just-inverse-hover);
+  --ip-inverse-pressed: var(--just-inverse-pressed);
+  --ip-on-inverse: var(--just-on-inverse);
+  --ip-error: var(--just-error);
+  --ip-error-hover: var(--just-error-hover);
+  --ip-error-tint: var(--just-error-tint);
+  --ip-success: var(--just-success);
+  --ip-success-tint: var(--just-success-tint);
+  --ip-warning: var(--just-warning);
+  --ip-warning-tint: var(--just-warning-tint);
+  --ip-canvas-opposite: var(--just-opposite-canvas);
+  --ip-band: var(--just-opposite-ink);
+}
+
 .ink-paper,
 body:has(.ink-paper),
 html:has([data-landing-scrollbars]),
 .dark .ink-paper .ink-paper-invert {
-  --ip-canvas: #fbfaf8;
-  --ip-surface: #ffffff;
-  --ip-raised: #ffffff;
-  --ip-sunken: #f3f1ef;
-  --ip-hover: #f3f1ef;
-  --ip-selection: #e1dfdd;
-  --ip-text-primary: #11100f;
-  --ip-text-secondary: #42413f;
-  --ip-text-tertiary: #51504d;
-  --ip-text-disabled: #93928f;
-  --ip-border-subtle: #e1dfdd;
-  --ip-border-control: #81807d;
-  --ip-inverse: #11100f;
-  --ip-inverse-hover: #2b2a28;
-  --ip-inverse-pressed: #3b3a38;
-  --ip-on-inverse: #fbfaf8;
-  --ip-error: #901114;
-  --ip-error-hover: #9a1f1d;
-  --ip-error-tint: #fef0ee;
-  --ip-success: #115629;
-  --ip-success-tint: #edf6ee;
-  --ip-warning: #723f00;
-  --ip-warning-tint: #faf2e9;
-  --ip-canvas-opposite: #0d0c0a;
-  --ip-band: #f1f0ee;
-  --ip-ink-shadow: rgb(17 16 15 / 0.06);
+  --ip-ink-shadow: color-mix(in srgb, var(--just-text-primary) 6%, transparent);
   --ip-shadow-thumb: 0 1px 2px rgb(17 16 15 / 0.25);
   color-scheme: light;
 }
@@ -380,41 +433,12 @@ html:has([data-landing-scrollbars]),
 .dark body:has(.ink-paper),
 html.dark:has([data-landing-scrollbars]),
 .ink-paper .ink-paper-invert {
-  --ip-canvas: #0d0c0a;
-  --ip-surface: #151412;
-  --ip-raised: #1d1c1a;
-  --ip-sunken: #090807;
-  --ip-hover: #1d1c1a;
-  --ip-selection: #3b3a38;
-  --ip-text-primary: #f1f0ee;
-  --ip-text-secondary: #c4c2c0;
-  --ip-text-tertiary: #aeaca9;
-  --ip-text-disabled: #646361;
-  --ip-border-subtle: #2b2a28;
-  --ip-border-control: #767472;
-  --ip-inverse: #f1f0ee;
-  --ip-inverse-hover: #d2d1ce;
-  --ip-inverse-pressed: #bfbdbb;
-  --ip-on-inverse: #0d0c0a;
-  --ip-error: #f8a59b;
-  --ip-error-hover: #e9978d;
-  --ip-error-tint: #241513;
-  --ip-success: #99cda3;
-  --ip-success-tint: #111d13;
-  --ip-warning: #e3b47d;
-  --ip-warning-tint: #21170c;
-  --ip-canvas-opposite: #fbfaf8;
-  --ip-band: #11100f;
   --ip-ink-shadow: rgb(17 16 15 / 0.4);
   --ip-shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.45);
   color-scheme: dark;
 }
 
-/* Preset shape tokens. The default preset sits on the scope root; stage
-   regions switch to neobrutalism through presetScopeClass(). Shadows follow
-   spec section 7: default md/lg are one ink layer, blur 2x elevation;
-   neobrutalism offsets are flat textPrimary (primary 4px, secondary 2px,
-   md 6px, lg 8px). */
+/* Preset shape tokens for Ink and Paper stages */
 .ink-paper {
   --ip-shadow-swatch: 3px 3px 0 0 currentColor;
 }
@@ -428,7 +452,7 @@ html.dark:has([data-landing-scrollbars]),
   --ip-shadow-secondary: none;
   --ip-shadow-md: 0 4px 8px var(--ip-ink-shadow);
   --ip-shadow-lg: 0 10px 20px var(--ip-ink-shadow);
-  --ip-focus-width: 2px;
+  --ip-focus-width: var(--just-focus-ring-width);
   --ip-error-width: 2px;
   --ip-press-primary: scale(0.97);
   --ip-press-secondary: scale(0.97);
@@ -442,14 +466,13 @@ html.dark:has([data-landing-scrollbars]),
   --ip-shadow-secondary: 2px 2px 0 0 var(--ip-text-primary);
   --ip-shadow-md: 6px 6px 0 0 var(--ip-text-primary);
   --ip-shadow-lg: 8px 8px 0 0 var(--ip-text-primary);
-  --ip-focus-width: 2.5px;
+  --ip-focus-width: var(--just-focus-ring-width);
   --ip-error-width: 3px;
   --ip-press-primary: translate(4px, 4px);
   --ip-press-secondary: translate(2px, 2px);
 }
 
-/* Part mapping (PRD FR-1.2): which role paints which part. Stage parts
-   read only these, so a new preset is one more block, not component code. */
+/* Part mapping for Ink and Paper stage components */
 .ink-paper,
 .ink-paper .preset-default {
   --ip-part-primary-bg: var(--ip-inverse);
@@ -502,40 +525,13 @@ html.dark:has([data-landing-scrollbars]),
    state variants such as peer-checked: still win over them. */
 @custom-variant neo (&:is(.theme-neobrutalism, .theme-neobrutalism *));
 
-@theme inline {
-  --color-ip-canvas: var(--ip-canvas);
-  --color-ip-surface: var(--ip-surface);
-  --color-ip-raised: var(--ip-raised);
-  --color-ip-sunken: var(--ip-sunken);
-  --color-ip-hover: var(--ip-hover);
-  --color-ip-selection: var(--ip-selection);
-  --color-ip-text-primary: var(--ip-text-primary);
-  --color-ip-text-secondary: var(--ip-text-secondary);
-  --color-ip-text-tertiary: var(--ip-text-tertiary);
-  --color-ip-text-disabled: var(--ip-text-disabled);
-  --color-ip-border-subtle: var(--ip-border-subtle);
-  --color-ip-border-control: var(--ip-border-control);
-  --color-ip-inverse: var(--ip-inverse);
-  --color-ip-inverse-hover: var(--ip-inverse-hover);
-  --color-ip-inverse-pressed: var(--ip-inverse-pressed);
-  --color-ip-on-inverse: var(--ip-on-inverse);
-  --color-ip-error: var(--ip-error);
-  --color-ip-error-hover: var(--ip-error-hover);
-  --color-ip-error-tint: var(--ip-error-tint);
-  --color-ip-success: var(--ip-success);
-  --color-ip-success-tint: var(--ip-success-tint);
-  --color-ip-warning: var(--ip-warning);
-  --color-ip-warning-tint: var(--ip-warning-tint);
-  --font-ip: var(--font-jakarta), system-ui, sans-serif;
-}
-
 body:has(.ink-paper) {
   background-color: var(--ip-canvas);
   color: var(--ip-text-primary);
 }
 
 .ink-paper {
-  font-family: var(--font-jakarta), system-ui, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
   background-color: var(--ip-canvas);
   color: var(--ip-text-primary);
 }
@@ -546,8 +542,10 @@ body:has(.ink-paper) {
 }
 
 .ink-paper :focus-visible {
-  outline: var(--ip-focus-width, 2px) solid var(--ip-text-primary);
+  outline-style: solid;
+  outline-width: var(--ip-focus-width, var(--just-focus-ring-width));
   outline-offset: 2px;
+  outline-color: var(--ip-text-primary);
 }
 
 /* The page curl rasterizes the page; nothing may animate while it does. */

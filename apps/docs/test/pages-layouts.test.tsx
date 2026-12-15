@@ -5,8 +5,7 @@ import type { ReactNode } from 'react';
 // Mock Next.js fonts
 vi.mock('next/font/google', () => ({
   IBM_Plex_Mono: () => ({ variable: 'font-mono' }),
-  IBM_Plex_Sans: () => ({ variable: 'font-sans' }),
-  Plus_Jakarta_Sans: () => ({ variable: 'font-jakarta' }),
+  Plus_Jakarta_Sans: () => ({ variable: 'font-sans' }),
 }));
 
 // Mock next-themes

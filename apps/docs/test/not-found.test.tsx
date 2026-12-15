@@ -8,8 +8,7 @@ import { localeFromPath } from '@/lib/i18n';
 
 vi.mock('next/font/google', () => ({
   IBM_Plex_Mono: () => ({ variable: 'font-mono' }),
-  IBM_Plex_Sans: () => ({ variable: 'font-sans' }),
-  Plus_Jakarta_Sans: () => ({ variable: 'font-jakarta' }),
+  Plus_Jakarta_Sans: () => ({ variable: 'font-sans' }),
 }));
 
 vi.mock('next/link', () => ({

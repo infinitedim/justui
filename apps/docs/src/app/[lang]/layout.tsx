@@ -5,14 +5,23 @@ import { HtmlLang } from '@/components/html-lang';
 import { CustomSearchDialog } from '@/components/search';
 import { notFound } from 'next/navigation';
 import { htmlLang, isLocale, localeStaticParams } from '@/lib/i18n';
+import type { Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { fontVariables } from '@/lib/fonts';
+import { roles } from '@/lib/tokens.generated';
 
 /**
  * Only the statically known locales are valid `[lang]` segments.
  * Any other value (e.g. `/fr`, `/robots.txt`, `/wp-login.php`) triggers 404.
  */
 export const dynamicParams = false;
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: roles.light.canvas },
+    { media: '(prefers-color-scheme: dark)', color: roles.dark.canvas },
+  ],
+};
 
 export function generateStaticParams() {
   return localeStaticParams();

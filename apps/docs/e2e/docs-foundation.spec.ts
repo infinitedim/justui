@@ -1,0 +1,210 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { roles } from '@/lib/tokens.generated';
+import { PRESETS, THEMES, blockFlutter, visitAs } from './helpers';
+
+function hexToRgb(hex: string): string {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+async function expectActiveFocusRing(
+  page: Page,
+  expectedWidth: string,
+  expectedColorHex: string
+): Promise<void> {
+  const styles = await page.evaluate(() => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return null;
+    const cs = getComputedStyle(active);
+    return {
+      tag: active.tagName,
+      outlineStyle: cs.outlineStyle,
+      outlineWidth: cs.outlineWidth,
+      outlineOffset: cs.outlineOffset,
+      outlineColor: cs.outlineColor,
+    };
+  });
+  expect(styles).not.toBeNull();
+  expect(styles?.outlineStyle).toBe('solid');
+  expect(styles?.outlineWidth).toBe(expectedWidth);
+  expect(styles?.outlineOffset).toBe('2px');
+  expect(styles?.outlineColor).toBe(hexToRgb(expectedColorHex));
+}
+
+async function expectBorderAtLeast1px(locator: Locator): Promise<void> {
+  const border = await locator.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return {
+      style: cs.borderTopStyle,
+      width: parseFloat(cs.borderTopWidth),
+    };
+  });
+  expect(border.style).not.toBe('none');
+  expect(border.width).toBeGreaterThanOrEqual(1);
+}
+
+test.describe('AC-6.4 Fumadocs --color-fd-primary mapping', () => {
+  for (const preset of PRESETS) {
+    for (const theme of THEMES) {
+      test(`body computes --color-fd-primary as textPrimary (${preset}, ${theme})`, async ({
+        page,
+      }) => {
+        await visitAs(page, preset, theme);
+        await page.goto('/en/docs/introduction');
+        const value = await page.evaluate(() =>
+          getComputedStyle(document.body)
+            .getPropertyValue('--color-fd-primary')
+            .trim()
+            .toLowerCase()
+        );
+        const expectedHex = roles[theme].textPrimary.toLowerCase();
+        const expectedRgb = hexToRgb(expectedHex);
+        expect([expectedHex, expectedRgb]).toContain(value);
+      });
+    }
+  }
+});
+
+test.describe('AC-6.5 Focus ring geometry and color', () => {
+  for (const theme of THEMES) {
+    test(`tabs through landing header and search dialog with 2px focus ring (${theme})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await visitAs(page, 'default', theme);
+      await page.goto('/en');
+
+      let headerFocusCount = 0;
+      for (let step = 0; step < 12; step++) {
+        await page.keyboard.press('Tab');
+        const inHeader = await page.evaluate(() => {
+          const active = document.activeElement;
+          return active instanceof HTMLElement && !!active.closest('header');
+        });
+        if (!inHeader) {
+          if (headerFocusCount > 0) break;
+          continue;
+        }
+        headerFocusCount += 1;
+        await expectActiveFocusRing(page, '2px', roles[theme].focusRing);
+      }
+      expect(headerFocusCount).toBeGreaterThanOrEqual(4);
+
+      await page.keyboard.press('Control+k');
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('combobox')).toBeFocused();
+      await expectActiveFocusRing(page, '2px', roles[theme].focusRing);
+
+      await page.keyboard.press('Tab');
+      const inDialog = await page.evaluate(() => {
+        const active = document.activeElement;
+        return (
+          active instanceof HTMLElement && !!active.closest('[role="dialog"]')
+        );
+      });
+      expect(inDialog).toBe(true);
+      await expectActiveFocusRing(page, '2px', roles[theme].focusRing);
+    });
+  }
+
+  test('applies 2.5px focus ring in neobrutalism and 3px under prefers-contrast: more', async ({
+    page,
+  }) => {
+    await blockFlutter(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await visitAs(page, 'neobrutalism', 'light');
+    await page.goto('/en/docs/components');
+
+    const neoStage = page.locator('.theme-neobrutalism').first();
+    await expect(neoStage).toBeAttached();
+    const neoButtons = neoStage.locator('button:visible');
+    await expect(neoButtons.first()).toBeVisible();
+    await neoButtons.first().focus();
+    await page.keyboard.press('Tab');
+    const focusedInNeo = await page.evaluate(() => {
+      const active = document.activeElement;
+      return (
+        active instanceof HTMLElement && !!active.closest('.theme-neobrutalism')
+      );
+    });
+    expect(focusedInNeo).toBe(true);
+    await expectActiveFocusRing(page, '2.5px', roles.light.focusRing);
+
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'more' });
+    await expectActiveFocusRing(page, '3px', roles.light.focusRing);
+
+    await page.goto('/en');
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'more' });
+    await page.keyboard.press('Tab');
+    const inHeader = await page.evaluate(() => {
+      const active = document.activeElement;
+      return active instanceof HTMLElement && !!active.closest('header');
+    });
+    expect(inHeader).toBe(true);
+    await expectActiveFocusRing(page, '3px', roles.light.focusRing);
+  });
+});
+
+test.describe('AC-6.6 Forced colors mode', () => {
+  test('primary and inverse buttons keep at least 1px border in forced-colors: active', async ({
+    page,
+  }) => {
+    await blockFlutter(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+
+    await page.goto('/en/buton');
+    const homeButton = page.getByRole('link', { name: 'Back to home' });
+    await expect(homeButton).toBeVisible();
+    await expectBorderAtLeast1px(homeButton);
+
+    await page.goto('/en/docs/components');
+    const kitPrimary = page
+      .locator('.preset-default button')
+      .filter({ hasText: 'Save changes' })
+      .first();
+    await expect(kitPrimary).toBeVisible();
+    await expectBorderAtLeast1px(kitPrimary);
+  });
+});
+
+test.describe('AC-6.7 MDX prose link underlines', () => {
+  test('underlines MDX prose links while keeping navigation links un-underlined', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/en/docs/introduction');
+
+    const proseLinks = page.locator(
+      '.prose a:not([data-card]):not(.not-prose):not(.not-prose *)'
+    );
+    const count = await proseLinks.count();
+    expect(count).toBeGreaterThan(0);
+
+    for (let i = 0; i < count; i++) {
+      const link = proseLinks.nth(i);
+      await expect(link).toHaveCSS('text-decoration-line', 'underline');
+      await expect(link).toHaveCSS('text-underline-offset', '4px');
+      await expect(link).toHaveCSS('text-decoration-thickness', '1px');
+    }
+
+    await proseLinks.first().hover();
+    await expect(proseLinks.first()).toHaveCSS(
+      'text-decoration-thickness',
+      '2px'
+    );
+
+    const sidebarLink = page.locator('#nd-sidebar a').first();
+    await expect(sidebarLink).toBeVisible();
+    await expect(sidebarLink).toHaveCSS('text-decoration-line', 'none');
+
+    await page.goto('/en');
+    const navLink = page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Docs' });
+    await expect(navLink).toHaveCSS('text-decoration-line', 'none');
+  });
+});
