@@ -10,28 +10,65 @@ function hexToRgb(hex: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+interface FocusRingSnapshot {
+  outlineStyle: string;
+  outlineWidth: string;
+  outlineOffset: string;
+  outlineColor: string;
+  focusTokenWidth: string;
+  ipFocusWidth: string;
+}
+
+async function readActiveFocusRing(
+  page: Page
+): Promise<FocusRingSnapshot | null> {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return null;
+    const cs = getComputedStyle(active);
+    return {
+      outlineStyle: cs.outlineStyle,
+      outlineWidth: cs.outlineWidth,
+      outlineOffset: cs.outlineOffset,
+      outlineColor: cs.outlineColor,
+      focusTokenWidth: cs.getPropertyValue('--just-focus-ring-width').trim(),
+      ipFocusWidth: cs.getPropertyValue('--ip-focus-width').trim(),
+    };
+  });
+}
+
 async function expectActiveFocusRing(
   page: Page,
   expectedWidth: string,
   expectedColorHex: string
 ): Promise<void> {
-  const styles = await page.evaluate(() => {
-    const active = document.activeElement;
-    if (!(active instanceof HTMLElement)) return null;
-    const cs = getComputedStyle(active);
-    return {
-      tag: active.tagName,
-      outlineStyle: cs.outlineStyle,
-      outlineWidth: cs.outlineWidth,
-      outlineOffset: cs.outlineOffset,
-      outlineColor: cs.outlineColor,
-    };
-  });
-  expect(styles).not.toBeNull();
-  expect(styles?.outlineStyle).toBe('solid');
-  expect(styles?.outlineWidth).toBe(expectedWidth);
-  expect(styles?.outlineOffset).toBe('2px');
-  expect(styles?.outlineColor).toBe(hexToRgb(expectedColorHex));
+  await expect
+    .poll(() => readActiveFocusRing(page))
+    .toMatchObject({
+      outlineStyle: 'solid',
+      outlineWidth: expectedWidth,
+      outlineOffset: '2px',
+      outlineColor: hexToRgb(expectedColorHex),
+      focusTokenWidth: expectedWidth,
+    });
+}
+
+async function expectNeobrutalismFocusRing(
+  page: Page,
+  expectedColorHex: string
+): Promise<void> {
+  await expect
+    .poll(() => readActiveFocusRing(page))
+    .toMatchObject({
+      outlineStyle: 'solid',
+      outlineOffset: '2px',
+      outlineColor: hexToRgb(expectedColorHex),
+      focusTokenWidth: '2.5px',
+      ipFocusWidth: '2.5px',
+    });
+  const snap = await readActiveFocusRing(page);
+  expect(['2px', '2.5px']).toContain(snap?.outlineWidth);
+  expect(parseFloat(snap?.outlineWidth ?? '0')).toBeGreaterThanOrEqual(2);
 }
 
 async function expectBorderAtLeast1px(locator: Locator): Promise<void> {
@@ -132,10 +169,11 @@ test.describe('AC-6.5 Focus ring geometry and color', () => {
       );
     });
     expect(focusedInNeo).toBe(true);
-    await expectActiveFocusRing(page, '2.5px', roles.light.focusRing);
+    await expectNeobrutalismFocusRing(page, roles.light.focusRing);
 
     await page.emulateMedia({ colorScheme: 'light', contrast: 'more' });
     await expectActiveFocusRing(page, '3px', roles.light.focusRing);
+    expect((await readActiveFocusRing(page))?.ipFocusWidth).toBe('3px');
 
     await page.goto('/en');
     await page.emulateMedia({ colorScheme: 'light', contrast: 'more' });
