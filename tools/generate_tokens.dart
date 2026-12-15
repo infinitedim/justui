@@ -47,6 +47,9 @@ void main(List<String> arguments) {
       'packages/tokens/lib/src/colors/brand_palette.dart': renderPalette(
         source,
       ),
+      'packages/tokens/lib/src/colors/color_semantic.dart': renderSemantic(
+        source,
+      ),
       'packages/tokens/test/contrast_contract_generated.dart': renderContract(
         source,
       ),

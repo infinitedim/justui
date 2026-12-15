@@ -6,6 +6,7 @@ import '../tokens/source.dart';
 const String sourcePath = 'packages/tokens/design/ink_and_paper.tokens.json';
 const List<String> outputPaths = <String>[
   'packages/tokens/lib/src/colors/brand_palette.dart',
+  'packages/tokens/lib/src/colors/color_semantic.dart',
   'packages/tokens/test/contrast_contract_generated.dart',
   'apps/docs/src/app/tokens.generated.css',
   'apps/docs/src/lib/tokens.generated.ts',
@@ -179,5 +180,19 @@ void main() {
     css.contains('--just-border-subtle: #81807d;') &&
         css.contains('--just-border-subtle: #767472;'),
     'high contrast collapses borderSubtle to borderControl',
+  );
+  final String semantic = File(
+    'packages/tokens/lib/src/colors/color_semantic.dart',
+  ).readAsStringSync();
+  check(
+    semantic.contains('class JustColorSemanticLight') &&
+        semantic.contains('class JustColorSemanticDark') &&
+        semantic.contains('JustBrandPalette.n985') &&
+        semantic.contains('Color.fromRGBO(17, 16, 15, 0.48)') &&
+        semantic.contains('Color.fromRGBO(9, 8, 7, 0.72)') &&
+        semantic.contains(
+          "@Deprecated('Use canvas instead. Removed in the next minor release.')",
+        ),
+    'color_semantic.dart emits Ink and Paper roles and deprecated aliases',
   );
 }

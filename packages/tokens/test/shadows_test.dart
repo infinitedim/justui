@@ -6,28 +6,45 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Shadows Tokens Validation', () {
-    test('Static shadow lists are correctly formatted', () {
-      final List<List<BoxShadow>> shadowLists = <List<BoxShadow>>[
-        JustShadows.xs,
-        JustShadows.sm,
-        JustShadows.md,
-        JustShadows.lg,
-        JustShadows.xl,
-        JustShadows.xxl,
-        JustShadows.xsDark,
-        JustShadows.smDark,
-        JustShadows.mdDark,
-        JustShadows.lgDark,
-        JustShadows.xlDark,
-        JustShadows.xxlDark,
-      ];
+    test('Static shadow lists match Ink and Paper specification', () {
+      expect(JustShadows.xs, isEmpty);
+      expect(JustShadows.sm, isEmpty);
+      expect(JustShadows.xsDark, isEmpty);
+      expect(JustShadows.smDark, isEmpty);
 
-      for (final List<BoxShadow> list in shadowLists) {
-        expect(list, isNotEmpty);
-        for (final BoxShadow shadow in list) {
-          expect(shadow.color, isNotNull);
-          expect(shadow.blurRadius, greaterThanOrEqualTo(0.0));
-        }
+      final Map<List<BoxShadow>, double> lightLevels =
+          <List<BoxShadow>, double>{
+            JustShadows.md: 4.0,
+            JustShadows.lg: 10.0,
+            JustShadows.xl: 20.0,
+            JustShadows.xxl: 25.0,
+          };
+      final Color expectedLight = JustBrandPalette.n174.withValues(alpha: 0.06);
+      for (final MapEntry<List<BoxShadow>, double> entry
+          in lightLevels.entries) {
+        expect(entry.key, hasLength(1));
+        final BoxShadow shadow = entry.key.single;
+        expect(shadow.offset, equals(Offset(0, entry.value)));
+        expect(shadow.blurRadius, equals(entry.value * 2));
+        expect(shadow.spreadRadius, equals(0.0));
+        expect(shadow.color, equals(expectedLight));
+      }
+
+      final Map<List<BoxShadow>, double> darkLevels = <List<BoxShadow>, double>{
+        JustShadows.mdDark: 4.0,
+        JustShadows.lgDark: 10.0,
+        JustShadows.xlDark: 20.0,
+        JustShadows.xxlDark: 25.0,
+      };
+      final Color expectedDark = JustBrandPalette.n174.withValues(alpha: 0.40);
+      for (final MapEntry<List<BoxShadow>, double> entry
+          in darkLevels.entries) {
+        expect(entry.key, hasLength(1));
+        final BoxShadow shadow = entry.key.single;
+        expect(shadow.offset, equals(Offset(0, entry.value)));
+        expect(shadow.blurRadius, equals(entry.value * 2));
+        expect(shadow.spreadRadius, equals(0.0));
+        expect(shadow.color, equals(expectedDark));
       }
     });
 

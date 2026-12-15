@@ -7,7 +7,7 @@ void main() {
 
   group('Typography Tokens Validation', () {
     test('Font family definitions and fallback chains are correct', () {
-      expect(JustTypo.fontFamily, equals('Inter'));
+      expect(JustTypo.fontFamily, equals('PlusJakartaSans'));
       expect(
         JustTypo.fontFamilyFallback,
         equals(<String>[
@@ -18,7 +18,7 @@ void main() {
           'sans-serif',
         ]),
       );
-      expect(JustTypo.monoFontFamily, equals('JetBrains Mono'));
+      expect(JustTypo.monoFontFamily, equals('IBMPlexMono'));
       expect(
         JustTypo.monoFontFamilyFallback,
         equals(<String>['SF Mono', 'Fira Code', 'Consolas', 'monospace']),
@@ -41,9 +41,13 @@ void main() {
       ];
 
       for (final TextStyle style in styles) {
-        expect(style.fontFamily, equals('Inter'));
+        expect(style.fontFamily, equals('PlusJakartaSans'));
         expect(style.fontSize, isNotNull);
         expect(style.fontWeight, isNotNull);
+        expect(
+          style.fontWeight!.value,
+          greaterThanOrEqualTo(FontWeight.w400.value),
+        );
         expect(style.height, isNotNull);
         expect(style.letterSpacing, isNotNull);
       }

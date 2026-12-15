@@ -47,6 +47,90 @@ String renderPalette(TokenSource source) {
   return buffer.toString();
 }
 
+const Map<String, String> _legacySemanticAliases = <String, String>{
+  'background': 'canvas',
+  'borderDefault': 'borderControl',
+  'borderError': 'error',
+  'borderFocus': 'inverse',
+  'card': 'surface',
+  'elevated': 'raised',
+  'info': 'textPrimary',
+  'muted': 'sunken',
+  'overlay': 'scrim',
+  'textInverse': 'onInverse',
+};
+
+String _dartSemanticColorRef(TokenSource source, String reference) {
+  if (!reference.startsWith('{') || !reference.endsWith('}')) {
+    throw TokenFailure('Expected reference, got: $reference');
+  }
+  final List<String> parts = reference
+      .substring(1, reference.length - 1)
+      .split('.');
+  if (parts.length == 2 && parts[0] == 'neutral') {
+    final String name = parts[1];
+    source.resolve(reference);
+    return 'JustBrandPalette.$name';
+  }
+  if (parts.length == 3 && parts[0] == 'status') {
+    final String name = parts[1];
+    final String mode = parts[2];
+    source.resolve(reference);
+    final String suffix = mode[0].toUpperCase() + mode.substring(1);
+    return 'JustBrandPalette.$name$suffix';
+  }
+  if (parts.length == 3 && parts[0] == 'alpha') {
+    final Map<String, dynamic> group =
+        source.section('alpha')[parts[1]] as Map<String, dynamic>;
+    final Map<String, dynamic> entry = group[parts[2]] as Map<String, dynamic>;
+    final String hex = source.resolve(entry['base'] as String);
+    final int r = int.parse(hex.substring(1, 3), radix: 16);
+    final int g = int.parse(hex.substring(3, 5), radix: 16);
+    final int b = int.parse(hex.substring(5, 7), radix: 16);
+    final double alpha = (entry['alpha'] as num).toDouble();
+    return 'Color.fromRGBO($r, $g, $b, $alpha)';
+  }
+  throw TokenFailure(
+    'Unsupported role reference for Dart emission: $reference',
+  );
+}
+
+void _writeSemanticClass(
+  StringBuffer buffer,
+  TokenSource source,
+  String mode,
+  String className,
+) {
+  final Map<String, dynamic> roles =
+      source.section('roles')[mode] as Map<String, dynamic>;
+  final List<String> names = roles.keys.toList()..sort();
+  buffer
+    ..writeln()
+    ..writeln('/// Generated Ink and Paper semantic colors for $mode mode.')
+    ..writeln('abstract final class $className {');
+  for (final String name in names) {
+    final String expr = _dartSemanticColorRef(source, roles[name] as String);
+    buffer.writeln('  static const Color $name = $expr;');
+  }
+  for (final MapEntry<String, String> alias in _legacySemanticAliases.entries) {
+    buffer.writeln(
+      "  @Deprecated('Use ${alias.value} instead. Removed in the next minor release.')",
+    );
+    buffer.writeln('  static const Color ${alias.key} = ${alias.value};');
+  }
+  buffer.writeln('}');
+}
+
+String renderSemantic(TokenSource source) {
+  final StringBuffer buffer = StringBuffer('// $header\n')
+    ..writeln("import 'package:flutter/painting.dart' show Color;")
+    ..writeln()
+    ..writeln("import 'brand_palette.dart';");
+  _writeSemanticClass(buffer, source, 'light', 'JustColorSemanticLight');
+  _writeSemanticClass(buffer, source, 'dark', 'JustColorSemanticDark');
+  return buffer.toString();
+}
+
 String renderCss(TokenSource source) {
   final StringBuffer buffer = StringBuffer('/* $header */\n');
   final Map<String, dynamic> roles =
