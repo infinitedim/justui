@@ -1,9 +1,30 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../generate_checksums.dart' as generator;
 
-void main() {
+class _StreamOnlyFile implements File {
+  _StreamOnlyFile(this.file);
+
+  final File file;
+
+  @override
+  Future<int> length() => file.length();
+
+  @override
+  Stream<List<int>> openRead([int? start, int? end]) =>
+      file.openRead(start, end);
+
+  @override
+  Uint8List readAsBytesSync() =>
+      throw StateError('Whole-file buffering is forbidden.');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> main() async {
   final Directory project = Directory.systemTemp.createTempSync(
     'justui-identical-preset-',
   );
@@ -63,7 +84,7 @@ void main() {
       throw StateError('The generator must reject the identical preset file.');
     }
 
-    final List<String> identical = generator.findIdenticalPresetFiles(
+    final List<String> identical = await generator.findIdenticalPresetFiles(
       components: components,
       projectRoot: project.path,
     );
@@ -73,12 +94,43 @@ void main() {
     }
 
     neoFile.writeAsStringSync('class DifferentExample {}\n');
-    final List<String> distinct = generator.findIdenticalPresetFiles(
+    final List<String> distinct = await generator.findIdenticalPresetFiles(
       components: components,
       projectRoot: project.path,
     );
     if (distinct.isNotEmpty) {
       throw StateError('Distinct preset files must be accepted: $distinct');
+    }
+
+    final File coreFile = File(
+      '${project.path}/packages/core/lib/src/components/example/just_example.dart',
+    );
+    coreFile.createSync(recursive: true);
+    coreFile.writeAsStringSync('class Example {}\n');
+    final List<String> withCoreSource = await generator
+        .findIdenticalPresetFiles(
+          components: components,
+          projectRoot: project.path,
+        );
+    if (withCoreSource.isNotEmpty) {
+      throw StateError(
+        'A distinct registry preset override must survive a core source: '
+        '$withCoreSource',
+      );
+    }
+
+    final RandomAccessFile largeCore = coreFile.openSync(mode: FileMode.write);
+    largeCore.truncateSync(64 * 1024 * 1024);
+    largeCore.closeSync();
+    final RandomAccessFile largeNeo = neoFile.openSync(mode: FileMode.write);
+    largeNeo.truncateSync(64 * 1024 * 1024);
+    largeNeo.closeSync();
+    final bool largeFilesMatch = await generator.filesHaveSameBytes(
+      _StreamOnlyFile(coreFile),
+      _StreamOnlyFile(neoFile),
+    );
+    if (!largeFilesMatch) {
+      throw StateError('Large identical files should match by stream.');
     }
 
     stdout.writeln('Identical preset guard passed.');

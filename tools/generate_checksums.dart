@@ -29,11 +29,17 @@ enum FileOrigin { coreMirrored, registryNative }
 /// Resolved src/dest pair + origin classification for a single file entry.
 typedef ResolvedPaths = ({File srcFile, File destFile, FileOrigin origin});
 
+/// Compares files without buffering their contents in memory.
+Future<bool> filesHaveSameBytes(File first, File second) async {
+  if (await first.length() != await second.length()) return false;
+  return await _hashFile(first) == await _hashFile(second);
+}
+
 /// Rejects preset overrides that would install the same bytes as default.
-List<String> findIdenticalPresetFiles({
+Future<List<String>> findIdenticalPresetFiles({
   required List<dynamic> components,
   required String projectRoot,
-}) {
+}) async {
   final List<String> errors = <String>[];
   for (final dynamic component in components) {
     final Map<String, dynamic> comp = component as Map<String, dynamic>;
@@ -68,17 +74,7 @@ List<String> findIdenticalPresetFiles({
           continue;
         }
 
-        final List<int> defaultBytes = defaultSource.readAsBytesSync();
-        final List<int> variantBytes = variantSource.readAsBytesSync();
-        if (defaultBytes.length != variantBytes.length) continue;
-        bool identical = true;
-        for (int index = 0; index < defaultBytes.length; index++) {
-          if (defaultBytes[index] != variantBytes[index]) {
-            identical = false;
-            break;
-          }
-        }
-        if (identical) {
+        if (await filesHaveSameBytes(defaultSource, variantSource)) {
           errors.add(
             '${comp['name']}: $fileName is identical in default and neobrutalism',
           );
@@ -107,7 +103,7 @@ void main(List<String> args) async {
       jsonDecode(content) as Map<String, dynamic>;
   final List<dynamic> components = indexJson['components'] as List<dynamic>;
 
-  final List<String> identicalPresetFiles = findIdenticalPresetFiles(
+  final List<String> identicalPresetFiles = await findIdenticalPresetFiles(
     components: components,
     projectRoot: projectRoot,
   );
@@ -571,14 +567,15 @@ ResolvedPaths _resolvePaths({
   final File coreFile = File(
     p.join(projectRoot, 'packages', 'core', 'lib', 'src', srcRelPath),
   );
-  final bool sourcedFromCore = coreFile.existsSync();
+  final File registryFile = File(p.join(projectRoot, 'registry', relPath));
+  final bool hasPresetOverride =
+      preset == 'neobrutalism' && registryFile.existsSync();
+  final bool sourcedFromCore = coreFile.existsSync() && !hasPresetOverride;
   final FileOrigin origin = sourcedFromCore ? .coreMirrored : .registryNative;
 
-  final File srcFile = sourcedFromCore
-      ? coreFile
-      : File(p.join(projectRoot, 'registry', relPath));
+  final File srcFile = sourcedFromCore ? coreFile : registryFile;
 
-  final File destFile = File(p.join(projectRoot, 'registry', relPath));
+  final File destFile = registryFile;
 
   return (srcFile: srcFile, destFile: destFile, origin: origin);
 }
