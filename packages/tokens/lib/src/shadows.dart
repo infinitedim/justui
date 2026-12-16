@@ -1,14 +1,14 @@
 import 'package:flutter/painting.dart';
 
+import 'colors/brand_palette.dart';
+
 /// Shadow tokens for JustUI.
 ///
-/// Uses Ink and Paper single-layer ink shadows (`JustBrandPalette.n174` /
-/// `#11100F` at 6% alpha in light mode and 40% alpha in dark mode). Levels `xs`
-/// and `sm` are flat. All static tokens are compile-time constants.
+/// Uses Ink and Paper single-layer ink shadows ([JustBrandPalette.inkShadowLight]
+/// and [JustBrandPalette.inkShadowDark], derived from [JustBrandPalette.n174]
+/// at 6% alpha in light mode and 40% alpha in dark mode). Levels `xs` and `sm`
+/// are flat. All static tokens are compile-time constants.
 abstract final class JustShadows {
-  static const Color _inkLight = Color.fromRGBO(17, 16, 15, 0.06);
-  static const Color _inkDark = Color.fromRGBO(17, 16, 15, 0.40);
-
   // ==========================================
   // --- Light Mode Shadows ---
   // ==========================================
@@ -25,7 +25,7 @@ abstract final class JustShadows {
       offset: Offset(0, 4),
       blurRadius: 8.0,
       spreadRadius: 0.0,
-      color: _inkLight,
+      color: JustBrandPalette.inkShadowLight,
     ),
   ];
 
@@ -35,7 +35,7 @@ abstract final class JustShadows {
       offset: Offset(0, 10),
       blurRadius: 20.0,
       spreadRadius: 0.0,
-      color: _inkLight,
+      color: JustBrandPalette.inkShadowLight,
     ),
   ];
 
@@ -45,7 +45,7 @@ abstract final class JustShadows {
       offset: Offset(0, 20),
       blurRadius: 40.0,
       spreadRadius: 0.0,
-      color: _inkLight,
+      color: JustBrandPalette.inkShadowLight,
     ),
   ];
 
@@ -55,7 +55,7 @@ abstract final class JustShadows {
       offset: Offset(0, 25),
       blurRadius: 50.0,
       spreadRadius: 0.0,
-      color: _inkLight,
+      color: JustBrandPalette.inkShadowLight,
     ),
   ];
 
@@ -75,7 +75,7 @@ abstract final class JustShadows {
       offset: Offset(0, 4),
       blurRadius: 8.0,
       spreadRadius: 0.0,
-      color: _inkDark,
+      color: JustBrandPalette.inkShadowDark,
     ),
   ];
 
@@ -85,7 +85,7 @@ abstract final class JustShadows {
       offset: Offset(0, 10),
       blurRadius: 20.0,
       spreadRadius: 0.0,
-      color: _inkDark,
+      color: JustBrandPalette.inkShadowDark,
     ),
   ];
 
@@ -95,7 +95,7 @@ abstract final class JustShadows {
       offset: Offset(0, 20),
       blurRadius: 40.0,
       spreadRadius: 0.0,
-      color: _inkDark,
+      color: JustBrandPalette.inkShadowDark,
     ),
   ];
 
@@ -105,7 +105,7 @@ abstract final class JustShadows {
       offset: Offset(0, 25),
       blurRadius: 50.0,
       spreadRadius: 0.0,
-      color: _inkDark,
+      color: JustBrandPalette.inkShadowDark,
     ),
   ];
 

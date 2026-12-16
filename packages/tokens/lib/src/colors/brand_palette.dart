@@ -39,6 +39,8 @@ abstract final class JustBrandPalette {
   static const Color warningDark = Color(0xFFE3B47D);
   static const Color warningTintLight = Color(0xFFFAF2E9);
   static const Color warningTintDark = Color(0xFF21170C);
+  static const Color inkShadowLight = Color.fromRGBO(17, 16, 15, 0.06);
+  static const Color inkShadowDark = Color.fromRGBO(17, 16, 15, 0.4);
   static const Map<String, double> neutralLightness = <String, double>{
     'n1000': 1.0,
     'n135': 0.135,

@@ -11,145 +11,7 @@ void main() {
     test(
       'Raw palette colors and JustColors static constants are valid ARGB',
       () {
-        final List<(Color, Color)> pairs = <(Color, Color)>[
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.white, JustColorPalette.white),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.black, JustColorPalette.black),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral50, JustColorPalette.neutral50),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral100, JustColorPalette.neutral100),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral200, JustColorPalette.neutral200),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral300, JustColorPalette.neutral300),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral400, JustColorPalette.neutral400),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral500, JustColorPalette.neutral500),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral600, JustColorPalette.neutral600),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral700, JustColorPalette.neutral700),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral800, JustColorPalette.neutral800),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral900, JustColorPalette.neutral900),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.neutral950, JustColorPalette.neutral950),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary50, JustColorPalette.primary50),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary100, JustColorPalette.primary100),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary200, JustColorPalette.primary200),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary300, JustColorPalette.primary300),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary400, JustColorPalette.primary400),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary500, JustColorPalette.primary500),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary600, JustColorPalette.primary600),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary700, JustColorPalette.primary700),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary800, JustColorPalette.primary800),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary900, JustColorPalette.primary900),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.primary950, JustColorPalette.primary950),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success50, JustColorPalette.success50),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success100, JustColorPalette.success100),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success200, JustColorPalette.success200),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success300, JustColorPalette.success300),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success400, JustColorPalette.success400),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success500, JustColorPalette.success500),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success600, JustColorPalette.success600),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success700, JustColorPalette.success700),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success800, JustColorPalette.success800),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success900, JustColorPalette.success900),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.success950, JustColorPalette.success950),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning50, JustColorPalette.warning50),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning100, JustColorPalette.warning100),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning200, JustColorPalette.warning200),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning300, JustColorPalette.warning300),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning400, JustColorPalette.warning400),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning500, JustColorPalette.warning500),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning600, JustColorPalette.warning600),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning700, JustColorPalette.warning700),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning800, JustColorPalette.warning800),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning900, JustColorPalette.warning900),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.warning950, JustColorPalette.warning950),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error50, JustColorPalette.error50),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error100, JustColorPalette.error100),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error200, JustColorPalette.error200),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error300, JustColorPalette.error300),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error400, JustColorPalette.error400),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error500, JustColorPalette.error500),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error600, JustColorPalette.error600),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error700, JustColorPalette.error700),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error800, JustColorPalette.error800),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error900, JustColorPalette.error900),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.error950, JustColorPalette.error950),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info50, JustColorPalette.info50),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info100, JustColorPalette.info100),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info200, JustColorPalette.info200),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info300, JustColorPalette.info300),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info400, JustColorPalette.info400),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info500, JustColorPalette.info500),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info600, JustColorPalette.info600),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info700, JustColorPalette.info700),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info800, JustColorPalette.info800),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info900, JustColorPalette.info900),
-          // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
-          (JustColors.info950, JustColorPalette.info950),
-        ];
-
+        final List<(Color, Color)> pairs = _allLegacyPalettePairs();
         expect(pairs, hasLength(68));
         for (final (Color alias, Color raw) in pairs) {
           expect(raw.toARGB32(), greaterThanOrEqualTo(0x00000000));
@@ -162,191 +24,10 @@ void main() {
 
   group('Semantic Colors & Color Scheme Validation', () {
     test('Light and Dark semantic schemes match specification', () {
-      expect(JustColorSemanticLight.canvas, equals(JustBrandPalette.n985));
-      expect(JustColorSemanticLight.surface, equals(JustBrandPalette.n1000));
-      expect(JustColorSemanticLight.raised, equals(JustBrandPalette.n1000));
-      expect(JustColorSemanticLight.sunken, equals(JustBrandPalette.n959));
-      expect(JustColorSemanticLight.hoverFill, equals(JustBrandPalette.n959));
-      expect(
-        JustColorSemanticLight.scrim,
-        equals(const Color.fromRGBO(17, 16, 15, 0.48)),
-      );
-      expect(JustColorSemanticLight.selection, equals(JustBrandPalette.n905));
-      expect(JustColorSemanticLight.textPrimary, equals(JustBrandPalette.n174));
-      expect(
-        JustColorSemanticLight.textSecondary,
-        equals(JustBrandPalette.n376),
-      );
-      expect(
-        JustColorSemanticLight.textTertiary,
-        equals(JustBrandPalette.n431),
-      );
-      expect(
-        JustColorSemanticLight.textDisabled,
-        equals(JustBrandPalette.n660),
-      );
-      expect(JustColorSemanticLight.onInverse, equals(JustBrandPalette.n985));
-      expect(
-        JustColorSemanticLight.borderSubtle,
-        equals(JustBrandPalette.n905),
-      );
-      expect(
-        JustColorSemanticLight.borderControl,
-        equals(JustBrandPalette.n600),
-      );
-      expect(JustColorSemanticLight.focusRing, equals(JustBrandPalette.n174));
-      expect(JustColorSemanticLight.inverse, equals(JustBrandPalette.n174));
-      expect(
-        JustColorSemanticLight.inverseHover,
-        equals(JustBrandPalette.n285),
-      );
-      expect(
-        JustColorSemanticLight.inversePressed,
-        equals(JustBrandPalette.n349),
-      );
-      expect(JustColorSemanticLight.error, equals(JustBrandPalette.errorLight));
-      expect(
-        JustColorSemanticLight.errorHover,
-        equals(JustBrandPalette.errorHoverLight),
-      );
-      expect(
-        JustColorSemanticLight.errorTint,
-        equals(JustBrandPalette.errorTintLight),
-      );
-      expect(
-        JustColorSemanticLight.success,
-        equals(JustBrandPalette.successLight),
-      );
-      expect(
-        JustColorSemanticLight.successTint,
-        equals(JustBrandPalette.successTintLight),
-      );
-      expect(
-        JustColorSemanticLight.warning,
-        equals(JustBrandPalette.warningLight),
-      );
-      expect(
-        JustColorSemanticLight.warningTint,
-        equals(JustBrandPalette.warningTintLight),
-      );
-
-      // Deprecated forwarding constants in JustColorSemanticLight.
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticLight.background, equals(JustBrandPalette.n985));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticLight.card, equals(JustBrandPalette.n1000));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticLight.elevated, equals(JustBrandPalette.n1000));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticLight.muted, equals(JustBrandPalette.n959));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(
-        JustColorSemanticLight.overlay,
-        equals(JustColorSemanticLight.scrim),
-      );
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticLight.textInverse, equals(JustBrandPalette.n985));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(
-        JustColorSemanticLight.borderDefault,
-        equals(JustBrandPalette.n600),
-      );
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticLight.borderFocus, equals(JustBrandPalette.n174));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(
-        JustColorSemanticLight.borderError,
-        equals(JustBrandPalette.errorLight),
-      );
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticLight.info, equals(JustBrandPalette.n174));
-
-      expect(JustColorSemanticDark.canvas, equals(JustBrandPalette.n155));
-      expect(JustColorSemanticDark.surface, equals(JustBrandPalette.n192));
-      expect(JustColorSemanticDark.raised, equals(JustBrandPalette.n227));
-      expect(JustColorSemanticDark.sunken, equals(JustBrandPalette.n135));
-      expect(JustColorSemanticDark.hoverFill, equals(JustBrandPalette.n227));
-      expect(
-        JustColorSemanticDark.scrim,
-        equals(const Color.fromRGBO(9, 8, 7, 0.72)),
-      );
-      expect(JustColorSemanticDark.selection, equals(JustBrandPalette.n349));
-      expect(JustColorSemanticDark.textPrimary, equals(JustBrandPalette.n955));
-      expect(
-        JustColorSemanticDark.textSecondary,
-        equals(JustBrandPalette.n815),
-      );
-      expect(JustColorSemanticDark.textTertiary, equals(JustBrandPalette.n745));
-      expect(JustColorSemanticDark.textDisabled, equals(JustBrandPalette.n500));
-      expect(JustColorSemanticDark.onInverse, equals(JustBrandPalette.n155));
-      expect(JustColorSemanticDark.borderSubtle, equals(JustBrandPalette.n285));
-      expect(
-        JustColorSemanticDark.borderControl,
-        equals(JustBrandPalette.n560),
-      );
-      expect(JustColorSemanticDark.focusRing, equals(JustBrandPalette.n955));
-      expect(JustColorSemanticDark.inverse, equals(JustBrandPalette.n955));
-      expect(JustColorSemanticDark.inverseHover, equals(JustBrandPalette.n861));
-      expect(
-        JustColorSemanticDark.inversePressed,
-        equals(JustBrandPalette.n799),
-      );
-      expect(JustColorSemanticDark.error, equals(JustBrandPalette.errorDark));
-      expect(
-        JustColorSemanticDark.errorHover,
-        equals(JustBrandPalette.errorHoverDark),
-      );
-      expect(
-        JustColorSemanticDark.errorTint,
-        equals(JustBrandPalette.errorTintDark),
-      );
-      expect(
-        JustColorSemanticDark.success,
-        equals(JustBrandPalette.successDark),
-      );
-      expect(
-        JustColorSemanticDark.successTint,
-        equals(JustBrandPalette.successTintDark),
-      );
-      expect(
-        JustColorSemanticDark.warning,
-        equals(JustBrandPalette.warningDark),
-      );
-      expect(
-        JustColorSemanticDark.warningTint,
-        equals(JustBrandPalette.warningTintDark),
-      );
-
-      // Deprecated forwarding constants in JustColorSemanticDark.
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticDark.background, equals(JustBrandPalette.n155));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticDark.card, equals(JustBrandPalette.n192));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticDark.elevated, equals(JustBrandPalette.n227));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticDark.muted, equals(JustBrandPalette.n135));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(
-        JustColorSemanticDark.overlay,
-        equals(JustColorSemanticDark.scrim),
-      );
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticDark.textInverse, equals(JustBrandPalette.n155));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(
-        JustColorSemanticDark.borderDefault,
-        equals(JustBrandPalette.n560),
-      );
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticDark.borderFocus, equals(JustBrandPalette.n955));
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(
-        JustColorSemanticDark.borderError,
-        equals(JustBrandPalette.errorDark),
-      );
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
-      expect(JustColorSemanticDark.info, equals(JustBrandPalette.n955));
+      _expectLightSemanticRoles();
+      _expectLightDeprecatedSemanticAliases();
+      _expectDarkSemanticRoles();
+      _expectDarkDeprecatedSemanticAliases();
     });
 
     test('JustColors factory methods return correct scheme instances', () {
@@ -393,181 +74,25 @@ void main() {
     });
 
     test('CustomColorScheme constructor and resolveSemantic factory', () {
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated constructor forwarding.
-      const CustomColorScheme custom = CustomColorScheme(
-        background: Color(0xFF111111),
-        card: Color(0xFF222222),
-        elevated: Color(0xFF333333),
-        muted: Color(0xFF444444),
-        overlay: Color(0xFF555555),
-        textPrimary: Color(0xFF666666),
-        textSecondary: Color(0xFF777777),
-        textDisabled: Color(0xFF888888),
-        textInverse: Color(0xFF999999),
-        borderDefault: Color(0xFFAAAAAA),
-        borderFocus: Color(0xFFBBBBBB),
-        borderError: Color(0xFFCCCCCC),
-        success: Color(0xFFDDDDDD),
-        warning: Color(0xFFEEEEEE),
-        error: Color(0xFFFFFFFF),
-        info: Color(0xFF000000),
-      );
-
-      expect(custom.canvas, equals(const Color(0xFF111111)));
-      expect(custom.surface, equals(const Color(0xFF222222)));
-      expect(custom.raised, equals(const Color(0xFF333333)));
-      expect(custom.sunken, equals(const Color(0xFF444444)));
-      expect(custom.scrim, equals(const Color(0xFF555555)));
-      expect(custom.textPrimary, equals(const Color(0xFF666666)));
-      expect(custom.textSecondary, equals(const Color(0xFF777777)));
-      expect(custom.textTertiary, equals(const Color(0xFF777777)));
-      expect(custom.textDisabled, equals(const Color(0xFF888888)));
-      expect(custom.onInverse, equals(const Color(0xFF999999)));
-      expect(custom.borderControl, equals(const Color(0xFFAAAAAA)));
-      expect(custom.borderSubtle, equals(const Color(0xFFAAAAAA)));
-      expect(custom.inverse, equals(const Color(0xFFBBBBBB)));
-      expect(custom.focusRing, equals(const Color(0xFFBBBBBB)));
-      expect(custom.success, equals(const Color(0xFFDDDDDD)));
-      expect(custom.warning, equals(const Color(0xFFEEEEEE)));
-      expect(custom.error, equals(const Color(0xFFFFFFFF)));
-      // ignore: deprecated_member_use_from_same_package // Verifies deprecated forwarding getter on legacy CustomColorScheme.
-      expect(custom.borderError, equals(const Color(0xFFFFFFFF)));
-      // ignore: deprecated_member_use_from_same_package // Verifies deprecated forwarding getter on legacy CustomColorScheme.
-      expect(custom.info, equals(const Color(0xFF666666)));
-
-      // resolveSemantic ignores preset and uses Ink and Paper semantic tokens.
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated resolveSemantic compatibility.
-      final CustomColorScheme neoLightResolved =
-          CustomColorScheme.resolveSemantic(
-            background: JustColorSemanticLight.canvas,
-            card: JustColorSemanticLight.surface,
-            elevated: JustColorSemanticLight.raised,
-            muted: JustColorSemanticLight.sunken,
-            overlay: JustColorSemanticLight.scrim,
-            borderFocus: JustColorSemanticLight.inverse,
-            success: JustColorSemanticLight.success,
-            warning: JustColorSemanticLight.warning,
-            error: JustColorSemanticLight.error,
-            info: JustColorSemanticLight.textPrimary,
-            isDark: false,
-            preset: JustThemePreset.neobrutalism,
-          );
-      expect(
-        neoLightResolved.textPrimary,
-        equals(JustColorSemanticLight.textPrimary),
-      );
-      expect(
-        neoLightResolved.onInverse,
-        equals(JustColorSemanticLight.onInverse),
-      );
-      expect(
-        neoLightResolved.borderControl,
-        equals(JustColorSemanticLight.borderControl),
-      );
-
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated resolveSemantic compatibility.
-      final CustomColorScheme stdLightResolved =
-          CustomColorScheme.resolveSemantic(
-            background: JustColorSemanticLight.canvas,
-            card: JustColorSemanticLight.surface,
-            elevated: JustColorSemanticLight.raised,
-            muted: JustColorSemanticLight.sunken,
-            overlay: JustColorSemanticLight.scrim,
-            borderFocus: JustColorSemanticLight.inverse,
-            success: JustColorSemanticLight.success,
-            warning: JustColorSemanticLight.warning,
-            error: JustColorSemanticLight.error,
-            info: JustColorSemanticLight.textPrimary,
-            isDark: false,
-            preset: JustThemePreset.default_,
-          );
-      expect(neoLightResolved, equals(stdLightResolved));
-
-      // ignore: deprecated_member_use_from_same_package // Tests deprecated resolveSemantic compatibility.
-      final CustomColorScheme darkResolved = CustomColorScheme.resolveSemantic(
-        background: JustColorSemanticDark.canvas,
-        card: JustColorSemanticDark.surface,
-        elevated: JustColorSemanticDark.raised,
-        muted: JustColorSemanticDark.sunken,
-        overlay: JustColorSemanticDark.scrim,
-        borderFocus: JustColorSemanticDark.inverse,
-        success: JustColorSemanticDark.success,
-        warning: JustColorSemanticDark.warning,
-        error: JustColorSemanticDark.error,
-        info: JustColorSemanticDark.textPrimary,
-        isDark: true,
-        preset: JustThemePreset.default_,
-      );
-      expect(
-        darkResolved.textPrimary,
-        equals(JustColorSemanticDark.textPrimary),
-      );
+      _expectLegacyCustomColorScheme();
+      _expectResolveSemanticPresetAgnostic(isDark: false);
+      _expectResolveSemanticPresetAgnostic(isDark: true);
     });
 
     test(
       'JustColorScheme operator == exercises all 25 role inequality branches',
       () {
         final JustColorScheme light = JustColors.light();
-        final CustomColorScheme base = CustomColorScheme.roles(
-          canvas: light.canvas,
-          surface: light.surface,
-          raised: light.raised,
-          sunken: light.sunken,
-          hoverFill: light.hoverFill,
-          scrim: light.scrim,
-          selection: light.selection,
-          textPrimary: light.textPrimary,
-          textSecondary: light.textSecondary,
-          textTertiary: light.textTertiary,
-          textDisabled: light.textDisabled,
-          onInverse: light.onInverse,
-          borderSubtle: light.borderSubtle,
-          borderControl: light.borderControl,
-          focusRing: light.focusRing,
-          inverse: light.inverse,
-          inverseHover: light.inverseHover,
-          inversePressed: light.inversePressed,
-          error: light.error,
-          errorHover: light.errorHover,
-          errorTint: light.errorTint,
-          success: light.success,
-          successTint: light.successTint,
-          warning: light.warning,
-          warningTint: light.warningTint,
-        );
+        final CustomColorScheme base = _copyRoleScheme(light);
         expect(base == light, isTrue);
         expect(light == base, isTrue);
         expect(base == Object(), isFalse);
 
         const Color diff = Color(0xFF123456);
-        final List<CustomColorScheme> variants = <CustomColorScheme>[
-          base.copyWith(canvas: diff),
-          base.copyWith(surface: diff),
-          base.copyWith(raised: diff),
-          base.copyWith(sunken: diff),
-          base.copyWith(hoverFill: diff),
-          base.copyWith(scrim: diff),
-          base.copyWith(selection: diff),
-          base.copyWith(textPrimary: diff),
-          base.copyWith(textSecondary: diff),
-          base.copyWith(textTertiary: diff),
-          base.copyWith(textDisabled: diff),
-          base.copyWith(onInverse: diff),
-          base.copyWith(borderSubtle: diff),
-          base.copyWith(borderControl: diff),
-          base.copyWith(focusRing: diff),
-          base.copyWith(inverse: diff),
-          base.copyWith(inverseHover: diff),
-          base.copyWith(inversePressed: diff),
-          base.copyWith(error: diff),
-          base.copyWith(errorHover: diff),
-          base.copyWith(errorTint: diff),
-          base.copyWith(success: diff),
-          base.copyWith(successTint: diff),
-          base.copyWith(warning: diff),
-          base.copyWith(warningTint: diff),
-        ];
-        for (final CustomColorScheme variant in variants) {
+        for (final CustomColorScheme variant in _roleInequalityVariants(
+          base,
+          diff,
+        )) {
           expect(light == variant, isFalse);
         }
       },
@@ -1323,3 +848,465 @@ void main() {
     -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
   );
 }
+
+List<(Color, Color)> _baseAndNeutralPalettePairs() => <(Color, Color)>[
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.white, JustColorPalette.white),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.black, JustColorPalette.black),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral50, JustColorPalette.neutral50),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral100, JustColorPalette.neutral100),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral200, JustColorPalette.neutral200),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral300, JustColorPalette.neutral300),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral400, JustColorPalette.neutral400),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral500, JustColorPalette.neutral500),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral600, JustColorPalette.neutral600),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral700, JustColorPalette.neutral700),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral800, JustColorPalette.neutral800),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral900, JustColorPalette.neutral900),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.neutral950, JustColorPalette.neutral950),
+];
+
+List<(Color, Color)> _primaryPalettePairs() => <(Color, Color)>[
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary50, JustColorPalette.primary50),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary100, JustColorPalette.primary100),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary200, JustColorPalette.primary200),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary300, JustColorPalette.primary300),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary400, JustColorPalette.primary400),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary500, JustColorPalette.primary500),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary600, JustColorPalette.primary600),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary700, JustColorPalette.primary700),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary800, JustColorPalette.primary800),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary900, JustColorPalette.primary900),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.primary950, JustColorPalette.primary950),
+];
+
+List<(Color, Color)> _successAndWarningPalettePairs() => <(Color, Color)>[
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success50, JustColorPalette.success50),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success100, JustColorPalette.success100),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success200, JustColorPalette.success200),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success300, JustColorPalette.success300),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success400, JustColorPalette.success400),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success500, JustColorPalette.success500),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success600, JustColorPalette.success600),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success700, JustColorPalette.success700),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success800, JustColorPalette.success800),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success900, JustColorPalette.success900),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.success950, JustColorPalette.success950),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning50, JustColorPalette.warning50),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning100, JustColorPalette.warning100),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning200, JustColorPalette.warning200),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning300, JustColorPalette.warning300),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning400, JustColorPalette.warning400),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning500, JustColorPalette.warning500),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning600, JustColorPalette.warning600),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning700, JustColorPalette.warning700),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning800, JustColorPalette.warning800),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning900, JustColorPalette.warning900),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.warning950, JustColorPalette.warning950),
+];
+
+List<(Color, Color)> _errorAndInfoPalettePairs() => <(Color, Color)>[
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error50, JustColorPalette.error50),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error100, JustColorPalette.error100),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error200, JustColorPalette.error200),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error300, JustColorPalette.error300),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error400, JustColorPalette.error400),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error500, JustColorPalette.error500),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error600, JustColorPalette.error600),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error700, JustColorPalette.error700),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error800, JustColorPalette.error800),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error900, JustColorPalette.error900),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.error950, JustColorPalette.error950),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info50, JustColorPalette.info50),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info100, JustColorPalette.info100),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info200, JustColorPalette.info200),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info300, JustColorPalette.info300),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info400, JustColorPalette.info400),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info500, JustColorPalette.info500),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info600, JustColorPalette.info600),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info700, JustColorPalette.info700),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info800, JustColorPalette.info800),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info900, JustColorPalette.info900),
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated palette compatibility.
+  (JustColors.info950, JustColorPalette.info950),
+];
+
+List<(Color, Color)> _allLegacyPalettePairs() => <(Color, Color)>[
+  ..._baseAndNeutralPalettePairs(),
+  ..._primaryPalettePairs(),
+  ..._successAndWarningPalettePairs(),
+  ..._errorAndInfoPalettePairs(),
+];
+
+void _expectLightSemanticRoles() {
+  expect(JustColorSemanticLight.canvas, equals(JustBrandPalette.n985));
+  expect(JustColorSemanticLight.surface, equals(JustBrandPalette.n1000));
+  expect(JustColorSemanticLight.raised, equals(JustBrandPalette.n1000));
+  expect(JustColorSemanticLight.sunken, equals(JustBrandPalette.n959));
+  expect(JustColorSemanticLight.hoverFill, equals(JustBrandPalette.n959));
+  expect(
+    JustColorSemanticLight.scrim,
+    equals(const Color.fromRGBO(17, 16, 15, 0.48)),
+  );
+  expect(JustColorSemanticLight.selection, equals(JustBrandPalette.n905));
+  expect(JustColorSemanticLight.textPrimary, equals(JustBrandPalette.n174));
+  expect(JustColorSemanticLight.textSecondary, equals(JustBrandPalette.n376));
+  expect(JustColorSemanticLight.textTertiary, equals(JustBrandPalette.n431));
+  expect(JustColorSemanticLight.textDisabled, equals(JustBrandPalette.n660));
+  expect(JustColorSemanticLight.onInverse, equals(JustBrandPalette.n985));
+  expect(JustColorSemanticLight.borderSubtle, equals(JustBrandPalette.n905));
+  expect(JustColorSemanticLight.borderControl, equals(JustBrandPalette.n600));
+  expect(JustColorSemanticLight.focusRing, equals(JustBrandPalette.n174));
+  expect(JustColorSemanticLight.inverse, equals(JustBrandPalette.n174));
+  expect(JustColorSemanticLight.inverseHover, equals(JustBrandPalette.n285));
+  expect(JustColorSemanticLight.inversePressed, equals(JustBrandPalette.n349));
+  expect(JustColorSemanticLight.error, equals(JustBrandPalette.errorLight));
+  expect(
+    JustColorSemanticLight.errorHover,
+    equals(JustBrandPalette.errorHoverLight),
+  );
+  expect(
+    JustColorSemanticLight.errorTint,
+    equals(JustBrandPalette.errorTintLight),
+  );
+  expect(JustColorSemanticLight.success, equals(JustBrandPalette.successLight));
+  expect(
+    JustColorSemanticLight.successTint,
+    equals(JustBrandPalette.successTintLight),
+  );
+  expect(JustColorSemanticLight.warning, equals(JustBrandPalette.warningLight));
+  expect(
+    JustColorSemanticLight.warningTint,
+    equals(JustBrandPalette.warningTintLight),
+  );
+}
+
+void _expectLightDeprecatedSemanticAliases() {
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.background, equals(JustBrandPalette.n985));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.card, equals(JustBrandPalette.n1000));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.elevated, equals(JustBrandPalette.n1000));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.muted, equals(JustBrandPalette.n959));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.overlay, equals(JustColorSemanticLight.scrim));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.textInverse, equals(JustBrandPalette.n985));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.borderDefault, equals(JustBrandPalette.n600));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.borderFocus, equals(JustBrandPalette.n174));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(
+    JustColorSemanticLight.borderError,
+    equals(JustBrandPalette.errorLight),
+  );
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticLight.info, equals(JustBrandPalette.n174));
+}
+
+void _expectDarkSemanticRoles() {
+  expect(JustColorSemanticDark.canvas, equals(JustBrandPalette.n155));
+  expect(JustColorSemanticDark.surface, equals(JustBrandPalette.n192));
+  expect(JustColorSemanticDark.raised, equals(JustBrandPalette.n227));
+  expect(JustColorSemanticDark.sunken, equals(JustBrandPalette.n135));
+  expect(JustColorSemanticDark.hoverFill, equals(JustBrandPalette.n227));
+  expect(
+    JustColorSemanticDark.scrim,
+    equals(const Color.fromRGBO(9, 8, 7, 0.72)),
+  );
+  expect(JustColorSemanticDark.selection, equals(JustBrandPalette.n349));
+  expect(JustColorSemanticDark.textPrimary, equals(JustBrandPalette.n955));
+  expect(JustColorSemanticDark.textSecondary, equals(JustBrandPalette.n815));
+  expect(JustColorSemanticDark.textTertiary, equals(JustBrandPalette.n745));
+  expect(JustColorSemanticDark.textDisabled, equals(JustBrandPalette.n500));
+  expect(JustColorSemanticDark.onInverse, equals(JustBrandPalette.n155));
+  expect(JustColorSemanticDark.borderSubtle, equals(JustBrandPalette.n285));
+  expect(JustColorSemanticDark.borderControl, equals(JustBrandPalette.n560));
+  expect(JustColorSemanticDark.focusRing, equals(JustBrandPalette.n955));
+  expect(JustColorSemanticDark.inverse, equals(JustBrandPalette.n955));
+  expect(JustColorSemanticDark.inverseHover, equals(JustBrandPalette.n861));
+  expect(JustColorSemanticDark.inversePressed, equals(JustBrandPalette.n799));
+  expect(JustColorSemanticDark.error, equals(JustBrandPalette.errorDark));
+  expect(
+    JustColorSemanticDark.errorHover,
+    equals(JustBrandPalette.errorHoverDark),
+  );
+  expect(
+    JustColorSemanticDark.errorTint,
+    equals(JustBrandPalette.errorTintDark),
+  );
+  expect(JustColorSemanticDark.success, equals(JustBrandPalette.successDark));
+  expect(
+    JustColorSemanticDark.successTint,
+    equals(JustBrandPalette.successTintDark),
+  );
+  expect(JustColorSemanticDark.warning, equals(JustBrandPalette.warningDark));
+  expect(
+    JustColorSemanticDark.warningTint,
+    equals(JustBrandPalette.warningTintDark),
+  );
+}
+
+void _expectDarkDeprecatedSemanticAliases() {
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.background, equals(JustBrandPalette.n155));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.card, equals(JustBrandPalette.n192));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.elevated, equals(JustBrandPalette.n227));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.muted, equals(JustBrandPalette.n135));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.overlay, equals(JustColorSemanticDark.scrim));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.textInverse, equals(JustBrandPalette.n155));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.borderDefault, equals(JustBrandPalette.n560));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.borderFocus, equals(JustBrandPalette.n955));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.borderError, equals(JustBrandPalette.errorDark));
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated semantic alias.
+  expect(JustColorSemanticDark.info, equals(JustBrandPalette.n955));
+}
+
+void _expectLegacyCustomColorScheme() {
+  // ignore: deprecated_member_use_from_same_package // Tests deprecated constructor forwarding.
+  const CustomColorScheme custom = CustomColorScheme(
+    background: Color(0xFF111111),
+    card: Color(0xFF222222),
+    elevated: Color(0xFF333333),
+    muted: Color(0xFF444444),
+    overlay: Color(0xFF555555),
+    textPrimary: Color(0xFF666666),
+    textSecondary: Color(0xFF777777),
+    textDisabled: Color(0xFF888888),
+    textInverse: Color(0xFF999999),
+    borderDefault: Color(0xFFAAAAAA),
+    borderFocus: Color(0xFFBBBBBB),
+    borderError: Color(0xFFCCCCCC),
+    success: Color(0xFFDDDDDD),
+    warning: Color(0xFFEEEEEE),
+    error: Color(0xFFFFFFFF),
+    info: Color(0xFF000000),
+  );
+
+  expect(custom.canvas, equals(const Color(0xFF111111)));
+  expect(custom.surface, equals(const Color(0xFF222222)));
+  expect(custom.raised, equals(const Color(0xFF333333)));
+  expect(custom.sunken, equals(const Color(0xFF444444)));
+  expect(custom.scrim, equals(const Color(0xFF555555)));
+  expect(custom.textPrimary, equals(const Color(0xFF666666)));
+  expect(custom.textSecondary, equals(const Color(0xFF777777)));
+  expect(custom.textTertiary, equals(const Color(0xFF777777)));
+  expect(custom.textDisabled, equals(const Color(0xFF888888)));
+  expect(custom.onInverse, equals(const Color(0xFF999999)));
+  expect(custom.borderControl, equals(const Color(0xFFAAAAAA)));
+  expect(custom.borderSubtle, equals(const Color(0xFFAAAAAA)));
+  expect(custom.inverse, equals(const Color(0xFFBBBBBB)));
+  expect(custom.focusRing, equals(const Color(0xFFBBBBBB)));
+  expect(custom.success, equals(const Color(0xFFDDDDDD)));
+  expect(custom.warning, equals(const Color(0xFFEEEEEE)));
+  expect(custom.error, equals(const Color(0xFFFFFFFF)));
+  // ignore: deprecated_member_use_from_same_package // Verifies deprecated forwarding getter on legacy CustomColorScheme.
+  expect(custom.borderError, equals(const Color(0xFFFFFFFF)));
+  // ignore: deprecated_member_use_from_same_package // Verifies deprecated forwarding getter on legacy CustomColorScheme.
+  expect(custom.info, equals(const Color(0xFF666666)));
+}
+
+void _expectResolveSemanticPresetAgnostic({required bool isDark}) {
+  CustomColorScheme resolve(JustThemePreset preset) {
+    // ignore: deprecated_member_use_from_same_package // Tests deprecated resolveSemantic compatibility.
+    return CustomColorScheme.resolveSemantic(
+      background: isDark
+          ? JustColorSemanticDark.canvas
+          : JustColorSemanticLight.canvas,
+      card: isDark
+          ? JustColorSemanticDark.surface
+          : JustColorSemanticLight.surface,
+      elevated: isDark
+          ? JustColorSemanticDark.raised
+          : JustColorSemanticLight.raised,
+      muted: isDark
+          ? JustColorSemanticDark.sunken
+          : JustColorSemanticLight.sunken,
+      overlay: isDark
+          ? JustColorSemanticDark.scrim
+          : JustColorSemanticLight.scrim,
+      borderFocus: isDark
+          ? JustColorSemanticDark.inverse
+          : JustColorSemanticLight.inverse,
+      success: isDark
+          ? JustColorSemanticDark.success
+          : JustColorSemanticLight.success,
+      warning: isDark
+          ? JustColorSemanticDark.warning
+          : JustColorSemanticLight.warning,
+      error: isDark
+          ? JustColorSemanticDark.error
+          : JustColorSemanticLight.error,
+      info: isDark
+          ? JustColorSemanticDark.textPrimary
+          : JustColorSemanticLight.textPrimary,
+      isDark: isDark,
+      preset: preset,
+    );
+  }
+
+  final CustomColorScheme defaultResolved = resolve(.default_);
+  final CustomColorScheme neoResolved = resolve(.neobrutalism);
+  expect(neoResolved, equals(defaultResolved));
+  expect(
+    defaultResolved.textPrimary,
+    equals(
+      isDark
+          ? JustColorSemanticDark.textPrimary
+          : JustColorSemanticLight.textPrimary,
+    ),
+  );
+  expect(
+    defaultResolved.onInverse,
+    equals(
+      isDark
+          ? JustColorSemanticDark.onInverse
+          : JustColorSemanticLight.onInverse,
+    ),
+  );
+  expect(
+    defaultResolved.borderControl,
+    equals(
+      isDark
+          ? JustColorSemanticDark.borderControl
+          : JustColorSemanticLight.borderControl,
+    ),
+  );
+}
+
+CustomColorScheme _copyRoleScheme(JustColorScheme source) =>
+    CustomColorScheme.roles(
+      canvas: source.canvas,
+      surface: source.surface,
+      raised: source.raised,
+      sunken: source.sunken,
+      hoverFill: source.hoverFill,
+      scrim: source.scrim,
+      selection: source.selection,
+      textPrimary: source.textPrimary,
+      textSecondary: source.textSecondary,
+      textTertiary: source.textTertiary,
+      textDisabled: source.textDisabled,
+      onInverse: source.onInverse,
+      borderSubtle: source.borderSubtle,
+      borderControl: source.borderControl,
+      focusRing: source.focusRing,
+      inverse: source.inverse,
+      inverseHover: source.inverseHover,
+      inversePressed: source.inversePressed,
+      error: source.error,
+      errorHover: source.errorHover,
+      errorTint: source.errorTint,
+      success: source.success,
+      successTint: source.successTint,
+      warning: source.warning,
+      warningTint: source.warningTint,
+    );
+
+List<CustomColorScheme> _roleInequalityVariants(
+  CustomColorScheme base,
+  Color diff,
+) => <CustomColorScheme>[
+  base.copyWith(canvas: diff),
+  base.copyWith(surface: diff),
+  base.copyWith(raised: diff),
+  base.copyWith(sunken: diff),
+  base.copyWith(hoverFill: diff),
+  base.copyWith(scrim: diff),
+  base.copyWith(selection: diff),
+  base.copyWith(textPrimary: diff),
+  base.copyWith(textSecondary: diff),
+  base.copyWith(textTertiary: diff),
+  base.copyWith(textDisabled: diff),
+  base.copyWith(onInverse: diff),
+  base.copyWith(borderSubtle: diff),
+  base.copyWith(borderControl: diff),
+  base.copyWith(focusRing: diff),
+  base.copyWith(inverse: diff),
+  base.copyWith(inverseHover: diff),
+  base.copyWith(inversePressed: diff),
+  base.copyWith(error: diff),
+  base.copyWith(errorHover: diff),
+  base.copyWith(errorTint: diff),
+  base.copyWith(success: diff),
+  base.copyWith(successTint: diff),
+  base.copyWith(warning: diff),
+  base.copyWith(warningTint: diff),
+];

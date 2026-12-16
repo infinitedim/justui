@@ -36,6 +36,14 @@ String renderPalette(TokenSource source) {
       );
     }
   }
+  final (int r, int g, int b) = _rgbFromRef(source, '{neutral.n174}');
+  buffer
+    ..writeln(
+      '  static const Color inkShadowLight = Color.fromRGBO($r, $g, $b, 0.06);',
+    )
+    ..writeln(
+      '  static const Color inkShadowDark = Color.fromRGBO($r, $g, $b, 0.4);',
+    );
   buffer.writeln(
     '  static const Map<String, double> neutralLightness = <String, double>{',
   );
@@ -45,6 +53,15 @@ String renderPalette(TokenSource source) {
   }
   buffer.writeln('  };\n}');
   return buffer.toString();
+}
+
+(int, int, int) _rgbFromRef(TokenSource source, String reference) {
+  final String hex = source.resolve(reference);
+  return (
+    int.parse(hex.substring(1, 3), radix: 16),
+    int.parse(hex.substring(3, 5), radix: 16),
+    int.parse(hex.substring(5, 7), radix: 16),
+  );
 }
 
 const Map<String, String> _legacySemanticAliases = <String, String>{
@@ -83,10 +100,7 @@ String _dartSemanticColorRef(TokenSource source, String reference) {
     final Map<String, dynamic> group =
         source.section('alpha')[parts[1]] as Map<String, dynamic>;
     final Map<String, dynamic> entry = group[parts[2]] as Map<String, dynamic>;
-    final String hex = source.resolve(entry['base'] as String);
-    final int r = int.parse(hex.substring(1, 3), radix: 16);
-    final int g = int.parse(hex.substring(3, 5), radix: 16);
-    final int b = int.parse(hex.substring(5, 7), radix: 16);
+    final (int r, int g, int b) = _rgbFromRef(source, entry['base'] as String);
     final double alpha = (entry['alpha'] as num).toDouble();
     return 'Color.fromRGBO($r, $g, $b, $alpha)';
   }

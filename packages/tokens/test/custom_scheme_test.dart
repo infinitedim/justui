@@ -289,12 +289,12 @@ void main() {
       for (final bool isDark in <bool>[false, true]) {
         final CustomColorScheme defaultResolved = _resolveFor(
           isDark,
-          JustThemePreset.default_,
+          .default_,
           const Color(0xFF123456),
         );
         final CustomColorScheme neoResolved = _resolveFor(
           isDark,
-          JustThemePreset.neobrutalism,
+          .neobrutalism,
           const Color(0xFF654321),
         );
 
