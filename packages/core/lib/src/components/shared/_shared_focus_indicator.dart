@@ -14,34 +14,28 @@ class const FocusIndicator({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustMotionProfile animations = JustThemeProvider.of(
-      context,
-      aspect: .animations,
-    ).theme.animations;
+    final JustColorScheme colors = context.justColors;
+    final JustMotionProfile animations = context.justMotion;
     final JustPresetTokens presetTokens = context.justPresetTokens;
-    final bool disableAnimations = MediaQuery.of(context).disableAnimations;
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    final Color focusColor = presetTokens.showsDefaultBorder
-        ? colors.textPrimary
-        : colors.borderFocus;
-    final double strokeWidth = presetTokens.showsDefaultBorder
-        ? presetTokens.borderWidth
-        : 2.0;
+    final double strokeWidth = MediaQuery.highContrastOf(context)
+        ? 3.0
+        : presetTokens.focusRingWidth;
 
     return TweenAnimationBuilder<double>(
-      duration: disableAnimations ? Duration.zero : animations.fast,
+      duration: disableAnimations
+          ? Duration.zero
+          : presetTokens.resolveFocusTransitionDuration(animations),
       tween: Tween<double>(begin: 0.0, end: isFocused ? 1.0 : 0.0),
       builder: (BuildContext context, double value, Widget? child) {
         return CustomPaint(
           foregroundPainter: value > 0.001
               ? _FocusRingPainter(
-                  color: focusColor.withValues(alpha: value),
+                  color: colors.focusRing.withValues(alpha: value),
                   borderRadius: borderRadius,
                   strokeWidth: strokeWidth,
+                  gap: presetTokens.focusRingGap,
                 )
               : null,
           child: child,
@@ -55,7 +49,8 @@ class const FocusIndicator({
 class const _FocusRingPainter({
   required final Color color,
   required final BorderRadius borderRadius,
-  final double strokeWidth = 2.0,
+  required final double strokeWidth,
+  required final double gap,
 }) extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -64,8 +59,7 @@ class const _FocusRingPainter({
       ..style = .stroke
       ..strokeWidth = strokeWidth;
 
-    // Expand rect by offset to draw the ring outside the element bounds
-    final double offset = strokeWidth + 1.0;
+    final double offset = gap + strokeWidth / 2;
     final Rect rect = .fromLTWH(
       -offset,
       -offset,
@@ -87,6 +81,7 @@ class const _FocusRingPainter({
   bool shouldRepaint(covariant _FocusRingPainter oldDelegate) {
     return oldDelegate.color != color ||
         oldDelegate.borderRadius != borderRadius ||
-        oldDelegate.strokeWidth != strokeWidth;
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.gap != gap;
   }
 }

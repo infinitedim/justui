@@ -310,7 +310,12 @@ class const JustButton({
               final TextStyle finalTextStyle =
                   style?.textStyle ??
                   themeStyle?.textStyle ??
-                  textStyle.copyWith(color: finalFg);
+                  textStyle.copyWith(
+                    color: finalFg,
+                    fontWeight: variant == .primary || variant == .destructive
+                        ? presetTokens.primaryLabelWeight
+                        : .w500,
+                  );
 
               // Link decoration
               final bool isLinkWithHover = variant == .link && isHovered;
@@ -318,8 +323,11 @@ class const JustButton({
               final Widget labelWidget = ExcludeSemantics(
                 child: Text(
                   label,
-                  style: isLinkWithHover
-                      ? finalTextStyle.copyWith(decoration: .underline)
+                  style: variant == .link
+                      ? finalTextStyle.copyWith(
+                          decoration: .underline,
+                          decorationThickness: isLinkWithHover ? 2.0 : 1.0,
+                        )
                       : finalTextStyle,
                   maxLines: 1,
                   overflow: .ellipsis,
@@ -371,76 +379,49 @@ class const JustButton({
                 }
               }
 
-              // Shadows resolution
-              List<BoxShadow> resolvedShadows;
-              Offset? pressOffset;
-              if (variant == .link || variant == .ghost) {
-                resolvedShadows = const <BoxShadow>[];
-              } else {
-                final double? styleElevation =
-                    style?.elevation ?? themeStyle?.elevation;
-
-                final bool hasShadow = styleElevation != null
-                    ? styleElevation > 0.0
-                    : presetTokens.showsDefaultBorder;
-
-                if (hasShadow) {
-                  final JustShadowLevel level;
-                  if (styleElevation != null) {
-                    level = styleElevation <= 1.5 ? .xs : .sm;
-                  } else {
-                    level = size == .xs ? .xs : .sm;
-                  }
-                  resolvedShadows = presetTokens.resolveShadow(
-                    shadows,
-                    level,
-                    isPressed: isPressed,
-                  );
-                  final List<BoxShadow> unpressed = presetTokens.resolveShadow(
-                    shadows,
-                    level,
-                    isPressed: false,
-                  );
-                  pressOffset = unpressed.isNotEmpty
-                      ? unpressed.first.offset
-                      : null;
-                } else {
-                  resolvedShadows = const <BoxShadow>[];
-                  pressOffset = null;
-                }
-              }
-
-              final double finalBorderWidth =
-                  presetTokens.showsDefaultBorder && variant != .link
-                  ? presetTokens.borderWidth
-                  : (finalBorder != const Color(0x00000000) ? 1.0 : 0.0);
+              final bool raised =
+                  presetTokens.primaryEmphasis == .elevatedSurface;
+              final double? elevation =
+                  style?.elevation ?? themeStyle?.elevation;
+              final List<BoxShadow> baseShadows = resolveJustButtonBaseShadows(
+                variant: variant,
+                colors: colors,
+                shadows: shadows,
+                presetTokens: presetTokens,
+                elevation: elevation,
+                isInteractive: isInteractive,
+              );
+              final Offset pressOffset = baseShadows.isEmpty
+                  ? .zero
+                  : baseShadows.last.offset;
+              final List<BoxShadow> resolvedShadows = presetTokens
+                  .resolvePressedShadows(baseShadows, isPressed: isPressed);
+              final double finalBorderWidth = presetTokens.containerBorderWidth;
 
               return presetTokens.buildPressEffect(
                 isPressed: isPressed,
                 animations: animations,
                 customOffset: pressOffset,
-                child: AnimatedContainer(
-                  duration: presetTokens.showsDefaultBorder
-                      ? animations.instant
-                      : animations.fast,
-                  curve: animations.defaultCurve,
-                  height: height,
-                  padding: finalPadding,
-                  decoration: BoxDecoration(
-                    color: finalBg,
-                    borderRadius: resolvedRadius,
-                    border:
-                        finalBorder != const Color(0x00000000) &&
-                            finalBorderWidth > 0.0
-                        ? .all(color: finalBorder, width: finalBorderWidth)
-                        : null,
-                    boxShadow: resolvedShadows.isNotEmpty
-                        ? resolvedShadows
-                        : null,
-                  ),
-                  child: FocusIndicator(
-                    isFocused: state.isFocusVisible,
-                    borderRadius: resolvedRadius,
+                child: FocusIndicator(
+                  isFocused: state.isFocusVisible,
+                  borderRadius: resolvedRadius,
+                  child: AnimatedContainer(
+                    duration: raised ? animations.instant : animations.fast,
+                    curve: animations.defaultCurve,
+                    height: height,
+                    padding: finalPadding,
+                    decoration: BoxDecoration(
+                      color: finalBg,
+                      borderRadius: resolvedRadius,
+                      border:
+                          finalBorder != const Color(0x00000000) &&
+                              finalBorderWidth > 0.0
+                          ? .all(color: finalBorder, width: finalBorderWidth)
+                          : null,
+                      boxShadow: resolvedShadows.isNotEmpty
+                          ? resolvedShadows
+                          : null,
+                    ),
                     child: Center(child: content),
                   ),
                 ),
