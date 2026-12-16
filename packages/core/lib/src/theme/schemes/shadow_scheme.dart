@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
-/// Defines the box shadows configurations.
+/// Defines the box shadow elevation configurations for a theme.
 abstract final class JustShadowScheme {
   /// Base constructor.
   const JustShadowScheme();
@@ -50,7 +50,62 @@ abstract final class JustShadowScheme {
   }
 }
 
+/// Ink and Paper shadow scheme derived from [colors.textPrimary].
+///
+/// Levels `xs` and `sm` are flat (empty); `md` through `xxl` emit a single ink
+/// layer at 6% alpha in light mode or 40% alpha in dark mode with blur radius
+/// equal to twice the elevation and zero spread (`02-design-spec.md` section 7).
+final class const InkShadowScheme(
+  /// Active semantic color scheme supplying [JustColorScheme.textPrimary].
+  final JustColorScheme colors,
+
+  /// Active brightness controlling shadow opacity (6% light, 40% dark).
+  final Brightness brightness,
+) extends JustShadowScheme {
+  List<BoxShadow> _layer(double elevation) => <BoxShadow>[
+    BoxShadow(
+      color: colors.textPrimary.withValues(
+        alpha: brightness == .dark ? 0.40 : 0.06,
+      ),
+      offset: Offset(0.0, elevation),
+      blurRadius: elevation * 2.0,
+      spreadRadius: 0.0,
+    ),
+  ];
+
+  @override
+  List<BoxShadow> get xs => const <BoxShadow>[];
+
+  @override
+  List<BoxShadow> get sm => const <BoxShadow>[];
+
+  @override
+  List<BoxShadow> get md => _layer(4.0);
+
+  @override
+  List<BoxShadow> get lg => _layer(10.0);
+
+  @override
+  List<BoxShadow> get xl => _layer(20.0);
+
+  @override
+  List<BoxShadow> get xxl => _layer(25.0);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InkShadowScheme &&
+          colors == other.colors &&
+          brightness == other.brightness;
+
+  @override
+  int get hashCode => Object.hash(colors, brightness);
+}
+
+/// Legacy default light shadow scheme.
+@Deprecated('Use InkShadowScheme instead. Removed in the next minor release.')
 final class DefaultShadowSchemeLight extends JustShadowScheme {
+  /// Creates a legacy light shadow scheme.
   const DefaultShadowSchemeLight();
 
   @override
@@ -74,7 +129,10 @@ final class DefaultShadowSchemeLight extends JustShadowScheme {
   int get hashCode => const Symbol('DefaultShadowSchemeLight').hashCode;
 }
 
+/// Legacy default dark shadow scheme.
+@Deprecated('Use InkShadowScheme instead. Removed in the next minor release.')
 final class DefaultShadowSchemeDark extends JustShadowScheme {
+  /// Creates a legacy dark shadow scheme.
   const DefaultShadowSchemeDark();
 
   @override
@@ -98,8 +156,13 @@ final class DefaultShadowSchemeDark extends JustShadowScheme {
   int get hashCode => const Symbol('DefaultShadowSchemeDark').hashCode;
 }
 
+/// Legacy brand-tinted dual-layer shadow scheme.
+@Deprecated('Use InkShadowScheme instead. Removed in the next minor release.')
 final class const TintedShadowScheme({
+  /// Seed color used for ambient shadow tinting.
   required final Color seedColor,
+
+  /// Whether dark-mode shadow opacities are applied.
   required final bool isDark,
 }) extends JustShadowScheme {
   @override
@@ -132,57 +195,31 @@ final class const TintedShadowScheme({
   int get hashCode => Object.hash(seedColor, isDark);
 }
 
+/// Neobrutalism flat solid offset shadow scheme (`02-design-spec.md` section 7).
 final class const NeobrutalismShadowScheme({
-  final Color shadowColor = const Color(0xFF000000),
+  /// Solid ink color painted for all shadow offsets (`textPrimary` in Ink and Paper).
+  required final Color shadowColor,
 }) extends JustShadowScheme {
-  @override
-  List<BoxShadow> get xs => <BoxShadow>[
+  List<BoxShadow> _offset(double depth) => <BoxShadow>[
     BoxShadow(
       color: shadowColor,
-      offset: const Offset(2.0, 2.0),
+      offset: Offset(depth, depth),
       blurRadius: 0.0,
     ),
   ];
+
   @override
-  List<BoxShadow> get sm => <BoxShadow>[
-    BoxShadow(
-      color: shadowColor,
-      offset: const Offset(4.0, 4.0),
-      blurRadius: 0.0,
-    ),
-  ];
+  List<BoxShadow> get xs => _offset(2.0);
   @override
-  List<BoxShadow> get md => <BoxShadow>[
-    BoxShadow(
-      color: shadowColor,
-      offset: const Offset(6.0, 6.0),
-      blurRadius: 0.0,
-    ),
-  ];
+  List<BoxShadow> get sm => _offset(4.0);
   @override
-  List<BoxShadow> get lg => <BoxShadow>[
-    BoxShadow(
-      color: shadowColor,
-      offset: const Offset(8.0, 8.0),
-      blurRadius: 0.0,
-    ),
-  ];
+  List<BoxShadow> get md => _offset(6.0);
   @override
-  List<BoxShadow> get xl => <BoxShadow>[
-    BoxShadow(
-      color: shadowColor,
-      offset: const Offset(10.0, 10.0),
-      blurRadius: 0.0,
-    ),
-  ];
+  List<BoxShadow> get lg => _offset(8.0);
   @override
-  List<BoxShadow> get xxl => <BoxShadow>[
-    BoxShadow(
-      color: shadowColor,
-      offset: const Offset(12.0, 12.0),
-      blurRadius: 0.0,
-    ),
-  ];
+  List<BoxShadow> get xl => _offset(10.0);
+  @override
+  List<BoxShadow> get xxl => _offset(12.0);
 
   @override
   bool operator ==(Object other) =>

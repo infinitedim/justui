@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io' show File;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _CustomTypographyScheme extends JustTypographyScheme {
   const _CustomTypographyScheme();
@@ -123,8 +125,80 @@ void main() {
   });
 
   group('JustShadowScheme Tests', () {
+    test('shadow_scheme.dart contains zero Color(0xFF000000)', () {
+      final String source = File('lib/src/theme/schemes/shadow_scheme.dart')
+          .readAsStringSync();
+      expect(source.contains('0xFF000000'), isFalse);
+      expect(source.contains('0xff000000'), isFalse);
+    });
+
+    test(
+      'InkShadowScheme emits flat xs/sm and 6%/40% single-layer ink shadows',
+      () {
+        final JustColorScheme lightColors = JustColors.light();
+        final JustColorScheme darkColors = JustColors.dark();
+        final InkShadowScheme light = InkShadowScheme(lightColors, .light);
+        final InkShadowScheme dark = InkShadowScheme(darkColors, .dark);
+
+        expect(light.xs, isEmpty);
+        expect(light.sm, isEmpty);
+        expect(dark.xs, isEmpty);
+        expect(dark.sm, isEmpty);
+
+        final Map<List<BoxShadow>, double> lightLevels =
+            <List<BoxShadow>, double>{
+              light.md: 4.0,
+              light.lg: 10.0,
+              light.xl: 20.0,
+              light.xxl: 25.0,
+            };
+        for (final MapEntry<List<BoxShadow>, double> entry
+            in lightLevels.entries) {
+          expect(entry.key.length, equals(1));
+          final BoxShadow shadow = entry.key.single;
+          expect(shadow.offset, equals(Offset(0.0, entry.value)));
+          expect(shadow.blurRadius, equals(entry.value * 2.0));
+          expect(shadow.spreadRadius, equals(0.0));
+          expect(
+            shadow.color,
+            equals(lightColors.textPrimary.withValues(alpha: 0.06)),
+          );
+        }
+
+        final Map<List<BoxShadow>, double> darkLevels =
+            <List<BoxShadow>, double>{
+              dark.md: 4.0,
+              dark.lg: 10.0,
+              dark.xl: 20.0,
+              dark.xxl: 25.0,
+            };
+        for (final MapEntry<List<BoxShadow>, double> entry
+            in darkLevels.entries) {
+          expect(entry.key.length, equals(1));
+          final BoxShadow shadow = entry.key.single;
+          expect(shadow.offset, equals(Offset(0.0, entry.value)));
+          expect(shadow.blurRadius, equals(entry.value * 2.0));
+          expect(shadow.spreadRadius, equals(0.0));
+          expect(
+            shadow.color,
+            equals(darkColors.textPrimary.withValues(alpha: 0.40)),
+          );
+        }
+
+        expect(light, equals(InkShadowScheme(lightColors, .light)));
+        expect(
+          light.hashCode,
+          equals(InkShadowScheme(lightColors, .light).hashCode),
+        );
+        expect(light == dark, isFalse);
+        expect(light == InkShadowScheme(lightColors, .dark), isFalse);
+      },
+    );
+
     test('DefaultShadowSchemeLight and Dark return token values', () {
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme compatibility.
       const DefaultShadowSchemeLight light = DefaultShadowSchemeLight();
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme compatibility.
       const DefaultShadowSchemeDark dark = DefaultShadowSchemeDark();
 
       expect(light.xs, equals(JustShadows.xs));
@@ -141,22 +215,31 @@ void main() {
       expect(dark.xl, equals(JustShadows.xlDark));
       expect(dark.xxl, equals(JustShadows.xxlDark));
 
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme equality.
       expect(light, equals(const DefaultShadowSchemeLight()));
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme equality.
       expect(dark, equals(const DefaultShadowSchemeDark()));
       expect(light == dark, isFalse);
-      expect(light.hashCode, equals(const DefaultShadowSchemeLight().hashCode));
+      expect(
+        light.hashCode,
+        // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme hashCode.
+        equals(const DefaultShadowSchemeLight().hashCode),
+      );
     });
 
     test('TintedShadowScheme generates dynamic tinted shadows', () {
       const Color seed = Color(0xFF3B82F6);
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme compatibility.
       const TintedShadowScheme tintedLight = TintedShadowScheme(
         seedColor: seed,
         isDark: false,
       );
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme compatibility.
       const TintedShadowScheme tintedDark = TintedShadowScheme(
         seedColor: seed,
         isDark: true,
       );
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme compatibility.
       const TintedShadowScheme tintedSame = TintedShadowScheme(
         seedColor: seed,
         isDark: false,
@@ -175,11 +258,15 @@ void main() {
     });
 
     test('NeobrutalismShadowScheme produces flat solid offset shadows', () {
-      const NeobrutalismShadowScheme neoLight = NeobrutalismShadowScheme();
-      const NeobrutalismShadowScheme neoDark = NeobrutalismShadowScheme(
-        shadowColor: Color(0xFFFFFFFF),
+      final NeobrutalismShadowScheme neoLight = NeobrutalismShadowScheme(
+        shadowColor: JustColors.light().textPrimary,
       );
-      const NeobrutalismShadowScheme neoSame = NeobrutalismShadowScheme();
+      final NeobrutalismShadowScheme neoDark = NeobrutalismShadowScheme(
+        shadowColor: JustColors.dark().textPrimary,
+      );
+      final NeobrutalismShadowScheme neoSame = NeobrutalismShadowScheme(
+        shadowColor: JustColors.light().textPrimary,
+      );
 
       expect(neoLight.xs.first.blurRadius, equals(0.0));
       expect(neoLight.xs.first.offset, equals(const Offset(2.0, 2.0)));
@@ -350,10 +437,12 @@ void main() {
     test('DefaultPresetTokens properties and token contracts', () {
       const DefaultPresetTokens tokens = DefaultPresetTokens();
       const DefaultRadiusScheme radius = DefaultRadiusScheme();
-      const DefaultShadowSchemeLight shadows = DefaultShadowSchemeLight();
+      final JustColorScheme lightColors = JustColors.light();
+      final InkShadowScheme shadows = InkShadowScheme(lightColors, .light);
 
       expect(tokens.borderWidth, equals(1.0));
       expect(tokens.emphasizedBorderWidth, equals(2.0));
+      // ignore: deprecated_member_use_from_same_package // Verifies deprecated getter until P4 removal.
       expect(tokens.showsDefaultBorder, isFalse);
 
       expect(
@@ -386,8 +475,14 @@ void main() {
         closeTo(shadows.md.first.blurRadius * 0.6, 0.01),
       );
 
-      // Test all shadow levels
-      for (final JustShadowLevel level in JustShadowLevel.values) {
+      expect(tokens.resolveShadow(shadows, .xs, isPressed: false), isEmpty);
+      expect(tokens.resolveShadow(shadows, .sm, isPressed: false), isEmpty);
+      for (final JustShadowLevel level in <JustShadowLevel>[
+        .md,
+        .lg,
+        .xl,
+        .xxl,
+      ]) {
         expect(
           tokens.resolveShadow(shadows, level, isPressed: false).isNotEmpty,
           isTrue,
@@ -395,11 +490,12 @@ void main() {
       }
 
       final BoxDecoration? hoverDeco = tokens.resolveHoverDecoration(
-        JustColors.light(),
-        accentColor: Colors.blue,
+        lightColors,
         borderRadius: BorderRadius.circular(8.0),
       );
       expect(hoverDeco, isNotNull);
+      expect(hoverDeco?.color, equals(lightColors.hoverFill));
+      expect(hoverDeco?.border, isNull);
       expect(hoverDeco?.borderRadius, equals(BorderRadius.circular(8.0)));
 
       expect(tokens.resolveSliderTrackHeight(JustSliderSize.sm), equals(4.0));
@@ -458,10 +554,14 @@ void main() {
     test('NeobrutalismPresetTokens properties and token contracts', () {
       const NeobrutalismPresetTokens tokens = NeobrutalismPresetTokens();
       const DefaultRadiusScheme radius = DefaultRadiusScheme();
-      const NeobrutalismShadowScheme shadows = NeobrutalismShadowScheme();
+      final JustColorScheme lightColors = JustColors.light();
+      final NeobrutalismShadowScheme shadows = NeobrutalismShadowScheme(
+        shadowColor: lightColors.textPrimary,
+      );
 
       expect(tokens.borderWidth, equals(2.5));
       expect(tokens.emphasizedBorderWidth, equals(3.0));
+      // ignore: deprecated_member_use_from_same_package // Verifies deprecated getter until P4 removal.
       expect(tokens.showsDefaultBorder, isTrue);
 
       expect(tokens.resolveBorderRadius(radius), equals(BorderRadius.zero));
@@ -496,12 +596,20 @@ void main() {
       }
 
       final BoxDecoration? hoverDeco = tokens.resolveHoverDecoration(
-        JustColors.light(),
-        accentColor: Colors.blue,
+        lightColors,
         borderRadius: BorderRadius.circular(8.0),
       );
       expect(hoverDeco, isNotNull);
-      expect(hoverDeco?.border, isNotNull);
+      expect(hoverDeco?.color, equals(lightColors.hoverFill));
+      expect(
+        hoverDeco?.border,
+        equals(
+          Border.all(
+            color: tokens.resolveContainerBorderColor(lightColors),
+            width: tokens.containerBorderWidth,
+          ),
+        ),
+      );
 
       expect(tokens.resolveSliderTrackHeight(JustSliderSize.sm), equals(6.0));
       expect(tokens.resolveSliderTrackHeight(JustSliderSize.md), equals(10.0));
@@ -558,6 +666,107 @@ void main() {
       );
       expect(tokens.selectionHapticDefault, isTrue);
       expect(tokens.usePulsingSkeleton, isTrue);
+    });
+
+    test('FR-3.1 Ink and Paper preset members and JustPresetParts', () {
+      const DefaultPresetTokens def = DefaultPresetTokens();
+      const NeobrutalismPresetTokens neo = NeobrutalismPresetTokens();
+      final JustColorScheme light = JustColors.light();
+      final JustColorScheme dark = JustColors.dark();
+
+      expect(def.shadowOffset, equals(Offset.zero));
+      expect(neo.shadowOffset, equals(const Offset(4.0, 4.0)));
+
+      final List<BoxShadow> sample = <BoxShadow>[
+        BoxShadow(color: light.textPrimary, offset: const Offset(4.0, 4.0)),
+      ];
+      expect(
+        def.resolvePressedShadows(sample, isPressed: true),
+        equals(sample),
+      );
+      expect(
+        neo.resolvePressedShadows(sample, isPressed: true).single.offset,
+        equals(Offset.zero),
+      );
+      expect(
+        neo.resolvePressedShadows(sample, isPressed: false),
+        equals(sample),
+      );
+
+      expect(def.primaryEmphasis, equals(JustPrimaryEmphasis.inverseFill));
+      expect(neo.primaryEmphasis, equals(JustPrimaryEmphasis.elevatedSurface));
+
+      expect(
+        def.resolveContainerBorderColor(light),
+        equals(light.borderSubtle),
+      );
+      expect(neo.resolveContainerBorderColor(light), equals(light.textPrimary));
+      expect(def.resolveControlBorderColor(light), equals(light.borderControl));
+      expect(neo.resolveControlBorderColor(light), equals(light.textPrimary));
+
+      expect(def.containerBorderWidth, equals(1.0));
+      expect(neo.containerBorderWidth, equals(2.5));
+      expect(def.focusRingWidth, equals(2.0));
+      expect(neo.focusRingWidth, equals(2.5));
+      expect(def.focusRingGap, equals(2.0));
+      expect(neo.focusRingGap, equals(2.0));
+      expect(def.errorBorderWidth, equals(2.0));
+      expect(neo.errorBorderWidth, equals(3.0));
+
+      expect(
+        def.buildShadowScheme(light, .light),
+        equals(InkShadowScheme(light, .light)),
+      );
+      expect(
+        def.buildShadowScheme(dark, .dark),
+        equals(InkShadowScheme(dark, .dark)),
+      );
+      expect(
+        neo.buildShadowScheme(light, .light),
+        equals(NeobrutalismShadowScheme(shadowColor: light.textPrimary)),
+      );
+      expect(
+        neo.buildShadowScheme(dark, .dark),
+        equals(NeobrutalismShadowScheme(shadowColor: dark.textPrimary)),
+      );
+
+      expect(def.defaultMotion, equals(JustMotionProfile.standard));
+      expect(neo.defaultMotion, equals(JustMotionProfile.neobrutalism));
+      expect(def.selectedDropsShadow, isFalse);
+      expect(neo.selectedDropsShadow, isTrue);
+      expect(def.secondaryShadowDepth, equals(0.0));
+      expect(neo.secondaryShadowDepth, equals(2.0));
+      expect(def.primaryLabelWeight, equals(FontWeight.w500));
+      expect(neo.primaryLabelWeight, equals(FontWeight.w700));
+
+      for (final JustColorScheme colors in <JustColorScheme>[light, dark]) {
+        final JustPresetParts defParts = def.resolveParts(colors);
+        expect(defParts.primaryBg, equals(colors.inverse));
+        expect(defParts.primaryFg, equals(colors.onInverse));
+        expect(defParts.primaryBorder, equals(colors.inverse));
+        expect(defParts.secondaryBg, equals(const Color(0x00000000)));
+        expect(defParts.secondaryBorder, equals(colors.borderControl));
+        expect(defParts.containerBorder, equals(colors.borderSubtle));
+        expect(defParts.controlBorder, equals(colors.borderControl));
+        expect(defParts.shadowColor, equals(colors.textPrimary));
+        expect(defParts.selectedBg, equals(colors.inverse));
+        expect(defParts.selectedFg, equals(colors.onInverse));
+        expect(defParts, equals(def.resolveParts(colors)));
+        expect(defParts.hashCode, equals(def.resolveParts(colors).hashCode));
+
+        final JustPresetParts neoParts = neo.resolveParts(colors);
+        expect(neoParts.primaryBg, equals(colors.surface));
+        expect(neoParts.primaryFg, equals(colors.textPrimary));
+        expect(neoParts.primaryBorder, equals(colors.textPrimary));
+        expect(neoParts.secondaryBg, equals(const Color(0x00000000)));
+        expect(neoParts.secondaryBorder, equals(colors.textPrimary));
+        expect(neoParts.containerBorder, equals(colors.textPrimary));
+        expect(neoParts.controlBorder, equals(colors.textPrimary));
+        expect(neoParts.shadowColor, equals(colors.textPrimary));
+        expect(neoParts.selectedBg, equals(colors.inverse));
+        expect(neoParts.selectedFg, equals(colors.onInverse));
+        expect(defParts == neoParts, isFalse);
+      }
     });
 
     test('JustThemePreset enum maps to corresponding tokens extension', () {
@@ -722,6 +931,7 @@ void main() {
       const _CustomTypographyScheme customTypo = _CustomTypographyScheme();
       const DefaultSpacingScheme customSpacing = DefaultSpacingScheme();
       const DefaultRadiusScheme customRadius = DefaultRadiusScheme();
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme compatibility.
       const DefaultShadowSchemeDark customShadows = DefaultShadowSchemeDark();
       const JustMotionProfile customAnimations = .reduced;
       const JustThemePreset customPreset = .neobrutalism;
@@ -761,41 +971,66 @@ void main() {
 
     test('JustThemeData.fromSeed works with different presets and modes', () {
       const Color seed = Color(0xFF6366F1); // Indigo
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated fromSeed compatibility.
       final JustThemeData seedLight = .fromSeed(seed, isDark: false);
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated fromSeed compatibility.
       final JustThemeData seedDark = .fromSeed(seed, isDark: true);
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated fromSeed compatibility.
       final JustThemeData seedNeoLight = .fromSeed(
         seed,
         isDark: false,
         preset: .neobrutalism,
       );
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated fromSeed compatibility.
       final JustThemeData seedNeoDark = .fromSeed(
         seed,
         isDark: true,
         preset: .neobrutalism,
       );
 
-      expect(seedLight.shadows, isA<TintedShadowScheme>());
-      expect(seedDark.shadows, isA<TintedShadowScheme>());
+      expect(seedLight.shadows, isA<InkShadowScheme>());
+      expect(seedDark.shadows, isA<InkShadowScheme>());
       expect(seedNeoLight.shadows, isA<NeobrutalismShadowScheme>());
       expect(seedNeoDark.shadows, isA<NeobrutalismShadowScheme>());
 
       expect(seedNeoLight.animations, equals(JustMotionProfile.neobrutalism));
     });
 
-    test('applyHighContrastOverrides enforces high contrast colors', () {
-      final JustThemeData lightHighContrast = .light
-          .applyHighContrastOverrides();
-      final JustThemeData darkHighContrast = .dark.applyHighContrastOverrides();
+    test(
+      'applyHighContrastOverrides preserves canvases and collapses hierarchy',
+      () {
+        for (final JustThemeData base in <JustThemeData>[
+          .light,
+          .dark,
+          .neobrutalismLight,
+          .neobrutalismDark,
+        ]) {
+          final JustThemeData hc = base.applyHighContrastOverrides();
 
-      expect(
-        lightHighContrast.colors.textPrimary,
-        equals(const Color(0xFF000000)),
-      );
-      expect(
-        darkHighContrast.colors.textPrimary,
-        equals(const Color(0xFFFFFFFF)),
-      );
-    });
+          expect(hc.colors.canvas, equals(base.colors.canvas));
+          expect(hc.colors.surface, equals(base.colors.surface));
+          expect(hc.colors.raised, equals(base.colors.raised));
+          expect(hc.colors.sunken, equals(base.colors.sunken));
+          expect(hc.colors.error, equals(base.colors.error));
+          expect(hc.colors.errorHover, equals(base.colors.errorHover));
+          expect(hc.colors.errorTint, equals(base.colors.errorTint));
+          expect(hc.colors.success, equals(base.colors.success));
+          expect(hc.colors.successTint, equals(base.colors.successTint));
+          expect(hc.colors.warning, equals(base.colors.warning));
+          expect(hc.colors.warningTint, equals(base.colors.warningTint));
+
+          expect(hc.colors.textPrimary, equals(base.colors.textPrimary));
+          expect(hc.colors.textSecondary, equals(base.colors.textPrimary));
+          expect(hc.colors.textTertiary, equals(base.colors.textPrimary));
+          expect(hc.colors.borderSubtle, equals(base.colors.borderControl));
+          expect(hc.colors.borderControl, equals(base.colors.textPrimary));
+          expect(hc.colors.inverseHover, equals(base.colors.inverse));
+          expect(hc.colors.inversePressed, equals(base.colors.inverse));
+          expect(hc.colors.canvas, isNot(equals(const Color(0xFF000000))));
+          expect(hc.colors.canvas, isNot(equals(const Color(0xFFFFFFFF))));
+        }
+      },
+    );
 
     testWidgets(
       'buildPressEffect helper returns interactive animation widgets',

@@ -1,12 +1,149 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io' show File;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/button/just_button_theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+void _expectInkAndPaperContrastContract(JustThemeData theme) {
+  final JustColorScheme colors = theme.colors;
+  final JustPresetParts parts = theme.presetTokens.resolveParts(colors);
+
+  const List<String> allSurfaces = <String>[
+    'canvas',
+    'surface',
+    'raised',
+    'sunken',
+    'hoverFill',
+  ];
+  final Map<String, Color> surfaceMap = <String, Color>{
+    'canvas': colors.canvas,
+    'surface': colors.surface,
+    'raised': colors.raised,
+    'sunken': colors.sunken,
+    'hoverFill': colors.hoverFill,
+  };
+
+  for (final String surfaceName in allSurfaces) {
+    final Color bg = surfaceMap[surfaceName]!;
+    expect(
+      colors.textPrimary.isAccessibleAaaWith(bg),
+      isTrue,
+      reason: 'textPrimary on $surfaceName',
+    );
+    expect(
+      colors.textSecondary.isAccessibleAaaWith(bg),
+      isTrue,
+      reason: 'textSecondary on $surfaceName',
+    );
+    expect(
+      colors.textTertiary.isAccessibleAaaWith(bg),
+      isTrue,
+      reason: 'textTertiary on $surfaceName',
+    );
+    expect(
+      colors.borderControl.contrastRatioWith(bg),
+      greaterThanOrEqualTo(3.0),
+      reason: 'borderControl on $surfaceName',
+    );
+  }
+
+  for (final Color tintSurface in <Color>[
+    colors.selection,
+    colors.errorTint,
+    colors.successTint,
+    colors.warningTint,
+  ]) {
+    expect(colors.textPrimary.isAccessibleAaaWith(tintSurface), isTrue);
+  }
+
+  for (final Color fill in <Color>[
+    colors.inverse,
+    colors.inverseHover,
+    colors.inversePressed,
+    colors.error,
+    colors.errorHover,
+  ]) {
+    expect(colors.onInverse.isAccessibleAaaWith(fill), isTrue);
+  }
+
+  for (final (Color status, Color tint) in <(Color, Color)>[
+    (colors.error, colors.errorTint),
+    (colors.success, colors.successTint),
+    (colors.warning, colors.warningTint),
+  ]) {
+    for (final Color bg in <Color>[
+      colors.canvas,
+      colors.surface,
+      colors.raised,
+      colors.sunken,
+      tint,
+    ]) {
+      expect(status.isAccessibleAaaWith(bg), isTrue);
+    }
+  }
+
+  for (final Color bg in <Color>[
+    colors.canvas,
+    colors.surface,
+    colors.raised,
+    colors.sunken,
+  ]) {
+    expect(colors.focusRing.contrastRatioWith(bg), greaterThanOrEqualTo(3.0));
+    expect(colors.inverse.contrastRatioWith(bg), greaterThanOrEqualTo(3.0));
+  }
+
+  expect(parts.primaryFg.isAccessibleAaaWith(parts.primaryBg), isTrue);
+  expect(parts.selectedFg.isAccessibleAaaWith(parts.selectedBg), isTrue);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  group('JustTint Tests', () {
+    test('Named warm and graphite presets expose expected OKLCH defaults', () {
+      expect(JustTint.warm.hue, equals(80.0));
+      expect(JustTint.warm.chroma, equals(0.0035));
+      expect(const JustTint(), equals(JustTint.warm));
+
+      expect(JustTint.graphite.hue, equals(260.0));
+      expect(JustTint.graphite.chroma, equals(0.0035));
+      expect(JustTint.warm == JustTint.graphite, isFalse);
+    });
+
+    test('Const constructor asserts valid hue and chroma bounds', () {
+      expect(() => JustTint(hue: -0.1), throwsAssertionError);
+      expect(() => JustTint(hue: 360.0), throwsAssertionError);
+      expect(() => JustTint(chroma: -0.001), throwsAssertionError);
+      expect(() => JustTint(chroma: 0.011), throwsAssertionError);
+    });
+
+    test('JustTint.clamped normalizes hue modulo 360 and clamps chroma', () {
+      expect(JustTint.clamped(hue: -10.0), equals(const JustTint(hue: 350.0)));
+      expect(JustTint.clamped(hue: 360.0), equals(const JustTint(hue: 0.0)));
+      expect(JustTint.clamped(hue: 440.0), equals(JustTint.warm));
+      expect(JustTint.clamped(hue: double.nan), equals(JustTint.warm));
+
+      expect(
+        JustTint.clamped(chroma: -0.5),
+        equals(const JustTint(chroma: 0.0)),
+      );
+      expect(
+        JustTint.clamped(chroma: 0.5),
+        equals(const JustTint(chroma: 0.010)),
+      );
+      expect(JustTint.clamped(chroma: double.nan), equals(JustTint.warm));
+    });
+  });
+
   group('JustThemeData Tests', () {
+    test('theme_data.dart contains zero preset == comparisons', () {
+      final String source = File('lib/src/theme/theme_data.dart')
+          .readAsStringSync();
+      expect(source.contains('preset =='), isFalse);
+      expect(source.contains('preset !='), isFalse);
+    });
+
     test('Default light and dark themes generate valid Material ThemeData', () {
       final ThemeData lightMaterial = JustThemeData.light.toThemeData();
       final ThemeData darkMaterial = JustThemeData.dark.toThemeData();
@@ -65,173 +202,329 @@ void main() {
       },
     );
 
-    test(
-      'fromSeed factory generates dynamic color scheme and respects contrast',
-      () {
-        const Color seedColor = Color(0xFF00FF00); // Super bright green
-        final JustThemeData seededLight = .fromSeed(seedColor, isDark: false);
-        final JustThemeData seededDark = .fromSeed(seedColor, isDark: true);
-
-        expect(seededLight.colors.background, equals(JustColors.neutral50));
-        expect(
-          seededDark.colors.background,
-          equals(
-            JustDynamicSurfaces.generateDarkSurface(
-              seedColor,
-              lightness: 0.03,
-              engine: .hsl,
+    test('inkAndPaper covers 2 presets x 2 modes x {warm, graphite} with warm zero-alloc', () {
+      for (final JustThemePreset preset in JustThemePreset.values) {
+        for (final Brightness brightness in Brightness.values) {
+          final JustThemeData warm = JustThemeData.inkAndPaper(
+            brightness: brightness,
+            preset: preset,
+            tint: .warm,
+          );
+          final JustColorScheme expectedWarm = brightness == .dark
+              ? JustColors.dark()
+              : JustColors.light();
+          expect(identical(warm.colors, expectedWarm), isTrue);
+          expect(
+            warm.animations,
+            equals(
+              preset == .neobrutalism
+                  ? JustMotionProfile.neobrutalism
+                  : JustMotionProfile.standard,
             ),
-          ),
-        );
+          );
+          if (preset == .neobrutalism) {
+            expect(
+              warm.shadows,
+              equals(
+                NeobrutalismShadowScheme(shadowColor: expectedWarm.textPrimary),
+              ),
+            );
+          } else {
+            expect(
+              warm.shadows,
+              equals(InkShadowScheme(expectedWarm, brightness)),
+            );
+          }
+          _expectInkAndPaperContrastContract(warm);
 
-        // Contrast audits: focus border must meet WCAG AA large text/component contrast (>= 3.0)
-        final double lightContrast = seededLight.colors.borderFocus
-            .contrastRatioWith(seededLight.colors.background);
-        final double darkContrast = seededDark.colors.borderFocus
-            .contrastRatioWith(seededDark.colors.background);
+          final JustThemeData graphite = JustThemeData.inkAndPaper(
+            brightness: brightness,
+            preset: preset,
+            tint: .graphite,
+          );
+          expect(graphite.colors == expectedWarm, isFalse);
+          if (brightness == .light) {
+            expect(graphite.colors.surface, equals(JustBrandPalette.n1000));
+            expect(graphite.colors.raised, equals(JustBrandPalette.n1000));
+            expect(graphite.colors.error, equals(JustBrandPalette.errorLight));
+            expect(
+              graphite.colors.success,
+              equals(JustBrandPalette.successLight),
+            );
+            expect(
+              graphite.colors.warning,
+              equals(JustBrandPalette.warningLight),
+            );
+            expect(
+              graphite.colors.canvas,
+              equals(
+                OklchEngine.toColor(
+                  OklchColor(
+                    JustBrandPalette.neutralLightness['n985']!,
+                    JustTint.graphite.chroma,
+                    JustTint.graphite.hue,
+                  ),
+                ),
+              ),
+            );
+          } else {
+            expect(graphite.colors.error, equals(JustBrandPalette.errorDark));
+            expect(
+              graphite.colors.success,
+              equals(JustBrandPalette.successDark),
+            );
+            expect(
+              graphite.colors.warning,
+              equals(JustBrandPalette.warningDark),
+            );
+            expect(
+              graphite.colors.canvas,
+              equals(
+                OklchEngine.toColor(
+                  OklchColor(
+                    JustBrandPalette.neutralLightness['n155']!,
+                    JustTint.graphite.chroma,
+                    JustTint.graphite.hue,
+                  ),
+                ),
+              ),
+            );
+          }
+          _expectInkAndPaperContrastContract(graphite);
+        }
+      }
+    });
 
-        expect(lightContrast, greaterThanOrEqualTo(3.0));
-        expect(darkContrast, greaterThanOrEqualTo(3.0));
+    test('Hue sweep 0..355 step 5 at chroma 0.0035, 0.006, 0.010 passes contrast contract', () {
+      for (final double chroma in <double>[0.0035, 0.006, 0.010]) {
+        for (int hue = 0; hue < 360; hue += 5) {
+          final JustTint tint = JustTint(hue: hue.toDouble(), chroma: chroma);
+          for (final Brightness brightness in Brightness.values) {
+            for (final JustThemePreset preset in JustThemePreset.values) {
+              final JustThemeData theme = JustThemeData.inkAndPaper(
+                brightness: brightness,
+                preset: preset,
+                tint: tint,
+              );
+              _expectInkAndPaperContrastContract(theme);
+            }
+          }
+        }
+      }
+    });
+
+    test(
+      'fromSeed Option D maps seed hue near 260 for blue and warm for gray',
+      () {
+        const Color blueSeed = Color(0xFF3B82F6);
+        final double blueHue = OklchEngine.fromColor(blueSeed).h;
+        expect(blueHue, closeTo(260.0, 2.0));
+
+        for (final bool isDark in <bool>[false, true]) {
+          for (final JustThemePreset preset in JustThemePreset.values) {
+            final Brightness brightness = isDark ? .dark : .light;
+            // ignore: deprecated_member_use_from_same_package // Tests deprecated Option D compatibility.
+            final JustThemeData seededBlue = JustThemeData.fromSeed(
+              blueSeed,
+              isDark: isDark,
+              preset: preset,
+            );
+            final JustThemeData expectedBlue = JustThemeData.inkAndPaper(
+              brightness: brightness,
+              preset: preset,
+              tint: JustTint.clamped(hue: blueHue),
+            );
+            expect(seededBlue, equals(expectedBlue));
+            _expectInkAndPaperContrastContract(seededBlue);
+
+            // ignore: deprecated_member_use_from_same_package // Tests deprecated Option D gray fallback to warm.
+            final JustThemeData seededGray = JustThemeData.fromSeed(
+              const Color(0xFF808080),
+              isDark: isDark,
+              preset: preset,
+            );
+            final JustThemeData expectedWarm = JustThemeData.inkAndPaper(
+              brightness: brightness,
+              preset: preset,
+              tint: .warm,
+            );
+            expect(seededGray, equals(expectedWarm));
+            expect(
+              identical(
+                seededGray.colors,
+                isDark ? JustColors.dark() : JustColors.light(),
+              ),
+              isTrue,
+            );
+          }
+        }
       },
     );
 
-    test('ThemeData maps visual tokens to component themes correctly', () {
-      final JustThemeData theme = .light;
-      final ThemeData materialTheme = theme.toThemeData();
-
-      // CardTheme check
-      expect(materialTheme.cardTheme.color, equals(theme.colors.card));
-      expect(materialTheme.cardTheme.elevation, equals(0.0));
-      final RoundedRectangleBorder? cardShape =
-          materialTheme.cardTheme.shape as RoundedRectangleBorder?;
-      expect(
-        cardShape?.borderRadius,
-        equals(BorderRadius.all(theme.radius.lg)),
-      );
-
-      // AppBarTheme check
-      expect(
-        materialTheme.appBarTheme.backgroundColor,
-        equals(theme.colors.background),
-      );
-      expect(materialTheme.appBarTheme.elevation, equals(0.0));
-      expect(
-        materialTheme.appBarTheme.titleTextStyle?.color,
-        equals(theme.colors.textPrimary),
-      );
-
-      // DividerTheme check
-      expect(materialTheme.dividerTheme.thickness, equals(1.0));
-      expect(materialTheme.dividerTheme.space, equals(1.0));
-      expect(
-        materialTheme.dividerTheme.color,
-        equals(theme.colors.borderDefault),
-      );
-
-      // InputDecorationTheme check
-      expect(materialTheme.inputDecorationTheme.filled, isTrue);
-      expect(
-        materialTheme.inputDecorationTheme.fillColor,
-        equals(theme.colors.background),
-      );
-      final OutlineInputBorder? border =
-          materialTheme.inputDecorationTheme.focusedBorder
-              as OutlineInputBorder?;
-      expect(border?.borderSide.color, equals(theme.colors.borderFocus));
-    });
-
-    test('Dynamic contrast and dark surfaces enforcement in fromSeed', () {
+    test('fromSeed accepts colorSpace and ignores it for color output', () {
       const Color seed = Color(0xFF3B82F6);
-
-      // Light Mode seed checks
-      final JustThemeData lightTheme = .fromSeed(seed, isDark: false);
-      expect(
-        lightTheme.colors.success.contrastRatioWith(
-          lightTheme.colors.background,
-        ),
-        greaterThanOrEqualTo(4.5),
+      final double hue = OklchEngine.fromColor(seed).h;
+      final JustThemeData expectedLight = JustThemeData.inkAndPaper(
+        brightness: .light,
+        tint: JustTint.clamped(hue: hue),
       );
-      expect(
-        lightTheme.colors.warning.contrastRatioWith(
-          lightTheme.colors.background,
-        ),
-        greaterThanOrEqualTo(3.0),
-      );
-      expect(
-        lightTheme.colors.error.contrastRatioWith(lightTheme.colors.background),
-        greaterThanOrEqualTo(4.5),
-      );
-      expect(
-        lightTheme.colors.info.contrastRatioWith(lightTheme.colors.background),
-        greaterThanOrEqualTo(4.5),
+      final JustThemeData expectedDark = JustThemeData.inkAndPaper(
+        brightness: .dark,
+        tint: JustTint.clamped(hue: hue),
       );
 
-      // Dark Mode seed checks
-      final JustThemeData darkTheme = .fromSeed(seed, isDark: true);
-      expect(
-        darkTheme.colors.success.contrastRatioWith(darkTheme.colors.background),
-        greaterThanOrEqualTo(4.5),
-      );
-      expect(
-        darkTheme.colors.warning.contrastRatioWith(darkTheme.colors.background),
-        greaterThanOrEqualTo(3.0),
-      );
-
-      // Verify Tinted surfaces in dark mode (luminance-based)
-      expect(darkTheme.colors.background.computeLuminance(), lessThan(0.005));
-    });
-
-    test('fromSeed with OKLCH and HSLuv engines maintains all WCAG contracts', () {
-      const Color seed = Color(0xFF3B82F6);
-
-      for (final JustColorSpaceEngine engine in <JustColorSpaceEngine>[
-        JustColorSpaceEngine.oklch,
-        JustColorSpaceEngine.hsluv,
-      ]) {
-        final JustThemeData light = .fromSeed(
+      for (final JustColorSpaceEngine engine in JustColorSpaceEngine.values) {
+        // ignore: deprecated_member_use_from_same_package // Tests deprecated colorSpace compatibility.
+        final JustThemeData light = JustThemeData.fromSeed(
           seed,
           isDark: false,
           colorSpace: engine,
         );
-        final JustThemeData dark = .fromSeed(
+        // ignore: deprecated_member_use_from_same_package // Tests deprecated colorSpace compatibility.
+        final JustThemeData dark = JustThemeData.fromSeed(
           seed,
           isDark: true,
           colorSpace: engine,
         );
-
-        // Border focus ≥ 3.0:1
-        expect(
-          light.colors.borderFocus.contrastRatioWith(light.colors.background),
-          greaterThanOrEqualTo(3.0),
-        );
-        expect(
-          dark.colors.borderFocus.contrastRatioWith(dark.colors.background),
-          greaterThanOrEqualTo(3.0),
-        );
-
-        // Semantic colors ≥ 4.5:1 (success, error, info) and ≥ 3.0:1 (warning)
-        expect(
-          light.colors.success.contrastRatioWith(light.colors.background),
-          greaterThanOrEqualTo(4.5),
-        );
-        expect(
-          dark.colors.success.contrastRatioWith(dark.colors.background),
-          greaterThanOrEqualTo(4.5),
-        );
-        expect(
-          light.colors.warning.contrastRatioWith(light.colors.background),
-          greaterThanOrEqualTo(3.0),
-        );
-        expect(
-          dark.colors.warning.contrastRatioWith(dark.colors.background),
-          greaterThanOrEqualTo(3.0),
-        );
-
-        // colorSpace property preserved
-        expect(light.colorSpace, equals(engine));
-        expect(dark.colorSpace, equals(engine));
+        expect(light, equals(expectedLight));
+        expect(dark, equals(expectedDark));
       }
     });
+
+    test(
+      'ThemeData maps every FR-3.6 Material property and preserves anchor',
+      () {
+        final String materialSource = File(
+          'lib/src/theme/theme_data_material.dart',
+        ).readAsStringSync();
+        expect(
+          materialSource
+              .split('\n')
+              .contains('        // CLI:REGISTER_EXTENSIONS'),
+          isTrue,
+        );
+
+        for (final JustThemeData theme in <JustThemeData>[
+          JustThemeData.light,
+          JustThemeData.dark,
+        ]) {
+          final JustColorScheme colors = theme.colors;
+          final ThemeData materialTheme = theme.toThemeData();
+
+          expect(materialTheme.colorScheme.primary, equals(colors.inverse));
+          expect(materialTheme.colorScheme.secondary, equals(colors.inverse));
+          expect(materialTheme.colorScheme.onPrimary, equals(colors.onInverse));
+          expect(
+            materialTheme.colorScheme.onSecondary,
+            equals(colors.onInverse),
+          );
+          expect(materialTheme.colorScheme.error, equals(colors.error));
+          expect(materialTheme.colorScheme.onError, equals(colors.onInverse));
+          expect(materialTheme.colorScheme.surface, equals(colors.surface));
+          expect(
+            materialTheme.colorScheme.onSurface,
+            equals(colors.textPrimary),
+          );
+          expect(
+            materialTheme.colorScheme.outline,
+            equals(colors.borderControl),
+          );
+          expect(
+            materialTheme.colorScheme.outlineVariant,
+            equals(colors.borderSubtle),
+          );
+          expect(
+            materialTheme.colorScheme.surfaceContainerHighest,
+            equals(colors.sunken),
+          );
+          expect(
+            materialTheme.colorScheme.inverseSurface,
+            equals(colors.inverse),
+          );
+          expect(
+            materialTheme.colorScheme.onInverseSurface,
+            equals(colors.onInverse),
+          );
+          expect(materialTheme.colorScheme.scrim, equals(colors.scrim));
+          expect(
+            materialTheme.colorScheme.surfaceTint,
+            equals(const Color(0x00000000)),
+          );
+
+          expect(materialTheme.scaffoldBackgroundColor, equals(colors.canvas));
+          expect(materialTheme.cardColor, equals(colors.surface));
+          expect(
+            materialTheme.dialogTheme.backgroundColor,
+            equals(colors.raised),
+          );
+          expect(materialTheme.dividerColor, equals(colors.borderSubtle));
+          expect(materialTheme.dividerTheme.thickness, equals(1.0));
+          expect(materialTheme.dividerTheme.space, equals(1.0));
+          expect(materialTheme.dividerTheme.color, equals(colors.borderSubtle));
+
+          expect(
+            materialTheme.textSelectionTheme.selectionColor,
+            equals(colors.selection),
+          );
+          expect(
+            materialTheme.textSelectionTheme.cursorColor,
+            equals(colors.textPrimary),
+          );
+          expect(
+            materialTheme.textSelectionTheme.selectionHandleColor,
+            equals(colors.textPrimary),
+          );
+
+          expect(materialTheme.cardTheme.color, equals(colors.surface));
+          expect(materialTheme.cardTheme.elevation, equals(0.0));
+          final RoundedRectangleBorder? cardShape =
+              materialTheme.cardTheme.shape as RoundedRectangleBorder?;
+          expect(
+            cardShape?.borderRadius,
+            equals(BorderRadius.all(theme.radius.lg)),
+          );
+
+          expect(
+            materialTheme.appBarTheme.backgroundColor,
+            equals(colors.canvas),
+          );
+          expect(materialTheme.appBarTheme.elevation, equals(0.0));
+          expect(
+            materialTheme.appBarTheme.titleTextStyle?.color,
+            equals(colors.textPrimary),
+          );
+
+          expect(materialTheme.inputDecorationTheme.filled, isTrue);
+          expect(
+            materialTheme.inputDecorationTheme.fillColor,
+            equals(colors.canvas),
+          );
+          final OutlineInputBorder? enabledBorder =
+              materialTheme.inputDecorationTheme.enabledBorder
+                  as OutlineInputBorder?;
+          expect(enabledBorder?.borderSide.color, equals(colors.borderControl));
+          expect(enabledBorder?.borderSide.width, equals(1.0));
+
+          final OutlineInputBorder? focusedBorder =
+              materialTheme.inputDecorationTheme.focusedBorder
+                  as OutlineInputBorder?;
+          expect(focusedBorder?.borderSide.color, equals(colors.focusRing));
+          expect(focusedBorder?.borderSide.width, equals(2.0));
+
+          final OutlineInputBorder? errorBorder =
+              materialTheme.inputDecorationTheme.errorBorder
+                  as OutlineInputBorder?;
+          expect(errorBorder?.borderSide.color, equals(colors.error));
+          expect(errorBorder?.borderSide.width, equals(2.0));
+
+          final OutlineInputBorder? focusedErrorBorder =
+              materialTheme.inputDecorationTheme.focusedErrorBorder
+                  as OutlineInputBorder?;
+          expect(focusedErrorBorder?.borderSide.color, equals(colors.error));
+          expect(focusedErrorBorder?.borderSide.width, equals(2.0));
+        }
+      },
+    );
 
     test(
       'FluidSpacingScheme and FluidRadiusScheme scale based on screen width',
@@ -256,6 +549,7 @@ void main() {
 
     test('TintedShadowScheme generates tinted dual-layer shadows', () {
       const Color seed = Color(0xFF3B82F6);
+      // ignore: deprecated_member_use_from_same_package // Tests deprecated shadow scheme compatibility.
       const TintedShadowScheme shadowsScheme = TintedShadowScheme(
         seedColor: seed,
         isDark: false,
@@ -287,10 +581,7 @@ void main() {
                 context,
               );
               expect(state.themeMode, equals(JustThemeMode.dark));
-              expect(
-                state.theme.colors.background,
-                equals(JustColors.neutral950),
-              );
+              expect(state.theme.colors.canvas, equals(JustBrandPalette.n155));
               return const SizedBox.shrink();
             },
           ),
@@ -492,8 +783,7 @@ void main() {
               child: Builder(
                 builder: (BuildContext context) {
                   final bool isDark =
-                      context.justTheme.colors.background ==
-                      JustColors.neutral950;
+                      context.justTheme.colors.canvas == JustBrandPalette.n155;
                   return Text(isDark ? 'dark' : 'light');
                 },
               ),

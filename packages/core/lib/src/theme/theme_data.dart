@@ -6,11 +6,13 @@ import 'schemes/radius_scheme.dart';
 import 'schemes/shadow_scheme.dart';
 import 'schemes/spacing_scheme.dart';
 import 'schemes/typography_scheme.dart';
+import 'tint.dart';
 
 export 'schemes/radius_scheme.dart';
 export 'schemes/shadow_scheme.dart';
 export 'schemes/spacing_scheme.dart';
 export 'schemes/typography_scheme.dart';
+export 'tint.dart';
 
 // ==========================================
 // --- JustThemeData ---
@@ -21,13 +23,28 @@ export 'schemes/typography_scheme.dart';
 /// Converts token values into Material [ThemeData]. Caches the created
 /// [ThemeData] instance to prevent recalculation overhead.
 class const JustThemeData({
+  /// Semantic color roles for this theme.
   required final JustColorScheme colors,
+
+  /// Typography scale and font configuration.
   final JustTypographyScheme typography = const DefaultTypographyScheme(),
+
+  /// Spacing scale configuration.
   final JustSpacingScheme spacing = const DefaultSpacingScheme(),
+
+  /// Corner radius configuration.
   final JustRadiusScheme radius = const DefaultRadiusScheme(),
+
+  /// Box shadow scheme configuration.
   required final JustShadowScheme shadows,
+
+  /// Motion profile for animations and transitions.
   final JustMotionProfile animations = .standard,
+
+  /// Active visual preset.
   final JustThemePreset preset = .default_,
+
+  /// Color space engine preference.
   final JustColorSpaceEngine colorSpace = .hsl,
 }) {
   /// Resolved preset-specific visual token implementation.
@@ -35,52 +52,31 @@ class const JustThemeData({
   JustPresetTokens get presetTokens => preset.tokens;
 
   /// Default pre-built light theme.
-  static final JustThemeData light = JustThemeData(
-    colors: JustColors.light(),
-    shadows: const DefaultShadowSchemeLight(),
-  );
+  static final JustThemeData light = inkAndPaper(brightness: .light);
 
   /// Default pre-built dark theme.
-  static final JustThemeData dark = JustThemeData(
-    colors: JustColors.dark(),
-    shadows: const DefaultShadowSchemeDark(),
-  );
+  static final JustThemeData dark = inkAndPaper(brightness: .dark);
 
   /// Pre-built neobrutalism light theme.
-  static final JustThemeData neobrutalismLight = JustThemeData(
-    colors: JustColors.neobrutalismLight(),
-    shadows: const NeobrutalismShadowScheme(),
-    animations: JustMotionProfile.neobrutalism,
+  static final JustThemeData neobrutalismLight = inkAndPaper(
+    brightness: .light,
     preset: .neobrutalism,
   );
 
   /// Pre-built neobrutalism dark theme.
-  static final JustThemeData neobrutalismDark = JustThemeData(
-    colors: JustColors.neobrutalismDark(),
-    shadows: const NeobrutalismShadowScheme(shadowColor: Color(0xFFFFFFFF)),
-    animations: .neobrutalism,
+  static final JustThemeData neobrutalismDark = inkAndPaper(
+    brightness: .dark,
     preset: .neobrutalism,
   );
 
-  /// Resolves the shadow offset based on the preset.
-  Offset get shadowOffset =>
-      preset == .neobrutalism ? const Offset(4.0, 4.0) : .zero;
+  /// Resolves the shadow offset based on [presetTokens].
+  Offset get shadowOffset => presetTokens.shadowOffset;
 
-  /// Resolves the shadow list for the current preset and press state.
-  ///
-  /// Under neobrutalism, if the component is pressed, all solid shadows collapse
-  /// to [.zero] (i.e. disappear behind the element).
+  /// Resolves [baseShadows] for the current preset and press state.
   List<BoxShadow> resolveShadows(
     List<BoxShadow> baseShadows, {
     required bool isPressed,
-  }) {
-    if (preset == .neobrutalism && isPressed) {
-      return baseShadows
-          .map((BoxShadow s) => s.copyWith(offset: .zero))
-          .toList();
-    }
-    return baseShadows;
-  }
+  }) => presetTokens.resolvePressedShadows(baseShadows, isPressed: isPressed);
 
   /// Builds the interactive press effect wrapper widget matching the active preset.
   ///
@@ -106,7 +102,134 @@ class const JustThemeData({
     );
   }
 
-  /// Generates a complete [JustThemeData] configuration dynamically from a single [seedColor].
+  /// Builds an Ink and Paper [JustThemeData] configuration for [brightness],
+  /// [preset], and [tint].
+  ///
+  /// When [tint] equals [JustTint.warm], uses the generated compile-time
+  /// constant [JustColors] schemes with zero runtime color math. For any other
+  /// tint, rebuilds the neutral scale once from [JustBrandPalette.neutralLightness]
+  /// via [OklchEngine] while keeping `n1000` at zero chroma and leaving status
+  /// colors unchanged.
+  static JustThemeData inkAndPaper({
+    required Brightness brightness,
+    JustThemePreset preset = .default_,
+    JustTint tint = .warm,
+    JustTypographyScheme typography = const DefaultTypographyScheme(),
+    JustSpacingScheme spacing = const DefaultSpacingScheme(),
+    JustRadiusScheme radius = const DefaultRadiusScheme(),
+    JustMotionProfile? animations,
+    JustColorSpaceEngine colorSpace = .oklch,
+  }) {
+    final JustPresetTokens tokens = preset.tokens;
+    final JustColorScheme colors = _resolveInkAndPaperColors(
+      brightness: brightness,
+      tint: tint,
+    );
+
+    return JustThemeData(
+      colors: colors,
+      typography: typography,
+      spacing: spacing,
+      radius: radius,
+      shadows: tokens.buildShadowScheme(colors, brightness),
+      animations: animations ?? tokens.defaultMotion,
+      preset: preset,
+      colorSpace: colorSpace,
+    );
+  }
+
+  static JustColorScheme _resolveInkAndPaperColors({
+    required Brightness brightness,
+    required JustTint tint,
+  }) {
+    if (tint == JustTint.warm) {
+      return brightness == .dark ? JustColors.dark() : JustColors.light();
+    }
+
+    final JustTint safeTint = JustTint.clamped(
+      hue: tint.hue,
+      chroma: tint.chroma,
+    );
+    if (safeTint == JustTint.warm) {
+      return brightness == .dark ? JustColors.dark() : JustColors.light();
+    }
+
+    final Map<String, Color> neutrals = <String, Color>{
+      for (final MapEntry<String, double> entry
+          in JustBrandPalette.neutralLightness.entries)
+        entry.key: entry.key == 'n1000'
+            ? JustBrandPalette.n1000
+            : OklchEngine.toColor(
+                OklchColor(entry.value, safeTint.chroma, safeTint.hue),
+              ),
+    };
+    Color step(String name) => neutrals[name]!;
+
+    return switch (brightness) {
+      .light => CustomColorScheme.roles(
+        canvas: step('n985'),
+        surface: step('n1000'),
+        raised: step('n1000'),
+        sunken: step('n959'),
+        hoverFill: step('n959'),
+        scrim: step('n174').withValues(alpha: 0.48),
+        selection: step('n905'),
+        textPrimary: step('n174'),
+        textSecondary: step('n376'),
+        textTertiary: step('n431'),
+        textDisabled: step('n660'),
+        onInverse: step('n985'),
+        borderSubtle: step('n905'),
+        borderControl: step('n600'),
+        focusRing: step('n174'),
+        inverse: step('n174'),
+        inverseHover: step('n285'),
+        inversePressed: step('n349'),
+        error: JustBrandPalette.errorLight,
+        errorHover: JustBrandPalette.errorHoverLight,
+        errorTint: JustBrandPalette.errorTintLight,
+        success: JustBrandPalette.successLight,
+        successTint: JustBrandPalette.successTintLight,
+        warning: JustBrandPalette.warningLight,
+        warningTint: JustBrandPalette.warningTintLight,
+      ),
+      .dark => CustomColorScheme.roles(
+        canvas: step('n155'),
+        surface: step('n192'),
+        raised: step('n227'),
+        sunken: step('n135'),
+        hoverFill: step('n227'),
+        scrim: step('n135').withValues(alpha: 0.72),
+        selection: step('n349'),
+        textPrimary: step('n955'),
+        textSecondary: step('n815'),
+        textTertiary: step('n745'),
+        textDisabled: step('n500'),
+        onInverse: step('n155'),
+        borderSubtle: step('n285'),
+        borderControl: step('n560'),
+        focusRing: step('n955'),
+        inverse: step('n955'),
+        inverseHover: step('n861'),
+        inversePressed: step('n799'),
+        error: JustBrandPalette.errorDark,
+        errorHover: JustBrandPalette.errorHoverDark,
+        errorTint: JustBrandPalette.errorTintDark,
+        success: JustBrandPalette.successDark,
+        successTint: JustBrandPalette.successTintDark,
+        warning: JustBrandPalette.warningDark,
+        warningTint: JustBrandPalette.warningTintDark,
+      ),
+    };
+  }
+
+  /// Generates an Ink and Paper [JustThemeData] by mapping [seedColor]'s OKLCH
+  /// hue to a [JustTint] (Option D).
+  ///
+  /// Seeds with OKLCH chroma below `0.02` map to [JustTint.warm]; all other
+  /// seeds keep their OKLCH hue with chroma `0.0035`. [colorSpace] is accepted
+  /// for compatibility and ignored for color output.
+  @Deprecated('Use JustThemeData.inkAndPaper')
   static JustThemeData fromSeed(
     Color seedColor, {
     bool isDark = false,
@@ -119,237 +242,57 @@ class const JustThemeData({
   }) {
     assert(seedColor.a == 1.0, 'Seed color must be fully opaque');
 
-    final Color bg;
-    final Color card;
-    final Color elevated;
-    final Color muted;
-    final Color overlay;
+    final OklchColor oklch = OklchEngine.fromColor(seedColor);
+    final JustTint tint = oklch.c < 0.02
+        ? JustTint.warm
+        : JustTint.clamped(hue: oklch.h);
+    final JustMotionProfile resolvedAnimations = animations == .standard
+        ? preset.tokens.defaultMotion
+        : animations;
 
-    if (isDark) {
-      bg = JustDynamicSurfaces.generateDarkSurface(
-        seedColor,
-        lightness: 0.03,
-        engine: colorSpace,
-      );
-      card = JustDynamicSurfaces.generateDarkSurface(
-        seedColor,
-        lightness: 0.07,
-        engine: colorSpace,
-      );
-      elevated = JustDynamicSurfaces.generateDarkSurface(
-        seedColor,
-        lightness: 0.12,
-        engine: colorSpace,
-      );
-      muted = JustDynamicSurfaces.generateDarkSurface(
-        seedColor,
-        lightness: 0.10,
-        engine: colorSpace,
-      );
-      overlay = JustDynamicSurfaces.generateDarkSurface(
-        seedColor,
-        lightness: 0.02,
-        engine: colorSpace,
-      );
-    } else {
-      bg = preset == .neobrutalism
-          ? const Color(0xFFFFFDF5)
-          : JustColorSemanticLight.background;
-      card = JustColorSemanticLight.card;
-      elevated = JustColorSemanticLight.elevated;
-      muted = JustColorSemanticLight.muted;
-      overlay = JustColorSemanticLight.overlay;
-    }
-
-    // Generate a primary color variant using the configured colorSpace engine.
-    final PerceptualColor pc = ColorSpaceOps.toPerceptual(
-      seedColor,
-      colorSpace,
-    );
-    final double targetLightness = isDark ? 0.6 : 0.5;
-    final Color primary = ColorSpaceOps.fromPerceptual(
-      PerceptualColor(targetLightness, pc.c, pc.h),
-      colorSpace,
-    );
-
-    // Adjust lightness dynamically to guarantee at least 3.0:1 contrast.
-    final Color borderFocusColor;
-    if (preset == .neobrutalism) {
-      borderFocusColor = isDark
-          ? const Color(0xFFFFFFFF)
-          : const Color(0xFF000000);
-    } else {
-      borderFocusColor = _makeAccessible(
-        primary,
-        bg,
-        minRatio: 3.0,
-        engine: colorSpace,
-      );
-    }
-
-    // Dynamic contrast enforcement for semantic state colors against generated background
-    final Color successBase = isDark
-        ? JustColorSemanticDark.success
-        : JustColorSemanticLight.success;
-    final Color warningBase = isDark
-        ? JustColorSemanticDark.warning
-        : JustColorSemanticLight.warning;
-    final Color errorBase = isDark
-        ? JustColorSemanticDark.error
-        : JustColorSemanticLight.error;
-    final Color infoBase = isDark
-        ? JustColorSemanticDark.info
-        : JustColorSemanticLight.info;
-
-    final Color successColor = _makeAccessible(
-      successBase,
-      bg,
-      minRatio: 4.5,
-      engine: colorSpace,
-    );
-    final Color warningColor = _makeAccessible(
-      warningBase,
-      bg,
-      minRatio: 3.0,
-      engine: colorSpace,
-    );
-    final Color errorColor = _makeAccessible(
-      errorBase,
-      bg,
-      minRatio: 4.5,
-      engine: colorSpace,
-    );
-    final Color infoColor = _makeAccessible(
-      infoBase,
-      bg,
-      minRatio: 4.5,
-      engine: colorSpace,
-    );
-
-    final CustomColorScheme colors = CustomColorScheme.resolveSemantic(
-      background: bg,
-      card: card,
-      elevated: elevated,
-      muted: muted,
-      overlay: overlay,
-      borderFocus: borderFocusColor,
-      success: successColor,
-      warning: warningColor,
-      error: errorColor,
-      info: infoColor,
-      isDark: isDark,
+    return inkAndPaper(
+      brightness: isDark ? .dark : .light,
       preset: preset,
-    );
-
-    final JustShadowScheme resolvedShadows;
-    if (preset == .neobrutalism) {
-      resolvedShadows = NeobrutalismShadowScheme(
-        shadowColor: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
-      );
-    } else {
-      resolvedShadows = TintedShadowScheme(
-        seedColor: seedColor,
-        isDark: isDark,
-      );
-    }
-
-    return JustThemeData(
-      colors: colors,
+      tint: tint,
       typography: typography,
       spacing: spacing,
       radius: radius,
-      shadows: resolvedShadows,
-      animations: (animations == .standard && preset == .neobrutalism)
-          ? JustMotionProfile.neobrutalism
-          : animations,
-      preset: preset,
-      colorSpace: colorSpace,
+      animations: resolvedAnimations,
     );
-  }
-
-  static Color _makeAccessible(
-    Color color,
-    Color background, {
-    double minRatio = 3.0,
-    JustColorSpaceEngine engine = .hsl,
-  }) {
-    final Color adjusted = color.adjustLightnessForContrast(
-      background: background,
-      targetRatio: minRatio,
-      engine: engine,
-    );
-    if (adjusted.contrastRatioWith(background) >= minRatio) {
-      return adjusted;
-    }
-    final bool isBgDark = background.computeLuminance() < 0.5;
-    return isBgDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
   }
 
   /// Returns a copy of this theme with high-contrast color overrides applied.
   ///
-  /// Increases visual accessibility by enforcing high contrast text, borders,
-  /// and WCAG contrast ratios against the active background surface.
+  /// Preserves [colors.canvas], [colors.surface], [colors.raised],
+  /// [colors.sunken], and status colors while collapsing secondary/tertiary text,
+  /// border hierarchy, and inverse interaction states (`02-design-spec.md` section 5.6).
   JustThemeData applyHighContrastOverrides() {
-    final bool isBgDark = colors.background.computeLuminance() < 0.5;
-    final Color highContrastBg = isBgDark
-        ? const Color(0xFF000000)
-        : const Color(0xFFFFFFFF);
-    final Color highContrastText = isBgDark
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFF000000);
-    final Color highContrastBorder = highContrastText;
-
-    final CustomColorScheme updatedColors = CustomColorScheme(
-      background: highContrastBg,
-      card: colors.card,
-      elevated: colors.elevated,
-      muted: colors.muted,
-      overlay: colors.overlay,
-      textPrimary: highContrastText,
-      textSecondary: isBgDark
-          ? const Color(0xFFE0E0E0)
-          : const Color(0xFF1A1A1A),
-      textDisabled: isBgDark
-          ? const Color(0xFF9E9E9E)
-          : const Color(0xFF616161),
-      textInverse: colors.textInverse,
-      borderDefault: highContrastBorder,
-      borderFocus: _makeAccessible(
-        colors.borderFocus,
-        colors.background,
-        minRatio: 4.5,
-        engine: colorSpace,
-      ),
-      borderError: _makeAccessible(
-        colors.borderError,
-        colors.background,
-        minRatio: 4.5,
-        engine: colorSpace,
-      ),
-      success: _makeAccessible(
-        colors.success,
-        colors.background,
-        minRatio: 4.5,
-        engine: colorSpace,
-      ),
-      warning: _makeAccessible(
-        colors.warning,
-        colors.background,
-        minRatio: 4.5,
-        engine: colorSpace,
-      ),
-      error: _makeAccessible(
-        colors.error,
-        colors.background,
-        minRatio: 4.5,
-        engine: colorSpace,
-      ),
-      info: _makeAccessible(
-        colors.info,
-        colors.background,
-        minRatio: 4.5,
-        engine: colorSpace,
-      ),
+    final CustomColorScheme updatedColors = CustomColorScheme.roles(
+      canvas: colors.canvas,
+      surface: colors.surface,
+      raised: colors.raised,
+      sunken: colors.sunken,
+      hoverFill: colors.hoverFill,
+      scrim: colors.scrim,
+      selection: colors.selection,
+      textPrimary: colors.textPrimary,
+      textSecondary: colors.textPrimary,
+      textTertiary: colors.textPrimary,
+      textDisabled: colors.textDisabled,
+      onInverse: colors.onInverse,
+      borderSubtle: colors.borderControl,
+      borderControl: colors.textPrimary,
+      focusRing: colors.focusRing,
+      inverse: colors.inverse,
+      inverseHover: colors.inverse,
+      inversePressed: colors.inverse,
+      error: colors.error,
+      errorHover: colors.errorHover,
+      errorTint: colors.errorTint,
+      success: colors.success,
+      successTint: colors.successTint,
+      warning: colors.warning,
+      warningTint: colors.warningTint,
     );
 
     return copyWith(colors: updatedColors);
@@ -389,7 +332,7 @@ class const JustThemeData({
           radius == other.radius &&
           shadows == other.shadows &&
           animations == other.animations &&
-          preset == other.preset &&
+          identical(other.preset, preset) &&
           colorSpace == other.colorSpace;
 
   @override

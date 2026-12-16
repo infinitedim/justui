@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
-import 'theme_data.dart';
+import 'schemes/radius_scheme.dart';
+import 'schemes/shadow_scheme.dart';
 
 /// Component size enums used for preset-specific token resolution.
 enum JustSliderSize { sm, md, lg }
@@ -11,6 +12,77 @@ enum JustProgressSize { sm, md, lg }
 /// Semantic shadow elevation levels, decoupled from preset-specific
 /// shadow implementations (blurred vs flat-offset).
 enum JustShadowLevel { xs, sm, md, lg, xl, xxl }
+
+/// Primary action visual treatment per preset (`02-design-spec.md` sections 5.2 and 6).
+enum JustPrimaryEmphasis {
+  /// Inverted ink fill (`inverse`) with `onInverse` foreground (default preset).
+  inverseFill,
+
+  /// Paper `surface` fill with 2.5px ink border and 4px ink shadow (neobrutalism Rule A, DP-2).
+  elevatedSurface,
+}
+
+/// Resolved semantic part colors for a preset (`02-design-spec.md` section 6, FR-1.2).
+final class const JustPresetParts({
+  /// Primary action background color.
+  required final Color primaryBg,
+
+  /// Primary action foreground label and icon color.
+  required final Color primaryFg,
+
+  /// Primary action border color.
+  required final Color primaryBorder,
+
+  /// Secondary action background color (`Color(0x00000000)` when transparent).
+  required final Color secondaryBg,
+
+  /// Secondary action border color.
+  required final Color secondaryBorder,
+
+  /// Decorative container border color.
+  required final Color containerBorder,
+
+  /// Interactive control boundary border color.
+  required final Color controlBorder,
+
+  /// Shadow color painted by the preset shadow scheme.
+  required final Color shadowColor,
+
+  /// Active/selected compact control background color.
+  required final Color selectedBg,
+
+  /// Active/selected compact control foreground color.
+  required final Color selectedFg,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is JustPresetParts &&
+          primaryBg == other.primaryBg &&
+          primaryFg == other.primaryFg &&
+          primaryBorder == other.primaryBorder &&
+          secondaryBg == other.secondaryBg &&
+          secondaryBorder == other.secondaryBorder &&
+          containerBorder == other.containerBorder &&
+          controlBorder == other.controlBorder &&
+          shadowColor == other.shadowColor &&
+          selectedBg == other.selectedBg &&
+          selectedFg == other.selectedFg;
+
+  @override
+  int get hashCode => Object.hash(
+    primaryBg,
+    primaryFg,
+    primaryBorder,
+    secondaryBg,
+    secondaryBorder,
+    containerBorder,
+    controlBorder,
+    shadowColor,
+    selectedBg,
+    selectedFg,
+  );
+}
 
 /// Abstraction over all preset-specific visual decisions.
 ///
@@ -26,6 +98,63 @@ abstract class JustPresetTokens {
 
   /// Border width for emphasized/accent elements (e.g. active sidebar item).
   double get emphasizedBorderWidth;
+
+  /// Base translation/shadow offset used by interactive controls
+  /// (`02-design-spec.md` sections 6 and 7).
+  Offset get shadowOffset;
+
+  /// Resolves [base] shadows when an element is pressed
+  /// (`02-design-spec.md` section 6 press-translation alignment).
+  List<BoxShadow> resolvePressedShadows(
+    List<BoxShadow> base, {
+    required bool isPressed,
+  });
+
+  /// Primary action emphasis treatment (`02-design-spec.md` sections 5.2 and 6, DP-2).
+  JustPrimaryEmphasis get primaryEmphasis;
+
+  /// Border color for decorative containers such as cards and dark dialogs
+  /// (`02-design-spec.md` section 5.1 rule 3 and section 6).
+  Color resolveContainerBorderColor(JustColorScheme colors);
+
+  /// Border color for interactive control boundaries such as inputs and tracks
+  /// (`02-design-spec.md` section 5.1 rule 3 and section 6).
+  Color resolveControlBorderColor(JustColorScheme colors);
+
+  /// Stroke width for containers (`02-design-spec.md` section 6).
+  double get containerBorderWidth;
+
+  /// Stroke width for focus rings (`02-design-spec.md` section 5.4 item 2).
+  double get focusRingWidth;
+
+  /// Gap between element bounds and focus ring (`02-design-spec.md` section 5.4 item 1).
+  double get focusRingGap;
+
+  /// Border width for inputs in the error state (`02-design-spec.md` section 5.3 item 4).
+  double get errorBorderWidth;
+
+  /// Builds the preset's shadow scheme for [colors] and [brightness]
+  /// (`02-design-spec.md` section 7).
+  JustShadowScheme buildShadowScheme(
+    JustColorScheme colors,
+    Brightness brightness,
+  );
+
+  /// Default motion profile for this preset (`02-design-spec.md` section 6).
+  JustMotionProfile get defaultMotion;
+
+  /// Whether selected/active ink fills drop their shadow (`02-design-spec.md` section 6, Rule A).
+  bool get selectedDropsShadow;
+
+  /// Solid shadow offset depth for secondary actions (`02-design-spec.md` section 6, Rule A).
+  double get secondaryShadowDepth;
+
+  /// Font weight for primary action labels (`02-design-spec.md` section 6, Rule A).
+  FontWeight get primaryLabelWeight;
+
+  /// Resolves the preset part color table from [colors]
+  /// (`02-design-spec.md` section 6, FR-1.2).
+  JustPresetParts resolveParts(JustColorScheme colors);
 
   /// Resolves border radius for a component container.
   ///
@@ -59,9 +188,7 @@ abstract class JustPresetTokens {
     double? customScale,
   });
 
-  /// Resolves decoration for hover state. Returns null if the preset has
-  /// no distinct hover decoration (relies on opacity/color shift handled
-  /// elsewhere instead).
+  /// Resolves decoration for hover state using [JustColorScheme.hoverFill].
   BoxDecoration? resolveHoverDecoration(
     JustColorScheme colors, {
     Color? accentColor,
@@ -70,6 +197,7 @@ abstract class JustPresetTokens {
 
   /// Whether this preset shows a visible border by default on neutral
   /// (non-emphasized) containers like cards and inputs.
+  @Deprecated('Use the specific preset token instead.')
   bool get showsDefaultBorder;
 
   // ── Slider ──────────────────────────────────────────────────────────────────
@@ -159,7 +287,7 @@ abstract class JustPresetTokens {
   bool get timePickerCircularSelection => true;
 }
 
-/// Default preset — soft shadows, minimal/no borders, rounded corners,
+/// Default preset — soft ink shadows, hairline borders, rounded corners,
 /// scale-based press feedback.
 class DefaultPresetTokens extends JustPresetTokens {
   const DefaultPresetTokens();
@@ -171,6 +299,71 @@ class DefaultPresetTokens extends JustPresetTokens {
   double get emphasizedBorderWidth => 2.0;
 
   @override
+  Offset get shadowOffset => .zero;
+
+  @override
+  List<BoxShadow> resolvePressedShadows(
+    List<BoxShadow> base, {
+    required bool isPressed,
+  }) => base;
+
+  @override
+  JustPrimaryEmphasis get primaryEmphasis => .inverseFill;
+
+  @override
+  Color resolveContainerBorderColor(JustColorScheme colors) =>
+      colors.borderSubtle;
+
+  @override
+  Color resolveControlBorderColor(JustColorScheme colors) =>
+      colors.borderControl;
+
+  @override
+  double get containerBorderWidth => 1.0;
+
+  @override
+  double get focusRingWidth => 2.0;
+
+  @override
+  double get focusRingGap => 2.0;
+
+  @override
+  double get errorBorderWidth => 2.0;
+
+  @override
+  JustShadowScheme buildShadowScheme(
+    JustColorScheme colors,
+    Brightness brightness,
+  ) => InkShadowScheme(colors, brightness);
+
+  @override
+  JustMotionProfile get defaultMotion => .standard;
+
+  @override
+  bool get selectedDropsShadow => false;
+
+  @override
+  double get secondaryShadowDepth => 0.0;
+
+  @override
+  FontWeight get primaryLabelWeight => .w500;
+
+  @override
+  JustPresetParts resolveParts(JustColorScheme colors) => JustPresetParts(
+    primaryBg: colors.inverse,
+    primaryFg: colors.onInverse,
+    primaryBorder: colors.inverse,
+    secondaryBg: const Color(0x00000000),
+    secondaryBorder: colors.borderControl,
+    containerBorder: colors.borderSubtle,
+    controlBorder: colors.borderControl,
+    shadowColor: colors.textPrimary,
+    selectedBg: colors.inverse,
+    selectedFg: colors.onInverse,
+  );
+
+  @override
+  @Deprecated('Use the specific preset token instead.')
   bool get showsDefaultBorder => false;
 
   @override
@@ -236,7 +429,7 @@ class DefaultPresetTokens extends JustPresetTokens {
     BorderRadius? borderRadius,
   }) {
     return BoxDecoration(
-      color: (accentColor ?? colors.borderDefault).withValues(alpha: 0.06),
+      color: accentColor ?? colors.hoverFill,
       borderRadius: borderRadius,
     );
   }
@@ -262,7 +455,7 @@ class DefaultPresetTokens extends JustPresetTokens {
   bool get usePulsingSkeleton => false;
 }
 
-/// Neobrutalism preset — thick solid borders, flat offset shadows,
+/// Neobrutalism preset — thick solid ink borders, flat offset shadows,
 /// translate-based press feedback (no scale), sharp corners by default.
 class NeobrutalismPresetTokens extends JustPresetTokens {
   const NeobrutalismPresetTokens();
@@ -274,6 +467,73 @@ class NeobrutalismPresetTokens extends JustPresetTokens {
   double get emphasizedBorderWidth => 3.0;
 
   @override
+  Offset get shadowOffset => const Offset(4.0, 4.0);
+
+  @override
+  List<BoxShadow> resolvePressedShadows(
+    List<BoxShadow> base, {
+    required bool isPressed,
+  }) {
+    if (!isPressed) return base;
+    return base.map((BoxShadow s) => s.copyWith(offset: .zero)).toList();
+  }
+
+  @override
+  JustPrimaryEmphasis get primaryEmphasis => .elevatedSurface;
+
+  @override
+  Color resolveContainerBorderColor(JustColorScheme colors) =>
+      colors.textPrimary;
+
+  @override
+  Color resolveControlBorderColor(JustColorScheme colors) => colors.textPrimary;
+
+  @override
+  double get containerBorderWidth => 2.5;
+
+  @override
+  double get focusRingWidth => 2.5;
+
+  @override
+  double get focusRingGap => 2.0;
+
+  @override
+  double get errorBorderWidth => 3.0;
+
+  @override
+  JustShadowScheme buildShadowScheme(
+    JustColorScheme colors,
+    Brightness brightness,
+  ) => NeobrutalismShadowScheme(shadowColor: colors.textPrimary);
+
+  @override
+  JustMotionProfile get defaultMotion => .neobrutalism;
+
+  @override
+  bool get selectedDropsShadow => true;
+
+  @override
+  double get secondaryShadowDepth => 2.0;
+
+  @override
+  FontWeight get primaryLabelWeight => .w700;
+
+  @override
+  JustPresetParts resolveParts(JustColorScheme colors) => JustPresetParts(
+    primaryBg: colors.surface,
+    primaryFg: colors.textPrimary,
+    primaryBorder: colors.textPrimary,
+    secondaryBg: const Color(0x00000000),
+    secondaryBorder: colors.textPrimary,
+    containerBorder: colors.textPrimary,
+    controlBorder: colors.textPrimary,
+    shadowColor: colors.textPrimary,
+    selectedBg: colors.inverse,
+    selectedFg: colors.onInverse,
+  );
+
+  @override
+  @Deprecated('Use the specific preset token instead.')
   bool get showsDefaultBorder => true;
 
   @override
@@ -337,8 +597,11 @@ class NeobrutalismPresetTokens extends JustPresetTokens {
     BorderRadius? borderRadius,
   }) {
     return BoxDecoration(
-      color: (accentColor ?? colors.borderDefault).withValues(alpha: 0.08),
-      border: .all(color: colors.borderDefault, width: borderWidth),
+      color: accentColor ?? colors.hoverFill,
+      border: .all(
+        color: resolveContainerBorderColor(colors),
+        width: containerBorderWidth,
+      ),
       borderRadius: borderRadius ?? .zero,
     );
   }
@@ -421,12 +684,9 @@ class NeobrutalismPresetTokens extends JustPresetTokens {
 
 /// Resolves the [JustPresetTokens] implementation for a given preset.
 extension JustThemePresetTokensX on JustThemePreset {
-  JustPresetTokens get tokens {
-    switch (this) {
-      case .default_:
-        return const DefaultPresetTokens();
-      case .neobrutalism:
-        return const NeobrutalismPresetTokens();
-    }
-  }
+  /// Returns the [JustPresetTokens] matching this preset.
+  JustPresetTokens get tokens => switch (this) {
+    .default_ => const DefaultPresetTokens(),
+    .neobrutalism => const NeobrutalismPresetTokens(),
+  };
 }

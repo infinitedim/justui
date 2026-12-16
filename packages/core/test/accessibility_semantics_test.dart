@@ -1,10 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/button/just_button.dart';
 import 'package:just_ui_core/src/components/checkbox/just_checkbox.dart';
 import 'package:just_ui_core/src/components/slider/just_slider.dart';
 import 'package:just_ui_core/src/components/switch/just_switch.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -155,38 +155,64 @@ void main() {
     );
   });
 
-  group('WCAG 2.2 AA Contrast Audits', () {
-    test('Default Light and Dark theme colors meet WCAG AA contrast ratio (>= 4.5)', () {
+  group('WCAG 2.2 AA/AAA Contrast Audits', () {
+    test('Default Light and Dark theme colors meet WCAG AAA contrast ratio (>= 7.0)', () {
       final JustColorScheme lightColors = JustColors.light();
       final JustColorScheme darkColors = JustColors.dark();
 
       final double lightBodyContrast = lightColors.textPrimary
-          .contrastRatioWith(lightColors.background);
+          .contrastRatioWith(lightColors.canvas);
       final double darkBodyContrast = darkColors.textPrimary.contrastRatioWith(
-        darkColors.background,
+        darkColors.canvas,
       );
 
-      expect(lightBodyContrast, greaterThanOrEqualTo(4.5));
-      expect(darkBodyContrast, greaterThanOrEqualTo(4.5));
+      expect(lightBodyContrast, greaterThanOrEqualTo(7.0));
+      expect(darkBodyContrast, greaterThanOrEqualTo(7.0));
     });
 
-    test('High contrast mode overrides force minimum contrast and accessible borders', () {
-      final JustThemeData baseTheme = .light;
-      final JustThemeData highContrastTheme = baseTheme
-          .applyHighContrastOverrides();
+    test('High contrast mode collapses hierarchy without swapping to pure black or white canvases', () {
+      for (final JustThemeData baseTheme in <JustThemeData>[
+        JustThemeData.light,
+        JustThemeData.dark,
+        JustThemeData.neobrutalismLight,
+        JustThemeData.neobrutalismDark,
+      ]) {
+        final JustThemeData hc = baseTheme.applyHighContrastOverrides();
 
-      expect(
-        highContrastTheme.colors.background,
-        equals(const Color(0xFFFFFFFF)),
-      );
-      expect(
-        highContrastTheme.colors.textPrimary,
-        equals(const Color(0xFF000000)),
-      );
+        expect(hc.colors.canvas, equals(baseTheme.colors.canvas));
+        expect(hc.colors.surface, equals(baseTheme.colors.surface));
+        expect(hc.colors.raised, equals(baseTheme.colors.raised));
+        expect(hc.colors.sunken, equals(baseTheme.colors.sunken));
+        expect(hc.colors.error, equals(baseTheme.colors.error));
+        expect(hc.colors.success, equals(baseTheme.colors.success));
+        expect(hc.colors.warning, equals(baseTheme.colors.warning));
 
-      final double contrast = highContrastTheme.colors.textPrimary
-          .contrastRatioWith(highContrastTheme.colors.background);
-      expect(contrast, greaterThanOrEqualTo(7.0)); // WCAG AAA requirement
+        expect(hc.colors.textPrimary, equals(baseTheme.colors.textPrimary));
+        expect(hc.colors.textSecondary, equals(hc.colors.textPrimary));
+        expect(hc.colors.textTertiary, equals(hc.colors.textPrimary));
+        expect(hc.colors.borderSubtle, equals(baseTheme.colors.borderControl));
+        expect(hc.colors.borderControl, equals(baseTheme.colors.textPrimary));
+        expect(hc.colors.inverseHover, equals(hc.colors.inverse));
+        expect(hc.colors.inversePressed, equals(hc.colors.inverse));
+
+        expect(hc.colors.canvas, isNot(equals(const Color(0xFFFFFFFF))));
+        expect(hc.colors.canvas, isNot(equals(const Color(0xFF000000))));
+        expect(hc.colors.textPrimary, isNot(equals(const Color(0xFFFFFFFF))));
+        expect(hc.colors.textPrimary, isNot(equals(const Color(0xFF000000))));
+
+        expect(
+          hc.colors.textPrimary.contrastRatioWith(hc.colors.canvas),
+          greaterThanOrEqualTo(7.0),
+        );
+        expect(
+          hc.colors.borderControl.contrastRatioWith(hc.colors.canvas),
+          greaterThanOrEqualTo(3.0),
+        );
+        expect(
+          hc.colors.borderSubtle.contrastRatioWith(hc.colors.canvas),
+          greaterThanOrEqualTo(3.0),
+        );
+      }
     });
   });
 }
