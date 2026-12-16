@@ -2,14 +2,15 @@
 ///
 /// Shifts only the neutral scale (`JustBrandPalette.neutralLightness`) while
 /// keeping `n1000` at zero chroma and leaving status hues unchanged.
-class const JustTint({
+class JustTint {
   /// OKLCH hue angle in `[0.0, 360.0)`.
-  final double hue = 80.0,
+  final double hue;
 
   /// OKLCH chroma in `[0.0, 0.010]`.
-  final double chroma = 0.0035,
-}) {
-  this
+  final double chroma;
+
+  /// Creates an OKLCH neutral tint with bounds assertions.
+  const JustTint({this.hue = 80.0, this.chroma = 0.0035})
     : assert(hue >= 0.0 && hue < 360.0, 'hue must be in [0.0, 360.0)'),
       assert(
         chroma >= 0.0 && chroma <= 0.010,

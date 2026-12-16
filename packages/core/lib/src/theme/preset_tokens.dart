@@ -4,6 +4,9 @@ import 'package:just_ui_tokens/just_ui_tokens.dart';
 import 'schemes/radius_scheme.dart';
 import 'schemes/shadow_scheme.dart';
 
+part 'preset_default.dart';
+part 'preset_neobrutalism.dart';
+
 /// Component size enums used for preset-specific token resolution.
 enum JustSliderSize { sm, md, lg }
 
@@ -88,7 +91,7 @@ final class const JustPresetParts({
 ///
 /// Instead of components branching on `theme.preset == JustThemePreset.neobrutalism`,
 /// they resolve visual values through this contract. Adding a new preset means
-/// implementing this class once — no changes needed in any component.
+/// implementing this class once - no changes needed in any component.
 abstract class JustPresetTokens {
   const JustPresetTokens();
 
@@ -158,9 +161,9 @@ abstract class JustPresetTokens {
 
   /// Resolves border radius for a component container.
   ///
-  /// [isPill] — true for components that should always stay fully rounded
+  /// [isPill] - true for components that should always stay fully rounded
   /// regardless of preset (badges, pill buttons).
-  /// [isCircle] — true for components that should always stay circular
+  /// [isCircle] - true for components that should always stay circular
   /// (avatars, radio dots, status indicators).
   BorderRadius resolveBorderRadius(
     JustRadiusScheme radius, {
@@ -200,7 +203,7 @@ abstract class JustPresetTokens {
   @Deprecated('Use the specific preset token instead.')
   bool get showsDefaultBorder;
 
-  // ── Slider ──────────────────────────────────────────────────────────────────
+  // -- Slider --
 
   /// Resolves track height for slider based on size.
   /// Neobrutalism uses thicker tracks for visual weight.
@@ -220,7 +223,7 @@ abstract class JustPresetTokens {
   /// Whether slider uses haptic feedback by default (neobrutalism = true).
   bool get sliderDefaultHaptic => false;
 
-  // ── Progress ─────────────────────────────────────────────────────────────────
+  // -- Progress --
 
   /// Resolves stroke width for circular progress based on size.
   double resolveProgressStrokeWidth(JustProgressSize size) => switch (size) {
@@ -229,15 +232,15 @@ abstract class JustPresetTokens {
     JustProgressSize.lg => 4.0,
   };
 
-  /// Label font weight for progress — neobrutalism uses bold.
+  /// Label font weight for progress - neobrutalism uses bold.
   FontWeight get progressLabelWeight => .w500;
 
-  // ── Separator ────────────────────────────────────────────────────────────────
+  // -- Separator --
 
-  /// Resolves separator thickness — neobrutalism uses 2.0px minimum.
+  /// Resolves separator thickness - neobrutalism uses 2.0px minimum.
   double resolveSeparatorThickness(double base) => base;
 
-  // ── Tab Indicator ────────────────────────────────────────────────────────────
+  // -- Tab Indicator --
 
   /// Resolves tab indicator thickness (underline or pill).
   double resolveTabIndicatorThickness(double? custom) => custom ?? 2.0;
@@ -266,7 +269,7 @@ abstract class JustPresetTokens {
   /// Whether the skeleton loader should pulse opacity instead of showing a gradient sweep shimmer.
   bool get usePulsingSkeleton;
 
-  // ── Date Picker ─────────────────────────────────────────────────────────────
+  // -- Date Picker --
 
   /// Resolves cell size (width/height) for date picker day cells.
   double resolveDatePickerCellSize() => 40.0;
@@ -275,7 +278,7 @@ abstract class JustPresetTokens {
   /// sharp-cornered (neobrutalism) indicator.
   bool get datePickerCircularSelection => true;
 
-  // ── Time Picker ─────────────────────────────────────────────────────────────
+  // -- Time Picker --
 
   /// Resolves clock dial diameter.
   double resolveTimePickerDialSize() => 240.0;
@@ -285,401 +288,6 @@ abstract class JustPresetTokens {
 
   /// Whether clock hand selection uses a circular thumb or sharp-cornered box.
   bool get timePickerCircularSelection => true;
-}
-
-/// Default preset — soft ink shadows, hairline borders, rounded corners,
-/// scale-based press feedback.
-class DefaultPresetTokens extends JustPresetTokens {
-  const DefaultPresetTokens();
-
-  @override
-  double get borderWidth => 1.0;
-
-  @override
-  double get emphasizedBorderWidth => 2.0;
-
-  @override
-  Offset get shadowOffset => .zero;
-
-  @override
-  List<BoxShadow> resolvePressedShadows(
-    List<BoxShadow> base, {
-    required bool isPressed,
-  }) => base;
-
-  @override
-  JustPrimaryEmphasis get primaryEmphasis => .inverseFill;
-
-  @override
-  Color resolveContainerBorderColor(JustColorScheme colors) =>
-      colors.borderSubtle;
-
-  @override
-  Color resolveControlBorderColor(JustColorScheme colors) =>
-      colors.borderControl;
-
-  @override
-  double get containerBorderWidth => 1.0;
-
-  @override
-  double get focusRingWidth => 2.0;
-
-  @override
-  double get focusRingGap => 2.0;
-
-  @override
-  double get errorBorderWidth => 2.0;
-
-  @override
-  JustShadowScheme buildShadowScheme(
-    JustColorScheme colors,
-    Brightness brightness,
-  ) => InkShadowScheme(colors, brightness);
-
-  @override
-  JustMotionProfile get defaultMotion => .standard;
-
-  @override
-  bool get selectedDropsShadow => false;
-
-  @override
-  double get secondaryShadowDepth => 0.0;
-
-  @override
-  FontWeight get primaryLabelWeight => .w500;
-
-  @override
-  JustPresetParts resolveParts(JustColorScheme colors) => JustPresetParts(
-    primaryBg: colors.inverse,
-    primaryFg: colors.onInverse,
-    primaryBorder: colors.inverse,
-    secondaryBg: const Color(0x00000000),
-    secondaryBorder: colors.borderControl,
-    containerBorder: colors.borderSubtle,
-    controlBorder: colors.borderControl,
-    shadowColor: colors.textPrimary,
-    selectedBg: colors.inverse,
-    selectedFg: colors.onInverse,
-  );
-
-  @override
-  @Deprecated('Use the specific preset token instead.')
-  bool get showsDefaultBorder => false;
-
-  @override
-  BorderRadius resolveBorderRadius(
-    JustRadiusScheme radius, {
-    bool isPill = false,
-    bool isCircle = false,
-  }) {
-    if (isCircle) return .all(radius.full);
-    if (isPill) return .all(radius.full);
-    return .all(radius.md);
-  }
-
-  @override
-  List<BoxShadow> resolveShadow(
-    JustShadowScheme shadows,
-    JustShadowLevel level, {
-    required bool isPressed,
-  }) {
-    final List<BoxShadow> base = switch (level) {
-      .xs => shadows.xs,
-      .sm => shadows.sm,
-      .md => shadows.md,
-      .lg => shadows.lg,
-      .xl => shadows.xl,
-      .xxl => shadows.xxl,
-    };
-    if (isPressed) {
-      // Default preset: pressed state reduces elevation slightly rather
-      // than fully collapsing the shadow.
-      return base
-          .map(
-            (BoxShadow s) => s.copyWith(
-              blurRadius: s.blurRadius * 0.6,
-              offset: s.offset * 0.5,
-            ),
-          )
-          .toList();
-    }
-    return base;
-  }
-
-  @override
-  Widget buildPressEffect({
-    required Widget child,
-    required bool isPressed,
-    required JustMotionProfile animations,
-    Offset? customOffset,
-    double? customScale,
-  }) {
-    return AnimatedScale(
-      scale: isPressed ? (customScale ?? 0.97) : 1.0,
-      duration: animations.instant,
-      curve: animations.defaultCurve,
-      child: child,
-    );
-  }
-
-  @override
-  BoxDecoration? resolveHoverDecoration(
-    JustColorScheme colors, {
-    Color? accentColor,
-    BorderRadius? borderRadius,
-  }) {
-    return BoxDecoration(
-      color: accentColor ?? colors.hoverFill,
-      borderRadius: borderRadius,
-    );
-  }
-
-  // Extended Slider, Progress, Separator, Tab Indicator tokens are inherited from JustPresetTokens.
-
-  @override
-  Duration resolveFocusTransitionDuration(JustMotionProfile animations) =>
-      animations.fast;
-
-  @override
-  Duration resolveDropdownDuration(JustMotionProfile animations) =>
-      animations.fast;
-
-  @override
-  Curve resolveDropdownCurve(JustMotionProfile animations) =>
-      animations.defaultCurve;
-
-  @override
-  bool get selectionHapticDefault => false;
-
-  @override
-  bool get usePulsingSkeleton => false;
-}
-
-/// Neobrutalism preset — thick solid ink borders, flat offset shadows,
-/// translate-based press feedback (no scale), sharp corners by default.
-class NeobrutalismPresetTokens extends JustPresetTokens {
-  const NeobrutalismPresetTokens();
-
-  @override
-  double get borderWidth => 2.5;
-
-  @override
-  double get emphasizedBorderWidth => 3.0;
-
-  @override
-  Offset get shadowOffset => const Offset(4.0, 4.0);
-
-  @override
-  List<BoxShadow> resolvePressedShadows(
-    List<BoxShadow> base, {
-    required bool isPressed,
-  }) {
-    if (!isPressed) return base;
-    return base.map((BoxShadow s) => s.copyWith(offset: .zero)).toList();
-  }
-
-  @override
-  JustPrimaryEmphasis get primaryEmphasis => .elevatedSurface;
-
-  @override
-  Color resolveContainerBorderColor(JustColorScheme colors) =>
-      colors.textPrimary;
-
-  @override
-  Color resolveControlBorderColor(JustColorScheme colors) => colors.textPrimary;
-
-  @override
-  double get containerBorderWidth => 2.5;
-
-  @override
-  double get focusRingWidth => 2.5;
-
-  @override
-  double get focusRingGap => 2.0;
-
-  @override
-  double get errorBorderWidth => 3.0;
-
-  @override
-  JustShadowScheme buildShadowScheme(
-    JustColorScheme colors,
-    Brightness brightness,
-  ) => NeobrutalismShadowScheme(shadowColor: colors.textPrimary);
-
-  @override
-  JustMotionProfile get defaultMotion => .neobrutalism;
-
-  @override
-  bool get selectedDropsShadow => true;
-
-  @override
-  double get secondaryShadowDepth => 2.0;
-
-  @override
-  FontWeight get primaryLabelWeight => .w700;
-
-  @override
-  JustPresetParts resolveParts(JustColorScheme colors) => JustPresetParts(
-    primaryBg: colors.surface,
-    primaryFg: colors.textPrimary,
-    primaryBorder: colors.textPrimary,
-    secondaryBg: const Color(0x00000000),
-    secondaryBorder: colors.textPrimary,
-    containerBorder: colors.textPrimary,
-    controlBorder: colors.textPrimary,
-    shadowColor: colors.textPrimary,
-    selectedBg: colors.inverse,
-    selectedFg: colors.onInverse,
-  );
-
-  @override
-  @Deprecated('Use the specific preset token instead.')
-  bool get showsDefaultBorder => true;
-
-  @override
-  BorderRadius resolveBorderRadius(
-    JustRadiusScheme radius, {
-    bool isPill = false,
-    bool isCircle = false,
-  }) {
-    if (isCircle) return .all(radius.full);
-    if (isPill) return .all(radius.full);
-    return .zero;
-  }
-
-  @override
-  List<BoxShadow> resolveShadow(
-    JustShadowScheme shadows,
-    JustShadowLevel level, {
-    required bool isPressed,
-  }) {
-    if (isPressed) {
-      // Neobrutalism: pressed state fully collapses the offset shadow
-      // to simulate the element being "pushed into" the surface.
-      return const <BoxShadow>[];
-    }
-    final List<BoxShadow> base = switch (level) {
-      .xs => shadows.xs,
-      .sm => shadows.sm,
-      .md => shadows.md,
-      .lg => shadows.lg,
-      .xl => shadows.xl,
-      .xxl => shadows.xxl,
-    };
-    return base;
-  }
-
-  @override
-  Widget buildPressEffect({
-    required Widget child,
-    required bool isPressed,
-    required JustMotionProfile animations,
-    Offset? customOffset,
-    double? customScale,
-  }) {
-    final Offset offset = customOffset ?? const Offset(4.0, 4.0);
-    return AnimatedContainer(
-      duration: animations.instant,
-      curve: animations.defaultCurve,
-      transform: .translationValues(
-        isPressed ? offset.dx : 0.0,
-        isPressed ? offset.dy : 0.0,
-        0.0,
-      ),
-      child: child,
-    );
-  }
-
-  @override
-  BoxDecoration? resolveHoverDecoration(
-    JustColorScheme colors, {
-    Color? accentColor,
-    BorderRadius? borderRadius,
-  }) {
-    return BoxDecoration(
-      color: accentColor ?? colors.hoverFill,
-      border: .all(
-        color: resolveContainerBorderColor(colors),
-        width: containerBorderWidth,
-      ),
-      borderRadius: borderRadius ?? .zero,
-    );
-  }
-
-  @override
-  double resolveSliderTrackHeight(JustSliderSize size) => switch (size) {
-    JustSliderSize.sm => 6.0,
-    JustSliderSize.md => 10.0,
-    JustSliderSize.lg => 14.0,
-  };
-
-  @override
-  double resolveSliderThumbSize(JustSliderSize size) => switch (size) {
-    JustSliderSize.sm => 16.0,
-    JustSliderSize.md => 22.0,
-    JustSliderSize.lg => 28.0,
-  };
-
-  @override
-  bool get sliderDefaultHaptic => true;
-
-  @override
-  double resolveProgressStrokeWidth(JustProgressSize size) => switch (size) {
-    JustProgressSize.sm => 3.0,
-    JustProgressSize.md => 4.0,
-    JustProgressSize.lg => 5.0,
-  };
-
-  @override
-  FontWeight get progressLabelWeight => .w700;
-
-  @override
-  double resolveSeparatorThickness(double base) => base < 2.0 ? 2.0 : base;
-
-  @override
-  double resolveTabIndicatorThickness(double? custom) => custom ?? 4.0;
-
-  @override
-  Duration resolveFocusTransitionDuration(JustMotionProfile animations) =>
-      animations.instant;
-
-  @override
-  Duration get focusTransitionDuration => const Duration(milliseconds: 50);
-
-  @override
-  Duration resolveDropdownDuration(JustMotionProfile animations) =>
-      animations.instant;
-
-  @override
-  Curve resolveDropdownCurve(JustMotionProfile animations) =>
-      animations.defaultCurve;
-
-  @override
-  Curve get dropdownOpenCurve => Curves.linear;
-
-  @override
-  Duration get dropdownOpenDuration => const Duration(milliseconds: 80);
-
-  @override
-  bool get selectionHapticDefault => true;
-
-  @override
-  bool get usePulsingSkeleton => true;
-
-  @override
-  double resolveDatePickerCellSize() => 42.0;
-
-  @override
-  bool get datePickerCircularSelection => false;
-
-  @override
-  double resolveTimePickerDialSize() => 240.0;
-
-  @override
-  double resolveTimePickerSpinnerRowHeight() => 48.0;
-
-  @override
-  bool get timePickerCircularSelection => false;
 }
 
 /// Resolves the [JustPresetTokens] implementation for a given preset.

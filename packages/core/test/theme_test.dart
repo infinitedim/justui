@@ -9,13 +9,16 @@ void _expectInkAndPaperContrastContract(JustThemeData theme) {
   final JustColorScheme colors = theme.colors;
   final JustPresetParts parts = theme.presetTokens.resolveParts(colors);
 
-  const List<String> allSurfaces = <String>[
-    'canvas',
-    'surface',
-    'raised',
-    'sunken',
-    'hoverFill',
-  ];
+  _expectTextAndBorderContrast(colors);
+  _expectTintAndFillContrast(colors);
+  _expectStatusContrast(colors);
+  _expectFocusAndInverseContrast(colors);
+
+  expect(parts.primaryFg.isAccessibleAaaWith(parts.primaryBg), isTrue);
+  expect(parts.selectedFg.isAccessibleAaaWith(parts.selectedBg), isTrue);
+}
+
+void _expectTextAndBorderContrast(JustColorScheme colors) {
   final Map<String, Color> surfaceMap = <String, Color>{
     'canvas': colors.canvas,
     'surface': colors.surface,
@@ -24,30 +27,33 @@ void _expectInkAndPaperContrastContract(JustThemeData theme) {
     'hoverFill': colors.hoverFill,
   };
 
-  for (final String surfaceName in allSurfaces) {
-    final Color bg = surfaceMap[surfaceName]!;
+  for (final MapEntry<String, Color> surface in surfaceMap.entries) {
+    final String name = surface.key;
+    final Color bg = surface.value;
     expect(
       colors.textPrimary.isAccessibleAaaWith(bg),
       isTrue,
-      reason: 'textPrimary on $surfaceName',
+      reason: 'textPrimary on $name',
     );
     expect(
       colors.textSecondary.isAccessibleAaaWith(bg),
       isTrue,
-      reason: 'textSecondary on $surfaceName',
+      reason: 'textSecondary on $name',
     );
     expect(
       colors.textTertiary.isAccessibleAaaWith(bg),
       isTrue,
-      reason: 'textTertiary on $surfaceName',
+      reason: 'textTertiary on $name',
     );
     expect(
       colors.borderControl.contrastRatioWith(bg),
       greaterThanOrEqualTo(3.0),
-      reason: 'borderControl on $surfaceName',
+      reason: 'borderControl on $name',
     );
   }
+}
 
+void _expectTintAndFillContrast(JustColorScheme colors) {
   for (final Color tintSurface in <Color>[
     colors.selection,
     colors.errorTint,
@@ -66,7 +72,9 @@ void _expectInkAndPaperContrastContract(JustThemeData theme) {
   ]) {
     expect(colors.onInverse.isAccessibleAaaWith(fill), isTrue);
   }
+}
 
+void _expectStatusContrast(JustColorScheme colors) {
   for (final (Color status, Color tint) in <(Color, Color)>[
     (colors.error, colors.errorTint),
     (colors.success, colors.successTint),
@@ -82,7 +90,9 @@ void _expectInkAndPaperContrastContract(JustThemeData theme) {
       expect(status.isAccessibleAaaWith(bg), isTrue);
     }
   }
+}
 
+void _expectFocusAndInverseContrast(JustColorScheme colors) {
   for (final Color bg in <Color>[
     colors.canvas,
     colors.surface,
@@ -92,9 +102,6 @@ void _expectInkAndPaperContrastContract(JustThemeData theme) {
     expect(colors.focusRing.contrastRatioWith(bg), greaterThanOrEqualTo(3.0));
     expect(colors.inverse.contrastRatioWith(bg), greaterThanOrEqualTo(3.0));
   }
-
-  expect(parts.primaryFg.isAccessibleAaaWith(parts.primaryBg), isTrue);
-  expect(parts.selectedFg.isAccessibleAaaWith(parts.selectedBg), isTrue);
 }
 
 void main() {
