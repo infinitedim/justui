@@ -70,8 +70,10 @@ describe('docs color foundation', () => {
       /--shiki-light-font-weight:bold[\s\S]*--shiki-dark-font-weight:bold[\s\S]*font-weight:\s*500/
     );
   });
+});
 
-  it('defines focus-ring widths, prose link underlines, and forced-colors rules', () => {
+describe('globals.css focus ring, prose links, and forced-colors', () => {
+  it('defines focus-ring widths and prose link underlines', () => {
     expect(withoutComments).toMatch(/--just-focus-ring-width:\s*2px/);
     expect(withoutComments).toMatch(
       /\.theme-neobrutalism\s*\{[^}]*--just-focus-ring-width:\s*2\.5px/
@@ -79,13 +81,25 @@ describe('docs color foundation', () => {
     expect(withoutComments).toMatch(
       /@media\s*\(prefers-contrast:\s*more\)[\s\S]*--just-focus-ring-width:\s*3px/
     );
+    expect(withoutComments).toMatch(
+      /\.prose[\s\S]*text-decoration-line:\s*underline/
+    );
+  });
+
+  it('preserves forced-colors selection contrast and button borders', () => {
     expect(withoutComments).toMatch(/@media\s*\(forced-colors:\s*active\)/);
     expect(withoutComments).toMatch(/aria-pressed='true'/);
     expect(withoutComments).toMatch(
-      /bg-primary-bg'\]:not\(\[class\*='border-'\]\)[\s\S]*bg-\(--ip-part-primary-bg\)'\]:not\(\[class\*='border-'\]\)[\s\S]*border-width:\s*1px/
+      /@media\s*\(forced-colors:\s*active\)[\s\S]*forced-color-adjust:\s*none/
     );
     expect(withoutComments).toMatch(
-      /\.prose[\s\S]*text-decoration-line:\s*underline/
+      /\[aria-pressed='true'\]\s*\*[\s\S]*color:\s*HighlightText/
+    );
+    expect(withoutComments).toMatch(
+      /\[aria-pressed='true'\]\s*\*[\s\S]*background-color:\s*transparent/
+    );
+    expect(withoutComments).toMatch(
+      /bg-primary-bg'\]:not\(\[class\*='border-'\]\)[\s\S]*bg-\(--ip-part-primary-bg\)'\]:not\(\[class\*='border-'\]\)[\s\S]*border-width:\s*1px/
     );
   });
 });

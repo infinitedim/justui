@@ -193,6 +193,43 @@ test.describe('AC-6.5 Focus ring geometry and color', () => {
   });
 });
 
+async function expectForcedColorsSelectedState(
+  locator: Locator
+): Promise<void> {
+  await expect(locator).toBeVisible();
+  const state = await locator.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const spans = Array.from(el.querySelectorAll('span')).map((span) => {
+      const spanCs = getComputedStyle(span);
+      return {
+        color: spanCs.color,
+        backgroundColor: spanCs.backgroundColor,
+      };
+    });
+    const svgs = Array.from(el.querySelectorAll('svg')).map((svg) => ({
+      color: getComputedStyle(svg).color,
+    }));
+    return {
+      forcedColorAdjust: cs.getPropertyValue('forced-color-adjust').trim(),
+      backgroundColor: cs.backgroundColor,
+      color: cs.color,
+      spans,
+      svgs,
+    };
+  });
+
+  expect(state.forcedColorAdjust).toBe('none');
+  expect(state.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(state.backgroundColor).not.toBe(state.color);
+  for (const span of state.spans) {
+    expect(span.color).toBe(state.color);
+    expect(span.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  }
+  for (const svg of state.svgs) {
+    expect(svg.color).toBe(state.color);
+  }
+}
+
 test.describe('AC-6.6 Forced colors mode', () => {
   test('primary and inverse buttons keep at least 1px border in forced-colors: active', async ({
     page,
@@ -212,6 +249,35 @@ test.describe('AC-6.6 Forced colors mode', () => {
       .first();
     await expect(kitPrimary).toBeVisible();
     await expectBorderAtLeast1px(kitPrimary);
+  });
+
+  test('selected and pressed controls keep Highlight contrast and forced-color-adjust: none on /en', async ({
+    page,
+  }) => {
+    await blockFlutter(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/en');
+
+    const selected = page.locator('[aria-selected="true"]:visible');
+    const selectedCount = await selected.count();
+    expect(selectedCount).toBeGreaterThan(0);
+    for (let i = 0; i < selectedCount; i++) {
+      await expectForcedColorsSelectedState(selected.nth(i));
+    }
+
+    const checked = page.locator('[aria-checked="true"]:visible');
+    const checkedCount = await checked.count();
+    expect(checkedCount).toBeGreaterThan(0);
+    for (let i = 0; i < checkedCount; i++) {
+      await expectForcedColorsSelectedState(checked.nth(i));
+    }
+
+    const pressed = page.locator('[aria-pressed="true"]:visible');
+    const pressedCount = await pressed.count();
+    expect(pressedCount).toBeGreaterThan(0);
+    for (let i = 0; i < pressedCount; i++) {
+      await expectForcedColorsSelectedState(pressed.nth(i));
+    }
   });
 });
 

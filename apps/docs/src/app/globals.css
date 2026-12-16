@@ -406,9 +406,21 @@ code.shiki:not(.not-fumadocs-code *)
   [aria-current='true'],
   [data-active='true'],
   [aria-checked='true'] {
+    forced-color-adjust: none;
     background-color: Highlight;
     color: HighlightText;
     border-color: Highlight;
+    transition: none;
+  }
+
+  [aria-selected='true'] *,
+  [aria-pressed='true'] *,
+  [aria-current='page'] *,
+  [aria-current='true'] *,
+  [data-active='true'] *,
+  [aria-checked='true'] * {
+    color: HighlightText;
+    background-color: transparent;
   }
 
   :focus-visible,
