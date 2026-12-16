@@ -9,19 +9,27 @@ JustUI dirancang dengan fokus utama pada performa tinggi dan minimalisasi beban 
 
 ---
 
-## 1. Konsep Core Theming Engine
+## 1. Atur tema Ink and Paper
 
-Inti dari kustomisasi visual JustUI dikelola oleh kelas `JustThemeData`. Kelas ini merangkum seluruh visual primitive tokens menjadi satu konfigurasi terpadu:
+Buat tema terang dan gelap dengan `JustThemeData.inkAndPaper`, lalu teruskan keduanya ke `JustThemeProvider`. Role warna mengikuti mode terang atau gelap. Preset menentukan bentuk komponen, outline, bayangan, dan gerakan saat ditekan. Tipografi memakai Plus Jakarta Sans untuk teks antarmuka dan IBM Plex Mono untuk kode.
 
-- **Colors (`JustColorScheme`)**: Kumpulan warna semantik dan warna permukaan (background, card, textPrimary, borderFocus, dll.).
-- **Typography (`JustTypographyScheme`)**: Skala tipografi modern berbasis font Inter (atau JetBrains Mono untuk monospace) serta dukungan fluid typography.
-- **Spacing (`JustSpacingScheme`)**: Jarak margin dan padding berbasis kelipatan 4px.
-- **Radius (`JustRadiusScheme`)**: Kelengkungan sudut untuk komponen dan kontainer.
-- **Shadows (`JustShadowScheme`)**: Kedalaman bayangan multi-layer.
-- **Animations (`JustMotionProfile`)**: Durasi dan kurva pelandaian animasi (standard, expressive, compact, neobrutalism, dan reduced).
-- **Preset (`JustThemePreset`)**: Penentu gaya visual utama (default modern vs neobrutalism).
+`JustTint.warm` adalah pilihan bawaan. Pilih `JustTint.graphite` untuk nada netral yang lebih dingin, atau atur hue netral dengan `JustTint(hue: 210)`. Warna status tetap sama. Mode kontras tinggi mempertahankan warna kanvas dan status sambil memperjelas teks, border, dan fokus.
 
-Sistem menyebarkan konfigurasi ini ke seluruh pohon widget menggunakan `JustThemeProvider`.
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+final JustThemeData lightTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint.graphite,
+);
+final JustThemeData darkTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  tint: JustTint.graphite,
+);
+```
+
+Lihat [Tema Kustom](./guides/custom-theme) untuk mengubah role dan [Migrasi ke Ink and Paper](./guides/migrate-ink-and-paper) untuk mengganti API `fromSeed` yang sudah deprecated.
 
 ---
 
@@ -134,7 +142,7 @@ Widget build(BuildContext context) {
   final spacing = context.justSpacing;
 
   return Container(
-    color: colors.background,
+    color: colors.canvas,
     padding: .all(spacing.md),
     child: const Text('JustUI'),
   );

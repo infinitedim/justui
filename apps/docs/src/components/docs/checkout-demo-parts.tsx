@@ -35,13 +35,13 @@ export function OrderSummary({
 }: OrderSummaryProps) {
   return (
     <>
-      <div className="text-muted font-mono text-xs">Order #2841</div>
+      <div className="text-tertiary text-xs tabular-nums">Order #2841</div>
       <div className="mt-1.5 text-xl font-medium tracking-tight">
         Team plan, 5 seats
       </div>
-      <div className="border-fill mt-4 flex justify-between border-y py-3.5 text-sm">
+      <div className="border-border-subtle mt-4 flex justify-between border-y py-3.5 text-sm">
         <span className="text-secondary">Total</span>
-        <span className="font-mono font-medium">49.00 USD</span>
+        <span className="font-medium tabular-nums">49.00 USD</span>
       </div>
       <div className="mt-5 flex flex-col gap-3">
         <JustButtonPreview
@@ -89,7 +89,7 @@ interface ConfirmDiscardProps {
 
 export function ConfirmDiscard({ onCancel, onDiscard }: ConfirmDiscardProps) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-black/50 p-5">
+    <div className="bg-scrim absolute inset-0 flex items-center justify-center p-5">
       <div
         role="alertdialog"
         aria-label="Discard this order?"
@@ -126,9 +126,7 @@ interface WidgetStateProps {
 export function WidgetState({ paying, paid, onReset }: WidgetStateProps) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="text-muted font-mono text-xs font-medium">
-        widget state
-      </div>
+      <div className="text-tertiary text-xs font-medium">widget state</div>
       <div className="bg-card border-border rounded-(--just-radius-md) border-(length:--just-border-width) px-4 py-3.5 font-mono text-[13px]/6">
         <div>
           _paying:{' '}
@@ -151,7 +149,7 @@ export function WidgetState({ paying, paid, onReset }: WidgetStateProps) {
       >
         Reset
       </JustButtonPreview>
-      <p className="text-muted text-[13px] leading-relaxed">
+      <p className="text-tertiary text-[13px] leading-relaxed">
         Tap Pay now, or the red X to open the confirmation. The button stays
         disabled once paid.
       </p>

@@ -52,8 +52,8 @@ function Chip({ active, onClick, children }: ChipProps) {
       className={cn(
         'h-7 rounded-(--just-radius-sm) border-(length:--just-border-width) px-2.5 font-mono text-xs',
         active
-          ? 'bg-accent text-accent-foreground border-border font-semibold'
-          : 'bg-card text-secondary border-fill'
+          ? 'bg-inverse text-on-inverse border-inverse font-semibold'
+          : 'bg-card text-secondary hover:bg-hover border-(--just-part-control-border)'
       )}
     >
       {children}
@@ -69,9 +69,7 @@ interface GroupProps {
 function Group({ label, children }: GroupProps) {
   return (
     <div>
-      <div className="text-muted mb-2 font-mono text-xs font-medium">
-        {label}
-      </div>
+      <div className="text-tertiary mb-2 text-xs font-medium">{label}</div>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
   );
@@ -111,7 +109,7 @@ export function PropsPanel({ props, onChange }: PropsPanelProps) {
       <div>
         <label
           htmlFor="playground-label"
-          className="text-muted mb-2 block font-mono text-xs font-medium"
+          className="text-tertiary mb-2 block text-xs font-medium"
         >
           label
         </label>
@@ -119,7 +117,7 @@ export function PropsPanel({ props, onChange }: PropsPanelProps) {
           id="playground-label"
           value={props.label}
           onChange={(e) => onChange({ label: e.target.value })}
-          className="bg-background text-foreground border-border focus:ring-accent/40 h-8 w-full rounded-(--just-radius-md) border-(length:--just-border-width) px-2.5 font-mono text-[13px] outline-none focus:ring-2"
+          className="bg-background text-foreground h-8 w-full rounded-(--just-radius-md) border-(length:--just-border-width) border-(--just-part-control-border) px-2.5 text-[13px]"
         />
       </div>
       <Group label="state">
@@ -197,7 +195,7 @@ export function CopyCode({ code }: CopyCodeProps) {
         onClick={() => {
           void copy();
         }}
-        className="bg-card text-secondary border-border absolute top-2.5 right-2.5 h-6.5 rounded-(--just-radius-sm) border-(length:--just-border-width) px-2.5 font-mono text-xs font-medium"
+        className="bg-card text-secondary hover:bg-hover absolute top-2.5 right-2.5 h-6.5 rounded-(--just-radius-sm) border-(length:--just-border-width) border-(--just-part-control-border) px-2.5 text-xs font-medium"
       >
         {feedback.copied ? 'Copied' : 'Copy'}
       </button>

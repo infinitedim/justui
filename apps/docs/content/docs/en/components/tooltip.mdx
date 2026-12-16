@@ -125,12 +125,12 @@ Widget buildInlineTooltipBubble(BuildContext context) {
 The floating tooltip balloon matches the active theme preset:
 
 - **Default Preset**:
-  - The tooltip container uses a dark, high-contrast background with smooth rounded corners (`radius.sm`).
+  - The bubble uses `inverse` with `onInverse` text, with corners based on `radius.sm`.
   - Animates entry with a scale/fade transition.
   - Automatically positions itself based on screen boundaries when set to `TooltipPosition.auto` to avoid cropping.
 
 - **Neobrutalism Preset**:
-  - The balloon container is styled with a solid white background (or high-contrast accent) and a thick black border (`2.5`).
+  - The bubble uses an ink outline. Use `JustTooltipStyle` to override its colors.
   - Utilizes immediate transitions (`animations.instant`) to eliminate visual lag.
 
 ### Accessibility (WCAG AA Compliance)

@@ -32,15 +32,11 @@ const COLOR_ALLOWANCES: Array<{
     rule: 'accent utility',
     pattern:
       /\b[a-z:-]*(?:bg|text|border|fill|caret|accent|outline|ring|decoration)-accent[a-z/0-9-]*/g,
-    counts: {
-      'components/search.tsx': 1,
-      'lib/layout.shared.tsx': 1,
-      'components/docs/button-playground-parts.tsx': 3,
-      'components/docs/just-button-preview.tsx': 3,
-      'components/molecules/segmented-toggle/segmented-toggle.tsx': 2,
-    },
+    counts: {},
   },
   {
+    // Only the destructive variant of JustButtonPreview fills with the error
+    // role (02-design-spec.md section 5.3; prd/17 FR-7.2). One hit, as before.
     rule: 'status utility',
     pattern:
       /\b(?:bg|text|border)-(?:success|warning|error|info|destructive)\b/g,
@@ -49,7 +45,7 @@ const COLOR_ALLOWANCES: Array<{
   {
     rule: 'bg-black utility',
     pattern: /\bbg-black\b/g,
-    counts: { 'components/docs/checkout-demo-parts.tsx': 1 },
+    counts: {},
   },
   {
     rule: 'bg-white utility',
@@ -67,6 +63,30 @@ const COLOR_ALLOWANCES: Array<{
     counts: {},
   },
 ];
+
+/**
+ * FR-6.8: font-mono is reserved for code, shell commands, terminal output,
+ * file paths, token/role names, Dart identifiers, and keyboard shortcuts.
+ */
+const MONO_ALLOWED: Record<string, number> = {
+  'components/docs/button-playground-parts.tsx': 1,
+  'components/docs/checkout-demo-parts.tsx': 1,
+  'components/docs/highlight.tsx': 1,
+  'components/molecules/search-trigger/search-trigger.tsx': 1,
+  'components/organisms/cut-sequence/cut-cli-panel.tsx': 4,
+  'components/organisms/feature-rows/stage-details.tsx': 3,
+  'components/organisms/feature-rows/what-you-get-stage.tsx': 1,
+  'components/organisms/install-command/install-command.tsx': 1,
+  'components/organisms/install-steps/install-step.tsx': 3,
+  'components/organisms/not-found-runner/nearest-part.tsx': 1,
+  'components/organisms/not-found-runner/not-found-statement.tsx': 1,
+  'components/organisms/not-found-runner/part-lookup-field.tsx': 1,
+  'components/organisms/runner-box/cut-bar.tsx': 2,
+  'components/organisms/site-footer/footer-install.tsx': 1,
+  'components/organisms/two-runners/assembly-spine.tsx': 1,
+  'components/runner-kit/kit-data/kit-table.tsx': 1,
+  'components/runner-kit/kit-disclosure/kit-panes.tsx': 1,
+};
 
 describe('color migration ratchets', () => {
   it.each(COLOR_ALLOWANCES)(
@@ -86,6 +106,19 @@ describe('color migration ratchets', () => {
       ).toEqual(counts);
     }
   );
+
+  it('keeps font-mono strictly scoped to code, commands, paths, tokens, and keys', () => {
+    const monoPattern = /\b(?<!--)font-mono\b/g;
+    const actual = Object.fromEntries(
+      files
+        .map(
+          ({ rel, text }) =>
+            [rel, [...text.matchAll(monoPattern)].length] as const
+        )
+        .filter(([, count]) => count > 0)
+    );
+    expect(actual).toEqual(MONO_ALLOWED);
+  });
 });
 
 /** Docs demos under components/docs are MDX content, outside the audited UI. */

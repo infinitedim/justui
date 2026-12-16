@@ -1,54 +1,19 @@
 ---
-title: Pedoman Aksesibilitas WCAG AA
-description: Panduan implementasi aksesibilitas pada JustUI termasuk audit kontras, ukuran target sentuh, integrasi pembaca layar, dan traversal keyboard.
+title: Panduan Aksesibilitas
+description: Periksa kontras, fokus, dan status di Ink and Paper.
 ---
 
-Aksesibilitas bukanlah fitur tambahan, melainkan pilar utama dalam perancangan JustUI. Seluruh komponen dirancang agar dapat digunakan secara nyaman oleh semua orang, termasuk mereka yang memiliki keterbatasan penglihatan, motorik, atau mengandalkan alat bantu navigasi khusus. Dokumen ini menjelaskan bagaimana JustUI memenuhi standar aksesibilitas **WCAG 2.0 AA** melalui berbagai mekanisme bawaan.
+## Kontras warna
 
----
+Ink and Paper menargetkan ambang WCAG 2.2 AAA sebesar 7:1 untuk teks biasa pada pasangan warna yang didokumentasikan. Batas kontrol dan indikator fokus menargetkan minimal 3:1 terhadap surface di sekitarnya. Untuk teks besar, ambang AAA adalah 4.5:1. Periksa warna kustom pada semua mode terang, gelap, dan tint yang kamu rilis.
 
-## Perhitungan Kontras Warna WCAG AA
+Gunakan `foreground.isAccessibleAaaWith(background)` untuk teks biasa, atau teruskan `largeText: true` untuk teks besar. Gunakan `foreground.contrastRatioWith(background)` saat mengukur batas kontrol dan fokus.
 
-JustUI mematuhi standar aksesibilitas WCAG 2.0 dalam perhitungan kontras warna untuk menjamin keterbacaan teks dan batas elemen interaktif. Sistem audit kontras ini ditanamkan langsung pada package `just_ui_tokens` dalam file `colors_accessibility.dart`.
+## Fokus, forced colors, dan status
 
-### Formula Rasio Kontras
+Indikator fokus keyboard selebar 2 dp pada Default, 2.5 dp pada Neobrutalism, dan 3 dp saat kontras tinggi aktif. Pastikan indikator terlihat pada surface di sekitarnya. Untuk web, uji forced colors dengan warna sistem. Periksa urutan tab, aktivasi, penutupan, dan pengembalian fokus pada overlay interaktif.
 
-Aksesibilitas kontras diukur berdasarkan perbandingan luminansi relatif ($L$) antara dua warna bertumpuk. Luminansi relatif dihitung oleh Flutter melalui fungsi internal `Color.computeLuminance()`, menghasilkan nilai antara `0.0` (hitam pekat) dan `1.0` (putih pekat).
-
-Formula rasio kontras WCAG 2.0 adalah:
-
-```text
-Contrast Ratio = (L1 + 0.05) / (L2 + 0.05)
-```
-
-Di mana $L_1$ adalah luminansi relatif warna yang lebih terang, dan $L_2$ adalah luminansi relatif warna yang lebih gelap. Penambahan konstanta `0.05` berfungsi untuk mencegah pembagian dengan nol ketika mendeteksi hitam pekat, serta mengimbangi adaptasi mata manusia terhadap efek pendaran cahaya (_glare_).
-
-### Implementasi Ekstensi `JustColorAccessibility`
-
-JustUI menyediakan metode ekstensi pada kelas `Color` untuk melakukan audit ini di tingkat kode:
-
-```dart
-extension JustColorAccessibility on Color {
-  double contrastRatioWith(Color other) {
-    final double l1 = computeLuminance();
-    final double l2 = other.computeLuminance();
-
-    if (l1 > l2) {
-      return (l1 + 0.05) / (l2 + 0.05);
-    } else {
-      return (l2 + 0.05) / (l1 + 0.05);
-    }
-  }
-
-  bool isAccessibleWith(Color other, {bool isLargeText = false}) {
-    final double ratio = contrastRatioWith(other);
-    return ratio >= (isLargeText ? 3.0 : 4.5);
-  }
-}
-```
-
-- **Teks Normal (Rasio $\ge$ 4.5:1)**: Standar minimum WCAG AA agar teks biasa berukuran kecil (< 18pt) dapat dibaca dengan jelas di atas latar belakangnya.
-- **Teks Besar & Elemen Interaktif (Rasio $\ge$ 3.0:1)**: Standar khusus untuk teks berukuran besar ($\ge$ 18pt atau teks tebal $\ge$ 14pt) serta komponen visual penting seperti batas kolom input fokus, tombol aktif, atau ikon status.
+Padukan warna status dengan ikon dan teks yang terlihat agar pesannya tetap jelas saat tema berubah, forced colors aktif, atau pengguna memiliki persepsi warna yang berbeda.
 
 ---
 

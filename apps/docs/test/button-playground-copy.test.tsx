@@ -1,6 +1,16 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CopyCode } from '@/components/docs/button-playground-parts';
+import {
+  CopyCode,
+  PropsPanel,
+} from '@/components/docs/button-playground-parts';
+import {
+  ConfirmDiscard,
+  OrderSummary,
+  WidgetState,
+} from '@/components/docs/checkout-demo-parts';
+import { JustButtonPreview } from '@/components/docs/just-button-preview';
+import { SegmentedToggle } from '@/components/molecules/segmented-toggle';
 
 const snippet = "JustButton(label: 'Save')";
 const editedSnippet = "JustButton(label: 'Send')";
@@ -153,5 +163,124 @@ describe('Button playground clipboard lifecycle', () => {
       await pendingWrite.promise;
     });
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('Docs UI Ink and Paper button classes', () => {
+  it('renders JustButtonPreview variants with Ink and Paper tokens', () => {
+    render(
+      <div>
+        <JustButtonPreview variant="primary">Primary</JustButtonPreview>
+        <JustButtonPreview variant="secondary">Secondary</JustButtonPreview>
+        <JustButtonPreview variant="ghost">Ghost</JustButtonPreview>
+        <JustButtonPreview variant="destructive">Destructive</JustButtonPreview>
+        <JustButtonPreview variant="link">Link</JustButtonPreview>
+      </div>
+    );
+    expect(screen.getByRole('button', { name: 'Primary' })).toHaveClass(
+      'bg-primary-bg',
+      'text-primary-fg',
+      'border-primary-border'
+    );
+    expect(screen.getByRole('button', { name: 'Secondary' })).toHaveClass(
+      'bg-card',
+      'text-foreground'
+    );
+    expect(screen.getByRole('button', { name: 'Ghost' })).toHaveClass(
+      'text-secondary',
+      'hover:bg-hover'
+    );
+    expect(screen.getByRole('button', { name: 'Destructive' })).toHaveClass(
+      'bg-error',
+      'text-on-inverse',
+      'border-(--just-part-control-border)'
+    );
+    expect(screen.getByRole('button', { name: 'Link' })).toHaveClass(
+      'text-foreground',
+      'underline'
+    );
+  });
+});
+
+describe('Docs UI Ink and Paper font scope', () => {
+  it('uses sans font and native focus ring on PropsPanel and CopyCode UI controls', () => {
+    render(
+      <div>
+        <PropsPanel
+          props={{
+            variant: 'primary',
+            size: 'md',
+            label: 'Save',
+            loading: false,
+            disabled: false,
+            fullWidth: false,
+          }}
+          onChange={() => {}}
+        />
+        <CopyCode code={snippet} />
+      </div>
+    );
+
+    const input = screen.getByLabelText('label');
+    expect(input).not.toHaveClass('font-mono', 'outline-none', 'focus:ring-2');
+    expect(screen.getByText('variant')).not.toHaveClass('font-mono');
+    expect(screen.getByRole('button', { name: 'Copy' })).not.toHaveClass(
+      'font-mono'
+    );
+    expect(screen.getByRole('button', { name: 'primary' })).toHaveClass(
+      'bg-inverse',
+      'text-on-inverse'
+    );
+    expect(screen.getByRole('button', { name: 'isLoading' })).toHaveClass(
+      'font-mono'
+    );
+  });
+
+  it('uses sans tabular-nums for CheckoutDemo prices/orders and bg-scrim for ConfirmDiscard', () => {
+    const { container } = render(
+      <div>
+        <OrderSummary
+          paying={false}
+          paid={false}
+          saved={false}
+          onPay={() => {}}
+          onSave={() => {}}
+          onDiscard={() => {}}
+        />
+        <ConfirmDiscard onCancel={() => {}} onDiscard={() => {}} />
+        <WidgetState paying={false} paid={false} onReset={() => {}} />
+      </div>
+    );
+
+    expect(screen.getByText('Order #2841')).toHaveClass(
+      'text-tertiary',
+      'tabular-nums'
+    );
+    expect(screen.getByText('Order #2841')).not.toHaveClass('font-mono');
+    expect(screen.getByText('49.00 USD')).toHaveClass('tabular-nums');
+    expect(screen.getByText('49.00 USD')).not.toHaveClass('font-mono');
+    expect(screen.getByText('widget state')).toHaveClass('text-tertiary');
+    expect(screen.getByText('widget state')).not.toHaveClass('font-mono');
+    expect(container.querySelector('.bg-scrim')).toBeInTheDocument();
+  });
+
+  it('renders SegmentedToggle options in sans with inverse active state', () => {
+    render(
+      <SegmentedToggle
+        label="Preview preset"
+        value="default"
+        options={[
+          { value: 'default', label: 'default' },
+          { value: 'neobrutalism', label: 'neobrutalism' },
+        ]}
+        onChange={() => {}}
+      />
+    );
+    const active = screen.getByRole('radio', { name: 'default' });
+    const inactive = screen.getByRole('radio', { name: 'neobrutalism' });
+    expect(active).toHaveClass('bg-inverse', 'text-on-inverse');
+    expect(active).not.toHaveClass('font-mono');
+    expect(inactive).toHaveClass('text-tertiary');
+    expect(inactive).not.toHaveClass('font-mono');
   });
 });

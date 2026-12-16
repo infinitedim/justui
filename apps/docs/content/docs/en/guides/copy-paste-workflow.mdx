@@ -53,9 +53,9 @@ justui init --preset default
 This command performs the following steps:
 
 1. **Project Verification**: Ensures the command is called from a Flutter project root folder that has a `pubspec.yaml` file.
-2. **Interactive Configuration**: Prompts you to choose the preset (`default` or `neobrutalism`), color space engine (`hsl`, `oklch`, or `hsluv`), destination folder for components (default: `lib/widgets`), tokens folder (default: `lib/tokens`), shared components folder (default: `lib/widgets/shared`), and your brand seed color code (HEX format).
+2. **Interactive Configuration** Choose a preset, directories, and neutral tint in the prompts. For a scripted setup, pass `--tint warm`, `--tint graphite`, or `--tint-hue 210`.
 3. **Configuration Creation**: Generates a configuration file `justui.config.yaml` that stores your folder and preset preferences.
-4. **Theme Scaffolding**: Extracts local tokens/core files and creates a theme initialization file `lib/core/theme/just_theme.dart` using your seed color and chosen preset.
+4. **Theme Scaffolding** The CLI creates both themes with `JustThemeData.inkAndPaper` in `lib/core/theme/just_theme.dart`. Fonts go into `assets/fonts/` and are registered in `pubspec.yaml` unless you pass `--no-font`.
 
 ### 2. Installing Components (`justui add`)
 

@@ -137,18 +137,18 @@ Widget buildInlineToast(BuildContext context) {
 
 `context.justToast.show(...)` accepts the following parameters:
 
-| Parameter             | Data Type                      | Default Value          | Description                                                                                        |
-| :-------------------- | :----------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------- |
-| `message`             | `String`                       | _Required_             | The primary title/message text displayed in the notification.                                      |
-| `description`         | `String?`                      | `null`                 | Optional secondary description text rendered below `message`.                                      |
-| `variant`             | `ToastVariant`                 | `ToastVariant.info`    | Color and status variant: `.info` (blue), `.success` (green), `.warning` (orange), `.error` (red). |
-| `duration`            | `Duration`                     | `Duration(seconds: 3)` | Time duration before the toast automatically fades out.                                            |
-| `style`               | `JustToastStyle?`              | `null`                 | Direct per-instance style overrides (padding, borderColor, borderWidth, colors, shadow).           |
-| `icon`                | `Widget?`                      | `null`                 | Prepend widget (typically a status icon) placed before the message text.                           |
-| `action`              | `Widget?`                      | `null`                 | Custom control widget (typically a text button) placed at the trailing end.                        |
-| `onDismissed`         | `VoidCallback?`                | `null`                 | Callback fired immediately after the toast has completed its exit transition.                      |
-| `animationController` | `AnimationController?`         | `null`                 | Overrides the default entry and exit transition timeline.                                          |
-| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                 | Custom layout animation transitions.                                                               |
+| Parameter             | Data Type                      | Default Value          | Description                                                                                                                     |
+| :-------------------- | :----------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| `message`             | `String`                       | _Required_             | The primary title/message text displayed in the notification.                                                                   |
+| `description`         | `String?`                      | `null`                 | Optional secondary description text rendered below `message`.                                                                   |
+| `variant`             | `ToastVariant`                 | `ToastVariant.info`    | Status and icon variant. `.info` uses neutral roles; `.success`, `.warning`, and `.error` use their corresponding status roles. |
+| `duration`            | `Duration`                     | `Duration(seconds: 3)` | Time duration before the toast automatically fades out.                                                                         |
+| `style`               | `JustToastStyle?`              | `null`                 | Direct per-instance style overrides (padding, borderColor, borderWidth, colors, shadow).                                        |
+| `icon`                | `Widget?`                      | `null`                 | Prepend widget (typically a status icon) placed before the message text.                                                        |
+| `action`              | `Widget?`                      | `null`                 | Custom control widget (typically a text button) placed at the trailing end.                                                     |
+| `onDismissed`         | `VoidCallback?`                | `null`                 | Callback fired immediately after the toast has completed its exit transition.                                                   |
+| `animationController` | `AnimationController?`         | `null`                 | Overrides the default entry and exit transition timeline.                                                                       |
+| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                 | Custom layout animation transitions.                                                                                            |
 
 ### JustToastSurface
 
@@ -181,7 +181,7 @@ The visual appearance of toasts automatically adjusts to the active theme preset
   - Features soft shadows (`shadows.md`) to float above standard elements.
 
 - **Neobrutalism Preset**:
-  - Rendered with a solid black border (`colors.textPrimary`) of thickness `2.5`.
+  - Uses a 2.5 dp border in the active ink color.
   - Drop shadow is rendered as a flat offset shadow (`shadows.sm`).
   - Utilizes immediate transitions (`animations.instant`) to eliminate visual lag.
 

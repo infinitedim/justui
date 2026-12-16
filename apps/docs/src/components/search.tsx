@@ -53,7 +53,7 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
         }}
         className="fumadocs-theme border-border max-w-2xl rounded-lg border-(length:--just-border-width) [box-shadow:var(--just-shadow-solid)]"
       >
-        <SearchDialogHeader className="border-border focus-within:ring-accent-text focus-within:ring-2 focus-within:ring-inset">
+        <SearchDialogHeader className="border-border focus-within:ring-focus focus-within:ring-2 focus-within:ring-inset">
           <SearchDialogInput />
         </SearchDialogHeader>
         {/* Fumadocs scrolls the active option inside the listbox. */}

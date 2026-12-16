@@ -105,7 +105,7 @@ Kamu dapat memodifikasi posisi dialog (misalnya menempel di bagian atas seperti 
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Colors, Icons;
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
 import 'package:your_app/widgets/button/just_button.dart';
 import 'package:your_app/widgets/dialog/just_dialog.dart';
@@ -114,13 +114,13 @@ void showTopNotificationDialog(BuildContext context) {
   context.justDialog.show(
     position: .top,
     barrierDismissable: true,
-    barrierColor: Colors.black26,
+    barrierColor: context.justColors.scrim,
     content: Container(
       padding: .all(context.justSpacing.md),
       child: Row(
         spacing: context.justSpacing.sm,
         children: [
-          const Icon(Icons.info_outline, color: Colors.blue),
+          Icon(Icons.info_outline, color: context.justColors.textPrimary),
           const Expanded(
             child: Text('New updates are available for your application.'),
           ),
@@ -224,7 +224,7 @@ Tampilan visual dialog menyesuaikan dengan preset aktif:
   - Bayangan dirender secara dinamis menggunakan `shadows.lg` untuk melayang di atas lapisan lain.
 
 - **Preset Neobrutalism**:
-  - Kontainer dialog memiliki garis batas hitam tebal (`colors.textPrimary`) dengan ketebalan `2.5`.
+  - Kontainer dialog memakai border 2.5 dp dengan warna tinta aktif.
   - Bayangan dirender sebagai bayangan offset datar (`shadows.lg`).
   - Menggunakan transisi cepat (`animations.instant`) untuk menghilangkan kelambatan visual.
 

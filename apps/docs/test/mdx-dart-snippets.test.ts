@@ -34,6 +34,7 @@ function extractDartSnippets(mdxContent: string): Array<string> {
 const FOUNDATION_OR_TOKEN_PREFIXES = [
   'JustUI',
   'JustTheme',
+  'JustTint',
   'JustColor',
   'JustMotion',
   'JustRadius',

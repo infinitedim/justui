@@ -9,7 +9,15 @@ import {
   visitAs,
 } from './helpers';
 
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const WCAG_DOCS_AAA = [
+  'wcag2a',
+  'wcag2aa',
+  'wcag21a',
+  'wcag21aa',
+  'wcag22aa',
+  'wcag2aaa',
+];
 
 /**
  * The components page is long and loads its live parts near the viewport,
@@ -31,7 +39,7 @@ async function runnerViolations(page: Page): Promise<Array<unknown>> {
     }
     const id = await runner.getAttribute('aria-labelledby');
     const results = await new AxeBuilder({ page })
-      .withTags(WCAG)
+      .withTags(WCAG_AA)
       .include(`section[aria-labelledby="${id ?? ''}"]`)
       .analyze();
     violations.push(...results.violations);
@@ -45,8 +53,6 @@ test.describe('Accessibility (WCAG AA Compliance)', () => {
     { path: '/id', status: 200 },
     { path: '/en/docs/components', status: 200 },
     { path: '/id/docs/components', status: 200 },
-    { path: '/en/docs/introduction', status: 200 },
-    { path: '/id/docs/introduction', status: 200 },
     { path: '/en/buton', status: 404 },
   ];
 
@@ -73,7 +79,7 @@ test.describe('Accessibility (WCAG AA Compliance)', () => {
             await flutterSettled(page);
           }
           const results = await new AxeBuilder({ page })
-            .withTags(WCAG)
+            .withTags(WCAG_AA)
             .analyze();
           expect(results.violations).toEqual([]);
         });
@@ -92,4 +98,62 @@ test.describe('Accessibility (WCAG AA Compliance)', () => {
     await page.keyboard.press('Escape');
     await expect(searchDialog).not.toBeVisible();
   });
+});
+
+test.describe('Accessibility (Docs WCAG 2.2 AA & AAA Compliance)', () => {
+  const docsRoutes = [
+    '/en/docs/introduction',
+    '/id/docs/introduction',
+    '/en/docs/theming',
+    '/en/docs/tokens/colors',
+    '/en/docs/components/button',
+  ];
+
+  for (const path of docsRoutes) {
+    for (const preset of PRESETS) {
+      for (const theme of THEMES) {
+        test(`meets WCAG 2.2 AA and AAA on ${path} (${preset}, ${theme})`, async ({
+          page,
+        }) => {
+          await visitAs(page, preset, theme);
+          const response = await page.goto(path);
+          expect(response?.status()).toBe(200);
+          await fontsReady(page);
+          await flutterSettled(page);
+          const results = await new AxeBuilder({ page })
+            .withTags(WCAG_DOCS_AAA)
+            .analyze();
+          expect(results.violations).toEqual([]);
+        });
+      }
+    }
+  }
+
+  for (const preset of PRESETS) {
+    for (const theme of THEMES) {
+      test(`meets WCAG 2.2 AA and AAA on CheckoutDemo preview and dialog (${preset}, ${theme})`, async ({
+        page,
+      }) => {
+        await visitAs(page, preset, theme);
+        await page.goto('/en/docs/components/button');
+        await fontsReady(page);
+
+        await page.getByRole('tab', { name: 'Preview' }).click();
+        await expect(
+          page.getByRole('button', { name: 'Pay now' })
+        ).toBeVisible();
+        const previewScan = await new AxeBuilder({ page })
+          .withTags(WCAG_DOCS_AAA)
+          .analyze();
+        expect(previewScan.violations).toEqual([]);
+
+        await page.getByRole('button', { name: 'Discard order' }).click();
+        await expect(page.getByRole('alertdialog')).toBeVisible();
+        const dialogScan = await new AxeBuilder({ page })
+          .withTags(WCAG_DOCS_AAA)
+          .analyze();
+        expect(dialogScan.violations).toEqual([]);
+      });
+    }
+  }
 });

@@ -93,6 +93,9 @@ describe('CustomSearchDialog Component', () => {
     expect(input).toBeInTheDocument();
     expect(input).not.toHaveAttribute('placeholder');
     expect(screen.getByTestId('search-content')).toHaveClass('fumadocs-theme');
+    expect(screen.getByTestId('search-header')).toHaveClass(
+      'focus-within:ring-focus'
+    );
     expect(screen.getByTestId('search-header')).toContainElement(input);
 
     // Verify list renders empty state when data is 'empty'

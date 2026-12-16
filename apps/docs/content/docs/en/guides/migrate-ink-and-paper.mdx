@@ -1,0 +1,42 @@
+---
+title: Migrate to Ink and Paper
+description: Update a seed-based JustUI project to Ink and Paper roles and tint.
+---
+
+## 1. Update the CLI and check the project
+
+Install the CLI version that ships Ink and Paper and run `justui doctor` from your Flutter project root. Review warnings about older tokens or missing fonts. Review local changes with `justui diff` and update installed components with `justui update`.
+
+## 2. Replace seed configuration
+
+Replace `JustThemeData.fromSeed` with `JustThemeData.inkAndPaper(brightness: ...)` for both themes. On new projects use `justui init --tint warm`, `--tint graphite`, or `--tint-hue 210`. The deprecated `--seed` keeps the old seed's OKLCH hue as a neutral tint; a seed without a hue uses warm.
+
+The CLI copies Plus Jakarta Sans and IBM Plex Mono to `assets/fonts/` and records them in `pubspec.yaml`. Use `--no-font` when you handle font installation yourself.
+
+## 3. Replace legacy roles
+
+| Old role                                       | Ink and Paper replacement                                           |
+| :--------------------------------------------- | :------------------------------------------------------------------ |
+| `background`                                   | `canvas`                                                            |
+| `card`                                         | `surface`                                                           |
+| `elevated`                                     | `raised`                                                            |
+| `muted`                                        | `hoverFill`                                                         |
+| `overlay`                                      | `scrim`                                                             |
+| `textPrimary`, `textSecondary`, `textDisabled` | `textPrimary`, `textSecondary`, `textDisabled`                      |
+| `textInverse`                                  | `onInverse`                                                         |
+| `borderFocus`                                  | `focusRing`                                                         |
+| `borderError`                                  | `error`                                                             |
+| `success`, `warning`, `error`                  | `success`, `warning`, `error`                                       |
+| `borderDefault`                                | `borderSubtle` for dividers, `borderControl` for control edges      |
+| `info`                                         | `textPrimary` for neutral information, paired with a glyph and text |
+
+Use `inverse` with `onInverse`. New roles such as `textTertiary`, `selection`, and `inversePressed` let you distinguish hierarchy and interaction without adding an accent color. See the complete [color role reference](../tokens/colors).
+
+## 4. Review your overrides
+
+- Replace `DefaultShadowSchemeLight`, `DefaultShadowSchemeDark`, and `TintedShadowScheme` with the preset shadow scheme from `inkAndPaper`. Default uses `InkShadowScheme`.
+- Use `JustColorScheme` for widget roles and `JustBrandPalette` for palette values. To keep exact colors from your old theme, pass explicit light and dark `CustomColorScheme.roles` to `copyWith` as shown in [Custom Theme](./custom-theme).
+- Review badge variants. Informational badges use neutral roles. Status badges need a visible label and a glyph, including when color is unavailable.
+- Check light and dark, then repeat in high contrast. Use [Accessibility Guidelines](./accessibility) to check contrast, controls, and keyboard focus.
+
+Run `justui doctor` again after reviewing the changes.

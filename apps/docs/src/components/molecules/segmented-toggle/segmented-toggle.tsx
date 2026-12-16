@@ -22,7 +22,7 @@ export interface SegmentedToggleProps<T extends string> {
 
 /**
  * Compact segmented control. Every option is visible; the active one is
- * filled with the accent. Follows the active preset: border width, corner
+ * filled with the inverse role. Follows the active preset: border width, corner
  * radius and the xs offset shadow all come from --just-* tokens.
  */
 export function SegmentedToggle<T extends string>({
@@ -37,7 +37,7 @@ export function SegmentedToggle<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'bg-card border-border inline-flex overflow-hidden',
+        'bg-card inline-flex overflow-hidden border-(--just-part-control-border)',
         'rounded-(--just-radius-md) border-(length:--just-border-width) shadow-xs',
         className
       )}
@@ -52,12 +52,12 @@ export function SegmentedToggle<T extends string>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'h-7 px-2.5 font-mono text-xs transition-colors',
+              'h-7 px-2.5 text-xs transition-colors',
               index > 0 &&
-                'border-border border-l-(length:--just-border-width)',
+                'border-l-(length:--just-border-width) border-(--just-part-control-border)',
               active
-                ? 'bg-accent text-accent-foreground font-semibold'
-                : 'text-muted hover:text-foreground font-normal'
+                ? 'bg-inverse text-on-inverse font-semibold'
+                : 'text-tertiary hover:text-foreground font-normal'
             )}
           >
             {option.label}

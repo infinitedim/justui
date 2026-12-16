@@ -1,0 +1,42 @@
+---
+title: Migrasi ke Ink and Paper
+description: Pindahkan proyek JustUI berbasis seed ke role dan tint Ink and Paper.
+---
+
+## 1. Perbarui CLI dan periksa proyek
+
+Pasang versi CLI yang menyertakan Ink and Paper, lalu jalankan `justui doctor` dari root proyek Flutter. Periksa peringatan tentang token lama atau font yang belum tersedia. Tinjau perubahan lokal dengan `justui diff`, lalu perbarui komponen yang terpasang dengan `justui update`.
+
+## 2. Ganti konfigurasi seed
+
+Ganti `JustThemeData.fromSeed` dengan `JustThemeData.inkAndPaper(brightness: ...)` pada kedua tema. Untuk proyek baru gunakan `justui init --tint warm`, `--tint graphite`, atau `--tint-hue 210`. Opsi `--seed` yang sudah deprecated mengambil hue OKLCH dari seed lama sebagai tint netral. Jika seed tidak memiliki hue, CLI memakai warm.
+
+CLI menyalin Plus Jakarta Sans dan IBM Plex Mono ke `assets/fonts/` dan mendaftarkannya di `pubspec.yaml`. Gunakan `--no-font` jika kamu memasang font sendiri.
+
+## 3. Ganti role lama
+
+| Role lama                                      | Pengganti di Ink and Paper                                        |
+| :--------------------------------------------- | :---------------------------------------------------------------- |
+| `background`                                   | `canvas`                                                          |
+| `card`                                         | `surface`                                                         |
+| `elevated`                                     | `raised`                                                          |
+| `muted`                                        | `hoverFill`                                                       |
+| `overlay`                                      | `scrim`                                                           |
+| `textPrimary`, `textSecondary`, `textDisabled` | `textPrimary`, `textSecondary`, `textDisabled`                    |
+| `textInverse`                                  | `onInverse`                                                       |
+| `borderFocus`                                  | `focusRing`                                                       |
+| `borderError`                                  | `error`                                                           |
+| `success`, `warning`, `error`                  | `success`, `warning`, `error`                                     |
+| `borderDefault`                                | `borderSubtle` untuk pemisah, `borderControl` untuk batas kontrol |
+| `info`                                         | `textPrimary` untuk informasi, dipadukan dengan ikon dan teks     |
+
+Padukan `inverse` dengan `onInverse`. Role baru seperti `textTertiary`, `selection`, dan `inversePressed` membedakan hierarki dan interaksi tanpa menambah warna aksen. Semua role tercantum di [referensi warna](../tokens/colors).
+
+## 4. Tinjau warna dan gaya kustom
+
+- Ganti `DefaultShadowSchemeLight`, `DefaultShadowSchemeDark`, dan `TintedShadowScheme` dengan skema bayangan dari preset `inkAndPaper`. Default memakai `InkShadowScheme`.
+- Gunakan `JustColorScheme` untuk role widget dan `JustBrandPalette` untuk nilai palet. Untuk mempertahankan warna lama, teruskan `CustomColorScheme.roles` terang dan gelap secara eksplisit ke `copyWith`, seperti pada [Tema Kustom](./custom-theme).
+- Periksa varian badge. Badge informasi memakai role netral. Tampilkan label dan ikon pada badge status supaya maknanya tetap jelas saat warna tidak tersedia.
+- Periksa tema terang, gelap, dan kontras tinggi. Ikuti [Panduan Aksesibilitas](./accessibility) untuk menguji kontras, kontrol, dan fokus keyboard.
+
+Jalankan kembali `justui doctor` setelah meninjau perubahan.

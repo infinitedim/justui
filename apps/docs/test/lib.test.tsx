@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
+import { isValidElement } from 'react';
 
 import {
   htmlLang,
@@ -81,6 +82,15 @@ describe('Library Helpers (layout.shared)', () => {
       const options = baseOptions('en');
       expect(options.i18n).toBe(true);
       expect(options.nav?.url).toBe('/en');
+      const title = options.nav?.title;
+      expect(isValidElement(title)).toBe(true);
+      if (!isValidElement(title))
+        throw new Error('Expected a wordmark element');
+      const { container } = render(title);
+      const wordmark = container.querySelector('span');
+      expect(wordmark).toHaveTextContent('justui');
+      expect(wordmark).toHaveClass('text-foreground');
+      expect(wordmark).not.toHaveClass('font-mono');
     });
 
     it.each(locales)('provides a named GitHub icon link in %s', (locale) => {

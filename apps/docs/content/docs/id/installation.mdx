@@ -45,7 +45,9 @@ Jalankan perintah berikut di direktori root proyek Flutter kamu:
 justui init
 ```
 
-Panduan interaktif akan membuat file konfigurasi `justui.config.yaml` dan menyiapkan file tema di `lib/core/theme/just_theme.dart`. Kamu juga akan ditanya pilihan preset visual utama (`default` atau `neobrutalism`).
+Wizard menulis tema Ink and Paper terang dan gelap di `lib/core/theme/just_theme.dart`. Kamu bisa memilih tint dan preset lewat prompt, atau memakai `justui init -y --tint graphite`. Untuk hue netral kustom, teruskan `--tint-hue 210`.
+
+CLI menyalin Plus Jakarta Sans dan IBM Plex Mono ke `assets/fonts/` dan mendaftarkannya di `pubspec.yaml`. Gunakan `--no-font` jika kamu mengatur font sendiri. Lihat [Setup CLI](./cli-setup) untuk opsi init lain.
 
 Setelah `justui init` selesai, pastikan `justui.config.yaml` dan `lib/core/theme/just_theme.dart` ada di proyek Flutter kamu. Lanjutkan ke [Quick Start](./quick-start) untuk menambahkan dan memakai komponen pertama.
 

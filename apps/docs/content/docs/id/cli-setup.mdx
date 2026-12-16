@@ -46,7 +46,7 @@ color_space: hsl
 dart_target: standard
 ```
 
-> **Catatan**: Warna seed merek tidak disimpan di `justui.config.yaml`. Sebagai gantinya, `justui init` menerima warna seed lewat `--seed` (atau prompt interaktif) lalu menulis tema hasilnya ke `lib/core/theme/just_theme.dart`.
+> Tint disimpan dalam tema Dart terang dan gelap yang dibuat di `lib/core/theme/just_theme.dart`. Pilih lewat prompt atau gunakan salah satu opsi tint di bawah.
 
 ---
 
@@ -98,14 +98,17 @@ Menginisialisasi konfigurasi dasar JustUI, file lokal tokens/core, dan tema awal
 
 - **Opsi/Parameter**:
   - `--preset <PRESET>`: Preset desain visual (`default` / `d`, atau `neobrutalism` / `neo`).
-  - `--color-space <COLOR_SPACE>`: Engine color space untuk generasi palet dinamis (`hsl`, `oklch`, `hsluv`).
+  - `--color-space <COLOR_SPACE>`: Pengaturan kompatibilitas untuk proyek yang masih memakai engine color space (`hsl`, `oklch`, `hsluv`). Tint netral Ink and Paper selalu memakai OKLCH.
   - `--components-dir <DIR>`: Direktori target komponen UI (default: `lib/widgets`).
   - `--tokens-dir <DIR>`: Direktori target design tokens (default: `lib/tokens`).
   - `--dart-target <TARGET>`: Override sintaks konstruktor Dart target (`primary`, `standard`).
-  - `--seed <HEX>`: Warna seed merek utama dalam format hex (misalnya `#3b82f6` atau `3b82f6`).
+  - `--tint <TINT>`: Pilih tint netral warm (bawaan) atau graphite.
+  - `--tint-hue <DEGREES>`: Tentukan hue netral kustom dari `0` sampai `359` derajat.
+  - `--no-font`: Lewati penyalinan dan pendaftaran Plus Jakarta Sans dan IBM Plex Mono.
+  - `--seed <HEX>`: Deprecated. Mengubah hue seed hex lama menjadi tint netral, atau memakai warm jika seed tidak memiliki hue.
   - `--dark`: Mengatur `justTheme` agar menunjuk ke `justThemeDark` secara default.
   - `--experimental <FEATURE>`: Mengaktifkan fitur eksperimental (misalnya `auto-detect-flutter-version`).
-- **Kegunaan**: Memverifikasi kesiapan `pubspec.yaml`, meminta input direktori dan warna seed secara interaktif (atau memakai default dengan `-y`), membuat `justui.config.yaml`, mengekstrak file lokal `tokens` dan `core`, dan menghasilkan `lib/core/theme/just_theme.dart`.
+- **Kegunaan**: Memeriksa `pubspec.yaml`, meminta path dan tint (atau memakai nilai bawaan dengan `-y`), menulis `justui.config.yaml`, lalu membuat `lib/core/theme/just_theme.dart` dengan `JustThemeData.inkAndPaper`. Secara bawaan, CLI juga memasang font di `assets/fonts/` dan mendaftarkannya di `pubspec.yaml`.
 
 ### 2. `justui add` (alias: `a`)
 
@@ -188,6 +191,8 @@ Membuat templat 4-file untuk komponen kustom lokal baru yang mematuhi standar Ju
 ### 11. `justui doctor`
 
 Menjalankan pemeriksaan kesehatan dan lingkungan terhadap toolchain Flutter/Dart, `pubspec.yaml`, `justui.config.yaml`, direktori lokal (`components_dir`, `tokens_dir`, `shared_dir`), `dart_target`, dan keterjangkauan registry.
+
+Perintah ini juga melaporkan token dari sebelum Ink and Paper dan font bawaan yang belum terdaftar jika tipografi yang disalin memerlukan font tersebut.
 
 ### 12. `justui upgrade` & `justui version`
 

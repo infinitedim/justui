@@ -1,18 +1,16 @@
 ---
 title: Typography
-description: The JustUI typography system uses Inter & JetBrains Mono, text size scale, and Fluid Typography with dynamic line height adaptation.
+description: Plus Jakarta Sans, IBM Plex Mono, and responsive text styles.
 ---
 
-The JustUI typography system is designed to produce outstanding readability across various screen sizes. Using the modern sans-serif typeface **Inter** as the default interface font and **JetBrains Mono** for numeric data or programming code elements, JustUI supports both static scaling and responsive (fluid) typography scaling.
+Ink and Paper uses Plus Jakarta Sans for interface text. The built-in type scale starts at weight 400 for readable text.
 
----
+## 1. Font family
 
-## 1. Font Family
+- **Plus Jakarta Sans** (`JustTypo.fontFamily`, Flutter family `PlusJakartaSans`) is used for labels, prose, and numbers. Use `FontFeature.tabularFigures()` when numbers must line up in Flutter, or `tabular-nums` on the web.
+- **IBM Plex Mono** (`JustTypo.monoFontFamily`, Flutter family `IBMPlexMono`) is reserved for code, terminal output, commands, paths, token names, and shortcuts.
 
-JustUI supports two main font families:
-
-- **Default Sans-Serif (`JustTypo.fontFamily`)**: Uses the **Inter** font. An ideal choice for clean, neutral, and professional UI.
-- **Monospace (`JustTypo.monoFontFamily`)**: Uses the **JetBrains Mono** font. Highly suitable for displaying code snippets, log numbers, financial data, or densely formatted metadata tags.
+`justui init` bundles both families in `assets/fonts/` and registers them in `pubspec.yaml`. Pass `--no-font` to manage your own font assets and family registration.
 
 ---
 
@@ -136,7 +134,7 @@ class TextCardWidget extends StatelessWidget {
         ),
         const SizedBox(height: 8.0),
         Text(
-          'This is a clean supporting card paragraph body using Inter.',
+          'This is a clean supporting card paragraph body using Plus Jakarta Sans.',
           style: typo.bodyMd.copyWith(
             color: context.justColors.textSecondary,
           ),

@@ -9,19 +9,27 @@ JustUI is designed with a primary focus on high performance and minimizing rebui
 
 ---
 
-## 1. Core Theming Engine Concept
+## 1. Configure an Ink and Paper theme
 
-The core of JustUI's visual customization is managed by the `JustThemeData` class. This class encapsulates all visual primitive tokens into a unified configuration:
+Build a light and a dark theme with `JustThemeData.inkAndPaper` and pass them to `JustThemeProvider`. The color roles follow brightness; the preset controls component shape, outlines, shadows, and press motion. Typography uses Plus Jakarta Sans for interface text and IBM Plex Mono for code.
 
-- **Colors (`JustColorScheme`)**: A collection of semantic colors and surface colors (background, card, textPrimary, borderFocus, etc.).
-- **Typography (`JustTypographyScheme`)**: A modern typography scale based on the Inter font (or JetBrains Mono for monospace) with support for fluid typography.
-- **Spacing (`JustSpacingScheme`)**: Margin and padding distances based on 4px multiples.
-- **Radius (`JustRadiusScheme`)**: Corner rounding for components and containers.
-- **Shadows (`JustShadowScheme`)**: Multi-layer shadow depth.
-- **Animations (`JustMotionProfile`)**: Animation duration and easing curves (standard, expressive, compact, neobrutalism, and reduced).
-- **Preset (`JustThemePreset`)**: The main visual style determiner (modern default vs neobrutalism).
+`JustTint.warm` is the default. Choose `JustTint.graphite` for cooler neutrals, or pass `JustTint(hue: 210)` for a custom neutral hue. The status colors stay fixed. High contrast preserves the canvas and status roles, while strengthening text, borders, and focus.
 
-The system distributes this configuration throughout the widget tree using `JustThemeProvider`.
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+final JustThemeData lightTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint.graphite,
+);
+final JustThemeData darkTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  tint: JustTint.graphite,
+);
+```
+
+See [Custom Theme](./guides/custom-theme) for role overrides and [Migrate to Ink and Paper](./guides/migrate-ink-and-paper) for the deprecated `fromSeed` API.
 
 ---
 
@@ -134,7 +142,7 @@ Widget build(BuildContext context) {
   final spacing = context.justSpacing;
 
   return Container(
-    color: colors.background,
+    color: colors.canvas,
     padding: .all(spacing.md),
     child: const Text('JustUI'),
   );

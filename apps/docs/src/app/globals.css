@@ -45,23 +45,6 @@
   --color-syn-number: var(--just-text-secondary);
   --color-syn-comment: var(--just-text-tertiary);
 
-  /* Transitional aliases: kept until P7 sweeps remaining docs components */
-  --color-accent: var(--just-inverse);
-  --color-accent-foreground: var(--just-on-inverse);
-  --color-accent-text: var(--just-text-primary);
-  --color-accent-light: var(--just-inverse-hover);
-  --color-accent-dark: var(--just-inverse-hover);
-  --color-accent-deep: var(--just-inverse-hover);
-  --color-accent-muted: var(--just-hover-fill);
-  --color-surface-muted: var(--just-hover-fill);
-  --color-muted: var(--just-text-tertiary);
-  --color-fill: var(--just-sunken);
-  --color-surface: var(--just-surface);
-  --color-destructive: var(--just-error);
-  --color-destructive-solid: var(--just-error);
-  --color-on-destructive: var(--just-on-inverse);
-  --color-info: var(--just-text-primary);
-
   /* Scoped Ink and Paper utilities used by landing, catalog, 404, and runner-kit */
   --color-ip-canvas: var(--ip-canvas);
   --color-ip-surface: var(--ip-surface);
@@ -385,7 +368,6 @@ code.shiki:not(.not-fumadocs-code *)
   [class*='bg-ip-inverse'],
   [class*='bg-primary-bg'],
   [class*='bg-fd-primary'],
-  [class*='bg-accent'],
   [class*='bg-(--ip-part-primary-bg)'] {
     border-style: solid;
     border-color: ButtonBorder;
@@ -395,7 +377,6 @@ code.shiki:not(.not-fumadocs-code *)
   [class*='bg-ip-inverse']:not([class*='border-']),
   [class*='bg-primary-bg']:not([class*='border-']),
   [class*='bg-fd-primary']:not([class*='border-']),
-  [class*='bg-accent']:not([class*='border-']),
   [class*='bg-(--ip-part-primary-bg)']:not([class*='border-']) {
     border-width: 1px;
   }

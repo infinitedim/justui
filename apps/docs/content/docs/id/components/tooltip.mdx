@@ -125,12 +125,12 @@ Widget buildInlineTooltipBubble(BuildContext context) {
 Balon tooltip melayang menyesuaikan dengan preset tema aktif:
 
 - **Preset Default**:
-  - Kontainer tooltip menggunakan latar belakang gelap ber-kontras tinggi dengan sudut melengkung halus (`radius.sm`).
+  - Tooltip memakai warna `inverse` dengan teks `onInverse` dan sudut dari `radius.sm`.
   - Menganimasikan masuk dengan transisi pembesaran/fade.
   - Secara otomatis menempatkan diri berdasarkan batas layar saat diatur ke `TooltipPosition.auto` untuk menghindari terpotong.
 
 - **Preset Neobrutalism**:
-  - Kontainer balon didesain dengan latar belakang putih pekat (atau aksen kontras tinggi) dan garis batas hitam tebal (`2.5`).
+  - Tooltip memakai outline tinta. Gunakan `JustTooltipStyle` untuk mengubah warnanya.
   - Menggunakan transisi instan (`animations.instant`) untuk menghilangkan kelambatan visual.
 
 ### Aksesibilitas (Standar WCAG AA)

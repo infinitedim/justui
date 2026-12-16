@@ -1,18 +1,16 @@
 ---
-title: Typography
-description: Sistem tipografi JustUI menggunakan Inter & JetBrains Mono, skala ukuran teks, serta Fluid Typography dengan adaptasi tinggi baris dinamis.
+title: Tipografi
+description: Plus Jakarta Sans, IBM Plex Mono, dan gaya teks responsif.
 ---
 
-Sistem tipografi JustUI dirancang untuk menghasilkan keterbacaan yang luar biasa di berbagai ukuran layar. Menggunakan jenis huruf sans-serif modern **Inter** sebagai antarmuka default dan **JetBrains Mono** untuk elemen data numerik atau kode pemrograman, JustUI mendukung penskalaan statis dan penskalaan responsif (fluid typography).
+Ink and Paper menggunakan Plus Jakarta Sans untuk teks antarmuka. Skala tipografi bawaan mulai dari bobot 400 untuk teks yang perlu dibaca.
 
----
+## 1. Font family
 
-## 1. Font Family
+- **Plus Jakarta Sans** (`JustTypo.fontFamily`, family Flutter `PlusJakartaSans`) digunakan untuk label, isi teks, dan angka. Gunakan `FontFeature.tabularFigures()` untuk meratakan angka di Flutter, atau `tabular-nums` untuk web.
+- **IBM Plex Mono** (`JustTypo.monoFontFamily`, family Flutter `IBMPlexMono`) khusus untuk kode, output terminal, perintah, path, nama token, dan shortcut keyboard.
 
-JustUI mendukung dua keluarga font utama:
-
-- **Default Sans-Serif (`JustTypo.fontFamily`)**: Menggunakan font **Inter**. Pilihan ideal untuk UI yang bersih, netral, dan profesional.
-- **Monospace (`JustTypo.monoFontFamily`)**: Menggunakan font **JetBrains Mono**. Sangat cocok untuk menampilkan potongan kode, angka log, data keuangan, atau tag metadata berformat padat.
+`justui init` menyalin kedua family ke `assets/fonts/` dan mendaftarkannya di `pubspec.yaml`. Gunakan `--no-font` kalau kamu akan mengatur aset dan pendaftaran font sendiri.
 
 ---
 
@@ -136,7 +134,7 @@ class TextCardWidget extends StatelessWidget {
         ),
         const SizedBox(height: 8.0),
         Text(
-          'This is a clean supporting card paragraph body using Inter.',
+          'This is a clean supporting card paragraph body using Plus Jakarta Sans.',
           style: typo.bodyMd.copyWith(
             color: context.justColors.textSecondary,
           ),

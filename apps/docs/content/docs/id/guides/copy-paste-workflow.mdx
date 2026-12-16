@@ -53,9 +53,9 @@ justui init --preset default
 Perintah ini akan melakukan langkah-langkah berikut:
 
 1. **Verifikasi Proyek**: Memastikan perintah dipanggil dari folder root proyek Flutter yang memiliki berkas `pubspec.yaml`.
-2. **Konfigurasi Interaktif**: Meminta kamu memilih preset (`default` atau `neobrutalism`), color space engine (`hsl`, `oklch`, atau `hsluv`), folder tujuan untuk komponen (default: `lib/widgets`), folder token (default: `lib/tokens`), folder komponen bersama (default: `lib/widgets/shared`), serta kode warna seed merek (format HEX).
+2. **Konfigurasi Interaktif** Pilih preset, folder, dan tint netral lewat prompt. Untuk mengatur lewat skrip, gunakan `--tint warm`, `--tint graphite`, atau `--tint-hue 210`.
 3. **Pembuatan Konfigurasi**: Menghasilkan berkas konfigurasi `justui.config.yaml` yang menyimpan preferensi folder dan preset kamu.
-4. **Scaffolding Tema**: Mengekstrak file lokal tokens/core dan membuat berkas inisialisasi tema `lib/core/theme/just_theme.dart` sesuai warna seed dan preset pilihan kamu.
+4. **Scaffolding Tema** CLI membuat kedua tema dengan `JustThemeData.inkAndPaper` di `lib/core/theme/just_theme.dart`. Font disalin ke `assets/fonts/` dan didaftarkan di `pubspec.yaml` kecuali kamu memakai `--no-font`.
 
 ### 2. Memasang Komponen (`justui add`)
 

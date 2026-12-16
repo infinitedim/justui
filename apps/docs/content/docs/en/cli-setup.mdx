@@ -46,7 +46,7 @@ color_space: hsl
 dart_target: standard
 ```
 
-> **Note**: Your brand seed color is not stored in `justui.config.yaml`. Instead, `justui init` accepts it via `--seed` (or the interactive prompt) and writes the generated themes into `lib/core/theme/just_theme.dart`.
+> The tint stays in the generated light and dark Dart themes in `lib/core/theme/just_theme.dart`. Choose it in the prompts or pass one of the tint flags below.
 
 ---
 
@@ -98,14 +98,17 @@ Initializes the basic JustUI configuration, local tokens/core files, and bootstr
 
 - **Options/Parameters**:
   - `--preset <PRESET>`: Visual style preset (`default` / `d`, or `neobrutalism` / `neo`).
-  - `--color-space <COLOR_SPACE>`: Color space engine for dynamic palette generation (`hsl`, `oklch`, `hsluv`).
+  - `--color-space <COLOR_SPACE>`: Compatibility setting for projects that still use the color-space engine (`hsl`, `oklch`, `hsluv`). Ink and Paper neutral tints always use OKLCH.
   - `--components-dir <DIR>`: Target UI components directory (default: `lib/widgets`).
   - `--tokens-dir <DIR>`: Target design tokens directory (default: `lib/tokens`).
   - `--dart-target <TARGET>`: Target Dart constructor syntax override (`primary`, `standard`).
-  - `--seed <HEX>`: Primary brand seed color in hex format (e.g. `#3b82f6` or `3b82f6`).
+  - `--tint <TINT>`: Select the warm (default) or graphite neutral tint.
+  - `--tint-hue <DEGREES>`: Set a custom neutral hue from `0` to `359` degrees.
+  - `--no-font`: Skip copying and registering Plus Jakarta Sans and IBM Plex Mono.
+  - `--seed <HEX>`: Deprecated. Converts the hue of an old hex seed into a neutral tint, or uses warm for a seed without a hue.
   - `--dark`: Configures `justTheme` to point to `justThemeDark` by default.
   - `--experimental <FEATURE>`: Activates an experimental feature (such as `auto-detect-flutter-version`).
-- **Usage**: Verifies `pubspec.yaml` exists, prompts for directories and seed color (or uses defaults with `-y`), creates `justui.config.yaml`, extracts local `tokens` and `core` files, and generates `lib/core/theme/just_theme.dart`.
+- **Usage**: Verifies `pubspec.yaml`, asks for paths and tint (or uses defaults with `-y`), writes `justui.config.yaml`, and creates `lib/core/theme/just_theme.dart` using `JustThemeData.inkAndPaper`. By default it also installs fonts in `assets/fonts/` and registers them in `pubspec.yaml`.
 
 ### 2. `justui add` (alias: `a`)
 
@@ -188,6 +191,8 @@ Creates a 4-file template for a new local custom component that complies with Ju
 ### 11. `justui doctor`
 
 Performs health and environment diagnostics on your Flutter/Dart toolchain, `pubspec.yaml`, `justui.config.yaml`, local directories (`components_dir`, `tokens_dir`, `shared_dir`), `dart_target`, and registry reachability.
+
+It also reports tokens copied before Ink and Paper and missing default font registration when the copied typography expects those families.
 
 ### 12. `justui upgrade` & `justui version`
 
