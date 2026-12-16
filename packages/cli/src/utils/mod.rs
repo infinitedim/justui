@@ -8,6 +8,7 @@ pub mod fvm_detector;
 pub mod http_client;
 pub mod import_rewriter;
 pub mod logger;
+pub mod oklch;
 pub mod path_guard;
 pub mod prompt;
 pub mod pubspec_editor;

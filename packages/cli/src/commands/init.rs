@@ -1,17 +1,29 @@
 #![expect(
     clippy::missing_errors_doc,
-    clippy::missing_panics_doc,
     clippy::too_many_lines,
-    clippy::unwrap_used,
     reason = "legacy: fix when touched"
 )]
 
 use anyhow::Result;
 use regex::Regex;
 use std::io::Write;
+use std::sync::LazyLock;
 
 use crate::config::JustUIConfig;
 use crate::utils::{embedded_templates, logger, prompt, pubspec_editor};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum TintArg {
+    Warm,
+    Graphite,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TintChoice {
+    Warm,
+    Graphite,
+    Hue(u16),
+}
 
 fn to_lib_path(input: &str) -> String {
     let trimmed = input.trim();
@@ -86,6 +98,9 @@ pub struct InitArgs {
     pub experimental: Option<String>,
     pub dart_target: Option<crate::utils::env_resolver::DartTarget>,
     pub seed: Option<String>,
+    pub tint: Option<TintArg>,
+    pub tint_hue: Option<u16>,
+    pub no_font: bool,
     pub dark: bool,
 }
 
@@ -199,38 +214,12 @@ pub fn run(args: InitArgs) -> Result<()> {
         resolve_shared_dir(&raw_shared_dir, &components_dir, &shared_dir_default)
     };
 
-    let hex_regex = Regex::new(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$").unwrap();
-    let brand_color = if let Some(ref s) = args.seed {
-        let trimmed = s.trim();
-        if !hex_regex.is_match(trimmed) {
-            anyhow::bail!(
-                "Invalid HEX color format: \"{trimmed}\". Expected format e.g. #3b82f6 or 3b82f6."
-            );
-        }
-        if trimmed.starts_with('#') {
-            trimmed.to_string()
-        } else {
-            format!("#{trimmed}")
-        }
-    } else if args.auto_yes {
-        let color = "#3b82f6".to_string();
-        logger::stdout(&format!("[auto] Using brand color: {color}"));
-        color
-    } else {
-        loop {
-            let input = prompt::ask("Enter your brand seed color (HEX)", "#3b82f6")?;
-            if hex_regex.is_match(&input) {
-                break input;
-            }
-            logger::error("Invalid HEX color format. Please try again (e.g. #3b82f6 or FFF).");
-        }
-    };
-
-    let mut clean_hex = brand_color.replace('#', "").to_uppercase();
-    if clean_hex.len() == 3 {
-        clean_hex = clean_hex.chars().flat_map(|c| [c, c]).collect();
-    }
-    let hex_code = format!("0xFF{clean_hex}");
+    let tint = resolve_tint(
+        args.seed.as_deref(),
+        args.tint,
+        args.tint_hue,
+        args.auto_yes,
+    )?;
 
     if let Some(ref feat) = args.experimental
         && feat != "auto-detect-flutter-version"
@@ -254,8 +243,8 @@ pub fn run(args: InitArgs) -> Result<()> {
         tokens_dir: tokens_dir.clone(),
         shared_dir,
         registry_url: JustUIConfig::DEFAULT_REGISTRY_URL.to_string(),
-        preset: preset.clone(),
-        color_space: color_space.clone(),
+        preset,
+        color_space,
         dart_target,
     };
     for path in [
@@ -277,53 +266,23 @@ pub fn run(args: InitArgs) -> Result<()> {
         &tokens_dir,
         dart_target,
     )?;
-
     logger::success("Design tokens & Core engine scaffolded locally.");
 
     let theme_rel =
         crate::utils::path_guard::ProjectRelPath::new("lib/core/theme/just_theme.dart")?;
     let theme_path = crate::utils::path_guard::safe_join(std::path::Path::new("."), &theme_rel)?;
-    std::fs::create_dir_all("lib/core/theme")
-        .map_err(|e| anyhow::anyhow!("Failed to create lib/core/theme: {e}"))?;
 
-    let preset_param = if preset == "neobrutalism" {
-        "\n  preset: JustThemePreset.neobrutalism,"
-    } else {
-        ""
-    };
-
-    let color_space_param = match color_space.as_str() {
-        "oklch" => "\n  colorSpace: JustColorSpaceEngine.oklch,",
-        "hsluv" => "\n  colorSpace: JustColorSpaceEngine.hsluv,",
-        _ => "",
-    };
-
-    let default_theme_ref = if args.dark {
-        "justThemeDark"
-    } else {
-        "justThemeLight"
-    };
-    let theme_content = format!(
-        "import 'package:flutter/widgets.dart' show Color;\n\
-         import '../just_ui_core.dart';\n\
-         \n\
-         /// Dynamically generated light theme from brand seed color.\n\
-         final JustThemeData justThemeLight = JustThemeData.fromSeed(\n\
-           const Color({hex_code}),\n\
-           isDark: false,{preset_param}{color_space_param}\n\
-         );\n\
-         \n\
-         /// Dynamically generated dark theme from brand seed color.\n\
-         final JustThemeData justThemeDark = JustThemeData.fromSeed(\n\
-           const Color({hex_code}),\n\
-           isDark: true,{preset_param}{color_space_param}\n\
-         );\n\
-         \n\
-         /// Default bootstrap theme matching configuration.\n\
-         final JustThemeData justTheme = {default_theme_ref};\n"
-    );
-
+    let theme_content = theme_template(&config.preset, tint, args.dark);
     embedded_templates::write_scaffold(&theme_path, &theme_content)?;
+
+    if !args.no_font {
+        embedded_templates::extract_fonts(std::path::Path::new("."))?;
+        for family in pubspec_editor::register_justui_fonts(std::path::Path::new("pubspec.yaml"))? {
+            logger::info(&format!(
+                "Font family {family} already registered; leaving it unchanged."
+            ));
+        }
+    }
 
     let mut config_temp = tempfile::NamedTempFile::new_in(".")?;
     config_temp.write_all(config.to_yaml_string().as_bytes())?;
@@ -334,6 +293,109 @@ pub fn run(args: InitArgs) -> Result<()> {
     logger::success("Bootstrap theme created at lib/core/theme/just_theme.dart");
 
     Ok(())
+}
+
+fn resolve_tint(
+    seed: Option<&str>,
+    tint: Option<TintArg>,
+    tint_hue: Option<u16>,
+    auto_yes: bool,
+) -> Result<TintChoice> {
+    static HEX_SEED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+            .expect("invariant: seed hex regex is valid")
+    });
+    let tint = if let Some(s) = seed {
+        let trimmed = s.trim();
+        if !HEX_SEED.is_match(trimmed) {
+            anyhow::bail!(
+                "Invalid HEX color format: \"{trimmed}\". Expected format e.g. #3b82f6 or 3b82f6."
+            );
+        }
+        let hue = crate::utils::oklch::seed_tint_hue(trimmed)?;
+        if let Some(h) = hue {
+            logger::warning(&format!(
+                "--seed is deprecated; using tint hue {h}. Use --tint-hue {h} next time."
+            ));
+            TintChoice::Hue(h)
+        } else {
+            logger::warning("--seed is deprecated; using warm tint. Use --tint warm next time.");
+            TintChoice::Warm
+        }
+    } else if let Some(t) = tint {
+        match t {
+            TintArg::Warm => TintChoice::Warm,
+            TintArg::Graphite => TintChoice::Graphite,
+        }
+    } else if let Some(h) = tint_hue {
+        if h > 359 {
+            anyhow::bail!("Tint hue must be 0-359.");
+        }
+        TintChoice::Hue(h)
+    } else if auto_yes {
+        logger::stdout("[auto] Using tint: warm");
+        TintChoice::Warm
+    } else {
+        loop {
+            let input = prompt::ask(
+                "Choose a neutral tint: warm (default), graphite, or a hue 0-359",
+                "warm",
+            )?;
+            let input = input.trim();
+            if input.is_empty() || input.eq_ignore_ascii_case("warm") {
+                break TintChoice::Warm;
+            }
+            if input.eq_ignore_ascii_case("graphite") {
+                break TintChoice::Graphite;
+            }
+            if let Ok(h) = input.parse::<u16>()
+                && h <= 359
+            {
+                break TintChoice::Hue(h);
+            }
+            logger::error("Invalid tint. Choose warm, graphite, or a hue from 0 to 359.");
+        }
+    };
+
+    Ok(tint)
+}
+
+fn theme_template(preset: &str, tint: TintChoice, dark: bool) -> String {
+    let preset_param = if preset == "neobrutalism" {
+        "\n  preset: JustThemePreset.neobrutalism,"
+    } else {
+        ""
+    };
+
+    let tint_param = match tint {
+        TintChoice::Warm => String::new(),
+        TintChoice::Graphite => "\n  tint: JustTint.graphite,".to_string(),
+        TintChoice::Hue(h) => format!("\n  tint: JustTint(hue: {h}),"),
+    };
+
+    let default_theme_ref = if dark {
+        "justThemeDark"
+    } else {
+        "justThemeLight"
+    };
+    format!(
+        "import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,{preset_param}{tint_param}
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,{preset_param}{tint_param}
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = {default_theme_ref};
+"
+    )
 }
 
 #[cfg(test)]

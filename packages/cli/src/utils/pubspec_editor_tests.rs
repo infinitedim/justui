@@ -201,3 +201,56 @@ fn test_has_dependency_and_supports_material_ui() {
     assert!(!has_flutter_constraint_below_350(&missing));
     assert!(!supports_material_ui(&missing));
 }
+
+#[test]
+fn registers_fonts_without_reformatting_existing_yaml() {
+    let _lock = crate::utils::lock_test_mutex();
+    let dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(dir.path());
+    let pubspec = std::path::Path::new("pubspec.yaml");
+    let original = "name: example\r\nflutter: # keep\r\n    uses-material-design: true\r\n    fonts: # custom fonts\r\n    - family: 'PlusJakartaSans'\r\n      fonts: [{asset: my.ttf}]\r\nversion: 1.0.0\r\n";
+    std::fs::write(pubspec, original).unwrap();
+
+    assert_eq!(register_justui_fonts(pubspec).unwrap(), ["PlusJakartaSans"]);
+    let updated = std::fs::read_to_string(pubspec).unwrap();
+    assert!(updated.starts_with(&original.replace("version: 1.0.0\r\n", "")));
+    assert!(updated.ends_with("version: 1.0.0\r\n"));
+    assert!(has_font_family(pubspec, "PlusJakartaSans"));
+    assert!(has_font_family(pubspec, "IBMPlexMono"));
+    assert_eq!(
+        std::fs::read_to_string("pubspec.yaml.bak").unwrap(),
+        original
+    );
+    assert_eq!(
+        register_justui_fonts(pubspec).unwrap(),
+        ["PlusJakartaSans", "IBMPlexMono"]
+    );
+    assert_eq!(std::fs::read_to_string(pubspec).unwrap(), updated);
+}
+
+#[test]
+fn register_fonts_rejects_invalid_yaml_without_writing() {
+    let _lock = crate::utils::lock_test_mutex();
+    let dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(dir.path());
+    let pubspec = std::path::Path::new("pubspec.yaml");
+    let original = "name: example\nflutter:\n  fonts: [broken\n";
+    std::fs::write(pubspec, original).unwrap();
+    assert!(register_justui_fonts(pubspec).is_err());
+    assert_eq!(std::fs::read_to_string(pubspec).unwrap(), original);
+    assert!(!std::path::Path::new("pubspec.yaml.bak").exists());
+}
+
+#[test]
+fn register_fonts_rejects_pubspec_outside_the_project() {
+    let _lock = crate::utils::lock_test_mutex();
+    let project = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(project.path());
+    let pubspec = elsewhere.path().join("pubspec.yaml");
+    let original = "name: elsewhere\n";
+    std::fs::write(&pubspec, original).unwrap();
+    assert!(register_justui_fonts(&pubspec).is_err());
+    assert_eq!(std::fs::read_to_string(&pubspec).unwrap(), original);
+    assert!(!elsewhere.path().join("pubspec.yaml.bak").exists());
+}

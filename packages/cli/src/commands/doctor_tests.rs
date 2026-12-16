@@ -469,3 +469,77 @@ fn test_doctor_registry_source_check() {
 
     crate::utils::trust_store::set_test_config_dir(None);
 }
+
+#[test]
+fn doctor_checks_copied_tokens_and_declared_font_families() {
+    let _lock = crate::utils::lock_test_mutex();
+    let root = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(root.path());
+    let pubspec = Path::new("pubspec.yaml");
+    let tokens = Path::new("lib/custom/tokens");
+    let colors = tokens.join("design/colors");
+    std::fs::create_dir_all(&colors).unwrap();
+    std::fs::write(pubspec, "name: example\n").unwrap();
+    assert!(check_ink_and_paper(tokens, pubspec).is_empty());
+
+    let source = colors.join("color_tokens.dart");
+    std::fs::write(&source, "Color get background;").unwrap();
+    let checks = check_ink_and_paper(tokens, pubspec);
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0].status, CheckStatus::Warning);
+    assert!(
+        checks[0]
+            .message
+            .contains("Tokens were copied before Ink and Paper")
+    );
+
+    std::fs::write(&source, "Color get inverse;").unwrap();
+    let typography = tokens.join("typography.dart");
+    std::fs::write(
+        &typography,
+        "const fontFamily = 'PlusJakartaSans';\nconst monoFontFamily = 'IBMPlexMono';",
+    )
+    .unwrap();
+    std::fs::write(pubspec, "name: example\nflutter:\n  fonts:\n  - family: PlusJakartaSans\n    fonts: [{asset: custom.ttf}]\n").unwrap();
+    let checks = check_ink_and_paper(tokens, pubspec);
+    assert_eq!(checks.len(), 3);
+    assert_eq!(checks[0].status, CheckStatus::Ok);
+    assert_eq!(checks[1].status, CheckStatus::Ok);
+    assert_eq!(checks[2].status, CheckStatus::Warning);
+    assert!(checks[2].message.contains("IBM Plex Mono is not bundled"));
+
+    std::fs::write(&typography, "const fontFamily = 'CustomFont';\n").unwrap();
+    assert_eq!(check_ink_and_paper(tokens, pubspec).len(), 1);
+}
+
+#[test]
+fn doctor_depth_limit_keeps_search_in_the_first_four_levels() {
+    let _lock = crate::utils::lock_test_mutex();
+    let root = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(root.path());
+    std::fs::create_dir_all("tokens/a/b/c/d").unwrap();
+    std::fs::write("tokens/a/b/c/d/color_tokens.dart", "Color get inverse;").unwrap();
+    assert!(check_ink_and_paper(Path::new("tokens"), Path::new("pubspec.yaml")).is_empty());
+}
+
+#[test]
+fn doctor_detects_roles_in_the_color_schemes_part() {
+    let _lock = crate::utils::lock_test_mutex();
+    let root = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(root.path());
+    std::fs::create_dir_all("tokens/colors").unwrap();
+    std::fs::write(
+        "tokens/colors/color_tokens.dart",
+        "part 'color_schemes.dart';\n",
+    )
+    .unwrap();
+    std::fs::write(
+        "tokens/colors/color_schemes.dart",
+        "part of 'color_tokens.dart';\nabstract class JustColorScheme {\n  Color get inverse;\n}\n",
+    )
+    .unwrap();
+
+    let checks = check_ink_and_paper(Path::new("tokens"), Path::new("pubspec.yaml"));
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0].status, CheckStatus::Ok);
+}

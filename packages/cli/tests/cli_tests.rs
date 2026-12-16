@@ -1686,15 +1686,142 @@ mod cli_integration {
 
         justui()
             .current_dir(temp_dir.path())
-            .args(["init", "--seed", "#e11d48", "--dark", "-y"])
+            .args(["init", "--seed", "#3b82f6", "--dark", "-y"])
             .assert()
-            .success();
+            .success()
+            .stderr(predicate::str::contains(
+                "--seed is deprecated; using tint hue 260.",
+            ));
 
         let theme_file =
             std::fs::read_to_string(temp_dir.path().join("lib/core/theme/just_theme.dart"))
                 .unwrap();
-        assert!(theme_file.contains("0xFFE11D48"));
+        assert!(theme_file.contains("tint: JustTint(hue: 260)"));
         assert!(theme_file.contains("final JustThemeData justTheme = justThemeDark;"));
+    }
+
+    #[test]
+    fn init_tint_conflicts_and_invalid_hues_are_usage_errors() {
+        for (args, expected) in [
+            (
+                vec!["--tint", "warm", "--tint-hue", "0"],
+                vec!["--tint", "--tint-hue"],
+            ),
+            (
+                vec!["--tint", "warm", "--seed", "#fff"],
+                vec!["--tint", "--seed"],
+            ),
+            (
+                vec!["--tint-hue", "359", "--seed", "#fff"],
+                vec!["--tint-hue", "--seed"],
+            ),
+            (vec!["--tint-hue", "360"], vec!["--tint-hue"]),
+            (vec!["--tint-hue", "-1"], vec!["--tint-hue"]),
+            (vec!["--tint-hue", "3.5"], vec!["--tint-hue"]),
+        ] {
+            let assertion = justui().arg("init").args(args).assert().code(2);
+            for diagnostic in expected {
+                assert!(
+                    String::from_utf8_lossy(&assertion.get_output().stderr).contains(diagnostic),
+                    "{diagnostic}: {:?}",
+                    assertion.get_output()
+                );
+            }
+        }
+        justui()
+            .args(["init", "--help"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains(
+                "(deprecated, use --tint or --tint-hue)",
+            ));
+        justui()
+            .args(["init", "-h"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("--seed").not());
+    }
+
+    #[test]
+    fn init_bundles_fonts_and_ink_and_paper_roles() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let pubspec = path.join("pubspec.yaml");
+        let original = "name: test_app\nflutter:\n  uses-material-design: true\n";
+        std::fs::write(&pubspec, original).unwrap();
+
+        justui()
+            .current_dir(path)
+            .args(["init", "-y", "--dart-target", "standard"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("[auto] Using tint: warm"));
+        let current_pubspec = std::fs::read_to_string(&pubspec).unwrap();
+        assert!(current_pubspec.contains("uses-material-design: true"));
+        assert!(current_pubspec.contains("family: PlusJakartaSans"));
+        assert!(current_pubspec.contains("family: IBMPlexMono"));
+        assert_eq!(
+            std::fs::read_to_string(path.join("pubspec.yaml.bak")).unwrap(),
+            original
+        );
+
+        let sources =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tokens/assets/fonts");
+        let fonts = path.join("assets/fonts");
+        let files = std::fs::read_dir(&fonts)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(files.len(), 8);
+        for file in files {
+            assert_ne!(file.file_name(), "README.md");
+            assert_eq!(
+                std::fs::read(file.path()).unwrap(),
+                std::fs::read(sources.join(file.file_name())).unwrap()
+            );
+        }
+        let tokens =
+            std::fs::read_to_string(path.join("lib/tokens/colors/color_tokens.dart")).unwrap();
+        assert!(tokens.contains("part 'color_schemes.dart';"));
+        let roles =
+            std::fs::read_to_string(path.join("lib/tokens/colors/color_schemes.dart")).unwrap();
+        assert!(roles.contains("Color get inverse;"));
+        assert!(roles.contains("Color get focusRing;"));
+        let tint = std::fs::read_to_string(path.join("lib/core/theme/tint.dart")).unwrap();
+        assert!(!tint.contains("this :"));
+        assert!(!tint.contains("class const"));
+
+        justui()
+            .current_dir(path)
+            .args(["init", "-y"])
+            .assert()
+            .success();
+        assert_eq!(std::fs::read_to_string(&pubspec).unwrap(), current_pubspec);
+    }
+
+    #[test]
+    fn init_no_font_keeps_pubspec_bytes_and_achromatic_seed_uses_warm() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let pubspec = path.join("pubspec.yaml");
+        let original = b"name: test_app\r\n# Keep this formatting.\r\nflutter: {}\r\n";
+        std::fs::write(&pubspec, original).unwrap();
+
+        justui()
+            .current_dir(path)
+            .args(["init", "-y", "--no-font", "--seed", "#808080"])
+            .assert()
+            .success()
+            .stderr(predicate::str::contains(
+                "--seed is deprecated; using warm tint.",
+            ));
+        assert_eq!(std::fs::read(&pubspec).unwrap(), original);
+        assert!(!path.join("pubspec.yaml.bak").exists());
+        assert!(!path.join("assets/fonts").exists());
+        let template =
+            std::fs::read_to_string(path.join("lib/core/theme/just_theme.dart")).unwrap();
+        assert!(template.contains("JustThemeData.inkAndPaper("));
+        assert!(!template.contains("tint:"));
     }
 
     #[test]

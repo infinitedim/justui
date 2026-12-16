@@ -83,7 +83,7 @@ enum Commands {
         /// Visual style preset to apply during initialization (default, neobrutalism)
         #[arg(long)]
         preset: Option<commands::init::PresetArg>,
-        /// Color space engine for dynamic palette generation (hsl, oklch, hsluv)
+        /// Saved for compatibility; does not affect Ink and Paper theme colors
         #[arg(long = "color-space")]
         color_space: Option<commands::init::ColorSpaceArg>,
         /// Target UI components directory
@@ -95,9 +95,22 @@ enum Commands {
         /// Target Dart constructor syntax override (primary, standard)
         #[arg(long = "dart-target")]
         dart_target: Option<utils::env_resolver::DartTarget>,
-        /// Primary brand seed color in hex format (e.g. #3b82f6 or 3b82f6)
-        #[arg(long = "seed")]
+        /// Brand seed color (deprecated, use --tint or --tint-hue)
+        #[arg(long = "seed", hide_short_help = true, conflicts_with_all = ["tint", "tint_hue"])]
         seed: Option<String>,
+        /// Shift neutral warmth only; status colors and contrast stay fixed
+        #[arg(long, conflicts_with = "tint_hue")]
+        tint: Option<commands::init::TintArg>,
+        /// Neutral tint hue in degrees (0-359); status colors and contrast stay fixed
+        #[arg(
+            long = "tint-hue",
+            allow_negative_numbers = true,
+            value_parser = clap::value_parser!(u16).range(0..=359)
+        )]
+        tint_hue: Option<u16>,
+        /// Skip bundling and registering the default fonts
+        #[arg(long = "no-font")]
+        no_font: bool,
         /// Configure dark mode by default
         #[arg(long = "dark")]
         dark: bool,
@@ -379,6 +392,9 @@ async fn main() -> ExitCode {
             experimental,
             dart_target,
             seed,
+            tint,
+            tint_hue,
+            no_font,
             dark,
         } => commands::init::run(commands::init::InitArgs {
             preset,
@@ -389,6 +405,9 @@ async fn main() -> ExitCode {
             experimental,
             dart_target,
             seed,
+            tint,
+            tint_hue,
+            no_font,
             dark,
         }),
         Commands::Add {

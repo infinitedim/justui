@@ -43,6 +43,80 @@ pub struct TokensAssets;
 #[folder = "../core/lib/"]
 pub struct CoreAssets;
 
+pub(crate) struct FontAsset {
+    pub(crate) filename: &'static str,
+    pub(crate) weight: u16,
+    bytes: &'static [u8],
+}
+
+macro_rules! font_asset {
+    ($filename:literal, $weight:literal) => {
+        FontAsset {
+            filename: $filename,
+            weight: $weight,
+            bytes: include_bytes!(concat!("../../../tokens/assets/fonts/", $filename)),
+        }
+    };
+}
+
+pub(crate) const FONT_FAMILIES: [(&str, &[FontAsset]); 2] = [
+    (
+        "PlusJakartaSans",
+        &[
+            font_asset!("PlusJakartaSans-Regular.ttf", 400),
+            font_asset!("PlusJakartaSans-Medium.ttf", 500),
+            font_asset!("PlusJakartaSans-SemiBold.ttf", 600),
+            font_asset!("PlusJakartaSans-Bold.ttf", 700),
+        ],
+    ),
+    (
+        "IBMPlexMono",
+        &[
+            font_asset!("IBMPlexMono-Regular.ttf", 400),
+            font_asset!("IBMPlexMono-Medium.ttf", 500),
+        ],
+    ),
+];
+
+const LICENSES: [FontAsset; 2] = [
+    font_asset!("PlusJakartaSans-OFL.txt", 0),
+    font_asset!("IBMPlexMono-OFL.txt", 0),
+];
+
+/// # Errors
+/// Returns an error on an unsafe path, file conflict, or filesystem failure.
+pub(crate) fn extract_fonts(root: &Path) -> Result<()> {
+    use crate::utils::path_guard::{ProjectRelPath, safe_join};
+    let mut pending = Vec::new();
+    for asset in FONT_FAMILIES
+        .iter()
+        .flat_map(|(_, fonts)| *fonts)
+        .chain(&LICENSES)
+    {
+        let relative = ProjectRelPath::new(Path::new("assets/fonts").join(asset.filename))?;
+        let destination = safe_join(root, &relative)?;
+        match std::fs::read(&destination) {
+            Ok(bytes) if bytes == asset.bytes => continue,
+            Ok(_) => anyhow::bail!(
+                "existing font file requires review: {}",
+                destination.display()
+            ),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+        pending.push((destination, asset.bytes));
+    }
+    for (destination, bytes) in pending {
+        let parent = destination.parent().unwrap_or(root);
+        std::fs::create_dir_all(parent)?;
+        let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+        temp.write_all(bytes)?;
+        temp.flush()?;
+        temp.persist_noclobber(&destination)?;
+    }
+    Ok(())
+}
+
 /// Extracts embedded design token files into `target_tokens_dir`.
 ///
 /// # Errors
@@ -214,6 +288,19 @@ pub fn sanitize_theme_data_material(content: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn font_copy_detects_conflicts_before_writing_other_assets() {
+        let dir = tempfile::tempdir().unwrap();
+        let fonts = dir.path().join("assets/fonts");
+        std::fs::create_dir_all(&fonts).unwrap();
+        let existing = fonts.join("IBMPlexMono-Regular.ttf");
+        std::fs::write(&existing, b"local font").unwrap();
+
+        assert!(extract_fonts(dir.path()).is_err());
+        assert_eq!(std::fs::read(&existing).unwrap(), b"local font");
+        assert_eq!(std::fs::read_dir(&fonts).unwrap().count(), 1);
+    }
 
     #[test]
     fn scaffold_retry_preserves_user_changes() {

@@ -148,6 +148,249 @@ pub fn get_package_name(pubspec_path: &Path) -> Result<String> {
     anyhow::bail!("Could not parse 'name:' from pubspec.yaml")
 }
 
+/// Register bundled `JustUI` fonts while preserving existing pubspec keys.
+pub(crate) fn register_justui_fonts(pubspec_path: &Path) -> Result<Vec<&'static str>> {
+    use crate::utils::embedded_templates::FONT_FAMILIES;
+    use crate::utils::path_guard::{ProjectRelPath, atomic_write, safe_join};
+    let root = std::env::current_dir()?;
+    let relative = ProjectRelPath::from_project_root(&root, pubspec_path)?;
+    let path = safe_join(&root, &relative)?;
+    let original = std::fs::read_to_string(&path)?;
+    let mut expected: serde_json::Value =
+        serde_saphyr::from_str(&original).context("invalid pubspec.yaml")?;
+    let mut already = Vec::new();
+    let mut additions = Vec::new();
+    for (family, assets) in FONT_FAMILIES {
+        if font_family_in_doc(&expected, family) {
+            already.push(family);
+        } else {
+            additions.push((family, assets));
+        }
+    }
+    if additions.is_empty() {
+        return Ok(already);
+    }
+
+    let updated = insert_font_families(&original, &additions)?;
+    let actual: serde_json::Value =
+        serde_saphyr::from_str(&updated).context("invalid font registration YAML")?;
+    add_expected_fonts(&mut expected, additions)?;
+    anyhow::ensure!(
+        actual == expected,
+        "font registration would change existing pubspec keys"
+    );
+
+    let mut backup_name = relative.as_path().as_os_str().to_os_string();
+    backup_name.push(".bak");
+    let backup = ProjectRelPath::new(backup_name)?;
+    atomic_write(&safe_join(&root, &backup)?, original.as_bytes())?;
+    atomic_write(&path, updated.as_bytes())?;
+    crate::utils::logger::info(&format!("Registered bundled fonts. Backup: {backup}"));
+    Ok(already)
+}
+
+fn add_expected_fonts(
+    expected: &mut serde_json::Value,
+    additions: Vec<(&str, &[crate::utils::embedded_templates::FontAsset])>,
+) -> Result<()> {
+    let mut all_fonts = match expected.pointer("/flutter/fonts") {
+        None | Some(serde_json::Value::Null) => Vec::new(),
+        Some(serde_json::Value::Array(fonts)) => fonts.clone(),
+        Some(_) => anyhow::bail!("expected a list under flutter.fonts in pubspec.yaml"),
+    };
+    for (family, assets) in additions {
+        let fonts: Vec<_> = assets
+            .iter()
+            .map(|asset| {
+                serde_json::json!({
+                    "asset": format!("assets/fonts/{}", asset.filename),
+                    "weight": asset.weight
+                })
+            })
+            .collect();
+        all_fonts.push(serde_json::json!({ "family": family, "fonts": fonts }));
+    }
+    let root_doc = expected
+        .as_object_mut()
+        .context("expected a mapping in pubspec.yaml")?;
+    let flutter = root_doc.entry("flutter").or_insert(serde_json::Value::Null);
+    if flutter.is_null() {
+        *flutter = serde_json::json!({});
+    }
+    flutter
+        .as_object_mut()
+        .context("expected a mapping under flutter in pubspec.yaml")?
+        .insert("fonts".into(), serde_json::Value::Array(all_fonts));
+    Ok(())
+}
+
+fn insert_font_families(
+    original: &str,
+    families: &[(&str, &[crate::utils::embedded_templates::FontAsset])],
+) -> Result<String> {
+    use std::fmt::Write as _;
+    let newline = if original.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut lines: Vec<String> = original.split_inclusive('\n').map(str::to_string).collect();
+    let (index, indent) = font_insertion_point(&mut lines, newline)?;
+    let nested = indent + 2;
+    let entry = nested + 2;
+    let weight = entry + 2;
+    let mut addition = String::new();
+    for (family, assets) in families {
+        write!(
+            addition,
+            "{:indent$}- family: {family}{newline}{:nested$}fonts:{newline}",
+            "", ""
+        )?;
+        for asset in *assets {
+            write!(
+                addition,
+                "{:entry$}- asset: assets/fonts/{}{newline}{:weight$}weight: {}{newline}",
+                "", asset.filename, "", asset.weight
+            )?;
+        }
+    }
+    insert_yaml_line(&mut lines, index, addition, newline);
+    Ok(lines.concat())
+}
+
+fn font_insertion_point(lines: &mut Vec<String>, newline: &str) -> Result<(usize, usize)> {
+    let root_key = lines
+        .iter()
+        .position(|line| yaml_key_suffix(line, "flutter").is_some() && yaml_indent(line) == 0);
+    let Some(flutter) = root_key else {
+        let end = lines
+            .iter()
+            .position(|line| line.trim() == "...")
+            .unwrap_or(lines.len());
+        insert_yaml_line(
+            lines,
+            end,
+            format!("flutter:{newline}  fonts:{newline}"),
+            newline,
+        );
+        return Ok((end + 1, 4));
+    };
+    open_yaml_block(&mut lines[flutter], "flutter", "{}", newline)?;
+    let end = (flutter + 1..lines.len())
+        .find(|&index| yaml_has_value(&lines[index]) && yaml_indent(&lines[index]) == 0)
+        .unwrap_or(lines.len());
+    let children = (flutter + 1..end).filter(|&index| yaml_has_value(&lines[index]));
+    let indent = children
+        .clone()
+        .map(|index| yaml_indent(&lines[index]))
+        .min()
+        .unwrap_or(2);
+    let fonts = children
+        .filter(|&index| yaml_indent(&lines[index]) == indent)
+        .find(|&index| yaml_key_suffix(&lines[index], "fonts").is_some());
+    let Some(fonts) = fonts else {
+        insert_yaml_line(
+            lines,
+            end,
+            format!("{:indent$}fonts:{newline}", ""),
+            newline,
+        );
+        return Ok((end + 1, indent + 2));
+    };
+    open_yaml_block(&mut lines[fonts], "fonts", "[]", newline)?;
+    let entries: Vec<_> = (fonts + 1..end)
+        .filter(|&index| yaml_has_value(&lines[index]))
+        .take_while(|&index| {
+            yaml_indent(&lines[index]) > indent
+                || (yaml_indent(&lines[index]) == indent
+                    && lines[index].trim_start().starts_with("- "))
+        })
+        .collect();
+    let item_indent = entries
+        .first()
+        .map_or(indent + 2, |&index| yaml_indent(&lines[index]));
+    Ok((
+        entries.last().map_or(fonts + 1, |index| index + 1),
+        item_indent,
+    ))
+}
+
+fn insert_yaml_line(lines: &mut Vec<String>, index: usize, line: String, newline: &str) {
+    if index > 0 && !lines[index - 1].ends_with('\n') {
+        lines[index - 1].push_str(newline);
+    }
+    lines.insert(index, line);
+}
+
+fn open_yaml_block(line: &mut String, key: &str, empty: &str, newline: &str) -> Result<()> {
+    let suffix = yaml_key_suffix(line, key)
+        .context("missing pubspec key")?
+        .trim();
+    let Some(rest) = suffix.strip_prefix(empty) else {
+        anyhow::ensure!(
+            suffix.is_empty() || suffix.starts_with('#'),
+            "use block syntax for {key} in pubspec.yaml before bundling fonts"
+        );
+        return Ok(());
+    };
+    let comment = rest.trim().to_owned();
+    anyhow::ensure!(
+        comment.is_empty() || comment.starts_with('#'),
+        "invalid inline {key} in pubspec.yaml"
+    );
+    let key_end = line.find(':').context("invalid pubspec key")? + 1;
+    line.truncate(key_end);
+    if !comment.is_empty() {
+        line.push(' ');
+        line.push_str(&comment);
+    }
+    line.push_str(newline);
+    Ok(())
+}
+
+fn yaml_key_suffix<'a>(line: &'a str, key: &str) -> Option<&'a str> {
+    let (name, suffix) = line.trim_start().split_once(':')?;
+    (name == key
+        || name
+            .strip_prefix('\'')
+            .and_then(|name| name.strip_suffix('\''))
+            == Some(key)
+        || name
+            .strip_prefix('"')
+            .and_then(|name| name.strip_suffix('"'))
+            == Some(key))
+    .then_some(suffix)
+}
+
+fn yaml_indent(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+fn yaml_has_value(line: &str) -> bool {
+    let line = line.trim();
+    !line.is_empty() && !line.starts_with('#')
+}
+
+fn font_family_in_doc(doc: &serde_json::Value, family: &str) -> bool {
+    doc.pointer("/flutter/fonts")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|items| {
+            items
+                .iter()
+                .any(|item| item.get("family").and_then(serde_json::Value::as_str) == Some(family))
+        })
+}
+
+pub(crate) fn has_font_family(pubspec_path: &Path, family: &str) -> bool {
+    let Ok(content) = std::fs::read_to_string(pubspec_path) else {
+        return false;
+    };
+    let Ok(doc) = serde_saphyr::from_str::<serde_json::Value>(&content) else {
+        return false;
+    };
+    font_family_in_doc(&doc, family)
+}
+
 static OP_SPACE_REGEX: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"([<>]=?|=|\^|~)\s+").expect("invariant: operator space regex is valid")
 });

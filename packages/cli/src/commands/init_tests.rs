@@ -57,8 +57,10 @@ fn test_init_run_execution() {
     let theme_path = temp_dir.path().join("lib/core/theme/just_theme.dart");
     let theme_file = std::fs::read_to_string(&theme_path).unwrap();
     assert!(!theme_file.contains("justThemeExtensions"));
-    assert!(theme_file.contains("import 'package:flutter/widgets.dart' show Color;"));
-    assert!(!theme_file.contains("material.dart"));
+    assert!(theme_file.contains("import 'dart:ui' show Brightness;"));
+    assert!(theme_file.contains("JustThemeData.inkAndPaper("));
+    assert!(!theme_file.contains("fromSeed"));
+    assert!(!theme_file.contains("colorSpace:"));
 
     // The scaffolded theme file must already be dart-format-clean, so it
     // isn't immediately flagged as "modified" the moment a contributor
@@ -201,7 +203,7 @@ fn test_init_with_seed_and_dark_flags() {
 
     let theme_path = temp_dir.path().join("lib/core/theme/just_theme.dart");
     let theme_content = std::fs::read_to_string(&theme_path).unwrap();
-    assert!(theme_content.contains("0xFFE11D48"));
+    assert!(theme_content.contains("tint: JustTint(hue: 18)"));
     assert!(theme_content.contains("final JustThemeData justTheme = justThemeDark;"));
 }
 #[test]
@@ -217,4 +219,35 @@ fn init_rejects_escaping_tokens_directory_before_creating_config() {
     };
     assert!(run(args).is_err());
     assert!(!std::path::Path::new("justui.config.yaml").exists());
+}
+
+#[test]
+fn ink_paper_theme_templates() {
+    let mut templates = Vec::new();
+    for preset in ["default", "neobrutalism"] {
+        for tint in [
+            TintChoice::Warm,
+            TintChoice::Graphite,
+            TintChoice::Hue(0),
+            TintChoice::Hue(359),
+        ] {
+            for dark in [false, true] {
+                let template = theme_template(preset, tint, dark);
+                assert!(template.starts_with("import 'dart:ui' show Brightness;\n"));
+                assert!(!template.contains("fromSeed"));
+                assert!(!template.contains("colorSpace"));
+                templates.push(template);
+            }
+        }
+    }
+    insta::assert_snapshot!(templates.join("\n---\n"));
+}
+
+#[test]
+fn invalid_seed_keeps_the_validation_message() {
+    let error = resolve_tint(Some("#123z"), None, None, true).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "Invalid HEX color format: \"#123z\". Expected format e.g. #3b82f6 or 3b82f6."
+    );
 }

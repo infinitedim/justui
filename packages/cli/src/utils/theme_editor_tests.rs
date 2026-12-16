@@ -326,3 +326,29 @@ proptest! {
         prop_assert_eq!(std::fs::read_to_string(path).unwrap(), body);
     }
 }
+
+#[test]
+fn preset_updates_ink_and_paper_bootstrap_and_preserves_tint() {
+    let dir = tempdir().unwrap();
+    let path = write_theme_file(
+        dir.path(),
+        "// JustThemeData.inkAndPaper();\n\
+         final light = JustThemeData.inkAndPaper(\n  brightness: Brightness.light,\n  tint: JustTint.graphite,\n);\n\
+         final dark = JustThemeData.inkAndPaper(\n  brightness: Brightness.dark,\n  tint: JustTint(hue: 20),\n  preset: JustThemePreset.default_,\n);\n",
+    );
+    let outcome = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
+    assert_eq!(outcome, ThemeUpdateOutcome::Updated);
+    let updated = std::fs::read_to_string(path).unwrap();
+    assert!(updated.starts_with("// JustThemeData.inkAndPaper();"));
+    assert_eq!(
+        updated
+            .matches("preset: JustThemePreset.neobrutalism")
+            .count(),
+        2
+    );
+    assert!(updated.contains("tint: JustTint.graphite,"));
+    assert!(updated.contains("tint: JustTint(hue: 20),"));
+    assert!(!updated.contains("preset: JustThemePreset.default_"));
+    let retry = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
+    assert_eq!(retry, ThemeUpdateOutcome::AlreadySynced);
+}

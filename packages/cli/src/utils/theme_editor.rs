@@ -161,6 +161,9 @@ fn next_theme_call_open_paren(src: &str, from: usize) -> Option<usize> {
             if rest.starts_with(".fromSeed(") {
                 return Some(after + ".fromSeed".len());
             }
+            if rest.starts_with(".inkAndPaper(") {
+                return Some(after + ".inkAndPaper".len());
+            }
             if rest.starts_with('(') {
                 return Some(after);
             }
@@ -325,7 +328,7 @@ fn rewrite_bootstrap_theme_preset(content: &str, dart_preset: &str) -> Option<(S
     Some((out, changed))
 }
 
-/// Updates the `preset:` argument on active `JustThemeData` / `JustThemeData.fromSeed` calls
+/// Updates the `preset:` argument on active `JustThemeData` constructor calls
 /// inside a generated `just_theme.dart` file.
 pub(crate) fn update_bootstrap_preset(
     project_root: &Path,

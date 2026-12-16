@@ -6,7 +6,8 @@
 
 use anyhow::Result;
 use colored::Colorize;
-use std::path::Path;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::config::JustUIConfig;
@@ -166,6 +167,120 @@ pub fn check_toolchain(cmd: &str, name: &str) -> DoctorCheck {
     }
 }
 
+fn check_ink_and_paper(tokens_dir: &Path, pubspec_path: &Path) -> Vec<DoctorCheck> {
+    use crate::utils::path_guard::{ProjectRelPath, safe_join};
+    let Ok(tokens) =
+        ProjectRelPath::new(tokens_dir).and_then(|dir| safe_join(Path::new("."), &dir))
+    else {
+        return Vec::new();
+    };
+
+    let mut checks = Vec::new();
+    if let Some(current) = has_ink_and_paper_roles(&tokens) {
+        checks.push(DoctorCheck {
+            category: "Design Tokens".into(),
+            title: "Ink and Paper Roles".into(),
+            status: if current { CheckStatus::Ok } else { CheckStatus::Warning },
+            message: if current {
+                "Ink and Paper roles detected.".into()
+            } else {
+                "Tokens were copied before Ink and Paper. Re-run \"justui init\" in a clean branch to update tokens and core, then run \"justui diff\".".into()
+            },
+        });
+    }
+
+    if let Some(typography) = read_token_source(&tokens, "typography.dart") {
+        for (family, label) in [
+            ("PlusJakartaSans", "Plus Jakarta Sans"),
+            ("IBMPlexMono", "IBM Plex Mono"),
+        ] {
+            if !typography.contains(&format!("'{family}'"))
+                && !typography.contains(&format!("\"{family}\""))
+            {
+                continue;
+            }
+            let bundled = crate::utils::pubspec_editor::has_font_family(pubspec_path, family);
+            checks.push(DoctorCheck {
+                category: "Design Tokens".into(),
+                title: format!("{label} Font"),
+                status: if bundled { CheckStatus::Ok } else { CheckStatus::Warning },
+                message: if bundled {
+                    format!("{label} is registered in pubspec.yaml.")
+                } else {
+                    format!("{label} is not bundled; text falls back to the platform font. Re-run \"justui init\" or add the font yourself.")
+                },
+            });
+        }
+    }
+    checks
+}
+
+fn read_token_source(tokens: &Path, filename: &str) -> Option<String> {
+    let path = find_token_source(tokens, filename, 4)?;
+    read_source(&path)
+}
+
+fn has_ink_and_paper_roles(tokens: &Path) -> Option<bool> {
+    let path = find_token_source(tokens, "color_tokens.dart", 4)?;
+    let source = read_source(&path)?;
+    if has_inverse_getter(&source) {
+        return Some(true);
+    }
+    // The current library declares the roles in a part. Older copies can
+    // declare the getters directly in color_tokens.dart.
+    let has_part = source.lines().any(|line| {
+        matches!(
+            line.trim(),
+            "part 'color_schemes.dart';" | "part \"color_schemes.dart\";"
+        )
+    });
+    Some(
+        has_part
+            && read_source(&path.with_file_name("color_schemes.dart"))
+                .as_deref()
+                .is_some_and(has_inverse_getter),
+    )
+}
+
+fn has_inverse_getter(source: &str) -> bool {
+    source.lines().any(|line| {
+        line.trim_start()
+            .strip_prefix("Color get inverse")
+            .is_some_and(|suffix| suffix.starts_with([';', ' ']))
+    })
+}
+
+fn read_source(path: &Path) -> Option<String> {
+    if !path.symlink_metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut reader = std::fs::File::open(path).ok()?.take(256 * 1024);
+    let mut source = String::new();
+    reader.read_to_string(&mut source).ok()?;
+    // A truncated or unreadable source cannot reliably identify a token version.
+    (reader.limit() > 0).then_some(source)
+}
+
+fn find_token_source(dir: &Path, filename: &str, remaining_depth: u8) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut children = Vec::new();
+    for entry in entries.flatten() {
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_file() && entry.file_name() == filename {
+            return Some(entry.path());
+        }
+        if remaining_depth > 1 && kind.is_dir() {
+            children.push(entry.path());
+        }
+    }
+    children.sort_unstable();
+    children
+        .iter()
+        .find_map(|path| find_token_source(path, filename, remaining_depth - 1))
+}
+
 pub fn perform_checks() -> Vec<DoctorCheck> {
     let mut checks = Vec::new();
 
@@ -269,6 +384,11 @@ pub fn perform_checks() -> Vec<DoctorCheck> {
                     ),
                 });
             }
+
+            checks.extend(check_ink_and_paper(
+                Path::new(&config.tokens_dir),
+                pubspec_path,
+            ));
 
             // Check shared dir
             if Path::new(&config.shared_dir).exists() {
