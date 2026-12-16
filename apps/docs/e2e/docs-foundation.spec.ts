@@ -53,6 +53,12 @@ async function expectActiveFocusRing(
     });
 }
 
+/*
+ * Blink snaps fractional 2.5px outline widths down to 2px at 1x/2x DPR in
+ * getComputedStyle(el).outlineWidth while preserving the exact 2.5px token.
+ * Verify both the --just-focus-ring-width / --ip-focus-width custom props
+ * (required by ink_paper.tokens.json & FR-6.4) and the painted outline.
+ */
 async function expectNeobrutalismFocusRing(
   page: Page,
   expectedColorHex: string
@@ -245,4 +251,46 @@ test.describe('AC-6.7 MDX prose link underlines', () => {
       .getByRole('link', { name: 'Docs' });
     await expect(navLink).toHaveCSS('text-decoration-line', 'none');
   });
+});
+
+test.describe('P6 Shiki surface, keyword weight, and Fumadocs info role', () => {
+  for (const theme of THEMES) {
+    test(`renders standalone Shiki on sunken with 500 keywords and monochrome Callout (${theme})`, async ({
+      page,
+    }) => {
+      await visitAs(page, 'default', theme);
+      await page.goto('/en/docs/tokens/colors');
+
+      const codeBlock = page.locator('figure.shiki').first();
+      await expect(codeBlock).toBeVisible();
+      await expect(codeBlock).toHaveCSS(
+        'background-color',
+        hexToRgb(roles[theme].sunken)
+      );
+
+      const keywordSpan = page
+        .locator('figure.shiki code span')
+        .filter({ hasText: /^\s*final\s*$/ })
+        .first();
+      await expect(keywordSpan).toBeVisible();
+      await expect(keywordSpan).toHaveCSS('font-weight', '500');
+
+      await page.goto('/en/docs/installation');
+      const fdInfo = await page.evaluate(() =>
+        getComputedStyle(document.body)
+          .getPropertyValue('--color-fd-info')
+          .trim()
+          .toLowerCase()
+      );
+      const expectedHex = roles[theme].textPrimary.toLowerCase();
+      expect([expectedHex, hexToRgb(expectedHex)]).toContain(fdInfo);
+
+      const calloutIcon = page.locator('div[role="none"] + svg').first();
+      await expect(calloutIcon).toBeVisible();
+      await expect(calloutIcon).toHaveCSS(
+        'fill',
+        hexToRgb(roles[theme].textPrimary)
+      );
+    });
+  }
 });

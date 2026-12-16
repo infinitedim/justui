@@ -272,6 +272,16 @@ body {
   --color-fd-accent: var(--just-hover-fill);
   --color-fd-accent-foreground: var(--just-text-primary);
   --color-fd-ring: var(--just-focus-ring);
+  --color-fd-info: var(--just-text-primary);
+  --color-fd-error: var(--just-error);
+  --color-fd-success: var(--just-success);
+  --color-fd-warning: var(--just-warning);
+  --color-fd-idea: var(--just-text-primary);
+  --color-fd-overlay: var(--just-scrim);
+  --color-fd-diff-remove: var(--just-hover-fill);
+  --color-fd-diff-remove-symbol: var(--just-text-secondary);
+  --color-fd-diff-add: var(--just-hover-fill);
+  --color-fd-diff-add-symbol: var(--just-text-primary);
 }
 
 @utility fumadocs-theme {
@@ -291,6 +301,16 @@ body {
   --color-fd-accent: var(--just-hover-fill);
   --color-fd-accent-foreground: var(--just-text-primary);
   --color-fd-ring: var(--just-focus-ring);
+  --color-fd-info: var(--just-text-primary);
+  --color-fd-error: var(--just-error);
+  --color-fd-success: var(--just-success);
+  --color-fd-warning: var(--just-warning);
+  --color-fd-idea: var(--just-text-primary);
+  --color-fd-overlay: var(--just-scrim);
+  --color-fd-diff-remove: var(--just-hover-fill);
+  --color-fd-diff-remove-symbol: var(--just-text-secondary);
+  --color-fd-diff-add: var(--just-hover-fill);
+  --color-fd-diff-add-symbol: var(--just-text-primary);
 }
 
 /* Fumadocs declares these on the dark sidebar itself. */
@@ -298,6 +318,38 @@ body {
   --color-fd-muted: inherit;
   --color-fd-muted-foreground: inherit;
   --color-fd-secondary: inherit;
+}
+
+/* Standalone Shiki code blocks sit on sunken; bold keywords use Plex Mono 500. */
+.shiki:not(.not-fumadocs-codeblock *) {
+  background-color: var(--just-sunken);
+}
+
+.shiki:not(.not-fumadocs-codeblock *)
+  code
+  span[style*='--shiki-light-font-weight:bold'],
+.shiki:not(.not-fumadocs-codeblock *)
+  code
+  span[style*='--shiki-light-font-weight: bold'],
+code.shiki:not(.not-fumadocs-code *)
+  span[style*='--shiki-light-font-weight:bold'],
+code.shiki:not(.not-fumadocs-code *)
+  span[style*='--shiki-light-font-weight: bold'],
+.dark
+  .shiki:not(.not-fumadocs-codeblock *)
+  code
+  span[style*='--shiki-dark-font-weight:bold'],
+.dark
+  .shiki:not(.not-fumadocs-codeblock *)
+  code
+  span[style*='--shiki-dark-font-weight: bold'],
+.dark
+  code.shiki:not(.not-fumadocs-code *)
+  span[style*='--shiki-dark-font-weight:bold'],
+.dark
+  code.shiki:not(.not-fumadocs-code *)
+  span[style*='--shiki-dark-font-weight: bold'] {
+  font-weight: 500;
 }
 
 /* Visible focus outline across docs and Fumadocs interactive controls */
@@ -341,12 +393,15 @@ body {
 
   [class*='bg-inverse']:not([class*='border-']),
   [class*='bg-ip-inverse']:not([class*='border-']),
+  [class*='bg-primary-bg']:not([class*='border-']),
   [class*='bg-fd-primary']:not([class*='border-']),
-  [class*='bg-accent']:not([class*='border-']) {
+  [class*='bg-accent']:not([class*='border-']),
+  [class*='bg-(--ip-part-primary-bg)']:not([class*='border-']) {
     border-width: 1px;
   }
 
   [aria-selected='true'],
+  [aria-pressed='true'],
   [aria-current='page'],
   [aria-current='true'],
   [data-active='true'],

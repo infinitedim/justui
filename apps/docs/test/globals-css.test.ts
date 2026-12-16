@@ -40,6 +40,35 @@ describe('docs color foundation', () => {
     expect(withoutComments).toMatch(
       /body\s*\{[^}]*--color-fd-primary:\s*var\(--just-text-primary\)/
     );
+    const semanticTokens = [
+      '--color-fd-info:\\s*var\\(--just-text-primary\\)',
+      '--color-fd-error:\\s*var\\(--just-error\\)',
+      '--color-fd-success:\\s*var\\(--just-success\\)',
+      '--color-fd-warning:\\s*var\\(--just-warning\\)',
+      '--color-fd-idea:\\s*var\\(--just-text-primary\\)',
+      '--color-fd-overlay:\\s*var\\(--just-scrim\\)',
+      '--color-fd-diff-remove:\\s*var\\(--just-hover-fill\\)',
+      '--color-fd-diff-remove-symbol:\\s*var\\(--just-text-secondary\\)',
+      '--color-fd-diff-add:\\s*var\\(--just-hover-fill\\)',
+      '--color-fd-diff-add-symbol:\\s*var\\(--just-text-primary\\)',
+    ];
+    for (const tokenPattern of semanticTokens) {
+      expect(withoutComments).toMatch(
+        new RegExp(`body\\s*\\{[^}]*${tokenPattern}`)
+      );
+      expect(withoutComments).toMatch(
+        new RegExp(`@utility fumadocs-theme\\s*\\{[^}]*${tokenPattern}`)
+      );
+    }
+  });
+
+  it('styles standalone Shiki blocks on sunken with 500 bold keywords', () => {
+    expect(withoutComments).toMatch(
+      /\.shiki:not\(\.not-fumadocs-codeblock \*\)\s*\{[^}]*background-color:\s*var\(--just-sunken\)/
+    );
+    expect(withoutComments).toMatch(
+      /--shiki-light-font-weight:bold[\s\S]*--shiki-dark-font-weight:bold[\s\S]*font-weight:\s*500/
+    );
   });
 
   it('defines focus-ring widths, prose link underlines, and forced-colors rules', () => {
@@ -51,6 +80,10 @@ describe('docs color foundation', () => {
       /@media\s*\(prefers-contrast:\s*more\)[\s\S]*--just-focus-ring-width:\s*3px/
     );
     expect(withoutComments).toMatch(/@media\s*\(forced-colors:\s*active\)/);
+    expect(withoutComments).toMatch(/aria-pressed='true'/);
+    expect(withoutComments).toMatch(
+      /bg-primary-bg'\]:not\(\[class\*='border-'\]\)[\s\S]*bg-\(--ip-part-primary-bg\)'\]:not\(\[class\*='border-'\]\)[\s\S]*border-width:\s*1px/
+    );
     expect(withoutComments).toMatch(
       /\.prose[\s\S]*text-decoration-line:\s*underline/
     );
