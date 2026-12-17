@@ -14,7 +14,7 @@ const Set<String> partNames = <String>{
   'selectedFg',
 };
 const List<String> modes = <String>['light', 'dark'];
-const List<String> presets = <String>['default', 'neobrutalism'];
+const List<String> _builtInPresets = <String>['default', 'neobrutalism'];
 
 class TokenFailure implements Exception {
   final String message;
@@ -28,7 +28,7 @@ class TokenSource {
   TokenSource(this.data);
 
   factory TokenSource.parse(String input) {
-    final decoded = jsonDecode(input);
+    final Object? decoded = jsonDecode(input);
     if (decoded is! Map<String, dynamic>) {
       throw TokenFailure('Token source must be an object');
     }
@@ -36,10 +36,35 @@ class TokenSource {
   }
 
   Map<String, dynamic> section(String name) {
-    final value = data[name];
+    final Object? value = data[name];
     if (value is! Map<String, dynamic>) {
       throw TokenFailure('$name must be an object');
     }
+    return value;
+  }
+
+  List<String> get presets => section('presets').keys.toList()..sort();
+
+  Map<String, dynamic> presetOverrides(String preset) =>
+      (section('presets')[preset] as Map<String, dynamic>)['roleOverrides']
+          as Map<String, dynamic>;
+
+  String roleRef(String mode, String name, [String? preset]) {
+    final Map<String, dynamic> roleMap =
+        section('roles')[mode] as Map<String, dynamic>;
+    final Object? value =
+        (preset == null ? null : presetOverrides(preset)[name]) ??
+        roleMap[name];
+    if (value is! String) throw TokenFailure('Unknown role: $name');
+    return value;
+  }
+
+  String partRole(String preset, String name) {
+    final Map<String, dynamic> partMap =
+        (section('presets')[preset] as Map<String, dynamic>)['parts']
+            as Map<String, dynamic>;
+    final Object? value = partMap[name];
+    if (value is! String) throw TokenFailure('Unknown part: $name');
     return value;
   }
 
@@ -73,26 +98,14 @@ class TokenSource {
     throw TokenFailure('Reference $key is not a color');
   }
 
-  String role(String mode, String name, [String? preset]) {
-    final Map<String, dynamic> roleMap =
-        section('roles')[mode] as Map<String, dynamic>;
-    final override = preset == null
-        ? null
-        : ((section('presets')[preset] as Map<String, dynamic>)['roleOverrides']
-              as Map<String, dynamic>)[name];
-    final value = override ?? roleMap[name];
-    if (value is! String) throw TokenFailure('Unknown role: $name');
-    return resolve(value);
-  }
+  String role(String mode, String name, [String? preset]) =>
+      resolve(roleRef(mode, name, preset));
 
   String part(String mode, String preset, String name) {
-    final Map<String, dynamic> partMap =
-        (section('presets')[preset] as Map<String, dynamic>)['parts']
-            as Map<String, dynamic>;
-    final roleName = partMap[name];
-    if (roleName == 'transparent') return 'transparent';
-    if (roleName is! String) throw TokenFailure('Unknown part: $name');
-    return role(mode, roleName, preset);
+    final String roleName = partRole(preset, name);
+    return roleName == 'transparent'
+        ? 'transparent'
+        : role(mode, roleName, preset);
   }
 
   void validate() {
@@ -127,8 +140,8 @@ class TokenSource {
     final double chroma = (tint['chroma'] as num).toDouble();
     for (final MapEntry<String, dynamic> entry in section('neutral').entries) {
       final Map<String, dynamic> color = entry.value as Map<String, dynamic>;
-      final hex = color['\$value'];
-      final lightness = color['oklchL'];
+      final Object? hex = color['\$value'];
+      final Object? lightness = color['oklchL'];
       if (color['\$type'] != 'color' ||
           hex is! String ||
           !RegExp(r'^#[0-9a-f]{6}$').hasMatch(hex) ||
@@ -189,10 +202,14 @@ class TokenSource {
     final Set<String> roleNames =
         (section('roles')['light'] as Map<String, dynamic>).keys.toSet();
     final Map<String, dynamic> presetMap = section('presets');
-    if (presetMap.keys.toSet().difference(presets.toSet()).isNotEmpty) {
-      throw TokenFailure('Unknown preset');
+    if (!_builtInPresets.every(presetMap.containsKey)) {
+      throw TokenFailure('Missing built-in preset');
     }
+    final RegExp presetName = RegExp(r'^[a-z][a-z0-9]*$');
     for (final String preset in presets) {
+      if (!presetName.hasMatch(preset)) {
+        throw TokenFailure('Invalid preset name: $preset');
+      }
       final Map<String, dynamic> spec =
           presetMap[preset] as Map<String, dynamic>;
       final Map<String, dynamic> parts = spec['parts'] as Map<String, dynamic>;
@@ -222,17 +239,18 @@ class TokenSource {
   }
 
   void _validateContrast() {
-    final rules = data['contrast'];
-    if (rules is! List) throw TokenFailure('contrast must be a list');
-    for (final raw in rules) {
+    final Object? rules = data['contrast'];
+    if (rules is! List<Object?>) throw TokenFailure('contrast must be a list');
+    for (final Object? raw in rules) {
       final Map<String, dynamic> rule = raw as Map<String, dynamic>;
       final String foreground = rule['fg'] as String;
-      final List<String> backgrounds = (rule['on'] as List).cast<String>();
+      final List<String> backgrounds = (rule['on'] as List<Object?>)
+          .cast<String>();
       final double minimum = (rule['min'] as num).toDouble();
       final List<String> ruleModes =
-          (rule['modes'] as List?)?.cast<String>() ?? modes;
+          (rule['modes'] as List<Object?>?)?.cast<String>() ?? modes;
       final List<String> rulePresets =
-          (rule['presets'] as List?)?.cast<String>() ?? presets;
+          (rule['presets'] as List<Object?>?)?.cast<String>() ?? presets;
       for (final String preset in rulePresets) {
         for (final String mode in ruleModes) {
           final String fg = foreground.startsWith('part:')

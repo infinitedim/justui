@@ -100,9 +100,7 @@ class JustDialogController extends JustOverlayController {
       builder: (BuildContext context) {
         final JustColorScheme colors = context.justColors;
         final Color resolvedBarrierColor =
-            style?.barrierColor ??
-            barrierColor ??
-            colors.overlay.withValues(alpha: 0.5);
+            style?.barrierColor ?? barrierColor ?? colors.scrim;
 
         return FadeTransition(
           opacity: CurvedAnimation(
@@ -171,7 +169,7 @@ class JustDialogController extends JustOverlayController {
   ///
   /// Guarded by [List.remove] returning `false` for an instance no longer in
   /// [_activeDialogs], so this is safe to call more than once for the same
-  /// [instance] — only the first call has any effect. This makes it safe to
+  /// [instance] -- only the first call has any effect. This makes it safe to
   /// race against the animated cleanup scheduled by [_dismissDialog].
   void _cleanupDialogInstance(
     _DialogInstance<dynamic> instance,
@@ -205,7 +203,7 @@ class JustDialogController extends JustOverlayController {
   /// Immediately tears down every active dialog without waiting for the exit
   /// animation to finish.
   ///
-  /// Called when the hosting [JustDialogScope] is being disposed — its
+  /// Called when the hosting [JustDialogScope] is being disposed -- its
   /// [TickerProvider]/[OverlayState] are about to become unavailable, so any
   /// dialog still open must have its [OverlayEntry]s and locally-owned
   /// [AnimationController] released synchronously. Without this, entries
@@ -237,6 +235,7 @@ class const _ResolvedDialogStyle({
 });
 
 BoxBorder? _resolveDialogBorder(
+  BuildContext context,
   JustColorScheme colors,
   JustPresetTokens presetTokens,
   JustDialogStyle? style,
@@ -245,11 +244,13 @@ BoxBorder? _resolveDialogBorder(
   final Color borderColor =
       style?.borderColor ??
       themeStyle?.borderColor ??
-      (presetTokens.showsDefaultBorder
-          ? colors.textPrimary
-          : colors.borderDefault);
+      (context.isDarkMode
+          ? colors.borderSubtle
+          : presetTokens.resolveContainerBorderColor(colors));
   final double borderWidth =
-      style?.borderWidth ?? themeStyle?.borderWidth ?? presetTokens.borderWidth;
+      style?.borderWidth ??
+      themeStyle?.borderWidth ??
+      (context.isDarkMode ? 1.0 : presetTokens.containerBorderWidth);
   return borderWidth > 0.0
       ? .fromBorderSide(BorderSide(color: borderColor, width: borderWidth))
       : null;
@@ -284,7 +285,7 @@ _ResolvedDialogStyle _resolveDialogStyle(
     backgroundColor:
         style?.backgroundColor ??
         positionThemeStyle?.backgroundColor ??
-        colors.card,
+        colors.raised,
     padding: style?.padding ?? positionThemeStyle?.padding ?? .all(spacing.lg),
     maxWidth:
         style?.maxWidth ??
@@ -300,6 +301,7 @@ _ResolvedDialogStyle _resolveDialogStyle(
         positionThemeStyle?.borderRadius ??
         defaultRadius,
     border: _resolveDialogBorder(
+      context,
       colors,
       presetTokens,
       style,
@@ -352,7 +354,7 @@ class const JustDialogSurface({
               height: 4.0,
               margin: .only(bottom: spacing.md),
               decoration: BoxDecoration(
-                color: colors.borderDefault,
+                color: colors.borderControl,
                 borderRadius: .all(radius.xs),
               ),
             ),

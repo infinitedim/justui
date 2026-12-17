@@ -172,6 +172,8 @@ class JustIconButton extends StatelessWidget {
               final List<BoxShadow> resolvedShadows = presetTokens
                   .resolvePressedShadows(baseShadows, isPressed: isPressed);
               final double finalBorderWidth = presetTokens.containerBorderWidth;
+              final bool paintOutside =
+                  finalBg.a < 1 && resolvedShadows.isNotEmpty;
 
               return presetTokens.buildPressEffect(
                 isPressed: isPressed,
@@ -181,24 +183,32 @@ class JustIconButton extends StatelessWidget {
                 child: FocusIndicator(
                   isFocused: state.isFocusVisible,
                   borderRadius: resolvedRadius,
-                  child: AnimatedContainer(
-                    duration: raised ? animations.instant : animations.fast,
-                    curve: animations.defaultCurve,
-                    width: sizeDimension,
-                    height: sizeDimension,
-                    decoration: BoxDecoration(
-                      color: finalBg,
-                      borderRadius: resolvedRadius,
-                      border:
-                          finalBorder != const Color(0x00000000) &&
-                              finalBorderWidth > 0.0
-                          ? .all(color: finalBorder, width: finalBorderWidth)
-                          : null,
-                      boxShadow: resolvedShadows.isNotEmpty
-                          ? resolvedShadows
-                          : null,
+                  child: CustomPaint(
+                    painter: paintOutside
+                        ? JustButtonOuterShadow(
+                            radius: resolvedRadius,
+                            shadows: resolvedShadows,
+                          )
+                        : null,
+                    child: AnimatedContainer(
+                      duration: raised ? animations.instant : animations.fast,
+                      curve: animations.defaultCurve,
+                      width: sizeDimension,
+                      height: sizeDimension,
+                      decoration: BoxDecoration(
+                        color: finalBg,
+                        borderRadius: resolvedRadius,
+                        border:
+                            finalBorder != const Color(0x00000000) &&
+                                finalBorderWidth > 0.0
+                            ? .all(color: finalBorder, width: finalBorderWidth)
+                            : null,
+                        boxShadow: !paintOutside && resolvedShadows.isNotEmpty
+                            ? resolvedShadows
+                            : null,
+                      ),
+                      child: Center(child: content),
                     ),
-                    child: Center(child: content),
                   ),
                 ),
               );

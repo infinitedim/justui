@@ -302,8 +302,8 @@ void main() {
       }
     });
 
-    test('Hue sweep 0..355 step 5 at chroma 0.0035, 0.006, 0.010 passes contrast contract', () {
-      for (final double chroma in <double>[0.0035, 0.006, 0.010]) {
+    test('Hue sweep 0..355 step 5 at chroma 0, 0.0035, 0.006, 0.010 passes contrast contract', () {
+      for (final double chroma in <double>[0.0, 0.0035, 0.006, 0.010]) {
         for (int hue = 0; hue < 360; hue += 5) {
           final JustTint tint = JustTint(hue: hue.toDouble(), chroma: chroma);
           for (final Brightness brightness in Brightness.values) {

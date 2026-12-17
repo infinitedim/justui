@@ -198,7 +198,7 @@ final class const TintedShadowScheme({
 /// Neobrutalism flat solid offset shadow scheme (`02-design-spec.md` section 7).
 final class const NeobrutalismShadowScheme({
   /// Solid ink color painted for all shadow offsets (`textPrimary` in Ink and Paper).
-  required final Color shadowColor,
+  final Color shadowColor = JustBrandPalette.n174,
 }) extends JustShadowScheme {
   List<BoxShadow> _offset(double depth) => <BoxShadow>[
     BoxShadow(

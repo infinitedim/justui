@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
+import 'package:just_ui_core/src/components/badge/just_badge.dart';
 import 'package:just_ui_core/src/components/button/just_button.dart';
 import 'package:just_ui_core/src/components/input/just_input.dart';
 import 'package:just_ui_core/src/components/select/just_select.dart';
@@ -81,6 +82,27 @@ void main() {
         await gesture.up();
       });
 
+      testWidgets('status glyphs and labels remain visible in $mode', (
+        WidgetTester tester,
+      ) async {
+        await tester.pumpWidget(
+          _app(
+            theme,
+            Column(
+              children: <Widget>[
+                JustButton.destructive(label: 'Delete item', onPressed: () {}),
+                // ignore: deprecated_member_use_from_same_package, legacy status variant
+                const JustBadge.dot(color: .success),
+              ],
+            ),
+          ),
+        );
+        expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+        expect(find.text('Delete item'), findsOneWidget);
+        expect(find.text('Success'), findsOneWidget);
+      });
+
       testWidgets(
         'input uses error width and a separate keyboard ring in $mode',
         (WidgetTester tester) async {
@@ -102,7 +124,7 @@ void main() {
             tokens.errorBorderWidth,
           );
           expect((decoration.border! as Border).top.color, theme.colors.error);
-          expect(find.byIcon(Icons.error_outline), findsOneWidget);
+          expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
           expect(
             tester.widget<Text>(find.text('Email')).style?.color,
             theme.colors.textTertiary,

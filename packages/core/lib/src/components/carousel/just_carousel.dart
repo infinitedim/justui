@@ -671,7 +671,7 @@ class _JustCarouselState extends State<JustCarousel> {
       case .line:
         return _buildLineIndicator(theme);
       case .fraction:
-        return _buildFractionIndicator(theme);
+        return _buildFractionIndicator();
       case .none:
         return const SizedBox.shrink();
     }
@@ -679,18 +679,18 @@ class _JustCarouselState extends State<JustCarousel> {
 
   Widget _buildDotsIndicator(JustCarouselTheme theme) {
     final JustColorScheme colors = context.justColors;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens preset = context.justPresetTokens;
 
     final Color inactiveColor =
         widget.style?.indicatorColor ??
         theme.style?.indicatorColor ??
         theme.indicatorColor ??
-        (isNeobrutalism ? colors.background : colors.borderDefault);
+        colors.borderControl;
     final Color activeColor =
         widget.style?.activeIndicatorColor ??
         theme.style?.activeIndicatorColor ??
         theme.activeIndicatorColor ??
-        (isNeobrutalism ? colors.textPrimary : colors.borderFocus);
+        colors.inverse;
     final double indicatorSize =
         widget.style?.indicatorSize ??
         theme.style?.indicatorSize ??
@@ -703,18 +703,18 @@ class _JustCarouselState extends State<JustCarousel> {
         widget.style?.indicatorSpacing ??
         theme.style?.indicatorSpacing ??
         theme.indicatorSpacing;
-    final BorderRadius radius = isNeobrutalism
-        ? .zero
-        : (widget.style?.indicatorRadius ??
-              theme.style?.indicatorRadius ??
-              theme.indicatorRadius ??
-              .circular(indicatorSize / 2));
+    final BorderRadius radius =
+        widget.style?.indicatorRadius ??
+        theme.style?.indicatorRadius ??
+        theme.indicatorRadius ??
+        preset.resolveBorderRadius(context.justRadius);
     final bool isInteractive =
         widget.interactiveIndicators ??
         widget.style?.interactiveIndicators ??
         theme.style?.interactiveIndicators ??
         theme.interactiveIndicators;
 
+    final Duration duration = _indicatorDuration(preset);
     return ValueListenableBuilder<int>(
       valueListenable: _effectiveController.pageListenable,
       builder: (BuildContext context, int activeIndex, _) {
@@ -725,29 +725,17 @@ class _JustCarouselState extends State<JustCarousel> {
           final double height = indicatorSize;
 
           Widget dot = AnimatedContainer(
-            duration: isNeobrutalism
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
+            duration: duration,
             width: width,
             height: height,
             decoration: BoxDecoration(
               color: isActive ? activeColor : inactiveColor,
               borderRadius: radius,
-              border: isNeobrutalism
-                  ? .all(width: 2.5, color: colors.textPrimary)
-                  : null,
             ),
           );
 
           if (isInteractive) {
-            dot = MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => _effectiveController.animateToPage(i),
-                behavior: .opaque,
-                child: dot,
-              ),
-            );
+            dot = _buildIndicatorButton(dot, radius, i);
           }
 
           dotWidgets.add(
@@ -778,18 +766,18 @@ class _JustCarouselState extends State<JustCarousel> {
 
   Widget _buildLineIndicator(JustCarouselTheme theme) {
     final JustColorScheme colors = context.justColors;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens preset = context.justPresetTokens;
 
     final Color inactiveColor =
         widget.style?.indicatorColor ??
         theme.style?.indicatorColor ??
         theme.indicatorColor ??
-        (isNeobrutalism ? colors.background : colors.borderDefault);
+        colors.borderControl;
     final Color activeColor =
         widget.style?.activeIndicatorColor ??
         theme.style?.activeIndicatorColor ??
         theme.activeIndicatorColor ??
-        (isNeobrutalism ? colors.textPrimary : colors.borderFocus);
+        colors.inverse;
     final double spacing =
         widget.style?.indicatorSpacing ??
         theme.style?.indicatorSpacing ??
@@ -800,6 +788,8 @@ class _JustCarouselState extends State<JustCarousel> {
         theme.style?.interactiveIndicators ??
         theme.interactiveIndicators;
 
+    final Duration duration = _indicatorDuration(preset);
+    final BorderRadius radius = preset.resolveBorderRadius(context.justRadius);
     return ValueListenableBuilder<int>(
       valueListenable: _effectiveController.pageListenable,
       builder: (BuildContext context, int activeIndex, _) {
@@ -807,28 +797,17 @@ class _JustCarouselState extends State<JustCarousel> {
         for (int i = 0; i < widget.children.length; i++) {
           final bool isActive = i == activeIndex;
           Widget segment = AnimatedContainer(
-            duration: isNeobrutalism
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
+            duration: duration,
             height: 4.0,
             width: 24.0,
             decoration: BoxDecoration(
               color: isActive ? activeColor : inactiveColor,
-              borderRadius: isNeobrutalism ? .zero : const .all(.circular(2.0)),
-              border: isNeobrutalism
-                  ? .all(width: 1.5, color: colors.textPrimary)
-                  : null,
+              borderRadius: radius,
             ),
           );
 
           if (isInteractive) {
-            segment = MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => _effectiveController.animateToPage(i),
-                child: segment,
-              ),
-            );
+            segment = _buildIndicatorButton(segment, radius, i);
           }
 
           segments.add(
@@ -857,10 +836,40 @@ class _JustCarouselState extends State<JustCarousel> {
     );
   }
 
-  Widget _buildFractionIndicator(JustCarouselTheme theme) {
+  Widget _buildIndicatorButton(
+    Widget indicator,
+    BorderRadius radius,
+    int index,
+  ) {
+    return JustPressable(
+      onTap: () => _effectiveController.animateToPage(index),
+      builder: (BuildContext context, JustInteractionState state) {
+        return FocusIndicator(
+          isFocused: state.isFocusVisible,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: indicator,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Duration _indicatorDuration(JustPresetTokens preset) {
+    final JustMotionProfile motion = context.justMotion;
+    return preset.shadowOffset == Offset.zero ? motion.fast : motion.instant;
+  }
+
+  Widget _buildFractionIndicator() {
     final JustColorScheme colors = context.justColors;
     final JustTypographyScheme typo = context.justTypo;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens preset = context.justPresetTokens;
+    final BorderRadius radius = preset.resolveBorderRadius(context.justRadius);
 
     return ValueListenableBuilder<int>(
       valueListenable: _effectiveController.pageListenable,
@@ -868,13 +877,11 @@ class _JustCarouselState extends State<JustCarousel> {
         return Container(
           padding: const .symmetric(horizontal: 10.0, vertical: 4.0),
           decoration: BoxDecoration(
-            color: isNeobrutalism
-                ? colors.card
-                : colors.background.withValues(alpha: 0.85),
-            borderRadius: isNeobrutalism ? .zero : const .all(.circular(12.0)),
+            color: colors.raised,
+            borderRadius: radius,
             border: .all(
-              width: isNeobrutalism ? 2.5 : 1.0,
-              color: isNeobrutalism ? colors.textPrimary : colors.borderDefault,
+              width: preset.containerBorderWidth,
+              color: preset.resolveContainerBorderColor(colors),
             ),
           ),
           child: Text(
@@ -894,15 +901,14 @@ class _JustCarouselState extends State<JustCarousel> {
     required JustCarouselTheme theme,
   }) {
     final JustColorScheme colors = context.justColors;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens preset = context.justPresetTokens;
     final double arrowSize =
         widget.style?.arrowSize ?? theme.style?.arrowSize ?? theme.arrowSize;
-    final BorderRadius arrowRadius = isNeobrutalism
-        ? .zero
-        : (widget.style?.arrowRadius ??
-              theme.style?.arrowRadius ??
-              theme.arrowRadius ??
-              .circular(arrowSize / 2));
+    final BorderRadius arrowRadius =
+        widget.style?.arrowRadius ??
+        theme.style?.arrowRadius ??
+        theme.arrowRadius ??
+        preset.resolveBorderRadius(context.justRadius);
 
     final IconData iconData = widget.orientation == Axis.horizontal
         ? (isNext ? Icons.chevron_right_rounded : Icons.chevron_left_rounded)
@@ -916,40 +922,44 @@ class _JustCarouselState extends State<JustCarousel> {
       builder: (BuildContext context, JustInteractionState state) {
         final bool isPressed = state.isPressed;
         final bool isHovered = state.isHovered;
-        final Color bg = isNeobrutalism
-            ? (isPressed
-                  ? colors.borderFocus
-                  : (isHovered ? colors.elevated : colors.background))
-            : colors.background.withValues(
-                alpha: isPressed ? 1.0 : (isHovered ? 0.95 : 0.85),
-              );
-
-        return Container(
+        final Color base =
+            widget.style?.arrowColor ??
+            theme.style?.arrowColor ??
+            theme.arrowColor ??
+            colors.surface;
+        final Color fg =
+            widget.style?.activeArrowColor ??
+            theme.style?.activeArrowColor ??
+            theme.activeArrowColor ??
+            colors.textPrimary;
+        final Widget arrow = Container(
           width: arrowSize,
           height: arrowSize,
           decoration: BoxDecoration(
-            color: bg,
+            color: isPressed || isHovered ? colors.hoverFill : base,
             borderRadius: arrowRadius,
             border: .all(
-              width: isNeobrutalism ? 2.5 : 1.0,
-              color: isNeobrutalism ? colors.textPrimary : colors.borderDefault,
+              width: preset.containerBorderWidth,
+              color: preset.resolveControlBorderColor(colors),
             ),
-            boxShadow: isNeobrutalism && !isPressed
-                ? <BoxShadow>[
-                    BoxShadow(
-                      color: colors.textPrimary,
-                      offset: const Offset(2.0, 2.0),
-                      blurRadius: 0.0,
-                    ),
-                  ]
-                : null,
+            boxShadow: preset.resolveShadow(
+              context.justShadows,
+              .xs,
+              isPressed: isPressed,
+            ),
           ),
           child: Center(
-            child: Icon(
-              iconData,
-              size: arrowSize * 0.55,
-              color: colors.textPrimary,
-            ),
+            child: Icon(iconData, size: arrowSize * 0.55, color: fg),
+          ),
+        );
+
+        return FocusIndicator(
+          isFocused: state.isFocusVisible,
+          borderRadius: arrowRadius,
+          child: preset.buildPressEffect(
+            child: arrow,
+            isPressed: isPressed,
+            animations: context.justMotion,
           ),
         );
       },
@@ -1106,9 +1116,9 @@ class _JustCarouselState extends State<JustCarousel> {
             onKeyEvent: _handleKeyEvent,
             child: FocusIndicator(
               isFocused: _isFocused,
-              borderRadius: context.justPreset == .neobrutalism
-                  ? .zero
-                  : const .all(.circular(8.0)),
+              borderRadius: context.justPresetTokens.resolveBorderRadius(
+                context.justRadius,
+              ),
               child: content,
             ),
           ),

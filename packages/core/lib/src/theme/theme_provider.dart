@@ -347,7 +347,7 @@ extension JustThemeContext on BuildContext {
       JustThemeProvider.of(
         this,
         aspect: JustThemeAspect.colors,
-      ).theme.colors.background.computeLuminance() <
+      ).theme.colors.canvas.computeLuminance() <
       0.5;
 
   /// Reads the active theme configuration without registering a rebuild dependency.

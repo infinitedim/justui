@@ -71,11 +71,10 @@ class const JustToggle({
 
     final JustColorScheme colors = context.justColors;
     final JustRadiusScheme radius = context.justRadius;
-    final JustShadowScheme shadows = context.justShadows;
     final JustTypographyScheme typography = context.justTypo;
     final JustMotionProfile animations = context.justAnimations;
     final JustPresetTokens presetTokens = context.justPresetTokens;
-    final bool hasBorder = presetTokens.showsDefaultBorder;
+    final bool hasOffsetShadow = presetTokens.shadowOffset != Offset.zero;
 
     final bool isInteractive = enabled && onPressed != null;
 
@@ -108,7 +107,7 @@ class const JustToggle({
     BorderRadius resolvedRadius =
         style?.borderRadius ?? themeStyle?.borderRadius ?? defaultRadius;
 
-    if (groupInfo != null && !hasBorder) {
+    if (groupInfo != null && !hasOffsetShadow) {
       final bool isFirst = groupInfo.index == 0;
       final bool isLast = groupInfo.index == groupInfo.totalCount - 1;
 
@@ -147,29 +146,27 @@ class const JustToggle({
     final Color finalSelectedBg =
         style?.selectedBackgroundColor ??
         themeStyle?.selectedBackgroundColor ??
-        (hasBorder
-            ? colors.textPrimary
-            : colors.borderFocus.withValues(alpha: 0.15));
+        colors.inverse;
 
     final Color finalUnselectedBg =
         style?.unselectedBackgroundColor ??
         themeStyle?.unselectedBackgroundColor ??
-        (hasBorder ? colors.background : const Color(0x00000000));
+        const Color(0x00000000);
 
     final Color finalSelectedBorder =
         style?.selectedBorderColor ??
         themeStyle?.selectedBorderColor ??
-        (hasBorder ? colors.textPrimary : colors.borderFocus);
+        colors.inverse;
 
     final Color finalUnselectedBorder =
         style?.unselectedBorderColor ??
         themeStyle?.unselectedBorderColor ??
-        (hasBorder ? colors.textPrimary : colors.borderDefault);
+        presetTokens.resolveControlBorderColor(colors);
 
     final Color finalSelectedText =
         style?.selectedTextColor ??
         themeStyle?.selectedTextColor ??
-        (hasBorder ? colors.textInverse : colors.borderFocus);
+        colors.onInverse;
 
     final Color finalUnselectedText =
         style?.unselectedTextColor ??
@@ -178,7 +175,7 @@ class const JustToggle({
 
     return Semantics(
       button: true,
-      selected: selected,
+      toggled: selected,
       enabled: isInteractive,
       child: JustPressable(
         enabled: isInteractive,
@@ -190,36 +187,27 @@ class const JustToggle({
           Color text = selected ? finalSelectedText : finalUnselectedText;
           Color border = selected ? finalSelectedBorder : finalUnselectedBorder;
 
-          // Apply state modifiers
           if (!isInteractive) {
-            bg = bg.withValues(alpha: 0.5);
-            text = text.withValues(alpha: 0.4);
-            border = border.withValues(alpha: 0.4);
-          } else if (isPressed) {
-            if (hasBorder) {
-              // Press effect handled by presetTokens.buildPressEffect
-            } else {
-              bg = selected
-                  ? finalSelectedBg.withValues(alpha: 0.8)
-                  : colors.borderDefault.withValues(alpha: 0.15);
-            }
-          } else if (isHovered) {
-            if (hasBorder) {
-              if (!selected) {
-                bg = colors.borderDefault.withValues(alpha: 0.08);
-              }
-            } else {
-              bg = selected
-                  ? finalSelectedBg.withValues(alpha: 0.9)
-                  : colors.borderDefault.withValues(alpha: 0.08);
+            bg = colors.sunken;
+            text = colors.textDisabled;
+            border = colors.borderSubtle;
+          } else if (!selected && (isPressed || isHovered)) {
+            bg = colors.hoverFill;
+          } else if (selected &&
+              style?.selectedBackgroundColor == null &&
+              themeStyle?.selectedBackgroundColor == null) {
+            if (isPressed) {
+              bg = colors.inversePressed;
+            } else if (isHovered) {
+              bg = colors.inverseHover;
             }
           }
 
           BoxBorder resolvedBorder;
-          if (hasBorder) {
+          if (hasOffsetShadow) {
             resolvedBorder = .all(
               color: border,
-              width: presetTokens.borderWidth,
+              width: presetTokens.containerBorderWidth,
             );
           } else if (groupInfo != null) {
             if (groupInfo.direction == Axis.horizontal) {
@@ -248,7 +236,7 @@ class const JustToggle({
             decoration: BoxDecoration(
               color: bg,
               border: resolvedBorder,
-              borderRadius: hasBorder ? .zero : resolvedRadius,
+              borderRadius: resolvedRadius,
             ),
             child: DefaultTextStyle.merge(
               style: textStyle.copyWith(
@@ -264,14 +252,7 @@ class const JustToggle({
               : (style?.unselectedShadows ?? themeStyle?.unselectedShadows);
 
           final List<BoxShadow> currentShadows =
-              customShadows ??
-              (hasBorder && selected
-                  ? presetTokens.resolveShadow(
-                      shadows,
-                      JustShadowLevel.md,
-                      isPressed: isPressed,
-                    )
-                  : const <BoxShadow>[]);
+              customShadows ?? const <BoxShadow>[];
 
           if (currentShadows.isNotEmpty) {
             buttonContent = presetTokens.buildPressEffect(
@@ -280,12 +261,12 @@ class const JustToggle({
               child: Container(
                 decoration: BoxDecoration(
                   boxShadow: currentShadows,
-                  borderRadius: hasBorder ? .zero : resolvedRadius,
+                  borderRadius: resolvedRadius,
                 ),
                 child: buttonContent,
               ),
             );
-          } else if (hasBorder) {
+          } else if (hasOffsetShadow) {
             buttonContent = presetTokens.buildPressEffect(
               isPressed: isPressed,
               animations: animations,
@@ -295,7 +276,7 @@ class const JustToggle({
 
           return FocusIndicator(
             isFocused: state.isFocusVisible,
-            borderRadius: hasBorder ? .zero : resolvedRadius,
+            borderRadius: resolvedRadius,
             child: buttonContent,
           );
         },

@@ -10,6 +10,9 @@ class const FocusIndicator({
   required final bool isFocused,
   required final BorderRadius borderRadius,
   required final Widget child,
+
+  /// Keeps the ring visible when a viewport clips the child's outer bounds.
+  final bool drawInside = false,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -36,6 +39,7 @@ class const FocusIndicator({
                   borderRadius: borderRadius,
                   strokeWidth: strokeWidth,
                   gap: presetTokens.focusRingGap,
+                  drawInside: drawInside,
                 )
               : null,
           child: child,
@@ -51,6 +55,7 @@ class const _FocusRingPainter({
   required final BorderRadius borderRadius,
   required final double strokeWidth,
   required final double gap,
+  required final bool drawInside,
 }) extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -60,19 +65,10 @@ class const _FocusRingPainter({
       ..strokeWidth = strokeWidth;
 
     final double offset = gap + strokeWidth / 2;
-    final Rect rect = .fromLTWH(
-      -offset,
-      -offset,
-      size.width + (offset * 2),
-      size.height + (offset * 2),
-    );
-    final RRect rrect = .fromRectAndCorners(
-      rect,
-      topLeft: borderRadius.topLeft + .circular(offset),
-      topRight: borderRadius.topRight + .circular(offset),
-      bottomLeft: borderRadius.bottomLeft + .circular(offset),
-      bottomRight: borderRadius.bottomRight + .circular(offset),
-    );
+    final RRect base = borderRadius.toRRect(Offset.zero & size);
+    final RRect rrect = drawInside
+        ? base.deflate(offset)
+        : base.inflate(offset);
 
     canvas.drawRRect(rrect, paint);
   }
@@ -82,6 +78,7 @@ class const _FocusRingPainter({
     return oldDelegate.color != color ||
         oldDelegate.borderRadius != borderRadius ||
         oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.gap != gap;
+        oldDelegate.gap != gap ||
+        oldDelegate.drawInside != drawInside;
   }
 }

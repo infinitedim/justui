@@ -5,6 +5,8 @@ part of 'preset_tokens.dart';
 class NeobrutalismPresetTokens extends JustPresetTokens {
   const NeobrutalismPresetTokens();
 
+  static const String _presetName = 'neobrutalism';
+
   @override
   double get borderWidth => 2.5;
 
@@ -28,10 +30,11 @@ class NeobrutalismPresetTokens extends JustPresetTokens {
 
   @override
   Color resolveContainerBorderColor(JustColorScheme colors) =>
-      colors.textPrimary;
+      _presetPart(_presetName, .containerBorder, colors);
 
   @override
-  Color resolveControlBorderColor(JustColorScheme colors) => colors.textPrimary;
+  Color resolveControlBorderColor(JustColorScheme colors) =>
+      _presetPart(_presetName, .controlBorder, colors);
 
   @override
   double get containerBorderWidth => 2.5;
@@ -49,7 +52,9 @@ class NeobrutalismPresetTokens extends JustPresetTokens {
   JustShadowScheme buildShadowScheme(
     JustColorScheme colors,
     Brightness brightness,
-  ) => NeobrutalismShadowScheme(shadowColor: colors.textPrimary);
+  ) => NeobrutalismShadowScheme(
+    shadowColor: _presetPart(_presetName, .shadowColor, colors),
+  );
 
   @override
   JustMotionProfile get defaultMotion => .neobrutalism;
@@ -64,18 +69,8 @@ class NeobrutalismPresetTokens extends JustPresetTokens {
   FontWeight get primaryLabelWeight => .w700;
 
   @override
-  JustPresetParts resolveParts(JustColorScheme colors) => JustPresetParts(
-    primaryBg: colors.surface,
-    primaryFg: colors.textPrimary,
-    primaryBorder: colors.textPrimary,
-    secondaryBg: const Color(0x00000000),
-    secondaryBorder: colors.textPrimary,
-    containerBorder: colors.textPrimary,
-    controlBorder: colors.textPrimary,
-    shadowColor: colors.textPrimary,
-    selectedBg: colors.inverse,
-    selectedFg: colors.onInverse,
-  );
+  JustPresetParts resolveParts(JustColorScheme colors) =>
+      _generatedPresetParts(_presetName, colors);
 
   @override
   @Deprecated('Use the specific preset token instead.')

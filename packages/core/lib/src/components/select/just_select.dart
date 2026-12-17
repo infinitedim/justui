@@ -125,7 +125,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
   /// Internal dummy focus node required by the search box's [EditableText].
   /// Keyboard navigation/events are actually handled by the ancestor [Focus]
-  /// widget bound to [_searchFocusNode] — this node exists only so
+  /// widget bound to [_searchFocusNode] -- this node exists only so
   /// [EditableText] has a focus target to render a cursor against, and must
   /// be created once (not per-build) so it can be disposed.
   final FocusNode _searchEditableFocusNode = FocusNode();

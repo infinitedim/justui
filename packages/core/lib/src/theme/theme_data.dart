@@ -14,6 +14,8 @@ export 'schemes/spacing_scheme.dart';
 export 'schemes/typography_scheme.dart';
 export 'tint.dart';
 
+part 'ink_paper_roles.g.dart';
+
 // ==========================================
 // --- JustThemeData ---
 // ==========================================
@@ -124,6 +126,7 @@ class const JustThemeData({
     final JustColorScheme colors = _resolveInkAndPaperColors(
       brightness: brightness,
       tint: tint,
+      preset: preset,
     );
 
     return JustThemeData(
@@ -141,9 +144,14 @@ class const JustThemeData({
   static JustColorScheme _resolveInkAndPaperColors({
     required Brightness brightness,
     required JustTint tint,
+    required JustThemePreset preset,
   }) {
+    final String presetName = switch (preset) {
+      .default_ => 'default',
+      _ => preset.name,
+    };
     if (tint == JustTint.warm) {
-      return brightness == .dark ? JustColors.dark() : JustColors.light();
+      return _warmInkAndPaperRoles(presetName, brightness);
     }
 
     final JustTint safeTint = JustTint.clamped(
@@ -151,7 +159,7 @@ class const JustThemeData({
       chroma: tint.chroma,
     );
     if (safeTint == JustTint.warm) {
-      return brightness == .dark ? JustColors.dark() : JustColors.light();
+      return _warmInkAndPaperRoles(presetName, brightness);
     }
 
     final Map<String, Color> neutrals = <String, Color>{
@@ -166,69 +174,9 @@ class const JustThemeData({
     Color step(String name) => neutrals[name]!;
 
     return switch (brightness) {
-      .light => _inkAndPaperLightRoles(step),
-      .dark => _inkAndPaperDarkRoles(step),
+      .light => _inkAndPaperLightRoles(presetName, step),
+      .dark => _inkAndPaperDarkRoles(presetName, step),
     };
-  }
-
-  static JustColorScheme _inkAndPaperLightRoles(Color Function(String) step) {
-    return CustomColorScheme.roles(
-      canvas: step('n985'),
-      surface: step('n1000'),
-      raised: step('n1000'),
-      sunken: step('n959'),
-      hoverFill: step('n959'),
-      scrim: step('n174').withValues(alpha: 0.48),
-      selection: step('n905'),
-      textPrimary: step('n174'),
-      textSecondary: step('n376'),
-      textTertiary: step('n431'),
-      textDisabled: step('n660'),
-      onInverse: step('n985'),
-      borderSubtle: step('n905'),
-      borderControl: step('n600'),
-      focusRing: step('n174'),
-      inverse: step('n174'),
-      inverseHover: step('n285'),
-      inversePressed: step('n349'),
-      error: JustBrandPalette.errorLight,
-      errorHover: JustBrandPalette.errorHoverLight,
-      errorTint: JustBrandPalette.errorTintLight,
-      success: JustBrandPalette.successLight,
-      successTint: JustBrandPalette.successTintLight,
-      warning: JustBrandPalette.warningLight,
-      warningTint: JustBrandPalette.warningTintLight,
-    );
-  }
-
-  static JustColorScheme _inkAndPaperDarkRoles(Color Function(String) step) {
-    return CustomColorScheme.roles(
-      canvas: step('n155'),
-      surface: step('n192'),
-      raised: step('n227'),
-      sunken: step('n135'),
-      hoverFill: step('n227'),
-      scrim: step('n135').withValues(alpha: 0.72),
-      selection: step('n349'),
-      textPrimary: step('n955'),
-      textSecondary: step('n815'),
-      textTertiary: step('n745'),
-      textDisabled: step('n500'),
-      onInverse: step('n155'),
-      borderSubtle: step('n285'),
-      borderControl: step('n560'),
-      focusRing: step('n955'),
-      inverse: step('n955'),
-      inverseHover: step('n861'),
-      inversePressed: step('n799'),
-      error: JustBrandPalette.errorDark,
-      errorHover: JustBrandPalette.errorHoverDark,
-      errorTint: JustBrandPalette.errorTintDark,
-      success: JustBrandPalette.successDark,
-      successTint: JustBrandPalette.successTintDark,
-      warning: JustBrandPalette.warningDark,
-      warningTint: JustBrandPalette.warningTintDark,
-    );
   }
 
   /// Generates an Ink and Paper [JustThemeData] by mapping [seedColor]'s OKLCH

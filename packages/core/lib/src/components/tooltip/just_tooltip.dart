@@ -57,32 +57,34 @@ class const JustTooltipBubble({
         ?.style;
 
     final Color resolvedBg =
-        style?.backgroundColor ??
-        themeStyle?.backgroundColor ??
-        (presetTokens.showsDefaultBorder ? colors.background : colors.elevated);
+        style?.backgroundColor ?? themeStyle?.backgroundColor ?? colors.inverse;
     final Color resolvedBorderColor =
         style?.borderColor ??
         themeStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
     final double resolvedBorderWidth =
         style?.borderWidth ??
         themeStyle?.borderWidth ??
-        (presetTokens.showsDefaultBorder ? presetTokens.borderWidth : 0.0);
+        (presetTokens.shadowOffset == .zero
+            ? 0.0
+            : presetTokens.containerBorderWidth);
     final Color resolvedTextColor =
         style?.foregroundColor ??
         style?.textStyle?.color ??
         themeStyle?.foregroundColor ??
         themeStyle?.textStyle?.color ??
-        colors.textPrimary;
+        (resolvedBg == colors.inverse ? colors.onInverse : colors.textPrimary);
     final TextStyle baseTextStyle =
         style?.textStyle ?? themeStyle?.textStyle ?? typography.bodySm;
+    final List<BoxShadow> presetShadows = presetTokens.resolveShadow(
+      shadows,
+      .md,
+      isPressed: false,
+    );
     final List<BoxShadow> defaultShadows =
-        presetTokens.showsDefaultBorder &&
-            shadows.md.any((BoxShadow s) => s.color == resolvedBg)
+        presetShadows.any((BoxShadow shadow) => shadow.color == resolvedBg)
         ? const <BoxShadow>[]
-        : shadows.md;
+        : presetShadows;
     final List<BoxShadow> resolvedShadows =
         style?.shadows ?? themeStyle?.shadows ?? defaultShadows;
 

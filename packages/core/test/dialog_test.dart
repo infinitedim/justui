@@ -703,7 +703,7 @@ void main() {
 
         final BoxDecoration defaultDeco =
             surfaceContainer(tester).decoration! as BoxDecoration;
-        expect(defaultDeco.color, equals(defaultTheme.colors.card));
+        expect(defaultDeco.color, equals(defaultTheme.colors.raised));
         expect(
           defaultDeco.borderRadius,
           equals(BorderRadius.all(defaultTheme.radius.lg)),
@@ -712,8 +712,8 @@ void main() {
           defaultDeco.border,
           equals(
             Border.all(
-              color: defaultTheme.colors.borderDefault,
-              width: defaultTheme.presetTokens.borderWidth,
+              color: defaultTheme.colors.borderSubtle,
+              width: defaultTheme.presetTokens.containerBorderWidth,
             ),
           ),
         );
@@ -735,7 +735,7 @@ void main() {
           equals(
             Border.all(
               color: neoTheme.colors.textPrimary,
-              width: neoTheme.presetTokens.borderWidth,
+              width: neoTheme.presetTokens.containerBorderWidth,
             ),
           ),
         );

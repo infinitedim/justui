@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../tokens/render.dart' show renderFlutterParts, renderFlutterRoles;
 import '../tokens/source.dart';
 
 const String sourcePath = 'packages/tokens/design/ink_and_paper.tokens.json';
 const List<String> outputPaths = <String>[
   'packages/tokens/lib/src/colors/brand_palette.dart',
   'packages/tokens/lib/src/colors/color_semantic.dart',
+  'packages/core/lib/src/theme/ink_paper_roles.g.dart',
+  'packages/core/lib/src/theme/ink_paper_parts.g.dart',
   'packages/tokens/test/contrast_contract_generated.dart',
   'apps/docs/src/app/tokens.generated.css',
   'apps/docs/src/lib/tokens.generated.ts',
@@ -81,6 +84,37 @@ void testSource(TokenSource source) {
     'raw role override rejected',
   );
 
+  final Map<String, dynamic> expanded = clone(source.data);
+  final Map<String, dynamic> presetMap =
+      expanded['presets'] as Map<String, dynamic>;
+  final Map<String, dynamic> example = clone(
+    presetMap['default'] as Map<String, dynamic>,
+  );
+  (example['roleOverrides'] as Map<String, dynamic>)['focusRing'] =
+      '{neutral.n600}';
+  presetMap['example'] = example;
+  final TokenSource withExample = TokenSource(expanded)..validate();
+  check(
+    withExample.part('dark', 'example', 'primaryBg') ==
+        source.part('dark', 'default', 'primaryBg'),
+    'new preset uses validated JSON mappings',
+  );
+  final String generated = renderFlutterRoles(withExample);
+  check(
+    generated.contains(
+          "('example', .light) => const CustomColorScheme.roles(",
+        ) &&
+        generated.contains("    'example' => step('n600'),") &&
+        renderFlutterParts(withExample).contains("('example', .primaryBg)"),
+    'Dart runtime emits parts and warm and tinted overrides for new preset',
+  );
+  presetMap['invalid name'] = presetMap['default'];
+  rejects(
+    withExample.validate,
+    'Invalid preset name',
+    'unsafe preset names are rejected',
+  );
+
   final Map<String, dynamic> badStatus = clone(source.data);
   final Map<String, dynamic> error =
       (badStatus['status'] as Map<String, dynamic>)['error']
@@ -93,7 +127,7 @@ void testSource(TokenSource source) {
   );
 
   final Map<String, dynamic> badContrast = clone(source.data);
-  (badContrast['contrast'] as List).add(<String, Object>{
+  (badContrast['contrast'] as List<Object?>).add(<String, Object>{
     'fg': 'textDisabled',
     'on': <String>['canvas'],
     'min': 7.0,

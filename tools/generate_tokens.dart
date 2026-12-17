@@ -50,6 +50,12 @@ void main(List<String> arguments) {
       'packages/tokens/lib/src/colors/color_semantic.dart': renderSemantic(
         source,
       ),
+      'packages/core/lib/src/theme/ink_paper_roles.g.dart': renderFlutterRoles(
+        source,
+      ),
+      'packages/core/lib/src/theme/ink_paper_parts.g.dart': renderFlutterParts(
+        source,
+      ),
       'packages/tokens/test/contrast_contract_generated.dart': renderContract(
         source,
       ),

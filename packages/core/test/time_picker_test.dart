@@ -42,6 +42,47 @@ void main() {
     );
   }
 
+  for (final JustThemePreset preset in JustThemePreset.values) {
+    for (final Brightness brightness in Brightness.values) {
+      testWidgets(
+        'Selected time header uses inverse roles ($preset, $brightness)',
+        (WidgetTester tester) async {
+          final JustThemeData theme = JustThemeData.inkAndPaper(
+            preset: preset,
+            brightness: brightness,
+          );
+          await tester.pumpWidget(
+            buildTestApp(
+              const JustTimePicker.inline(
+                value: JustTimeOfDay(hour: 9, minute: 41),
+                mode: .dial,
+              ),
+              theme: theme,
+            ),
+          );
+
+          final Finder hour = find.text('09');
+          final Container segment = tester.widget<Container>(
+            find.ancestor(of: hour, matching: find.byType(Container)).first,
+          );
+          final BoxDecoration decoration = segment.decoration! as BoxDecoration;
+          expect(decoration.color, theme.colors.inverse);
+          expect(
+            decoration.border,
+            Border.all(
+              color: preset.tokens.resolveControlBorderColor(theme.colors),
+              width: preset.tokens.containerBorderWidth,
+            ),
+          );
+          expect(
+            tester.widget<Text>(hour).style?.color,
+            theme.colors.onInverse,
+          );
+        },
+      );
+    }
+  }
+
   // ===========================================================================
   // 1. Dial Engine Boundaries & Interaction
   // ===========================================================================

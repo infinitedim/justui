@@ -173,7 +173,7 @@ void _verifyInkAndPaperVariants() {
 }
 
 void _verifyHueSweepAndFromSeed() {
-  for (final double chroma in <double>[0.0035, 0.006, 0.010]) {
+  for (final double chroma in <double>[0.0, 0.0035, 0.006, 0.010]) {
     for (int hue = 0; hue < 360; hue += 5) {
       for (final Brightness b in Brightness.values) {
         final JustThemeData t = JustThemeData.inkAndPaper(
@@ -298,6 +298,15 @@ void _verifyMaterialBridge() {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('legacy const shadow constructor uses the light ink token', () {
+    const NeobrutalismShadowScheme shadows = NeobrutalismShadowScheme();
+    expect(shadows.md.single.color, JustBrandPalette.n174);
+    final JustThemeData dark = JustThemeData.inkAndPaper(
+      brightness: .dark,
+      preset: .neobrutalism,
+    );
+    expect(dark.shadows.md.single.color, dark.colors.textPrimary);
+  });
   test(
     'AC-P3.4 JustTint constants, assertions, clamping, and equality',
     _verifyTint,

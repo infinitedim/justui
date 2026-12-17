@@ -1,5 +1,7 @@
 import 'source.dart';
 
+part 'render_flutter.dart';
+
 const String sourcePath = 'packages/tokens/design/ink_and_paper.tokens.json';
 const String header =
     'GENERATED FILE. Do not edit. Source: $sourcePath. '
@@ -48,7 +50,8 @@ String renderPalette(TokenSource source) {
     '  static const Map<String, double> neutralLightness = <String, double>{',
   );
   for (final String name in neutrals.keys.toList()..sort()) {
-    final lightness = (neutrals[name] as Map<String, dynamic>)['oklchL'];
+    final num lightness =
+        (neutrals[name] as Map<String, dynamic>)['oklchL'] as num;
     buffer.writeln("    '$name': $lightness,");
   }
   buffer.writeln('  };\n}');
@@ -196,6 +199,13 @@ String renderCss(TokenSource source) {
     'dark',
     'neobrutalism',
   );
+  final Iterable<String> extraPresets = source.presets.where(
+    (String preset) => preset != 'default' && preset != 'neobrutalism',
+  );
+  for (final String preset in extraPresets) {
+    block('.theme-$preset', 'light', preset);
+    block('.dark.theme-$preset, .dark .theme-$preset', 'dark', preset);
+  }
   buffer.writeln('@media (prefers-contrast: more) {');
   for (final String mode in modes) {
     final String selector = mode == 'light'
@@ -236,7 +246,7 @@ String renderTs(TokenSource source) {
   }
   buffer.writeln('} as const;');
   buffer.writeln('export const parts = {');
-  for (final String preset in presets) {
+  for (final String preset in source.presets) {
     buffer.writeln('  $preset: {');
     for (final String mode in modes) {
       buffer.writeln('    $mode: {');
@@ -249,9 +259,9 @@ String renderTs(TokenSource source) {
   }
   buffer.writeln('} as const;');
   buffer.writeln('export const contrastRules = [');
-  for (final rule in source.data['contrast'] as List) {
+  for (final Object? rule in source.data['contrast'] as List<Object?>) {
     final Map<String, dynamic> item = rule as Map<String, dynamic>;
-    final List<String> names = (item['on'] as List).cast<String>();
+    final List<String> names = (item['on'] as List<Object?>).cast<String>();
     buffer.writeln('  {');
     buffer.writeln("    fg: '${item['fg']}',");
     buffer.writeln(
@@ -291,7 +301,7 @@ String renderContract(TokenSource source) {
     'const Map<String, Map<String, Map<String, String>>> generatedParts =',
   );
   buffer.writeln('    <String, Map<String, Map<String, String>>>{');
-  for (final String preset in presets) {
+  for (final String preset in source.presets) {
     buffer.writeln("      '$preset': <String, Map<String, String>>{");
     for (final String mode in modes) {
       buffer.writeln("        '$mode': <String, String>{");

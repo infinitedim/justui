@@ -575,11 +575,11 @@ class _TimePickerDialState extends State<TimePickerDial>
     final Color dialFaceColor =
         widget.style?.dialFaceColor ??
         themeExtension?.inlineStyle?.dialFaceColor ??
-        colors.muted;
+        colors.sunken;
     final Color handColor =
         widget.style?.handColor ??
         themeExtension?.inlineStyle?.handColor ??
-        colors.borderFocus;
+        colors.inverse;
     final Color dialTextColor =
         widget.style?.dialTextColor ??
         themeExtension?.inlineStyle?.dialTextColor ??
@@ -587,13 +587,11 @@ class _TimePickerDialState extends State<TimePickerDial>
     final Color selectedTextColor =
         widget.style?.selectedTextColor ??
         themeExtension?.inlineStyle?.selectedTextColor ??
-        colors.textInverse;
+        colors.onInverse;
     final Color borderColor =
         widget.style?.borderColor ??
         themeExtension?.inlineStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveControlBorderColor(colors);
 
     final String selectedValueLabel = _activeSegment == .hour
         ? (widget.timeFormat == .twentyFourHour
@@ -663,16 +661,14 @@ class _TimePickerDialState extends State<TimePickerDial>
                 height: dialSize,
                 child: Stack(
                   children: <Widget>[
-                    // Layer 1 — Static dial face background & ticks & numbers (RepaintBoundary)
+                    // Layer 1 -- Static dial face background & ticks & numbers (RepaintBoundary)
                     RepaintBoundary(
                       child: CustomPaint(
                         size: Size(dialSize, dialSize),
                         painter: _ClockFacePainter(
                           dialFaceColor: dialFaceColor,
                           borderColor: borderColor,
-                          borderWidth: presetTokens.showsDefaultBorder
-                              ? presetTokens.borderWidth
-                              : 1.0,
+                          borderWidth: presetTokens.containerBorderWidth,
                           tickColor: colors.textDisabled,
                           numberColor: dialTextColor,
                           disabledNumberColor: colors.textDisabled,
@@ -686,14 +682,22 @@ class _TimePickerDialState extends State<TimePickerDial>
                               widget.selectableTimePredicate,
                           outerRadius: outerR,
                           innerRadius: innerR,
-                          textStyle: typo.bodySm,
-                          innerTextStyle: typo.caption,
+                          textStyle: typo.bodySm.copyWith(
+                            fontFeatures: const <FontFeature>[
+                              .tabularFigures(),
+                            ],
+                          ),
+                          innerTextStyle: typo.caption.copyWith(
+                            fontFeatures: const <FontFeature>[
+                              .tabularFigures(),
+                            ],
+                          ),
                           isNeobrutalism:
                               !presetTokens.timePickerCircularSelection,
                         ),
                       ),
                     ),
-                    // Layer 2 — Dynamic foreground hand & selection bubble
+                    // Layer 2 -- Dynamic foreground hand & selection bubble
                     CustomPaint(
                       size: Size(dialSize, dialSize),
                       painter: _ClockHandPainter(
@@ -706,10 +710,8 @@ class _TimePickerDialState extends State<TimePickerDial>
                             _activeSegment == .minute && (time.minute % 5 != 0),
                         isCircularSelection:
                             presetTokens.timePickerCircularSelection,
-                        borderWidth: presetTokens.borderWidth,
-                        borderColor: presetTokens.showsDefaultBorder
-                            ? colors.textPrimary
-                            : handColor,
+                        borderWidth: presetTokens.containerBorderWidth,
+                        borderColor: handColor,
                       ),
                     ),
                   ],
@@ -813,7 +815,7 @@ class _ClockFacePainter extends CustomPainter {
       ..strokeCap = .round;
 
     final Paint minorTickPaint = Paint()
-      ..color = tickColor.withValues(alpha: 0.4)
+      ..color = tickColor
       ..strokeWidth = 1.0
       ..strokeCap = .round;
 
@@ -873,9 +875,7 @@ class _ClockFacePainter extends CustomPainter {
             text: hour24.toString().padLeft(2, '0'),
             center: Offset(x, y),
             style: innerTextStyle.copyWith(
-              color: allowed
-                  ? numberColor.withValues(alpha: 0.85)
-                  : disabledNumberColor,
+              color: allowed ? numberColor : disabledNumberColor,
               fontWeight: .w500,
             ),
           );

@@ -4,6 +4,7 @@ import 'package:just_ui_tokens/just_ui_tokens.dart';
 import 'schemes/radius_scheme.dart';
 import 'schemes/shadow_scheme.dart';
 
+part 'ink_paper_parts.g.dart';
 part 'preset_default.dart';
 part 'preset_neobrutalism.dart';
 

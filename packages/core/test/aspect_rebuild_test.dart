@@ -38,7 +38,7 @@ void main() {
                   Builder(
                     builder: (BuildContext context) {
                       colorBuilds++;
-                      final Color bg = context.justColors.background;
+                      final Color bg = context.justColors.canvas;
                       return ColoredBox(color: bg, child: const SizedBox());
                     },
                   ),

@@ -17,6 +17,57 @@ void main() {
     );
   }
 
+  for (final JustThemePreset preset in JustThemePreset.values) {
+    for (final Brightness brightness in Brightness.values) {
+      testWidgets(
+        'Calendar paints range endpoints and middle ($preset, $brightness)',
+        (WidgetTester tester) async {
+          final JustThemeData theme = JustThemeData.inkAndPaper(
+            preset: preset,
+            brightness: brightness,
+          );
+          final DateTime start = DateTime(2026, 8, 15);
+          final DateTime end = DateTime(2026, 8, 17);
+          await tester.pumpWidget(
+            buildTestApp(
+              JustDateRangePicker(
+                value: JustDateTimeRange(start: start, end: end),
+                firstDate: start,
+              ),
+              theme: theme,
+            ),
+          );
+
+          BoxDecoration dayDecoration(String day) {
+            return tester
+                    .widget<Container>(
+                      find
+                          .ancestor(
+                            of: find.text(day),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration;
+          }
+
+          expect(dayDecoration('15').color, theme.colors.inverse);
+          expect(dayDecoration('16').color, theme.colors.hoverFill);
+          expect(dayDecoration('17').color, theme.colors.inverse);
+          expect(
+            tester.widget<Text>(find.text('15')).style?.color,
+            theme.colors.onInverse,
+          );
+          expect(
+            tester.widget<Text>(find.text('14')).style?.color,
+            theme.colors.textDisabled,
+          );
+        },
+      );
+    }
+  }
+
   group('JustDatePicker Widget Tests', () {
     testWidgets('Renders inline date picker and selects a date', (
       WidgetTester tester,

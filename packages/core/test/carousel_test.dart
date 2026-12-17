@@ -460,28 +460,25 @@ void main() {
   group('JustCarousel Theme & Style Specifications', () {
     test('JustCarouselTheme.fromTheme resolves tokens correctly', () {
       final JustCarouselTheme theme = JustCarouselTheme.fromTheme(.light);
-      expect(theme.indicatorColor, JustThemeData.light.colors.borderDefault);
-      expect(
-        theme.activeIndicatorColor,
-        JustThemeData.light.colors.borderFocus,
-      );
+      expect(theme.indicatorColor, JustThemeData.light.colors.borderControl);
+      expect(theme.activeIndicatorColor, JustThemeData.light.colors.inverse);
       expect(theme.indicator, JustCarouselIndicator.dots);
       expect(theme.indicatorPosition, JustCarouselIndicatorPosition.inside);
       expect(theme.transition, JustCarouselTransition.slide);
     });
 
-    test(
-      'JustCarouselTheme.neobrutalism matches high-contrast specifications',
-      () {
-        final JustCarouselTheme theme = JustCarouselTheme.neobrutalism(.light);
-        expect(
-          theme.activeIndicatorColor,
-          JustThemeData.light.colors.textPrimary,
-        );
-        expect(theme.indicatorRadius, BorderRadius.zero);
-        expect(theme.indicatorSize, 10.0);
-      },
-    );
+    test('Deprecated neobrutalism factory forwards to fromTheme', () {
+      // ignore: deprecated_member_use_from_same_package, verify the legacy API.
+      final JustCarouselTheme theme = JustCarouselTheme.neobrutalism(
+        .neobrutalismLight,
+      );
+      expect(theme, JustCarouselTheme.fromTheme(.neobrutalismLight));
+      expect(theme.indicatorRadius, BorderRadius.zero);
+      expect(
+        theme.activeIndicatorColor,
+        JustThemeData.neobrutalismLight.colors.inverse,
+      );
+    });
 
     test(
       'JustCarouselStyle and JustCarouselTheme support copyWith and lerp',

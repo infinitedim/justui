@@ -22,7 +22,7 @@ import 'just_checkbox_theme.dart';
 class const JustCheckbox({
   super.key,
 
-  /// * `null` — Indeterminate (e.g. parent status)
+  /// * `null` -- Indeterminate (e.g. parent status)
   required final bool? value,
 
   /// If null, the checkbox is disabled.

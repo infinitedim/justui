@@ -195,3 +195,36 @@ List<BoxShadow> resolveJustButtonBaseShadows({
     ),
   ];
 }
+
+/// Paints a button shadow outside its outline when the fill is translucent.
+/// This keeps the label visible through a transparent secondary fill.
+class const JustButtonOuterShadow({
+  required final BorderRadius radius,
+  required final List<BoxShadow> shadows,
+}) extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect bounds = Offset.zero & size;
+    final RRect outline = radius.toRRect(bounds);
+    for (final BoxShadow shadow in shadows) {
+      final RRect cast = outline
+          .inflate(shadow.spreadRadius)
+          .shift(shadow.offset);
+      final Rect paintBounds = bounds
+          .expandToInclude(cast.outerRect)
+          .inflate(shadow.blurRadius * 3 + 1);
+      final Path outside = Path()
+        ..fillType = .evenOdd
+        ..addRect(paintBounds)
+        ..addRRect(outline);
+      canvas.save();
+      canvas.clipPath(outside);
+      canvas.drawRRect(cast, shadow.toPaint());
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant JustButtonOuterShadow oldDelegate) =>
+      radius != oldDelegate.radius || shadows != oldDelegate.shadows;
+}

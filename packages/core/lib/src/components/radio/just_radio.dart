@@ -186,16 +186,16 @@ class _JustRadioState<T> extends State<JustRadio<T>>
         break;
     }
 
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+
     // Resolve theme styles
     final JustRadioStyle? themeStyle = radioTheme?.style;
     final Color resolvedActiveColor =
-        widget.style?.activeColor ??
-        themeStyle?.activeColor ??
-        colors.borderFocus;
+        widget.style?.activeColor ?? themeStyle?.activeColor ?? colors.inverse;
     final Color resolvedBorderColor =
         widget.style?.borderColor ??
         themeStyle?.borderColor ??
-        colors.borderDefault;
+        presetTokens.resolveControlBorderColor(colors);
     final Color resolvedDotColor =
         widget.style?.dotColor ?? themeStyle?.dotColor ?? resolvedActiveColor;
     final TextStyle resolvedTextStyle =
@@ -203,10 +203,13 @@ class _JustRadioState<T> extends State<JustRadio<T>>
         themeStyle?.textStyle ??
         textStyle.copyWith(color: colors.textPrimary);
 
-    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustShadowScheme shadows = context.justShadows;
     final JustMotionProfile animations = context.justAnimations;
-    final bool hasBorder = presetTokens.showsDefaultBorder;
+    final List<BoxShadow> restingShadows = presetTokens.resolveShadow(
+      shadows,
+      .xs,
+      isPressed: false,
+    );
 
     return Semantics(
       checked: _isSelected,
@@ -243,35 +246,22 @@ class _JustRadioState<T> extends State<JustRadio<T>>
                           builder: (BuildContext context, Widget? child) {
                             final double progress = _controller.value;
 
-                            final Color currentBorder = hasBorder
-                                ? colors.textPrimary
-                                : (state.isHovered
-                                      ? colors.textSecondary
-                                      : .lerp(
-                                          resolvedBorderColor,
-                                          resolvedActiveColor,
-                                          progress,
-                                        )!);
-
-                            final List<BoxShadow> currentShadows = hasBorder
-                                ? presetTokens.resolveShadow(
-                                    shadows,
-                                    JustShadowLevel.xs,
-                                    isPressed: state.isPressed,
-                                  )
-                                : const <BoxShadow>[];
+                            final List<BoxShadow> currentShadows =
+                                state.isPressed
+                                ? const <BoxShadow>[]
+                                : restingShadows;
 
                             final Container radioBox = Container(
                               width: circleSize,
                               height: circleSize,
                               decoration: BoxDecoration(
                                 shape: .circle,
-                                color: colors.card,
+                                color: state.isHovered
+                                    ? colors.hoverFill
+                                    : colors.surface,
                                 border: .all(
-                                  color: currentBorder,
-                                  width: hasBorder
-                                      ? presetTokens.borderWidth
-                                      : 1.5,
+                                  color: resolvedBorderColor,
+                                  width: presetTokens.containerBorderWidth,
                                 ),
                                 boxShadow: currentShadows.isNotEmpty
                                     ? currentShadows

@@ -296,6 +296,9 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
       final VoidCallback? action = actions[event.logicalKey];
       if (action != null) {
         action();
+        if (event.logicalKey != .enter && event.logicalKey != .space) {
+          node.requestFocus();
+        }
         return .handled;
       }
     }
@@ -332,13 +335,11 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     final Color bgColor =
         style?.backgroundColor ??
         themeExtension?.inlineStyle?.backgroundColor ??
-        colors.card;
+        colors.raised;
     final Color borderColor =
         style?.borderColor ??
         themeExtension?.inlineStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
     final BorderRadius borderRadius =
         style?.borderRadius ??
         themeExtension?.inlineStyle?.borderRadius ??
@@ -347,11 +348,12 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
         style?.padding ??
         themeExtension?.inlineStyle?.padding ??
         .all(spacing.md);
-    final double borderWidth = presetTokens.borderWidth;
+    final double borderWidth = presetTokens.containerBorderWidth;
 
     return Focus(
       focusNode: _focusNode,
       onKeyEvent: _handleKeyEvent,
+      onFocusChange: (bool _) => setState(() {}),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 340.0),
         padding: widget.showContainer ? padding : .zero,
@@ -359,14 +361,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
             ? BoxDecoration(
                 color: bgColor,
                 borderRadius: borderRadius,
-                border: presetTokens.showsDefaultBorder
-                    ? .all(color: borderColor, width: borderWidth)
-                    : (borderWidth > 0
-                          ? .all(
-                              color: colors.borderDefault,
-                              width: borderWidth,
-                            )
-                          : null),
+                border: .all(color: borderColor, width: borderWidth),
                 boxShadow: presetTokens.resolveShadow(
                   shadows,
                   .md,
@@ -427,22 +422,29 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
         break;
     }
 
+    final BorderRadius borderRadius = .all(context.justRadius.sm);
     return Row(
       mainAxisAlignment: .spaceBetween,
       children: <Widget>[
         JustPressable(
           onTap: _onPrevClicked,
           builder: (BuildContext context, JustInteractionState state) {
-            return Container(
-              padding: .all(spacing.xs),
-              decoration: BoxDecoration(
-                color: state.isHovered ? colors.muted : const Color(0x00000000),
-                borderRadius: .all(context.justRadius.sm),
-              ),
-              child: Icon(
-                Icons.chevron_left_rounded,
-                size: 20.0,
-                color: colors.textPrimary,
+            return FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: borderRadius,
+              child: Container(
+                padding: .all(spacing.xs),
+                decoration: BoxDecoration(
+                  color: state.isHovered
+                      ? colors.hoverFill
+                      : const Color(0x00000000),
+                  borderRadius: borderRadius,
+                ),
+                child: Icon(
+                  Icons.chevron_left_rounded,
+                  size: 20.0,
+                  color: colors.textPrimary,
+                ),
               ),
             );
           },
@@ -450,15 +452,24 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
         JustPressable(
           onTap: _toggleViewHeader,
           builder: (BuildContext context, JustInteractionState state) {
-            return Container(
-              padding: .symmetric(horizontal: spacing.sm, vertical: spacing.xs),
-              decoration: BoxDecoration(
-                color: state.isHovered ? colors.muted : const Color(0x00000000),
-                borderRadius: .all(context.justRadius.sm),
-              ),
-              child: Text(
-                headerText,
-                style: typo.headingSm.copyWith(color: colors.textPrimary),
+            return FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: borderRadius,
+              child: Container(
+                padding: .symmetric(
+                  horizontal: spacing.sm,
+                  vertical: spacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: state.isHovered
+                      ? colors.hoverFill
+                      : const Color(0x00000000),
+                  borderRadius: borderRadius,
+                ),
+                child: Text(
+                  headerText,
+                  style: typo.headingSm.copyWith(color: colors.textPrimary),
+                ),
               ),
             );
           },
@@ -466,16 +477,22 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
         JustPressable(
           onTap: _onNextClicked,
           builder: (BuildContext context, JustInteractionState state) {
-            return Container(
-              padding: .all(spacing.xs),
-              decoration: BoxDecoration(
-                color: state.isHovered ? colors.muted : const Color(0x00000000),
-                borderRadius: .all(context.justRadius.sm),
-              ),
-              child: Icon(
-                Icons.chevron_right_rounded,
-                size: 20.0,
-                color: colors.textPrimary,
+            return FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: borderRadius,
+              child: Container(
+                padding: .all(spacing.xs),
+                decoration: BoxDecoration(
+                  color: state.isHovered
+                      ? colors.hoverFill
+                      : const Color(0x00000000),
+                  borderRadius: borderRadius,
+                ),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20.0,
+                  color: colors.textPrimary,
+                ),
               ),
             );
           },
@@ -495,9 +512,9 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
       case .day:
         return _buildDayView(colors, typo, spacing, radius, presetTokens);
       case .month:
-        return _buildMonthView(colors, typo, spacing, radius, presetTokens);
+        return _buildMonthView();
       case .year:
-        return _buildYearView(colors, typo, spacing, radius, presetTokens);
+        return _buildYearView();
     }
   }
 
@@ -553,7 +570,8 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                         item.header,
                         style: typo.caption.copyWith(
                           color: item.isSunday
-                              ? (widget.style?.sundayTextColor ?? colors.error)
+                              ? (widget.style?.sundayTextColor ??
+                                    colors.textPrimary)
                               : colors.textSecondary,
                           fontWeight: .w600,
                         ),
@@ -639,52 +657,48 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
 
     Color cellBgColor = const Color(0x00000000);
     if (isHighlight) {
-      cellBgColor = widget.style?.selectedDayColor ?? colors.borderFocus;
+      cellBgColor = widget.style?.selectedDayColor ?? colors.inverse;
     } else if (isInRange) {
-      cellBgColor =
-          widget.style?.rangeHighlightColor ??
-          colors.borderFocus.withValues(alpha: 0.15);
+      cellBgColor = widget.style?.rangeHighlightColor ?? colors.hoverFill;
     }
 
     final bool isSunday = date.weekday == DateTime.sunday;
 
     Color cellTextColor = isSunday
-        ? (widget.style?.sundayTextColor ?? colors.error)
+        ? (widget.style?.sundayTextColor ?? colors.textPrimary)
         : (widget.style?.dayTextColor ?? colors.textPrimary);
     if (isHighlight) {
-      cellTextColor = widget.style?.selectedDayTextColor ?? colors.textInverse;
+      cellTextColor = widget.style?.selectedDayTextColor ?? colors.onInverse;
     } else if (!isSelectable) {
       cellTextColor = colors.textDisabled;
-    } else if (isToday && !isHighlight) {
-      cellTextColor = colors.borderFocus;
     }
 
     final Border? border = isToday && !isHighlight
         ? .all(
-            color:
-                widget.style?.todayBorderColor ??
-                (presetTokens.showsDefaultBorder
-                    ? colors.textPrimary
-                    : colors.borderFocus),
-            width: presetTokens.borderWidth,
+            color: widget.style?.todayBorderColor ?? colors.borderControl,
+            width: 1.0,
           )
         : null;
 
     return Semantics(
       label: widget.locale.dayLabelFor(date),
-      selected: isHighlight,
+      selected: isHighlight || isInRange,
       enabled: isSelectable,
       child: JustPressable(
         enabled: isSelectable,
         onTap: () => _onDayTapped(date),
         builder: (BuildContext context, JustInteractionState state) {
           return FocusIndicator(
-            isFocused: isFocused && state.isFocused,
+            isFocused:
+                state.isFocusVisible ||
+                (isFocused &&
+                    _focusNode.hasPrimaryFocus &&
+                    FocusManager.instance.highlightMode == .traditional),
             borderRadius: cellBorderRadius,
             child: Container(
               decoration: BoxDecoration(
                 color: state.isHovered && !isHighlight
-                    ? colors.muted
+                    ? colors.hoverFill
                     : cellBgColor,
                 borderRadius: cellBorderRadius,
                 border: border,
@@ -694,7 +708,8 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                   '${date.day}',
                   style: typo.bodySm.copyWith(
                     color: cellTextColor,
-                    fontWeight: isHighlight || isToday ? .w700 : .w400,
+                    fontFeatures: const <FontFeature>[.tabularFigures()],
+                    fontWeight: isHighlight ? .w700 : (isToday ? .w600 : .w400),
                   ),
                 ),
               ),
@@ -705,13 +720,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     );
   }
 
-  Widget _buildMonthView(
-    JustColorScheme colors,
-    JustTypographyScheme typo,
-    JustSpacingScheme spacing,
-    JustRadiusScheme radius,
-    JustPresetTokens presetTokens,
-  ) {
+  Widget _buildMonthView() {
     return KeyedSubtree(
       key: ValueKey<String>('month_view_${_activeDate.year}'),
       child: GridView.builder(
@@ -728,41 +737,14 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
           final String monthName = widget.locale.shortMonthNames[index];
           final bool isSelectedMonth = _activeDate.month == (index + 1);
 
-          return JustPressable(
+          return _CalendarOption(
+            label: monthName,
+            selected: isSelectedMonth,
             onTap: () {
               setState(() {
                 _activeDate = DateTime(_activeDate.year, index + 1, 1);
                 _currentView = .day;
               });
-            },
-            builder: (BuildContext context, JustInteractionState state) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: isSelectedMonth
-                      ? colors.borderFocus
-                      : (state.isHovered
-                            ? colors.muted
-                            : const Color(0x00000000)),
-                  borderRadius: presetTokens.resolveBorderRadius(radius),
-                  border: presetTokens.showsDefaultBorder
-                      ? .all(
-                          color: colors.textPrimary,
-                          width: presetTokens.borderWidth,
-                        )
-                      : null,
-                ),
-                child: Center(
-                  child: Text(
-                    monthName,
-                    style: typo.bodySm.copyWith(
-                      color: isSelectedMonth
-                          ? colors.textInverse
-                          : colors.textPrimary,
-                      fontWeight: isSelectedMonth ? .w700 : .w500,
-                    ),
-                  ),
-                ),
-              );
             },
           );
         },
@@ -770,13 +752,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     );
   }
 
-  Widget _buildYearView(
-    JustColorScheme colors,
-    JustTypographyScheme typo,
-    JustSpacingScheme spacing,
-    JustRadiusScheme radius,
-    JustPresetTokens presetTokens,
-  ) {
+  Widget _buildYearView() {
     final int startYear = _activeDate.year - 5;
 
     return KeyedSubtree(
@@ -795,42 +771,55 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
           final int year = startYear + index;
           final bool isSelectedYear = _activeDate.year == year;
 
-          return JustPressable(
+          return _CalendarOption(
+            label: '$year',
+            selected: isSelectedYear,
             onTap: () {
               setState(() {
                 _activeDate = DateTime(year, _activeDate.month, 1);
                 _currentView = .month;
               });
             },
-            builder: (BuildContext context, JustInteractionState state) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: isSelectedYear
-                      ? colors.borderFocus
-                      : (state.isHovered
-                            ? colors.muted
-                            : const Color(0x00000000)),
-                  borderRadius: presetTokens.resolveBorderRadius(radius),
-                  border: presetTokens.showsDefaultBorder
-                      ? .all(
-                          color: colors.textPrimary,
-                          width: presetTokens.borderWidth,
-                        )
-                      : null,
-                ),
-                child: Center(
-                  child: Text(
-                    '$year',
-                    style: typo.bodySm.copyWith(
-                      color: isSelectedYear
-                          ? colors.textInverse
-                          : colors.textPrimary,
-                      fontWeight: isSelectedYear ? .w700 : .w500,
-                    ),
-                  ),
-                ),
-              );
-            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class const _CalendarOption({
+  required final String label,
+  required final bool selected,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+    final BorderRadius borderRadius = context.justPresetTokens
+        .resolveBorderRadius(context.justRadius);
+    final TextStyle style = context.justTypo.bodySm.copyWith(
+      color: selected ? colors.onInverse : colors.textPrimary,
+      fontWeight: selected ? .w700 : .w500,
+      fontFeatures: const <FontFeature>[.tabularFigures()],
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: JustPressable(
+        onTap: onTap,
+        builder: (BuildContext context, JustInteractionState state) {
+          return FocusIndicator(
+            isFocused: state.isFocusVisible,
+            borderRadius: borderRadius,
+            child: Container(
+              decoration: BoxDecoration(
+                color: selected
+                    ? colors.inverse
+                    : (state.isHovered ? colors.hoverFill : null),
+                borderRadius: borderRadius,
+              ),
+              child: Center(child: Text(label, style: style)),
+            ),
           );
         },
       ),

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
+import 'package:just_ui_core/src/components/shared/_shared_focus_indicator.dart';
 import 'package:just_ui_core/src/components/toast/just_toast.dart';
 import 'package:just_ui_core/src/components/toast/just_toast_style.dart';
 import 'package:just_ui_core/src/components/toast/just_toast_theme.dart';
@@ -53,14 +54,6 @@ SemanticsData _semanticsOf(WidgetTester tester, Finder finder) =>
 
 BoxDecoration _toastBox(WidgetTester tester) =>
     _findBoxDecoration(tester, scope: find.byType(JustToastSurface));
-
-BoxDecoration _closeRingDecoration(WidgetTester tester) {
-  final Finder finder = find.ancestor(
-    of: find.byIcon(Icons.close),
-    matching: find.byType(DecoratedBox),
-  );
-  return tester.widget<DecoratedBox>(finder.first).decoration as BoxDecoration;
-}
 
 void main() {
   group('JustToastSurface & JustToastController description', () {
@@ -151,7 +144,22 @@ void main() {
             FocusManager.instance.primaryFocus,
             isNot(isA<FocusScopeNode>()),
           );
-          expect(_closeRingDecoration(tester).border, isNotNull);
+          final Finder closeRing = find.ancestor(
+            of: closeIcon,
+            matching: find.byType(FocusIndicator),
+          );
+          expect(tester.widget<FocusIndicator>(closeRing).isFocused, isTrue);
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: closeRing,
+              matching: find.byWidgetPredicate(
+                (Widget widget) =>
+                    widget is CustomPaint && widget.foregroundPainter != null,
+              ),
+            ),
+            findsOneWidget,
+          );
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
           await tester.sendKeyEvent(LogicalKeyboardKey.space);
           expect(dismissCount, equals(3));
@@ -183,7 +191,7 @@ void main() {
 
         expect(find.text('Undo'), findsOneWidget);
         expect(find.byIcon(Icons.close), findsNothing);
-        expect(find.byIcon(Icons.error_outline), findsOneWidget);
+        expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
         final Text desc = tester.widget<Text>(find.text('Moved to trash.'));
         expect(desc.style?.color, equals(Colors.red));
 
@@ -200,7 +208,7 @@ void main() {
               .info: Icons.info_outline,
               .success: Icons.check_circle_outline,
               .warning: Icons.warning_amber_outlined,
-              .error: Icons.error_outline,
+              .error: Icons.cancel_outlined,
             };
         for (final MapEntry<ToastVariant, IconData> pair
             in expectedIcons.entries) {
@@ -355,7 +363,7 @@ void main() {
         const Key kB = ValueKey<String>('b');
         final JustTooltipStyle override = JustTooltipStyle(
           backgroundColor: neo.colors.textPrimary,
-          foregroundColor: neo.colors.textInverse,
+          foregroundColor: neo.colors.onInverse,
           borderWidth: 0.0,
           borderRadius: .zero,
           shadows: const <BoxShadow>[],
@@ -385,7 +393,7 @@ void main() {
         expect(boxA.boxShadow, isEmpty);
         final Text textA = tester.widget<Text>(find.text('A'));
         expect(textA.style?.fontFamily, 'Mono');
-        expect(textA.style?.color, neo.colors.textInverse);
+        expect(textA.style?.color, neo.colors.onInverse);
 
         final BoxDecoration boxB = deco(kB);
         final bool same = boxB.boxShadow!.any(

@@ -1032,6 +1032,36 @@ void main() {
       },
     );
 
+    testWidgets('Uses the preset divider width without a style override', (
+      WidgetTester tester,
+    ) async {
+      final JustThemeData theme = JustThemeData.neobrutalismLight;
+      await tester.pumpWidget(
+        buildTestApp(
+          const SizedBox(
+            width: 300,
+            height: 100,
+            child: JustResizable(
+              children: <JustResizablePanel>[
+                JustResizablePanel(initialSize: 0.4, child: Text('Files')),
+                JustResizablePanel(initialSize: 0.6, child: Text('Editor')),
+              ],
+            ),
+          ),
+          theme: theme,
+        ),
+      );
+      final Finder divider = find.descendant(
+        of: find.byType(JustResizable),
+        matching: find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Container && widget.color == theme.colors.textPrimary,
+        ),
+      );
+      expect(divider, findsOneWidget);
+      expect(tester.getSize(divider).width, 2.5);
+    });
+
     testWidgets(
       'Grip handle variant renders pill at full 12x22 dimensions without being crushed by 1px divider',
       (WidgetTester tester) async {

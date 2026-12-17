@@ -11,6 +11,7 @@ import 'package:just_ui_tokens/just_ui_tokens.dart';
 import '../../overlay/just_overlay_controller.dart';
 import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
+import '../shared/_shared_focus_indicator.dart';
 import 'just_toast_style.dart';
 import 'just_toast_theme.dart';
 import 'just_toast_variants.dart';
@@ -294,7 +295,7 @@ class JustToastController extends JustOverlayController {
   ///
   /// Guarded by [List.remove] returning `false` for an entry no longer in
   /// [_activeToasts], so this is safe to call more than once for the same
-  /// [entry] — only the first call has any effect. This makes it safe to
+  /// [entry] -- only the first call has any effect. This makes it safe to
   /// race against the animated cleanup scheduled by [_dismissToast].
   void _cleanupToastEntry(_ToastEntry entry) {
     entry.timer.cancel();
@@ -363,7 +364,7 @@ class JustToastController extends JustOverlayController {
   /// Immediately tears down every active toast without waiting for the exit
   /// animation to finish.
   ///
-  /// Called when the hosting [JustToastScope] is being disposed — its
+  /// Called when the hosting [JustToastScope] is being disposed -- its
   /// [TickerProvider]/[OverlayState] are about to become unavailable, so any
   /// toast still visible must have its [OverlayEntry] and (if not shared)
   /// [AnimationController] released synchronously. Without this, entries
@@ -430,14 +431,8 @@ class const _ToastPositionedWrapper({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustMotionProfile motion = JustThemeProvider.of(
-      context,
-      aspect: .animations,
-    ).theme.animations.resolve(context);
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustMotionProfile motion = context.justMotion;
     final double margin = spacing.lg;
 
     double? left;
@@ -643,26 +638,12 @@ class _ToastCloseButtonState extends State<_ToastCloseButton> {
     }
   }
 
-  Decoration _focusDecoration(BuildContext context) {
-    if (!_focused) return const BoxDecoration();
-    final JustColorScheme colors = context.justColors;
-    final JustPresetTokens presetTokens = context.justPresetTokens;
-    final JustRadiusScheme radius = context.justRadius;
-    final Color focusColor = presetTokens.showsDefaultBorder
-        ? colors.textPrimary
-        : colors.borderFocus;
-    final double strokeWidth = presetTokens.showsDefaultBorder
-        ? presetTokens.borderWidth
-        : 2.0;
-    return BoxDecoration(
-      borderRadius: presetTokens.showsDefaultBorder ? .zero : .all(radius.sm),
-      border: .all(color: focusColor, width: strokeWidth),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool enabled = widget.onDismiss != null;
+    final BorderRadius radius = context.justPresetTokens.resolveBorderRadius(
+      context.justRadius,
+    );
     return Semantics(
       container: true,
       button: true,
@@ -684,8 +665,9 @@ class _ToastCloseButtonState extends State<_ToastCloseButton> {
         child: GestureDetector(
           behavior: .opaque,
           onTap: widget.onDismiss,
-          child: DecoratedBox(
-            decoration: _focusDecoration(context),
+          child: FocusIndicator(
+            isFocused: _focused,
+            borderRadius: radius,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minWidth: 24.0,
@@ -769,18 +751,36 @@ class const JustToastSurface({
     };
   }
 
-  Color _defaultBackground(JustColorScheme colors) {
-    final Color tint = switch (variant) {
-      .success => colors.success.withValues(alpha: 0.1),
-      .error => colors.error.withValues(alpha: 0.1),
-      .warning => colors.warning.withValues(alpha: 0.1),
-      .info => colors.info.withValues(alpha: 0.08),
-    };
-    return Color.alphaBlend(tint, colors.card);
-  }
+  ({Color fill, Color title, IconData icon}) _variantRoles(
+    JustColorScheme colors,
+  ) => switch (variant) {
+    .success => (
+      fill: colors.successTint,
+      title: colors.success,
+      icon: Icons.check_circle_outline,
+    ),
+    .warning => (
+      fill: colors.warningTint,
+      title: colors.warning,
+      icon: Icons.warning_amber_outlined,
+    ),
+    .error => (
+      fill: colors.errorTint,
+      title: colors.error,
+      icon: Icons.cancel_outlined,
+    ),
+    .info => (
+      fill: colors.raised,
+      title: colors.textPrimary,
+      icon: Icons.info_outline,
+    ),
+  };
 
-  _ToastVisuals _resolveVisuals(BuildContext context) {
-    final JustColorScheme colors = context.justColors;
+  _ToastVisuals _resolveVisuals(
+    BuildContext context,
+    JustColorScheme colors,
+    ({Color fill, Color title, IconData icon}) roles,
+  ) {
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
     final JustTypographyScheme typography = context.justTypo;
@@ -792,26 +792,22 @@ class const JustToastSurface({
     final double maxWidth = style?.maxWidth ?? themeStyle?.maxWidth ?? 360.0;
     final double rawMin = style?.minWidth ?? themeStyle?.minWidth ?? 280.0;
     final Color fg =
-        style?.foregroundColor ??
-        themeStyle?.foregroundColor ??
-        colors.textPrimary;
+        style?.foregroundColor ?? themeStyle?.foregroundColor ?? roles.title;
     return _ToastVisuals(
       bgColor:
-          style?.backgroundColor ??
-          themeStyle?.backgroundColor ??
-          _defaultBackground(colors),
+          style?.backgroundColor ?? themeStyle?.backgroundColor ?? roles.fill,
       borderColor:
           style?.borderColor ??
           themeStyle?.borderColor ??
-          (presetTokens.showsDefaultBorder
-              ? colors.textPrimary
-              : colors.borderDefault),
+          presetTokens.resolveContainerBorderColor(colors),
       borderWidth:
           style?.borderWidth ??
           themeStyle?.borderWidth ??
-          presetTokens.borderWidth,
+          presetTokens.containerBorderWidth,
       borderRadius:
-          style?.borderRadius ?? themeStyle?.borderRadius ?? .all(radius.md),
+          style?.borderRadius ??
+          themeStyle?.borderRadius ??
+          presetTokens.resolveBorderRadius(radius),
       padding:
           style?.padding ??
           themeStyle?.padding ??
@@ -819,31 +815,14 @@ class const JustToastSurface({
       textStyle:
           style?.textStyle ??
           themeStyle?.textStyle ??
-          typography.bodySm.copyWith(color: fg),
+          typography.bodySm.copyWith(color: fg, fontWeight: .w600),
       descriptionTextStyle:
           descriptionTextStyle ??
-          typography.bodySm.copyWith(color: colors.textSecondary),
+          typography.bodySm.copyWith(color: colors.textPrimary),
       minWidth: rawMin > maxWidth ? maxWidth : rawMin,
       maxWidth: maxWidth,
       shadows: style?.shadows ?? themeStyle?.shadows ?? shadows.md,
     );
-  }
-
-  Widget _defaultIcon(JustColorScheme colors) {
-    return switch (variant) {
-      .success => Icon(
-        Icons.check_circle_outline,
-        color: colors.success,
-        size: 20.0,
-      ),
-      .warning => Icon(
-        Icons.warning_amber_outlined,
-        color: colors.warning,
-        size: 20.0,
-      ),
-      .error => Icon(Icons.error_outline, color: colors.error, size: 20.0),
-      .info => Icon(Icons.info_outline, color: colors.info, size: 20.0),
-    };
   }
 
   Widget _buildBody(TextStyle textStyle, TextStyle descStyle) {
@@ -865,8 +844,12 @@ class const JustToastSurface({
   Widget build(BuildContext context) {
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
-    final _ToastVisuals visuals = _resolveVisuals(context);
-    final Widget resolvedIcon = icon ?? _defaultIcon(colors);
+    final ({Color fill, Color title, IconData icon}) roles = _variantRoles(
+      colors,
+    );
+    final _ToastVisuals visuals = _resolveVisuals(context, colors, roles);
+    final Widget resolvedIcon =
+        icon ?? Icon(roles.icon, color: roles.title, size: 20.0);
 
     final Widget card = Container(
       constraints: BoxConstraints(

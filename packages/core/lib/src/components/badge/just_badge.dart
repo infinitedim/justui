@@ -174,19 +174,16 @@ class const JustBadge({
     final TextStyle finalTextStyle =
         style?.textStyle ?? textStyle.copyWith(color: finalFg);
 
-    if (variant == .dot) {
+    if (variant == .dot && status.$1 == null) {
       final Color dotColor = finalBg == transparent ? finalFg : finalBg;
-      return Semantics(
-        label: status.$2,
-        child: pulse
-            ? _JustPulsingDot(
-                size: dotSize,
-                color: dotColor,
-                outline: colors.surface,
-                pulseScale: style?.pulseScale ?? 2.2,
-              )
-            : _buildDot(dotSize, dotColor, colors.surface),
-      );
+      return pulse
+          ? _JustPulsingDot(
+              size: dotSize,
+              color: dotColor,
+              outline: colors.surface,
+              pulseScale: style?.pulseScale ?? 2.2,
+            )
+          : _buildDot(dotSize, dotColor, colors.surface);
     }
 
     final Widget? statusIcon = status.$1 == null
@@ -198,7 +195,17 @@ class const JustBadge({
               color: finalFg,
             ),
           );
-    final List<Widget> leadingIcons = <Widget>[?statusIcon, ?leading];
+    final List<Widget> leadingIcons = <Widget>[
+      if (variant == .dot && pulse)
+        _JustPulsingDot(
+          size: dotSize,
+          color: finalFg,
+          outline: colors.surface,
+          pulseScale: style?.pulseScale ?? 2.2,
+        ),
+      ?statusIcon,
+      ?leading,
+    ];
     Widget? dismissIcon;
     if (onDismiss != null) {
       dismissIcon = GestureDetector(
@@ -235,7 +242,8 @@ class const JustBadge({
                 color: finalBorder,
                 width: presetTokens.containerBorderWidth,
               ),
-        boxShadow: inverse && presetTokens.selectedDropsShadow
+        boxShadow:
+            variant == .dot || (inverse && presetTokens.selectedDropsShadow)
             ? null
             : size == .sm
             ? shadows.xs

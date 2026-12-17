@@ -5,6 +5,8 @@ part of 'preset_tokens.dart';
 class DefaultPresetTokens extends JustPresetTokens {
   const DefaultPresetTokens();
 
+  static const String _presetName = 'default';
+
   @override
   double get borderWidth => 1.0;
 
@@ -25,11 +27,11 @@ class DefaultPresetTokens extends JustPresetTokens {
 
   @override
   Color resolveContainerBorderColor(JustColorScheme colors) =>
-      colors.borderSubtle;
+      _presetPart(_presetName, .containerBorder, colors);
 
   @override
   Color resolveControlBorderColor(JustColorScheme colors) =>
-      colors.borderControl;
+      _presetPart(_presetName, .controlBorder, colors);
 
   @override
   double get containerBorderWidth => 1.0;
@@ -62,18 +64,8 @@ class DefaultPresetTokens extends JustPresetTokens {
   FontWeight get primaryLabelWeight => .w500;
 
   @override
-  JustPresetParts resolveParts(JustColorScheme colors) => JustPresetParts(
-    primaryBg: colors.inverse,
-    primaryFg: colors.onInverse,
-    primaryBorder: colors.inverse,
-    secondaryBg: const Color(0x00000000),
-    secondaryBorder: colors.borderControl,
-    containerBorder: colors.borderSubtle,
-    controlBorder: colors.borderControl,
-    shadowColor: colors.textPrimary,
-    selectedBg: colors.inverse,
-    selectedFg: colors.onInverse,
-  );
+  JustPresetParts resolveParts(JustColorScheme colors) =>
+      _generatedPresetParts(_presetName, colors);
 
   @override
   @Deprecated('Use the specific preset token instead.')

@@ -126,9 +126,7 @@ class _JustBottomNavState extends State<JustBottomNav> {
     }
 
     final Color activeColor =
-        widget.style?.activeColor ??
-        themeStyle?.activeColor ??
-        colors.borderFocus;
+        widget.style?.activeColor ?? themeStyle?.activeColor ?? colors.inverse;
     final Color inactiveColor =
         widget.style?.inactiveColor ??
         themeStyle?.inactiveColor ??
@@ -136,7 +134,7 @@ class _JustBottomNavState extends State<JustBottomNav> {
     final bool showActiveIndicator =
         widget.style?.showActiveIndicator ??
         themeStyle?.showActiveIndicator ??
-        false;
+        true;
     final Color activeIndicatorColor =
         widget.style?.activeIndicatorColor ??
         themeStyle?.activeIndicatorColor ??
@@ -150,22 +148,20 @@ class _JustBottomNavState extends State<JustBottomNav> {
     final Color containerBg =
         widget.style?.backgroundColor ??
         themeStyle?.backgroundColor ??
-        colors.elevated;
+        colors.raised;
     final Color resolvedBorderColor =
         widget.style?.borderColor ??
         themeStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
+    final BorderRadius itemFocusRadius = presetTokens.resolveBorderRadius(
+      radius,
+    );
     final BorderRadius containerBorderRadius =
         widget.style?.borderRadius ??
         themeStyle?.borderRadius ??
-        (widget.variant == .floating
-            ? (presetTokens.showsDefaultBorder ? .zero : .all(radius.full))
+        (widget.variant == .floating && itemFocusRadius != BorderRadius.zero
+            ? .all(radius.full)
             : .zero);
-    final BorderRadius itemFocusRadius = presetTokens.showsDefaultBorder
-        ? .zero
-        : .all(radius.sm);
 
     final TextStyle finalTextStyle =
         widget.style?.textStyle ??
@@ -231,6 +227,7 @@ class _JustBottomNavState extends State<JustBottomNav> {
       final Widget labelContent = AnimatedDefaultTextStyle(
         style: finalTextStyle.copyWith(
           color: isSelected ? activeColor : inactiveColor,
+          fontWeight: isSelected ? .w600 : finalTextStyle.fontWeight,
         ),
         duration: resolvedDuration,
         curve: resolvedCurve,
@@ -295,11 +292,14 @@ class _JustBottomNavState extends State<JustBottomNav> {
     }
 
     final Border borderStyle = widget.variant == .floating
-        ? .all(color: resolvedBorderColor, width: presetTokens.borderWidth)
+        ? .all(
+            color: resolvedBorderColor,
+            width: presetTokens.containerBorderWidth,
+          )
         : Border(
             top: BorderSide(
               color: resolvedBorderColor,
-              width: presetTokens.borderWidth,
+              width: presetTokens.containerBorderWidth,
             ),
           );
 
@@ -409,10 +409,12 @@ class _JustBottomNavState extends State<JustBottomNav> {
     required Duration duration,
     required Curve curve,
   }) {
-    final double indicatorHeight = presetTokens.showsDefaultBorder ? 4.0 : 3.0;
-    final BorderRadius indicatorRadius = presetTokens.showsDefaultBorder
-        ? .zero
-        : .all(radius.full);
+    final double indicatorHeight = presetTokens
+        .resolveTabIndicatorThickness(null)
+        .clamp(3.0, double.infinity);
+    final BorderRadius indicatorRadius = presetTokens.resolveBorderRadius(
+      radius,
+    );
 
     return Padding(
       padding: const .only(top: 2.0),

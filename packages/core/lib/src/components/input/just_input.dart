@@ -480,7 +480,7 @@ class _JustInputState extends State<JustInput> {
     // Resolve state colors
     final Color defaultBorder = presetTokens.resolveControlBorderColor(colors);
     final Color errorBorder = colors.error;
-    final Color successColor = colors.success;
+    final Color successColor = colors.textPrimary;
 
     // Accessibility targets
     final bool needsMinTargetSize =
@@ -895,7 +895,7 @@ class const _InputHelperRow({
                 if (errorText != null || successText != null) ...<Widget>[
                   Icon(
                     errorText != null
-                        ? Icons.error_outline
+                        ? Icons.cancel_outlined
                         : Icons.check_circle_outline,
                     color: messageColor,
                     size: style.fontSize ?? 12.0,
@@ -1082,7 +1082,9 @@ class _OtpInputRowState extends State<_OtpInputRow> {
           Text(
             widget.errorText ?? widget.successText!,
             style: typographyThemeFallback(context).copyWith(
-              color: widget.errorText != null ? colors.error : colors.success,
+              color: widget.errorText != null
+                  ? colors.error
+                  : colors.textPrimary,
             ),
           ),
         ],

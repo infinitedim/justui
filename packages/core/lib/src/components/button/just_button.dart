@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:just_ui_tokens/just_ui_tokens.dart'
     show JustColorScheme, JustMotionProfile;
 
@@ -349,18 +350,24 @@ class const JustButton({
                   ],
                 );
               } else {
-                final bool hasLeading = leading != null;
+                final Widget? leadingContent =
+                    leading ??
+                    (variant == .destructive
+                        ? const ExcludeSemantics(
+                            child: Icon(Icons.cancel_outlined),
+                          )
+                        : null);
                 final bool hasTrailing = trailing != null;
 
-                if (hasLeading || hasTrailing) {
+                if (leadingContent != null || hasTrailing) {
                   content = Row(
                     mainAxisSize: .min,
                     mainAxisAlignment: .center,
                     children: <Widget>[
-                      if (hasLeading) ...<Widget>[
+                      if (leadingContent != null) ...<Widget>[
                         IconTheme.merge(
                           data: IconThemeData(size: iconSize, color: finalFg),
-                          child: leading!,
+                          child: leadingContent,
                         ),
                         SizedBox(width: spacing.sm),
                       ],
@@ -397,6 +404,8 @@ class const JustButton({
               final List<BoxShadow> resolvedShadows = presetTokens
                   .resolvePressedShadows(baseShadows, isPressed: isPressed);
               final double finalBorderWidth = presetTokens.containerBorderWidth;
+              final bool paintOutside =
+                  finalBg.a < 1 && resolvedShadows.isNotEmpty;
 
               return presetTokens.buildPressEffect(
                 isPressed: isPressed,
@@ -405,24 +414,32 @@ class const JustButton({
                 child: FocusIndicator(
                   isFocused: state.isFocusVisible,
                   borderRadius: resolvedRadius,
-                  child: AnimatedContainer(
-                    duration: raised ? animations.instant : animations.fast,
-                    curve: animations.defaultCurve,
-                    height: height,
-                    padding: finalPadding,
-                    decoration: BoxDecoration(
-                      color: finalBg,
-                      borderRadius: resolvedRadius,
-                      border:
-                          finalBorder != const Color(0x00000000) &&
-                              finalBorderWidth > 0.0
-                          ? .all(color: finalBorder, width: finalBorderWidth)
-                          : null,
-                      boxShadow: resolvedShadows.isNotEmpty
-                          ? resolvedShadows
-                          : null,
+                  child: CustomPaint(
+                    painter: paintOutside
+                        ? JustButtonOuterShadow(
+                            radius: resolvedRadius,
+                            shadows: resolvedShadows,
+                          )
+                        : null,
+                    child: AnimatedContainer(
+                      duration: raised ? animations.instant : animations.fast,
+                      curve: animations.defaultCurve,
+                      height: height,
+                      padding: finalPadding,
+                      decoration: BoxDecoration(
+                        color: finalBg,
+                        borderRadius: resolvedRadius,
+                        border:
+                            finalBorder != const Color(0x00000000) &&
+                                finalBorderWidth > 0.0
+                            ? .all(color: finalBorder, width: finalBorderWidth)
+                            : null,
+                        boxShadow: !paintOutside && resolvedShadows.isNotEmpty
+                            ? resolvedShadows
+                            : null,
+                      ),
+                      child: Center(child: content),
                     ),
-                    child: Center(child: content),
                   ),
                 ),
               );
