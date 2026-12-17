@@ -44,7 +44,7 @@ Read the files in this order:
 | 12-phase-2-tokens-api.md                 | JustColorScheme roles and deprecations            |
 | 13-phase-3-core-theme-engine.md          | Preset tokens, JustThemeData, Material bridge     |
 | 14-phase-4-component-migration.md        | All 30 component families                         |
-| 15-phase-5-registry-showcase-preview.md  | Registry sync, showcase, Widgetbook               |
+| 15-phase-5-registry-showcase-preview.md  | Registry sync, sandbox, Flutter Widget Preview    |
 | 16-phase-6-docs-foundation.md            | Docs tokens, Fumadocs, focus, links, code blocks  |
 | 17-phase-7-docs-ui-and-content.md        | Docs UI sweep and MDX (non-docs pages deprecated) |
 | 18-phase-8-cli.md                        | CLI init, tint option, doctor check               |
@@ -52,6 +52,7 @@ Read the files in this order:
 | 90-pending-decisions.md                  | Open questions with the assumed defaults          |
 | 91-out-of-scope.md                       | Follow-up work outside this rebrand               |
 | 92-non-docs-references.md                | Reference research for the landing and 404 pages  |
+| prd_diagram_contract.md                 | Architecture diagrams, status and release gates   |
 
 ## 3. Phase map
 

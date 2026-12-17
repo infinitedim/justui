@@ -15,8 +15,9 @@ The owner decides when to merge and publish; this phase only prepares.
 
 ## 2. Background
 
-1. Current versions: `just_ui_tokens` 0.14.0, `just_ui_core` 0.14.0, CLI
-   (`packages/cli/Cargo.toml`) 0.14.0.
+1. The original verification fixture uses CLI `v0.14.0`. Current package
+   versions come from the manifests. The existing `v0.15.0` and `v0.16.0`
+   tags remain historical releases.
 2. Dart versions are bumped by `tools/apply_changesets.dart` from
    `.changeset-polyglot/*.md`; the CLI by `tools/apply_changesets_cargo.sh`
    (key `"justui_cli"`); the docs app by Changesets in `.changeset/`.
@@ -45,7 +46,8 @@ The owner decides when to merge and publish; this phase only prepares.
 ### FR-9.1 Verification matrix
 
 Every row runs on the final branch head. Results go into
-`docs/ink-and-paper/verification-report.md` (FR-9.4).
+`verification-report.md` in the git-ignored `.agents/tmp/runs/` run folder
+(FR-9.4).
 
 | ID   | Check                    | How                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Where                        |
 | ---- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
@@ -102,16 +104,15 @@ command or test that produced it, and pass or fail:
 
 2. Dry run first:
    `dart run tools/apply_changesets.dart --dry-run` and
-   `bash tools/apply_changesets_cargo.sh --dry-run`. Expected result with the
-   default DP-1: tokens, core and CLI go from 0.14.0 to 0.15.0.
+   `bash tools/apply_changesets_cargo.sh --dry-run`. Under DP-1 each package
+   takes a minor increment from its manifest. Compare the candidate CLI version
+   against existing tags before the owner approves release.
 3. Apply the version bumps only when the owner asks. If DP-1 is answered
    "major", every polyglot changeset changes to `major` in one commit.
 
 ### FR-9.4 Verification report
 
-Write `docs/ink-and-paper/verification-report.md` (ASCII; the `docs/` folder
-named in `AGENTS.md` section 2 does not exist at the baseline and is created
-here) with:
+Write an ASCII `verification-report.md` in the git-ignored run folder with:
 
 1. The branch head commit.
 2. The V-1 to V-20 table with result, command, and output excerpt or the line
@@ -150,9 +151,10 @@ Add to `CHANGELOG.md` under `[Unreleased]`, keeping the existing style:
    replacement.
 2. A "keep my old look" section shows a `CustomColorScheme` that reproduces
    the old blue default, and it compiles (snippet test).
-3. A section for users who copied tokens with an older CLI: re-run `init` on a
-   clean branch, then `justui diff`, then review.
-4. `en` and `id` match.
+3. A section for users who copied tokens with an older CLI: create a temporary
+   scaffold, review and merge core, tokens and fonts on a clean branch, then
+   review `justui diff` before `justui update`.
+4. `en`, `id` and `cn` match.
 
 ### FR-9.7 Release gate
 
@@ -179,7 +181,7 @@ The branch is ready for the owner to merge only when:
 
 | File                                          | Change                                              |
 | --------------------------------------------- | --------------------------------------------------- |
-| `docs/ink-and-paper/verification-report.md`   | New                                                 |
+| `.agents/tmp/runs/*/verification-report.md`  | New local verification artifact                     |
 | `CHANGELOG.md`                                | Unreleased entries                                  |
 | `.changeset/*.md`, `.changeset-polyglot/*.md` | Confirmed, not duplicated                           |
 | Version files (`pubspec.yaml`, `Cargo.toml`)  | Only when the owner asks                            |
@@ -221,7 +223,7 @@ The branch is ready for the owner to merge only when:
 
 | Decision | Default assumed                                         |
 | -------- | ------------------------------------------------------- |
-| DP-1     | Minor release (0.15.0) with deprecations                |
+| DP-1     | Next minor release with deprecations                    |
 | DP-14    | Owner applies the P0 rule-file patches before P1 starts |
 
 ## 12. Exit criteria

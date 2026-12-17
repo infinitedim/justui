@@ -85,8 +85,9 @@ getter (`JustColorScheme` has no `transparent` role).
 1. New `InkShadowScheme`: xs and sm empty; md to xxl one layer of
    `textPrimary` at 6% alpha (light) or 40% alpha (dark), blur 2 x elevation,
    no spread (`02-design-spec.md` section 7).
-2. `NeobrutalismShadowScheme.shadowColor` becomes required (no pure black
-   default). Offsets 2, 4, 6, 8, 10, 12 for xs to xxl.
+2. `const NeobrutalismShadowScheme()` remains valid for existing callers and
+   defaults to generated light ink. Built-in themes pass their mode's
+   `textPrimary` as `shadowColor`. Offsets are 2, 4, 6, 8, 10, 12 for xs to xxl.
 3. `TintedShadowScheme`, `DefaultShadowSchemeLight` and
    `DefaultShadowSchemeDark` become `@Deprecated` and stay functional.
 4. `packages/tokens/lib/src/shadows.dart` default values follow item 1; their

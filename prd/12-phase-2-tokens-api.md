@@ -88,7 +88,8 @@ getters are derived and must not be compared.
    are removed as classes. `JustColors.neobrutalismLightScheme`,
    `neobrutalismDarkScheme`, `neobrutalismLight()` and `neobrutalismDark()`
    become `@Deprecated` aliases of the light and dark schemes.
-4. `JustColors.brand` exposes `JustBrandPalette`.
+4. The public `just_ui_tokens.dart` barrel exports `JustBrandPalette` for
+   callers that need raw brand primitives. Component paint uses semantic roles.
 5. `brand_palette.dart` is exported from `lib/just_ui_tokens.dart`.
 
 ### FR-2.5 Palette deprecation
@@ -249,10 +250,9 @@ Existing methods are unchanged.
 9. AC-2.9: `packages/core` still compiles (deprecation infos allowed).
 10. AC-2.10: `packages/tokens/assets/fonts/` contains
     `PlusJakartaSans-Regular.ttf`, `PlusJakartaSans-Medium.ttf`,
-    `PlusJakartaSans-SemiBold.ttf`, `PlusJakartaSans-Bold.ttf` and `OFL.txt`,
-    committed on the branch. P4 (golden font loading) and P8 (`RustEmbed`)
-    must not start without them: `#[derive(RustEmbed)]` fails to compile when
-    its folder is missing, and git does not keep an empty folder.
+    `PlusJakartaSans-SemiBold.ttf`, `PlusJakartaSans-Bold.ttf` and
+    `PlusJakartaSans-OFL.txt`, committed on the branch. P4 loads the real
+    fonts in goldens. P8 embeds the declared font files as bytes.
 
 ## 10. Risks
 

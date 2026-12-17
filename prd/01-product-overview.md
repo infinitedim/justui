@@ -96,7 +96,7 @@ One monochrome brand, "Ink and Paper", shared by the docs and the library:
 | P2    | Tokens API                  | New roles in `JustColorScheme`, deprecations         |
 | P3    | Core theme engine           | Preset tokens, `inkAndPaper`, Material bridge        |
 | P4    | Component migration         | 30 component families on the new roles               |
-| P5    | Registry, showcase, preview | Regenerated registry, showcase and Widgetbook        |
+| P5    | Registry, showcase, preview | Registry, CLI sandbox and Flutter Widget Preview    |
 | P6    | Docs foundation             | Generated CSS, Fumadocs map, focus, links, code      |
 | P7    | Docs UI and content         | In-scope docs UI sweep, MDX, migration guide, README |
 | P8    | CLI                         | `--tint`, new init template, doctor check            |
@@ -121,8 +121,8 @@ One monochrome brand, "Ink and Paper", shared by the docs and the library:
    `context.readTheme()` in callbacks.
 8. No heap allocation in per-frame callbacks (animation builders, drag ticks,
    `LayoutBuilder`).
-9. Some checks (Flutter widget tests, goldens, Playwright, build_runner,
-   sandbox regeneration) only run on the owner machine.
+9. Flutter widget tests, goldens, Playwright and sandbox regeneration need a
+   machine or runner with the matching Flutter and browser toolchains.
 
 ## 9. Release strategy
 

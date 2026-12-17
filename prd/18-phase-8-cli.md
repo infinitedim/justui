@@ -140,31 +140,26 @@ Where:
 Add a check after the tokens folder check:
 
 1. Find `color_tokens.dart` under the configured `tokens_dir` (depth limit 4).
-2. If found and it does not contain `Color get inverse`, report a warning:
-   `Tokens were copied before Ink and Paper. Re-run "justui init" in a clean
-branch to update tokens and core, then run "justui diff".`
+2. If the copied tokens and their part have no `Color get inverse`, warn that
+   they predate Ink and Paper. Point to a temporary scaffold with matching
+   package name and paths, review on a clean branch, then `diff` and `update`.
 3. If not found, the check is skipped silently (the folder check already
    reports a missing folder).
 4. The check never edits files and never fails `doctor` on its own (warning,
    not error).
-5. Font check: if the copied `typography.dart` names `PlusJakartaSans` and
-   the project `pubspec.yaml` has no font family with that name, warn:
-   `Plus Jakarta Sans is not bundled; text falls back to the platform font.
-Re-run "justui init" or add the font yourself.` This covers users who ran
-   `init` before the rebrand or used `--no-font`.
+5. Check `PlusJakartaSans` and `IBMPlexMono` independently. Warn when the
+   family is missing from `pubspec.yaml` and the bootstrap could use it.
+   Explicit literal overrides on every recognized theme suppress that
+   family's warning. Built-in static themes and unresolved arguments keep it.
 
 ### FR-8.6 Embedded templates
 
 1. Dart sources: no change. The P8 build embeds the P2 and P3 versions of
    `packages/tokens/lib` and `packages/core/lib`. The test in FR-8.7 item 4
    proves the embedded tokens contain the new roles.
-2. Fonts: a code change is needed. It depends on AC-2.10: the folder must
-   exist with its files before the crate compiles. The existing `#[derive(RustEmbed)]`
-   structs only cover `../tokens/lib/` and `../core/lib/`, and
-   `extract_tokens` decodes every file as UTF-8 and silently skips files that
-   fail (`Err(_) => continue`), so a `.ttf` placed there would be dropped. Add
-   a separate `FontAssets` embed for `../tokens/assets/fonts/` and write its
-   files as raw bytes (FR-8.9).
+2. Fonts: embed the declared files from `../tokens/assets/fonts/` as raw
+   bytes in `embedded_templates.rs`, and keep font handling outside Dart
+   template decoding (FR-8.9).
 
 ### FR-8.7 Tests
 
@@ -178,16 +173,16 @@ and `tests/cli_tests.rs`:
    `fromSeed` rule gives (the expected number is computed once from the token
    tools and written into the test); `--seed #808080` produces `warm`.
 3. Flag conflicts and range errors return exit code 2.
-4. The embedded `color_tokens.dart` contains `Color get inverse` and
-   `Color get focusRing`.
+4. The embedded color scheme declares `Color get inverse` and
+   `Color get focusRing` in the part used by `color_tokens.dart`.
 5. Doctor: a fixture with old tokens yields the warning; a fixture with new
    tokens yields a pass; a missing file yields no extra line.
 6. `src/utils/oklch.rs` unit tests: white, black, mid gray, `#3b82f6`,
    `#a3e635` against reference values with a tolerance of 0.001 for L and C
    and 0.5 degree for h.
-7. Font assets: `init -y` copies the four `.ttf` files and `OFL.txt` byte for
-   byte (hash compare with the embedded source) and adds exactly one
-   `PlusJakartaSans` family to `pubspec.yaml`; running it twice does not add
+7. Font assets: `init -y` copies the six `.ttf` files and two OFL licenses
+   byte for byte (compare with the embedded source) and adds each family
+   to `pubspec.yaml` once. Running it twice does not add
    a second block; a `pubspec.yaml` that already has a `flutter:` section
    (for example `uses-material-design: true`) keeps it; `init -y --no-font`
    creates no `assets/fonts/` folder and leaves `pubspec.yaml` byte-identical.
@@ -203,23 +198,14 @@ doctor warning.
 
 ### FR-8.9 Font asset (owner decision 2026-10-14)
 
-1. The font files for Plus Jakarta Sans (OFL, weights 400 to 700) are added to
-   the embedded templates (`embedded_templates.rs` already embeds
-   `packages/tokens/lib` and `packages/core/lib`; the fonts live in a new
-   `packages/tokens/assets/fonts/` folder that is also embedded) together with
-   the `OFL.txt` license.
-2. `init` copies the four `.ttf` files and `OFL.txt` (the OFL requires the
-   license to travel with the font) to `assets/fonts/` in the user's project
-   and adds a `fonts:` entry for family `PlusJakartaSans` under the
-   `flutter:` key of `pubspec.yaml`. `pubspec_editor.rs` today only has
-   `add_dependency`, which inserts under `dependencies:`; this needs a new
-   function that finds or creates the `flutter:` section, keeps existing keys
-   such as `uses-material-design`, writes the same `.bak` backup and uses
-   `path_guard::atomic_write`. If a `PlusJakartaSans` family already exists,
-   `init` leaves it alone and prints a note.
+1. Embed Plus Jakarta Sans weights 400 to 700 and IBM Plex Mono weights
+   400 and 500 with their respective OFL licenses under `assets/fonts/`.
+2. `init` copies the six font files and two licenses to `assets/fonts/` and
+   registers both families under `flutter: fonts:`. Preserve existing keys
+   such as `uses-material-design` and keep existing family declarations.
+   Write pubspec changes through the atomic editor.
 3. `--no-font` skips both steps for users who want their own font.
-4. Binary size grows by the font files (about 4 files); the size is recorded
-   in the P9 report.
+4. Record the embedded font payload size in the P9 report.
 
 ## 6. Non-functional requirements
 
@@ -278,7 +264,7 @@ doctor warning.
 6. AC-8.6: `justui.config.yaml` written by the new `init` is byte-identical in
    format to the baseline for the same answers.
 7. AC-8.7: In an empty Flutter project, `justui init -y` produces
-   `assets/fonts/` with five files and a `pubspec.yaml` that `flutter pub get`
+   `assets/fonts/` with eight files and a `pubspec.yaml` that `flutter pub get`
    accepts; `justui init -y --no-font` produces neither change (owner machine
    for `flutter pub get`).
 

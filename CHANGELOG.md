@@ -6,8 +6,19 @@ All notable changes to the JustUI monorepo will be documented in this file.
 
 ## [Unreleased]
 
+### Breaking
+
+- Visual: JustUI's default Flutter theme moves from blue to the Ink and Paper monochrome palette.
+- Visual: neobrutalism uses Ink and Paper colors and retains its thick borders, offset shadows, sharp corners, and immediate press feedback.
+- Visual: the deprecated status badge variants use monochrome styling with status glyphs.
+- Visual: Flutter and the docs use Plus Jakarta Sans for UI text, which can change text wrapping.
+
 ### Added
 
+- Shared Ink and Paper color roles and a single token generator for Flutter and the docs, with automated contrast checks.
+- `JustThemeData.inkAndPaper`, `JustTint`, and `isAccessibleAaaWith` for theme authors.
+- `justui init --tint` and `--tint-hue`, bundled fonts with `--no-font` opt-out, and `justui doctor` checks for legacy tokens and missing fonts.
+- An Ink and Paper migration guide with examples for existing color schemes and projects that use copied JustUI source.
 - Docs site: interactive `ButtonPlayground` (live prop editor with generated Dart source) and `CheckoutDemo` (async pay-button flow showing loading, disabled and paid states), exposed to MDX together with fumadocs `Tabs`/`Tab` and `JustButtonPreview`.
 - Docs site: `justui-shiki-theme.ts` light/dark Shiki themes, wired into `source.config.ts`, so fenced code blocks use the same syntax palette as the playground.
 - Docs site: `SegmentedToggle` molecule (accessible two-option `radiogroup`), used by the preset and theme switchers.
@@ -21,7 +32,7 @@ All notable changes to the JustUI monorepo will be documented in this file.
 ### Changed
 
 - Docs site: `globals.css` restructured into three complete, independently scopable token sets (default light, default dark, neobrutalism light/dark), so a subtree can be pinned to a preset regardless of what `<body>` uses.
-- Docs site: neobrutalism preset rebuilt to the design rules in `AGENTS.md` §10: 2.5px solid black/white borders, sharp corners (pills and circles stay round), flat 4/6/8px offset shadows, cream light background and a dedicated dark palette, and instant transitions.
+- Docs site: neobrutalism preset rebuilt to the design rules in `AGENTS.md` section 10: 2.5px solid black/white borders, sharp corners (pills and circles stay round), flat 4/6/8px offset shadows, cream light background and a dedicated dark palette, and instant transitions.
 - Docs site: all preview mocks, `LivingComponentCard`, `CardActionBar` and `DartCodeModal` normalized to the same neobrutalism border width, radius and shadow offset.
 - Docs site: `color-resolver.ts` neobrutalism values aligned with the CSS (`#fff8e7` background, `#000000` border and shadow, dedicated dark surfaces, black accent foreground).
 - Docs site: homepage hero copy rewritten ("One command. One file. Yours.") and simplified (no pulse-dot badge or arrow icon); the component grid and bento section replaced by `ComponentPreviewGrid` and `WhatYouGet`. Legacy `bento*` translation keys are kept until the bento components are removed.
@@ -31,8 +42,13 @@ All notable changes to the JustUI monorepo will be documented in this file.
 - Docs site: `PresetProvider` and the anti-flash script now apply `theme-neobrutalism` to both `<html>` and `<body>`.
 - Docs site: `InteractiveTerminal` scrolls its buffer by setting `scrollTop` instead of `scrollIntoView`, removing the smooth-scroll animation on each new line.
 
+### Deprecated
+
+- For removal in the next minor release: the unnamed `CustomColorScheme` constructor, legacy color getters, `JustThemeData.fromSeed`, `showsDefaultBorder`, the neobrutalism color scheme aliases, `JustColorPalette`, `resolveSemantic`, and `justui init --seed`. See the Ink and Paper migration guide for replacements.
+
 ### Fixed
 
+- Restored the Fumadocs token mapping and updated focus indicators and link contrast in the docs.
 - Docs site: default light `--just-text-muted` raised from `#828282` (3.6:1) to `#6b6b6b` to meet WCAG AA 4.5:1; accent-as-text now uses the dedicated `--just-accent-text` token.
 - Docs site: neobrutalism border/shadow color corrected from `#18181b` to true `#000000`.
 

@@ -25,7 +25,7 @@ and the phases it affects.
 
 | ID    | Topic                         | Default                                                                          | Affects        |
 | ----- | ----------------------------- | -------------------------------------------------------------------------------- | -------------- |
-| DP-1  | Release type                  | Minor (0.15.0) with deprecations                                                 | P2, P3, P4, P9 |
+| DP-1  | Release type                  | Next minor with deprecations                                                     | P2, P3, P4, P9 |
 | DP-2  | Neobrutalism primary          | Rule A                                                                           | P3, P4, P6, P7 |
 | DP-3  | Badge status variants         | Monochrome with glyph, deprecated                                                | P4, P7         |
 | DP-4  | `fromSeed` future             | Option D (seed hue becomes tint)                                                 | P3, P7, P8     |
@@ -50,6 +50,8 @@ Question: Is the rebrand a minor or a major release?
 | B      | Major (1.0.0). Old API can be removed right away                                                            |
 
 Default: A.
+Versioning update: `0.15.0` was the original candidate. Derive the current
+minor candidate from the manifests and pending changesets in P9.
 Why: the packages are pre-1.0, users copy source, and forwarding getters cost
 little. M9 (zero compile breaks) only holds with A.
 If B: P2 to P4 can delete old names instead of deprecating them, and every
