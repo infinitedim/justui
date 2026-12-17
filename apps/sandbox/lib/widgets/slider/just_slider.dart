@@ -1,4 +1,4 @@
-// justui-meta: registry=e0684069fe6737e5e5135c453eb37bda9efdcf62e31e96bcb8cf7907b60dd46a local=7abebe8643c5324dc3255932429e80acaeca0550c7b966c4896ba295d43d763d
+// justui-meta: registry=7491cb78f5a54810b2af629d22e46e1afa36d66b69d90cd22e15221e08eafa99 local=b543cec17808130938847f5c9fc864543c3c3420094f822ab2b094d045c55447
 import 'package:flutter/services.dart'
     show HapticFeedback, KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter/widgets.dart';
@@ -248,38 +248,35 @@ class _JustSliderState extends State<JustSlider> {
         globalTheme?.style?.thumbSize ??
         presetTokens.resolveSliderThumbSize(widget.size);
 
+    final JustPresetParts parts = presetTokens.resolveParts(colors);
+    final JustShadowScheme shadows = context.justShadows;
+
     // Resolve colors
     final Color activeTrackColor =
         widget.style?.activeTrackColor ??
         globalTheme?.style?.activeTrackColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderFocus);
+        colors.inverse;
     final Color inactiveTrackColor =
         widget.style?.inactiveTrackColor ??
         globalTheme?.style?.inactiveTrackColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.background
-            : colors.borderDefault);
+        colors.borderControl;
     final Color thumbColor =
         widget.style?.thumbColor ??
         globalTheme?.style?.thumbColor ??
-        (presetTokens.showsDefaultBorder ? colors.warning : colors.background);
+        parts.primaryBg;
     final Color thumbBorderColor =
         widget.style?.thumbBorderColor ??
         globalTheme?.style?.thumbBorderColor ??
-        colors.textPrimary;
+        parts.primaryBorder;
     final Color tickMarkColor =
         widget.style?.tickMarkColor ??
         globalTheme?.style?.tickMarkColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        colors.onInverse;
 
     final BorderRadius trackBorderRadius =
         widget.style?.borderRadius ??
         globalTheme?.style?.borderRadius ??
-        (presetTokens.showsDefaultBorder ? .all(radius.xs) : .all(radius.full));
+        presetTokens.resolveBorderRadius(radius);
 
     const double sliderHeight = 48.0;
 
@@ -431,9 +428,6 @@ class _JustSliderState extends State<JustSlider> {
                           decoration: BoxDecoration(
                             color: inactiveTrackColor,
                             borderRadius: trackBorderRadius,
-                            border: presetTokens.showsDefaultBorder
-                                ? .all(color: colors.textPrimary, width: 2.0)
-                                : null,
                           ),
                         ),
 
@@ -454,9 +448,6 @@ class _JustSliderState extends State<JustSlider> {
                             decoration: BoxDecoration(
                               color: activeTrackColor,
                               borderRadius: trackBorderRadius,
-                              border: presetTokens.showsDefaultBorder
-                                  ? .all(color: colors.textPrimary, width: 2.0)
-                                  : null,
                             ),
                           ),
                         ),
@@ -490,6 +481,7 @@ class _JustSliderState extends State<JustSlider> {
                             thumbColor: thumbColor,
                             thumbBorderColor: thumbBorderColor,
                             presetTokens: presetTokens,
+                            shadows: shadows,
                             motion: motion,
                             radius: radius,
                             spacing: spacing,
@@ -503,6 +495,7 @@ class _JustSliderState extends State<JustSlider> {
                             thumbColor: thumbColor,
                             thumbBorderColor: thumbBorderColor,
                             presetTokens: presetTokens,
+                            shadows: shadows,
                             motion: motion,
                             radius: radius,
                             spacing: spacing,
@@ -517,6 +510,7 @@ class _JustSliderState extends State<JustSlider> {
                             thumbColor: thumbColor,
                             thumbBorderColor: thumbBorderColor,
                             presetTokens: presetTokens,
+                            shadows: shadows,
                             motion: motion,
                             radius: radius,
                             spacing: spacing,
@@ -543,66 +537,44 @@ class _JustSliderState extends State<JustSlider> {
     required Color thumbColor,
     required Color thumbBorderColor,
     required JustPresetTokens presetTokens,
+    required JustShadowScheme shadows,
     required JustMotionProfile motion,
     required JustRadiusScheme radius,
     required JustSpacingScheme spacing,
   }) {
     final bool isPressed = _activeThumbIndex == index;
 
-    Widget thumbWidget;
-
-    if (presetTokens.showsDefaultBorder) {
-      final Offset shadowOffset = isPressed ? .zero : const Offset(2.5, 2.5);
-      final Offset translation = isPressed ? const Offset(2.5, 2.5) : .zero;
-
-      thumbWidget = AnimatedContainer(
+    final List<BoxShadow> baseShadows =
+        presetTokens.selectedDropsShadow && thumbColor == colors.inverse
+        ? const <BoxShadow>[]
+        : shadows.sm;
+    final Offset pressOffset = baseShadows.isEmpty
+        ? .zero
+        : baseShadows.last.offset;
+    final Widget thumbWidget = presetTokens.buildPressEffect(
+      isPressed: isPressed,
+      animations: motion,
+      customOffset: pressOffset,
+      customScale: 1.15,
+      child: AnimatedContainer(
         duration: motion.instant,
         curve: motion.defaultCurve,
-        transform: Matrix4.translationValues(
-          translation.dx,
-          translation.dy,
-          0.0,
-        ),
         width: thumbSize,
         height: thumbSize,
         decoration: BoxDecoration(
           color: thumbColor,
-          borderRadius: .all(radius.xs),
-          border: .all(color: thumbBorderColor, width: 2.5),
-          boxShadow: isPressed
-              ? null
-              : <BoxShadow>[
-                  BoxShadow(
-                    color: colors.textPrimary,
-                    offset: shadowOffset,
-                    blurRadius: 0.0,
-                  ),
-                ],
-        ),
-      );
-    } else {
-      thumbWidget = AnimatedScale(
-        scale: isPressed ? 1.15 : 1.0,
-        duration: motion.instant,
-        curve: motion.defaultCurve,
-        child: Container(
-          width: thumbSize,
-          height: thumbSize,
-          decoration: BoxDecoration(
-            color: thumbColor,
-            shape: .circle,
-            border: .all(color: thumbBorderColor, width: 1.5),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: colors.textPrimary.withValues(alpha: 0.15),
-                offset: const Offset(0.0, 2.0),
-                blurRadius: 4.0,
-              ),
-            ],
+          borderRadius: presetTokens.resolveBorderRadius(radius),
+          border: .all(
+            color: thumbBorderColor,
+            width: presetTokens.containerBorderWidth,
+          ),
+          boxShadow: presetTokens.resolvePressedShadows(
+            baseShadows,
+            isPressed: isPressed,
           ),
         ),
-      );
-    }
+      ),
+    );
 
     return Positioned(
       left: leftPosition,
@@ -617,9 +589,8 @@ class _JustSliderState extends State<JustSlider> {
               child: _buildTooltip(
                 value,
                 colors,
-                presetTokens,
+                presetTokens.resolveBorderRadius(radius),
                 spacing,
-                radius,
               ),
             ),
         ],
@@ -630,55 +601,21 @@ class _JustSliderState extends State<JustSlider> {
   Widget _buildTooltip(
     double value,
     JustColorScheme colors,
-    JustPresetTokens presetTokens,
+    BorderRadius radius,
     JustSpacingScheme spacing,
-    JustRadiusScheme radius,
   ) {
-    final String valueText = value.toStringAsFixed(
-      widget.divisions == null ? 1 : 0,
+    return Container(
+      padding: .symmetric(horizontal: spacing.sm, vertical: spacing.xxs),
+      decoration: BoxDecoration(color: colors.inverse, borderRadius: radius),
+      child: Text(
+        value.toStringAsFixed(widget.divisions == null ? 1 : 0),
+        style: TextStyle(
+          color: colors.onInverse,
+          fontSize: 12.0,
+          fontWeight: .w500,
+        ),
+      ),
     );
-
-    if (presetTokens.showsDefaultBorder) {
-      return Container(
-        padding: .symmetric(horizontal: spacing.xs, vertical: spacing.xxs),
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: .all(radius.xs),
-          border: .all(color: colors.textPrimary, width: 2.0),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: colors.textPrimary,
-              offset: const Offset(2.0, 2.0),
-              blurRadius: 0.0,
-            ),
-          ],
-        ),
-        child: Text(
-          valueText,
-          style: TextStyle(
-            color: colors.textPrimary,
-            fontSize: 12.0,
-            fontWeight: .bold,
-          ),
-        ),
-      );
-    } else {
-      return Container(
-        padding: .symmetric(horizontal: spacing.sm, vertical: spacing.xxs),
-        decoration: BoxDecoration(
-          color: colors.textPrimary,
-          borderRadius: .all(radius.sm),
-        ),
-        child: Text(
-          valueText,
-          style: TextStyle(
-            color: colors.background,
-            fontSize: 11.0,
-            fontWeight: .w500,
-          ),
-        ),
-      );
-    }
   }
 
   void _handleDragStart(

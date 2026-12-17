@@ -48,7 +48,7 @@ extension JustThemeDataMaterialExtension on JustThemeData {
   }
 
   ThemeData _buildMaterialTheme() {
-    final bool isDark = colors.background.computeLuminance() < 0.5;
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
     final Brightness brightness = isDark ? .dark : .light;
 
     return ThemeData(
@@ -84,23 +84,35 @@ extension JustThemeDataMaterialExtension on JustThemeData {
         JustTimePickerTheme.defaults,
         // CLI:REGISTER_EXTENSIONS
       ],
-      scaffoldBackgroundColor: colors.background,
-      cardColor: colors.card,
-      dividerColor: colors.borderDefault,
-      dialogTheme: DialogThemeData(backgroundColor: colors.elevated),
+      scaffoldBackgroundColor: colors.canvas,
+      cardColor: colors.surface,
+      dividerColor: colors.borderSubtle,
+      dialogTheme: DialogThemeData(backgroundColor: colors.raised),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: colors.textPrimary,
+        selectionColor: colors.selection,
+        selectionHandleColor: colors.textPrimary,
+      ),
       colorScheme: ColorScheme(
         brightness: brightness,
-        primary: colors.borderFocus,
-        onPrimary: colors.textInverse,
-        secondary: colors.borderFocus,
-        onSecondary: colors.textInverse,
+        primary: colors.inverse,
+        onPrimary: colors.onInverse,
+        secondary: colors.inverse,
+        onSecondary: colors.onInverse,
         error: colors.error,
-        onError: colors.textInverse,
-        surface: colors.card,
+        onError: colors.onInverse,
+        surface: colors.surface,
         onSurface: colors.textPrimary,
+        surfaceContainerHighest: colors.sunken,
+        outline: colors.borderControl,
+        outlineVariant: colors.borderSubtle,
+        inverseSurface: colors.inverse,
+        onInverseSurface: colors.onInverse,
+        scrim: colors.scrim,
+        surfaceTint: const Color(0x00000000),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.background,
+        backgroundColor: colors.canvas,
         elevation: 0.0,
         titleTextStyle: typography.headingLg.copyWith(
           color: colors.textPrimary,
@@ -111,36 +123,36 @@ extension JustThemeDataMaterialExtension on JustThemeData {
       cardTheme: CardThemeData(
         shape: RoundedRectangleBorder(borderRadius: .all(radius.lg)),
         elevation: 0.0,
-        color: colors.card,
+        color: colors.surface,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colors.background,
+        fillColor: colors.canvas,
         border: OutlineInputBorder(
           borderRadius: .all(radius.md),
-          borderSide: BorderSide(color: colors.borderDefault),
+          borderSide: BorderSide(color: colors.borderControl),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: .all(radius.md),
-          borderSide: BorderSide(color: colors.borderDefault),
+          borderSide: BorderSide(color: colors.borderControl),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: .all(radius.md),
-          borderSide: BorderSide(color: colors.borderFocus, width: 2.0),
+          borderSide: BorderSide(color: colors.focusRing, width: 2.0),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: .all(radius.md),
-          borderSide: BorderSide(color: colors.borderError),
+          borderSide: BorderSide(color: colors.error, width: 2.0),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: .all(radius.md),
-          borderSide: BorderSide(color: colors.borderError, width: 2.0),
+          borderSide: BorderSide(color: colors.error, width: 2.0),
         ),
       ),
       dividerTheme: DividerThemeData(
         thickness: 1.0,
         space: 1.0,
-        color: colors.borderDefault,
+        color: colors.borderSubtle,
       ),
       buttonTheme: ButtonThemeData(
         shape: RoundedRectangleBorder(borderRadius: .all(radius.md)),

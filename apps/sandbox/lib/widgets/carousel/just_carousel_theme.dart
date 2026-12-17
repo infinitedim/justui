@@ -1,4 +1,4 @@
-// justui-meta: registry=d7ce41c528791534290dc685a9ca722f9e5365316d95f684dabe7a7b392718b3 local=44fbf536dee11627d5ffc85bbcf510927fb5989f34f1e354d3eddfb6f3895c5c
+// justui-meta: registry=8085a57573893a6e43f91699206d3093cc3d79d5e2b411b196a33c1285e61b19 local=6e800940b9f81c14f1e1e169e2894cb16b79668cdda53f9456df6e2845472649
 import 'package:material_ui/material_ui.dart' show ThemeExtension;
 import 'package:flutter/widgets.dart';
 
@@ -109,34 +109,24 @@ class JustCarouselTheme extends ThemeExtension<JustCarouselTheme> {
   /// Creates a theme resolved from [JustThemeData].
   factory JustCarouselTheme.fromTheme(JustThemeData theme) {
     final JustColorScheme colors = theme.colors;
-    final JustRadiusScheme radius = theme.radius;
+    final BorderRadius radius = theme.presetTokens.resolveBorderRadius(
+      theme.radius,
+    );
 
     return JustCarouselTheme(
-      indicatorColor: colors.borderDefault,
-      activeIndicatorColor: colors.borderFocus,
-      indicatorRadius: .all(radius.full),
-      arrowColor: colors.background,
+      indicatorColor: colors.borderControl,
+      activeIndicatorColor: colors.inverse,
+      indicatorRadius: radius,
+      arrowColor: colors.surface,
       activeArrowColor: colors.textPrimary,
-      arrowRadius: .all(radius.md),
+      arrowRadius: radius,
     );
   }
 
-  /// Creates a theme matching the neobrutalism preset specifications.
-  factory JustCarouselTheme.neobrutalism(JustThemeData theme) {
-    final JustColorScheme colors = theme.colors;
-
-    return JustCarouselTheme(
-      indicatorColor: colors.background,
-      activeIndicatorColor: colors.textPrimary,
-      indicatorRadius: .zero,
-      indicatorSize: 10.0,
-      activeIndicatorSize: 10.0,
-      arrowColor: colors.background,
-      activeArrowColor: colors.textPrimary,
-      arrowRadius: .zero,
-      arrowSize: 36.0,
-    );
-  }
+  /// Resolves the styles for the given theme's preset.
+  @Deprecated('Use JustCarouselTheme.fromTheme')
+  factory JustCarouselTheme.neobrutalism(JustThemeData theme) =>
+      .fromTheme(theme);
 
   @override
   JustCarouselTheme copyWith({

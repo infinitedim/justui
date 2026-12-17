@@ -1,183 +1,111 @@
 import 'package:flutter/painting.dart';
 
+import 'colors/brand_palette.dart';
+
 /// Shadow tokens for JustUI.
 ///
-/// Uses multi-layer [BoxShadow] designs to achieve modern, premium, soft-depth shadows.
-/// Direct hex values are used for opacity to keep the tokens as compile-time constants.
+/// Uses Ink and Paper single-layer ink shadows ([JustBrandPalette.inkShadowLight]
+/// and [JustBrandPalette.inkShadowDark], derived from [JustBrandPalette.n174]
+/// at 6% alpha in light mode and 40% alpha in dark mode). Levels `xs` and `sm`
+/// are flat. All static tokens are compile-time constants.
 abstract final class JustShadows {
   // ==========================================
   // --- Light Mode Shadows ---
   // ==========================================
 
-  /// Extra small light shadow (subtle depth)
-  static const List<BoxShadow> xs = <BoxShadow>[
-    BoxShadow(
-      offset: Offset(0, 1),
-      blurRadius: 2.0,
-      spreadRadius: 0.0,
-      color: Color(0x0D000000), // 5% black
-    ),
-  ];
+  /// Extra small light shadow (flat in Ink and Paper).
+  static const List<BoxShadow> xs = <BoxShadow>[];
 
-  /// Small light shadow (cards / dropdowns)
-  static const List<BoxShadow> sm = <BoxShadow>[
-    BoxShadow(
-      offset: Offset(0, 1),
-      blurRadius: 2.0,
-      spreadRadius: 0.0,
-      color: Color(0x08000000), // 3% black
-    ),
-    BoxShadow(
-      offset: Offset(0, 2),
-      blurRadius: 4.0,
-      spreadRadius: 0.0,
-      color: Color(0x14000000), // 8% black
-    ),
-  ];
+  /// Small light shadow (flat in Ink and Paper).
+  static const List<BoxShadow> sm = <BoxShadow>[];
 
-  /// Medium light shadow (interactive popovers)
+  /// Medium light shadow (interactive popovers, elevation 4).
   static const List<BoxShadow> md = <BoxShadow>[
     BoxShadow(
       offset: Offset(0, 4),
-      blurRadius: 6.0,
-      spreadRadius: -1.0,
-      color: Color(0x1A000000), // 10% black
-    ),
-    BoxShadow(
-      offset: Offset(0, 2),
-      blurRadius: 4.0,
-      spreadRadius: -1.0,
-      color: Color(0x0F000000), // 6% black
+      blurRadius: 8.0,
+      spreadRadius: 0.0,
+      color: JustBrandPalette.inkShadowLight,
     ),
   ];
 
-  /// Large light shadow (menus / dialogs)
+  /// Large light shadow (menus / dialogs, elevation 10).
   static const List<BoxShadow> lg = <BoxShadow>[
     BoxShadow(
       offset: Offset(0, 10),
-      blurRadius: 15.0,
-      spreadRadius: -3.0,
-      color: Color(0x1A000000), // 10% black
-    ),
-    BoxShadow(
-      offset: Offset(0, 4),
-      blurRadius: 6.0,
-      spreadRadius: -2.0,
-      color: Color(0x0F000000), // 6% black
+      blurRadius: 20.0,
+      spreadRadius: 0.0,
+      color: JustBrandPalette.inkShadowLight,
     ),
   ];
 
-  /// Extra large light shadow (modals)
+  /// Extra large light shadow (modals, elevation 20).
   static const List<BoxShadow> xl = <BoxShadow>[
     BoxShadow(
       offset: Offset(0, 20),
-      blurRadius: 25.0,
-      spreadRadius: -5.0,
-      color: Color(0x1A000000), // 10% black
-    ),
-    BoxShadow(
-      offset: Offset(0, 10),
-      blurRadius: 10.0,
-      spreadRadius: -5.0,
-      color: Color(0x0F000000), // 6% black
+      blurRadius: 40.0,
+      spreadRadius: 0.0,
+      color: JustBrandPalette.inkShadowLight,
     ),
   ];
 
-  /// Double extra large light shadow (toasts / floating sheets)
+  /// Double extra large light shadow (toasts / floating sheets, elevation 25).
   static const List<BoxShadow> xxl = <BoxShadow>[
     BoxShadow(
       offset: Offset(0, 25),
       blurRadius: 50.0,
-      spreadRadius: -12.0,
-      color: Color(0x40000000), // 25% black
+      spreadRadius: 0.0,
+      color: JustBrandPalette.inkShadowLight,
     ),
   ];
 
   // ==========================================
-  // --- Dark Mode Shadows (More Subtle) ---
+  // --- Dark Mode Shadows ---
   // ==========================================
 
-  /// Extra small dark shadow
-  static const List<BoxShadow> xsDark = <BoxShadow>[
-    BoxShadow(
-      offset: Offset(0, 1),
-      blurRadius: 2.0,
-      spreadRadius: 0.0,
-      color: Color(0x33000000), // 20% black
-    ),
-  ];
+  /// Extra small dark shadow (flat in Ink and Paper).
+  static const List<BoxShadow> xsDark = <BoxShadow>[];
 
-  /// Small dark shadow
-  static const List<BoxShadow> smDark = <BoxShadow>[
-    BoxShadow(
-      offset: Offset(0, 1),
-      blurRadius: 2.0,
-      spreadRadius: 0.0,
-      color: Color(0x1F000000), // 12% black
-    ),
-    BoxShadow(
-      offset: Offset(0, 2),
-      blurRadius: 4.0,
-      spreadRadius: 0.0,
-      color: Color(0x3D000000), // 24% black
-    ),
-  ];
+  /// Small dark shadow (flat in Ink and Paper).
+  static const List<BoxShadow> smDark = <BoxShadow>[];
 
-  /// Medium dark shadow
+  /// Medium dark shadow (elevation 4).
   static const List<BoxShadow> mdDark = <BoxShadow>[
     BoxShadow(
       offset: Offset(0, 4),
-      blurRadius: 6.0,
-      spreadRadius: -1.0,
-      color: Color(0x40000000), // 25% black
-    ),
-    BoxShadow(
-      offset: Offset(0, 2),
-      blurRadius: 4.0,
-      spreadRadius: -1.0,
-      color: Color(0x26000000), // 15% black
+      blurRadius: 8.0,
+      spreadRadius: 0.0,
+      color: JustBrandPalette.inkShadowDark,
     ),
   ];
 
-  /// Large dark shadow
+  /// Large dark shadow (elevation 10).
   static const List<BoxShadow> lgDark = <BoxShadow>[
     BoxShadow(
       offset: Offset(0, 10),
-      blurRadius: 15.0,
-      spreadRadius: -3.0,
-      color: Color(0x4D000000), // 30% black
-    ),
-    BoxShadow(
-      offset: Offset(0, 4),
-      blurRadius: 6.0,
-      spreadRadius: -2.0,
-      color: Color(0x33000000), // 20% black
+      blurRadius: 20.0,
+      spreadRadius: 0.0,
+      color: JustBrandPalette.inkShadowDark,
     ),
   ];
 
-  /// Extra large dark shadow
+  /// Extra large dark shadow (elevation 20).
   static const List<BoxShadow> xlDark = <BoxShadow>[
     BoxShadow(
       offset: Offset(0, 20),
-      blurRadius: 25.0,
-      spreadRadius: -5.0,
-      color: Color(0x59000000), // 35% black
-    ),
-    BoxShadow(
-      offset: Offset(0, 10),
-      blurRadius: 10.0,
-      spreadRadius: -5.0,
-      color: Color(0x40000000), // 25% black
+      blurRadius: 40.0,
+      spreadRadius: 0.0,
+      color: JustBrandPalette.inkShadowDark,
     ),
   ];
 
-  /// Double extra large dark shadow
+  /// Double extra large dark shadow (elevation 25).
   static const List<BoxShadow> xxlDark = <BoxShadow>[
     BoxShadow(
       offset: Offset(0, 25),
       blurRadius: 50.0,
-      spreadRadius: -12.0,
-      color: Color(0x80000000), // 50% black
+      spreadRadius: 0.0,
+      color: JustBrandPalette.inkShadowDark,
     ),
   ];
 

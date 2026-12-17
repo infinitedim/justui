@@ -1,4 +1,4 @@
-// justui-meta: registry=48c5b5a35650fe7833d5203de0aac8c556387d52806da50f6fa71e583052e07a local=bf28f096d7068947473690796c844bc7178500e29cadc813606c342888d5b741
+// justui-meta: registry=c5cdd62ac768119116629f7962539066dd37c20f052f74b8c81f6a7fbb6af949 local=8556fa20a3b9cc8208df53aced92f707203fa38f301f0c7af102f03b419839ff
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -154,17 +154,12 @@ class JustDateRangePicker extends StatelessWidget {
         final Container presetsColumn = Container(
           padding: .all(spacing.sm),
           decoration: BoxDecoration(
-            color: colors.card,
+            color: colors.raised,
             borderRadius: presetTokens.resolveBorderRadius(radius),
-            border: presetTokens.showsDefaultBorder
-                ? .all(
-                    color: colors.textPrimary,
-                    width: presetTokens.borderWidth,
-                  )
-                : .all(
-                    color: colors.borderDefault,
-                    width: presetTokens.borderWidth,
-                  ),
+            border: .all(
+              color: presetTokens.resolveContainerBorderColor(colors),
+              width: presetTokens.containerBorderWidth,
+            ),
           ),
           child: Column(
             mainAxisSize: .min,
@@ -188,7 +183,7 @@ class JustDateRangePicker extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: state.isHovered
-                                    ? colors.muted
+                                    ? colors.hoverFill
                                     : const Color(0x00000000),
                                 borderRadius: .all(context.justRadius.sm),
                               ),

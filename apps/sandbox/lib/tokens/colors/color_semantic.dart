@@ -1,117 +1,102 @@
-import 'package:flutter/painting.dart';
+// GENERATED FILE. Do not edit. Source: packages/tokens/design/ink_and_paper.tokens.json. Regenerate: dart run tools/generate_tokens.dart
+import 'package:flutter/painting.dart' show Color;
 
-import 'color_palette.dart';
+import 'brand_palette.dart';
 
-/// Semantic colors for JustUI in Light Mode.
-///
-/// Maps functional keys to colors defined in [JustColorPalette].
+/// Generated Ink and Paper semantic colors for light mode.
 abstract final class JustColorSemanticLight {
-  // --- Surface Colors ---
-  /// Main background color for pages
-  static const Color background = JustColorPalette.neutral50;
-
-  /// Card and container background color
-  static const Color card = JustColorPalette.white;
-
-  /// Elevated overlay/dialog surface color
-  static const Color elevated = JustColorPalette.white;
-
-  /// Muted background color for filled cards, badges, and secondary containers
-  static const Color muted = JustColorPalette.neutral100;
-
-  /// Full screen modal backdrop / overlay color
-  static const Color overlay = JustColorPalette.black;
-
-  // --- Text Colors ---
-  /// Main text color for headings and high contrast copy
-  static const Color textPrimary = JustColorPalette.neutral900;
-
-  /// Secondary text color for captions and body copy
-  static const Color textSecondary = JustColorPalette.neutral600;
-
-  /// Disabled text color
-  static const Color textDisabled = JustColorPalette.neutral400;
-
-  /// Inverse text color for dark backgrounds
-  static const Color textInverse = JustColorPalette.neutral50;
-
-  // --- Border Colors ---
-  /// Default border color for inputs and dividers
-  static const Color borderDefault = JustColorPalette.neutral200;
-
-  /// Focused element border color
-  static const Color borderFocus = JustColorPalette.primary500;
-
-  /// Error state border color
-  static const Color borderError = JustColorPalette.error500;
-
-  // --- Semantic States ---
-  /// Success base color (alerts, badges)
-  static const Color success = JustColorPalette.success600;
-
-  /// Warning base color
-  static const Color warning = JustColorPalette.warning600;
-
-  /// Error base color
-  static const Color error = JustColorPalette.error600;
-
-  /// Info base color
-  static const Color info = JustColorPalette.info600;
+  static const Color borderControl = JustBrandPalette.n600;
+  static const Color borderSubtle = JustBrandPalette.n905;
+  static const Color canvas = JustBrandPalette.n985;
+  static const Color error = JustBrandPalette.errorLight;
+  static const Color errorHover = JustBrandPalette.errorHoverLight;
+  static const Color errorTint = JustBrandPalette.errorTintLight;
+  static const Color focusRing = JustBrandPalette.n174;
+  static const Color hoverFill = JustBrandPalette.n959;
+  static const Color inverse = JustBrandPalette.n174;
+  static const Color inverseHover = JustBrandPalette.n285;
+  static const Color inversePressed = JustBrandPalette.n349;
+  static const Color onInverse = JustBrandPalette.n985;
+  static const Color raised = JustBrandPalette.n1000;
+  static const Color scrim = Color.fromRGBO(17, 16, 15, 0.48);
+  static const Color selection = JustBrandPalette.n905;
+  static const Color success = JustBrandPalette.successLight;
+  static const Color successTint = JustBrandPalette.successTintLight;
+  static const Color sunken = JustBrandPalette.n959;
+  static const Color surface = JustBrandPalette.n1000;
+  static const Color textDisabled = JustBrandPalette.n660;
+  static const Color textPrimary = JustBrandPalette.n174;
+  static const Color textSecondary = JustBrandPalette.n376;
+  static const Color textTertiary = JustBrandPalette.n431;
+  static const Color warning = JustBrandPalette.warningLight;
+  static const Color warningTint = JustBrandPalette.warningTintLight;
+  @Deprecated('Use canvas instead. Removed in the next minor release.')
+  static const Color background = canvas;
+  @Deprecated('Use borderControl instead. Removed in the next minor release.')
+  static const Color borderDefault = borderControl;
+  @Deprecated('Use error instead. Removed in the next minor release.')
+  static const Color borderError = error;
+  @Deprecated('Use inverse instead. Removed in the next minor release.')
+  static const Color borderFocus = inverse;
+  @Deprecated('Use surface instead. Removed in the next minor release.')
+  static const Color card = surface;
+  @Deprecated('Use raised instead. Removed in the next minor release.')
+  static const Color elevated = raised;
+  @Deprecated('Use textPrimary instead. Removed in the next minor release.')
+  static const Color info = textPrimary;
+  @Deprecated('Use sunken instead. Removed in the next minor release.')
+  static const Color muted = sunken;
+  @Deprecated('Use scrim instead. Removed in the next minor release.')
+  static const Color overlay = scrim;
+  @Deprecated('Use onInverse instead. Removed in the next minor release.')
+  static const Color textInverse = onInverse;
 }
 
-/// Semantic colors for JustUI in Dark Mode.
-///
-/// Maps functional keys to colors defined in [JustColorPalette].
+/// Generated Ink and Paper semantic colors for dark mode.
 abstract final class JustColorSemanticDark {
-  // --- Surface Colors ---
-  /// Main background color for pages in dark mode
-  static const Color background = JustColorPalette.neutral950;
-
-  /// Card and container background color in dark mode
-  static const Color card = JustColorPalette.neutral900;
-
-  /// Elevated overlay/dialog surface color in dark mode
-  static const Color elevated = JustColorPalette.neutral800;
-
-  /// Muted background color for filled cards, badges, and secondary containers in dark mode
-  static const Color muted = JustColorPalette.neutral800;
-
-  /// Full screen modal backdrop / overlay color in dark mode
-  static const Color overlay = JustColorPalette.neutral950;
-
-  // --- Text Colors ---
-  /// Main text color for headings and high contrast copy in dark mode
-  static const Color textPrimary = JustColorPalette.neutral50;
-
-  /// Secondary text color for captions and body copy in dark mode
-  static const Color textSecondary = JustColorPalette.neutral400;
-
-  /// Disabled text color in dark mode
-  static const Color textDisabled = JustColorPalette.neutral600;
-
-  /// Inverse text color for light backgrounds in dark mode
-  static const Color textInverse = JustColorPalette.neutral900;
-
-  // --- Border Colors ---
-  /// Default border color in dark mode
-  static const Color borderDefault = JustColorPalette.neutral800;
-
-  /// Focused element border color in dark mode
-  static const Color borderFocus = JustColorPalette.primary400;
-
-  /// Error state border color in dark mode
-  static const Color borderError = JustColorPalette.error400;
-
-  // --- Semantic States ---
-  /// Success base color in dark mode
-  static const Color success = JustColorPalette.success500;
-
-  /// Warning base color in dark mode
-  static const Color warning = JustColorPalette.warning500;
-
-  /// Error base color in dark mode
-  static const Color error = JustColorPalette.error500;
-
-  /// Info base color in dark mode
-  static const Color info = JustColorPalette.info500;
+  static const Color borderControl = JustBrandPalette.n560;
+  static const Color borderSubtle = JustBrandPalette.n285;
+  static const Color canvas = JustBrandPalette.n155;
+  static const Color error = JustBrandPalette.errorDark;
+  static const Color errorHover = JustBrandPalette.errorHoverDark;
+  static const Color errorTint = JustBrandPalette.errorTintDark;
+  static const Color focusRing = JustBrandPalette.n955;
+  static const Color hoverFill = JustBrandPalette.n227;
+  static const Color inverse = JustBrandPalette.n955;
+  static const Color inverseHover = JustBrandPalette.n861;
+  static const Color inversePressed = JustBrandPalette.n799;
+  static const Color onInverse = JustBrandPalette.n155;
+  static const Color raised = JustBrandPalette.n227;
+  static const Color scrim = Color.fromRGBO(9, 8, 7, 0.72);
+  static const Color selection = JustBrandPalette.n349;
+  static const Color success = JustBrandPalette.successDark;
+  static const Color successTint = JustBrandPalette.successTintDark;
+  static const Color sunken = JustBrandPalette.n135;
+  static const Color surface = JustBrandPalette.n192;
+  static const Color textDisabled = JustBrandPalette.n500;
+  static const Color textPrimary = JustBrandPalette.n955;
+  static const Color textSecondary = JustBrandPalette.n815;
+  static const Color textTertiary = JustBrandPalette.n745;
+  static const Color warning = JustBrandPalette.warningDark;
+  static const Color warningTint = JustBrandPalette.warningTintDark;
+  @Deprecated('Use canvas instead. Removed in the next minor release.')
+  static const Color background = canvas;
+  @Deprecated('Use borderControl instead. Removed in the next minor release.')
+  static const Color borderDefault = borderControl;
+  @Deprecated('Use error instead. Removed in the next minor release.')
+  static const Color borderError = error;
+  @Deprecated('Use inverse instead. Removed in the next minor release.')
+  static const Color borderFocus = inverse;
+  @Deprecated('Use surface instead. Removed in the next minor release.')
+  static const Color card = surface;
+  @Deprecated('Use raised instead. Removed in the next minor release.')
+  static const Color elevated = raised;
+  @Deprecated('Use textPrimary instead. Removed in the next minor release.')
+  static const Color info = textPrimary;
+  @Deprecated('Use sunken instead. Removed in the next minor release.')
+  static const Color muted = sunken;
+  @Deprecated('Use scrim instead. Removed in the next minor release.')
+  static const Color overlay = scrim;
+  @Deprecated('Use onInverse instead. Removed in the next minor release.')
+  static const Color textInverse = onInverse;
 }

@@ -1,4 +1,4 @@
-// justui-meta: registry=4d82430d613afa973f1046f468d321ae26a780dcee091d0771e98784e2494447 local=7f9b1cfed90aa0c77ac547f3ed166d613b419a235f222e5a9f7a17dd43d8ffbf
+// justui-meta: registry=5cabf1b846d9fc4e489b36705e4b738b1e8f3ceab472ba2740e35a6eb8718c48 local=b2845f8619dc298b1893adfb30c35d8c30aa8583887e9e23caddcfac307d2042
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
@@ -37,7 +37,6 @@ class JustAccordionItem {
   });
 }
 
-/// A highly customizable, accessible accordion component supporting single and multi-expansion.
 /// A highly customizable, accessible accordion component supporting single and multi-expansion.
 class JustAccordion extends StatefulWidget {
   /// The list of accordion items to display.
@@ -115,7 +114,7 @@ class _JustAccordionState extends State<JustAccordion> {
     final JustShadowScheme shadows = context.justShadows;
     final JustTypographyScheme typography = context.justTypo;
     final JustPresetTokens presetTokens = context.justPresetTokens;
-    final JustMotionProfile animations = context.justAnimations;
+    final JustMotionProfile animations = context.justMotion;
 
     final BorderRadius defaultBorderRadius = presetTokens.resolveBorderRadius(
       radius,
@@ -125,30 +124,30 @@ class _JustAccordionState extends State<JustAccordion> {
         themeStyle?.borderRadius ??
         defaultBorderRadius;
 
-    final Color borderColor =
-        widget.style?.borderColor ??
-        themeStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+    final Color? customBorderColor =
+        widget.style?.borderColor ?? themeStyle?.borderColor;
+    final Color dividerColor = customBorderColor ?? colors.borderSubtle;
+    final double dividerThickness = presetTokens.resolveSeparatorThickness(1.0);
 
     if (widget.variant == .contained) {
       // Contained Variant: single outer container
-      final double borderWidth = presetTokens.borderWidth > 0.0
-          ? presetTokens.borderWidth
-          : 1.0;
-      final List<BoxShadow> containerShadows = presetTokens.showsDefaultBorder
-          ? shadows.md
-          : const <BoxShadow>[];
+      final Color borderColor =
+          customBorderColor ?? presetTokens.resolveContainerBorderColor(colors);
+      final List<BoxShadow> containerShadows =
+          presetTokens.shadowOffset == .zero
+          ? const <BoxShadow>[]
+          : presetTokens.resolveShadow(shadows, .md, isPressed: false);
 
       return Container(
         decoration: BoxDecoration(
-          color: colors.card,
-          border: .all(color: borderColor, width: borderWidth),
+          color: colors.surface,
+          border: .all(
+            color: borderColor,
+            width: presetTokens.containerBorderWidth,
+          ),
           borderRadius: finalRadius,
           boxShadow: containerShadows,
         ),
-        clipBehavior: .antiAlias,
         child: Column(
           mainAxisSize: .min,
           children: .generate(widget.items.length, (int index) {
@@ -176,10 +175,7 @@ class _JustAccordionState extends State<JustAccordion> {
                   totalItems: widget.items.length,
                 ),
                 if (!isLast)
-                  Container(
-                    height: presetTokens.borderWidth,
-                    color: borderColor,
-                  ),
+                  Container(height: dividerThickness, color: dividerColor),
               ],
             );
           }),
@@ -188,10 +184,6 @@ class _JustAccordionState extends State<JustAccordion> {
     }
 
     // Default (Flush) variant: items separated by divider lines
-    final double dividerThickness = presetTokens.borderWidth > 0.0
-        ? presetTokens.borderWidth
-        : 1.0;
-
     return Column(
       mainAxisSize: .min,
       children: .generate(widget.items.length, (int index) {
@@ -221,7 +213,7 @@ class _JustAccordionState extends State<JustAccordion> {
           children: <Widget>[
             child,
             if (!isLast)
-              Container(height: dividerThickness, color: borderColor),
+              Container(height: dividerThickness, color: dividerColor),
           ],
         );
       }),
@@ -321,12 +313,12 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
     final Color headerBg =
         widget.style?.headerBackgroundColor ??
         widget.themeStyle?.headerBackgroundColor ??
-        widget.colors.card;
+        widget.colors.surface;
 
     final Color contentBg =
         widget.style?.contentBackgroundColor ??
         widget.themeStyle?.contentBackgroundColor ??
-        widget.colors.card;
+        widget.colors.surface;
 
     final Color titleColor =
         widget.style?.titleColor ??
@@ -336,7 +328,7 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
     final Color iconColor =
         widget.style?.iconColor ??
         widget.themeStyle?.iconColor ??
-        widget.colors.textPrimary;
+        widget.colors.textSecondary;
 
     final EdgeInsetsGeometry headerPadding =
         widget.style?.headerPadding ??
@@ -351,9 +343,7 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
     final Color borderColor =
         widget.style?.borderColor ??
         widget.themeStyle?.borderColor ??
-        (widget.presetTokens.showsDefaultBorder
-            ? widget.colors.textPrimary
-            : widget.colors.borderDefault);
+        widget.colors.borderSubtle;
 
     final BorderRadius defaultBorderRadius = widget.presetTokens
         .resolveBorderRadius(widget.radius);
@@ -361,6 +351,21 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
         widget.style?.borderRadius ??
         widget.themeStyle?.borderRadius ??
         defaultBorderRadius;
+    final bool contained = widget.variant == .contained;
+    final bool roundTop = contained && widget.index == 0;
+    final bool roundBottom = contained && widget.index == widget.totalItems - 1;
+    final BorderRadius headerRadius = contained
+        ? .only(
+            topLeft: roundTop ? finalRadius.topLeft : .zero,
+            topRight: roundTop ? finalRadius.topRight : .zero,
+            bottomLeft: roundBottom && !widget.isExpanded
+                ? finalRadius.bottomLeft
+                : .zero,
+            bottomRight: roundBottom && !widget.isExpanded
+                ? finalRadius.bottomRight
+                : .zero,
+          )
+        : finalRadius;
 
     final Widget header = Row(
       children: <Widget>[
@@ -379,7 +384,7 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
                   fontWeight: .w600,
                   color: widget.item.enabled
                       ? titleColor
-                      : titleColor.withValues(alpha: 0.4),
+                      : widget.colors.textDisabled,
                 ),
               ),
               if (widget.item.subtitle != null) ...<Widget>[
@@ -394,9 +399,7 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
           turns: _rotationAnimation,
           child: Icon(
             Icons.expand_more,
-            color: widget.item.enabled
-                ? iconColor
-                : iconColor.withValues(alpha: 0.4),
+            color: widget.item.enabled ? iconColor : widget.colors.textDisabled,
             size: 20,
           ),
         ),
@@ -411,15 +414,9 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
         enabled: widget.item.enabled,
         onTap: widget.onToggle,
         builder: (BuildContext context, JustInteractionState state) {
-          final bool isHovered = state.isHovered;
-          final bool isPressed = state.isPressed;
-
-          Color resolvedHeaderBg = headerBg;
-          if (isHovered && widget.item.enabled) {
-            resolvedHeaderBg = widget.colors.borderDefault.withValues(
-              alpha: 0.08,
-            );
-          }
+          final Color resolvedHeaderBg = state.isHovered && widget.item.enabled
+              ? widget.colors.hoverFill
+              : headerBg;
 
           Widget innerHeader = Container(
             padding: headerPadding,
@@ -427,9 +424,9 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
             child: header,
           );
 
-          if (widget.presetTokens.showsDefaultBorder) {
+          if (widget.presetTokens.shadowOffset != .zero) {
             innerHeader = widget.presetTokens.buildPressEffect(
-              isPressed: isPressed,
+              isPressed: state.isPressed,
               animations: widget.animations,
               child: innerHeader,
             );
@@ -437,35 +434,24 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
 
           return FocusIndicator(
             isFocused: state.isFocusVisible,
-            borderRadius: widget.variant == .contained
-                ? (widget.index == 0
-                      ? .only(
-                          topLeft: finalRadius.topLeft,
-                          topRight: finalRadius.topRight,
-                        )
-                      : (widget.index == widget.totalItems - 1
-                            ? .only(
-                                bottomLeft: finalRadius.bottomLeft,
-                                bottomRight: finalRadius.bottomRight,
-                              )
-                            : .zero))
-                : finalRadius,
-            child: innerHeader,
+            borderRadius: headerRadius,
+            // Clip the header paint without clipping the outer focus ring.
+            child: contained
+                ? ClipRRect(borderRadius: headerRadius, child: innerHeader)
+                : innerHeader,
           );
         },
       ),
     );
 
-    final Widget contentArea = SizeTransition(
+    Widget contentArea = SizeTransition(
       sizeFactor: _expandAnimation,
       child: Column(
         mainAxisSize: .min,
         crossAxisAlignment: .stretch,
         children: <Widget>[
           Container(
-            height: widget.presetTokens.borderWidth > 0.0
-                ? widget.presetTokens.borderWidth
-                : 1.0,
+            height: widget.presetTokens.resolveSeparatorThickness(1.0),
             color: borderColor,
           ),
           Container(
@@ -484,6 +470,15 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
         ],
       ),
     );
+    if (roundBottom) {
+      contentArea = ClipRRect(
+        borderRadius: .only(
+          bottomLeft: finalRadius.bottomLeft,
+          bottomRight: finalRadius.bottomRight,
+        ),
+        child: contentArea,
+      );
+    }
 
     final Column itemWidget = Column(
       mainAxisSize: .min,

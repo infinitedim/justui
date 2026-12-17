@@ -1,4 +1,4 @@
-// justui-meta: registry=ff392be08ce748c065e888d024e0b7f37bdd28a5de421172a6df03ca0f7b992f local=8a408900bb7b17a9b02413dbb0814acc8272b4a9d616bf55889a410d916377c3
+// justui-meta: registry=c36103f23a0a7b010eab83dd11983d85440762c1f00f551b48130c761b4a9682 local=459c9ecccb26711de9dd3364e150a2435fb8eedefe2c52763206213651c3e896
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:sandbox/core/just_ui_core.dart';
@@ -265,11 +265,9 @@ class _JustSidebarState extends State<JustSidebar>
     final Color containerBg =
         widget.style?.backgroundColor ??
         themeStyle?.backgroundColor ??
-        colors.elevated;
+        colors.raised;
     final Color activeColor =
-        widget.style?.activeColor ??
-        themeStyle?.activeColor ??
-        colors.borderFocus;
+        widget.style?.activeColor ?? themeStyle?.activeColor ?? colors.inverse;
     final Color inactiveColor =
         widget.style?.inactiveColor ??
         themeStyle?.inactiveColor ??
@@ -277,9 +275,7 @@ class _JustSidebarState extends State<JustSidebar>
     final Color resolvedBorderColor =
         widget.style?.borderColor ??
         themeStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
     final double itemSpacing =
         widget.style?.itemSpacing ?? themeStyle?.itemSpacing ?? 0.0;
 
@@ -294,29 +290,28 @@ class _JustSidebarState extends State<JustSidebar>
     final BorderRadius borderRadius =
         widget.style?.borderRadius ??
         themeStyle?.borderRadius ??
-        (presetTokens.showsDefaultBorder
+        (widget.variant == .default_
             ? .zero
-            : (widget.variant == .floating
-                  ? .all(radius.xl)
-                  : (widget.variant == .inset ? .all(radius.lg) : .zero)));
+            : presetTokens.resolveBorderRadius(radius));
 
     final Border borderStyle = widget.variant == .default_
         ? Border(
             right: BorderSide(
               color: resolvedBorderColor,
-              width: presetTokens.borderWidth,
+              width: presetTokens.containerBorderWidth,
             ),
           )
-        : .all(color: resolvedBorderColor, width: presetTokens.borderWidth);
+        : .all(
+            color: resolvedBorderColor,
+            width: presetTokens.containerBorderWidth,
+          );
 
     final BoxDecoration panelDecoration = BoxDecoration(
       color: containerBg,
       borderRadius: borderRadius,
       border: borderStyle,
       boxShadow: widget.variant != .default_
-          ? (presetTokens.showsDefaultBorder
-                ? presetTokens.resolveShadow(shadows, .lg, isPressed: false)
-                : shadows.md)
+          ? presetTokens.resolveShadow(shadows, .md, isPressed: false)
           : null,
     );
     final Widget itemsColumn = Column(
@@ -440,7 +435,6 @@ class _JustSidebarFolderState extends State<_JustSidebarFolder>
   Widget _buildFolderBox({
     required JustColorScheme colors,
     required JustSpacingScheme spacing,
-    required JustPresetTokens presetTokens,
     required EdgeInsets itemPadding,
     required BorderRadius itemRadius,
     required TextStyle labelStyle,
@@ -448,24 +442,13 @@ class _JustSidebarFolderState extends State<_JustSidebarFolder>
     required Widget chevronIcon,
     required JustInteractionState state,
   }) {
-    final Color itemBg = state.isPressed
-        ? widget.activeColor.withValues(alpha: 0.12)
-        : (state.isHovered
-              ? widget.activeColor.withValues(alpha: 0.05)
-              : const Color(0x00000000));
-    final Color foregroundColor = presetTokens.showsDefaultBorder
+    final bool highlighted = state.isPressed || state.isHovered;
+    final Color itemBg = highlighted
+        ? colors.hoverFill
+        : const Color(0x00000000);
+    final Color foregroundColor = highlighted
         ? colors.textPrimary
-        : (state.isHovered || state.isPressed
-              ? widget.activeColor
-              : widget.inactiveColor);
-    final Border? itemBorder = presetTokens.showsDefaultBorder
-        ? .all(
-            color: state.isHovered
-                ? colors.textPrimary
-                : const Color(0x00000000),
-            width: presetTokens.borderWidth,
-          )
-        : null;
+        : widget.inactiveColor;
     final EdgeInsets effectivePadding = widget.isCollapsed
         ? .only(top: itemPadding.top, bottom: itemPadding.bottom)
         : itemPadding.copyWith(
@@ -480,11 +463,7 @@ class _JustSidebarFolderState extends State<_JustSidebarFolder>
     return Opacity(
       opacity: widget.item.enabled ? 1.0 : 0.5,
       child: Container(
-        decoration: BoxDecoration(
-          color: itemBg,
-          borderRadius: itemRadius,
-          border: itemBorder,
-        ),
+        decoration: BoxDecoration(color: itemBg, borderRadius: itemRadius),
         padding: effectivePadding,
         child: Row(
           mainAxisAlignment: widget.isCollapsed ? .center : .start,
@@ -534,7 +513,6 @@ class _JustSidebarFolderState extends State<_JustSidebarFolder>
         final Widget folderBox = _buildFolderBox(
           colors: colors,
           spacing: spacing,
-          presetTokens: presetTokens,
           itemPadding: itemPadding,
           itemRadius: itemRadius,
           labelStyle: labelStyle,
@@ -694,35 +672,20 @@ class _JustSidebarItemWidget extends StatelessWidget {
     required JustInteractionState state,
   }) {
     final Color itemBg = isSelected
-        ? (customSelectedBg ??
-              (presetTokens.showsDefaultBorder
-                  ? activeColor.withValues(alpha: 0.35)
-                  : (variant == .default_
-                        ? colors.card
-                        : activeColor.withValues(alpha: 0.08))))
-        : (state.isPressed
-              ? activeColor.withValues(alpha: 0.12)
-              : (state.isHovered
-                    ? activeColor.withValues(alpha: 0.05)
-                    : const Color(0x00000000)));
-
-    final Border? itemBorder = presetTokens.showsDefaultBorder
-        ? .all(
-            color: (isSelected || state.isHovered)
-                ? colors.textPrimary
-                : const Color(0x00000000),
-            width: presetTokens.borderWidth,
+        ? customSelectedBg ?? colors.hoverFill
+        : (state.isPressed || state.isHovered
+              ? colors.hoverFill
+              : const Color(0x00000000));
+    final BorderSide activeBar = isSelected
+        ? BorderSide(
+            color: activeColor,
+            width: presetTokens.emphasizedBorderWidth,
           )
-        : (isSelected && variant == .default_
-              ? Border(
-                  left: !isRtl
-                      ? BorderSide(color: activeColor, width: 3.0)
-                      : .none,
-                  right: isRtl
-                      ? BorderSide(color: activeColor, width: 3.0)
-                      : .none,
-                )
-              : null);
+        : .none;
+    final Border itemBorder = Border(
+      left: isRtl ? .none : activeBar,
+      right: isRtl ? activeBar : .none,
+    );
 
     return BoxDecoration(
       color: itemBg,
@@ -747,13 +710,9 @@ class _JustSidebarItemWidget extends StatelessWidget {
   }) {
     final Color foregroundColor = isSelected && customSelectedFg != null
         ? customSelectedFg
-        : (presetTokens.showsDefaultBorder
+        : (isSelected || state.isHovered || state.isPressed
               ? colors.textPrimary
-              : (isSelected
-                    ? activeColor
-                    : (state.isHovered || state.isPressed
-                          ? activeColor
-                          : inactiveColor)));
+              : inactiveColor);
     final TextStyle resolvedTextStyle = isSelected
         ? activeTextStyle
         : textStyle;

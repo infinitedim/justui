@@ -1,4 +1,4 @@
-// justui-meta: registry=43903b9d5b28956f5e493c3419c5e29ce2d60db5a2e723d94340786c93751fe1 local=221b9ba71b3dd8be81b13037b2a065d78785c8d401937a2af62ce7996907bf85
+// justui-meta: registry=0d03ebc404761444d2d77a387c297f10219a5c1a3fb45637918dce0c688fc9e4 local=bb16222c219da280084ccf77f7f2aaa2193bc53e80f8b981def59f1aaa051008
 import 'dart:collection' show UnmodifiableListView;
 import 'dart:math' as math;
 
@@ -706,15 +706,18 @@ class _JustResizableState extends State<JustResizable> {
 
         final JustResizableTheme theme =
             context.justThemeExtension<JustResizableTheme>() ?? .defaults;
-        final bool isNeobrutalism = context.justPreset == .neobrutalism;
-        final double defaultThickness = isNeobrutalism ? 2.5 : 1.0;
+        final JustPresetTokens presetTokens = context.justPresetTokens;
+        final double defaultThickness = presetTokens.containerBorderWidth;
+        // The stock extension ships with a 1px fallback. Let the preset
+        // decide the width unless a custom theme supplies a thickness.
+        final bool hasThemeThickness =
+            !identical(theme, JustResizableTheme.defaults) &&
+            theme.dividerThickness > 0.0;
         final double thickness =
             widget.dividerThickness ??
             widget.style?.dividerThickness ??
             theme.style?.dividerThickness ??
-            (theme.dividerThickness > 0.0
-                ? theme.dividerThickness
-                : defaultThickness);
+            (hasThemeThickness ? theme.dividerThickness : defaultThickness);
         final double hitSize = widget.handleHitSize;
         final JustResizableHandleVariant variant =
             widget.handleVariant ??
@@ -1076,7 +1079,7 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
   @override
   Widget build(BuildContext context) {
     final JustColorScheme colors = context.justColors;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustResizableTheme theme =
         context.justThemeExtension<JustResizableTheme>() ?? .defaults;
     final JustResizableStyle? themeStyle = theme.style;
@@ -1084,11 +1087,11 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
     final Color baseDividerColor =
         widget.style?.dividerColor ??
         themeStyle?.dividerColor ??
-        (isNeobrutalism ? colors.textPrimary : colors.borderDefault);
+        presetTokens.resolveControlBorderColor(colors);
     final Color activeDividerColor =
         widget.style?.activeDividerColor ??
         themeStyle?.activeDividerColor ??
-        (isNeobrutalism ? colors.textPrimary : colors.borderFocus);
+        colors.inverse;
     final Color effectiveLineColor = (_isHovered || _isDragging || _isFocused)
         ? activeDividerColor
         : baseDividerColor;
@@ -1116,9 +1119,7 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
         handleContent = Center(child: line);
       } else {
         final Color baseGripBg =
-            widget.style?.gripColor ??
-            themeStyle?.gripColor ??
-            (isNeobrutalism ? colors.card : colors.elevated);
+            widget.style?.gripColor ?? themeStyle?.gripColor ?? colors.raised;
         final Color activeGripBg =
             widget.style?.activeGripColor ??
             themeStyle?.activeGripColor ??
@@ -1138,13 +1139,13 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
             widget.style?.gripDotColor ??
             themeStyle?.gripDotColor ??
             ((_isHovered || _isDragging || _isFocused)
-                ? (isNeobrutalism ? colors.textPrimary : colors.borderFocus)
-                : (isNeobrutalism ? colors.textPrimary : colors.textSecondary));
-        final double gripBorderWidth = isNeobrutalism ? 2.5 : 1.0;
+                ? colors.inverse
+                : colors.textSecondary);
+        final double gripBorderWidth = presetTokens.containerBorderWidth;
         final BorderRadius gripRadius =
             widget.style?.gripRadius ??
             themeStyle?.gripRadius ??
-            (isNeobrutalism ? .zero : const .all(.circular(3.0)));
+            presetTokens.resolveBorderRadius(context.justRadius);
 
         final double gripW =
             widget.style?.gripSize?.width ??
@@ -1175,7 +1176,7 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
     final BorderRadius focusRadius = usesGripPill
         ? (widget.style?.gripRadius ??
               themeStyle?.gripRadius ??
-              (isNeobrutalism ? .zero : const .all(.circular(3.0))))
+              presetTokens.resolveBorderRadius(context.justRadius))
         : .zero;
 
     // `_buildGrip` wraps the centered pill inside `FocusIndicator` so the ring

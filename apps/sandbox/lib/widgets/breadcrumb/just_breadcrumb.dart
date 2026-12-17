@@ -1,7 +1,8 @@
-// justui-meta: registry=dfa88616f11842a3ac39257cfa8a18b73a9ef244a2561bf51190d720a5051967 local=37b92482f8726c25bec7d1a199c49839907968cac0a7d6007383d24391381063
+// justui-meta: registry=6c462144c64546c52f9383b04190c874e99cf01f0a2f59ce4dc93ddaf6a2a84e local=2c9fec1ca148838155527603dd74f29c6153993955d4d1f2f17e4e1c30c545f7
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
+import '../shared/just_focus_indicator.dart';
 import '../shared/just_pressable.dart';
 import 'just_breadcrumb_style.dart';
 import 'just_breadcrumb_theme.dart';
@@ -69,7 +70,6 @@ class JustBreadcrumb extends StatelessWidget {
       aspect: .spacing,
     ).theme.spacing;
 
-    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustBreadcrumbStyle? themeStyle = context
         .justThemeExtension<JustBreadcrumbTheme>()
         ?.style;
@@ -86,11 +86,7 @@ class JustBreadcrumb extends StatelessWidget {
           style:
               style?.separatorStyle ??
               themeStyle?.separatorStyle ??
-              typography.bodyMd.copyWith(
-                color: presetTokens.showsDefaultBorder
-                    ? colors.borderDefault
-                    : colors.textSecondary,
-              ),
+              typography.bodyMd.copyWith(color: colors.textSecondary),
         );
 
     // Resolve collapsed widget
@@ -173,7 +169,7 @@ class JustBreadcrumb extends StatelessWidget {
         themeStyle?.color ??
         (isLast ? colors.textPrimary : colors.textSecondary);
     final Color activeColor =
-        style?.activeColor ?? themeStyle?.activeColor ?? colors.borderFocus;
+        style?.activeColor ?? themeStyle?.activeColor ?? colors.textPrimary;
     final TextStyle baseTextStyle = isLast
         ? (style?.activeTextStyle ??
               themeStyle?.activeTextStyle ??
@@ -187,6 +183,8 @@ class JustBreadcrumb extends StatelessWidget {
     if (!isClickable) {
       return Semantics(
         label: item.label,
+        selected: isLast ? true : null,
+        excludeSemantics: true,
         child: Padding(
           padding: resolvedItemPadding,
           child: Row(
@@ -214,13 +212,14 @@ class JustBreadcrumb extends StatelessWidget {
       builder: (BuildContext context, JustInteractionState state) {
         final bool isHovered = state.isHovered;
         final bool isPressed = state.isPressed;
-        final Color itemColor = isPressed
-            ? activeColor.withValues(alpha: 0.8)
-            : (isHovered ? activeColor : normalColor);
+        final Color itemColor = isPressed || isHovered
+            ? activeColor
+            : normalColor;
 
         final Widget itemWidget = Semantics(
           label: item.label,
           link: true,
+          selected: isLast ? true : null,
           child: Padding(
             padding: resolvedItemPadding,
             child: Row(
@@ -248,7 +247,11 @@ class JustBreadcrumb extends StatelessWidget {
         return presetTokens.buildPressEffect(
           isPressed: isPressed,
           animations: animations,
-          child: itemWidget,
+          child: FocusIndicator(
+            isFocused: state.isFocusVisible,
+            borderRadius: presetTokens.resolveBorderRadius(context.justRadius),
+            child: itemWidget,
+          ),
         );
       },
     );
@@ -320,13 +323,11 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
                     maxWidth: 240,
                   ),
                   decoration: BoxDecoration(
-                    color: colors.elevated,
-                    borderRadius: .all(radius.md),
+                    color: colors.raised,
+                    borderRadius: presetTokens.resolveBorderRadius(radius),
                     border: .all(
-                      color: presetTokens.showsDefaultBorder
-                          ? colors.textPrimary
-                          : colors.borderDefault,
-                      width: presetTokens.borderWidth,
+                      color: presetTokens.resolveContainerBorderColor(colors),
+                      width: presetTokens.containerBorderWidth,
                     ),
                     boxShadow: shadows.md,
                   ),
@@ -350,17 +351,11 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
                               ) {
                                 final bool isHovered = state.isHovered;
                                 final bool isPressed = state.isPressed;
-                                final Color itemBg = isPressed
-                                    ? colors.borderFocus.withValues(alpha: 0.15)
-                                    : (isHovered
-                                          ? colors.borderFocus.withValues(
-                                              alpha: 0.08,
-                                            )
-                                          : const Color(0x00000000));
+                                final Color itemBg = isPressed || isHovered
+                                    ? colors.hoverFill
+                                    : const Color(0x00000000);
                                 final Color itemFg = item.onTap != null
-                                    ? (isHovered || isPressed
-                                          ? colors.borderFocus
-                                          : colors.textPrimary)
+                                    ? colors.textSecondary
                                     : colors.textDisabled;
 
                                 return Container(
@@ -430,9 +425,7 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
                           typography.bodyMd)
                       .copyWith(
                         color: isHovered || isPressed
-                            ? (presetTokens.showsDefaultBorder
-                                  ? colors.textPrimary
-                                  : colors.borderFocus)
+                            ? colors.textPrimary
                             : colors.textSecondary,
                       ),
               child: widget.collapsedIndicator,
@@ -445,7 +438,11 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
             child: presetTokens.buildPressEffect(
               isPressed: isPressed,
               animations: animations,
-              child: collapsedIndicatorWidget,
+              child: FocusIndicator(
+                isFocused: state.isFocusVisible,
+                borderRadius: presetTokens.resolveBorderRadius(radius),
+                child: collapsedIndicatorWidget,
+              ),
             ),
           );
         },

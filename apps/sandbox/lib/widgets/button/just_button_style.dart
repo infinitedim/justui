@@ -1,4 +1,4 @@
-// justui-meta: registry=e9fe823ad5feae84397215b10e2ab5d4b31365520b371c5f295fd7f9b54694fc local=052550e2913babb7d2671a64096c5d2e3bb64d73f76e89d1fe2d6cb4379e90f4
+// justui-meta: registry=1b1aac78d31489f4baf8fc715e9bf6692934654eaf6b0117ef48ae1b49c5b2d0 local=484e287fcc2a58cebfe5d19e490d4bba994018b68260c7c7847cc6d10348b4b9
 import 'package:flutter/widgets.dart';
 
 import 'package:sandbox/core/just_ui_core.dart';
@@ -122,119 +122,121 @@ JustButtonColors resolveJustButtonColors({
   required bool isPressed,
   required bool isHovered,
 }) {
-  Color bg;
-  Color text;
-  Color border;
+  final JustPresetParts parts = presetTokens.resolveParts(colors);
+  final bool raised = presetTokens.primaryEmphasis == .elevatedSurface;
+  const Color transparent = Color(0x00000000);
+  if (!isInteractive) {
+    return (
+      bg: colors.sunken,
+      text: colors.textDisabled,
+      border: variant == .ghost || variant == .link
+          ? transparent
+          : colors.borderSubtle,
+    );
+  }
+  return switch (variant) {
+    .primary => (
+      bg: raised
+          ? parts.primaryBg
+          : isPressed
+          ? colors.inversePressed
+          : isHovered
+          ? colors.inverseHover
+          : parts.primaryBg,
+      text: parts.primaryFg,
+      border: raised ? parts.primaryBorder : transparent,
+    ),
+    .secondary => (
+      bg: isHovered || isPressed ? colors.hoverFill : parts.secondaryBg,
+      text: colors.textPrimary,
+      border: parts.secondaryBorder,
+    ),
+    .ghost => (
+      bg: isHovered || isPressed ? colors.hoverFill : transparent,
+      text: colors.textPrimary,
+      border: transparent,
+    ),
+    .destructive => (
+      bg: raised
+          ? colors.errorTint
+          : isPressed || isHovered
+          ? colors.errorHover
+          : colors.error,
+      text: raised ? colors.error : colors.onInverse,
+      border: raised ? parts.containerBorder : transparent,
+    ),
+    .link => (bg: transparent, text: colors.textPrimary, border: transparent),
+  };
+}
 
-  // Fallback colors matching semantic rules
-  final Color primaryBg = presetTokens.showsDefaultBorder
-      ? colors.warning
-      : colors.borderFocus;
-  final Color primaryFg = presetTokens.showsDefaultBorder
-      ? const Color(0xFF000000)
-      : colors.textInverse;
-  final Color errorBg = colors.error;
+/// Resolves the resting shadow for a button, shared by both button widgets.
+List<BoxShadow> resolveJustButtonBaseShadows({
+  required JustButtonVariant variant,
+  required JustColorScheme colors,
+  required JustShadowScheme shadows,
+  required JustPresetTokens presetTokens,
+  required double? elevation,
+  required bool isInteractive,
+}) {
+  if (!isInteractive || variant == .ghost || variant == .link) {
+    return const <BoxShadow>[];
+  }
+  if (elevation != null) {
+    if (elevation <= 0.0) return const <BoxShadow>[];
+    return presetTokens.resolveShadow(
+      shadows,
+      elevation <= 1.5 ? .xs : .sm,
+      isPressed: false,
+    );
+  }
+  if (presetTokens.primaryEmphasis == .inverseFill) {
+    return const <BoxShadow>[];
+  }
+  final Offset offset = variant == .secondary
+      ? Offset(
+          presetTokens.secondaryShadowDepth,
+          presetTokens.secondaryShadowDepth,
+        )
+      : presetTokens.shadowOffset;
+  return <BoxShadow>[
+    BoxShadow(
+      color: presetTokens.resolveParts(colors).shadowColor,
+      offset: offset,
+    ),
+  ];
+}
 
-  switch (variant) {
-    case .primary:
-      bg = primaryBg;
-      text = primaryFg;
-      border = presetTokens.showsDefaultBorder
-          ? colors.textPrimary
-          : const Color(0x00000000);
+/// Paints a button shadow outside its outline when the fill is translucent.
+/// This keeps the label visible through a transparent secondary fill.
+class JustButtonOuterShadow extends CustomPainter {
+  final BorderRadius radius;
+  final List<BoxShadow> shadows;
 
-      if (!isInteractive) {
-        bg = bg.withValues(alpha: 0.5);
-        text = text.withValues(alpha: 0.7);
-      } else if (isPressed) {
-        bg = bg.withValues(alpha: 0.8);
-      } else if (isHovered) {
-        bg = bg.withValues(alpha: 0.9);
-      }
-      break;
+  const JustButtonOuterShadow({required this.radius, required this.shadows});
 
-    case .secondary:
-      bg = presetTokens.showsDefaultBorder
-          ? colors.card
-          : const Color(0x00000000);
-      text = colors.textPrimary;
-      border = presetTokens.showsDefaultBorder
-          ? colors.textPrimary
-          : colors.borderDefault;
-
-      if (!isInteractive) {
-        text = text.withValues(alpha: 0.4);
-        border = border.withValues(alpha: 0.4);
-      } else if (isPressed) {
-        bg = presetTokens.showsDefaultBorder
-            ? colors.card
-            : primaryBg.withValues(alpha: 0.15);
-        border = presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : primaryBg;
-        text = presetTokens.showsDefaultBorder ? colors.textPrimary : primaryBg;
-      } else if (isHovered) {
-        bg = presetTokens.showsDefaultBorder
-            ? colors.card
-            : primaryBg.withValues(alpha: 0.08);
-        border = presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : primaryBg;
-        text = presetTokens.showsDefaultBorder ? colors.textPrimary : primaryBg;
-      }
-      break;
-
-    case .ghost:
-      bg = const Color(0x00000000);
-      text = colors.textPrimary;
-      border = const Color(0x00000000);
-
-      if (!isInteractive) {
-        text = text.withValues(alpha: 0.4);
-      } else if (isPressed) {
-        bg = colors.textPrimary.withValues(alpha: 0.15);
-      } else if (isHovered) {
-        bg = colors.textPrimary.withValues(alpha: 0.08);
-      }
-      break;
-
-    case .destructive:
-      bg = errorBg;
-      text = presetTokens.showsDefaultBorder
-          ? const Color(0xFF000000)
-          : colors.textInverse;
-      border = presetTokens.showsDefaultBorder
-          ? colors.textPrimary
-          : const Color(0x00000000);
-
-      if (!isInteractive) {
-        bg = bg.withValues(alpha: 0.5);
-        text = text.withValues(alpha: 0.7);
-      } else if (isPressed) {
-        bg = bg.withValues(alpha: 0.8);
-      } else if (isHovered) {
-        bg = bg.withValues(alpha: 0.9);
-      }
-      break;
-
-    case .link:
-      bg = const Color(0x00000000);
-      text = presetTokens.showsDefaultBorder
-          ? ((colors.background.computeLuminance() < 0.5)
-                ? colors.textPrimary
-                : colors.info)
-          : primaryBg;
-      border = const Color(0x00000000);
-
-      if (!isInteractive) {
-        text = text.withValues(alpha: 0.4);
-      } else if (isPressed) {
-        text = text.withValues(alpha: 0.7);
-      } else if (isHovered) {
-        text = text.withValues(alpha: 0.8);
-      }
-      break;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect bounds = Offset.zero & size;
+    final RRect outline = radius.toRRect(bounds);
+    for (final BoxShadow shadow in shadows) {
+      final RRect cast = outline
+          .inflate(shadow.spreadRadius)
+          .shift(shadow.offset);
+      final Rect paintBounds = bounds
+          .expandToInclude(cast.outerRect)
+          .inflate(shadow.blurRadius * 3 + 1);
+      final Path outside = Path()
+        ..fillType = .evenOdd
+        ..addRect(paintBounds)
+        ..addRRect(outline);
+      canvas.save();
+      canvas.clipPath(outside);
+      canvas.drawRRect(cast, shadow.toPaint());
+      canvas.restore();
+    }
   }
 
-  return (bg: bg, text: text, border: border);
+  @override
+  bool shouldRepaint(covariant JustButtonOuterShadow oldDelegate) =>
+      radius != oldDelegate.radius || shadows != oldDelegate.shadows;
 }

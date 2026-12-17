@@ -3,6 +3,7 @@ export 'colors/oklch_engine.dart';
 export 'colors/oklch_color_tween.dart';
 export 'colors/hsluv_engine.dart';
 export 'colors/hsluv_color_tween.dart';
+export 'colors/brand_palette.dart';
 export 'colors/color_palette.dart';
 export 'colors/color_semantic.dart';
 export 'colors/color_tokens.dart';

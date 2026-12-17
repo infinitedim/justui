@@ -1,4 +1,4 @@
-// justui-meta: registry=d8040df111ef077e6bb9327fb6a265febbea5babc7fffa5365817f361b6ca436 local=34f0ac099db64087f86cea0a3ba42c86751442f1831866f2f0131c35f2610c9e
+// justui-meta: registry=d0261ac951ad142de546482f2f35b5d18206515844fa352e49cb47ca8176a267 local=60aa076574a5cb51faf76fa6d069adc5fae74cfad3f7c582966373999a21d0f4
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -76,8 +76,8 @@ class JustTable<T> extends StatefulWidget {
   ///
   /// This is also supplied as the row list's `itemExtent`, which lets Flutter
   /// compute the list's total scroll extent arithmetically instead of eagerly
-  /// building every row to measure it. This keeps row building lazy — even
-  /// for large [rows] datasets — regardless of [stickyHeader].
+  /// building every row to measure it. This keeps row building lazy -- even
+  /// for large [rows] datasets -- regardless of [stickyHeader].
   final double rowHeight;
 
   /// The visual variant.
@@ -183,43 +183,35 @@ class _JustTableState<T> extends State<JustTable<T>> {
     final Color headerBg =
         widget.style?.headerBackgroundColor ??
         themeStyle?.headerBackgroundColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault.withValues(alpha: 0.1));
+        colors.sunken;
 
     final Color headerText =
         widget.style?.headerTextColor ??
         themeStyle?.headerTextColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textInverse
-            : colors.textPrimary);
+        colors.textSecondary;
 
     final Color rowBg =
         widget.style?.rowBackgroundColor ??
         themeStyle?.rowBackgroundColor ??
-        colors.background;
+        colors.surface;
 
     final Color alternateRowBg =
         widget.style?.alternateRowBackgroundColor ??
         themeStyle?.alternateRowBackgroundColor ??
-        colors.borderDefault.withValues(alpha: 0.04);
+        colors.sunken;
 
     final Color borderColor =
         widget.style?.borderColor ??
         themeStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
 
     final Color hoverBg =
-        widget.style?.hoverColor ??
-        themeStyle?.hoverColor ??
-        colors.borderDefault.withValues(alpha: 0.08);
+        widget.style?.hoverColor ?? themeStyle?.hoverColor ?? colors.hoverFill;
 
     final Color selectedBg =
         widget.style?.selectedRowColor ??
         themeStyle?.selectedRowColor ??
-        colors.borderFocus.withValues(alpha: 0.15);
+        colors.hoverFill;
 
     final double cellPadding =
         widget.style?.horizontalPadding ??
@@ -229,7 +221,7 @@ class _JustTableState<T> extends State<JustTable<T>> {
     final TextStyle headerTextStyle =
         widget.style?.headerTextStyle ??
         themeStyle?.headerTextStyle ??
-        typography.bodyMd.copyWith(fontWeight: .w700, color: headerText);
+        typography.bodyMd.copyWith(fontWeight: .w600, color: headerText);
 
     final TextStyle cellTextStyle =
         widget.style?.cellTextStyle ??
@@ -317,7 +309,7 @@ class _JustTableState<T> extends State<JustTable<T>> {
                         : Icons.arrow_drop_down)
                   : Icons.unfold_more,
               size: 16,
-              color: isSorted ? headerText : headerText.withValues(alpha: 0.4),
+              color: isSorted ? headerText : colors.textTertiary,
             ),
           ],
         ],
@@ -400,7 +392,9 @@ class _JustTableState<T> extends State<JustTable<T>> {
             rowCells.add(
               buildCell(
                 DefaultTextStyle.merge(
-                  style: cellTextStyle,
+                  style: isSelected
+                      ? cellTextStyle.copyWith(fontWeight: .w600)
+                      : cellTextStyle,
                   child: col.cell(rowData),
                 ),
                 col.width,
@@ -413,36 +407,39 @@ class _JustTableState<T> extends State<JustTable<T>> {
               ? selectedBg
               : (isAlternate ? alternateRowBg : rowBg);
 
-          final Widget rowWidget = JustPressable(
-            onTap: widget.selectable ? () => _toggleRow(rowIndex) : () {},
-            builder: (BuildContext context, JustInteractionState state) {
-              final bool isHovered = state.isHovered;
-              Color finalRowBg = currentBg;
-              if (isHovered) {
-                finalRowBg = isSelected
-                    ? selectedBg.withValues(alpha: 0.9)
-                    : hoverBg;
-              }
-
-              return Container(
-                decoration: BoxDecoration(
-                  color: finalRowBg,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: borderColor,
-                      width: presetTokens.showsDefaultBorder ? 1.0 : 0.5,
-                    ),
-                    left: presetTokens.showsDefaultBorder && isSelected
-                        ? BorderSide(color: colors.borderFocus, width: 3.0)
-                        : BorderSide.none,
-                  ),
-                ),
-                child: Row(children: rowCells),
-              );
-            },
+          Widget rowSurface(bool isHovered) => Container(
+            decoration: BoxDecoration(
+              color: isHovered && !isSelected ? hoverBg : currentBg,
+              border: Border(
+                bottom: BorderSide(color: colors.borderSubtle),
+                left: presetTokens.shadowOffset != Offset.zero && isSelected
+                    ? BorderSide(
+                        color: colors.inverse,
+                        width: presetTokens.emphasizedBorderWidth,
+                      )
+                    : .none,
+              ),
+            ),
+            child: Row(children: rowCells),
           );
 
-          return rowWidget;
+          final Widget rowWidget = widget.selectable
+              ? JustPressable(
+                  onTap: () => _toggleRow(rowIndex),
+                  builder: (BuildContext context, JustInteractionState state) =>
+                      FocusIndicator(
+                        isFocused: state.isFocusVisible,
+                        borderRadius: .zero,
+                        drawInside: true,
+                        child: rowSurface(state.isHovered),
+                      ),
+                )
+              : _TableHoverRow(builder: rowSurface);
+
+          return Semantics(
+            selected: widget.selectable ? isSelected : null,
+            child: rowWidget,
+          );
         },
       );
     }
@@ -455,7 +452,7 @@ class _JustTableState<T> extends State<JustTable<T>> {
         crossAxisAlignment: .stretch,
         children: <Widget>[
           headerRow,
-          Container(height: presetTokens.borderWidth, color: borderColor),
+          Container(height: 1.0, color: colors.borderSubtle),
           Flexible(child: SingleChildScrollView(child: bodyContent)),
         ],
       );
@@ -466,7 +463,7 @@ class _JustTableState<T> extends State<JustTable<T>> {
           crossAxisAlignment: .stretch,
           children: <Widget>[
             headerRow,
-            Container(height: presetTokens.borderWidth, color: borderColor),
+            Container(height: 1.0, color: colors.borderSubtle),
             bodyContent,
           ],
         ),
@@ -511,8 +508,30 @@ class _JustTableState<T> extends State<JustTable<T>> {
   }
 }
 
-/// A lightweight, custom checkbox widget to avoid using Material's [Checkbox].
-/// A lightweight, custom checkbox widget to avoid using Material's [Checkbox].
+/// Keeps read-only rows hoverable without creating a keyboard focus stop.
+class _TableHoverRow extends StatefulWidget {
+  final Widget Function(bool isHovered) builder;
+
+  const _TableHoverRow({required this.builder});
+
+  @override
+  State<_TableHoverRow> createState() => _TableHoverRowState();
+}
+
+class _TableHoverRowState extends State<_TableHoverRow> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: widget.builder(_isHovered),
+    );
+  }
+}
+
+/// A lightweight checkbox for selecting table rows.
 class _CustomCheckbox extends StatelessWidget {
   final bool value;
   final ValueChanged<bool?> onChanged;
@@ -528,44 +547,39 @@ class _CustomCheckbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return JustPressable(
-      onTap: () => onChanged(!value),
-      builder: (BuildContext context, JustInteractionState state) {
-        final double borderSize = presetTokens.borderWidth;
-
-        final Widget box = Container(
-          width: 18,
-          height: 18,
-          decoration: BoxDecoration(
-            color: value
-                ? (presetTokens.showsDefaultBorder
-                      ? colors.textPrimary
-                      : colors.borderFocus)
-                : colors.background,
-            border: .all(
-              color: presetTokens.showsDefaultBorder
-                  ? colors.textPrimary
-                  : (value ? colors.borderFocus : colors.borderDefault),
-              width: borderSize,
+    final BorderRadius radius = presetTokens.resolveBorderRadius(
+      context.justRadius,
+    );
+    return Semantics(
+      checked: value,
+      child: JustPressable(
+        onTap: () => onChanged(!value),
+        builder: (BuildContext context, JustInteractionState state) {
+          final Widget box = Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: value ? colors.inverse : colors.surface,
+              border: .all(
+                color: value
+                    ? colors.inverse
+                    : presetTokens.resolveControlBorderColor(colors),
+                width: presetTokens.containerBorderWidth,
+              ),
+              borderRadius: radius,
             ),
-            borderRadius: presetTokens.showsDefaultBorder
-                ? .zero
-                : const .all(.circular(4)),
-          ),
-          alignment: .center,
-          child: value
-              ? Icon(Icons.check, size: 14, color: colors.textInverse)
-              : null,
-        );
-
-        return FocusIndicator(
-          isFocused: state.isFocusVisible,
-          borderRadius: presetTokens.showsDefaultBorder
-              ? .zero
-              : const .all(.circular(4)),
-          child: box,
-        );
-      },
+            alignment: .center,
+            child: value
+                ? Icon(Icons.check, size: 14, color: colors.onInverse)
+                : null,
+          );
+          return FocusIndicator(
+            isFocused: state.isFocusVisible,
+            borderRadius: radius,
+            child: box,
+          );
+        },
+      ),
     );
   }
 }

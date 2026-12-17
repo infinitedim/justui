@@ -1,4 +1,4 @@
-// justui-meta: registry=deb76d0bfc0d2f5f48c4e73d3930ed7dedbcd25971f9b9b7d21868aa0c5cfbbf local=2676082cfd4520dc928b840e1f772e678b6677064471594c72ddc43083398c53
+// justui-meta: registry=ba114ae8709c85c065779aea31f132864d84f95734f3e7444e12cab641878e50 local=b2cb0d080a65337a989ebf8b7c96dd130f74429737056fd3678d0e3e3b6981e1
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -183,16 +183,16 @@ class _JustRadioState<T> extends State<JustRadio<T>>
         break;
     }
 
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+
     // Resolve theme styles
     final JustRadioStyle? themeStyle = radioTheme?.style;
     final Color resolvedActiveColor =
-        widget.style?.activeColor ??
-        themeStyle?.activeColor ??
-        colors.borderFocus;
+        widget.style?.activeColor ?? themeStyle?.activeColor ?? colors.inverse;
     final Color resolvedBorderColor =
         widget.style?.borderColor ??
         themeStyle?.borderColor ??
-        colors.borderDefault;
+        presetTokens.resolveControlBorderColor(colors);
     final Color resolvedDotColor =
         widget.style?.dotColor ?? themeStyle?.dotColor ?? resolvedActiveColor;
     final TextStyle resolvedTextStyle =
@@ -200,10 +200,13 @@ class _JustRadioState<T> extends State<JustRadio<T>>
         themeStyle?.textStyle ??
         textStyle.copyWith(color: colors.textPrimary);
 
-    final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustShadowScheme shadows = context.justShadows;
     final JustMotionProfile animations = context.justAnimations;
-    final bool hasBorder = presetTokens.showsDefaultBorder;
+    final List<BoxShadow> restingShadows = presetTokens.resolveShadow(
+      shadows,
+      .xs,
+      isPressed: false,
+    );
 
     return Semantics(
       checked: _isSelected,
@@ -240,35 +243,22 @@ class _JustRadioState<T> extends State<JustRadio<T>>
                           builder: (BuildContext context, Widget? child) {
                             final double progress = _controller.value;
 
-                            final Color currentBorder = hasBorder
-                                ? colors.textPrimary
-                                : (state.isHovered
-                                      ? colors.textSecondary
-                                      : .lerp(
-                                          resolvedBorderColor,
-                                          resolvedActiveColor,
-                                          progress,
-                                        )!);
-
-                            final List<BoxShadow> currentShadows = hasBorder
-                                ? presetTokens.resolveShadow(
-                                    shadows,
-                                    JustShadowLevel.xs,
-                                    isPressed: state.isPressed,
-                                  )
-                                : const <BoxShadow>[];
+                            final List<BoxShadow> currentShadows =
+                                state.isPressed
+                                ? const <BoxShadow>[]
+                                : restingShadows;
 
                             final Container radioBox = Container(
                               width: circleSize,
                               height: circleSize,
                               decoration: BoxDecoration(
                                 shape: .circle,
-                                color: colors.card,
+                                color: state.isHovered
+                                    ? colors.hoverFill
+                                    : colors.surface,
                                 border: .all(
-                                  color: currentBorder,
-                                  width: hasBorder
-                                      ? presetTokens.borderWidth
-                                      : 1.5,
+                                  color: resolvedBorderColor,
+                                  width: presetTokens.containerBorderWidth,
                                 ),
                                 boxShadow: currentShadows.isNotEmpty
                                     ? currentShadows

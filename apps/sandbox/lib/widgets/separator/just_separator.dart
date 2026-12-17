@@ -1,4 +1,4 @@
-// justui-meta: registry=9e52a74d9f19f6e0286084fb9f66c273b00007b63933123c0474597fea6089b1 local=b8aa658ca17121723f27112093e1cf1bba8dc9f48a5af5cdd8f4ec4ec623b2b2
+// justui-meta: registry=5a1d214f37da74ca6c1e587bfe553614c35e18cc5dda907b744a49703dbec8db local=359e2e81b84b4f8ac6f7b5e3097ca2f6977658d1556e8ad8b76e2c6014ed54a8
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -20,7 +20,7 @@ class JustSeparator extends StatelessWidget {
   /// The thickness of the divider line. Defaults to 1.0.
   final double thickness;
 
-  /// Custom color of the divider line. Defaults to [JustColorScheme.borderDefault].
+  /// Custom color of the divider line. Defaults to the preset's container border.
   final Color? color;
 
   /// Leading indent space before the line starts. Defaults to 0.0.
@@ -81,27 +81,20 @@ class JustSeparator extends StatelessWidget {
         .justThemeExtension<JustSeparatorTheme>();
     final JustSeparatorStyle? themeStyle = globalSeparatorTheme?.style;
 
-    // Aspect-based subscriptions
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typo = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typo = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
-    // Preference hierarchy resolution
     final Color resolvedColor =
-        style?.color ?? themeStyle?.color ?? color ?? colors.borderDefault;
+        style?.color ??
+        themeStyle?.color ??
+        color ??
+        presetTokens.resolveContainerBorderColor(colors);
     final double resolvedThickness =
         style?.thickness ??
         themeStyle?.thickness ??
-        context.justPresetTokens.resolveSeparatorThickness(thickness);
+        presetTokens.resolveSeparatorThickness(thickness);
     final double resolvedIndent = style?.indent ?? themeStyle?.indent ?? indent;
     final double resolvedEndIndent =
         style?.endIndent ?? themeStyle?.endIndent ?? endIndent;

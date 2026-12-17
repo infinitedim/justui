@@ -1,4 +1,4 @@
-// justui-meta: registry=3cf26bfd25ca2d565292deca2eb14332d1251715cdb718bf6e391d764af7f90f local=1ae947946484358e33cc5259ae86d38582833b72f90a29197d32919f0c359826
+// justui-meta: registry=7fa7916ecd710eabc9f080ddcf4847ec1333c5e287ddd3acb3a7cdb95f67ce41 local=0001291e1be1da56281c1541c5ef93bb16748bf5d0c7fa9b9a5c7df879f0754c
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -80,8 +80,8 @@ class JustAvatarGroup extends StatelessWidget {
           border:
               original.border ??
               BorderSide(
-                color: colors.background,
-                width: presetTokens.borderWidth,
+                color: colors.canvas,
+                width: presetTokens.containerBorderWidth,
               ),
           statusDot: original.statusDot,
           backgroundColor: original.backgroundColor,
@@ -95,10 +95,10 @@ class JustAvatarGroup extends StatelessWidget {
           name: '+$remaining',
           size: size,
           shape: avatars.isNotEmpty ? avatars.first.shape : .circle,
-          backgroundColor: colors.borderDefault,
+          backgroundColor: colors.sunken,
           border: BorderSide(
-            color: colors.background,
-            width: presetTokens.borderWidth,
+            color: colors.canvas,
+            width: presetTokens.containerBorderWidth,
           ),
         );
       }

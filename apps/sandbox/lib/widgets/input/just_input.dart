@@ -1,10 +1,11 @@
-// justui-meta: registry=15aaeaed27907569dbb1e553de408e9533863e161033ee10fbf7bd0be57015c2 local=8f984be6e786942a7b2df483c365f5f5b98dbe1d292b860a1a913164f5062424
+// justui-meta: registry=813cd016d4878e27f0f1016d2df1f7ee9e46a42937e7f35fdba2c55f2ca450e6 local=a22722c5c68f8d1ddf27222dd281df1bd160d1b296734dd5a5238a7538b63c24
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
+import '../shared/just_focus_indicator.dart';
 import 'just_input_style.dart';
 import 'just_input_theme.dart';
 import 'just_input_variants.dart';
@@ -441,7 +442,7 @@ class _JustInputState extends State<JustInput> {
       spacing,
     );
     final double paddingH = spacing.md; // 12px
-    final BorderRadius defaultRadius = .all(radius.md);
+    final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(radius);
     final JustInputStyle? themeStyle = context
         .justThemeExtension<JustInputTheme>()
         ?.inputStyle;
@@ -450,9 +451,7 @@ class _JustInputState extends State<JustInput> {
     final Color finalBg =
         widget.style?.backgroundColor ??
         themeStyle?.backgroundColor ??
-        (widget.readOnly
-            ? colors.background.withValues(alpha: 0.5)
-            : colors.background);
+        (!widget.enabled || widget.readOnly ? colors.sunken : colors.surface);
     final BorderRadius finalRadius =
         widget.style?.borderRadius ?? themeStyle?.borderRadius ?? defaultRadius;
     final TextStyle finalTextStyle =
@@ -460,7 +459,7 @@ class _JustInputState extends State<JustInput> {
         themeStyle?.textStyle ??
         typography.bodyMd.copyWith(
           fontSize: fontSize,
-          color: colors.textPrimary,
+          color: widget.enabled ? colors.textPrimary : colors.textDisabled,
         );
     final TextStyle finalLabelStyle =
         widget.style?.labelStyle ??
@@ -476,10 +475,9 @@ class _JustInputState extends State<JustInput> {
         .symmetric(horizontal: paddingH, vertical: paddingV);
 
     // Resolve state colors
-    final Color defaultBorder = colors.borderDefault;
-    final Color focusedBorder = colors.borderFocus;
-    final Color errorBorder = colors.borderError;
-    final Color successBorder = colors.success;
+    final Color defaultBorder = presetTokens.resolveControlBorderColor(colors);
+    final Color errorBorder = colors.error;
+    final Color successColor = colors.textPrimary;
 
     // Accessibility targets
     final bool needsMinTargetSize =
@@ -519,7 +517,7 @@ class _JustInputState extends State<JustInput> {
                       fontWeight: .w500,
                       color: widget.errorText != null
                           ? errorBorder
-                          : (isFocused ? focusedBorder : colors.textPrimary),
+                          : finalLabelStyle.color,
                     ),
                   ),
                 ),
@@ -535,9 +533,7 @@ class _JustInputState extends State<JustInput> {
                       isFocused: isFocused,
                       themeStyle: themeStyle,
                       defaultBorder: defaultBorder,
-                      focusedBorder: focusedBorder,
                       errorBorder: errorBorder,
-                      successBorder: successBorder,
                     );
                     final Widget? leadingWidget = _buildLeading(
                       colors,
@@ -559,8 +555,6 @@ class _JustInputState extends State<JustInput> {
                           return _buildNativeTextField(
                             obscured,
                             finalTextStyle,
-                            fontSize,
-                            themeStyle,
                           );
                         },
                       );
@@ -568,8 +562,25 @@ class _JustInputState extends State<JustInput> {
                       textInput = _buildNativeTextField(
                         widget.obscureText,
                         finalTextStyle,
-                        fontSize,
-                        themeStyle,
+                      );
+                    }
+
+                    final String? hint = widget.hint;
+                    if (!isFilled && hint != null) {
+                      textInput = Stack(
+                        alignment: .centerLeft,
+                        children: <Widget>[
+                          ExcludeSemantics(
+                            child: Text(
+                              hint,
+                              style: finalTextStyle.copyWith(
+                                color: colors.textTertiary,
+                              ),
+                              overflow: .ellipsis,
+                            ),
+                          ),
+                          textInput,
+                        ],
                       );
                     }
 
@@ -582,33 +593,26 @@ class _JustInputState extends State<JustInput> {
                       ],
                     );
 
-                    final double borderWidth = presetTokens.showsDefaultBorder
-                        ? presetTokens.borderWidth
-                        : (isFocused ? 2.0 : 1.0);
-                    final Color finalBorderColor =
-                        presetTokens.showsDefaultBorder
-                        ? colors.textPrimary
-                        : border;
-                    final List<BoxShadow>? resolvedShadows =
-                        presetTokens.showsDefaultBorder
-                        ? (isFocused ? shadows.sm : shadows.xs)
-                        : null;
+                    final double borderWidth = widget.errorText != null
+                        ? presetTokens.errorBorderWidth
+                        : presetTokens.containerBorderWidth;
 
-                    return AnimatedContainer(
-                      duration: presetTokens.focusTransitionDuration,
-                      curve: animations.defaultCurve,
-                      alignment: .centerLeft,
-                      padding: finalPadding,
-                      decoration: BoxDecoration(
-                        color: finalBg,
-                        borderRadius: finalRadius,
-                        border: .all(
-                          color: finalBorderColor,
-                          width: borderWidth,
+                    return FocusIndicator(
+                      isFocused: isFocused && widget.enabled,
+                      borderRadius: finalRadius,
+                      child: AnimatedContainer(
+                        duration: presetTokens.focusTransitionDuration,
+                        curve: animations.defaultCurve,
+                        alignment: .centerLeft,
+                        padding: finalPadding,
+                        decoration: BoxDecoration(
+                          color: finalBg,
+                          borderRadius: finalRadius,
+                          border: .all(color: border, width: borderWidth),
+                          boxShadow: shadows.xs,
                         ),
-                        boxShadow: resolvedShadows,
+                        child: fieldContent,
                       ),
-                      child: fieldContent,
                     );
                   },
                 ),
@@ -624,7 +628,7 @@ class _JustInputState extends State<JustInput> {
                   controller: _controller,
                   style: finalHelperStyle,
                   errorColor: errorBorder,
-                  successColor: successBorder,
+                  successColor: successColor,
                   neutralColor: colors.textSecondary,
                   gap: spacing.sm,
                 ),
@@ -641,20 +645,19 @@ class _JustInputState extends State<JustInput> {
     required bool isFocused,
     required JustInputStyle? themeStyle,
     required Color defaultBorder,
-    required Color focusedBorder,
     required Color errorBorder,
-    required Color successBorder,
   }) {
     if (widget.errorText != null) {
       return widget.style?.errorBorderColor ??
           themeStyle?.errorBorderColor ??
           errorBorder;
     }
-    if (widget.successText != null) return successBorder;
     if (isFocused) {
       return widget.style?.focusedBorderColor ??
           themeStyle?.focusedBorderColor ??
-          focusedBorder;
+          widget.style?.borderColor ??
+          themeStyle?.borderColor ??
+          defaultBorder;
     }
     return widget.style?.borderColor ??
         themeStyle?.borderColor ??
@@ -812,19 +815,13 @@ class _JustInputState extends State<JustInput> {
     return trailingWidget;
   }
 
-  Widget _buildNativeTextField(
-    bool obscure,
-    TextStyle textStyle,
-    double fontSize,
-    JustInputStyle? themeStyle,
-  ) {
+  Widget _buildNativeTextField(bool obscure, TextStyle textStyle) {
     final JustColorScheme colors = context.justColors;
-    final JustPresetTokens presetTokens = context.justPresetTokens;
-    return EditableText(
+    final Widget field = EditableText(
       controller: _controller,
       focusNode: _focusNode,
       obscureText: obscure,
-      obscuringCharacter: '•',
+      obscuringCharacter: '\u2022',
       autofocus: widget.autofocus,
       readOnly: widget.readOnly,
       maxLines: widget.maxLines,
@@ -832,17 +829,15 @@ class _JustInputState extends State<JustInput> {
       keyboardType: widget.keyboardType ?? .text,
       textInputAction: widget.textInputAction,
       style: textStyle,
-      cursorColor:
-          widget.style?.focusedBorderColor ??
-          themeStyle?.focusedBorderColor ??
-          (presetTokens.showsDefaultBorder
-              ? colors.textPrimary
-              : JustColorPalette.primary500),
-      backgroundCursorColor: const Color(0xFF888888),
+      cursorColor: colors.textPrimary,
+      backgroundCursorColor: colors.borderControl,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
       inputFormatters: widget.inputFormatters,
     );
+    return widget.enabled
+        ? field
+        : ExcludeFocus(child: IgnorePointer(child: field));
   }
 }
 
@@ -904,7 +899,27 @@ class _InputHelperRow extends StatelessWidget {
       children: <Widget>[
         if (message != null)
           Expanded(
-            child: Text(message, style: style.copyWith(color: messageColor)),
+            child: Row(
+              crossAxisAlignment: .start,
+              children: <Widget>[
+                if (errorText != null || successText != null) ...<Widget>[
+                  Icon(
+                    errorText != null
+                        ? Icons.cancel_outlined
+                        : Icons.check_circle_outline,
+                    color: messageColor,
+                    size: style.fontSize ?? 12.0,
+                  ),
+                  SizedBox(width: gap),
+                ],
+                Expanded(
+                  child: Text(
+                    message,
+                    style: style.copyWith(color: messageColor),
+                  ),
+                ),
+              ],
+            ),
           )
         else
           const Spacer(),
@@ -1089,7 +1104,9 @@ class _OtpInputRowState extends State<_OtpInputRow> {
           Text(
             widget.errorText ?? widget.successText!,
             style: typographyThemeFallback(context).copyWith(
-              color: widget.errorText != null ? colors.error : colors.success,
+              color: widget.errorText != null
+                  ? colors.error
+                  : colors.textPrimary,
             ),
           ),
         ],

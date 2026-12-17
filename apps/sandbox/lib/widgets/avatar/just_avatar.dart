@@ -1,4 +1,6 @@
-// justui-meta: registry=26e8c24b14ca764e3d635615fdce9fbe1ae764f180089d9bc786e29be53a5890 local=179e3e14129b0c9076e38a0030985b51addbdda38739b8b9e815dde67b5dba78
+// justui-meta: registry=7a5507baa340212979ef5ad204f163af54ee9479c1a96cd8c308f8a46b9e8f30 local=5307aebd2d787d5d7b58d55c9fa7b2b20b991a24a5a3ef88a564061ee5f142a0
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -90,16 +92,12 @@ class JustAvatar extends StatelessWidget {
   }
 
   /// Generate a deterministic background color from a name.
-  static Color _colorFromName(String name) {
-    const List<Color> colors = <Color>[
-      JustColorPalette.primary500,
-      JustColorPalette.success500,
-      JustColorPalette.warning500,
-      JustColorPalette.error500,
-      JustColorPalette.info500,
-      JustColorPalette.neutral500,
-    ];
-    return colors[name.hashCode.abs() % colors.length];
+  static Color _colorFromName(String name, JustColorScheme colors) {
+    return switch (name.hashCode % 3) {
+      0 => colors.sunken,
+      1 => colors.borderSubtle,
+      _ => colors.hoverFill,
+    };
   }
 
   @override
@@ -156,18 +154,16 @@ class JustAvatar extends StatelessWidget {
     final Color bg =
         style?.backgroundColor ??
         backgroundColor ??
-        (name != null ? _colorFromName(name!) : colors.borderDefault);
-    final Color fg = style?.foregroundColor ?? colors.textInverse;
+        (name != null ? _colorFromName(name!, colors) : colors.sunken);
+    final Color fg = style?.foregroundColor ?? colors.textPrimary;
     final double borderWidth =
         style?.borderWidth ??
         border?.width ??
-        (presetTokens.showsDefaultBorder ? presetTokens.borderWidth : 0.0);
+        presetTokens.containerBorderWidth;
     final Color borderColor =
         style?.borderColor ??
         border?.color ??
-        (presetTokens.showsDefaultBorder
-            ? colors.borderDefault
-            : const Color(0x00000000));
+        presetTokens.resolveContainerBorderColor(colors);
 
     // Build core content: Network Image -> Initials -> Icon
     Widget content;
@@ -204,22 +200,6 @@ class JustAvatar extends StatelessWidget {
 
     // Wrap with status indicator if present
     if (statusDot != null) {
-      Color statusColor;
-      switch (statusDot!) {
-        case .online:
-          statusColor = JustColorPalette.success500;
-          break;
-        case .offline:
-          statusColor = JustColorPalette.neutral400;
-          break;
-        case .away:
-          statusColor = JustColorPalette.warning500;
-          break;
-        case .busy:
-          statusColor = JustColorPalette.error500;
-          break;
-      }
-
       avatarBody = SizedBox(
         width: diameter,
         height: diameter,
@@ -230,13 +210,16 @@ class JustAvatar extends StatelessWidget {
             Positioned(
               right: 0.0,
               bottom: 0.0,
-              child: Container(
-                width: dotSize,
-                height: dotSize,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: .circle,
-                  border: .all(color: const Color(0xFFFFFFFF), width: 1.5),
+              child: Semantics(
+                label: statusDot!.name,
+                child: CustomPaint(
+                  size: Size.square(dotSize),
+                  painter: _PresencePainter(
+                    status: statusDot!,
+                    ink: colors.inverse,
+                    paper: colors.surface,
+                    edge: colors.borderControl,
+                  ),
                 ),
               ),
             ),
@@ -307,10 +290,59 @@ class JustAvatar extends StatelessWidget {
       child: SizedBox(
         width: size * 0.8,
         height: size * 0.8,
-        child: CustomPaint(
-          painter: PersonFallbackPainter(color: fg.withValues(alpha: 0.8)),
-        ),
+        child: CustomPaint(painter: PersonFallbackPainter(color: fg)),
       ),
     );
   }
+}
+
+class _PresencePainter extends CustomPainter {
+  final JustAvatarStatus status;
+  final Color ink;
+  final Color paper;
+  final Color edge;
+
+  const _PresencePainter({
+    required this.status,
+    required this.ink,
+    required this.paper,
+    required this.edge,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset center = size.center(.zero);
+    final double radius = size.shortestSide / 2;
+    final double inner = radius - 1.0;
+    final Rect bounds = .fromCircle(center: center, radius: inner);
+    final Paint brush = Paint()..color = paper;
+    canvas.drawCircle(center, radius, brush);
+    switch (status) {
+      case .online:
+        canvas.drawCircle(center, inner, brush..color = ink);
+      case .offline:
+        canvas.drawCircle(center, inner, brush..color = edge);
+        canvas.drawCircle(center, inner - 1.0, brush..color = paper);
+      case .away:
+        canvas.drawCircle(center, inner, brush..color = edge);
+        canvas.drawCircle(center, inner - 1.0, brush..color = paper);
+        canvas.drawArc(bounds, 0.0, math.pi, true, brush..color = ink);
+      case .busy:
+        canvas.drawCircle(center, inner, brush..color = ink);
+        canvas.drawLine(
+          center - Offset(inner * 0.55, 0.0),
+          center + Offset(inner * 0.55, 0.0),
+          brush
+            ..color = paper
+            ..strokeWidth = 1.0,
+        );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PresencePainter oldDelegate) =>
+      status != oldDelegate.status ||
+      ink != oldDelegate.ink ||
+      paper != oldDelegate.paper ||
+      edge != oldDelegate.edge;
 }

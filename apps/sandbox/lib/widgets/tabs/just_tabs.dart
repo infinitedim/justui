@@ -1,4 +1,4 @@
-// justui-meta: registry=3816a3fcf0d5bcfc0af9fe57ebad75cc9ef205841b097e151d0c2eb3a7e75388 local=ae7bf67b29da055c828a039f4e6cb0f02c114b746215510e0f2d890b5d8bda45
+// justui-meta: registry=d58caf1792084c1a6100b9e9a637cb3fa9d4f4dbc7f3ed7075470761081a9a36 local=850fc43afb7c2c3a629ee024ca783595607b62abe69de27447fb7e0dd9d9ab72
 import 'package:flutter/services.dart'
     show HapticFeedback, KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter/widgets.dart';
@@ -582,15 +582,11 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       );
     }
 
-    if (presetTokens.showsDefaultBorder) {
-      if (widget.variant == .enclosed || widget.variant == .pill) {
-        return .all(color: colors.textPrimary, width: presetTokens.borderWidth);
-      }
-      return null;
-    }
-
-    if (widget.variant == .enclosed) {
-      return .all(color: colors.borderDefault, width: 1.0);
+    if (widget.variant == .enclosed || widget.variant == .pill) {
+      return .all(
+        color: presetTokens.resolveContainerBorderColor(colors),
+        width: presetTokens.containerBorderWidth,
+      );
     }
     return null;
   }
@@ -634,10 +630,11 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       }
     }
 
+    final bool isPill = widget.variant == .pill;
     final Color activeColor =
         widget.style?.activeColor ??
         themeStyle?.activeColor ??
-        colors.borderFocus;
+        (isPill ? colors.onInverse : colors.textPrimary);
     final Color inactiveColor =
         widget.style?.inactiveColor ??
         themeStyle?.inactiveColor ??
@@ -647,7 +644,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
         widget.style?.containerBackgroundColor ??
         themeStyle?.containerBackgroundColor ??
         (widget.variant == .pill || widget.variant == .enclosed
-            ? colors.card
+            ? colors.surface
             : const Color(0x00000000));
 
     final BorderRadius containerBorderRadius =
@@ -685,9 +682,12 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
           builder: (BuildContext context, JustInteractionState state) {
             final double distance = (activeVal - i).abs();
             final double textInterpolation = (1.0 - distance).clamp(0.0, 1.0);
-            final Color textColor =
-                .lerp(inactiveColor, activeColor, textInterpolation) ??
-                inactiveColor;
+            final Color textColor = isPill
+                ? (isSelected ? activeColor : inactiveColor)
+                : Color.lerp(inactiveColor, activeColor, textInterpolation)!;
+            final Color labelColor = isSelected && isPill
+                ? textColor
+                : (isEnabled ? textColor : colors.textDisabled);
 
             final TextStyle resolvedTextStyle = isSelected
                 ? (widget.style?.activeTextStyle ??
@@ -700,10 +700,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
               children: <Widget>[
                 if (tab.icon != null) ...<Widget>[
                   IconTheme.merge(
-                    data: IconThemeData(
-                      size: 18.0,
-                      color: isEnabled ? textColor : colors.textDisabled,
-                    ),
+                    data: IconThemeData(size: 18.0, color: labelColor),
                     child: tab.icon!,
                   ),
                   SizedBox(width: spacing.sm),
@@ -730,9 +727,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
                         tab.label,
                         maxLines: 1,
                         overflow: .ellipsis,
-                        style: resolvedTextStyle.copyWith(
-                          color: isEnabled ? textColor : colors.textDisabled,
-                        ),
+                        style: resolvedTextStyle.copyWith(color: labelColor),
                       ),
                     ],
                   ),
@@ -753,12 +748,30 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
               child: FocusIndicator(
                 isFocused: state.isFocusVisible,
                 borderRadius: tabFocusRadius,
-                child: Container(
-                  padding:
-                      widget.style?.tabPadding ??
-                      themeStyle?.tabPadding ??
-                      .symmetric(horizontal: spacing.lg, vertical: spacing.md),
-                  child: headerContent,
+                child: Stack(
+                  children: <Widget>[
+                    if (isPill && isSelected)
+                      Positioned.fill(
+                        child: JustTabIndicator(
+                          variant: .pill,
+                          orientation: .horizontal,
+                          colors: colors,
+                          radius: radius,
+                          presetTokens: presetTokens,
+                          style: widget.style ?? themeStyle,
+                        ),
+                      ),
+                    Padding(
+                      padding:
+                          widget.style?.tabPadding ??
+                          themeStyle?.tabPadding ??
+                          .symmetric(
+                            horizontal: spacing.lg,
+                            vertical: spacing.md,
+                          ),
+                      child: headerContent,
+                    ),
+                  ],
                 ),
               ),
             );
@@ -779,7 +792,8 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
 
     // Indicator positioning widget
     Widget? indicatorWidget;
-    if (_tabWidths.length == widget.tabs.length &&
+    if (!isPill &&
+        _tabWidths.length == widget.tabs.length &&
         _tabOffsets.length == widget.tabs.length) {
       final int floorIdx = activeVal.floor();
       final int ceilIdx = activeVal.ceil();

@@ -1,4 +1,4 @@
-// justui-meta: registry=b960dc17e7774140173bbed7a0fde84fb89d0edf8866a674d3c4ad23b52e8219 local=c98726605400285607838bf573b68c214955f5a2b870a335cfacd86a13c89a78
+// justui-meta: registry=5173e426abc629668271d949d2eb9ccbb018d7223f547618f5bb34e28426ede4 local=0151f9d33742edec3fb6f2354e0eab22891fbb937f7584d7156d991f229700aa
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -34,7 +34,7 @@ export 'just_time_picker_variants.dart';
 /// - [JustTimePickerVariant.inline]: renders directly in the widget tree without overlay.
 /// - [JustTimePickerVariant.dropdown]: floating popover anchored beneath a trigger field via [OverlayPortal].
 /// - [JustTimePickerVariant.modal]: trigger button opening a modal dialog (desktop) or bottom sheet (mobile).
-/// - [JustTimePickerVariant.responsive]: adaptively switches between dropdown on desktop (≥640px) and bottom sheet on mobile (<640px).
+/// - [JustTimePickerVariant.responsive]: adaptively switches between dropdown on desktop (>=640px) and bottom sheet on mobile (<640px).
 class JustTimePicker extends StatefulWidget {
   /// Currently selected time value.
   final JustTimeOfDay? value;
@@ -236,7 +236,7 @@ class JustTimePicker extends StatefulWidget {
 
   /// Named constructor for responsive adaptive mode.
   ///
-  /// Automatically switches between floating popover (≥ 640px)
+  /// Automatically switches between floating popover (>= 640px)
   /// and draggable bottom sheet (< 640px) based on screen width.
   const JustTimePicker.responsive({
     Key? key,
@@ -387,13 +387,11 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final Color bgColor =
         style?.backgroundColor ??
         themeExtension?.inlineStyle?.backgroundColor ??
-        colors.card;
+        colors.raised;
     final Color borderColor =
         style?.borderColor ??
         themeExtension?.inlineStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
     final BorderRadius borderRadius =
         style?.borderRadius ??
         themeExtension?.inlineStyle?.borderRadius ??
@@ -402,7 +400,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
         style?.padding ??
         themeExtension?.inlineStyle?.padding ??
         .all(spacing.md);
-    final double borderWidth = presetTokens.borderWidth;
+    final double borderWidth = presetTokens.containerBorderWidth;
 
     final void Function(JustTimeOfDay value) effectiveOnChanged =
         onTimeSelected ?? _onTimeSelected;
@@ -413,11 +411,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
           ? BoxDecoration(
               color: bgColor,
               borderRadius: borderRadius,
-              border: presetTokens.showsDefaultBorder
-                  ? .all(color: borderColor, width: borderWidth)
-                  : (borderWidth > 0
-                        ? .all(color: borderColor, width: borderWidth)
-                        : null),
+              border: .all(color: borderColor, width: borderWidth),
               boxShadow: presetTokens.resolveShadow(
                 shadows,
                 .md,
@@ -519,17 +513,17 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final Color activeBg =
         style?.periodActiveColor ??
         themeExtension?.inlineStyle?.periodActiveColor ??
-        colors.borderFocus;
+        colors.inverse;
     final Color activeFg =
         style?.selectedTextColor ??
         themeExtension?.inlineStyle?.selectedTextColor ??
-        colors.textInverse;
-    final Color inactiveBg = colors.muted;
+        colors.onInverse;
+    final Color inactiveBg = colors.sunken;
     final Color inactiveFg =
         style?.dialTextColor ??
         themeExtension?.inlineStyle?.dialTextColor ??
         colors.textPrimary;
-    final double borderWidth = presetTokens.borderWidth;
+    final double borderWidth = presetTokens.containerBorderWidth;
 
     final String modeTooltip = switch (_currentMode) {
       .dial => widget.locale.spinnerModeTooltip,
@@ -573,20 +567,19 @@ class _JustTimePickerState extends State<JustTimePicker> {
                         vertical: spacing.xs,
                       ),
                       decoration: BoxDecoration(
-                        color: isHourActive ? activeBg : inactiveBg,
+                        color: isHourActive
+                            ? activeBg
+                            : (state.isHovered ? colors.hoverFill : inactiveBg),
                         borderRadius: resolvedRadius,
                         border: .all(
-                          color: presetTokens.showsDefaultBorder
-                              ? colors.textPrimary
-                              : (isHourActive
-                                    ? colors.borderFocus
-                                    : colors.borderDefault),
+                          color: presetTokens.resolveControlBorderColor(colors),
                           width: borderWidth,
                         ),
                       ),
                       child: Text(
                         hourStr,
                         style: typo.headingLg.copyWith(
+                          fontFeatures: const <FontFeature>[.tabularFigures()],
                           fontWeight: .w700,
                           color: isHourActive ? activeFg : inactiveFg,
                         ),
@@ -601,6 +594,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
               child: Text(
                 ':',
                 style: typo.headingLg.copyWith(
+                  fontFeatures: const <FontFeature>[.tabularFigures()],
                   fontWeight: .w700,
                   color: colors.textPrimary,
                 ),
@@ -628,20 +622,19 @@ class _JustTimePickerState extends State<JustTimePicker> {
                         vertical: spacing.xs,
                       ),
                       decoration: BoxDecoration(
-                        color: isMinuteActive ? activeBg : inactiveBg,
+                        color: isMinuteActive
+                            ? activeBg
+                            : (state.isHovered ? colors.hoverFill : inactiveBg),
                         borderRadius: resolvedRadius,
                         border: .all(
-                          color: presetTokens.showsDefaultBorder
-                              ? colors.textPrimary
-                              : (isMinuteActive
-                                    ? colors.borderFocus
-                                    : colors.borderDefault),
+                          color: presetTokens.resolveControlBorderColor(colors),
                           width: borderWidth,
                         ),
                       ),
                       child: Text(
                         minuteStr,
                         style: typo.headingLg.copyWith(
+                          fontFeatures: const <FontFeature>[.tabularFigures()],
                           fontWeight: .w700,
                           color: isMinuteActive ? activeFg : inactiveFg,
                         ),
@@ -659,9 +652,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
                   color: inactiveBg,
                   borderRadius: resolvedRadius,
                   border: .all(
-                    color: presetTokens.showsDefaultBorder
-                        ? colors.textPrimary
-                        : colors.borderDefault,
+                    color: presetTokens.resolveControlBorderColor(colors),
                     width: borderWidth,
                   ),
                 ),
@@ -772,13 +763,11 @@ class _JustTimePickerState extends State<JustTimePicker> {
                   child: Container(
                     padding: .all(spacing.xs),
                     decoration: BoxDecoration(
-                      color: colors.muted,
+                      color: state.isHovered ? colors.hoverFill : colors.sunken,
                       borderRadius: resolvedRadius,
                       border: .all(
-                        color: presetTokens.showsDefaultBorder
-                            ? colors.textPrimary
-                            : colors.borderDefault,
-                        width: presetTokens.borderWidth,
+                        color: presetTokens.resolveControlBorderColor(colors),
+                        width: presetTokens.containerBorderWidth,
                       ),
                     ),
                     child: Icon(
@@ -1045,13 +1034,11 @@ class _JustTimePickerState extends State<JustTimePicker> {
                     vertical: spacing.sm,
                   ),
                   decoration: BoxDecoration(
-                    color: colors.card,
+                    color: state.isHovered ? colors.hoverFill : colors.surface,
                     borderRadius: resolvedRadius,
                     border: .all(
-                      color: presetTokens.showsDefaultBorder
-                          ? colors.textPrimary
-                          : colors.borderDefault,
-                      width: presetTokens.borderWidth,
+                      color: presetTokens.resolveControlBorderColor(colors),
+                      width: presetTokens.containerBorderWidth,
                     ),
                   ),
                   child: Row(
@@ -1066,9 +1053,10 @@ class _JustTimePickerState extends State<JustTimePicker> {
                       Text(
                         displayText,
                         style: typo.bodyMd.copyWith(
+                          fontFeatures: const <FontFeature>[.tabularFigures()],
                           color: widget.value != null
                               ? colors.textPrimary
-                              : colors.textSecondary,
+                              : colors.textTertiary,
                         ),
                       ),
                       if (showChevron) ...<Widget>[
@@ -1140,13 +1128,11 @@ class _JustTimePickerState extends State<JustTimePicker> {
             child: Container(
               padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
               decoration: BoxDecoration(
-                color: colors.card,
+                color: state.isHovered ? colors.hoverFill : colors.surface,
                 borderRadius: resolvedRadius,
                 border: .all(
-                  color: presetTokens.showsDefaultBorder
-                      ? colors.textPrimary
-                      : colors.borderDefault,
-                  width: presetTokens.borderWidth,
+                  color: presetTokens.resolveControlBorderColor(colors),
+                  width: presetTokens.containerBorderWidth,
                 ),
               ),
               child: Row(
@@ -1161,9 +1147,10 @@ class _JustTimePickerState extends State<JustTimePicker> {
                   Text(
                     displayText,
                     style: typo.bodyMd.copyWith(
+                      fontFeatures: const <FontFeature>[.tabularFigures()],
                       color: widget.value != null
                           ? colors.textPrimary
-                          : colors.textSecondary,
+                          : colors.textTertiary,
                     ),
                   ),
                 ],
@@ -1274,7 +1261,7 @@ class _ModalTimePickerContentState extends State<_ModalTimePickerContent> {
 /// Imperative helper to display a [JustTimePicker] inside an accessible modal layer.
 ///
 /// Automatically uses a draggable bottom sheet ([JustSheetScope]) on mobile (< 640px)
-/// and a centered dialog ([JustDialogScope]) on desktop/tablet (≥ 640px).
+/// and a centered dialog ([JustDialogScope]) on desktop/tablet (>= 640px).
 Future<JustTimeOfDay?> showJustTimePicker({
   required BuildContext context,
   JustTimeOfDay? initialTime,

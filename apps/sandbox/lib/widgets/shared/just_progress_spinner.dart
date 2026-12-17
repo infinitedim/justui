@@ -1,4 +1,4 @@
-// justui-meta: registry=9dd731b42752f06dc1450a74a852922170375f698372bb53400e4bc6a3aaf316 local=df43e1745b29363173428cfb810f53b07cf1612b86f872038bf96f48a14ba29a
+// justui-meta: registry=31d078970ba2a8f2ae745feaf4802c897f03edcd61611ea1a3e831e8620a6135 local=70974ad2ab706b1b5cb2309befb8a030762388ef7ae182889bff3c3c2a9d70a5
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -52,7 +52,7 @@ class _JustProgressSpinnerState extends State<JustProgressSpinner>
 
   @override
   Widget build(BuildContext context) {
-    final bool disableAnimations = MediaQuery.of(context).disableAnimations;
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Widget spinner = RepaintBoundary(
       child: AnimatedBuilder(
@@ -60,14 +60,16 @@ class _JustProgressSpinnerState extends State<JustProgressSpinner>
         builder: (BuildContext context, Widget? child) {
           final double value = disableAnimations ? 0.5 : _controller.value;
           // Variable arc sweep oscillation (M3 style: expands & contracts)
-          final double headValue = CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.0, 0.75, curve: Curves.fastOutSlowIn),
-          ).value;
-          final double tailValue = CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.25, 1.0, curve: Curves.fastOutSlowIn),
-          ).value;
+          final double headValue = const Interval(
+            0.0,
+            0.75,
+            curve: Curves.fastOutSlowIn,
+          ).transform(value);
+          final double tailValue = const Interval(
+            0.25,
+            1.0,
+            curve: Curves.fastOutSlowIn,
+          ).transform(value);
 
           final double rotationAngle = disableAnimations
               ? 0.0

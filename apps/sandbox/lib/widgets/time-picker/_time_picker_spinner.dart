@@ -1,4 +1,4 @@
-// justui-meta: registry=5cfba252ae41ac75bcc6e397b189c8c107a3886894feec760194e9453319a180 local=aaa01d96c029214a9bb350520a0fc54fb71259ece816d04eaa7009436a2528c1
+// justui-meta: registry=5e3d210e783f497659b5f6177ffe1e24df96aa52ba7b6390b66bcb3ce092e712 local=d00f725f207143679d5f6461ffa5ecd28c44533ce39686d0aa2aa278a6d425b2
 import 'dart:async';
 
 import 'package:flutter/rendering.dart' show SemanticsService, TextDirection;
@@ -634,13 +634,11 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
     final Color bgColor =
         style?.backgroundColor ??
         themeExtension?.inlineStyle?.backgroundColor ??
-        colors.card;
+        colors.raised;
     final Color borderColor =
         style?.borderColor ??
         themeExtension?.inlineStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
     final BorderRadius borderRadius =
         style?.borderRadius ??
         themeExtension?.inlineStyle?.borderRadius ??
@@ -649,7 +647,7 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
         style?.padding ??
         themeExtension?.inlineStyle?.padding ??
         .symmetric(horizontal: spacing.md, vertical: spacing.sm);
-    final double borderWidth = presetTokens.borderWidth;
+    final double borderWidth = presetTokens.containerBorderWidth;
     final double rowHeight =
         style?.spinnerRowHeight ??
         themeExtension?.inlineStyle?.spinnerRowHeight ??
@@ -678,18 +676,13 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
                 margin: .symmetric(horizontal: spacing.xs),
                 decoration: BoxDecoration(
                   color:
-                      (style?.periodActiveColor ??
-                              themeExtension?.inlineStyle?.periodActiveColor ??
-                              colors.borderFocus)
-                          .withValues(alpha: 0.08),
+                      style?.periodActiveColor ??
+                      themeExtension?.inlineStyle?.periodActiveColor ??
+                      colors.selection,
                   borderRadius: presetTokens.resolveBorderRadius(radius),
                   border: .all(
-                    color: presetTokens.showsDefaultBorder
-                        ? colors.textPrimary
-                        : colors.borderFocus,
-                    width: presetTokens.showsDefaultBorder
-                        ? presetTokens.borderWidth
-                        : 1.5,
+                    color: presetTokens.resolveControlBorderColor(colors),
+                    width: presetTokens.containerBorderWidth,
                   ),
                 ),
               ),
@@ -754,11 +747,7 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: borderRadius,
-              border: presetTokens.showsDefaultBorder
-                  ? .all(color: borderColor, width: borderWidth)
-                  : (borderWidth > 0
-                        ? .all(color: borderColor, width: borderWidth)
-                        : null),
+              border: .all(color: borderColor, width: borderWidth),
               boxShadow: presetTokens.resolveShadow(
                 shadows,
                 .md,
@@ -984,7 +973,7 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
         colors.textSecondary;
 
     final Color color = isDisabled
-        ? colors.textDisabled.withValues(alpha: 0.38)
+        ? colors.textDisabled
         : (isSelected ? selectedColor : unselectedColor);
 
     return GestureDetector(
@@ -997,6 +986,7 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
           duration: textAnimDuration,
           curve: Curves.easeOutCubic,
           style: typo.headingSm.copyWith(
+            fontFeatures: const <FontFeature>[.tabularFigures()],
             color: color,
             fontWeight: isSelected ? .w700 : .w400,
           ),
@@ -1022,7 +1012,7 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
               color:
                   widget.style?.dialTextColor ??
                   themeExtension?.inlineStyle?.dialTextColor ??
-                  colors.textSecondary,
+                  colors.textPrimary,
               fontWeight: .w700,
             ),
           ),

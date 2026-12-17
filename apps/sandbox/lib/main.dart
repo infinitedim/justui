@@ -22,32 +22,77 @@ void main() {
   runApp(const SandboxApp());
 }
 
-class SandboxApp extends StatelessWidget {
+class SandboxApp extends StatefulWidget {
   const SandboxApp({super.key});
 
   @override
+  State<SandboxApp> createState() => _SandboxAppState();
+}
+
+class _SandboxAppState extends State<SandboxApp> {
+  bool _dark = false;
+  JustThemePreset _preset = justThemeLight.preset;
+
+  @override
   Widget build(BuildContext context) {
+    final JustThemeData light = _preset == justThemeLight.preset
+        ? justThemeLight
+        : JustThemeData.inkAndPaper(brightness: .light, preset: _preset);
+    final JustThemeData dark = _preset == justThemeDark.preset
+        ? justThemeDark
+        : JustThemeData.inkAndPaper(brightness: .dark, preset: _preset);
     return JustThemeProvider(
-      lightTheme: justThemeLight,
-      darkTheme: justThemeDark,
-      child: Builder(
-        builder: (BuildContext context) {
-          final JustThemeData theme = context.justTheme;
-          return MaterialApp(
-            title: 'JustUI CLI Sandbox',
-            debugShowCheckedModeBanner: false,
-            theme: theme.toThemeData(),
-            home: const ComponentGallery(),
-          );
-        },
+      initialThemeMode: .light,
+      lightTheme: light,
+      darkTheme: dark,
+      child: MaterialApp(
+        title: 'JustUI CLI Sandbox',
+        debugShowCheckedModeBanner: false,
+        theme: light.toThemeData(),
+        darkTheme: dark.toThemeData(),
+        themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
+        home: Builder(
+          builder: (BuildContext context) =>
+              ComponentGallery(controls: _buildControls(context)),
+        ),
       ),
+    );
+  }
+
+  Widget _buildControls(BuildContext context) {
+    final JustThemeProviderState provider = JustThemeProvider.read(context);
+    return Wrap(
+      spacing: context.justSpacing.md,
+      crossAxisAlignment: .center,
+      children: <Widget>[
+        SegmentedButton<JustThemePreset>(
+          segments: const <ButtonSegment<JustThemePreset>>[
+            ButtonSegment(value: .default_, label: Text('Default')),
+            ButtonSegment(value: .neobrutalism, label: Text('Neobrutalism')),
+          ],
+          selected: <JustThemePreset>{_preset},
+          onSelectionChanged: (Set<JustThemePreset> selection) {
+            setState(() => _preset = selection.single);
+          },
+        ),
+        FilterChip(
+          label: const Text('Dark mode'),
+          selected: _dark,
+          onSelected: (bool value) {
+            provider.setThemeMode(value ? .dark : .light);
+            setState(() => _dark = value);
+          },
+        ),
+      ],
     );
   }
 }
 
 /// Scrollable gallery with one section per installed component family.
 class ComponentGallery extends StatefulWidget {
-  const ComponentGallery({super.key});
+  const ComponentGallery({super.key, required this.controls});
+
+  final Widget controls;
 
   @override
   State<ComponentGallery> createState() => _ComponentGalleryState();
@@ -74,6 +119,8 @@ class _ComponentGalleryState extends State<ComponentGallery> {
               'Components installed with `justui add --all`.',
               style: typo.bodyMd,
             ),
+            SizedBox(height: spacing.md),
+            widget.controls,
             SizedBox(height: spacing.xl),
             _Section(
               title: 'Button',

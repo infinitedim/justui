@@ -1,4 +1,4 @@
-// justui-meta: registry=4b5f7940703873ac59cab451470e679a661ceca3f17c9c139b2e159533d28100 local=127f60c2a1d343d954c6613b23a24630aedb602dd8e68f4f7b0de91ffc51d022
+// justui-meta: registry=447f2142795cac24f78771a37a08b97fb821fc04bc70d6c01d6de102e3acd5fe local=cf1bd33e296c90b5410da2d7611213f0f14e6ea0fc5af7aa1fc0f486f6ca1bdd
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
@@ -90,7 +90,7 @@ class JustScrollArea extends StatefulWidget {
   /// Set explicitly to `true` or `false` to override auto-detection.
   final bool? smoothScroll;
 
-  /// The lerp interpolation factor controlling scroll smoothness (0.01–1.0).
+  /// The lerp interpolation factor controlling scroll smoothness (0.01-1.0).
   ///
   /// Lower values produce smoother, more cinematic scrolling with longer deceleration.
   /// Higher values produce snappier, more responsive scrolling.
@@ -292,8 +292,8 @@ class _JustScrollAreaState extends State<JustScrollArea>
   /// Per-frame tick callback for the smooth scroll engine.
   ///
   /// Implements frame-rate independent exponential interpolation:
-  /// α(Δt) = 1 − (1 − lerp)^(60·Δt)
-  /// current += (target − current) × α
+  /// alpha(dt) = 1 - (1 - lerp)^(60*dt)
+  /// current += (target - current) * alpha
   void _onSmoothTick(Duration elapsed) {
     if (!_resolvedController.hasClients) {
       _stopSmoothing();
@@ -616,7 +616,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
     final JustMotionProfile animations = context.justAnimations.resolve(
       context,
     );
-    final JustPresetTokens presetTokens = context.justPreset.tokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final JustScrollAreaTheme? globalTheme = context
         .justThemeExtension<JustScrollAreaTheme>();
@@ -624,14 +624,16 @@ class _JustScrollAreaState extends State<JustScrollArea>
 
     // Resolve spacing/colors configurations
     final Color resolvedFadeColor =
-        widget.style?.fadeColor ?? themeStyle?.fadeColor ?? colors.background;
+        widget.style?.fadeColor ?? themeStyle?.fadeColor ?? colors.canvas;
+    // Keep the hue at the transparent end so the overlay fades without a dark seam.
+    final Color fadeEndColor = resolvedFadeColor.withValues(alpha: 0.0);
     final double resolvedFadeHeight =
         widget.style?.fadeHeight ?? themeStyle?.fadeHeight ?? 24.0;
 
     final Color scrollbarThumbColor =
         widget.style?.scrollbarThumbColor ??
         themeStyle?.scrollbarThumbColor ??
-        colors.textSecondary.withValues(alpha: 0.3);
+        colors.borderControl;
     final Color scrollbarTrackColor =
         widget.style?.scrollbarTrackColor ??
         themeStyle?.scrollbarTrackColor ??
@@ -640,12 +642,14 @@ class _JustScrollAreaState extends State<JustScrollArea>
         widget.style?.scrollbarThickness ??
         themeStyle?.scrollbarThickness ??
         6.0;
-    final Radius scrollbarRadius = presetTokens.showsDefaultBorder
+    final BorderRadius presetRadius = presetTokens.resolveBorderRadius(radius);
+    final bool squareCorners = presetRadius == .zero;
+    final Radius scrollbarRadius = squareCorners
         ? .zero
         : (widget.style?.scrollbarRadius ??
               themeStyle?.scrollbarRadius ??
               const .circular(3.0));
-    final Radius? resolvedTrackRadius = presetTokens.showsDefaultBorder
+    final Radius? resolvedTrackRadius = squareCorners
         ? .zero
         : (widget.style?.scrollbarTrackRadius ??
               themeStyle?.scrollbarTrackRadius);
@@ -672,7 +676,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
     final BorderRadius resolvedFocusRadius =
         widget.style?.focusBorderRadius ??
         themeStyle?.focusBorderRadius ??
-        presetTokens.resolveBorderRadius(radius);
+        presetRadius;
 
     final bool smoothEnabled = _isSmoothEnabled;
 
@@ -749,10 +753,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
                             end: widget.direction == .vertical
                                 ? .bottomCenter
                                 : .centerRight,
-                            colors: <Color>[
-                              resolvedFadeColor,
-                              resolvedFadeColor.withValues(alpha: 0.0),
-                            ],
+                            colors: <Color>[resolvedFadeColor, fadeEndColor],
                           ),
                         ),
                       ),
@@ -787,10 +788,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
                             end: widget.direction == .vertical
                                 ? .topCenter
                                 : .centerLeft,
-                            colors: <Color>[
-                              resolvedFadeColor,
-                              resolvedFadeColor.withValues(alpha: 0.0),
-                            ],
+                            colors: <Color>[resolvedFadeColor, fadeEndColor],
                           ),
                         ),
                       ),
@@ -872,6 +870,10 @@ class _JustScrollAreaState extends State<JustScrollArea>
 
     // Layer Scroll-to-Top Float Button
     if (widget.scrollToTopButton) {
+      final Border buttonBorder = .all(
+        color: presetTokens.resolveControlBorderColor(colors),
+        width: presetTokens.containerBorderWidth,
+      );
       result = Stack(
         children: <Widget>[
           result,
@@ -941,17 +943,12 @@ class _JustScrollAreaState extends State<JustScrollArea>
                                         height: 40.0,
                                         decoration: BoxDecoration(
                                           color: state.isPressed
-                                              ? colors.borderDefault
+                                              ? colors.selection
                                               : (state.isHovered
-                                                    ? colors.background
-                                                    : colors.card),
+                                                    ? colors.hoverFill
+                                                    : colors.surface),
                                           shape: .circle,
-                                          border: .all(
-                                            color: state.isFocused
-                                                ? colors.borderFocus
-                                                : colors.borderDefault,
-                                            width: state.isFocused ? 2.0 : 1.0,
-                                          ),
+                                          border: buttonBorder,
                                           boxShadow: shadows.md,
                                         ),
                                         child: Center(

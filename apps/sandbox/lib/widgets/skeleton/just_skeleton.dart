@@ -1,4 +1,4 @@
-// justui-meta: registry=1594e410f0a2524385dd39aa5e2c4a4448fbecd927e99556c2fe7d198a24edc1 local=f2a3e1896ae78315b3d8531e0a22a73b01c617e7525074928e08cbf391f7a1c5
+// justui-meta: registry=f5f8c5c47b042367e122416b8d846ed8c183225c743990b7290a690f23cd19e5 local=221c0f3caacde697c25e1386253655d782fa236195bdcd12af7b1f1da9b99433
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -143,13 +143,9 @@ class _JustSkeletonState extends State<JustSkeleton>
     final JustSkeletonStyle? themeStyle = globalTheme?.style;
 
     // Resolve base colors
-    final bool isDark = colors.background.computeLuminance() < 0.5;
-    final Color defaultBase = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
-    final Color defaultHighlight = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFF1F5F9);
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
+    final Color defaultBase = isDark ? colors.raised : colors.sunken;
+    final Color defaultHighlight = colors.borderSubtle;
 
     final Color resolvedBase =
         widget.style?.backgroundColor ??
@@ -873,14 +869,10 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
       context,
       aspect: .colors,
     ).theme.colors;
-    final bool isDark = colors.background.computeLuminance() < 0.5;
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
 
-    final Color defaultBase = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
-    final Color defaultHighlight = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFF1F5F9);
+    final Color defaultBase = isDark ? colors.raised : colors.sunken;
+    final Color defaultHighlight = colors.borderSubtle;
 
     final Color baseColor = scope?.baseColor ?? defaultBase;
     final Color highlightColor = scope?.highlightColor ?? defaultHighlight;
@@ -911,15 +903,7 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
           scope?.resolvedStyle.duration ?? (animations.slower * 2);
 
       if (targetDuration == .zero) {
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: baseColor.withValues(alpha: 0.3),
-            borderRadius: widget.shape == .circle ? null : resolvedRadius,
-            shape: widget.shape,
-          ),
-        );
+        return baseContainer;
       }
 
       AnimationController? activeController;
@@ -946,16 +930,9 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
             final double value = activeController!.value;
             final double opacity =
                 0.3 + 0.3 * (1.0 - (2.0 * (value - 0.5).abs()));
-            return Container(
-              width: widget.width,
-              height: widget.height,
-              decoration: BoxDecoration(
-                color: baseColor.withValues(alpha: opacity),
-                borderRadius: widget.shape == .circle ? null : resolvedRadius,
-                shape: widget.shape,
-              ),
-            );
+            return Opacity(opacity: opacity, child: child);
           },
+          child: baseContainer,
         ),
       );
     }

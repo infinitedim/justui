@@ -1,4 +1,4 @@
-// justui-meta: registry=706526fb1722458ab3810e3857823c238df89eca287b59aab664ceb7bc3ac646 local=a3869a6fb1623a5a1b844764aaf2913b0e51803c9033b4770203bf70e7f633a7
+// justui-meta: registry=e6d54da0834ce0c23a6fcebaf348cde94a4f9c3ad70092e9d57af5da37a2bdbf local=ed35bd7f69262a67a6336262df90a132163ef1f780a0f4cb10185bd4eae4fdb9
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -40,10 +40,14 @@ class JustTabIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     // Resolve styling colors and shapes
     final Color activeColor =
-        style?.indicatorColor ?? style?.activeColor ?? colors.borderFocus;
+        style?.indicatorColor ??
+        (variant == .pill ? null : style?.activeColor) ??
+        colors.inverse;
     final BorderRadius indicatorRadius =
         style?.indicatorRadius ??
         presetTokens.resolveBorderRadius(radius, isPill: variant == .pill);
+
+    final BorderRadius lineRadius = presetTokens.resolveBorderRadius(radius);
 
     switch (variant) {
       case .line:
@@ -51,13 +55,10 @@ class JustTabIndicator extends StatelessWidget {
           style?.indicatorThickness,
         );
         if (orientation == .horizontal) {
-          final BorderRadius horizontalLineRadius =
-              presetTokens.showsDefaultBorder
-              ? .zero
-              : .only(
-                  topLeft: .circular(radius.sm.x),
-                  topRight: .circular(radius.sm.x),
-                );
+          final BorderRadius horizontalLineRadius = .only(
+            topLeft: lineRadius.topLeft,
+            topRight: lineRadius.topRight,
+          );
           return Align(
             alignment: .bottomCenter,
             child: Container(
@@ -72,15 +73,6 @@ class JustTabIndicator extends StatelessWidget {
         } else {
           // Vertical layout: line on the starting edge (respecting Directionality)
           final bool isRtl = Directionality.of(context) == .rtl;
-          final BorderRadius verticalLineRadius =
-              presetTokens.showsDefaultBorder
-              ? .zero
-              : .only(
-                  topRight: isRtl ? .circular(radius.sm.x) : .zero,
-                  bottomRight: isRtl ? .circular(radius.sm.x) : .zero,
-                  topLeft: !isRtl ? .circular(radius.sm.x) : .zero,
-                  bottomLeft: !isRtl ? .circular(radius.sm.x) : .zero,
-                );
           return Align(
             alignment: isRtl ? .centerRight : .centerLeft,
             child: Container(
@@ -88,7 +80,12 @@ class JustTabIndicator extends StatelessWidget {
               height: .infinity,
               decoration: BoxDecoration(
                 color: activeColor,
-                borderRadius: verticalLineRadius,
+                borderRadius: .only(
+                  topRight: isRtl ? lineRadius.topRight : .zero,
+                  bottomRight: isRtl ? lineRadius.bottomRight : .zero,
+                  topLeft: !isRtl ? lineRadius.topLeft : .zero,
+                  bottomLeft: !isRtl ? lineRadius.bottomLeft : .zero,
+                ),
               ),
             ),
           );
@@ -98,13 +95,11 @@ class JustTabIndicator extends StatelessWidget {
         // Card-style outline wrapper
         return Container(
           decoration: BoxDecoration(
-            color: style?.containerBackgroundColor ?? colors.card,
+            color: style?.containerBackgroundColor ?? colors.surface,
             borderRadius: indicatorRadius,
             border: .all(
-              color: presetTokens.showsDefaultBorder
-                  ? colors.textPrimary
-                  : colors.borderDefault,
-              width: presetTokens.borderWidth,
+              color: presetTokens.resolveContainerBorderColor(colors),
+              width: presetTokens.containerBorderWidth,
             ),
           ),
         );
@@ -113,16 +108,8 @@ class JustTabIndicator extends StatelessWidget {
         // Pill solid background indicator
         return Container(
           decoration: BoxDecoration(
-            color: presetTokens.showsDefaultBorder
-                ? colors.success.withValues(alpha: 0.2)
-                : activeColor.withValues(alpha: 0.1),
+            color: activeColor,
             borderRadius: indicatorRadius,
-            border: presetTokens.showsDefaultBorder
-                ? .all(
-                    color: colors.textPrimary,
-                    width: presetTokens.borderWidth,
-                  )
-                : null,
           ),
         );
 
@@ -132,14 +119,6 @@ class JustTabIndicator extends StatelessWidget {
           style?.indicatorThickness,
         );
         final bool isRtl = Directionality.of(context) == .rtl;
-        final BorderRadius verticalLineRadius = presetTokens.showsDefaultBorder
-            ? .zero
-            : .only(
-                topRight: isRtl ? .circular(radius.sm.x) : .zero,
-                bottomRight: isRtl ? .circular(radius.sm.x) : .zero,
-                topLeft: !isRtl ? .circular(radius.sm.x) : .zero,
-                bottomLeft: !isRtl ? .circular(radius.sm.x) : .zero,
-              );
         return Align(
           alignment: isRtl ? .centerRight : .centerLeft,
           child: Container(
@@ -147,7 +126,12 @@ class JustTabIndicator extends StatelessWidget {
             height: .infinity,
             decoration: BoxDecoration(
               color: activeColor,
-              borderRadius: verticalLineRadius,
+              borderRadius: .only(
+                topRight: isRtl ? lineRadius.topRight : .zero,
+                bottomRight: isRtl ? lineRadius.bottomRight : .zero,
+                topLeft: !isRtl ? lineRadius.topLeft : .zero,
+                bottomLeft: !isRtl ? lineRadius.bottomLeft : .zero,
+              ),
             ),
           ),
         );

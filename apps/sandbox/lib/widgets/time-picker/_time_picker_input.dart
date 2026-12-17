@@ -1,9 +1,11 @@
-// justui-meta: registry=1d53cb0e4f262cdac6f0eb5eb0c0fae798b885db11b172c46573d1902fd1426f local=7208515f0bcf6489da87dff8a064328538cb242c5686bb9ea438cd3e42b6546c
+// justui-meta: registry=56639b73136fc74d2ac9f42db8ecb8caaa6d124a781b20a0df8f394b881641c2 local=9a8d9625ba5a95ca9a555bdcb3d5069eeef8c12911ca2810d5db8a677af8d886
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
 import '../input/just_input.dart';
+import '../shared/just_focus_indicator.dart';
+import '../shared/just_pressable.dart';
 import 'just_time_picker_style.dart';
 import 'just_time_picker_theme.dart';
 import 'just_time_picker_variants.dart';
@@ -398,16 +400,15 @@ class _TimePickerInputState extends State<TimePickerInput> {
     final JustTimePickerTheme? themeExtension = context
         .justThemeExtension<JustTimePickerTheme>();
 
-    final bool isAm = _currentTime.period == .am;
     final Color activeBg =
         widget.style?.periodActiveColor ??
         themeExtension?.inlineStyle?.periodActiveColor ??
-        colors.borderFocus;
+        colors.inverse;
     final Color activeFg =
         widget.style?.selectedTextColor ??
         themeExtension?.inlineStyle?.selectedTextColor ??
-        colors.textInverse;
-    final Color inactiveBg = colors.muted;
+        colors.onInverse;
+    final Color inactiveBg = colors.sunken;
     final Color inactiveFg =
         widget.style?.dialTextColor ??
         themeExtension?.inlineStyle?.dialTextColor ??
@@ -415,9 +416,7 @@ class _TimePickerInputState extends State<TimePickerInput> {
     final Color borderColor =
         widget.style?.borderColor ??
         themeExtension?.inlineStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveControlBorderColor(colors);
     final Duration toggleDuration = motion.fast == .zero
         ? .zero
         : const Duration(milliseconds: 150);
@@ -432,69 +431,67 @@ class _TimePickerInputState extends State<TimePickerInput> {
         borderRadius: resolvedRadius,
         border: .all(
           color: borderColor,
-          width: presetTokens.showsDefaultBorder
-              ? presetTokens.borderWidth
-              : 1.0,
+          width: presetTokens.containerBorderWidth,
         ),
       ),
       child: Column(
         mainAxisSize: .min,
         children: <Widget>[
-          // AM button
-          Semantics(
-            button: true,
-            label: widget.locale.amLabel,
-            selected: isAm,
-            excludeSemantics: true,
-            child: GestureDetector(
-              behavior: .opaque,
-              onTap: () => _setPeriod(.am),
-              child: AnimatedContainer(
-                duration: toggleDuration,
-                curve: Curves.easeInOut,
-                padding: const .symmetric(horizontal: 10.0, vertical: 6.0),
-                decoration: BoxDecoration(
-                  color: isAm ? activeBg : const Color(0x00000000),
-                  borderRadius: resolvedRadius,
-                ),
-                child: Text(
-                  widget.locale.amLabel,
-                  style: typo.bodySm.copyWith(
-                    color: isAm ? activeFg : inactiveFg,
-                    fontWeight: isAm ? .w700 : .w500,
-                  ),
-                ),
+          for (final JustDayPeriod period in JustDayPeriod.values)
+            _buildPeriodOption(
+              period: period,
+              label: period == .am
+                  ? widget.locale.amLabel
+                  : widget.locale.pmLabel,
+              activeFill: activeBg,
+              hoverFill: colors.hoverFill,
+              labelStyle: typo.bodySm.copyWith(
+                color: period == _currentTime.period ? activeFg : inactiveFg,
+                fontWeight: period == _currentTime.period ? .w700 : .w500,
               ),
+              borderRadius: resolvedRadius,
+              duration: toggleDuration,
             ),
-          ),
-          // PM button
-          Semantics(
-            button: true,
-            label: widget.locale.pmLabel,
-            selected: !isAm,
-            excludeSemantics: true,
-            child: GestureDetector(
-              behavior: .opaque,
-              onTap: () => _setPeriod(.pm),
-              child: AnimatedContainer(
-                duration: toggleDuration,
-                curve: Curves.easeInOut,
-                padding: const .symmetric(horizontal: 10.0, vertical: 6.0),
-                decoration: BoxDecoration(
-                  color: !isAm ? activeBg : const Color(0x00000000),
-                  borderRadius: resolvedRadius,
-                ),
-                child: Text(
-                  widget.locale.pmLabel,
-                  style: typo.bodySm.copyWith(
-                    color: !isAm ? activeFg : inactiveFg,
-                    fontWeight: !isAm ? .w700 : .w500,
-                  ),
-                ),
-              ),
-            ),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPeriodOption({
+    required JustDayPeriod period,
+    required String label,
+    required Color activeFill,
+    required Color hoverFill,
+    required TextStyle labelStyle,
+    required BorderRadius borderRadius,
+    required Duration duration,
+  }) {
+    final bool selected = period == _currentTime.period;
+    return Semantics(
+      button: true,
+      label: label,
+      selected: selected,
+      excludeSemantics: true,
+      child: JustPressable(
+        onTap: () => _setPeriod(period),
+        builder: (BuildContext context, JustInteractionState state) {
+          return FocusIndicator(
+            isFocused: state.isFocusVisible,
+            borderRadius: borderRadius,
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeInOut,
+              padding: const .symmetric(horizontal: 10.0, vertical: 6.0),
+              decoration: BoxDecoration(
+                color: selected
+                    ? activeFill
+                    : (state.isHovered ? hoverFill : null),
+                borderRadius: borderRadius,
+              ),
+              child: Text(label, style: labelStyle),
+            ),
+          );
+        },
       ),
     );
   }

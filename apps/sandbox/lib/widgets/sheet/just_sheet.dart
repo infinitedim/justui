@@ -1,4 +1,4 @@
-// justui-meta: registry=528320309914a05f0bdf2ea5250e922dfde117fe7ed2cb033a4a4cad85c984ea local=ddcc4665437662c25a331f60564e95f797059c7e1f654f48cf3df12fbcd3098b
+// justui-meta: registry=ef74b94a792c4fca9ade940902a16d86c8ad8bbefa4accde00d5c2a6c610d1ba local=29e2ae168e85d429aedccf51fd4d1c8abba58f3ee9cd0c3d11372cd55f9ec724
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -100,9 +100,7 @@ class JustSheetController extends JustOverlayController {
       builder: (BuildContext context) {
         final JustColorScheme colors = context.justColors;
         final Color resolvedBarrierColor =
-            style?.barrierColor ??
-            barrierColor ??
-            colors.overlay.withValues(alpha: 0.5);
+            style?.barrierColor ?? barrierColor ?? colors.scrim;
 
         return FadeTransition(
           opacity: CurvedAnimation(
@@ -173,7 +171,7 @@ class JustSheetController extends JustOverlayController {
   ///
   /// Guarded by [List.remove] returning `false` for an instance no longer in
   /// [_activeSheets], so this is safe to call more than once for the same
-  /// [instance] — only the first call has any effect. This makes it safe to
+  /// [instance] -- only the first call has any effect. This makes it safe to
   /// race against the animated cleanup scheduled by [_dismissSheet].
   void _cleanupSheetInstance(_SheetInstance<dynamic> instance, dynamic result) {
     if (!_activeSheets.remove(instance)) return;
@@ -204,7 +202,7 @@ class JustSheetController extends JustOverlayController {
   /// Immediately tears down every active sheet without waiting for the exit
   /// animation to finish.
   ///
-  /// Called when the hosting [JustSheetScope] is being disposed — its
+  /// Called when the hosting [JustSheetScope] is being disposed -- its
   /// [TickerProvider]/[OverlayState] are about to become unavailable, so any
   /// sheet still open must have its [OverlayEntry]s and locally-owned
   /// [AnimationController] released synchronously. Without this, entries
@@ -244,6 +242,7 @@ class _ResolvedSheetStyle {
 }
 
 BoxBorder? _resolveSheetBorder(
+  BuildContext context,
   JustColorScheme colors,
   JustPresetTokens presetTokens,
   JustSheetStyle? style,
@@ -252,11 +251,13 @@ BoxBorder? _resolveSheetBorder(
   final Color borderColor =
       style?.borderColor ??
       themeStyle?.borderColor ??
-      (presetTokens.showsDefaultBorder
-          ? colors.textPrimary
-          : colors.borderDefault);
+      (context.isDarkMode
+          ? colors.borderSubtle
+          : presetTokens.resolveContainerBorderColor(colors));
   final double borderWidth =
-      style?.borderWidth ?? themeStyle?.borderWidth ?? presetTokens.borderWidth;
+      style?.borderWidth ??
+      themeStyle?.borderWidth ??
+      (context.isDarkMode ? 1.0 : presetTokens.containerBorderWidth);
   return borderWidth > 0.0
       ? .fromBorderSide(BorderSide(color: borderColor, width: borderWidth))
       : null;
@@ -293,12 +294,12 @@ _ResolvedSheetStyle _resolveSheetStyle(
     backgroundColor:
         style?.backgroundColor ??
         directionThemeStyle?.backgroundColor ??
-        colors.card,
+        colors.raised,
     padding: style?.padding ?? directionThemeStyle?.padding ?? .all(spacing.lg),
     handleColor:
         style?.handleColor ??
         directionThemeStyle?.handleColor ??
-        colors.borderDefault,
+        colors.borderControl,
     shadows:
         style?.shadows ??
         directionThemeStyle?.shadows ??
@@ -308,6 +309,7 @@ _ResolvedSheetStyle _resolveSheetStyle(
         directionThemeStyle?.borderRadius ??
         defaultRadius,
     border: _resolveSheetBorder(
+      context,
       colors,
       presetTokens,
       style,
@@ -838,10 +840,7 @@ Future<T?> _showFallbackBottomSheet<T>({
     useRootNavigator: false,
     barrierLabel: 'Dismiss',
     transitionDuration: motion.normal,
-    barrierColor:
-        style?.barrierColor ??
-        barrierColor ??
-        colors.overlay.withValues(alpha: 0.5),
+    barrierColor: style?.barrierColor ?? barrierColor ?? colors.scrim,
     pageBuilder:
         (
           BuildContext pageContext,

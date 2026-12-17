@@ -1,21 +1,17 @@
-import 'package:flutter/widgets.dart' show Color;
+import 'dart:ui' show Brightness;
 
 import '../just_ui_core.dart';
 
-/// Dynamically generated light theme from brand seed color.
-final JustThemeData justThemeLight = JustThemeData.fromSeed(
-  const Color(0xFF3B82F6),
-  isDark: false,
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
   preset: JustThemePreset.neobrutalism,
-  colorSpace: JustColorSpaceEngine.oklch,
 );
 
-/// Dynamically generated dark theme from brand seed color.
-final JustThemeData justThemeDark = JustThemeData.fromSeed(
-  const Color(0xFF3B82F6),
-  isDark: true,
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
   preset: JustThemePreset.neobrutalism,
-  colorSpace: JustColorSpaceEngine.oklch,
 );
 
 /// Default bootstrap theme matching configuration.

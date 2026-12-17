@@ -1,4 +1,4 @@
-// justui-meta: registry=8a5bee6dbb70683f7f9cf65f0b25865562ddcb2e9dbe3ad15e2dae0821e97179 local=44b4fc7f1bb67414ddfc6a154ac2620fda7bd9e179e267c799687eba2504b498
+// justui-meta: registry=1d9c6bb187685f7b966ab67351d44636ac963708d11a870f8e47503b7c98af88 local=1c6d73790d5752efca0a8db1b0378f2d1fdd82f3b49089c802e8e9b99f2cc5fd
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -121,7 +121,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
   /// Internal dummy focus node required by the search box's [EditableText].
   /// Keyboard navigation/events are actually handled by the ancestor [Focus]
-  /// widget bound to [_searchFocusNode] — this node exists only so
+  /// widget bound to [_searchFocusNode] -- this node exists only so
   /// [EditableText] has a focus target to render a cursor against, and must
   /// be created once (not per-build) so it can be disposed.
   final FocusNode _searchEditableFocusNode = FocusNode();
@@ -384,11 +384,11 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
       bg:
           widget.style?.triggerBackgroundColor ??
           themeStyle?.triggerBackgroundColor ??
-          colors.background,
+          colors.surface,
       borderColor:
           widget.style?.triggerBorderColor ??
           themeStyle?.triggerBorderColor ??
-          colors.borderDefault,
+          presetTokens.resolveControlBorderColor(colors),
       textColor:
           widget.style?.textColor ??
           themeStyle?.textColor ??
@@ -396,7 +396,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
       placeholderColor:
           widget.style?.placeholderColor ??
           themeStyle?.placeholderColor ??
-          colors.textSecondary,
+          colors.textTertiary,
       borderRadius:
           widget.style?.borderRadius ??
           themeStyle?.borderRadius ??
@@ -481,14 +481,14 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     final JustPresetTokens presetTokens = v.presetTokens;
 
     final BoxDecoration triggerDecoration = BoxDecoration(
-      color: widget.enabled ? v.bg : v.bg.withValues(alpha: 0.5),
+      color: widget.enabled ? v.bg : colors.sunken,
       border: .all(
-        color: hasError
-            ? colors.error
-            : (_isOpen ? colors.borderFocus : v.borderColor),
-        width: presetTokens.borderWidth,
+        color: hasError ? colors.error : v.borderColor,
+        width: hasError
+            ? presetTokens.errorBorderWidth
+            : presetTokens.containerBorderWidth,
       ),
-      borderRadius: presetTokens.showsDefaultBorder ? .zero : v.borderRadius,
+      borderRadius: v.borderRadius,
     );
 
     // One Tab stop: the pressable owns the trigger node, draws the focus
@@ -522,7 +522,11 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
                             Expanded(
                               child: Text(
                                 selectedOption.label,
-                                style: v.textStyle.copyWith(color: v.textColor),
+                                style: v.textStyle.copyWith(
+                                  color: widget.enabled
+                                      ? v.textColor
+                                      : colors.textDisabled,
+                                ),
                                 overflow: .ellipsis,
                               ),
                             ),
@@ -531,7 +535,9 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
                       : Text(
                           widget.placeholder ?? 'Select option...',
                           style: v.textStyle.copyWith(
-                            color: v.placeholderColor,
+                            color: widget.enabled
+                                ? v.placeholderColor
+                                : colors.textDisabled,
                           ),
                           overflow: .ellipsis,
                         ),
@@ -548,27 +554,29 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
                   size: widget.size == .sm ? 16 : 20,
                   color: hasError
                       ? colors.error
-                      : (widget.enabled
-                            ? v.textColor
-                            : v.textColor.withValues(alpha: 0.5)),
+                      : (widget.enabled ? v.textColor : colors.textDisabled),
                 ),
               ),
             ],
           ),
         );
 
-        if (presetTokens.showsDefaultBorder) {
+        if (presetTokens.secondaryShadowDepth > 0 && widget.enabled) {
           inner = presetTokens.buildPressEffect(
             isPressed: state.isPressed,
+            customOffset: Offset(
+              presetTokens.secondaryShadowDepth,
+              presetTokens.secondaryShadowDepth,
+            ),
             animations: v.animations.resolve(context),
             child: Container(
               decoration: BoxDecoration(
                 boxShadow: presetTokens.resolveShadow(
                   v.shadows,
-                  .md,
+                  .sm,
                   isPressed: state.isPressed,
                 ),
-                borderRadius: .zero,
+                borderRadius: v.borderRadius,
               ),
               child: inner,
             ),
@@ -577,9 +585,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
         return FocusIndicator(
           isFocused: state.isFocusVisible,
-          borderRadius: presetTokens.showsDefaultBorder
-              ? .zero
-              : v.borderRadius,
+          borderRadius: v.borderRadius,
           child: inner,
         );
       },
@@ -634,23 +640,13 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
       color:
           widget.style?.dropdownBackgroundColor ??
           v.themeStyle?.dropdownBackgroundColor ??
-          colors.background,
+          colors.raised,
       border: .all(
-        color: presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault,
-        width: presetTokens.borderWidth,
+        color: colors.borderSubtle,
+        width: presetTokens.containerBorderWidth,
       ),
-      borderRadius: presetTokens.showsDefaultBorder ? .zero : v.borderRadius,
-      boxShadow: presetTokens.showsDefaultBorder
-          ? <BoxShadow>[
-              BoxShadow(
-                color: colors.textPrimary,
-                offset: const Offset(6, 6),
-                blurRadius: 0,
-              ),
-            ]
-          : v.shadows.lg,
+      borderRadius: v.borderRadius,
+      boxShadow: v.shadows.lg,
     );
     return Container(
       width: triggerWidth,
@@ -701,7 +697,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
             return Container(
               height: 1,
               margin: .symmetric(vertical: spacing.xs),
-              color: colors.borderDefault,
+              color: colors.borderSubtle,
             );
           }
           return _SelectOptionTile<T>(
@@ -840,14 +836,12 @@ class _SelectSearchField extends StatelessWidget {
         child: Container(
           height: 36,
           decoration: BoxDecoration(
-            color: colors.background,
+            color: colors.surface,
             border: .all(
-              color: colors.borderDefault,
-              width: presetTokens.showsDefaultBorder ? 2.0 : 1.0,
+              color: colors.borderSubtle,
+              width: presetTokens.containerBorderWidth,
             ),
-            borderRadius: presetTokens.showsDefaultBorder
-                ? .zero
-                : .all(visuals.radius.sm),
+            borderRadius: presetTokens.resolveBorderRadius(visuals.radius),
           ),
           padding: .symmetric(horizontal: spacing.sm),
           child: Row(
@@ -859,8 +853,8 @@ class _SelectSearchField extends StatelessWidget {
                   controller: controller,
                   focusNode: editableFocusNode, // internal dummy focus
                   style: visuals.textStyle.copyWith(color: colors.textPrimary),
-                  cursorColor: colors.borderFocus,
-                  backgroundCursorColor: colors.background,
+                  cursorColor: colors.textPrimary,
+                  backgroundCursorColor: colors.borderControl,
                   textInputAction: TextInputAction.search,
                   keyboardType: TextInputType.text,
                 ),
@@ -912,7 +906,6 @@ class _SelectOptionTileState<T> extends State<_SelectOptionTile<T>> {
 
   Widget _buildOptionContent(Color optionText) {
     final JustSpacingScheme spacing = widget.visuals.spacing;
-    final JustPresetTokens presetTokens = widget.visuals.presetTokens;
 
     return Row(
       children: <Widget>[
@@ -930,7 +923,7 @@ class _SelectOptionTileState<T> extends State<_SelectOptionTile<T>> {
             overflow: .ellipsis,
           ),
         ),
-        if (widget.isSelected && !presetTokens.showsDefaultBorder) ...<Widget>[
+        if (widget.isSelected) ...<Widget>[
           SizedBox(width: spacing.sm),
           Icon(Icons.check, size: 16, color: optionText),
         ],
@@ -938,46 +931,28 @@ class _SelectOptionTileState<T> extends State<_SelectOptionTile<T>> {
     );
   }
 
-  ({Color bg, Color text, bool showHover}) _resolveTileColors() {
+  Color _resolveOptionBackground() {
     final JustColorScheme colors = widget.visuals.colors;
-    final JustPresetTokens presetTokens = widget.visuals.presetTokens;
     final JustSelectStyle? themeStyle = widget.visuals.themeStyle;
-
-    final Color optionBg = widget.isSelected
-        ? (presetTokens.showsDefaultBorder
-              ? colors.textPrimary
-              : (widget.instanceStyle?.selectedOptionColor ??
-                    themeStyle?.selectedOptionColor ??
-                    colors.borderFocus.withValues(alpha: 0.15)))
-        : const Color(0x00000000);
-
-    final Color optionText = widget.isSelected
-        ? (presetTokens.showsDefaultBorder
-              ? colors.textInverse
-              : (widget.instanceStyle?.textColor ??
-                    themeStyle?.textColor ??
-                    colors.borderFocus))
-        : (widget.option.enabled
-              ? widget.visuals.textColor
-              : widget.visuals.textColor.withValues(alpha: 0.4));
-
-    final bool showHover =
-        (widget.option.enabled && _isHovered) || widget.isKeyboardFocused;
-    final Color itemBg = showHover && !widget.isSelected
-        ? (widget.instanceStyle?.optionHoverColor ??
-              themeStyle?.optionHoverColor ??
-              colors.borderDefault.withValues(alpha: 0.1))
-        : optionBg;
-
-    return (bg: itemBg, text: optionText, showHover: showHover);
+    if (widget.isSelected) {
+      return widget.instanceStyle?.selectedOptionColor ??
+          themeStyle?.selectedOptionColor ??
+          colors.hoverFill;
+    }
+    if (widget.option.enabled && (_isHovered || widget.isKeyboardFocused)) {
+      return widget.instanceStyle?.optionHoverColor ??
+          themeStyle?.optionHoverColor ??
+          colors.hoverFill;
+    }
+    return const Color(0x00000000);
   }
 
   @override
   Widget build(BuildContext context) {
-    final JustColorScheme colors = widget.visuals.colors;
     final JustSpacingScheme spacing = widget.visuals.spacing;
-    final JustPresetTokens presetTokens = widget.visuals.presetTokens;
-    final ({Color bg, Color text, bool showHover}) tile = _resolveTileColors();
+    final Color optionText = widget.option.enabled
+        ? widget.visuals.textColor
+        : widget.visuals.colors.textDisabled;
 
     return Semantics(
       container: true,
@@ -1004,15 +979,8 @@ class _SelectOptionTileState<T> extends State<_SelectOptionTile<T>> {
           child: Container(
             height: widget.visuals.height - 4,
             padding: .symmetric(horizontal: spacing.md),
-            decoration: BoxDecoration(
-              color: tile.bg,
-              border: presetTokens.showsDefaultBorder && tile.showHover
-                  ? Border(
-                      left: BorderSide(color: colors.textPrimary, width: 3.0),
-                    )
-                  : null,
-            ),
-            child: _buildOptionContent(tile.text),
+            color: _resolveOptionBackground(),
+            child: _buildOptionContent(optionText),
           ),
         ),
       ),

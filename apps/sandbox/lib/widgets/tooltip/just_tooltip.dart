@@ -1,4 +1,4 @@
-// justui-meta: registry=730da75efcff9f322366a3db10d9979d2f96a3ecf0cbfcca7e9e9cdcdd5611e0 local=cb13db3da68cbbd5fc4c7e3cb51629df58fc59146d5d44d2e12d5d9d95124fce
+// justui-meta: registry=9166a84ec2a72f4f7b8b661be6de5860b4ec19b6059cd7df906749dc98928588 local=7c418d7c95b5f80b28bc68f7e51abef48f4000dd78a074304732f9193bcd141a
 import 'dart:async';
 
 import 'package:flutter/services.dart' show KeyDownEvent;
@@ -53,32 +53,34 @@ class JustTooltipBubble extends StatelessWidget {
         ?.style;
 
     final Color resolvedBg =
-        style?.backgroundColor ??
-        themeStyle?.backgroundColor ??
-        (presetTokens.showsDefaultBorder ? colors.background : colors.elevated);
+        style?.backgroundColor ?? themeStyle?.backgroundColor ?? colors.inverse;
     final Color resolvedBorderColor =
         style?.borderColor ??
         themeStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
     final double resolvedBorderWidth =
         style?.borderWidth ??
         themeStyle?.borderWidth ??
-        (presetTokens.showsDefaultBorder ? presetTokens.borderWidth : 0.0);
+        (presetTokens.shadowOffset == .zero
+            ? 0.0
+            : presetTokens.containerBorderWidth);
     final Color resolvedTextColor =
         style?.foregroundColor ??
         style?.textStyle?.color ??
         themeStyle?.foregroundColor ??
         themeStyle?.textStyle?.color ??
-        colors.textPrimary;
+        (resolvedBg == colors.inverse ? colors.onInverse : colors.textPrimary);
     final TextStyle baseTextStyle =
         style?.textStyle ?? themeStyle?.textStyle ?? typography.bodySm;
+    final List<BoxShadow> presetShadows = presetTokens.resolveShadow(
+      shadows,
+      .md,
+      isPressed: false,
+    );
     final List<BoxShadow> defaultShadows =
-        presetTokens.showsDefaultBorder &&
-            shadows.md.any((BoxShadow s) => s.color == resolvedBg)
+        presetShadows.any((BoxShadow shadow) => shadow.color == resolvedBg)
         ? const <BoxShadow>[]
-        : shadows.md;
+        : presetShadows;
     final List<BoxShadow> resolvedShadows =
         style?.shadows ?? themeStyle?.shadows ?? defaultShadows;
 

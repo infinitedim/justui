@@ -1,11 +1,11 @@
-// justui-meta: registry=6e998fc1925d8545565220794a594ce56b6c704765ddc37804a9023f9c16f89d local=c47fc35536e7587b1cd8c5ba59e2d9d41d325eaac8a649476674632fa335564c
+// justui-meta: registry=e567d5a476d213f1c81a7a18402f0bf5efc70e2d7bddade89f562d6ab294b918 local=11f0c2ebf13260fb9b36c427982d64172e15eb4704300f4411415d5c80ed2749
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
 import 'just_badge_style.dart';
 import 'just_badge_variants.dart';
 
-/// A badge component for showing status, counts, or small tags.
 /// A badge component for showing status, counts, or small tags.
 class JustBadge extends StatelessWidget {
   /// The text label of the badge. Null represents a notification dot badge.
@@ -51,6 +51,7 @@ class JustBadge extends StatelessWidget {
   /// Shorthand constructor for notification dot badges.
   const JustBadge.dot({
     Key? key,
+    // ignore: deprecated_member_use_from_same_package, preserve the public default
     JustBadgeColor color = .error,
     JustBadgeSize size = .sm,
     bool pulse = false,
@@ -161,179 +162,75 @@ class JustBadge extends StatelessWidget {
         break;
     }
 
-    // Resolve color variables based on JustBadgeColor and JustBadgeVariant
-    Color bg;
-    Color fg;
-    Color border = const Color(0x00000000);
-
-    final Color primaryBg = presetTokens.showsDefaultBorder
-        ? colors.warning
-        : colors.borderFocus;
-    final Color primaryFg = presetTokens.showsDefaultBorder
-        ? colors.textPrimary
-        : colors.textInverse;
-    final Color textPrimary = colors.textPrimary;
-    final Color textSecondary = colors.textSecondary;
-    final Color borderDefault = colors.borderDefault;
-
-    switch (color) {
-      case .primary:
-        if (variant == .solid) {
-          bg = primaryBg;
-          fg = primaryFg;
-        } else if (variant == .soft) {
-          bg = primaryBg.withValues(alpha: 0.1);
-          fg = primaryBg;
-        } else {
-          bg = const Color(0x00000000);
-          border = primaryBg;
-          fg = primaryBg;
-        }
-        break;
-
-      case .secondary:
-        if (variant == .solid) {
-          bg = textPrimary;
-          fg = primaryFg;
-        } else if (variant == .soft) {
-          bg = textPrimary.withValues(alpha: 0.1);
-          fg = textPrimary;
-        } else {
-          bg = const Color(0x00000000);
-          border = borderDefault;
-          fg = textPrimary;
-        }
-        break;
-
-      case .success:
-        final Color c = colors.success;
-        if (variant == .solid) {
-          bg = c;
-          fg = primaryFg;
-        } else if (variant == .soft) {
-          bg = c.withValues(alpha: 0.1);
-          fg = c;
-        } else {
-          bg = const Color(0x00000000);
-          border = c;
-          fg = c;
-        }
-        break;
-
-      case .warning:
-        final Color c = colors.warning;
-        if (variant == .solid) {
-          bg = c;
-          fg = primaryFg;
-        } else if (variant == .soft) {
-          bg = c.withValues(alpha: 0.1);
-          fg = c;
-        } else {
-          bg = const Color(0x00000000);
-          border = c;
-          fg = c;
-        }
-        break;
-
-      case .error:
-        final Color c = colors.error;
-        if (variant == .solid) {
-          bg = c;
-          fg = primaryFg;
-        } else if (variant == .soft) {
-          bg = c.withValues(alpha: 0.1);
-          fg = c;
-        } else {
-          bg = const Color(0x00000000);
-          border = c;
-          fg = c;
-        }
-        break;
-
-      case .info:
-        final Color c = colors.info;
-        if (variant == .solid) {
-          bg = c;
-          fg = primaryFg;
-        } else if (variant == .soft) {
-          bg = c.withValues(alpha: 0.1);
-          fg = c;
-        } else {
-          bg = const Color(0x00000000);
-          border = c;
-          fg = c;
-        }
-        break;
-
-      case .neutral:
-        if (variant == .solid) {
-          bg = textSecondary;
-          fg = primaryFg;
-        } else if (variant == .soft) {
-          bg = textSecondary.withValues(alpha: 0.1);
-          fg = textSecondary;
-        } else {
-          bg = const Color(0x00000000);
-          border = borderDefault;
-          fg = textSecondary;
-        }
-        break;
-    }
-
-    // Overrides
+    const Color transparent = Color(0x00000000);
+    final bool inverse = color == .primary && variant == .solid;
+    final Color bg = switch (variant) {
+      .solid when inverse => colors.inverse,
+      .solid => colors.sunken,
+      .soft => colors.hoverFill,
+      .outline || .dot => transparent,
+    };
     final Color finalBg = style?.backgroundColor ?? bg;
-    final Color finalFg = style?.foregroundColor ?? fg;
-    final Color finalBorder = style?.borderColor ?? border;
+    final Color finalFg =
+        style?.foregroundColor ??
+        (inverse ? colors.onInverse : colors.textPrimary);
+    final Color? finalBorder =
+        style?.borderColor ??
+        (variant == .outline
+            ? presetTokens.resolveControlBorderColor(colors)
+            : null);
+    final (IconData?, String?) status = _statusForColor(color);
     final BorderRadius finalRadius = style?.borderRadius ?? defaultRadius;
     final EdgeInsetsGeometry finalPadding =
         style?.padding ?? .symmetric(horizontal: paddingH);
     final TextStyle finalTextStyle =
         style?.textStyle ?? textStyle.copyWith(color: finalFg);
 
-    // Dot variant layout
-    if (variant == .dot) {
-      final Color dotColor = finalBg == const Color(0x00000000)
-          ? finalFg
-          : finalBg;
-      if (pulse) {
-        return _JustPulsingDot(
+    if (variant == .dot && status.$1 == null) {
+      final Color dotColor = finalBg == transparent ? finalFg : finalBg;
+      return pulse
+          ? _JustPulsingDot(
+              size: dotSize,
+              color: dotColor,
+              outline: colors.surface,
+              pulseScale: style?.pulseScale ?? 2.2,
+            )
+          : _buildDot(dotSize, dotColor, colors.surface);
+    }
+
+    final Widget? statusIcon = status.$1 == null
+        ? null
+        : ExcludeSemantics(
+            child: Icon(
+              status.$1,
+              size: finalTextStyle.fontSize,
+              color: finalFg,
+            ),
+          );
+    final List<Widget> leadingIcons = <Widget>[
+      if (variant == .dot && pulse)
+        _JustPulsingDot(
           size: dotSize,
-          color: dotColor,
+          color: finalFg,
+          outline: colors.surface,
           pulseScale: style?.pulseScale ?? 2.2,
-        );
-      }
-      return Container(
-        width: dotSize,
-        height: dotSize,
-        decoration: BoxDecoration(color: dotColor, shape: .circle),
-      );
-    }
-
-    // Content assembly
-    Widget? leadingIcon;
-    if (leading != null) {
-      leadingIcon = Padding(
-        padding: .only(right: spacing.xs),
-        child: IconTheme.merge(
-          data: IconThemeData(size: finalTextStyle.fontSize, color: finalFg),
-          child: leading!,
         ),
-      );
-    }
-
+      ?statusIcon,
+      ?leading,
+    ];
     Widget? dismissIcon;
     if (onDismiss != null) {
       dismissIcon = GestureDetector(
         onTap: onDismiss,
         child: Padding(
           padding: .only(left: spacing.xs),
-          child: Text('✕', style: finalTextStyle.copyWith(fontSize: 10.0)),
+          child: Icon(Icons.close, size: 10.0, color: finalFg),
         ),
       );
     }
 
     Widget labelText = Text(
-      label ?? '',
+      label ?? status.$2 ?? '',
       style: finalTextStyle,
       overflow: .ellipsis,
     );
@@ -345,43 +242,81 @@ class JustBadge extends StatelessWidget {
       );
     }
 
-    final Border? resolvedBorder = presetTokens.showsDefaultBorder
-        ? .all(color: colors.textPrimary, width: presetTokens.borderWidth)
-        : (finalBorder != const Color(0x00000000)
-              ? .all(color: finalBorder, width: 1.0)
-              : null);
-
-    final List<BoxShadow>? resolvedShadows = presetTokens.showsDefaultBorder
-        ? (size == .sm ? shadows.xs : shadows.sm)
-        : null;
-
     return Container(
       height: height,
       padding: finalPadding,
       decoration: BoxDecoration(
         color: finalBg,
         borderRadius: finalRadius,
-        border: resolvedBorder,
-        boxShadow: resolvedShadows,
+        border: finalBorder == null || finalBorder == transparent
+            ? null
+            : .all(
+                color: finalBorder,
+                width: presetTokens.containerBorderWidth,
+              ),
+        boxShadow:
+            variant == .dot || (inverse && presetTokens.selectedDropsShadow)
+            ? null
+            : size == .sm
+            ? shadows.xs
+            : shadows.sm,
       ),
       child: Row(
         mainAxisSize: .min,
         crossAxisAlignment: .center,
-        children: <Widget>[?leadingIcon, labelText, ?dismissIcon],
+        children: <Widget>[
+          for (final Widget icon in leadingIcons)
+            Padding(
+              padding: .only(right: spacing.xs),
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  size: finalTextStyle.fontSize,
+                  color: finalFg,
+                ),
+                child: icon,
+              ),
+            ),
+          labelText,
+          ?dismissIcon,
+        ],
       ),
     );
   }
 }
 
+(IconData?, String?) _statusForColor(JustBadgeColor color) => switch (color) {
+  // ignore: deprecated_member_use_from_same_package, supported for existing callers
+  .success => (Icons.check_circle_outline, 'Success'),
+  // ignore: deprecated_member_use_from_same_package, supported for existing callers
+  .warning => (Icons.warning_amber_rounded, 'Warning'),
+  // ignore: deprecated_member_use_from_same_package, supported for existing callers
+  .error => (Icons.cancel_outlined, 'Error'),
+  // ignore: deprecated_member_use_from_same_package, supported for existing callers
+  .info => (Icons.info_outline, 'Info'),
+  _ => (null, null),
+};
+
+Widget _buildDot(double size, Color color, Color outline) => Container(
+  width: size,
+  height: size,
+  decoration: BoxDecoration(
+    color: color,
+    shape: .circle,
+    border: .all(color: outline),
+  ),
+);
+
 class _JustPulsingDot extends StatefulWidget {
   final double size;
   final Color color;
   final double pulseScale;
+  final Color outline;
 
   const _JustPulsingDot({
     required this.size,
     required this.color,
     required this.pulseScale,
+    required this.outline,
   });
 
   @override
@@ -418,21 +353,13 @@ class _JustPulsingDotState extends State<_JustPulsingDot>
         children: <Widget>[
           // Pulse halo (decorative)
           ExcludeSemantics(
-            child: Container(
-              width: widget.size,
-              height: widget.size,
-              decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: 0.4),
-                shape: .circle,
-              ),
+            child: Opacity(
+              opacity: 0.4,
+              child: _buildDot(widget.size, widget.color, widget.outline),
             ),
           ),
           // Inner dot
-          Container(
-            width: widget.size,
-            height: widget.size,
-            decoration: BoxDecoration(color: widget.color, shape: .circle),
-          ),
+          _buildDot(widget.size, widget.color, widget.outline),
         ],
       ),
     );

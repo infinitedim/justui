@@ -1,4 +1,4 @@
-// justui-meta: registry=91772c21ab32f4a31d3980b740132406d1b43d59e0498864f7ce359dc679e31d local=2c85a4af9639fe206e44bc50b35ece2e6b8074fe58cd92e81cda0f4c26cf57f9
+// justui-meta: registry=ce4cb4429038c55ea6df48cd45144a130a49776b194fd7472c8157f4aede1787 local=bb0b20c9d90f7a8b8d4c709a47561bfbd69e86a56afb2dc710b0653f1ff5626f
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -131,18 +131,10 @@ class _JustProgressState extends State<JustProgress>
 
     // Resolve Style Properties
     final Color finalTrackColor =
-        widget.style?.trackColor ??
-        themeStyle?.trackColor ??
-        (presetTokens.showsDefaultBorder
-            ? const Color(0x00000000)
-            : colors.borderDefault.withValues(alpha: 0.3));
+        widget.style?.trackColor ?? themeStyle?.trackColor ?? colors.sunken;
 
     final Color finalFillColor =
-        widget.style?.fillColor ??
-        themeStyle?.fillColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderFocus);
+        widget.style?.fillColor ?? themeStyle?.fillColor ?? colors.inverse;
 
     final Color finalLabelColor =
         widget.style?.labelColor ??
@@ -205,9 +197,10 @@ class _JustProgressState extends State<JustProgress>
         break;
     }
 
-    final BorderRadius defaultRadius = presetTokens.showsDefaultBorder
-        ? .zero
-        : .all(radius.full);
+    final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(
+      radius,
+      isPill: true,
+    );
     final BorderRadius finalRadius =
         widget.style?.borderRadius ??
         themeStyleBorderRadius(context) ??
@@ -217,9 +210,10 @@ class _JustProgressState extends State<JustProgress>
       height: height,
       decoration: BoxDecoration(
         color: trackBg,
-        border: presetTokens.showsDefaultBorder
-            ? .all(color: colors.textPrimary, width: presetTokens.borderWidth)
-            : null,
+        border: .all(
+          color: presetTokens.resolveControlBorderColor(colors),
+          width: 1.0,
+        ),
         borderRadius: finalRadius,
       ),
       clipBehavior: Clip.antiAlias,
