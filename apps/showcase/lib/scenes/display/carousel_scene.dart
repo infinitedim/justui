@@ -10,6 +10,8 @@ import 'display_look.dart';
 const int _total = 3;
 
 /// Room around each slide for its shadow: the page view clips at its edge.
+const double _slideHeight = 72;
+const double _indicatorHeight = 40;
 const EdgeInsets _shadowRoom = EdgeInsets.fromLTRB(12, 4, 12, 14);
 
 /// Part 09, carousel: one 200 x 72 slide on a surface and a row of dots
@@ -27,18 +29,17 @@ Widget carouselScene(BuildContext context, SceneContext scene) {
     label: scene.strings.text('slidesLabel'),
     child: SizedBox(
       width: 200 + _shadowRoom.horizontal,
-      height: 72 + _shadowRoom.vertical + 26,
+      height: _slideHeight + _shadowRoom.vertical + _indicatorHeight,
       child: JustCarousel(
         loop: false,
         indicator: .dots,
         indicatorPosition: .outside,
         indicatorSemanticsLabel: scene.strings.text('slideAria'),
         transition: .none,
-        style: JustCarouselStyle(
+        style: const JustCarouselStyle(
           indicatorSize: 10,
           activeIndicatorSize: 10,
           indicatorSpacing: 6,
-          indicatorColor: look.bold ? look.roles.surface : null,
         ),
         children: <Widget>[
           for (int index = 1; index <= _total; index++)
@@ -63,7 +64,7 @@ Widget _slide(DisplayLook look, String label) {
     child: JustCard(
       style: const JustCardStyle(padding: EdgeInsets.zero),
       child: SizedBox(
-        height: look.bold ? 72 - 2 * look.line : 72,
+        height: _slideHeight - 2 * look.line,
         child: Center(
           child: Text(
             label,

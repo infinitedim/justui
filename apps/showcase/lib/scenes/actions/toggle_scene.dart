@@ -30,22 +30,17 @@ class _BoldToggleState extends State<_BoldToggle> {
 
   @override
   Widget build(BuildContext context) {
-    // Core's toggle has no label of its own; this is the React aria-label
-    // and aria-pressed.
-    return Semantics(
-      label: widget.label,
-      toggled: _pressed,
-      child: JustToggle(
-        selected: _pressed,
-        onPressed: () => setState(() => _pressed = !_pressed),
-        // Core's toggle colors its child through DefaultTextStyle only, so
-        // the icon reads that color to follow the pressed state.
-        child: Builder(
-          builder: (BuildContext context) => Icon(
-            Icons.format_bold,
-            size: 16,
-            color: DefaultTextStyle.of(context).style.color,
-          ),
+    return JustToggle(
+      selected: _pressed,
+      onPressed: () => setState(() => _pressed = !_pressed),
+      // The icon supplies the name to the toggle's own semantics node and
+      // reads its text color to follow the pressed state.
+      child: Builder(
+        builder: (BuildContext context) => Icon(
+          Icons.format_bold,
+          size: 16,
+          color: DefaultTextStyle.of(context).style.color,
+          semanticLabel: widget.label,
         ),
       ),
     );

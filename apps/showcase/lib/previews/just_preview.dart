@@ -24,10 +24,7 @@ final class JustPreviewThemeData extends PreviewThemeData {
   Widget apply(BuildContext context, Widget child) {
     final JustThemeData justTheme = InkPaperTheme.build(preset, mode);
     final ThemeData materialTheme = justTheme.toThemeData(
-      additionalExtensions: inkPaperExtensions(
-        preset,
-        InkPaperTheme.roles(mode),
-      ),
+      additionalExtensions: inkPaperExtensions(),
     );
     return JustThemeProvider(
       lightTheme: justTheme,
@@ -61,7 +58,7 @@ Widget justScenePreviewWrapper(Widget child) {
     builder: (BuildContext context) {
       final JustColorScheme colors = context.justColors;
       return ColoredBox(
-        color: colors.background,
+        color: colors.canvas,
         child: Material(
           type: .transparency,
           child: Center(

@@ -41,6 +41,7 @@ class _TimePickerDemoState extends State<_TimePickerDemo> {
       constraints: const BoxConstraints(maxWidth: 280),
       child: JustTimePicker.inline(
         mode: .spinner,
+        style: const JustTimePickerStyle(spinnerRowHeight: 34),
         value: _selected,
         onChanged: (JustTimeOfDay time) => setState(() => _selected = time),
         timeFormat: .twelveHour,

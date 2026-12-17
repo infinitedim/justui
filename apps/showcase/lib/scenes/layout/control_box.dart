@@ -26,17 +26,15 @@ class const ControlBox({
     final JustColorScheme colors = context.justColors;
     final JustPresetTokens tokens = context.justPresetTokens;
     final BorderRadius radius = tokens.resolveBorderRadius(context.justRadius);
-    final double line = tokens.borderWidth;
+    final double line = tokens.containerBorderWidth;
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: colors.card,
+        color: colors.surface,
         borderRadius: radius,
         border: .all(
-          color: tokens.showsDefaultBorder
-              ? colors.textPrimary
-              : colors.borderDefault,
+          color: tokens.resolveControlBorderColor(colors),
           width: line,
         ),
       ),

@@ -17,7 +17,7 @@ Widget tooltipScene(BuildContext context, SceneContext scene) {
     mainAxisSize: .min,
     children: <Widget>[
       ExcludeSemantics(child: JustTooltipBubble(message: label)),
-      const SizedBox(height: 8),
+      const SizedBox(height: 6),
       JustIconButton(
         icon: const Icon(Icons.copy, size: 16),
         tooltip: label,

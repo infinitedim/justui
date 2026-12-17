@@ -1,6 +1,5 @@
 // ignore_for_file: implementation_imports
 import 'package:material_ui/material_ui.dart' show ThemeExtension;
-import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/accordion/just_accordion_theme.dart';
 import 'package:just_ui_core/src/components/bottom_nav/just_bottom_nav_theme.dart';
 import 'package:just_ui_core/src/components/breadcrumb/just_breadcrumb_theme.dart';
@@ -30,44 +29,8 @@ import 'package:just_ui_core/src/components/tooltip/just_tooltip_theme.dart';
 
 import 'package:just_ui_core/src/components/button/just_button_theme.dart';
 
-import 'extensions/actions_overrides.dart';
-import 'extensions/display_overrides.dart';
-import 'extensions/inputs_overrides.dart';
-import 'extensions/layout_overrides.dart';
-import 'extensions/navigation_overrides.dart';
-import 'extensions/overlays_overrides.dart';
-import 'ink_paper_tokens.dart';
-
-/// Every component theme extension for one preset and mode.
-///
-/// Core's `toThemeData()` registers none: the CLI writes them at the
-/// `// CLI:REGISTER_EXTENSIONS` anchor of the user's copy. The bridge must
-/// render what users get, so it registers the same set (locked by
-/// `test/theme/extensions_drift_test.dart`) and swaps in an Ink and Paper
-/// override where one exists in `extensions/`.
-List<ThemeExtension<dynamic>> inkPaperExtensions(
-  JustThemePreset preset,
-  InkPaperRoles roles,
-) {
-  final Map<Object, ThemeExtension<dynamic>> overrides =
-      <Object, ThemeExtension<dynamic>>{};
-  for (final List<ThemeExtension<dynamic>> group
-      in <List<ThemeExtension<dynamic>>>[
-        actionsOverrides(preset, roles),
-        inputsOverrides(preset, roles),
-        navigationOverrides(preset, roles),
-        overlaysOverrides(preset, roles),
-        displayOverrides(preset, roles),
-        layoutOverrides(preset, roles),
-      ]) {
-    for (final ThemeExtension<dynamic> e in group) {
-      overrides[e.type] = e;
-    }
-  }
-  return _coreDefaults
-      .map((ThemeExtension<dynamic> e) => overrides[e.type] ?? e)
-      .toList();
-}
+/// The same default component extensions that the CLI registers.
+List<ThemeExtension<dynamic>> inkPaperExtensions() => _coreDefaults;
 
 /// What the CLI registers at `// CLI:REGISTER_EXTENSIONS`.
 const List<ThemeExtension<dynamic>> _coreDefaults = <ThemeExtension<dynamic>>[

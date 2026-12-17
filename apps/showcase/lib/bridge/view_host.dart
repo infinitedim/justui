@@ -122,12 +122,7 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
         // The page awaits update() until the frame shows the new theme, so
         // the switch must not animate (the docs crossfade covers it).
         themeAnimationDuration: .zero,
-        theme: theme.toThemeData(
-          additionalExtensions: inkPaperExtensions(
-            config.preset,
-            InkPaperTheme.roles(config.mode),
-          ),
-        ),
+        theme: theme.toThemeData(additionalExtensions: inkPaperExtensions()),
         // Transparent Material gives text its default style (no debug
         // underline) and lets the docs stage show through.
         home: Material(

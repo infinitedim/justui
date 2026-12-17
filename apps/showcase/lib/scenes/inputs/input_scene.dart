@@ -56,7 +56,7 @@ class _ProjectFieldState extends State<_ProjectField> {
     return JustInput(
       // Ink and Paper squares the neobrutalism field (spec section 6, like
       // the docs `--ip-radius-control: 0px`); core has no radius token for it.
-      style: context.justPresetTokens.showsDefaultBorder
+      style: context.justPresetTokens.primaryEmphasis == .elevatedSurface
           ? const JustInputStyle(borderRadius: .zero)
           : null,
       label: widget.label,

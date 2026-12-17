@@ -30,14 +30,14 @@ Widget resizableScene(BuildContext context, SceneContext scene) {
         JustResizablePanel(
           initialSize: 0.4,
           child: _Pane(
-            color: colors.card,
+            color: colors.surface,
             child: Text(scene.strings.text('files'), style: label),
           ),
         ),
         JustResizablePanel(
           initialSize: 0.6,
           child: _Pane(
-            color: colors.muted,
+            color: colors.sunken,
             child: Text(scene.strings.text('editor'), style: label),
           ),
         ),
