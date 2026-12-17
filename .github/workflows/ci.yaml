@@ -56,6 +56,11 @@ jobs:
         run: |
           dart run tools/check_hidden_unicode.dart
 
+      - name: Verify Generated Design Tokens
+        run: |
+          dart run tools/generate_tokens.dart --check
+          dart run tools/test/generate_tokens_test.dart
+
       - name: Verify Registry Checksums
         run: |
           dart run tools/generate_checksums.dart --dry-run
@@ -219,7 +224,7 @@ jobs:
           retention-days: 3
 
   cli-check:
-    name: "CLI — Check"
+    name: "CLI \u2014 Check"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -258,7 +263,7 @@ jobs:
         run: cargo check --all-targets
 
   cli-clippy:
-    name: "CLI — Clippy"
+    name: "CLI \u2014 Clippy"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -321,7 +326,7 @@ jobs:
         run: cargo deny check
 
   cli-machete:
-    name: "CLI — Unused Dependencies"
+    name: "CLI \u2014 Unused Dependencies"
     runs-on: ubuntu-latest
     permissions:
       contents: read
