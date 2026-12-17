@@ -46,20 +46,20 @@ pub fn print_doctor_report(checks: &[DoctorCheck]) {
         let (icon, label) = match check.status {
             CheckStatus::Ok => {
                 ok_count += 1;
-                ("✔".green().bold(), "OK")
+                ("\u{2714}".green().bold(), "OK")
             }
             CheckStatus::Warning => {
                 warn_count += 1;
-                ("⚠".yellow().bold(), "WARN")
+                ("\u{26a0}".yellow().bold(), "WARN")
             }
             CheckStatus::Error => {
                 error_count += 1;
-                ("✗".red().bold(), "ERROR")
+                ("\u{2717}".red().bold(), "ERROR")
             }
         };
 
         logger::stdout(&format!(
-            "  {} [{}] {} — {}",
+            "  {} [{}] {} \u{2014} {}",
             icon,
             check.category.bold(),
             check.title,
@@ -79,7 +79,7 @@ pub fn print_doctor_report(checks: &[DoctorCheck]) {
     } else if error_count == 0 {
         logger::stdout(&format!(
             "{}",
-            "⚠ All critical checks passed, but there are minor warnings.".yellow()
+            "\u{26a0} All critical checks passed, but there are minor warnings.".yellow()
         ));
     } else {
         logger::error(&format!(
@@ -184,19 +184,31 @@ fn check_ink_and_paper(tokens_dir: &Path, pubspec_path: &Path) -> Vec<DoctorChec
             message: if current {
                 "Ink and Paper roles detected.".into()
             } else {
-                "Tokens were copied before Ink and Paper. Re-run \"justui init\" in a clean branch to update tokens and core, then run \"justui diff\".".into()
+                "Tokens were copied before Ink and Paper. Run \"justui init\" in a temporary Flutter project \
+                 with the same package name and paths. On a clean branch in your app, review and merge \
+                 the scaffolded core, tokens, and font changes to preserve your edits. Review your registry \
+                 version, then run \"justui diff\" and \"justui update\" for installed components.".into()
             },
         });
     }
 
     if let Some(typography) = read_token_source(&tokens, "typography.dart") {
-        for (family, label) in [
-            ("PlusJakartaSans", "Plus Jakarta Sans"),
-            ("IBMPlexMono", "IBM Plex Mono"),
+        let bootstrap = ProjectRelPath::new("lib/core/theme/just_theme.dart")
+            .and_then(|file| safe_join(Path::new("."), &file))
+            .ok()
+            .and_then(|path| read_source(&path));
+        for (family, label, parameter) in [
+            ("PlusJakartaSans", "Plus Jakarta Sans", "fontFamily"),
+            ("IBMPlexMono", "IBM Plex Mono", "monoFontFamily"),
         ] {
             if !typography.contains(&format!("'{family}'"))
                 && !typography.contains(&format!("\"{family}\""))
             {
+                continue;
+            }
+            if bootstrap.as_deref().is_some_and(|source| {
+                crate::utils::theme_editor::overrides_bootstrap_font(source, parameter, family)
+            }) {
                 continue;
             }
             let bundled = crate::utils::pubspec_editor::has_font_family(pubspec_path, family);
@@ -207,7 +219,10 @@ fn check_ink_and_paper(tokens_dir: &Path, pubspec_path: &Path) -> Vec<DoctorChec
                 message: if bundled {
                     format!("{label} is registered in pubspec.yaml.")
                 } else {
-                    format!("{label} is not bundled; text falls back to the platform font. Re-run \"justui init\" or add the font yourself.")
+                    format!(
+                        "{label} is not bundled. If your theme uses this family, text falls back to the platform font. \
+                         To use {label}, add its assets and register the family in pubspec.yaml."
+                    )
                 },
             });
         }

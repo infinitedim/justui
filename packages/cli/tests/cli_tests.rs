@@ -559,7 +559,7 @@ mod cli_integration {
             .success()
             .stderr(predicate::str::contains("added successfully"))
             .stderr(predicate::str::contains("button"))
-            .stderr(predicate::str::contains("→  button"));
+            .stderr(predicate::str::contains("\u{2192}  button"));
 
         let written = dir.path().join("lib/ui/button/just_button.dart");
         assert!(written.exists(), "button file should have been written");
@@ -1689,6 +1689,7 @@ mod cli_integration {
             .args(["init", "--seed", "#3b82f6", "--dark", "-y"])
             .assert()
             .success()
+            .stderr(predicate::str::contains("--seed is deprecated").count(1))
             .stderr(predicate::str::contains(
                 "--seed is deprecated; using tint hue 260.",
             ));
@@ -1698,6 +1699,63 @@ mod cli_integration {
                 .unwrap();
         assert!(theme_file.contains("tint: JustTint(hue: 260)"));
         assert!(theme_file.contains("final JustThemeData justTheme = justThemeDark;"));
+    }
+
+    #[test]
+    fn init_preserves_pre_ink_and_paper_config_bytes() {
+        let project = tempfile::tempdir().unwrap();
+        let path = project.path();
+        std::fs::write(path.join("pubspec.yaml"), "name: test_app\n").unwrap();
+
+        justui()
+            .current_dir(path)
+            .args([
+                "init",
+                "-y",
+                "--preset",
+                "neo",
+                "--color-space",
+                "oklch",
+                "--components-dir",
+                "ui",
+                "--tokens-dir",
+                "design",
+                "--dart-target",
+                "standard",
+                "--tint",
+                "graphite",
+                "--no-font",
+            ])
+            .assert()
+            .success();
+
+        // The pre-Ink-and-Paper config format pinned the registry to the CLI release.
+        let baseline = concat!(
+            "# JustUI Scaffolding Configuration\n",
+            "# Version 1\n\n",
+            "version: 1\n\n",
+            "# Target directory where copied components will be placed\n",
+            "components_dir: lib/ui\n\n",
+            "# Target directory where copied token primitives will be placed\n",
+            "tokens_dir: lib/design\n\n",
+            "# Target directory for shared components (used by 2+ other components)\n",
+            "# All shared files are placed flat inside this directory\n",
+            "shared_dir: lib/ui/shared\n\n",
+            "# Base registry URL/path to download component sources from\n",
+            "registry_url: https://raw.githubusercontent.com/infinitedim/justui/v",
+            env!("CARGO_PKG_VERSION"),
+            "/registry\n\n",
+            "# Active style preset to use (e.g., 'default', 'neobrutalism')\n",
+            "preset: neobrutalism\n\n",
+            "# Active color space engine to use (e.g., 'hsl', 'oklch', 'hsluv')\n",
+            "color_space: oklch\n\n",
+            "# Target Dart constructor syntax ('primary' or 'standard')\n",
+            "dart_target: standard\n",
+        );
+        assert_eq!(
+            std::fs::read_to_string(path.join("justui.config.yaml")).unwrap(),
+            baseline,
+        );
     }
 
     #[test]
@@ -1812,6 +1870,7 @@ mod cli_integration {
             .args(["init", "-y", "--no-font", "--seed", "#808080"])
             .assert()
             .success()
+            .stderr(predicate::str::contains("--seed is deprecated").count(1))
             .stderr(predicate::str::contains(
                 "--seed is deprecated; using warm tint.",
             ));

@@ -146,7 +146,7 @@ fn find_matching_paren(src: &str, open_idx: usize) -> Option<usize> {
     None
 }
 
-fn next_theme_call_open_paren(src: &str, from: usize) -> Option<usize> {
+fn next_theme_type_end(src: &str, from: usize) -> Option<usize> {
     const PREFIX: &[u8] = b"JustThemeData";
     let bytes = src.as_bytes();
     let mut i = from;
@@ -156,21 +156,62 @@ fn next_theme_call_open_paren(src: &str, from: usize) -> Option<usize> {
             continue;
         }
         if bytes[i..].starts_with(PREFIX) && (i == 0 || !is_ident_byte(bytes[i - 1])) {
-            let after = i + PREFIX.len();
-            let rest = &src[after..];
-            if rest.starts_with(".fromSeed(") {
-                return Some(after + ".fromSeed".len());
-            }
-            if rest.starts_with(".inkAndPaper(") {
-                return Some(after + ".inkAndPaper".len());
-            }
-            if rest.starts_with('(') {
-                return Some(after);
-            }
+            return Some(i + PREFIX.len());
         }
         i += 1;
     }
     None
+}
+
+fn next_theme_call_open_paren(src: &str, from: usize) -> Option<usize> {
+    let mut cursor = from;
+    while let Some(after) = next_theme_type_end(src, cursor) {
+        let rest = &src[after..];
+        if rest.starts_with(".fromSeed(") {
+            return Some(after + ".fromSeed".len());
+        }
+        if rest.starts_with(".inkAndPaper(") {
+            return Some(after + ".inkAndPaper".len());
+        }
+        if rest.starts_with('(') {
+            return Some(after);
+        }
+        cursor = after;
+    }
+    None
+}
+
+fn skip_theme_trivia(src: &str) -> &str {
+    let mut rest = src.trim_start();
+    while rest.starts_with("//") || rest.starts_with("/*") {
+        let Some(after) = advance_non_code(rest.as_bytes(), 0) else {
+            break;
+        };
+        rest = rest[after..].trim_start();
+    }
+    rest
+}
+
+fn uses_builtin_theme(src: &str) -> bool {
+    let mut cursor = 0;
+    while let Some(after) = next_theme_type_end(src, cursor) {
+        cursor = after;
+        let Some(member) = skip_theme_trivia(&src[after..]).strip_prefix('.') else {
+            continue;
+        };
+        let member = skip_theme_trivia(member);
+        if ["light", "dark", "neobrutalismLight", "neobrutalismDark"]
+            .iter()
+            .any(|name| {
+                member
+                    .strip_prefix(name)
+                    .is_some_and(|rest| !rest.bytes().next().is_some_and(is_ident_byte))
+            })
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn split_top_level_arg_spans(args: &str) -> Vec<(usize, usize)> {
@@ -221,6 +262,63 @@ fn trim_code_bounds(src: &str, start: usize, end: usize) -> Option<(usize, usize
         i = next_i;
     }
     first_code.map(|s| (s, last_code_end))
+}
+
+fn named_argument<'a>(args: &'a str, name: &str) -> Option<&'a str> {
+    split_top_level_arg_spans(args)
+        .into_iter()
+        .find_map(|(start, end)| {
+            let (start, end) = trim_code_bounds(args, start, end)?;
+            let value = args[start..end]
+                .strip_prefix(name)?
+                .trim_start()
+                .strip_prefix(':')?;
+            let (start, end) = trim_code_bounds(value, 0, value.len())?;
+            Some(&value[start..end])
+        })
+}
+
+fn explicit_font_name<'a>(args: &'a str, parameter: &str) -> Option<&'a str> {
+    let typography = named_argument(args, "typography")?;
+    let typography = typography
+        .strip_prefix("const ")
+        .unwrap_or(typography)
+        .trim_start();
+    let font_args = [
+        "JustTypographyScheme.fromFontFamily(",
+        "DefaultTypographyScheme(",
+    ]
+    .iter()
+    .find_map(|constructor| typography.strip_prefix(constructor))?
+    .strip_suffix(')')?;
+    let literal = named_argument(font_args, parameter)?;
+    let name = if let Some(single) = literal.strip_prefix('\'') {
+        single.strip_suffix('\'')?
+    } else {
+        literal.strip_prefix('"')?.strip_suffix('"')?
+    };
+    (!name.is_empty() && !name.contains(['\'', '"', '\\', '$', '\r', '\n'])).then_some(name)
+}
+
+/// Reports whether every recognizable bootstrap theme supplies a different
+/// literal font for this role. Unresolved Dart expressions keep the warning.
+pub(crate) fn overrides_bootstrap_font(content: &str, parameter: &str, family: &str) -> bool {
+    if uses_builtin_theme(content) {
+        return false;
+    }
+    let mut cursor = 0;
+    while let Some(open) = next_theme_call_open_paren(content, cursor) {
+        let Some(close) = find_matching_paren(content, open) else {
+            return false;
+        };
+        if explicit_font_name(&content[open + 1..close], parameter)
+            .is_none_or(|name| name == family)
+        {
+            return false;
+        }
+        cursor = close + 1;
+    }
+    cursor != 0
 }
 
 fn try_replace_existing_preset(args: &str, dart_preset: &str) -> Option<(String, bool)> {

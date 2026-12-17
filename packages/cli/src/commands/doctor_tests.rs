@@ -492,6 +492,16 @@ fn doctor_checks_copied_tokens_and_declared_font_families() {
             .message
             .contains("Tokens were copied before Ink and Paper")
     );
+    for step in [
+        "temporary Flutter project",
+        "same package name and paths",
+        "review and merge",
+        "preserve your edits",
+        "\"justui diff\"",
+        "\"justui update\"",
+    ] {
+        assert!(checks[0].message.contains(step), "Missing step: {step}");
+    }
 
     std::fs::write(&source, "Color get inverse;").unwrap();
     let typography = tokens.join("typography.dart");
@@ -507,6 +517,8 @@ fn doctor_checks_copied_tokens_and_declared_font_families() {
     assert_eq!(checks[1].status, CheckStatus::Ok);
     assert_eq!(checks[2].status, CheckStatus::Warning);
     assert!(checks[2].message.contains("IBM Plex Mono is not bundled"));
+    assert!(checks[2].message.contains("If your theme uses this family"));
+    assert!(!checks[2].message.contains("Re-run"));
 
     std::fs::write(&typography, "const fontFamily = 'CustomFont';\n").unwrap();
     assert_eq!(check_ink_and_paper(tokens, pubspec).len(), 1);
@@ -542,4 +554,64 @@ fn doctor_detects_roles_in_the_color_schemes_part() {
     let checks = check_ink_and_paper(Path::new("tokens"), Path::new("pubspec.yaml"));
     assert_eq!(checks.len(), 1);
     assert_eq!(checks[0].status, CheckStatus::Ok);
+}
+
+#[test]
+fn doctor_uses_bootstrap_font_overrides_per_family() {
+    let _lock = crate::utils::lock_test_mutex();
+    let root = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(root.path());
+    let pubspec = Path::new("pubspec.yaml");
+    let tokens = Path::new("lib/tokens");
+    std::fs::create_dir_all(tokens).unwrap();
+    std::fs::create_dir_all("lib/core/theme").unwrap();
+    std::fs::write(pubspec, "name: example\n").unwrap();
+    std::fs::write(
+        tokens.join("typography.dart"),
+        "const fontFamily = 'PlusJakartaSans';\nconst monoFontFamily = 'IBMPlexMono';",
+    )
+    .unwrap();
+    let bootstrap = Path::new("lib/core/theme/just_theme.dart");
+    let custom = "typography: const JustTypographyScheme.fromFontFamily(\n    fontFamily: 'Custom Sans',\n  ),";
+    let template = r"
+final justThemeLight = JustThemeData.inkAndPaper(brightness: Brightness.light, CUSTOM);
+final justThemeDark = JustThemeData.inkAndPaper(brightness: Brightness.dark, CUSTOM);
+// JustThemeData.inkAndPaper(brightness: Brightness.dark);
+";
+    std::fs::write(bootstrap, template.replace("CUSTOM", custom)).unwrap();
+
+    let checks = check_ink_and_paper(tokens, pubspec);
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0].title, "IBM Plex Mono Font");
+    assert_eq!(checks[0].status, CheckStatus::Warning);
+
+    std::fs::write(
+        bootstrap,
+        template.replacen("CUSTOM", custom, 1).replace("CUSTOM", ""),
+    )
+    .unwrap();
+    assert_eq!(check_ink_and_paper(tokens, pubspec).len(), 2);
+
+    let both = custom.replace(
+        "fontFamily: 'Custom Sans',",
+        "fontFamily: 'Custom Sans', monoFontFamily: 'Custom Mono',",
+    );
+    std::fs::write(bootstrap, template.replace("CUSTOM", &both)).unwrap();
+    assert!(check_ink_and_paper(tokens, pubspec).is_empty());
+
+    std::fs::write(
+        bootstrap,
+        format!(
+            "final justThemeLight = JustThemeData.inkAndPaper(brightness: Brightness.light, {both});\n\
+             final justThemeDark = JustThemeData.dark;\n"
+        ),
+    )
+    .unwrap();
+    let checks = check_ink_and_paper(tokens, pubspec);
+    assert_eq!(checks.len(), 2);
+    assert!(
+        checks
+            .iter()
+            .all(|check| check.status == CheckStatus::Warning)
+    );
 }

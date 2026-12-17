@@ -171,10 +171,14 @@ pub(crate) fn register_justui_fonts(pubspec_path: &Path) -> Result<Vec<&'static 
         return Ok(already);
     }
 
-    let updated = insert_font_families(&original, &additions)?;
+    let block_edit = insert_font_families(&original, &additions);
+    add_expected_fonts(&mut expected, additions)?;
+    let updated = match block_edit {
+        Ok(updated) => updated,
+        Err(block_error) => rewrite_font_flow_value(&original, &expected)?.ok_or(block_error)?,
+    };
     let actual: serde_json::Value =
         serde_saphyr::from_str(&updated).context("invalid font registration YAML")?;
-    add_expected_fonts(&mut expected, additions)?;
     anyhow::ensure!(
         actual == expected,
         "font registration would change existing pubspec keys"
@@ -187,6 +191,82 @@ pub(crate) fn register_justui_fonts(pubspec_path: &Path) -> Result<Vec<&'static 
     atomic_write(&path, updated.as_bytes())?;
     crate::utils::logger::info(&format!("Registered bundled fonts. Backup: {backup}"));
     Ok(already)
+}
+
+#[derive(serde::Deserialize)]
+struct PubspecFontSpans {
+    flutter: Option<serde_saphyr::Spanned<FlutterFontSpans>>,
+}
+
+#[derive(serde::Deserialize)]
+struct FlutterFontSpans {
+    fonts: Option<serde_saphyr::Spanned<serde_json::Value>>,
+}
+
+fn rewrite_font_flow_value(original: &str, expected: &serde_json::Value) -> Result<Option<String>> {
+    let pubspec: PubspecFontSpans =
+        serde_saphyr::from_str(original).context("locating flutter font settings")?;
+    let Some(flutter) = pubspec.flutter else {
+        return Ok(None);
+    };
+    let candidates = [
+        (flutter.referenced.span(), "{", &expected["flutter"]),
+        (
+            flutter
+                .value
+                .fonts
+                .as_ref()
+                .map_or_else(serde_saphyr::Span::default, |fonts| fonts.referenced.span()),
+            "[",
+            &expected["flutter"]["fonts"],
+        ),
+    ];
+    for (span, opening, replacement) in candidates {
+        let Some(start) = span
+            .byte_offset()
+            .and_then(|offset| usize::try_from(offset).ok())
+        else {
+            continue;
+        };
+        if !original
+            .get(start..)
+            .is_some_and(|tail| tail.starts_with(opening))
+        {
+            continue;
+        }
+        let Some(end) = flow_value_end(original, start) else {
+            continue;
+        };
+        let mut updated = original.to_owned();
+        updated.replace_range(start..end, &serde_json::to_string(replacement)?);
+        return Ok(Some(updated));
+    }
+    Ok(None)
+}
+
+fn flow_value_end(original: &str, start: usize) -> Option<usize> {
+    use serde_saphyr::granit_parser::{Event, Parser};
+
+    let mut depth = 0usize;
+    for event in Parser::new_from_str(original) {
+        let (kind, span) = event.ok()?;
+        let range = span.byte_range()?;
+        match kind {
+            Event::MappingStart(..) | Event::SequenceStart(..)
+                if depth > 0 || range.start == start =>
+            {
+                depth += 1;
+            }
+            Event::MappingEnd | Event::SequenceEnd if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(range.end);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 fn add_expected_fonts(

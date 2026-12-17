@@ -242,6 +242,37 @@ fn register_fonts_rejects_invalid_yaml_without_writing() {
 }
 
 #[test]
+fn register_fonts_preserves_nonempty_flow_subtrees() {
+    let _lock = crate::utils::lock_test_mutex();
+    let dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(dir.path());
+    let pubspec = std::path::Path::new("pubspec.yaml");
+    for original in [
+        "name: example\r\n# caf\u{e9}\r\nflutter: {\r\n  uses-material-design: true,\r\n  fonts: [{family: Custom, fonts: [{asset: 'assets/my}.ttf'}]}]} # keep\r\nversion: 1.0.0\r\n",
+        "name: example\r\n# caf\u{e9}\r\nflutter:\r\n  uses-material-design: true\r\n  fonts: [{family: Custom, fonts: [{asset: 'assets/my}.ttf'}]}] # keep\r\nversion: 1.0.0\r\n",
+    ] {
+        std::fs::write(pubspec, original).unwrap();
+
+        assert!(register_justui_fonts(pubspec).unwrap().is_empty());
+        let updated = std::fs::read_to_string(pubspec).unwrap();
+        assert!(updated.starts_with("name: example\r\n# caf\u{e9}\r\n"));
+        assert!(updated.ends_with(" # keep\r\nversion: 1.0.0\r\n"));
+        let doc: serde_json::Value = serde_saphyr::from_str(&updated).unwrap();
+        assert_eq!(doc["flutter"]["uses-material-design"], true);
+        assert_eq!(
+            doc["flutter"]["fonts"][0]["fonts"][0]["asset"],
+            "assets/my}.ttf"
+        );
+        assert!(has_font_family(pubspec, "PlusJakartaSans"));
+        assert!(has_font_family(pubspec, "IBMPlexMono"));
+        assert_eq!(
+            std::fs::read_to_string("pubspec.yaml.bak").unwrap(),
+            original
+        );
+    }
+}
+
+#[test]
 fn register_fonts_rejects_pubspec_outside_the_project() {
     let _lock = crate::utils::lock_test_mutex();
     let project = tempfile::tempdir().unwrap();

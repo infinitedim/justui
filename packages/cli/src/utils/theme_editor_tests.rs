@@ -2,6 +2,42 @@ use super::*;
 use proptest::prelude::*;
 use tempfile::tempdir;
 
+#[test]
+fn bootstrap_fonts_require_overrides_for_static_themes_too() {
+    let custom = "
+final light = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  typography: const DefaultTypographyScheme(fontFamily: 'Custom Sans'),
+);
+";
+    for theme in [
+        "JustThemeData.light",
+        "JustThemeData.dark",
+        "JustThemeData.neobrutalismLight",
+        "JustThemeData.neobrutalismDark",
+        "JustThemeData /* theme */ . /* preset */ dark",
+    ] {
+        let content = format!("{custom}\nfinal other = {theme};");
+        assert!(
+            !overrides_bootstrap_font(&content, "fontFamily", "PlusJakartaSans"),
+            "{theme}"
+        );
+    }
+
+    let ignored = "
+// JustThemeData.light
+/* JustThemeData.dark */
+final example = 'JustThemeData.neobrutalismLight';
+final unrelated = CustomJustThemeData.dark;
+final other = JustThemeData.darkMode;
+";
+    assert!(overrides_bootstrap_font(
+        &format!("{custom}{ignored}"),
+        "fontFamily",
+        "PlusJakartaSans"
+    ));
+}
+
 fn theme_rel() -> ProjectRelPath {
     ProjectRelPath::new("lib/core/theme/just_theme.dart").unwrap()
 }

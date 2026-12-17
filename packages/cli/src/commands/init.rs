@@ -361,10 +361,10 @@ fn resolve_tint(
 }
 
 fn theme_template(preset: &str, tint: TintChoice, dark: bool) -> String {
-    let preset_param = if preset == "neobrutalism" {
-        "\n  preset: JustThemePreset.neobrutalism,"
+    let preset_param = if preset == "default" {
+        String::new()
     } else {
-        ""
+        format!("\n  preset: JustThemePreset.{preset},")
     };
 
     let tint_param = match tint {
