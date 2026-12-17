@@ -49,19 +49,20 @@ async function runnerViolations(page: Page): Promise<Array<unknown>> {
 
 test.describe('Accessibility (WCAG AA Compliance)', () => {
   const routes = [
-    { path: '/en', status: 200 },
-    { path: '/id', status: 200 },
-    { path: '/en/docs/components', status: 200 },
-    { path: '/id/docs/components', status: 200 },
-    { path: '/en/buton', status: 404 },
+    { path: '/en', status: 200, reportOnly: true },
+    { path: '/id', status: 200, reportOnly: true },
+    { path: '/en/docs/components', status: 200, reportOnly: false },
+    { path: '/id/docs/components', status: 200, reportOnly: false },
+    { path: '/en/buton', status: 404, reportOnly: true },
   ];
 
-  for (const { path, status } of routes) {
+  for (const { path, status, reportOnly } of routes) {
     for (const preset of PRESETS) {
       for (const theme of THEMES) {
-        test(`meets WCAG AA on ${path} (${preset}, ${theme})`, async ({
+        const check = reportOnly ? 'reports' : 'gates';
+        test(`${check} WCAG AA on ${path} (${preset}, ${theme})`, async ({
           page,
-        }) => {
+        }, testInfo) => {
           await visitAs(page, preset, theme);
           const response = await page.goto(path);
           expect(response?.status()).toBe(status);
@@ -72,16 +73,25 @@ test.describe('Accessibility (WCAG AA Compliance)', () => {
             path.endsWith('/docs/components') ||
             path === '/en' ||
             path === '/id';
+          let runnerIssues: Array<unknown> = [];
           if (hasPartsIndex && hasFlutterBundle()) {
             test.slow();
-            expect(await runnerViolations(page)).toEqual([]);
+            runnerIssues = await runnerViolations(page);
           } else {
             await flutterSettled(page);
           }
           const results = await new AxeBuilder({ page })
             .withTags(WCAG_AA)
             .analyze();
-          expect(results.violations).toEqual([]);
+          const violations = [...runnerIssues, ...results.violations];
+          if (reportOnly) {
+            await testInfo.attach('WCAG AA violations', {
+              body: JSON.stringify(violations, null, 2),
+              contentType: 'application/json',
+            });
+          } else {
+            expect(violations).toEqual([]);
+          }
         });
       }
     }

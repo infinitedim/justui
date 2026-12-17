@@ -41,7 +41,7 @@ export function KitTable({ columns, rows, className }: KitTableProps) {
                 className={cn(
                   cell,
                   index < rows.length - 1 && rule,
-                  'font-mono text-xs'
+                  'text-xs tabular-nums'
                 )}
               >
                 {value}

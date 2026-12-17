@@ -150,8 +150,8 @@ export function WidgetState({ paying, paid, onReset }: WidgetStateProps) {
         Reset
       </JustButtonPreview>
       <p className="text-tertiary text-[13px] leading-relaxed">
-        Tap Pay now, or the red X to open the confirmation. The button stays
-        disabled once paid.
+        Tap Pay now, or choose Discard order to open the confirmation. Pay now
+        stays disabled once paid.
       </p>
     </div>
   );

@@ -35,12 +35,20 @@ const COLOR_ALLOWANCES: Array<{
     counts: {},
   },
   {
-    // Only the destructive variant of JustButtonPreview fills with the error
-    // role (02-design-spec.md section 5.3; prd/17 FR-7.2). One hit, as before.
+    // Docs includes the MDX component map and PartsIndex's shared runner
+    // parts. The two non-docs allowances belong to the cut log and 404 input.
     rule: 'status utility',
     pattern:
-      /\b(?:bg|text|border)-(?:success|warning|error|info|destructive)\b/g,
-    counts: { 'components/docs/just-button-preview.tsx': 1 },
+      /\b(?:bg|text|border)-(?:\(--ip-part-danger-[a-z-]+\)|(?:ip-)?(?:success|warning|error|info|destructive)(?:-[a-z-]+)?\b)/g,
+    counts: {
+      'components/atoms/status-message/status-message.tsx': 3,
+      'components/docs/just-button-preview.tsx': 2,
+      'components/organisms/cut-sequence/cut-cli-panel.tsx': 3,
+      'components/organisms/not-found-runner/part-lookup-field.tsx': 1,
+      'components/runner-kit/kit-fields/kit-fields.tsx': 2,
+      'components/runner-kit/kit-surfaces/kit-surfaces.tsx': 3,
+      'lib/kit-classes.ts': 5,
+    },
   },
   {
     rule: 'bg-black utility',
@@ -84,7 +92,6 @@ const MONO_ALLOWED: Record<string, number> = {
   'components/organisms/runner-box/cut-bar.tsx': 2,
   'components/organisms/site-footer/footer-install.tsx': 1,
   'components/organisms/two-runners/assembly-spine.tsx': 1,
-  'components/runner-kit/kit-data/kit-table.tsx': 1,
   'components/runner-kit/kit-disclosure/kit-panes.tsx': 1,
 };
 

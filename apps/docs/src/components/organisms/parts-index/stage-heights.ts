@@ -15,7 +15,7 @@ export const STAGE_HEIGHTS: Readonly<Record<string, string>> = {
   accordion: 'min-h-[128px]',
   'bottom-nav': 'min-h-[72px]',
   card: 'min-h-[112px]',
-  carousel: 'min-h-[128px]',
+  carousel: 'min-h-[140px]',
   'date-picker': 'min-h-[336px]',
   'date-range-picker': 'min-h-[336px]',
   dialog: 'min-h-[156px]',

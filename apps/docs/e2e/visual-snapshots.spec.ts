@@ -24,6 +24,9 @@ test.describe('Visual Regression Snapshots', () => {
     'not-found': (page: Page) =>
       page.getByText('No part named buton. Did you mean button?'),
     docs: (page: Page) => page.getByRole('heading', { level: 1 }).first(),
+    colors: (page: Page) => page.getByRole('table').first(),
+    migration: (page: Page) =>
+      page.getByRole('heading', { level: 1, name: 'Migrate to Ink and Paper' }),
     components: (page: Page) =>
       page.getByRole('heading', { level: 1, name: 'Every part on the runner' }),
   };
@@ -37,6 +40,16 @@ test.describe('Visual Regression Snapshots', () => {
       widths: [360, 768, 1280],
     },
     { name: 'docs', path: '/en/docs/introduction', widths: [1280] },
+    {
+      name: 'colors',
+      path: '/en/docs/tokens/colors',
+      widths: [360, 768, 1280],
+    },
+    {
+      name: 'migration',
+      path: '/en/docs/guides/migrate-ink-and-paper',
+      widths: [360, 768, 1280],
+    },
   ] as const;
 
   for (const { name, path, widths } of pages) {
@@ -58,7 +71,11 @@ test.describe('Visual Regression Snapshots', () => {
             await expect(hydrated[name](page)).toBeVisible();
             // PresetProvider reads localStorage in useEffect; wait until
             // client preset applies so fullPage height does not shift mid-shot.
-            if (name !== 'docs') {
+            if (
+              name === 'landing' ||
+              name === 'not-found' ||
+              name === 'components'
+            ) {
               await expect(
                 page.locator('[data-preset]').first()
               ).toHaveAttribute('data-preset', preset);
@@ -76,7 +93,9 @@ test.describe('Visual Regression Snapshots', () => {
       }
     }
   }
+});
 
+test.describe('Visual Regression Snapshots live layout', () => {
   // The page with live Flutter parts: the Flutter canvas is masked (GPU
   // output differs between machines), so this locks the layout around it.
   for (const preset of PRESETS) {
@@ -90,7 +109,9 @@ test.describe('Visual Regression Snapshots', () => {
         });
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto('/en/buton');
-        await expect(hydrated['not-found'](page)).toBeVisible();
+        await expect(
+          page.getByText('No part named buton. Did you mean button?')
+        ).toBeVisible();
         await fontsReady(page);
         await flutterSettled(page);
         await expect(page).toHaveScreenshot(

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { KIT_PARTS, KitPart } from '@/components/runner-kit/kit-part';
 import { KitButton } from '@/components/runner-kit/kit-actions';
+import { KitTable } from '@/components/runner-kit/kit-data';
 import { KitInput } from '@/components/runner-kit/kit-fields';
 import { KitSlider } from '@/components/runner-kit/kit-range';
 import { KitCheckbox, KitSwitch } from '@/components/runner-kit/kit-selection';
@@ -229,4 +230,12 @@ describe('runner kit toast tones', () => {
     expect(status.querySelector('svg')).toHaveClass('lucide-triangle-alert');
     expect(status.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
+});
+
+it('keeps table values in the UI font with tabular numbers', () => {
+  render(<KitTable columns={['Name', 'Total']} rows={[['Order', '48']]} />);
+  expect(screen.getByRole('cell', { name: 'Order' })).not.toHaveClass(
+    'font-mono'
+  );
+  expect(screen.getByRole('cell', { name: '48' })).toHaveClass('tabular-nums');
 });

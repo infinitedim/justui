@@ -236,34 +236,6 @@ describe('Docs UI Ink and Paper font scope', () => {
     );
   });
 
-  it('uses sans tabular-nums for CheckoutDemo prices/orders and bg-scrim for ConfirmDiscard', () => {
-    const { container } = render(
-      <div>
-        <OrderSummary
-          paying={false}
-          paid={false}
-          saved={false}
-          onPay={() => {}}
-          onSave={() => {}}
-          onDiscard={() => {}}
-        />
-        <ConfirmDiscard onCancel={() => {}} onDiscard={() => {}} />
-        <WidgetState paying={false} paid={false} onReset={() => {}} />
-      </div>
-    );
-
-    expect(screen.getByText('Order #2841')).toHaveClass(
-      'text-tertiary',
-      'tabular-nums'
-    );
-    expect(screen.getByText('Order #2841')).not.toHaveClass('font-mono');
-    expect(screen.getByText('49.00 USD')).toHaveClass('tabular-nums');
-    expect(screen.getByText('49.00 USD')).not.toHaveClass('font-mono');
-    expect(screen.getByText('widget state')).toHaveClass('text-tertiary');
-    expect(screen.getByText('widget state')).not.toHaveClass('font-mono');
-    expect(container.querySelector('.bg-scrim')).toBeInTheDocument();
-  });
-
   it('renders SegmentedToggle options in sans with inverse active state', () => {
     render(
       <SegmentedToggle
@@ -283,4 +255,36 @@ describe('Docs UI Ink and Paper font scope', () => {
     expect(inactive).toHaveClass('text-tertiary');
     expect(inactive).not.toHaveClass('font-mono');
   });
+});
+
+it('uses sans tabular-nums for CheckoutDemo prices/orders and bg-scrim for ConfirmDiscard', () => {
+  const { container } = render(
+    <div>
+      <OrderSummary
+        paying={false}
+        paid={false}
+        saved={false}
+        onPay={() => {}}
+        onSave={() => {}}
+        onDiscard={() => {}}
+      />
+      <ConfirmDiscard onCancel={() => {}} onDiscard={() => {}} />
+      <WidgetState paying={false} paid={false} onReset={() => {}} />
+    </div>
+  );
+
+  expect(screen.getByText('Order #2841')).toHaveClass(
+    'text-tertiary',
+    'tabular-nums'
+  );
+  expect(screen.getByText('Order #2841')).not.toHaveClass('font-mono');
+  expect(screen.getByText('49.00 USD')).toHaveClass('tabular-nums');
+  expect(screen.getByText('49.00 USD')).not.toHaveClass('font-mono');
+  expect(screen.getByText('widget state')).toHaveClass('text-tertiary');
+  expect(screen.getByText('widget state')).not.toHaveClass('font-mono');
+  expect(screen.getByRole('button', { name: 'Discard order' })).toHaveClass(
+    'enabled:hover:bg-error-hover'
+  );
+  expect(screen.getByText(/choose Discard order/)).toBeInTheDocument();
+  expect(container.querySelector('.bg-scrim')).toBeInTheDocument();
 });

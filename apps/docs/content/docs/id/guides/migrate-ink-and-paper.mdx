@@ -5,13 +5,39 @@ description: Pindahkan proyek JustUI berbasis seed ke role dan tint Ink and Pape
 
 ## 1. Perbarui CLI dan periksa proyek
 
-Pasang versi CLI yang menyertakan Ink and Paper, lalu jalankan `justui doctor` dari root proyek Flutter. Periksa peringatan tentang token lama atau font yang belum tersedia. Tinjau perubahan lokal dengan `justui diff`, lalu perbarui komponen yang terpasang dengan `justui update`.
+Pasang versi CLI yang menyertakan Ink and Paper. Buat branch bersih di proyek Flutter kamu, jalankan `justui doctor`, lalu tinjau peringatannya. CLI menyalin core dan token ke proyek kamu. Migrasikan file tersebut secara terpisah dari komponen yang terpasang.
+
+1. Buat proyek Flutter sementara dengan nama paket dari `pubspec.yaml` proyek kamu. Jalankan `justui init -y` di sana dengan preset dan tint kamu serta pengaturan `--components-dir`, `--tokens-dir`, dan `--dart-target` yang sama. Kalau `justui.config.yaml` sudah ada, `init` membiarkan proyek apa adanya.
+2. Bandingkan core dan token yang baru dibuat dengan salinan kamu. Masukkan file terbaru dan terapkan kembali perubahan lokal, termasuk pengaturan tema awal dan registrasi tema komponen. Bandingkan config baru dengan config kamu dan pertahankan path serta pengaturan kustom. Tinjau juga `registry_url`. Kalau URL resmi masih menunjuk versi lama, pakai URL resmi berversi dari config baru. Pertahankan registry kustom yang kamu pilih.
+3. Gabungkan aset font dan entri `flutter.fonts` ke `pubspec.yaml` kamu. Pertahankan aset dan pengaturan yang sudah ada. Kalau kamu mengelola font sendiri, pakai `--no-font` saat menyiapkan proyek sementara.
+4. Di proyek asli, jalankan `justui diff` untuk meninjau perubahan pada komponen terpasang. Jalankan `justui update` dan tinjau hasilnya. Akhiri dengan `flutter pub get`, `flutter analyze`, dan `justui doctor`.
 
 ## 2. Ganti konfigurasi seed
 
 Ganti `JustThemeData.fromSeed` dengan `JustThemeData.inkAndPaper(brightness: ...)` pada kedua tema. Untuk proyek baru gunakan `justui init --tint warm`, `--tint graphite`, atau `--tint-hue 210`. Opsi `--seed` yang sudah deprecated mengambil hue OKLCH dari seed lama sebagai tint netral. Jika seed tidak memiliki hue, CLI memakai warm.
 
 CLI menyalin Plus Jakarta Sans dan IBM Plex Mono ke `assets/fonts/` dan mendaftarkannya di `pubspec.yaml`. Gunakan `--no-font` jika kamu memasang font sendiri.
+
+Sebelum migrasi, tema terang memakai seed secara langsung.
+
+```dart
+import 'dart:ui' show Color;
+import 'package:your_app/core/just_ui_core.dart';
+
+final lightTheme = JustThemeData.fromSeed(const Color(0xFF3B82F6));
+```
+
+Sesudah migrasi, isi tint dan brightness. Pakai `Brightness.dark` untuk tema gelap yang sesuai.
+
+```dart
+import 'dart:ui' show Brightness;
+import 'package:your_app/core/just_ui_core.dart';
+
+final lightTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint.warm,
+);
+```
 
 ## 3. Ganti role lama
 
@@ -34,9 +60,54 @@ Padukan `inverse` dengan `onInverse`. Role baru seperti `textTertiary`, `selecti
 
 ## 4. Tinjau warna dan gaya kustom
 
+- Pakai `JustColors.light()` dan `JustColors.dark()` untuk mengganti factory `neobrutalismLight()` dan `neobrutalismDark()`. Pakai `lightScheme` dan `darkScheme` untuk mengganti alias `neobrutalismLightScheme` dan `neobrutalismDarkScheme`. Pilih preset di `JustThemeData`.
+- Ganti `showsDefaultBorder` dengan `resolveControlBorderColor(colors)` atau `resolveContainerBorderColor(colors)`, sesuai fungsi border.
+- Ganti konstruktor tanpa nama `CustomColorScheme` dan `CustomColorScheme.resolveSemantic` dengan `CustomColorScheme.roles`. Pakai role widget atau `JustBrandPalette` untuk mengganti `JustColorPalette` dan alias palet mentah di `JustColors`.
+- Ganti `JustBadgeVariant.success`, `warning`, `error`, dan `info` yang sudah deprecated dengan badge netral dengan label yang terlihat dan ikon di depannya.
 - Ganti `DefaultShadowSchemeLight`, `DefaultShadowSchemeDark`, dan `TintedShadowScheme` dengan skema bayangan dari preset `inkAndPaper`. Default memakai `InkShadowScheme`.
 - Gunakan `JustColorScheme` untuk role widget dan `JustBrandPalette` untuk nilai palet. Untuk mempertahankan warna lama, teruskan `CustomColorScheme.roles` terang dan gelap secara eksplisit ke `copyWith`, seperti pada [Tema Kustom](./custom-theme).
 - Periksa varian badge. Badge informasi memakai role netral. Tampilkan label dan ikon pada badge status supaya maknanya tetap jelas saat warna tidak tersedia.
 - Periksa tema terang, gelap, dan kontras tinggi. Ikuti [Panduan Aksesibilitas](./accessibility) untuk menguji kontras, kontrol, dan fokus keyboard.
 
 Jalankan kembali `justui doctor` setelah meninjau perubahan.
+
+## 5. Pertahankan palet biru terang lama
+
+Isi warna secara eksplisit kalau kamu perlu mempertahankan palet biru terang bawaan dari versi lama. Role baru juga butuh nilai hover, press, dan tint. Kalau kamu mengubah tema gelap, pakai skema kedua dengan warna gelap yang sudah kamu tentukan. Ganti `your_app` dengan nama paket kamu.
+
+```dart
+import 'dart:ui' show Brightness, Color;
+import 'package:your_app/core/just_ui_core.dart';
+
+const oldBlueLight = CustomColorScheme.roles(
+  canvas: Color(0xFFF8FAFC),
+  surface: Color(0xFFFFFFFF),
+  raised: Color(0xFFFFFFFF),
+  sunken: Color(0xFFF1F5F9),
+  hoverFill: Color(0xFFF1F5F9),
+  scrim: Color(0x7A000000),
+  selection: Color(0xFFDBEAFE),
+  textPrimary: Color(0xFF0F172A),
+  textSecondary: Color(0xFF475569),
+  textTertiary: Color(0xFF475569),
+  textDisabled: Color(0xFF94A3B8),
+  onInverse: Color(0xFFF8FAFC),
+  borderSubtle: Color(0xFFE2E8F0),
+  borderControl: Color(0xFFE2E8F0),
+  focusRing: Color(0xFF3B82F6),
+  inverse: Color(0xFF3B82F6),
+  inverseHover: Color(0xFF2563EB),
+  inversePressed: Color(0xFF1D4ED8),
+  error: Color(0xFFDC2626),
+  errorHover: Color(0xFFB91C1C),
+  errorTint: Color(0xFFFEF2F2),
+  success: Color(0xFF16A34A),
+  successTint: Color(0xFFF0FDF4),
+  warning: Color(0xFFD97706),
+  warningTint: Color(0xFFFFFBEB),
+);
+
+final lightTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+).copyWith(colors: oldBlueLight);
+```

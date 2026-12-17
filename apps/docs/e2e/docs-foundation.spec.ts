@@ -89,23 +89,90 @@ async function expectBorderAtLeast1px(locator: Locator): Promise<void> {
   expect(border.width).toBeGreaterThanOrEqual(1);
 }
 
-test.describe('AC-6.4 Fumadocs --color-fd-primary mapping', () => {
+test.describe('AC-0.2 and AC-6.4 Fumadocs body token mappings', () => {
   for (const preset of PRESETS) {
     for (const theme of THEMES) {
-      test(`body computes --color-fd-primary as textPrimary (${preset}, ${theme})`, async ({
+      test(`body maps background and primary to the Ink and Paper roles (${preset}, ${theme})`, async ({
         page,
       }) => {
         await visitAs(page, preset, theme);
         await page.goto('/en/docs/introduction');
-        const value = await page.evaluate(() =>
-          getComputedStyle(document.body)
-            .getPropertyValue('--color-fd-primary')
-            .trim()
-            .toLowerCase()
-        );
+        const { background, canvas, primary } = await page.evaluate(() => {
+          const style = getComputedStyle(document.body);
+          return {
+            background: style.getPropertyValue('--color-fd-background').trim(),
+            canvas: style.getPropertyValue('--just-canvas').trim(),
+            primary: style
+              .getPropertyValue('--color-fd-primary')
+              .trim()
+              .toLowerCase(),
+          };
+        });
         const expectedHex = roles[theme].textPrimary.toLowerCase();
         const expectedRgb = hexToRgb(expectedHex);
-        expect([expectedHex, expectedRgb]).toContain(value);
+        expect([expectedHex, expectedRgb]).toContain(primary);
+        expect([roles[theme].canvas, hexToRgb(roles[theme].canvas)]).toContain(
+          canvas
+        );
+        expect(background).toBe(canvas);
+      });
+    }
+  }
+});
+
+async function isActiveFocusUnobscured(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return false;
+    const rect = active.getBoundingClientRect();
+    const y = rect.top + Math.min(rect.height / 2, 2);
+    const visibleElement = document.elementFromPoint(
+      rect.x + rect.width / 2,
+      y
+    );
+    return active.contains(visibleElement);
+  });
+}
+
+test.describe('V-11 Docs keyboard focus stays clear of sticky chrome', () => {
+  for (const preset of PRESETS) {
+    for (const theme of THEMES) {
+      test(`tabs through docs header, search, and page controls (${preset}, ${theme})`, async ({
+        page,
+      }) => {
+        await blockFlutter(page);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await visitAs(page, preset, theme);
+        await page.goto('/en/docs/introduction');
+
+        const headerLink = page.locator('#nd-subnav a[href]').first();
+        await headerLink.focus();
+        await page.keyboard.press('Tab');
+        await expectActiveFocusRing(page, '2px', roles[theme].focusRing);
+        await expect.poll(() => isActiveFocusUnobscured(page)).toBe(true);
+
+        await page.keyboard.press('Control+k');
+        const search = page.getByRole('dialog').getByRole('combobox');
+        await expect(search).toBeFocused();
+        await expectActiveFocusRing(page, '2px', roles[theme].focusRing);
+        await expect.poll(() => isActiveFocusUnobscured(page)).toBe(true);
+        await page.keyboard.press('Escape');
+
+        const proseLink = page.locator('#nd-page .prose a[href]').first();
+        await proseLink.focus();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#nd-page :focus-visible')).toBeFocused();
+        await expectActiveFocusRing(page, '2px', roles[theme].focusRing);
+        await expect.poll(() => isActiveFocusUnobscured(page)).toBe(true);
+
+        await page.goto('/en/docs/components/button');
+        await page
+          .getByRole('radio', { name: preset, exact: true })
+          .first()
+          .focus();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#nd-page :focus-visible')).toBeFocused();
+        await expect.poll(() => isActiveFocusUnobscured(page)).toBe(true);
       });
     }
   }
@@ -231,6 +298,31 @@ async function expectForcedColorsSelectedState(
 }
 
 test.describe('AC-6.6 Forced colors mode', () => {
+  test('preserves selected-state contrast and focus in the docs playground', async ({
+    page,
+  }) => {
+    await visitAs(page, 'default', 'light');
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/en/docs/components/button');
+
+    const selectedPreset = page
+      .getByRole('radio', { name: 'default', exact: true, checked: true })
+      .first();
+    await expectForcedColorsSelectedState(selectedPreset);
+    await selectedPreset.focus();
+    await page.keyboard.press('Tab');
+    await expect
+      .poll(() => readActiveFocusRing(page))
+      .toMatchObject({
+        outlineStyle: 'solid',
+        outlineWidth: '2px',
+      });
+    const highlight = await selectedPreset.evaluate(
+      (el) => getComputedStyle(el).backgroundColor
+    );
+    expect((await readActiveFocusRing(page))?.outlineColor).toBe(highlight);
+  });
+
   test('primary and inverse buttons keep at least 1px border in forced-colors: active', async ({
     page,
   }) => {
@@ -325,7 +417,7 @@ test.describe('P6 Shiki surface, keyword weight, and Fumadocs info role', () => 
       page,
     }) => {
       await visitAs(page, 'default', theme);
-      await page.goto('/en/docs/tokens/colors');
+      await page.goto('/en/docs/theming');
 
       const codeBlock = page.locator('figure.shiki').first();
       await expect(codeBlock).toBeVisible();
