@@ -16,8 +16,9 @@ fn validate_destination(path: &Path) -> Result<()> {
 
 pub(crate) fn write_scaffold(path: &Path, content: &str) -> Result<bool> {
     validate_destination(path)?;
-    let staging = tempfile::Builder::new().suffix(".dart").tempfile()?;
-    std::fs::write(staging.path(), content)?;
+    let mut staging = tempfile::Builder::new().suffix(".dart").tempfile()?;
+    staging.as_file_mut().write_all(content.as_bytes())?;
+    staging.as_file_mut().flush()?;
     crate::utils::dart_formatter::format_and_refresh_metadata(staging.path())?;
     let content = std::fs::read_to_string(staging.path())?;
     if path.exists() {
