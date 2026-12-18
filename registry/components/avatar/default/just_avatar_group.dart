@@ -74,8 +74,8 @@ class const JustAvatarGroup({
           border:
               original.border ??
               BorderSide(
-                color: colors.background,
-                width: presetTokens.borderWidth,
+                color: colors.canvas,
+                width: presetTokens.containerBorderWidth,
               ),
           statusDot: original.statusDot,
           backgroundColor: original.backgroundColor,
@@ -89,10 +89,10 @@ class const JustAvatarGroup({
           name: '+$remaining',
           size: size,
           shape: avatars.isNotEmpty ? avatars.first.shape : .circle,
-          backgroundColor: colors.borderDefault,
+          backgroundColor: colors.sunken,
           border: BorderSide(
-            color: colors.background,
-            width: presetTokens.borderWidth,
+            color: colors.canvas,
+            width: presetTokens.containerBorderWidth,
           ),
         );
       }

@@ -153,17 +153,12 @@ class JustDateRangePicker extends StatelessWidget {
         final Container presetsColumn = Container(
           padding: .all(spacing.sm),
           decoration: BoxDecoration(
-            color: colors.card,
+            color: colors.raised,
             borderRadius: presetTokens.resolveBorderRadius(radius),
-            border: presetTokens.showsDefaultBorder
-                ? .all(
-                    color: colors.textPrimary,
-                    width: presetTokens.borderWidth,
-                  )
-                : .all(
-                    color: colors.borderDefault,
-                    width: presetTokens.borderWidth,
-                  ),
+            border: .all(
+              color: presetTokens.resolveContainerBorderColor(colors),
+              width: presetTokens.containerBorderWidth,
+            ),
           ),
           child: Column(
             mainAxisSize: .min,
@@ -187,7 +182,7 @@ class JustDateRangePicker extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: state.isHovered
-                                    ? colors.muted
+                                    ? colors.hoverFill
                                     : const Color(0x00000000),
                                 borderRadius: .all(context.justRadius.sm),
                               ),

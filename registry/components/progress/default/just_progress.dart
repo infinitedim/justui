@@ -133,18 +133,10 @@ class _JustProgressState extends State<JustProgress>
 
     // Resolve Style Properties
     final Color finalTrackColor =
-        widget.style?.trackColor ??
-        themeStyle?.trackColor ??
-        (presetTokens.showsDefaultBorder
-            ? const Color(0x00000000)
-            : colors.borderDefault.withValues(alpha: 0.3));
+        widget.style?.trackColor ?? themeStyle?.trackColor ?? colors.sunken;
 
     final Color finalFillColor =
-        widget.style?.fillColor ??
-        themeStyle?.fillColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderFocus);
+        widget.style?.fillColor ?? themeStyle?.fillColor ?? colors.inverse;
 
     final Color finalLabelColor =
         widget.style?.labelColor ??
@@ -207,9 +199,10 @@ class _JustProgressState extends State<JustProgress>
         break;
     }
 
-    final BorderRadius defaultRadius = presetTokens.showsDefaultBorder
-        ? .zero
-        : .all(radius.full);
+    final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(
+      radius,
+      isPill: true,
+    );
     final BorderRadius finalRadius =
         widget.style?.borderRadius ??
         themeStyleBorderRadius(context) ??
@@ -219,9 +212,10 @@ class _JustProgressState extends State<JustProgress>
       height: height,
       decoration: BoxDecoration(
         color: trackBg,
-        border: presetTokens.showsDefaultBorder
-            ? .all(color: colors.textPrimary, width: presetTokens.borderWidth)
-            : null,
+        border: .all(
+          color: presetTokens.resolveControlBorderColor(colors),
+          width: 1.0,
+        ),
         borderRadius: finalRadius,
       ),
       clipBehavior: Clip.antiAlias,

@@ -142,13 +142,9 @@ class _JustSkeletonState extends State<JustSkeleton>
     final JustSkeletonStyle? themeStyle = globalTheme?.style;
 
     // Resolve base colors
-    final bool isDark = colors.background.computeLuminance() < 0.5;
-    final Color defaultBase = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
-    final Color defaultHighlight = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFF1F5F9);
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
+    final Color defaultBase = isDark ? colors.raised : colors.sunken;
+    final Color defaultHighlight = colors.borderSubtle;
 
     final Color resolvedBase =
         widget.style?.backgroundColor ??
@@ -858,14 +854,10 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
       context,
       aspect: .colors,
     ).theme.colors;
-    final bool isDark = colors.background.computeLuminance() < 0.5;
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
 
-    final Color defaultBase = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
-    final Color defaultHighlight = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFF1F5F9);
+    final Color defaultBase = isDark ? colors.raised : colors.sunken;
+    final Color defaultHighlight = colors.borderSubtle;
 
     final Color baseColor = scope?.baseColor ?? defaultBase;
     final Color highlightColor = scope?.highlightColor ?? defaultHighlight;
@@ -896,15 +888,7 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
           scope?.resolvedStyle.duration ?? (animations.slower * 2);
 
       if (targetDuration == .zero) {
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: baseColor.withValues(alpha: 0.3),
-            borderRadius: widget.shape == .circle ? null : resolvedRadius,
-            shape: widget.shape,
-          ),
-        );
+        return baseContainer;
       }
 
       AnimationController? activeController;
@@ -931,16 +915,9 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
             final double value = activeController!.value;
             final double opacity =
                 0.3 + 0.3 * (1.0 - (2.0 * (value - 0.5).abs()));
-            return Container(
-              width: widget.width,
-              height: widget.height,
-              decoration: BoxDecoration(
-                color: baseColor.withValues(alpha: opacity),
-                borderRadius: widget.shape == .circle ? null : resolvedRadius,
-                shape: widget.shape,
-              ),
-            );
+            return Opacity(opacity: opacity, child: child);
           },
+          child: baseContainer,
         ),
       );
     }

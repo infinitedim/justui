@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
@@ -75,16 +77,12 @@ class const JustAvatar({
   }
 
   /// Generate a deterministic background color from a name.
-  static Color _colorFromName(String name) {
-    const List<Color> colors = <Color>[
-      JustColorPalette.primary500,
-      JustColorPalette.success500,
-      JustColorPalette.warning500,
-      JustColorPalette.error500,
-      JustColorPalette.info500,
-      JustColorPalette.neutral500,
-    ];
-    return colors[name.hashCode.abs() % colors.length];
+  static Color _colorFromName(String name, JustColorScheme colors) {
+    return switch (name.hashCode % 3) {
+      0 => colors.sunken,
+      1 => colors.borderSubtle,
+      _ => colors.hoverFill,
+    };
   }
 
   @override
@@ -141,18 +139,16 @@ class const JustAvatar({
     final Color bg =
         style?.backgroundColor ??
         backgroundColor ??
-        (name != null ? _colorFromName(name!) : colors.borderDefault);
-    final Color fg = style?.foregroundColor ?? colors.textInverse;
+        (name != null ? _colorFromName(name!, colors) : colors.sunken);
+    final Color fg = style?.foregroundColor ?? colors.textPrimary;
     final double borderWidth =
         style?.borderWidth ??
         border?.width ??
-        (presetTokens.showsDefaultBorder ? presetTokens.borderWidth : 0.0);
+        presetTokens.containerBorderWidth;
     final Color borderColor =
         style?.borderColor ??
         border?.color ??
-        (presetTokens.showsDefaultBorder
-            ? colors.borderDefault
-            : const Color(0x00000000));
+        presetTokens.resolveContainerBorderColor(colors);
 
     // Build core content: Network Image -> Initials -> Icon
     Widget content;
@@ -189,22 +185,6 @@ class const JustAvatar({
 
     // Wrap with status indicator if present
     if (statusDot != null) {
-      Color statusColor;
-      switch (statusDot!) {
-        case .online:
-          statusColor = JustColorPalette.success500;
-          break;
-        case .offline:
-          statusColor = JustColorPalette.neutral400;
-          break;
-        case .away:
-          statusColor = JustColorPalette.warning500;
-          break;
-        case .busy:
-          statusColor = JustColorPalette.error500;
-          break;
-      }
-
       avatarBody = SizedBox(
         width: diameter,
         height: diameter,
@@ -215,13 +195,16 @@ class const JustAvatar({
             Positioned(
               right: 0.0,
               bottom: 0.0,
-              child: Container(
-                width: dotSize,
-                height: dotSize,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: .circle,
-                  border: .all(color: const Color(0xFFFFFFFF), width: 1.5),
+              child: Semantics(
+                label: statusDot!.name,
+                child: CustomPaint(
+                  size: Size.square(dotSize),
+                  painter: _PresencePainter(
+                    status: statusDot!,
+                    ink: colors.inverse,
+                    paper: colors.surface,
+                    edge: colors.borderControl,
+                  ),
                 ),
               ),
             ),
@@ -292,10 +275,52 @@ class const JustAvatar({
       child: SizedBox(
         width: size * 0.8,
         height: size * 0.8,
-        child: CustomPaint(
-          painter: PersonFallbackPainter(color: fg.withValues(alpha: 0.8)),
-        ),
+        child: CustomPaint(painter: PersonFallbackPainter(color: fg)),
       ),
     );
   }
+}
+
+class const _PresencePainter({
+  required final JustAvatarStatus status,
+  required final Color ink,
+  required final Color paper,
+  required final Color edge,
+}) extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset center = size.center(.zero);
+    final double radius = size.shortestSide / 2;
+    final double inner = radius - 1.0;
+    final Rect bounds = .fromCircle(center: center, radius: inner);
+    final Paint brush = Paint()..color = paper;
+    canvas.drawCircle(center, radius, brush);
+    switch (status) {
+      case .online:
+        canvas.drawCircle(center, inner, brush..color = ink);
+      case .offline:
+        canvas.drawCircle(center, inner, brush..color = edge);
+        canvas.drawCircle(center, inner - 1.0, brush..color = paper);
+      case .away:
+        canvas.drawCircle(center, inner, brush..color = edge);
+        canvas.drawCircle(center, inner - 1.0, brush..color = paper);
+        canvas.drawArc(bounds, 0.0, math.pi, true, brush..color = ink);
+      case .busy:
+        canvas.drawCircle(center, inner, brush..color = ink);
+        canvas.drawLine(
+          center - Offset(inner * 0.55, 0.0),
+          center + Offset(inner * 0.55, 0.0),
+          brush
+            ..color = paper
+            ..strokeWidth = 1.0,
+        );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PresencePainter oldDelegate) =>
+      status != oldDelegate.status ||
+      ink != oldDelegate.ink ||
+      paper != oldDelegate.paper ||
+      edge != oldDelegate.edge;
 }
