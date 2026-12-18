@@ -33,6 +33,40 @@ function onIdle(run: () => void): void {
   }
 }
 
+/** Serializes patches for each view, coalescing superseded configurations. */
+function useViewUpdates(
+  view: LiveView | null,
+  key: string,
+  shownKey: string | null,
+  enabled: boolean,
+  latest: RefObject<ViewConfig>,
+  acknowledge: (key: string) => void
+): void {
+  const queue = useRef<{ view: LiveView; pending: Promise<void> } | null>(null);
+  useEffect(() => {
+    if (!enabled || !view || shownKey === key) return undefined;
+    let stale = false;
+    const { preset, theme, locale, strings, props } = latest.current;
+    const previous =
+      queue.current?.view === view ? queue.current.pending : Promise.resolve();
+    const pending = previous.then(async () => {
+      if (stale) return undefined;
+      try {
+        await view.update({ preset, theme, locale, strings, props });
+      } catch {
+        // A failed controller update keeps the matching React fallback shown.
+        return undefined;
+      }
+      if (!stale) acknowledge(key);
+      return undefined;
+    });
+    queue.current = { view, pending };
+    return () => {
+      stale = true;
+    };
+  }, [view, key, shownKey, enabled, latest, acknowledge]);
+}
+
 /**
  * Mounts a Flutter view into [host] while [wrapper] is near the viewport
  * and keeps it in sync with [config]. Returns true while the view is
@@ -50,6 +84,12 @@ export function useLivePart(
   const latest = useRef(config);
   const key = configKey(config);
   const scene = config.scene;
+  const [desiredKey, setDesiredKey] = useState(key);
+  // Returning to a previous key does not acknowledge it while a patch is pending.
+  if (desiredKey !== key) {
+    setDesiredKey(key);
+    setShownKey(null);
+  }
 
   useEffect(() => {
     latest.current = config;
@@ -62,13 +102,14 @@ export function useLivePart(
     let current: LiveView | null = null;
     let mounting = false;
     let disposed = false;
+    const lifecycle = new AbortController();
     let removeTimer = 0;
     const mount = () => {
       if (current || mounting || disposed) return;
       mounting = true;
       const mountedWith = latest.current;
       void (async () => {
-        const result = await mountView(target, mountedWith);
+        const result = await mountView(target, mountedWith, lifecycle.signal);
         mounting = false;
         if (!result.ok) return;
         if (disposed) {
@@ -101,22 +142,12 @@ export function useLivePart(
       disposed = true;
       observer.disconnect();
       window.clearTimeout(removeTimer);
+      lifecycle.abort();
       unmount();
     };
   }, [wrapper, host, scene, enabled]);
 
-  useEffect(() => {
-    if (!enabled || !view || shownKey === key) return undefined;
-    let stale = false;
-    const { preset, theme, locale, strings, props } = latest.current;
-    void (async () => {
-      await view.update({ preset, theme, locale, strings, props });
-      if (!stale) setShownKey(key);
-    })();
-    return () => {
-      stale = true;
-    };
-  }, [view, key, shownKey, enabled]);
+  useViewUpdates(view, key, shownKey, enabled, latest, setShownKey);
 
   return enabled && view !== null && shownKey === key;
 }

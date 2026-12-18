@@ -3,7 +3,9 @@ class const PlaygroundProps(final Map<String, Object> values) {
   /// A short printable ASCII label, or the scene's original default.
   String text(String key, String fallback) {
     final Object? value = values[key];
-    return value is String && RegExp(r'^[ -~]{1,40}$').hasMatch(value)
+    return value is String &&
+            value.trim().isNotEmpty &&
+            RegExp(r'^[ -~]{1,40}$').hasMatch(value)
         ? value
         : fallback;
   }

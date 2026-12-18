@@ -256,6 +256,24 @@ describe('Flutter engine startup failures', () => {
   });
 });
 
+describe('Flutter mount cancellation', () => {
+  resetEngineBetweenTests();
+
+  it('does not allocate a view after its pending engine request is cancelled', async () => {
+    const fake = installFakeFlutter();
+    const { mountView } = await import('@/lib/flutter-bridge/view');
+    const controller = new AbortController();
+    const result = mountView(
+      document.createElement('div'),
+      config,
+      controller.signal
+    );
+    controller.abort();
+    await expect(result).resolves.toMatchObject({ ok: false });
+    expect(fake.app.addView).not.toHaveBeenCalled();
+  });
+});
+
 describe('Flutter view mount', () => {
   resetEngineBetweenTests();
 

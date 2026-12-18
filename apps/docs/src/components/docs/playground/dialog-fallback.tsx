@@ -1,7 +1,13 @@
 'use client';
 
 // Client leaf: focus stays in the dialog demonstration until it is dismissed.
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { CircleX } from 'lucide-react';
 import { KitButton } from '@/components/runner-kit/kit-actions';
 import { cn } from '@/lib/cn';
@@ -16,11 +22,40 @@ const ALIGNMENT = {
   bottom: 'items-end',
 };
 
+function dialogClass(position: DialogConfig['position']) {
+  return cn(
+    kitSurface,
+    'bg-ip-raised relative w-full max-w-64 p-4 shadow-(--ip-shadow-lg)',
+    position === 'top' && 'rounded-t-none',
+    position === 'bottom' && 'rounded-b-none'
+  );
+}
+
 function Grabber() {
   return (
     <div
       aria-hidden="true"
       className="bg-ip-border-control mx-auto mb-3 h-1 w-8 rounded-full"
+    />
+  );
+}
+
+function DialogBarrier({
+  dismissable,
+  onClose,
+}: {
+  dismissable: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-hidden="true"
+      tabIndex={-1}
+      disabled={!dismissable}
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={onClose}
+      className="bg-scrim absolute inset-0"
     />
   );
 }
@@ -32,7 +67,7 @@ function DialogOverlay({
 }: {
   config: DialogConfig;
   lang: Locale;
-  onClose: () => void;
+  onClose: (restoreFocus: boolean) => void;
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
@@ -43,7 +78,7 @@ function DialogOverlay({
   function handleKey(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key === 'Escape') {
       event.preventDefault();
-      onClose();
+      onClose(true);
     }
     if (event.key === 'Tab') {
       event.preventDefault();
@@ -60,23 +95,22 @@ function DialogOverlay({
         ALIGNMENT[config.position]
       )}
     >
-      <button
-        type="button"
-        aria-label={t.cancel}
-        tabIndex={-1}
-        disabled={!config.barrierDismissable}
-        onClick={onClose}
-        className="bg-scrim absolute inset-0"
+      <DialogBarrier
+        dismissable={config.barrierDismissable}
+        onClose={() => onClose(true)}
       />
       <div
         role="dialog"
         aria-label={config.title}
-        className={cn(
-          kitSurface,
-          'bg-ip-raised relative w-full max-w-64 p-4 shadow-(--ip-shadow-lg)',
-          config.position === 'top' && 'rounded-t-none',
-          config.position === 'bottom' && 'rounded-b-none'
-        )}
+        onBlur={(event) => {
+          // The example is local to the stage. Leave the docs controls usable.
+          if (
+            event.relatedTarget instanceof Node &&
+            !event.currentTarget.contains(event.relatedTarget)
+          )
+            onClose(false);
+        }}
+        className={dialogClass(config.position)}
       >
         {config.position === 'bottom' ? <Grabber /> : null}
         <p className={cn(kitCardTitle, 'wrap-break-word')}>{config.title}</p>
@@ -85,7 +119,8 @@ function DialogOverlay({
             ref={cancel}
             variant="secondary"
             size="sm"
-            onClick={onClose}
+            className="min-h-11 min-w-11"
+            onClick={() => onClose(true)}
             onKeyDown={handleKey}
           >
             {t.cancel}
@@ -94,7 +129,8 @@ function DialogOverlay({
             ref={confirm}
             variant="destructive"
             size="sm"
-            onClick={onClose}
+            className="min-h-11 min-w-11"
+            onClick={() => onClose(true)}
             onKeyDown={handleKey}
           >
             <CircleX size={16} aria-hidden="true" />
@@ -115,10 +151,17 @@ export function DialogFallback({
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const restore = useRef(false);
   const t = getKitDictionary(lang);
-  function close() {
+  useLayoutEffect(() => {
+    if (!open && restore.current) {
+      restore.current = false;
+      trigger.current?.focus();
+    }
+  }, [open]);
+  function close(restoreFocus: boolean) {
+    restore.current = restoreFocus;
     setOpen(false);
-    trigger.current?.focus();
   }
   return (
     <>
@@ -126,6 +169,9 @@ export function DialogFallback({
         ref={trigger}
         variant="destructive"
         aria-haspopup="dialog"
+        aria-hidden={open || undefined}
+        inert={open}
+        className="min-h-11 min-w-11"
         onClick={() => setOpen(true)}
         tabIndex={open ? -1 : 0}
       >

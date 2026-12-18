@@ -38,7 +38,7 @@ export function KitInput({
   }
   return (
     <div className={cn('flex w-full flex-col gap-1.5', className)}>
-      <label htmlFor={id} className={kitFieldLabel}>
+      <label htmlFor={id} className={cn(kitFieldLabel, 'wrap-anywhere')}>
         {label}
       </label>
       <div className="relative w-full">
@@ -57,15 +57,17 @@ export function KitInput({
           aria-describedby={invalid ? `${id}-error` : undefined}
           className={cn(
             kitField,
+            'placeholder:text-ip-text-tertiary',
             invalid && 'border-ip-error border-(length:--ip-error-width)',
             (disabled === true || readOnly === true) && 'bg-ip-sunken',
             clearLabel && value && 'pr-11'
           )}
         />
-        {clearLabel && value && !disabled && !readOnly ? (
+        {clearLabel && value && !readOnly ? (
           <button
             type="button"
             aria-label={clearLabel}
+            disabled={disabled}
             onClick={() => {
               change('');
               input.current?.focus();

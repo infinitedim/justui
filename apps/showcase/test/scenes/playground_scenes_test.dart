@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/button/just_button.dart';
+import 'package:just_ui_core/src/components/dialog/just_dialog.dart';
 import 'package:just_ui_core/src/components/input/just_input.dart';
 import 'package:showcase/scenes/playground_props.dart';
 import 'package:showcase/theme/ink_paper_theme.dart';
@@ -124,6 +125,16 @@ void main() {
         await tester.tap(find.text('Discard'));
         await tester.pumpAndSettle();
         expect(find.text('Delete draft?'), findsOneWidget);
+        if (preset == .neobrutalism) {
+          final JustDialogSurface surface = tester.widget<JustDialogSurface>(
+            find.byType(JustDialogSurface),
+          );
+          expect(surface.style?.borderWidth, 2.5);
+          expect(
+            surface.style?.borderColor,
+            InkPaperTheme.roles(mode).textPrimary,
+          );
+        }
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(find.text('Delete draft?'), findsNothing);

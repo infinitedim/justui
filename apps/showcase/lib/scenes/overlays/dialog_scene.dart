@@ -105,6 +105,10 @@ class _DialogPlaygroundState extends State<_DialogPlayground> {
       barrierDismissable: props.flag('barrierDismissable', fallback: true),
       style: JustDialogStyle(
         maxWidth: 280,
+        borderWidth: context.justPresetTokens.containerBorderWidth,
+        borderColor: context.justPresetTokens.resolveContainerBorderColor(
+          context.justColors,
+        ),
         borderRadius:
             context.justPresetTokens.resolveBorderRadius(context.justRadius) ==
                 BorderRadius.zero

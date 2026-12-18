@@ -12,6 +12,13 @@ import { locales } from '@/lib/i18n';
 import { dartString, isPlaygroundText } from '@/lib/playground-code';
 
 describe('Reusable playground adapters', () => {
+  it('retains a named button when its label draft contains only spaces', () => {
+    render(<ButtonPlayground />);
+    const label = screen.getByRole('textbox', { name: 'Label' });
+    fireEvent.change(label, { target: { value: '   ' } });
+    expect(label).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
+  });
   it('installs each pilot in the public registry and in all locales', () => {
     expect(Object.keys(PLAYGROUND_ADAPTERS).sort()).toEqual([
       'button',
@@ -84,6 +91,13 @@ describe('Reusable playground adapters', () => {
 });
 
 describe('Interactive and localized playgrounds', () => {
+  it('exposes only the dialog actions while the example is open', () => {
+    render(<ComponentPlayground slug="dialog" lang="en" />);
+    const trigger = screen.getByRole('button', { name: 'Discard' });
+    fireEvent.click(trigger);
+    expect(screen.getAllByRole('button', { name: 'Discard' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+  });
   it('preserves fallback input and focus when the stage first fits the live host', () => {
     let resize: (() => void) | undefined;
     class ResizeObserverStub {

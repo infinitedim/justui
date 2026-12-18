@@ -15,5 +15,9 @@ export function dartString(value: string): string {
 
 /** User-entered labels must fit the existing Flutter bridge prop contract. */
 export function isPlaygroundText(value: string): boolean {
-  return value.length >= 1 && value.length <= 40 && !/[^\x20-\x7e]/.test(value);
+  return (
+    value.trim().length >= 1 &&
+    value.length <= 40 &&
+    !/[^\x20-\x7e]/.test(value)
+  );
 }

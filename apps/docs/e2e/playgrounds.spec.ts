@@ -131,6 +131,58 @@ test.describe('Playground controls and behavior', () => {
 });
 
 test.describe('Playground accessibility', () => {
+  test('long labels wrap and empty input placeholders use the tertiary role', async ({
+    page,
+  }) => {
+    await blockFlutter(page);
+    await visitAs(page, 'default', 'light');
+    await page.setViewportSize({ width: 360, height: 900 });
+    await page.goto('/en/docs/components/input');
+    const playground = page.locator('[data-playground="input"]');
+    const long = 'W'.repeat(40);
+    await playground.getByRole('textbox', { name: 'Label' }).fill(long);
+    const input = playground.getByRole('textbox', { name: long });
+    await input.fill('');
+    await expect(input).toHaveValue('');
+    const color = await input.evaluate(
+      (node) => getComputedStyle(node, '::placeholder').color
+    );
+    expect(color).toBe('rgb(81, 80, 77)');
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+  });
+
+  test('dialog actions satisfy touch targets and outside focus dismisses the example', async ({
+    page,
+  }) => {
+    await blockFlutter(page);
+    await page.setViewportSize({ width: 360, height: 900 });
+    await page.goto('/en/docs/components/dialog');
+    const playground = page.locator('[data-playground="dialog"]');
+    const trigger = playground.getByRole('button', { name: 'Discard' });
+    expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await trigger.click();
+    const dialog = playground.getByRole('dialog');
+    await expect(
+      playground.getByRole('button', { name: 'Discard' })
+    ).toHaveCount(1);
+    await expect(
+      playground.getByRole('button', { name: 'Cancel' })
+    ).toHaveCount(1);
+    expect(
+      (await dialog.getByRole('button', { name: 'Discard' }).boundingBox())
+        ?.height
+    ).toBeGreaterThanOrEqual(44);
+    await playground.getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      playground.getByRole('button', { name: /^(Copy|Copied)$/ })
+    ).toBeFocused();
+  });
+
   for (const slug of PILOTS) {
     for (const preset of PRESETS) {
       for (const theme of THEMES) {

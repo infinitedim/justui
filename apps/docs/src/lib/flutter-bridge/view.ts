@@ -41,7 +41,8 @@ function liveView(controller: unknown, remove: () => void): LiveView {
 function mountReadyView(
   app: FlutterApp,
   host: HTMLElement,
-  config: ViewConfig
+  config: ViewConfig,
+  signal?: AbortSignal
 ): Promise<Result<LiveView>> {
   return new Promise((resolve) => {
     let settled = false;
@@ -67,9 +68,16 @@ function mountReadyView(
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
       if (!result.ok) remove();
       resolve(result);
     };
+    const abort = () => settle(err('the view mount was cancelled'));
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    signal?.addEventListener('abort', abort, { once: true });
     const onReady = (controller: unknown) => {
       // Store the ID before handling a callback made inside addView().
       queueMicrotask(() => {
@@ -91,6 +99,7 @@ function mountReadyView(
         hostElement: host,
         initialData: { config, onReady },
       });
+      if (settled) remove();
     } catch {
       settle(err('the Flutter view could not be added'));
     }
@@ -104,11 +113,14 @@ function mountReadyView(
  */
 export async function mountView(
   host: HTMLElement,
-  config: ViewConfig
+  config: ViewConfig,
+  signal?: AbortSignal
 ): Promise<Result<LiveView>> {
   const parsed = ViewConfigSchema.safeParse(config);
   if (!parsed.success) return err('invalid view config');
+  if (signal?.aborted) return err('the view mount was cancelled');
   const engine = await loadEngine();
   if (!engine.ok) return engine;
-  return mountReadyView(engine.value, host, parsed.data);
+  if (signal?.aborted) return err('the view mount was cancelled');
+  return mountReadyView(engine.value, host, parsed.data, signal);
 }

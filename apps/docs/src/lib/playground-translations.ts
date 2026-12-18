@@ -51,7 +51,8 @@ export const playgroundTranslations = {
     fullWidth: 'Full width',
     leading: 'Leading icon',
     trailing: 'Trailing icon',
-    textHint: 'Enter 1-40 printable ASCII characters.',
+    textHint:
+      'Enter 1-40 printable ASCII characters, including a non-space character.',
     placeholder: 'Placeholder',
     initialValue: 'Initial value',
     validation: 'Validation',
@@ -80,7 +81,8 @@ export const playgroundTranslations = {
     fullWidth: 'Lebar penuh',
     leading: 'Ikon awal',
     trailing: 'Ikon akhir',
-    textHint: 'Masukkan 1-40 karakter ASCII yang dapat ditampilkan.',
+    textHint:
+      'Masukkan 1-40 karakter ASCII yang dapat ditampilkan, minimal satu karakter selain spasi.',
     placeholder: 'Placeholder',
     initialValue: 'Nilai awal',
     validation: 'Validasi',
@@ -111,7 +113,7 @@ export const playgroundTranslations = {
     leading: '\u524d\u7f6e\u56fe\u6807',
     trailing: '\u540e\u7f6e\u56fe\u6807',
     textHint:
-      '\u8bf7\u8f93\u5165 1-40 \u4e2a\u53ef\u6253\u5370 ASCII \u5b57\u7b26\u3002',
+      '\u8bf7\u8f93\u5165 1-40 \u4e2a\u53ef\u6253\u5370 ASCII \u5b57\u7b26\uff0c\u81f3\u5c11\u5305\u542b\u4e00\u4e2a\u975e\u7a7a\u683c\u5b57\u7b26\u3002',
     placeholder: '\u5360\u4f4d\u7b26',
     initialValue: '\u521d\u59cb\u503c',
     validation: '\u9a8c\u8bc1',
