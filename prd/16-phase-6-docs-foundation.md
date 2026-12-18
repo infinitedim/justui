@@ -9,7 +9,7 @@ Areas: `apps/docs/src/app/globals.css`, `apps/docs/src/lib`, `apps/docs/src/app/
 
 Wire the generated tokens into the docs site and rebuild the docs color
 foundation: Tailwind theme mapping, Fumadocs mapping, focus ring, link style,
-forced colors, prefers-contrast, text selection and monochrome code
+forced colors, prefers-contrast, text selection and code
 highlighting. After this phase every docs utility resolves to Ink and Paper,
 while transitional aliases keep old utility names rendering until P7 sweeps
 the components.
@@ -152,13 +152,14 @@ Plus `::selection { background: var(--just-selection); color: var(--just-text-pr
 3. `viewport.themeColor` in `src/app/[lang]/layout.tsx` is set to the light
    and dark canvas values.
 
-### FR-6.6 Monochrome code highlighting
+### FR-6.6 Code highlighting
 
 1. `src/lib/justui-shiki-theme.ts` reads colors from `tokens.generated.ts`
    instead of its own palette.
-2. Mapping on the `sunken` background: keyword textPrimary bold; type
-   textPrimary; string, number and punctuation textSecondary; comment
-   textTertiary italic.
+2. Fenced code uses `sunken` with ink as the default foreground. Use oxblood
+   for keywords, commands and functions, bottle for strings, and cognac for
+   types, constants, numbers and YAML keys. Punctuation stays `textSecondary`
+   and comments stay `textTertiary` italic.
 3. The `--just-syn-*` variables used by the playground (`CodeLines`) map to the
    same roles.
 4. Code stays on IBM Plex Mono and keywords use weight 500 (DP-6, decided
@@ -222,7 +223,7 @@ Plus `::selection { background: var(--just-selection); color: var(--just-text-pr
 | P6.T1  | Import generated CSS, delete hand-written colors, add aliases | P0, P1          |
 | P6.T2  | `@theme` and Fumadocs mapping, `::selection`                  | P6.T1           |
 | P6.T3  | Focus, links, forced colors, prefers-contrast, themeColor     | P6.T2           |
-| P6.T4  | Monochrome Shiki and playground                               | P6.T1           |
+| P6.T4  | Shared syntax palette for Shiki and the playground            | P6.T1           |
 | P6.T4b | Font swap to Plus Jakarta Sans and mono scope (FR-6.7, 6.8)   | P6.T1           |
 | P6.T5  | Tests                                                         | P6.T1 to P6.T4b |
 

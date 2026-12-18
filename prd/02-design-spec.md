@@ -207,7 +207,8 @@ canvas, surface, sunken and raised (dark).
 5. Success is never a border color.
 6. Status color is never used for primary or secondary buttons, links,
    active states, avatars, decorative graphics, category badges, terminal
-   output (except error lines) or syntax highlighting.
+   output (except error lines). Docs syntax highlighting may reuse the
+   oxblood, bottle and cognac hues on Ink and Paper code surfaces.
 7. The three status colors have almost the same OKLCH lightness (0.40 to
    0.42 in light), so under achromatopsia they cannot be told apart by color.
    The shape-plus-text rule is mandatory, not optional.

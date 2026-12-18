@@ -413,7 +413,7 @@ test.describe('AC-6.7 MDX prose link underlines', () => {
 
 test.describe('P6 Shiki surface, keyword weight, and Fumadocs info role', () => {
   for (const theme of THEMES) {
-    test(`renders standalone Shiki on sunken with 500 keywords and monochrome Callout (${theme})`, async ({
+    test(`renders the shared syntax palette on sunken and keeps Callout info neutral (${theme})`, async ({
       page,
     }) => {
       await visitAs(page, 'default', theme);
@@ -432,6 +432,16 @@ test.describe('P6 Shiki surface, keyword weight, and Fumadocs info role', () => 
         .first();
       await expect(keywordSpan).toBeVisible();
       await expect(keywordSpan).toHaveCSS('font-weight', '500');
+      await expect(keywordSpan).toHaveCSS(
+        'color',
+        hexToRgb(roles[theme].error)
+      );
+      await expect(
+        codeBlock.getByText('JustThemeData', { exact: true }).first()
+      ).toHaveCSS('color', hexToRgb(roles[theme].warning));
+      await expect(
+        codeBlock.getByText("'package:flutter/widgets.dart'", { exact: true })
+      ).toHaveCSS('color', hexToRgb(roles[theme].success));
 
       await page.goto('/en/docs/installation');
       const fdInfo = await page.evaluate(() =>
@@ -448,6 +458,50 @@ test.describe('P6 Shiki surface, keyword weight, and Fumadocs info role', () => 
       await expect(calloutIcon).toHaveCSS(
         'fill',
         hexToRgb(roles[theme].textPrimary)
+      );
+
+      const command = page
+        .locator('figure.shiki code span')
+        .filter({ hasText: /^\s*curl\s*$/ })
+        .first();
+      await expect(command).toHaveCSS('color', hexToRgb(roles[theme].error));
+    });
+
+    test(`uses the same syntax colors in the Dart playground (${theme})`, async ({
+      page,
+    }) => {
+      await visitAs(page, 'default', theme);
+      await page.goto('/en/docs/components/button');
+
+      await expect(page.locator('.text-syn-type').first()).toHaveCSS(
+        'color',
+        hexToRgb(roles[theme].warning)
+      );
+      await expect(page.locator('.text-syn-string').first()).toHaveCSS(
+        'color',
+        hexToRgb(roles[theme].success)
+      );
+    });
+  }
+});
+
+test.describe('P6 Shiki YAML palette', () => {
+  for (const theme of THEMES) {
+    test(`highlights YAML keys and values (${theme})`, async ({ page }) => {
+      await visitAs(page, 'neobrutalism', theme);
+      await page.goto('/en/docs/cli-setup');
+
+      const codeBlock = page.locator('figure.shiki').first();
+      await expect(codeBlock).toHaveCSS(
+        'background-color',
+        hexToRgb(roles[theme].sunken)
+      );
+      await expect(
+        codeBlock.getByText('registry_url', { exact: true })
+      ).toHaveCSS('color', hexToRgb(roles[theme].warning));
+      await expect(codeBlock.getByText('default', { exact: true })).toHaveCSS(
+        'color',
+        hexToRgb(roles[theme].success)
       );
     });
   }

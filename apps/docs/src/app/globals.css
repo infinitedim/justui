@@ -38,12 +38,12 @@
   --color-primary-border: var(--just-part-primary-border);
   --color-primary-shadow: var(--just-part-shadow-color);
 
-  /* Syntax highlighting (monochrome roles on sunken) */
-  --color-syn-keyword: var(--just-text-primary);
-  --color-syn-string: var(--just-text-secondary);
-  --color-syn-type: var(--just-text-primary);
-  --color-syn-number: var(--just-text-secondary);
-  --color-syn-comment: var(--just-text-tertiary);
+  /* Syntax highlighting uses the same palette as Shiki. */
+  --color-syn-keyword: var(--just-syn-keyword);
+  --color-syn-string: var(--just-syn-string);
+  --color-syn-type: var(--just-syn-type);
+  --color-syn-number: var(--just-syn-number);
+  --color-syn-comment: var(--just-syn-comment);
 
   /* Scoped Ink and Paper utilities used by landing, catalog, 404, and runner-kit */
   --color-ip-canvas: var(--ip-canvas);
@@ -120,10 +120,10 @@
   --just-primary-fg: var(--just-part-primary-fg);
   --just-primary-border: var(--just-part-primary-border);
   --just-primary-shadow: var(--just-part-shadow-color);
-  --just-syn-keyword: var(--just-text-primary);
-  --just-syn-string: var(--just-text-secondary);
-  --just-syn-type: var(--just-text-primary);
-  --just-syn-number: var(--just-text-secondary);
+  --just-syn-keyword: var(--just-error);
+  --just-syn-string: var(--just-success);
+  --just-syn-type: var(--just-warning);
+  --just-syn-number: var(--just-warning);
   --just-syn-comment: var(--just-text-tertiary);
 }
 

@@ -23,7 +23,7 @@ function wcagContrastRatio(fgHex: string, bgHex: string): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-describe('justui-shiki-theme monochrome Ink and Paper contract', () => {
+describe('justui-shiki-theme Ink and Paper syntax contract', () => {
   const cases = [
     { mode: 'light', theme: justuiLight, modeRoles: roles.light },
     { mode: 'dark', theme: justuiDark, modeRoles: roles.dark },
@@ -39,17 +39,23 @@ describe('justui-shiki-theme monochrome Ink and Paper contract', () => {
         theme.tokenColors.find((rule) => rule.scope.includes(scope));
 
       expect(findRule('keyword')?.settings).toEqual({
-        foreground: modeRoles.textPrimary,
+        foreground: modeRoles.error,
         fontStyle: 'bold',
       });
+      expect(findRule('entity.name.command')?.settings.foreground).toBe(
+        modeRoles.error
+      );
       expect(findRule('entity.name.type')?.settings).toEqual({
-        foreground: modeRoles.textPrimary,
+        foreground: modeRoles.warning,
       });
+      expect(findRule('entity.name.tag.yaml')?.settings.foreground).toBe(
+        modeRoles.warning
+      );
       expect(findRule('string')?.settings).toEqual({
-        foreground: modeRoles.textSecondary,
+        foreground: modeRoles.success,
       });
       expect(findRule('constant.numeric')?.settings).toEqual({
-        foreground: modeRoles.textSecondary,
+        foreground: modeRoles.warning,
       });
       expect(findRule('punctuation')?.settings).toEqual({
         foreground: modeRoles.textSecondary,
@@ -62,7 +68,7 @@ describe('justui-shiki-theme monochrome Ink and Paper contract', () => {
   );
 
   it.each(cases)(
-    'meets >= 7.0 AAA contrast on sunken background in $mode mode',
+    'meets >= 7.0 contrast on code surfaces in $mode mode',
     ({ mode, theme, modeRoles }) => {
       const bg = theme.colors['editor.background'];
       expect(bg).toBe(modeRoles.sunken);
@@ -70,12 +76,14 @@ describe('justui-shiki-theme monochrome Ink and Paper contract', () => {
       const fgRatio = wcagContrastRatio(theme.colors['editor.foreground'], bg);
       expect(fgRatio).toBeGreaterThanOrEqual(7.0);
 
-      for (const rule of theme.tokenColors) {
-        const ratio = wcagContrastRatio(rule.settings.foreground, bg);
-        expect(
-          ratio,
-          `${mode} scope ${rule.scope.join(',')} (${rule.settings.foreground}) on ${bg}`
-        ).toBeGreaterThanOrEqual(7.0);
+      for (const surface of [bg, modeRoles.canvas, modeRoles.surface]) {
+        for (const rule of theme.tokenColors) {
+          const ratio = wcagContrastRatio(rule.settings.foreground, surface);
+          expect(
+            ratio,
+            `${mode} ${rule.scope[0]} on ${surface}`
+          ).toBeGreaterThanOrEqual(7.0);
+        }
       }
     }
   );

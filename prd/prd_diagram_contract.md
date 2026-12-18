@@ -92,7 +92,7 @@ flowchart LR
     direction LR
     P6_T1["P6.T1: Import tokens.generated.css + Aliases"] --> P6_T2["P6.T2: @theme, Fumadocs body & ::selection"]
     P6_T2 --> P6_T3["P6.T3: Focus Ring Var, Links, Forced Colors"]
-    P6_T1 --> P6_T4["P6.T4: Monochrome Shiki (Plex Mono w500)"]
+    P6_T1 --> P6_T4["P6.T4: Shared Shiki and playground syntax palette (Plex Mono w500)"]
     P6_T1 --> P6_T4b["P6.T4b: Swap to Plus_Jakarta_Sans"]
     P6_T3 --> P6_T5["P6.T5: Vitest & Playwright Foundation Tests"]
     P6_T4 --> P6_T5
@@ -774,7 +774,7 @@ class JustThemeData {
 | **Focus Ring Variable (`FR-6.4`)**        | `--just-focus-ring-width`                                                                      | `:root` = `2px`, `.theme-neobrutalism` = `2.5px`, `prefers-contrast: more` = `3px`                                                                   |
 | **Helper `focusRing` (`ui-classes.ts`)**  | `focusRing`                                                                                    | `focus-visible:outline-solid focus-visible:outline-[length:var(--just-focus-ring-width)] focus-visible:outline-offset-2 focus-visible:outline-focus` |
 | **Helper `link` (`ui-classes.ts`)**       | `link` (menggantikan `accentLink`)                                                             | `underline underline-offset-4 decoration-1 hover:decoration-2`                                                                                       |
-| **Shiki Theme (`justui-shiki-theme.ts`)** | Background `sunken` (`#f3f1ef` / `#090807`)                                                    | `keyword`: `textPrimary` bold (`w500`), `type`: `textPrimary`, `string`/`number`/`punctuation`: `textSecondary`, `comment`: `textTertiary` italic    |
+| **Shiki Theme (`justui-shiki-theme.ts`)** | Background `sunken` (`#f3f1ef` / `#090807`)                                                    | Oxblood for keywords and commands, bottle for strings, cognac for types, constants and YAML keys. Punctuation and comments retain neutral roles. |
 
 ---
 

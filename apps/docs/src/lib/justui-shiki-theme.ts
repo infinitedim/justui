@@ -1,7 +1,7 @@
 import { roles } from './tokens.generated';
 
 /**
- * Monochrome Shiki themes for docs code blocks, reading Ink and Paper roles
+ * Shiki themes for docs code blocks, reading Ink and Paper roles
  * from `tokens.generated.ts` so fenced code (Shiki) and the playground
  * (`CodeLines`) share the same contrast-verified palette on `sunken`.
  */
@@ -44,11 +44,16 @@ function build(mode: Mode): JustuiShikiTheme {
     },
     {
       scope: ['string', 'string.quoted', 'punctuation.definition.string'],
-      settings: { foreground: r.textSecondary },
+      settings: { foreground: r.success },
     },
     {
-      scope: ['constant.numeric', 'constant.language', 'constant.character'],
-      settings: { foreground: r.textSecondary },
+      scope: [
+        'constant.numeric',
+        'constant.language',
+        'constant.character',
+        'constant.other.option',
+      ],
+      settings: { foreground: r.warning },
     },
     {
       scope: [
@@ -59,7 +64,15 @@ function build(mode: Mode): JustuiShikiTheme {
         'storage.type',
         'storage.modifier',
       ],
-      settings: { foreground: r.textPrimary, fontStyle: 'bold' },
+      settings: { foreground: r.error, fontStyle: 'bold' },
+    },
+    {
+      scope: [
+        'entity.name.command',
+        'entity.name.function',
+        'support.function',
+      ],
+      settings: { foreground: r.error },
     },
     {
       scope: [
@@ -68,8 +81,9 @@ function build(mode: Mode): JustuiShikiTheme {
         'entity.name.type',
         'entity.name.class',
         'entity.other.inherited-class',
+        'entity.name.tag.yaml',
       ],
-      settings: { foreground: r.textPrimary },
+      settings: { foreground: r.warning },
     },
   ];
 
@@ -85,8 +99,8 @@ function build(mode: Mode): JustuiShikiTheme {
   };
 }
 
-/** Monochrome Ink and Paper Shiki theme for light mode. */
+/** Ink and Paper Shiki theme for light mode. */
 export const justuiLight: JustuiShikiTheme = build('light');
 
-/** Monochrome Ink and Paper Shiki theme for dark mode. */
+/** Ink and Paper Shiki theme for dark mode. */
 export const justuiDark: JustuiShikiTheme = build('dark');
