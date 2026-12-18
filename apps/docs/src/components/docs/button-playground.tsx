@@ -2,15 +2,15 @@
 
 // Client leaf: the playground keeps the chosen props in state.
 import { useState } from 'react';
-import { cn } from '@/lib/cn';
 import {
-  CopyCode,
+  ButtonFallback,
   PropsPanel,
   dartCode,
   type PlaygroundProps,
 } from './button-playground-parts';
-import { JustButtonPreview } from './just-button-preview';
-import { usePresetScope } from './preset-scope';
+import type { Locale } from '@/lib/i18n';
+import { playgroundTranslations } from '@/lib/playground-translations';
+import { PlaygroundShell } from './playground/playground-shell';
 
 const INITIAL: PlaygroundProps = {
   variant: 'primary',
@@ -22,37 +22,30 @@ const INITIAL: PlaygroundProps = {
 };
 
 /** Interactive JustButton playground: props on the left, live button and Dart code. */
-export function ButtonPlayground() {
-  const { scopeClass, toggle } = usePresetScope();
+export function ButtonPlayground({ lang = 'en' }: { lang?: Locale }) {
   const [props, setProps] = useState<PlaygroundProps>(INITIAL);
   const update = (patch: Partial<PlaygroundProps>) =>
     setProps((current) => ({ ...current, ...patch }));
 
   return (
-    <div className="not-prose my-6">
-      <div className="mb-4 flex justify-end">{toggle}</div>
-      <div className="bg-card border-border overflow-hidden rounded-(--just-radius-lg) border-(length:--just-border-width) shadow-sm">
-        <div
-          className={cn(
-            scopeClass,
-            'bg-background text-foreground border-border flex min-h-50 items-center justify-center border-b-(length:--just-border-width) p-8'
-          )}
-        >
-          <div className={cn(props.fullWidth ? 'w-full' : 'w-auto')}>
-            <JustButtonPreview
-              variant={props.variant}
-              size={props.size}
-              loading={props.loading}
-              disabled={props.disabled}
-              fullWidth={props.fullWidth}
-            >
-              {props.loading ? 'Processing...' : props.label}
-            </JustButtonPreview>
-          </div>
-        </div>
-        <PropsPanel props={props} onChange={update} />
-        <CopyCode code={dartCode(props)} />
-      </div>
-    </div>
+    <PlaygroundShell
+      scene="button"
+      lang={lang}
+      props={{
+        ...props,
+        leading: props.leading ?? 'none',
+        trailing: props.trailing ?? 'none',
+      }}
+      code={dartCode(props)}
+      onReset={() => setProps(INITIAL)}
+      controls={
+        <PropsPanel
+          props={props}
+          onChange={update}
+          dictionary={playgroundTranslations[lang]}
+        />
+      }
+      preview={<ButtonFallback props={props} />}
+    />
   );
 }

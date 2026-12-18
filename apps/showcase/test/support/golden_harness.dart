@@ -29,6 +29,8 @@ Future<void> pumpScene(
   required InkPaperMode mode,
   Size size = const Size(320, 160),
   Map<String, Object> strings = const <String, Object>{},
+  Map<String, Object> props = const <String, Object>{},
+  bool settle = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -45,12 +47,13 @@ Future<void> pumpScene(
             preset: preset,
             mode: mode,
             strings: strings,
+            props: props,
           ),
         ),
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 /// Pumps [scene] in the default preset, light mode, at its locked size

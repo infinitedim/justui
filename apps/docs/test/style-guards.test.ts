@@ -43,6 +43,8 @@ const COLOR_ALLOWANCES: Array<{
     counts: {
       'components/atoms/status-message/status-message.tsx': 3,
       'components/docs/just-button-preview.tsx': 2,
+      // Invalid editable playground drafts use the documented error border.
+      'components/docs/playground/controls.tsx': 1,
       'components/organisms/cut-sequence/cut-cli-panel.tsx': 3,
       'components/organisms/not-found-runner/part-lookup-field.tsx': 1,
       'components/runner-kit/kit-fields/kit-fields.tsx': 2,
@@ -77,7 +79,6 @@ const COLOR_ALLOWANCES: Array<{
  * file paths, token/role names, Dart identifiers, and keyboard shortcuts.
  */
 const MONO_ALLOWED: Record<string, number> = {
-  'components/docs/button-playground-parts.tsx': 1,
   'components/docs/checkout-demo-parts.tsx': 1,
   'components/docs/highlight.tsx': 1,
   'components/molecules/search-trigger/search-trigger.tsx': 1,

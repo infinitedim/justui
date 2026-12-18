@@ -1,0 +1,162 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { ButtonPlayground } from '@/components/docs/button-playground';
+import {
+  ComponentPlayground,
+  PLAYGROUND_ADAPTERS,
+} from '@/components/docs/playground/component-playground';
+import { GENERATED_COMPONENTS } from '@/lib/components.generated';
+import { locales } from '@/lib/i18n';
+import { dartString, isPlaygroundText } from '@/lib/playground-code';
+
+describe('Reusable playground adapters', () => {
+  it('installs each pilot in the public registry and in all locales', () => {
+    expect(Object.keys(PLAYGROUND_ADAPTERS).sort()).toEqual([
+      'button',
+      'dialog',
+      'input',
+    ]);
+    for (const slug of Object.keys(PLAYGROUND_ADAPTERS)) {
+      expect(GENERATED_COMPONENTS.some((entry) => entry.slug === slug)).toBe(
+        true
+      );
+      for (const lang of locales) {
+        const mdx = readFileSync(
+          resolve(__dirname, `../content/docs/${lang}/components/${slug}.mdx`),
+          'utf8'
+        );
+        expect(mdx).toContain(
+          `<ComponentPlayground slug="${slug}" lang="${lang}" />`
+        );
+      }
+    }
+  });
+
+  it('keeps invalid drafts out of both the preview and generated Dart', () => {
+    render(<ButtonPlayground />);
+    const label = screen.getByRole('textbox', { name: 'Label' });
+    fireEvent.change(label, { target: { value: "O'Brien $" } });
+    expect(screen.getByRole('button', { name: "O'Brien $" })).toBeVisible();
+    expect(screen.getByText("'O\\'Brien \\$'", { exact: true })).toBeVisible();
+    fireEvent.change(label, { target: { value: '' } });
+    expect(label).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: "O'Brien $" })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByRole('textbox', { name: 'Label' })).toHaveValue('Save');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
+  });
+
+  it('supports radio keyboard selection and isolates multiple instances', () => {
+    const { container } = render(
+      <>
+        <ButtonPlayground />
+        <ButtonPlayground />
+      </>
+    );
+    const [first, second] = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-playground]')
+    );
+    if (!first || !second) throw new Error('Expected two playgrounds');
+    const group = within(first).getByRole('radiogroup', { name: 'Variant' });
+    const primary = within(group).getByRole('radio', { name: 'primary' });
+    primary.focus();
+    fireEvent.keyDown(primary, { key: 'ArrowRight' });
+    expect(
+      within(group).getByRole('radio', { name: 'secondary' })
+    ).toHaveFocus();
+    expect(
+      within(group).getByRole('radio', { name: 'secondary' })
+    ).toHaveAttribute('aria-checked', 'true');
+    expect(
+      within(second).getByRole('radio', { name: 'primary' })
+    ).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(within(first).getByRole('radio', { name: 'neobrutalism' }));
+    expect(
+      within(second).getByRole('radio', { name: 'default' })
+    ).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(within(first).getByRole('button', { name: 'Reset' }));
+    expect(
+      within(first).getByRole('radio', { name: 'neobrutalism' })
+    ).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+describe('Interactive and localized playgrounds', () => {
+  it('preserves fallback input and focus when the stage first fits the live host', () => {
+    let resize: (() => void) | undefined;
+    class ResizeObserverStub {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    try {
+      const { container } = render(
+        <ComponentPlayground slug="input" lang="en" />
+      );
+      const input = screen.getByRole('textbox', { name: 'Project name' });
+      input.focus();
+      fireEvent.change(input, { target: { value: 'Bad name' } });
+      const stage = container.querySelector<HTMLDivElement>('.ink-paper');
+      if (!stage) throw new Error('Missing preview stage');
+      Object.defineProperty(stage, 'clientWidth', {
+        value: 320,
+        configurable: true,
+      });
+      act(() => resize?.());
+      expect(screen.getByRole('textbox', { name: 'Project name' })).toBe(input);
+      expect(input).toHaveValue('Bad name');
+      expect(input).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('resets the interactive Input independently of its configuration', () => {
+    render(<ComponentPlayground slug="input" lang="en" />);
+    const preview = screen.getByRole('textbox', { name: 'Project name' });
+    fireEvent.change(preview, { target: { value: 'Bad name' } });
+    expect(preview).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: 'Initial value' })).toHaveValue(
+      'just_ui'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByRole('textbox', { name: 'Project name' })).toHaveValue(
+      'just_ui'
+    );
+  });
+
+  it('opens the Dialog, traps preview focus and restores its trigger', () => {
+    render(<ComponentPlayground slug="dialog" lang="en" />);
+    const trigger = screen.getByRole('button', { name: 'Discard' });
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Discard changes?' });
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    expect(cancel).toHaveFocus();
+    fireEvent.keyDown(cancel, { key: 'Tab' });
+    const confirm = within(dialog).getByRole('button', { name: 'Discard' });
+    expect(confirm).toHaveFocus();
+    fireEvent.keyDown(confirm, { key: 'Escape' });
+    expect(dialog).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('localizes shared labels', () => {
+    render(<ComponentPlayground slug="button" lang="id" />);
+    expect(screen.getByRole('button', { name: 'Salin' })).toBeVisible();
+    expect(
+      screen.getByRole('radiogroup', { name: 'Preset pratinjau' })
+    ).toBeVisible();
+  });
+
+  it('rejects invalid bridge text and escapes Dart controls', () => {
+    expect(isPlaygroundText('a'.repeat(40))).toBe(true);
+    for (const value of ['', 'a'.repeat(41), 'test\n', '\u4e2d', '\u0000'])
+      expect(isPlaygroundText(value)).toBe(false);
+    expect(dartString('a\u0000\r\t')).toBe("'a\\u{0}\\r\\t'");
+  });
+});

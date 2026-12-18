@@ -1,0 +1,214 @@
+import { expect, test } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
+import {
+  blockFlutter,
+  fontsReady,
+  hasFlutterBundle,
+  PRESETS,
+  THEMES,
+  visitAs,
+} from './helpers';
+
+const PILOTS = ['button', 'input', 'dialog'] as const;
+
+test.describe('Playground fallback visuals', () => {
+  for (const slug of PILOTS) {
+    for (const width of [360, 768, 1280]) {
+      for (const preset of PRESETS) {
+        for (const theme of THEMES) {
+          test(`${slug} ${width} ${preset} ${theme}`, async ({ page }) => {
+            await blockFlutter(page);
+            await visitAs(page, preset, theme);
+            await page.emulateMedia({
+              reducedMotion: 'reduce',
+              colorScheme: theme,
+            });
+            // Fit the full playground so sticky docs chrome cannot cover its crop.
+            await page.setViewportSize({ width, height: 1800 });
+            await page.goto(`/en/docs/components/${slug}`);
+            const playground = page.locator(`[data-playground="${slug}"]`);
+            await expect(
+              playground
+                .getByRole('radio', { name: preset, exact: true })
+                .first()
+            ).toHaveAttribute('aria-checked', 'true');
+            await fontsReady(page);
+            await playground.scrollIntoViewIfNeeded();
+            await expect(playground).toHaveScreenshot(
+              `${slug}-${width}-${preset}-${theme}.png`
+            );
+            expect(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth
+              )
+            ).toBe(true);
+          });
+        }
+      }
+    }
+  }
+});
+
+test.describe('Playground controls and behavior', () => {
+  test('edits the button, copies the current Dart, and resets locally', async ({
+    page,
+    context,
+  }) => {
+    await blockFlutter(page);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/en/docs/components/button');
+    const sandbox = page.locator('[data-playground="button"]');
+    const label = sandbox.getByRole('textbox', { name: 'Label' });
+    await label.fill("O'Brien");
+    await expect(
+      sandbox.getByRole('button', { name: "O'Brien" })
+    ).toBeVisible();
+    await sandbox.getByRole('radio', { name: 'destructive' }).click();
+    await sandbox.getByRole('button', { name: 'Copy', exact: true }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      "label: 'O\\'Brien'"
+    );
+    await sandbox.getByRole('radio', { name: 'neobrutalism' }).click();
+    await sandbox.getByRole('button', { name: 'Reset' }).click();
+    await expect(label).toHaveValue('Save');
+    await expect(
+      sandbox.getByRole('radio', { name: 'neobrutalism' })
+    ).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('validates Input and restores Dialog focus with keyboard', async ({
+    page,
+  }) => {
+    await blockFlutter(page);
+    await page.goto('/en/docs/components/input');
+    const input = page
+      .locator('[data-playground="input"]')
+      .getByRole('textbox', { name: 'Project name' });
+    await input.fill('Bad name');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await page.goto('/en/docs/components/dialog');
+    const sandbox = page.locator('[data-playground="dialog"]');
+    const trigger = sandbox.getByRole('button', { name: 'Discard' });
+    await trigger.click();
+    const dialog = sandbox.getByRole('dialog', { name: 'Discard changes?' });
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Discard' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+
+  test('keeps a narrow preview and long button contents within the page', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    const flutterRequests: Array<string> = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/flutter/'))
+        flutterRequests.push(request.url());
+    });
+    await page.goto('/en/docs/components/button');
+    const playground = page.locator('[data-playground="button"]');
+    await playground
+      .getByRole('textbox', { name: 'Label' })
+      .fill('W'.repeat(40));
+    await playground.getByRole('radio', { name: 'xl' }).click();
+    await expect(
+      playground.getByRole('button', { name: 'W'.repeat(40) })
+    ).toBeVisible();
+    await expect(playground.locator('[data-live-part]')).toHaveAttribute(
+      'data-state',
+      'fallback'
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+    expect(flutterRequests).toEqual([]);
+  });
+});
+
+test.describe('Playground accessibility', () => {
+  for (const slug of PILOTS) {
+    for (const preset of PRESETS) {
+      for (const theme of THEMES) {
+        test(`${slug} fallback accessibility ${preset} ${theme}`, async ({
+          page,
+        }) => {
+          await blockFlutter(page);
+          await visitAs(page, preset, theme);
+          await page.goto(`/en/docs/components/${slug}`);
+          const playground = page.locator(`[data-playground="${slug}"]`);
+          await expect(playground).toBeVisible();
+          const results = await new AxeBuilder({ page })
+            .include(`[data-playground="${slug}"]`)
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            .analyze();
+          expect(results.violations).toEqual([]);
+        });
+      }
+    }
+  }
+});
+
+test.describe('Live Flutter playground', () => {
+  test('button updates the real Flutter view from the same controls', async ({
+    page,
+  }) => {
+    test.skip(!hasFlutterBundle(), 'no Flutter bundle: run flutter:build');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en/docs/components/button');
+    const playground = page.locator('[data-playground="button"]');
+    await playground.scrollIntoViewIfNeeded();
+    const live = playground.locator('[data-live-part="button"]');
+    await expect(live).toHaveAttribute('data-state', 'live', {
+      timeout: 30_000,
+    });
+    await playground.getByRole('textbox', { name: 'Label' }).fill('Send draft');
+    await playground.getByRole('radio', { name: 'secondary' }).click();
+    await expect(live).toHaveAttribute('data-state', 'live', {
+      timeout: 30_000,
+    });
+    await expect(
+      live
+        .locator('[data-live-host]')
+        .getByRole('button', { name: 'Send draft', exact: true })
+    ).toBeVisible();
+    await expect(
+      playground.getByRole('region', { name: 'Dart', exact: true })
+    ).toContainText('secondary');
+  });
+});
+
+test('input and dialog expose their actual Flutter controls', async ({
+  page,
+}) => {
+  test.skip(!hasFlutterBundle(), 'no Flutter bundle: run flutter:build');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/en/docs/components/input');
+  const input = page.locator('[data-playground="input"] [data-live-part]');
+  await input.scrollIntoViewIfNeeded();
+  await expect(input).toHaveAttribute('data-state', 'live', {
+    timeout: 30_000,
+  });
+  await expect(
+    input.locator('[data-live-host]').getByRole('textbox')
+  ).toBeVisible();
+  await page.goto('/en/docs/components/dialog');
+  const dialog = page.locator('[data-playground="dialog"] [data-live-part]');
+  await dialog.scrollIntoViewIfNeeded();
+  await expect(dialog).toHaveAttribute('data-state', 'live', {
+    timeout: 30_000,
+  });
+  const host = dialog.locator('[data-live-host]');
+  await host.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(
+    host.getByRole('button', { name: 'Cancel', exact: true })
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(
+    host.getByRole('button', { name: 'Cancel', exact: true })
+  ).toHaveCount(0);
+});

@@ -4,6 +4,7 @@ import { ButtonPlayground } from '@/components/docs/button-playground';
 import { CheckoutDemo } from '@/components/docs/checkout-demo';
 import { ColorRoleTable } from '@/components/docs/color-role-table';
 import { JustButtonPreview } from '@/components/docs/just-button-preview';
+import { ComponentPlayground } from '@/components/docs/playground/component-playground';
 
 /**
  * Global component map available to MDX content.
@@ -14,6 +15,7 @@ export const mdxComponents = {
   Tabs,
   Tab,
   ButtonPlayground,
+  ComponentPlayground,
   CheckoutDemo,
   ColorRoleTable,
   JustButtonPreview,

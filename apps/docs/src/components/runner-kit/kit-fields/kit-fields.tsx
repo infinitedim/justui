@@ -1,8 +1,8 @@
 'use client';
 
 // Client leaf: the input validates as the visitor types.
-import { useId, useState } from 'react';
-import { ChevronDown, OctagonX } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { ChevronDown, OctagonX, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { kitField, kitFieldLabel } from '@/lib/kit-classes';
 import { isKitInputValid } from './input-validation';
@@ -21,35 +21,61 @@ export function KitInput({
   rule,
   errorMessage,
   type = 'text',
+  placeholder,
+  disabled,
+  readOnly,
+  clearLabel,
   className,
 }: KitInputProps) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [localValue, setLocalValue] = useState(defaultValue ?? '');
   const value = controlledValue ?? localValue;
   const invalid = !isKitInputValid(rule, value);
+  function change(next: string) {
+    if (controlledValue === undefined) setLocalValue(next);
+    onValueChange?.(next);
+  }
   return (
     <div className={cn('flex w-full flex-col gap-1.5', className)}>
       <label htmlFor={id} className={kitFieldLabel}>
         {label}
       </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        spellCheck={false}
-        autoComplete="off"
-        onChange={(event) => {
-          const next = event.currentTarget.value;
-          if (controlledValue === undefined) setLocalValue(next);
-          onValueChange?.(next);
-        }}
-        aria-invalid={invalid}
-        aria-describedby={invalid ? `${id}-error` : undefined}
-        className={cn(
-          kitField,
-          invalid && 'border-ip-error border-(length:--ip-error-width)'
-        )}
-      />
+      <div className="relative w-full">
+        <input
+          ref={input}
+          id={id}
+          type={type}
+          value={value}
+          placeholder={placeholder}
+          disabled={disabled}
+          readOnly={readOnly}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(event) => change(event.currentTarget.value)}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? `${id}-error` : undefined}
+          className={cn(
+            kitField,
+            invalid && 'border-ip-error border-(length:--ip-error-width)',
+            (disabled === true || readOnly === true) && 'bg-ip-sunken',
+            clearLabel && value && 'pr-11'
+          )}
+        />
+        {clearLabel && value && !disabled && !readOnly ? (
+          <button
+            type="button"
+            aria-label={clearLabel}
+            onClick={() => {
+              change('');
+              input.current?.focus();
+            }}
+            className="text-ip-text-primary absolute inset-y-0 right-0 flex min-w-10 items-center justify-center"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
       {invalid ? (
         <p
           id={`${id}-error`}

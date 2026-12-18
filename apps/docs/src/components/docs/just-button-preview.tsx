@@ -59,6 +59,9 @@ export function JustButtonPreview({
       type="button"
       disabled={inert}
       aria-busy={loading || undefined}
+      aria-label={
+        loading && typeof children === 'string' ? children : undefined
+      }
       className={cn(
         'just-press inline-flex items-center justify-center gap-2 rounded-(--just-radius-md) font-medium',
         VARIANT[variant],

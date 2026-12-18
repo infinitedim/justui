@@ -5,6 +5,7 @@ import 'package:just_ui_core/src/components/input/just_input.dart';
 import 'package:just_ui_core/src/components/input/just_input_style.dart';
 
 import '../scene.dart';
+import '../playground_props.dart';
 
 /// Part 15, input: the project name field, like `KitPart` `input`.
 ///
@@ -12,6 +13,21 @@ import '../scene.dart';
 /// rule as the React `KitInput` (`project`); an invalid value shows the
 /// `badProject` message. The 240 px cap is the demo's `max-w-60`.
 Widget inputScene(BuildContext context, SceneContext scene) {
+  if (scene.props.isNotEmpty) {
+    final PlaygroundProps props = PlaygroundProps(scene.props);
+    final String initial = props.text('initialValue', 'just_ui');
+    return Center(
+      child: SizedBox(
+        width: 240,
+        child: _PlaygroundInput(
+          key: ValueKey<String>(initial),
+          initial: initial,
+          props: props,
+          errorMessage: scene.strings.text('badProject'),
+        ),
+      ),
+    );
+  }
   return ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 240),
     child: _ProjectField(
@@ -19,6 +35,54 @@ Widget inputScene(BuildContext context, SceneContext scene) {
       errorMessage: scene.strings.text('badProject'),
     ),
   );
+}
+
+class _PlaygroundInput extends StatefulWidget {
+  const _PlaygroundInput({
+    super.key,
+    required this.initial,
+    required this.props,
+    required this.errorMessage,
+  });
+  final String initial;
+  final PlaygroundProps props;
+  final String errorMessage;
+
+  @override
+  State<_PlaygroundInput> createState() => _PlaygroundInputState();
+}
+
+class _PlaygroundInputState extends State<_PlaygroundInput> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final PlaygroundProps props = widget.props;
+    final bool invalid =
+        props.flag('validation') && !_projectRule.hasMatch(_controller.text);
+    return SizedBox(
+      width: 240,
+      child: JustInput(
+        label: props.text('label', 'Project name'),
+        hint: props.text('hint', 'my_project'),
+        controller: _controller,
+        enabled: !props.flag('disabled'),
+        readOnly: props.flag('readOnly'),
+        showClearButton:
+            props.flag('showClearButton') && !props.flag('readOnly'),
+        errorText: invalid ? widget.errorMessage : null,
+        onChanged: (_) => setState(() {}),
+      ),
+    );
+  }
 }
 
 /// The `project` rule of the React `KitInput`.

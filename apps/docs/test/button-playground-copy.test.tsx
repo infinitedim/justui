@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CopyCode,
   PropsPanel,
+  dartCode,
 } from '@/components/docs/button-playground-parts';
 import {
   ConfirmDiscard,
@@ -14,6 +15,27 @@ import { SegmentedToggle } from '@/components/molecules/segmented-toggle';
 
 const snippet = "JustButton(label: 'Save')";
 const editedSnippet = "JustButton(label: 'Send')";
+
+describe('Button playground code parity', () => {
+  it('escapes Dart string syntax in a custom label', () => {
+    const code = dartCode({
+      variant: 'primary',
+      size: 'md',
+      label: "O'Brien \\ $price\nNext",
+      loading: false,
+      disabled: false,
+      fullWidth: false,
+    });
+    expect(code).toContain("label: 'O\\'Brien \\\\ \\$price\\nNext',");
+  });
+
+  it('keeps the name of a loading button available to assistive technology', () => {
+    render(<JustButtonPreview loading>Save</JustButtonPreview>);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+  });
+});
 
 function clipboardWith(writeText: (text: string) => Promise<void>) {
   vi.stubGlobal('navigator', { clipboard: { writeText } });
@@ -221,17 +243,18 @@ describe('Docs UI Ink and Paper font scope', () => {
       </div>
     );
 
-    const input = screen.getByLabelText('label');
+    const input = screen.getByLabelText('Label');
     expect(input).not.toHaveClass('font-mono', 'outline-none', 'focus:ring-2');
-    expect(screen.getByText('variant')).not.toHaveClass('font-mono');
+    expect(screen.getByText('Variant')).not.toHaveClass('font-mono');
     expect(screen.getByRole('button', { name: 'Copy' })).not.toHaveClass(
       'font-mono'
     );
-    expect(screen.getByRole('button', { name: 'primary' })).toHaveClass(
+    expect(screen.getByRole('radio', { name: 'primary' })).toHaveClass(
       'bg-inverse',
       'text-on-inverse'
     );
-    expect(screen.getByRole('button', { name: 'isLoading' })).toHaveClass(
+    fireEvent.click(screen.getByText('Advanced options'));
+    expect(screen.getByRole('checkbox', { name: 'Loading' })).not.toHaveClass(
       'font-mono'
     );
   });

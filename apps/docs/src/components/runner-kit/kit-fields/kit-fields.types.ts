@@ -1,5 +1,5 @@
 /** Validation rule applied while the visitor types. */
-export type KitInputRule = 'project' | 'email';
+export type KitInputRule = 'project' | 'email' | 'none';
 
 interface KitInputFieldProps {
   label: string;
@@ -7,6 +7,10 @@ interface KitInputFieldProps {
   /** Shown with an error icon when the value breaks the rule. */
   errorMessage: string;
   type?: 'text' | 'email';
+  placeholder?: string;
+  disabled?: boolean;
+  readOnly?: boolean;
+  clearLabel?: string;
   className?: string;
 }
 

@@ -1,0 +1,134 @@
+// ignore_for_file: implementation_imports
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:just_ui_core/just_ui_core.dart';
+import 'package:just_ui_core/src/components/button/just_button.dart';
+import 'package:just_ui_core/src/components/input/just_input.dart';
+import 'package:showcase/scenes/playground_props.dart';
+import 'package:showcase/theme/ink_paper_theme.dart';
+
+import '../support/golden_harness.dart';
+
+void main() {
+  test('playground props keep defaults for invalid values', () {
+    const PlaygroundProps props = PlaygroundProps(<String, Object>{
+      'label': 'Bad\n',
+      'disabled': 'true',
+      'size': 'unknown',
+    });
+    expect(props.text('label', 'Save'), 'Save');
+    expect(props.flag('disabled'), isFalse);
+  });
+
+  for (final bool fullWidth in <bool>[false, true]) {
+    testWidgets(
+      'long button labels fit the fixed preview (fullWidth: $fullWidth)',
+      (WidgetTester tester) async {
+        await pumpScene(
+          tester,
+          scene: 'button',
+          preset: .neobrutalism,
+          mode: .light,
+          size: const Size(352, 376),
+          props: <String, Object>{
+            'label': 'W' * 40,
+            'size': 'xl',
+            'leading': 'add',
+            'trailing': 'arrowForward',
+            'fullWidth': fullWidth,
+          },
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final (JustThemePreset preset, InkPaperMode mode) in goldenCombos) {
+    testWidgets(
+      'Button playground applies validated props (${comboName(preset, mode)})',
+      (WidgetTester tester) async {
+        await pumpScene(
+          tester,
+          scene: 'button',
+          preset: preset,
+          mode: mode,
+          size: const Size(352, 376),
+          props: const <String, Object>{
+            'label': 'Delete item',
+            'variant': 'destructive',
+            'size': 'lg',
+            'fullWidth': true,
+            'disabled': true,
+            'leading': 'add',
+          },
+        );
+        final JustButton button = tester.widget<JustButton>(
+          find.byType(JustButton),
+        );
+        expect(button.label, 'Delete item');
+        expect(button.variant.name, 'destructive');
+        expect(button.size.name, 'lg');
+        expect(button.isDisabled, isTrue);
+        expect(button.isFullWidth, isTrue);
+        expect(button.leading, isNotNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Input playground validates editable text (${comboName(preset, mode)})',
+      (WidgetTester tester) async {
+        await pumpScene(
+          tester,
+          scene: 'input',
+          preset: preset,
+          mode: mode,
+          size: const Size(352, 376),
+          props: const <String, Object>{
+            'label': 'Project',
+            'hint': 'my_project',
+            'initialValue': 'just_ui',
+            'validation': true,
+          },
+        );
+        expect(
+          tester.widget<JustInput>(find.byType(JustInput)).controller?.text,
+          'just_ui',
+        );
+        await tester.enterText(find.byType(EditableText), 'Bad name');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Use lowercase letters, numbers and underscores.'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Dialog playground opens and dismisses (${comboName(preset, mode)})',
+      (WidgetTester tester) async {
+        await pumpScene(
+          tester,
+          scene: 'dialog',
+          preset: preset,
+          mode: mode,
+          size: const Size(352, 376),
+          props: const <String, Object>{
+            'title': 'Delete draft?',
+            'position': 'center',
+            'barrierDismissable': false,
+          },
+        );
+        await tester.tap(find.text('Discard'));
+        await tester.pumpAndSettle();
+        expect(find.text('Delete draft?'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Delete draft?'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}
