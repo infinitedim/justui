@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeFlutter, removeFakeFlutter } from './support/fake-flutter';
 
@@ -169,5 +175,59 @@ describe('LivePart and the theme', () => {
     await waitFor(() => expect(part.dataset.state).toBe('fallback'));
     act(() => document.documentElement.removeAttribute('data-theme-switching'));
     await waitFor(() => expect(part.dataset.state).toBe('live'));
+  });
+});
+
+describe('LivePart playground lifecycle', () => {
+  it('preserves the fallback when enabling and removes a view when disabling', async () => {
+    const fake = installFakeFlutter();
+    const { LivePart } = await import('@/components/molecules/live-part');
+    const view = (enabled: boolean) => (
+      <LivePart scene="input" lang="en" enabled={enabled}>
+        <input aria-label="Project" defaultValue="just_ui" />
+      </LivePart>
+    );
+    const { container, rerender } = render(view(false));
+    const part = container.querySelector('[data-live-part]');
+    const input = screen.getByRole('textbox', { name: 'Project' });
+    expect(fake.app.addView).not.toHaveBeenCalled();
+    rerender(view(true));
+    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'));
+    rerender(view(false));
+    expect(part).toHaveAttribute('data-state', 'fallback');
+    expect(screen.getByRole('textbox', { name: 'Project' })).toBe(input);
+    expect(fake.app.removeView).toHaveBeenCalledWith(1);
+    rerender(view(true));
+    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'));
+    expect(fake.app.addView).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not replace an already focused fallback while a view is pending', async () => {
+    const fake = installFakeFlutter({ ready: false });
+    const { LivePart } = await import('@/components/molecules/live-part');
+    const { container } = render(
+      <LivePart scene="input" lang="en" preserveFallbackOnFocus>
+        <input aria-label="Project" defaultValue="just_ui" />
+      </LivePart>
+    );
+    await waitFor(() => expect(fake.app.addView).toHaveBeenCalledTimes(1));
+    const input = screen.getByRole('textbox', { name: 'Project' });
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: 'Updated' } });
+    const initial = fake.initialData[0];
+    if (typeof initial !== 'object' || initial === null)
+      throw new Error('Missing initial data');
+    const ready: unknown = Reflect.get(initial, 'onReady');
+    if (typeof ready !== 'function') throw new Error('Missing ready callback');
+    act(() => {
+      Reflect.apply(ready, undefined, [fake.controller]);
+    });
+    await waitFor(() => expect(fake.app.removeView).toHaveBeenCalledWith(1));
+    expect(container.querySelector('[data-live-part]')).toHaveAttribute(
+      'data-state',
+      'fallback'
+    );
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('Updated');
   });
 });

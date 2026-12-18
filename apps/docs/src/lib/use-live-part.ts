@@ -42,7 +42,8 @@ function onIdle(run: () => void): void {
 export function useLivePart(
   wrapper: RefObject<HTMLElement | null>,
   host: RefObject<HTMLElement | null>,
-  config: ViewConfig
+  config: ViewConfig,
+  enabled = true
 ): boolean {
   const [view, setView] = useState<LiveView | null>(null);
   const [shownKey, setShownKey] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export function useLivePart(
   useEffect(() => {
     const box = wrapper.current;
     const target = host.current;
-    if (!box || !target || !canRunFlutter()) return undefined;
+    if (!enabled || !box || !target || !canRunFlutter()) return undefined;
     let current: LiveView | null = null;
     let mounting = false;
     let disposed = false;
@@ -100,12 +101,12 @@ export function useLivePart(
       disposed = true;
       observer.disconnect();
       window.clearTimeout(removeTimer);
-      current?.remove();
+      unmount();
     };
-  }, [wrapper, host, scene]);
+  }, [wrapper, host, scene, enabled]);
 
   useEffect(() => {
-    if (!view || shownKey === key) return undefined;
+    if (!enabled || !view || shownKey === key) return undefined;
     let stale = false;
     const { preset, theme, locale, strings, props } = latest.current;
     void (async () => {
@@ -115,7 +116,7 @@ export function useLivePart(
     return () => {
       stale = true;
     };
-  }, [view, key, shownKey]);
+  }, [view, key, shownKey, enabled]);
 
-  return view !== null && shownKey === key;
+  return enabled && view !== null && shownKey === key;
 }

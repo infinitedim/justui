@@ -3,7 +3,7 @@
 // Client leaf: the Flutter view needs refs, effects, the visitor's preset
 // and the resolved theme.
 import { useTheme } from 'next-themes';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { usePreset } from '@/components/providers';
 import { cn } from '@/lib/cn';
 import { getKitDictionary, type KitDictionary } from '@/lib/kit-translations';
@@ -49,6 +49,8 @@ export function LivePart({
   lang,
   preset,
   props,
+  enabled = true,
+  preserveFallbackOnFocus = false,
   children,
   className,
 }: LivePartProps) {
@@ -57,14 +59,20 @@ export function LivePart({
   const switching = useThemeSwitching();
   const wrapper = useRef<HTMLDivElement | null>(null);
   const host = useRef<HTMLDivElement | null>(null);
-  const shown = useLivePart(wrapper, host, {
-    scene,
-    preset: preset ?? visitor.preset,
-    theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-    locale: lang,
-    strings: kitStrings(getKitDictionary(lang)),
-    props,
-  });
+  const [engaged, setEngaged] = useState(false);
+  const shown = useLivePart(
+    wrapper,
+    host,
+    {
+      scene,
+      preset: preset ?? visitor.preset,
+      theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+      locale: lang,
+      strings: kitStrings(getKitDictionary(lang)),
+      props,
+    },
+    enabled && !engaged
+  );
   const live = shown && !switching;
   return (
     <div
@@ -76,6 +84,9 @@ export function LivePart({
       <div
         inert={live}
         aria-hidden={live ? true : undefined}
+        onFocusCapture={() => {
+          if (preserveFallbackOnFocus && !live) setEngaged(true);
+        }}
         className="w-full transition-opacity duration-150 group-data-[state=live]/live:opacity-0 motion-reduce:transition-none"
       >
         {children}

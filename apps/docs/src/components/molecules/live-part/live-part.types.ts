@@ -12,6 +12,10 @@ export interface LivePartProps {
   preset?: JustUIPreset;
   /** Scene props (playground controls). */
   props?: Record<string, boolean | number | string>;
+  /** False when the fixed-size host cannot fit the preview stage. */
+  enabled?: boolean;
+  /** Keep the fallback if the visitor starts using it before Flutter is ready. */
+  preserveFallbackOnFocus?: boolean;
   /** The React part: rendered on the server and kept as the fallback. */
   children: ReactNode;
   className?: string;
