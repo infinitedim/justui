@@ -292,6 +292,10 @@ enum Commands {
         #[arg(long)]
         dir: Option<PathBuf>,
     },
+
+    /// Generate a new registry signing seed and its public key (internal utility)
+    #[command(name = "generate-registry-key", hide = true)]
+    GenerateRegistryKey,
 }
 
 use commands::preset::PresetSubcommands;
@@ -446,6 +450,7 @@ async fn main() -> ExitCode {
         } => commands::preset::run(subcommand, name, apply, list, info, auto_yes),
         Commands::Doctor => commands::doctor::run(),
         Commands::SignRegistry { dir } => sign_registry_command(dir),
+        Commands::GenerateRegistryKey => generate_registry_key_command(),
     };
 
     if let Some(e) = utils::logger::take_stdout_error() {
@@ -462,6 +467,26 @@ async fn main() -> ExitCode {
     }
 
     finish_output()
+}
+
+fn generate_registry_key_command() -> anyhow::Result<()> {
+    let keypair = ed25519_compact::KeyPair::generate();
+    let seed = keypair.sk.seed();
+    let seed_hex = hex::encode(seed.as_ref());
+    let public_key = keypair.pk.as_ref();
+
+    println!("JUSTUI_REGISTRY_SIGNING_SEED={seed_hex}");
+    println!("JUSTUI_REGISTRY_PUBKEY = &[");
+    for chunk in public_key.chunks(8) {
+        let bytes = chunk
+            .iter()
+            .map(|byte| format!("0x{byte:02x}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        println!("    {bytes},");
+    }
+    println!("];");
+    Ok(())
 }
 
 fn sign_registry_command(dir: Option<PathBuf>) -> anyhow::Result<()> {
