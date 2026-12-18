@@ -28,19 +28,19 @@
           {
             "name": "just_button_style.dart",
             "path": "components/button/just_button_style.dart",
-            "checksum": "sha256:e9fe823ad5feae84397215b10e2ab5d4b31365520b371c5f295fd7f9b54694fc"
+            "checksum": "sha256:1b1aac78d31489f4baf8fc715e9bf6692934654eaf6b0117ef48ae1b49c5b2d0"
           }
         ],
         "default": [
           {
             "name": "just_button.dart",
             "path": "components/button/default/just_button.dart",
-            "checksum": "sha256:4ea3a6a4f9c4222d7e679938be608ecf15452ba04cc0c7656ca1f98b46317921"
+            "checksum": "sha256:5da9fb1ba84f7278f6d346471156110fd07b70db59574811dab34d35bef1af03"
           },
           {
             "name": "just_icon_button.dart",
             "path": "components/button/default/just_icon_button.dart",
-            "checksum": "sha256:7e59257a9a4e94e936e9627ef72462c742fbb10ab4fa9430b5d79e2bc0acacc3"
+            "checksum": "sha256:3204366741b40a2737241500f52f8281752bc71adf3e2a482d348bd337ff949e"
           }
         ]
       },
@@ -67,7 +67,7 @@
           {
             "name": "just_icon_button.dart",
             "path": "components/button/default/just_icon_button.dart",
-            "checksum": "sha256:7e59257a9a4e94e936e9627ef72462c742fbb10ab4fa9430b5d79e2bc0acacc3"
+            "checksum": "sha256:3204366741b40a2737241500f52f8281752bc71adf3e2a482d348bd337ff949e"
           }
         ]
       },
@@ -82,7 +82,9 @@
       "description": "Interactive text field component with dynamic label animations and form state bindings.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -106,7 +108,7 @@
           {
             "name": "just_input.dart",
             "path": "components/input/default/just_input.dart",
-            "checksum": "sha256:15aaeaed27907569dbb1e553de408e9533863e161033ee10fbf7bd0be57015c2"
+            "checksum": "sha256:813cd016d4878e27f0f1016d2df1f7ee9e46a42937e7f35fdba2c55f2ca450e6"
           }
         ]
       },
@@ -133,14 +135,14 @@
           {
             "name": "just_badge_variants.dart",
             "path": "components/badge/just_badge_variants.dart",
-            "checksum": "sha256:5cccf772fdeecec5ac32f4a3589c2421671cb9b3374e44e5c058b15919763822"
+            "checksum": "sha256:a7a1f2750981ac98b2533e9c459f35b410ddfba2ce9b22297a1ea8cdc9016d58"
           }
         ],
         "default": [
           {
             "name": "just_badge.dart",
             "path": "components/badge/default/just_badge.dart",
-            "checksum": "sha256:6e998fc1925d8545565220794a594ce56b6c704765ddc37804a9023f9c16f89d"
+            "checksum": "sha256:e567d5a476d213f1c81a7a18402f0bf5efc70e2d7bddade89f562d6ab294b918"
           }
         ]
       },
@@ -177,12 +179,12 @@
           {
             "name": "just_avatar.dart",
             "path": "components/avatar/default/just_avatar.dart",
-            "checksum": "sha256:26e8c24b14ca764e3d635615fdce9fbe1ae764f180089d9bc786e29be53a5890"
+            "checksum": "sha256:7a5507baa340212979ef5ad204f163af54ee9479c1a96cd8c308f8a46b9e8f30"
           },
           {
             "name": "just_avatar_group.dart",
             "path": "components/avatar/default/just_avatar_group.dart",
-            "checksum": "sha256:3cf26bfd25ca2d565292deca2eb14332d1251715cdb718bf6e391d764af7f90f"
+            "checksum": "sha256:7fa7916ecd710eabc9f080ddcf4847ec1333c5e287ddd3acb3a7cdb95f67ce41"
           }
         ]
       },
@@ -206,7 +208,7 @@
           {
             "name": "just_avatar_group.dart",
             "path": "components/avatar/default/just_avatar_group.dart",
-            "checksum": "sha256:3cf26bfd25ca2d565292deca2eb14332d1251715cdb718bf6e391d764af7f90f"
+            "checksum": "sha256:7fa7916ecd710eabc9f080ddcf4847ec1333c5e287ddd3acb3a7cdb95f67ce41"
           }
         ]
       },
@@ -243,7 +245,7 @@
           {
             "name": "just_checkbox.dart",
             "path": "components/checkbox/default/just_checkbox.dart",
-            "checksum": "sha256:261a534c04dae4950727b5488eca35c20cb03ca4e1bdd0c6296c525ae47b29e4"
+            "checksum": "sha256:e717ca9d1f54d7ddec4c20af5ccb9dfbfcc7d95512038d9e75fb351212fb389d"
           }
         ]
       },
@@ -280,7 +282,7 @@
           {
             "name": "just_radio.dart",
             "path": "components/radio/default/just_radio.dart",
-            "checksum": "sha256:deb76d0bfc0d2f5f48c4e73d3930ed7dedbcd25971f9b9b7d21868aa0c5cfbbf"
+            "checksum": "sha256:ba114ae8709c85c065779aea31f132864d84f95734f3e7444e12cab641878e50"
           },
           {
             "name": "just_radio_group.dart",
@@ -346,7 +348,7 @@
           {
             "name": "just_switch.dart",
             "path": "components/switch/default/just_switch.dart",
-            "checksum": "sha256:91873b342134a473d2c0b56168f2510b6a4ea9b5e61474d17907fff8d958e0db"
+            "checksum": "sha256:d6437426046461a79f3108f3780c1d08b4d620418ca69ecd507abd5f56b3bb91"
           }
         ]
       },
@@ -383,7 +385,7 @@
           {
             "name": "just_card.dart",
             "path": "components/card/default/just_card.dart",
-            "checksum": "sha256:02813874c1b05fc7d8a31f0c7afa74dc5dffe7d3c856d3451cd2063990773004"
+            "checksum": "sha256:86153a0d176528f0ddc2a16c25b7ea96a7035b414da3a4cbe1bc38617c8a1150"
           }
         ]
       },
@@ -417,7 +419,7 @@
           {
             "name": "just_separator.dart",
             "path": "components/separator/default/just_separator.dart",
-            "checksum": "sha256:9e52a74d9f19f6e0286084fb9f66c273b00007b63933123c0474597fea6089b1"
+            "checksum": "sha256:5a1d214f37da74ca6c1e587bfe553614c35e18cc5dda907b744a49703dbec8db"
           }
         ]
       },
@@ -454,7 +456,7 @@
           {
             "name": "just_scroll_area.dart",
             "path": "components/scroll/default/just_scroll_area.dart",
-            "checksum": "sha256:4b5f7940703873ac59cab451470e679a661ceca3f17c9c139b2e159533d28100"
+            "checksum": "sha256:447f2142795cac24f78771a37a08b97fb821fc04bc70d6c01d6de102e3acd5fe"
           }
         ]
       },
@@ -495,7 +497,7 @@
           {
             "name": "just_resizable.dart",
             "path": "components/resizable/default/just_resizable.dart",
-            "checksum": "sha256:43903b9d5b28956f5e493c3419c5e29ce2d60db5a2e723d94340786c93751fe1"
+            "checksum": "sha256:0d03ebc404761444d2d77a387c297f10219a5c1a3fb45637918dce0c688fc9e4"
           }
         ]
       },
@@ -525,7 +527,7 @@
           {
             "name": "just_carousel_theme.dart",
             "path": "components/carousel/just_carousel_theme.dart",
-            "checksum": "sha256:d7ce41c528791534290dc685a9ca722f9e5365316d95f684dabe7a7b392718b3"
+            "checksum": "sha256:8085a57573893a6e43f91699206d3093cc3d79d5e2b411b196a33c1285e61b19"
           },
           {
             "name": "just_carousel_style.dart",
@@ -537,7 +539,7 @@
           {
             "name": "just_carousel.dart",
             "path": "components/carousel/default/just_carousel.dart",
-            "checksum": "sha256:79e5d63e5b9a7a3b8d2b37d7a0bf1d322a1bc37ed16d2c068ad7c8f46975ee21"
+            "checksum": "sha256:a67ce25a6806947817a2a9a332b596eeda800bf6f31d433196f820360128b494"
           }
         ]
       },
@@ -582,7 +584,7 @@
           {
             "name": "_shared_focus_indicator.dart",
             "path": "components/shared/default/_shared_focus_indicator.dart",
-            "checksum": "sha256:cca71515d81ff2dd746947a40d20c6429e2c2a11480fe7c96fe69b366219757d"
+            "checksum": "sha256:7ae778b09dc9c33bcea1a614283c250d36d84784116bbba8f045b91c6ae78129"
           }
         ]
       },
@@ -622,7 +624,7 @@
           {
             "name": "just_skeleton.dart",
             "path": "components/skeleton/default/just_skeleton.dart",
-            "checksum": "sha256:1594e410f0a2524385dd39aa5e2c4a4448fbecd927e99556c2fe7d198a24edc1"
+            "checksum": "sha256:f5f8c5c47b042367e122416b8d846ed8c183225c743990b7290a690f23cd19e5"
           }
         ]
       },
@@ -658,7 +660,7 @@
           {
             "name": "just_slider.dart",
             "path": "components/slider/default/just_slider.dart",
-            "checksum": "sha256:e0684069fe6737e5e5135c453eb37bda9efdcf62e31e96bcb8cf7907b60dd46a"
+            "checksum": "sha256:7491cb78f5a54810b2af629d22e46e1afa36d66b69d90cd22e15221e08eafa99"
           }
         ]
       },
@@ -681,7 +683,7 @@
           {
             "name": "_shared_progress_spinner.dart",
             "path": "components/shared/default/_shared_progress_spinner.dart",
-            "checksum": "sha256:9dd731b42752f06dc1450a74a852922170375f698372bb53400e4bc6a3aaf316"
+            "checksum": "sha256:31d078970ba2a8f2ae745feaf4802c897f03edcd61611ea1a3e831e8620a6135"
           }
         ]
       },
@@ -696,7 +698,8 @@
       "category": "navigation",
       "hidden": false,
       "registryDependencies": [
-        "_shared_pressable"
+        "_shared_pressable",
+        "_shared_focus_indicator"
       ],
       "pubDependencies": {},
       "files": {
@@ -721,7 +724,7 @@
           {
             "name": "just_breadcrumb.dart",
             "path": "components/breadcrumb/default/just_breadcrumb.dart",
-            "checksum": "sha256:dfa88616f11842a3ac39257cfa8a18b73a9ef244a2561bf51190d720a5051967"
+            "checksum": "sha256:6c462144c64546c52f9383b04190c874e99cf01f0a2f59ce4dc93ddaf6a2a84e"
           }
         ]
       },
@@ -763,12 +766,12 @@
           {
             "name": "just_tabs.dart",
             "path": "components/tabs/default/just_tabs.dart",
-            "checksum": "sha256:3816a3fcf0d5bcfc0af9fe57ebad75cc9ef205841b097e151d0c2eb3a7e75388"
+            "checksum": "sha256:d58caf1792084c1a6100b9e9a637cb3fa9d4f4dbc7f3ed7075470761081a9a36"
           },
           {
             "name": "just_tab_indicator.dart",
             "path": "components/tabs/default/just_tab_indicator.dart",
-            "checksum": "sha256:706526fb1722458ab3810e3857823c238df89eca287b59aab664ceb7bc3ac646"
+            "checksum": "sha256:e6d54da0834ce0c23a6fcebaf348cde94a4f9c3ad70092e9d57af5da37a2bdbf"
           }
         ]
       },
@@ -810,7 +813,7 @@
           {
             "name": "just_bottom_nav.dart",
             "path": "components/bottom_nav/default/just_bottom_nav.dart",
-            "checksum": "sha256:c48c0529263d579355a3c11d5eff49b865fcffcc5564660bcd74a3d1449147b0"
+            "checksum": "sha256:006d767508d1cef5782ed8173f71fe99ee1c12e4d72ed092afe5710055bfc214"
           }
         ]
       },
@@ -899,7 +902,7 @@
           {
             "name": "just_sidebar.dart",
             "path": "components/sidebar/default/just_sidebar.dart",
-            "checksum": "sha256:ff392be08ce748c065e888d024e0b7f37bdd28a5de421172a6df03ca0f7b992f"
+            "checksum": "sha256:c36103f23a0a7b010eab83dd11983d85440762c1f00f551b48130c761b4a9682"
           }
         ]
       },
@@ -914,7 +917,9 @@
       "description": "Stacked/queued notification toasts with auto-dismiss, swipe-to-dismiss, and variant icons.",
       "category": "overlay",
       "hidden": false,
-      "registryDependencies": [],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -938,7 +943,7 @@
           {
             "name": "just_toast.dart",
             "path": "components/toast/default/just_toast.dart",
-            "checksum": "sha256:9093335c8b1fa22a8943c31cc37d9c11c9a4cc6041b0cfb781469cfdadee7d03"
+            "checksum": "sha256:d2e641de3fa224fd2a409bfe21bf606bb3f77ac28977758f3be7853d67e2ecfd"
           }
         ]
       },
@@ -977,7 +982,7 @@
           {
             "name": "just_dialog.dart",
             "path": "components/dialog/default/just_dialog.dart",
-            "checksum": "sha256:3540a2d296bc1a9f3ba89cbb7409f255a69228457bcd652e96d67bffc5d26901"
+            "checksum": "sha256:2f69495174ed98e9decb181c951ece0c9c2734317f612f22931f2dce85ce5ef8"
           }
         ]
       },
@@ -1016,7 +1021,7 @@
           {
             "name": "just_sheet.dart",
             "path": "components/sheet/default/just_sheet.dart",
-            "checksum": "sha256:528320309914a05f0bdf2ea5250e922dfde117fe7ed2cb033a4a4cad85c984ea"
+            "checksum": "sha256:ef74b94a792c4fca9ade940902a16d86c8ad8bbefa4accde00d5c2a6c610d1ba"
           }
         ]
       },
@@ -1055,7 +1060,7 @@
           {
             "name": "just_tooltip.dart",
             "path": "components/tooltip/default/just_tooltip.dart",
-            "checksum": "sha256:730da75efcff9f322366a3db10d9979d2f96a3ecf0cbfcca7e9e9cdcdd5611e0"
+            "checksum": "sha256:9166a84ec2a72f4f7b8b661be6de5860b4ec19b6059cd7df906749dc98928588"
           }
         ]
       },
@@ -1097,7 +1102,7 @@
           {
             "name": "just_select.dart",
             "path": "components/select/default/just_select.dart",
-            "checksum": "sha256:8a5bee6dbb70683f7f9cf65f0b25865562ddcb2e9dbe3ad15e2dae0821e97179"
+            "checksum": "sha256:1d9c6bb187685f7b966ab67351d44636ac963708d11a870f8e47503b7c98af88"
           }
         ]
       },
@@ -1136,7 +1141,7 @@
           {
             "name": "just_progress.dart",
             "path": "components/progress/default/just_progress.dart",
-            "checksum": "sha256:91772c21ab32f4a31d3980b740132406d1b43d59e0498864f7ce359dc679e31d"
+            "checksum": "sha256:ce4cb4429038c55ea6df48cd45144a130a49776b194fd7472c8157f4aede1787"
           }
         ]
       },
@@ -1178,7 +1183,7 @@
           {
             "name": "just_accordion.dart",
             "path": "components/accordion/default/just_accordion.dart",
-            "checksum": "sha256:4d82430d613afa973f1046f468d321ae26a780dcee091d0771e98784e2494447"
+            "checksum": "sha256:5cabf1b846d9fc4e489b36705e4b738b1e8f3ceab472ba2740e35a6eb8718c48"
           }
         ]
       },
@@ -1220,7 +1225,7 @@
           {
             "name": "just_toggle.dart",
             "path": "components/toggle/default/just_toggle.dart",
-            "checksum": "sha256:0223d57c66b4b9b7acb0a44fbb93f9237de6e5dbf10bf9ae2c24b02c9cfface6"
+            "checksum": "sha256:23297177ba612926ea96502d425b6de1373abfeed2b3aeee6f1c73341bb51edc"
           },
           {
             "name": "just_toggle_group.dart",
@@ -1267,7 +1272,7 @@
           {
             "name": "just_table.dart",
             "path": "components/table/default/just_table.dart",
-            "checksum": "sha256:d8040df111ef077e6bb9327fb6a265febbea5babc7fffa5365817f361b6ca436"
+            "checksum": "sha256:d0261ac951ad142de546482f2f35b5d18206515844fa352e49cb47ca8176a267"
           }
         ]
       },
@@ -1312,12 +1317,12 @@
           {
             "name": "just_date_picker.dart",
             "path": "components/date_picker/default/just_date_picker.dart",
-            "checksum": "sha256:4ffab35342b7122fe8555ac9ca44408e7e7b3ecad4373faa974b3856101bd2e4"
+            "checksum": "sha256:8fd6fb170d696c4e78f6c3b8c74fa9c6c85af04988dd2b6e0400858262469088"
           },
           {
             "name": "_date_picker_calendar.dart",
             "path": "components/date_picker/default/_date_picker_calendar.dart",
-            "checksum": "sha256:aceafa4e06590b513ad456872f55b29ba156cd91e5b1fc266bcdbaf1a41e7ccc"
+            "checksum": "sha256:b074a61e2a2e7d98b64c3a6c2397f9f0198fb571e69ae1556fc909c52537cdd1"
           }
         ]
       },
@@ -1342,7 +1347,7 @@
           {
             "name": "just_date_range_picker.dart",
             "path": "components/date_picker/default/just_date_range_picker.dart",
-            "checksum": "sha256:48c5b5a35650fe7833d5203de0aac8c556387d52806da50f6fa71e583052e07a"
+            "checksum": "sha256:c5cdd62ac768119116629f7962539066dd37c20f052f74b8c81f6a7fbb6af949"
           }
         ]
       },
@@ -1393,22 +1398,22 @@
           {
             "name": "just_time_picker.dart",
             "path": "components/time_picker/default/just_time_picker.dart",
-            "checksum": "sha256:b960dc17e7774140173bbed7a0fde84fb89d0edf8866a674d3c4ad23b52e8219"
+            "checksum": "sha256:5173e426abc629668271d949d2eb9ccbb018d7223f547618f5bb34e28426ede4"
           },
           {
             "name": "_time_picker_dial.dart",
             "path": "components/time_picker/default/_time_picker_dial.dart",
-            "checksum": "sha256:499d1f7bc221036fba1164e9bfe02305238fcc0a4d0e17a5c2b3ec5a28ea9d52"
+            "checksum": "sha256:5c684d6aaf60efc1ae0c6da292049a3e90923d63038423de1f67667888b918e1"
           },
           {
             "name": "_time_picker_spinner.dart",
             "path": "components/time_picker/default/_time_picker_spinner.dart",
-            "checksum": "sha256:5cfba252ae41ac75bcc6e397b189c8c107a3886894feec760194e9453319a180"
+            "checksum": "sha256:5e3d210e783f497659b5f6177ffe1e24df96aa52ba7b6390b66bcb3ce092e712"
           },
           {
             "name": "_time_picker_input.dart",
             "path": "components/time_picker/default/_time_picker_input.dart",
-            "checksum": "sha256:1d53cb0e4f262cdac6f0eb5eb0c0fae798b885db11b172c46573d1902fd1426f"
+            "checksum": "sha256:56639b73136fc74d2ac9f42db8ecb8caaa6d124a781b20a0df8f394b881641c2"
           }
         ]
       },

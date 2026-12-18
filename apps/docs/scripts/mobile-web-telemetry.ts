@@ -5,9 +5,18 @@
 // execution (no shell), zod validation, and non-blocking frame-timing output
 // so shared CI runners do not flake on CPU throttling jitter.
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { tmpdir } from 'node:os';
 import { z } from 'zod';
 
 const ByteTotalsSchema = z.object({
@@ -328,23 +337,8 @@ async function waitForServer(
   throw new Error(`Timed out waiting for docs server at ${url}`);
 }
 
-function hasSystemChrome(): boolean {
-  const candidates = [
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ];
-  if (candidates.some((p) => existsSync(p))) return true;
-  const check = spawnSync('which', ['google-chrome', 'chromium'], {
-    stdio: 'ignore',
-  });
-  return check.status === 0;
-}
-
 async function resolveChromePath(): Promise<string | null> {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-  if (hasSystemChrome()) return null;
   try {
     const pw = await import('@playwright/test');
     const candidate = pw.chromium.executablePath();
@@ -372,17 +366,43 @@ async function runMobileProfiler(
     '--scroll-sweeps',
     '3',
     '--wait-ms',
-    '8000',
+    '15000',
     '--fail-on',
     'none',
     '--json',
   ];
   const chromePath = await resolveChromePath();
   if (chromePath) args.push('--chrome-path', chromePath);
-  const res = spawnSync(process.execPath, args, {
-    cwd: docsDir,
-    encoding: 'utf-8',
-  });
+  const run = (profileArgs: string[]) =>
+    spawnSync(process.execPath, profileArgs, {
+      cwd: docsDir,
+      encoding: 'utf-8',
+    });
+  let res = run(args);
+  if (
+    chromePath &&
+    res.status !== 0 &&
+    !res.stdout.trim() &&
+    /No usable sandbox|setuid sandbox/i.test(res.stderr)
+  ) {
+    const wrapperDir = mkdtempSync(path.join(tmpdir(), 'justui-chrome-'));
+    const wrapperPath = path.join(wrapperDir, 'chrome-wrapper.sh');
+    const quotedChromePath = `'${chromePath.replaceAll("'", "'\\''")}'`;
+    writeFileSync(
+      wrapperPath,
+      `#!/bin/sh\nexec ${quotedChromePath} --no-sandbox "$@"\n`,
+      { encoding: 'utf-8', mode: 0o700 }
+    );
+    chmodSync(wrapperPath, 0o700);
+    try {
+      const retryArgs = args.slice();
+      const chromeArgIndex = retryArgs.indexOf('--chrome-path');
+      retryArgs[chromeArgIndex + 1] = wrapperPath;
+      res = run(retryArgs);
+    } finally {
+      rmSync(wrapperDir, { recursive: true, force: true });
+    }
+  }
   if (res.error) throw res.error;
   if (res.status !== 0 && !res.stdout.trim()) {
     throw new Error(`profile_mobile_web.mjs failed: ${res.stderr}`);

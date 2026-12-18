@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 
@@ -17,8 +18,9 @@ fn analyze_standard_file(dir: &Path, name: &str, src: &str) -> anyhow::Result<Ve
 
     let out_path = dir.join("lib").join(name);
     std::fs::write(&out_path, &converted)?;
-    let out = Command::new("fvm")
-        .args(["dart", "analyze"])
+    let dart_bin = std::env::var_os("DART_BIN").unwrap_or_else(|| OsString::from("dart"));
+    let out = Command::new(dart_bin)
+        .args(["analyze"])
         .arg(&out_path)
         .current_dir(dir)
         .output()?;
