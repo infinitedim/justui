@@ -450,7 +450,10 @@ async fn main() -> ExitCode {
         } => commands::preset::run(subcommand, name, apply, list, info, auto_yes),
         Commands::Doctor => commands::doctor::run(),
         Commands::SignRegistry { dir } => sign_registry_command(dir),
-        Commands::GenerateRegistryKey => generate_registry_key_command(),
+        Commands::GenerateRegistryKey => {
+            generate_registry_key_command();
+            Ok(())
+        }
     };
 
     if let Some(e) = utils::logger::take_stdout_error() {
@@ -469,24 +472,23 @@ async fn main() -> ExitCode {
     finish_output()
 }
 
-fn generate_registry_key_command() -> anyhow::Result<()> {
+fn generate_registry_key_command() {
     let keypair = ed25519_compact::KeyPair::generate();
     let seed = keypair.sk.seed();
     let seed_hex = hex::encode(seed.as_ref());
     let public_key = keypair.pk.as_ref();
 
-    println!("JUSTUI_REGISTRY_SIGNING_SEED={seed_hex}");
-    println!("JUSTUI_REGISTRY_PUBKEY = &[");
+    utils::logger::stdout(&format!("JUSTUI_REGISTRY_SIGNING_SEED={seed_hex}"));
+    utils::logger::stdout("JUSTUI_REGISTRY_PUBKEY = &[");
     for chunk in public_key.chunks(8) {
         let bytes = chunk
             .iter()
             .map(|byte| format!("0x{byte:02x}"))
             .collect::<Vec<_>>()
             .join(", ");
-        println!("    {bytes},");
+        utils::logger::stdout(&format!("    {bytes},"));
     }
-    println!("];");
-    Ok(())
+    utils::logger::stdout("];");
 }
 
 fn sign_registry_command(dir: Option<PathBuf>) -> anyhow::Result<()> {
