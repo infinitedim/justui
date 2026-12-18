@@ -2,4 +2,4 @@
 "justui_cli": patch
 ---
 
-Write embedded scaffold source through its open temporary file handle so Windows can format and read it without reopening a locked file.
+Close temporary scaffold and formatter file handles before Dart formatting or atomic replacement, preventing access-denied errors when initializing projects on Windows.

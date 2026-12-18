@@ -37,20 +37,21 @@ pub fn format_and_refresh_metadata(path: &Path) -> anyhow::Result<()> {
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let temp = tempfile::Builder::new()
         .suffix(".dart")
-        .tempfile_in(parent)?;
-    std::fs::copy(path, temp.path())?;
+        .tempfile_in(parent)?
+        .into_temp_path();
+    std::fs::copy(path, &temp)?;
 
     let formatted = Command::new("dart")
         .arg("format")
         .arg("--output=write")
-        .arg(temp.path())
+        .arg(&temp)
         .output();
 
     if !matches!(formatted, Ok(out) if out.status.success()) {
         return Ok(());
     }
 
-    let raw = std::fs::read_to_string(temp.path())?;
+    let raw = std::fs::read_to_string(&temp)?;
     let content = raw.replace("\r\n", "\n");
     let Some(meta) = import_rewriter::parse_metadata(&content) else {
         crate::utils::path_guard::atomic_write(path, raw)?;

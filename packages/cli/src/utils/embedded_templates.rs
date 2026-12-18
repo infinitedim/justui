@@ -19,8 +19,10 @@ pub(crate) fn write_scaffold(path: &Path, content: &str) -> Result<bool> {
     let mut staging = tempfile::Builder::new().suffix(".dart").tempfile()?;
     staging.as_file_mut().write_all(content.as_bytes())?;
     staging.as_file_mut().flush()?;
-    crate::utils::dart_formatter::format_and_refresh_metadata(staging.path())?;
-    let content = std::fs::read_to_string(staging.path())?;
+    // Windows cannot atomically replace the staging file while its handle is open.
+    let staging = staging.into_temp_path();
+    crate::utils::dart_formatter::format_and_refresh_metadata(&staging)?;
+    let content = std::fs::read_to_string(&staging)?;
     if path.exists() {
         if std::fs::read_to_string(path)? == content {
             return Ok(false);
