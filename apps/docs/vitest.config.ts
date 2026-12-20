@@ -53,6 +53,7 @@ export default defineConfig({
             'test/install-commands.test.ts',
             'test/install-routes.test.ts',
             'test/landing-translations.test.ts',
+            'test/lint-config.test.ts',
             'test/mdx-dart-snippets.test.ts',
             'test/mobile-web-telemetry.test.ts',
             'test/non-component-mdx.test.ts',
