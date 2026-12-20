@@ -123,6 +123,7 @@ export default defineConfig({
             'test/not-found.test.tsx',
             'test/page-turn-strip.test.tsx',
             'test/pages-layouts.test.tsx',
+            'test/page-turn-gl.test.ts',
             'test/playground-lifecycle.test.ts',
             'test/playground-rapid-update.test.tsx',
             'test/search.test.tsx',
