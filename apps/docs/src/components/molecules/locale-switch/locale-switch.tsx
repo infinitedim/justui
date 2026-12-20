@@ -80,7 +80,7 @@ function LocaleTrigger({
       aria-haspopup="menu"
       aria-expanded={open}
       aria-controls={menuId}
-      aria-label={ariaLabel}
+      aria-label={`${lang.toUpperCase()} - ${ariaLabel}`}
       // Native keyboard activation dispatches a click with zero click count.
       onClick={(event) => onToggle(event.detail > 0)}
       onKeyDown={handleKeyDown}

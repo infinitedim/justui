@@ -68,7 +68,9 @@ describe('LocaleSwitch interactions', () => {
       />
     );
 
-    const trigger = screen.getByRole('button', { name: 'Language: English' });
+    const trigger = screen.getByRole('button', {
+      name: 'EN - Language: English',
+    });
     expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveTextContent('en');
@@ -96,7 +98,7 @@ describe('LocaleSwitch interactions', () => {
   it('supports WAI-ARIA keyboard navigation and returns focus on Escape', () => {
     render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
 
-    const trigger = screen.getByRole('button', { name: 'Language' });
+    const trigger = screen.getByRole('button', { name: 'EN - Language' });
     fireEvent.keyDown(trigger, { key: 'ArrowUp' });
 
     const menu = screen.getByRole('menu', { name: 'Language' });
@@ -122,7 +124,9 @@ describe('LocaleSwitch interactions', () => {
     'focuses the first item on non-pointer activation in %s',
     (lang) => {
       render(<LocaleSwitch lang={lang} label="Language" hrefs={hrefs} />);
-      const trigger = screen.getByRole('button', { name: 'Language' });
+      const trigger = screen.getByRole('button', {
+        name: `${lang.toUpperCase()} - Language`,
+      });
 
       // Native button activation with Enter or Space produces a click with detail 0.
       fireEvent.click(trigger, { detail: 0 });
@@ -140,7 +144,7 @@ describe('LocaleSwitch interactions', () => {
   it('focuses the current language on pointer activation', () => {
     render(<LocaleSwitch lang="id" label="Language" hrefs={hrefs} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Language' }), {
+    fireEvent.click(screen.getByRole('button', { name: 'ID - Language' }), {
       detail: 1,
     });
 
@@ -159,7 +163,7 @@ describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
       </div>
     );
 
-    const trigger = screen.getByRole('button', { name: 'Bahasa' });
+    const trigger = screen.getByRole('button', { name: 'ID - Bahasa' });
     fireEvent.click(trigger);
     expect(screen.getByRole('menu')).toBeInTheDocument();
 
@@ -177,7 +181,7 @@ describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
 
   it('closes cleanly when selecting the already-active locale', () => {
     render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
-    const trigger = screen.getByRole('button', { name: 'Language' });
+    const trigger = screen.getByRole('button', { name: 'EN - Language' });
     fireEvent.click(trigger);
 
     const english = screen.getByRole('menuitemradio', { name: 'English' });
@@ -205,7 +209,7 @@ describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
     );
 
     render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
-    const trigger = screen.getByRole('button', { name: 'Language' });
+    const trigger = screen.getByRole('button', { name: 'EN - Language' });
     fireEvent.click(trigger);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
@@ -224,7 +228,7 @@ describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
     });
 
     render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+    fireEvent.click(screen.getByRole('button', { name: 'EN - Language' }));
 
     const idItem = screen.getByRole('menuitemradio', {
       name: 'Bahasa Indonesia',
@@ -264,7 +268,7 @@ describe('LocaleSwitch handoff spec parity', () => {
     });
 
     render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+    fireEvent.click(screen.getByRole('button', { name: 'EN - Language' }));
 
     const menu = screen.getByRole('menu');
     expect(menu).toHaveClass('top-[calc(100%+8px)]');

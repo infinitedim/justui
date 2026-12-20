@@ -107,7 +107,9 @@ for (const { lang, name, key } of [
   }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`/${lang}`);
-    const trigger = page.getByRole('button', { name: new RegExp(`^${name}`) });
+    const trigger = page.getByRole('button', {
+      name: new RegExp(`^${lang.toUpperCase()} - ${name}`),
+    });
     const menu = page.getByRole('menu', { name, exact: true });
     const items = menu.getByRole('menuitemradio');
 

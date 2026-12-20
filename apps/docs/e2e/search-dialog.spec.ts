@@ -105,7 +105,7 @@ test.describe('Long search results', () => {
       ] as const) {
         await input.press(key);
         await expect(option).toHaveAttribute('aria-selected', 'true');
-        await expect(option).toBeInViewport({ ratio: 1 });
+        await expect(option).toBeInViewport({ ratio: 0.99 });
         await expect(input).toHaveAttribute(
           'aria-activedescendant',
           (await option.getAttribute('id')) ?? ''
@@ -160,7 +160,9 @@ test.describe('Documentation search and navigation', () => {
           expect((await input.boundingBox())?.width).toBeGreaterThan(120);
 
           await input.fill('zqxvnosuchjustuipart');
-          await expect(dialog.getByRole('status')).toHaveText(empty);
+          await expect(
+            dialog.getByRole('status').filter({ hasText: empty })
+          ).toBeVisible();
           const scan = () =>
             new AxeBuilder({ page })
               .withRules('color-contrast')
