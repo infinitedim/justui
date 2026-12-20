@@ -80,8 +80,11 @@ design-reviewer, probe). `orchestration.md` says when to use them.
    `CONTRIBUTING.md` step 4 says otherwise; it is wrong, do not follow it.
 4. `registry/` is generated from `packages/core` by
    `tools/generate_checksums.dart`. Never hand-edit registry component files.
-5. Never hand-edit `apps/sandbox/lib/{core,tokens,widgets}` or any
-   `*.generated.ts`. Regenerate them (see the area rules).
+5. Never hand-edit `apps/sandbox/lib/{core,tokens,widgets}`, generated docs
+   data, or generated token files (`apps/docs/src/app/tokens.generated.css`,
+   `apps/docs/src/lib/tokens.generated.ts`, `brand_palette.dart`,
+   `color_semantic.dart`, `contrast_contract_generated.dart`, `*.generated.*`).
+   Regenerate them (`dart run tools/generate_tokens.dart`, etc.).
 6. Every file under `apps/docs/src`, `apps/docs/content` and `apps/docs/test`
    must be 100% ASCII. `test/ascii-purity.test.ts` fails the build otherwise.
 7. Never weaken a security check to make something pass (checksums, binary
@@ -130,6 +133,7 @@ passed that you did not run.
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Dart/Flutter             | `melos exec --flutter -- "flutter analyze ."` and `melos exec --flutter --dir-exists="test" -- "flutter test"`                                         |
 | Tokens (pure Dart tests) | `melos exec --no-flutter --dir-exists="test" -- "dart test"`                                                                                           |
+| Token sync               | `dart run tools/generate_tokens.dart --check` and `dart run tools/test/generate_tokens_test.dart`                                                      |
 | Registry sync            | `dart run tools/generate_checksums.dart --dry-run` (read the output: it can report drift and still exit 0)                                             |
 | Formatting               | `dart format --set-exit-if-changed .`                                                                                                                  |
 | Rust CLI                 | `cargo fmt --all --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-targets`, `cargo deny check`, `cargo machete` |

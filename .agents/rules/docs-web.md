@@ -139,9 +139,13 @@ code, fix it and remove the comment. Never add a new legacy disable.
 
 ## Styling
 
-- Tailwind utilities mapped to JustUI tokens in `src/app/globals.css`.
+- Color tokens come from `src/app/tokens.generated.css` and
+  `src/lib/tokens.generated.ts`, imported by `src/app/globals.css`.
+  Transitional `--ip-*` aliases map to `var(--just-*)`.
   Colors, fonts, radii and shadows come from tokens (see `design.md`);
   arbitrary layout values (`w-[13.5rem]`) are allowed.
+- Focus rings use `--just-focus-ring-width` (2px / 2.5px neobrutalism / 3px
+  high contrast) with `outline` and 2px offset. Prose links stay underlined.
 - Class order follows `prettier-plugin-tailwindcss`; CI runs
   `prettier --check`.
 - Both presets in light and dark must work: `.preset-default` and
@@ -178,7 +182,9 @@ as text: `Cmd`, `Ctrl`, `Shift`.
   per-page bundles under control.
 - Every Dart snippet (MDX and any page that shows Dart code) must compile
   against the real API: check class, constructor and parameter names in
-  `packages/core`, never invent parameters.
+  `packages/core` (prefer `JustThemeData.inkAndPaper`, `JustTint`, and the
+  Ink and Paper roles; never `fromSeed` outside migration docs), never invent
+  parameters.
   Imports match what the CLI installs (default `justui.config.yaml` paths),
   never `package:just_ui_core` or `package:just_ui_tokens`.
 - CLI commands shown to users must exist in `packages/cli/src/main.rs` with
