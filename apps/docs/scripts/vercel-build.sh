@@ -51,22 +51,97 @@ install_sdk() {
   "${FLUTTER_BIN}" --version
 }
 
-# Vercel picks its own Bun ("Bun >=1.2" for bun.lock) and Corepack does not
-# cover Bun, so the deploy fails unless it runs the packageManager pin.
-check_bun() {
-  local want have
+# Pinned SHA-256 checksums from official oven-sh/bun bun-v1.5.0 SHASUMS256.txt.
+BUN_PINNED_VERSION="1.5.0"
+BUN_SHA256_X64="a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e"
+BUN_SHA256_AARCH64="24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159"
+BUN_TMP_DIR=""
+BUN_RUN_DIR=""
+
+cleanup_bun_tmp() {
+  if [ -n "${BUN_TMP_DIR}" ]; then
+    rm -rf "${BUN_TMP_DIR}"
+  fi
+  if [ -n "${BUN_RUN_DIR}" ]; then
+    rm -rf "${BUN_RUN_DIR}"
+  fi
+}
+trap cleanup_bun_tmp EXIT
+
+# Vercel ignores packageManager for Bun and runs its container's Bun 1.x.
+# Cache the official zip, verify its pinned SHA-256 on both cache miss and
+# cache hit, then extract to a fresh directory before executing or mutating PATH.
+ensure_bun_version() {
+  local want have arch asset sha url cache_dir cached_zip extracted
   want="$(bun -e 'const p = await Bun.file("package.json").json(); console.log(String(p.packageManager ?? "").replace(/^bun@/, ""))')"
   have="$(bun --version)"
   log "Bun ${have} (packageManager: bun@${want})"
-  if [ -z "${want}" ] || [ "${have}" != "${want}" ]; then
-    log "Bun ${have} does not match packageManager bun@${want}"
+  if [ -z "${want}" ]; then
+    log "missing packageManager bun@<version> in apps/docs/package.json"
+    exit 1
+  fi
+  if [ "${have}" = "${want}" ]; then
+    return 0
+  fi
+  if [ "${want}" != "${BUN_PINNED_VERSION}" ]; then
+    log "no pinned SHA-256 checksum configured for bun@${want}"
+    exit 1
+  fi
+  arch="$(uname -m)"
+  case "${arch}" in
+    x86_64|amd64)
+      asset="bun-linux-x64.zip"
+      sha="${BUN_SHA256_X64}"
+      ;;
+    aarch64|arm64)
+      asset="bun-linux-aarch64.zip"
+      sha="${BUN_SHA256_AARCH64}"
+      ;;
+    *)
+      log "unsupported architecture for pinned Bun bootstrap: ${arch}"
+      exit 1
+      ;;
+  esac
+  ensure_tools
+  cache_dir="${DOCS_DIR}/.next/cache/bun-${want}-${arch}"
+  cached_zip="${cache_dir}/${asset}"
+  if [ ! -f "${cached_zip}" ] || ! echo "${sha}  ${cached_zip}" | sha256sum -c - >/dev/null 2>&1; then
+    url="https://github.com/oven-sh/bun/releases/download/bun-v${want}/${asset}"
+    BUN_TMP_DIR="$(mktemp -d)"
+    local stage_zip="${BUN_TMP_DIR}/${asset}"
+    log "downloading ${asset} for bun@${want}"
+    curl --proto '=https' --tlsv1.2 -fsSL --max-time 120 --max-filesize 157286400 "${url}" -o "${stage_zip}"
+    echo "${sha}  ${stage_zip}" | sha256sum -c - >&2
+    mkdir -p "${cache_dir}"
+    mv -f "${stage_zip}" "${cached_zip}"
+    rm -rf "${BUN_TMP_DIR}"
+    BUN_TMP_DIR=""
+  else
+    log "bun zip cache hit (SHA-256 verified): ${cached_zip}"
+  fi
+  # Re-verify the cached zip immediately before extraction so a corrupted
+  # or tampered cache entry can never execute.
+  echo "${sha}  ${cached_zip}" | sha256sum -c - >&2
+  BUN_RUN_DIR="$(mktemp -d)"
+  unzip -q -o "${cached_zip}" -d "${BUN_RUN_DIR}"
+  extracted="${BUN_RUN_DIR}/${asset%.zip}/bun"
+  if [ ! -f "${extracted}" ] || [ -L "${extracted}" ]; then
+    log "expected regular bun binary missing from ${asset}"
+    exit 1
+  fi
+  chmod 0755 "${extracted}"
+  export PATH="${BUN_RUN_DIR}/${asset%.zip}:${PATH}"
+  have="$(bun --version)"
+  log "active Bun ${have}"
+  if [ "${have}" != "${want}" ]; then
+    log "Bun ${have} still does not match packageManager bun@${want}"
     exit 1
   fi
 }
 
 main() {
   cd "${DOCS_DIR}"
-  check_bun
+  ensure_bun_version
   local version url sha key
   local release
   release="$(bun scripts/flutter-release.ts)"

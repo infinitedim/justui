@@ -2,7 +2,6 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import pluginReact from 'eslint-plugin-react';
-import prettier from 'eslint-plugin-prettier';
 import importPlugin from 'eslint-plugin-import';
 import jsdoc from 'eslint-plugin-jsdoc';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
@@ -162,7 +161,6 @@ export default [
   {
     files: ['**/*.{ts,tsx}'],
     rules: {
-      semi: ['error', 'always'],
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
@@ -319,16 +317,6 @@ export default [
       '@typescript-eslint/no-unnecessary-type-assertion': 'off',
       '@typescript-eslint/array-type': ['error', { default: 'generic' }],
       'jsdoc/require-jsdoc': 'off',
-    },
-  },
-
-  {
-    files: ['**/*.{ts,tsx}'],
-    plugins: {
-      prettier,
-    },
-    rules: {
-      'prettier/prettier': 'off',
     },
   },
 

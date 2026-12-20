@@ -1,9 +1,5 @@
-import { defineDocs, defineConfig } from 'fumadocs-mdx/config';
+import { defineConfig } from 'fumadocs-mdx/config';
 import { justuiLight, justuiDark } from './src/lib/justui-shiki-theme';
-
-export const docs = defineDocs({
-  dir: 'content/docs',
-});
 
 export default defineConfig({
   mdxOptions: {

@@ -7,7 +7,11 @@ const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === 'true',
 });
 
-const withMDX = createMDX();
+const withMDX = createMDX({
+  macro: {
+    include: ['**/src/lib/source.ts'],
+  },
+});
 
 const isDev = process.env.NODE_ENV === 'development';
 

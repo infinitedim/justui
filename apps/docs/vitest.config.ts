@@ -8,9 +8,9 @@ export default defineConfig({
     tsconfigPaths: true,
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
-      'collections/server': path.resolve(
+      'fumadocs-mdx/macro': path.resolve(
         import.meta.dirname,
-        './test/mocks/collections-server.ts'
+        './test/mocks/fumadocs-mdx-macro.ts'
       ),
     },
   },
