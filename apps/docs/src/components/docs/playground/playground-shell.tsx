@@ -68,7 +68,7 @@ export function PlaygroundShell({
         className={cn(
           'grid min-w-0',
           layout === 'compact' &&
-            '@[42rem]:grid-cols-[minmax(320px,1fr)_minmax(272px,0.85fr)]'
+            '@2xl:grid-cols-[minmax(320px,1fr)_minmax(272px,0.85fr)]'
         )}
       >
         <PreviewStage
@@ -85,9 +85,9 @@ export function PlaygroundShell({
           key={`controls-${epoch}`}
           className={cn(
             'border-border-subtle min-w-0 space-y-5 border-t p-4',
-            layout === 'compact' && '@[42rem]:border-t-0 @[42rem]:border-l',
+            layout === 'compact' && '@2xl:border-t-0 @2xl:border-l',
             layout !== 'compact' &&
-              '@[36rem]:grid @[36rem]:grid-cols-2 @[36rem]:gap-5 @[36rem]:space-y-0'
+              '@xl:grid @xl:grid-cols-2 @xl:gap-5 @xl:space-y-0'
           )}
         >
           {controls}
