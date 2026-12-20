@@ -26,8 +26,9 @@ the components.
    syn-string, syn-type, syn-number, syn-comment.
 3. The focus ring and links fail WCAG (`03-baseline-audit.md` section 2).
 4. Shiki colors fail AAA.
-5. The inline preset script originally planned for `src/app/[lang]/layout.tsx`
-   was superseded by the `.ink-paper` + `--ip-*` token redesign.
+5. The inline preset script previously present in `src/app/[lang]/layout.tsx`
+   was removed in commit `43b4d68b` to scope presets to stage regions under the
+   `.ink-paper` + `--ip-*` redesign.
 
 ## 3. Goals
 

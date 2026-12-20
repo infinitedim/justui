@@ -204,16 +204,25 @@ void testContrastRulesEmission(TokenSource source) {
     contract.contains('const List<Map<String, Object>> generatedContrastRules'),
     'renderContract emits generatedContrastRules declaration',
   );
-  for (final Object? raw in rules) {
-    final Map<String, dynamic> rule = raw as Map<String, dynamic>;
+  final List<String> blocks = RegExp(r'<String, Object>\{[\s\S]*?\n  \},')
+      .allMatches(contract)
+      .map((Match match) => match.group(0)!)
+      .toList();
+  check(
+    blocks.length == rules.length,
+    'renderContract emits ${rules.length} rule blocks (got ${blocks.length})',
+  );
+  for (int i = 0; i < rules.length; i++) {
+    final Map<String, dynamic> rule = rules[i] as Map<String, dynamic>;
     final String fg = rule['fg'] as String;
     final List<String> on = (rule['on'] as List<Object?>).cast<String>();
     final double min = (rule['min'] as num).toDouble();
+    final String block = blocks[i];
     final bool hasRule =
-        contract.contains("'fg': '$fg',") &&
-        contract.contains("'min': $min,") &&
-        on.every((String bg) => contract.contains("'$bg'"));
-    check(hasRule, 'renderContract emits rule $fg >= $min');
+        block.contains("'fg': '$fg',") &&
+        block.contains("'min': $min,") &&
+        on.every((String bg) => block.contains("'$bg'"));
+    check(hasRule, 'renderContract emits rule #${i + 1} $fg >= $min');
   }
   check(
     !contract.contains("'modes':") && !contract.contains("'presets':"),

@@ -1,6 +1,6 @@
 # Phase 7: Docs UI and Content
 
-Status: Draft v2 (2026-10-14: non-docs pages deprecated)
+Status: Draft v5 (2026-10-16; updated post-redesign)
 Depends on: P6 (tokens and utilities), P3 (Dart API used in snippets)
 Blocks: P9
 Areas: `apps/docs/src/components`, `apps/docs/src/app/[lang]`, `apps/docs/src/lib`, `apps/docs/content/docs`, `apps/docs/test`, `apps/docs/e2e`, `README.md`
@@ -105,7 +105,8 @@ palette, the tint and the migration path in English and Indonesian.
    theming topics.
 2. `cn` MDX docs are populated alongside `en` and `id` (`OS-7` closed as served).
 3. Redesigning the landing page structure (`91-out-of-scope.md`).
-4. Touching the inline preset script in `src/app/[lang]/layout.tsx`.
+4. Inline preset script in `src/app/[lang]/layout.tsx` was removed in commit
+   `43b4d68b` to scope presets to stage regions.
 
 ## 5. Functional requirements
 
@@ -260,7 +261,7 @@ where the parameter type allows it. 4. `seedToArgbHex` is deleted if nothing els
    Their allow-list may keep only files from the deprecated P7.T0 list, the
    same rule as `ACCENT_ALLOWED` and AC-7.2.
 
-### FR-7.9 MDX content (en and id)
+### FR-7.9 MDX content (en, id, and cn)
 
 | Page                                              | Change                                                                                                                                                                                                     |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -333,7 +334,7 @@ change in this phase.
 | P7.T5  | DEPRECATED (code export)                                                                      | -              |
 | P7.T6  | DEPRECATED (landing and decorative areas)                                                     | -              |
 | P7.T7  | Shrink aliases to the deprecated files, close ratchets for in-scope files (FR-7.8, section 0) | P7.T1 to P7.T3 |
-| P7.T8  | MDX content en and id, `ColorRoleTable`, migration guide (no Studio references)               | P3             |
+| P7.T8  | MDX content en, id, and cn, `ColorRoleTable`, migration guide (no Studio references)          | P3             |
 | P7.T9  | axe tags, snapshot baselines, README badge                                                    | P7.T7, P7.T8   |
 | P7.T10 | Changeset (docs: minor)                                                                       | P7.T9          |
 

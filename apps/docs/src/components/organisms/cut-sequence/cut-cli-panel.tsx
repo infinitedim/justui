@@ -126,7 +126,7 @@ export function CutCliPanel({
               <FilePlus size={14} aria-hidden="true" className="shrink-0" />
               <span className="min-w-0 truncate">
                 <span className="font-normal">{folder}</span>
-                <span className="font-semibold">{file}</span>
+                <span className="font-medium">{file}</span>
               </span>
             </button>
           );

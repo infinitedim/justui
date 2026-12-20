@@ -175,10 +175,11 @@ A new test asserts zero reads of deprecated `JustColorScheme` getters inside
    `--update-goldens` and reviewed by eye.
    Font loading: `flutter test` does not load app fonts; text renders in the
    built-in test font (blocks), so goldens would not show Plus Jakarta Sans
-   metrics. The showcase test config loads the font files from
-   `packages/tokens/assets/fonts/` (6 `.ttf` files plus 2 OFL license files)
-   before any golden runs. Widget tests that do not compare pixels are
-   unaffected.
+   metrics. The showcase test config (`apps/showcase/test/support/fonts.dart`)
+   loads only the 6 `.ttf` font files from `packages/tokens/assets/fonts/`
+   (plus `MaterialIcons-Regular.otf`) before any golden runs (the 2 OFL license
+   files remain alongside them as packaging assets). Widget tests that do not
+   compare pixels are unaffected.
    Platform match: CI runs `flutter test` on `ubuntu-latest`
    (`.github/workflows/ci.yaml`), and golden pixels differ between operating
    systems and font rasterizers. Baselines must be produced on Linux with the

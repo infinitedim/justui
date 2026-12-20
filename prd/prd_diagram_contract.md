@@ -328,10 +328,10 @@ Gunakan kotak centang (`[ ]` / `[x]`) di bawah ini untuk memantau progres penger
 - [x] **`P6.T2`** -- Petakan `@theme` Tailwind v4, variabel `--color-fd-*` Fumadocs di blok `body`, dan `::selection` (`FR-6.2`, `FR-6.3`, `AC-6.4`).
 - [x] **`P6.T3`** -- Definisikan `--just-focus-ring-width` (`2px` / `2.5px` / `3px`), global `:focus-visible` (menggantikan `ui-classes.ts`), `@media (forced-colors: active)` & `@media (prefers-contrast: more)`, serta `viewport.themeColor` (`FR-6.4`, `FR-6.5`, `AC-6.5` s/d `AC-6.7`).
 - [x] **`P6.T4`** -- Hubungkan `src/lib/justui-shiki-theme.ts` dan `--just-syn-*` ke `tokens.generated.ts` dengan IBM Plex Mono weight 500 untuk keyword (`FR-6.6`, `AC-6.3`).
-- [x] **`P6.T4b`** -- Ganti `IBM_Plex_Sans` menjadi `Plus_Jakarta_Sans` (weights 400, 500, 600, 700) via `@/lib/fonts` (inline preset script di `[lang]/layout.tsx` telah digantikan redesign `.ink-paper` + `--ip-*`), hapus IBM Plex Sans sepenuhnya, dan batasi IBM Plex Mono hanya untuk teks monospace (`FR-6.7`, `FR-6.8`, `AC-6.9`).
+- [x] **`P6.T4b`** -- Ganti `IBM_Plex_Sans` menjadi `Plus_Jakarta_Sans` (weights 400, 500, 600, 700) via `@/lib/fonts` (inline preset script di `[lang]/layout.tsx` dihapus di commit `43b4d68b` untuk membatasi preset ke area stage `.ink-paper` + `--ip-*`), hapus IBM Plex Sans sepenuhnya, dan batasi IBM Plex Mono hanya untuk teks monospace (`FR-6.7`, `FR-6.8`, `AC-6.9`).
 - [x] **`P6.T5`** -- Tambahkan Vitest contrast & Shiki tests serta Playwright foundation specs; jalankan `bun run lint`, `type-check`, `test`, dan `build` (`Section 9`, `AC-6.2`, `AC-6.8`).
 
-#### Phase 7: Docs UI and Content (Non-Docs Pages Deprecated)
+#### Phase 7: Docs UI and Content (Non-Docs Redesign Implemented)
 
 - [x] **`P7.T0`** -- Bangun pemisahan daftar file **In-Scope** (`/[lang]/docs/**` + shared shell) vs **Deprecated** (`/[lang]`, `/[lang]/components`, `/[lang]/studio`, `not-found`) dari _import graph_ (`Section 0.3`).
 - [x] **`P7.T1`** -- Lakukan _accent sweep_ pada file In-Scope di grup **G1** dan **G2** sesuai tabel makna `FR-7.1`; turunkan allow-list di `style-guards.test.ts`.
@@ -358,7 +358,7 @@ Gunakan kotak centang (`[ ]` / `[x]`) di bawah ini untuk memantau progres penger
 - [ ] **`P9.T2`** -- Jalankan pemeriksaan Owner Machine: `V-7` s/d `V-13`, daftar periksa neobrutalism `V-15`, alur penuh CLI `V-16`, dan tes _upgrade path_ `V-17` (`M9 = 0`) (`FR-9.1`).
 - [x] **`P9.T3`** -- Rekam hasil akhir metrik `M1` s/d `M10` (`FR-9.2`, `AC-9.2`).
 - [x] **`P9.T4`** -- Perbarui `CHANGELOG.md` (`Breaking`, `Added`, `Deprecated`, `Fixed`) dan jalankan _dry-run_ skrip changeset (`apply_changesets.dart --dry-run` & `apply_changesets_cargo.sh --dry-run`) (`FR-9.3`, `FR-9.5`, `AC-9.3`, `AC-9.4`).
-- [x] **`P9.T5`** -- Audit kelengkapan simbol `@Deprecated` dan kompilasi snippet pada `guides/migrate-ink-and-paper.mdx` (`en` & `id`) (`FR-9.6`, `AC-9.5`).
+- [x] **`P9.T5`** -- Audit kelengkapan simbol `@Deprecated` dan kompilasi snippet pada `guides/migrate-ink-and-paper.mdx` (`en`, `id`, dan `cn`) (`FR-9.6`, `AC-9.5`).
 - [x] **`P9.T6`** -- Tulis laporan lengkap di `verification-report.md` di folder run lokal `.agents/tmp/runs/` (`FR-9.4`, `AC-9.1`).
 - [ ] **`P9.T7`** -- Tinjauan akhir dan persetujuan rilis minor oleh Owner (`FR-9.7`, `AC-9.6`).
 
@@ -790,7 +790,7 @@ class JustThemeData {
 | **Tailwind `@theme` Status**              | `error`, `error-hover`, `error-tint`, `success`, `success-tint`, `warning`, `warning-tint`     | `--just-error*`, `--just-success*`, `--just-warning*`                                                                                                |
 | **Tailwind `@theme` Preset Parts**        | `primary-bg`, `primary-fg`, `primary-border`, `primary-shadow`                                 | Part variables dari `tokens.generated.css`                                                                                                           |
 | **Focus Ring Variable (`FR-6.4`)**        | `--just-focus-ring-width`                                                                      | `:root` = `2px`, `.theme-neobrutalism` = `2.5px`, `prefers-contrast: more` = `3px`                                                                   |
-| **Focus Ring (`FR-6.4` / Redesign)**      | `--just-focus-ring-width` + global `:focus-visible`                                            | Superseded `ui-classes.ts` & inline preset script via `.ink-paper` + `--ip-*` + global `:focus-visible` in `globals.css` (`2px` / `2.5px` / `3px`)   |
+| **Focus Ring (`FR-6.4` / Redesign)**      | `--just-focus-ring-width` + global `:focus-visible`                                            | `ui-classes.ts` superseded and inline preset script removed (`43b4d68b`); `.ink-paper` + `--ip-*` + global `:focus-visible` in `globals.css` (`2px` / `2.5px` / `3px`) |
 | **Helper `link` (Redesign)**              | Underline on prose links                                                                       | `underline underline-offset-4 decoration-1 hover:decoration-2` (`ui-classes.ts` superseded; `kit-classes.ts` holds runner-kit helpers)               |
 | **Shiki Theme (`justui-shiki-theme.ts`)** | Background `sunken` (`#f3f1ef` / `#090807`)                                                    | Oxblood for keywords and commands, bottle for strings, cognac for types, constants and YAML keys. Punctuation and comments retain neutral roles. |
 
@@ -947,7 +947,7 @@ Agar AI Agent bekerja dengan akurasi maksimal dan tidak mengalami _context rot_,
 1. **Satu Sesi Bersih per Fase (atau per Batch di Fase 4):**
    - Jangan menggabungkan pengerjaan dua fase berbeda dalam satu percakapan panjang.
    - Untuk **Fase 4**, pecah menjadi **4 sesi terpisah**: Sesi 4A (Batch A: 11 komponen), Sesi 4B (Batch B: 13 komponen), Sesi 4C (Batch C: 6 komponen), dan Sesi 4D (Golden Tests & `FontLoader`).
-   - Untuk **Fase 7**, pecah menjadi **3 sesi terpisah**: Sesi 7A (`P7.T0` + Sweep G1..G5 + Status Sweep + `P7.T7`), Sesi 7B (`P7.T8` MDX `en`/`id` + `ColorRoleTable` + Migration Guide), dan Sesi 7C (`P7.T9`-`P7.T10` axe e2e + snapshots + changeset).
+   - Untuk **Fase 7**, pecah menjadi **3 sesi terpisah**: Sesi 7A (`P7.T0` + Sweep G1..G5 + Status Sweep + `P7.T7`), Sesi 7B (`P7.T8` MDX `en`/`id`/`cn` + `ColorRoleTable` + Migration Guide), dan Sesi 7C (`P7.T9`-`P7.T10` axe e2e + snapshots + changeset).
 2. **File Konteks Minimum yang Diberikan di Awal Sesi:**
    - Di setiap sesi, cukup minta agen membaca: `AGENTS.md`, `00-README.md`, `02-design-spec.md`, dan **1 file PRD fase yang sedang dikerjakan** (ditambah `90-pending-decisions.md` jika fase tersebut memiliki referensi `DP-*`).
 3. **Tiga Catatan Teknis Kritis yang Wajib Diingatkan ke Agen Saat Eksekusi:**
