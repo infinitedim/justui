@@ -58,7 +58,6 @@ export default defineConfig({
             'test/non-component-mdx.test.ts',
             'test/part-groups.test.ts',
             'test/parts.test.ts',
-            'test/robots-sitemap.test.ts',
             'test/shiki-theme.test.ts',
             'test/style-guards.test.ts',
             'test/tokens-contrast.test.ts',
@@ -76,6 +75,7 @@ export default defineConfig({
           include: [
             'test/env.test.ts',
             'test/fonts-guard.test.ts',
+            'test/robots-sitemap.test.ts',
             'test/security-headers.test.ts',
           ],
         },
@@ -110,7 +110,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'dom-isolated',
-          pool: 'vmThreads',
+          pool: 'threads',
+          isolate: true,
           environment: 'jsdom',
           setupFiles: ['test/setup.ts'],
           include: [
