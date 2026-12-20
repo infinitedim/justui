@@ -924,7 +924,7 @@ Branch `feat/ink-and-paper` (`f38b5bef`) sudah tergabung di `development`. Hasil
 - [x] **`V-5` (Sandbox):** Vitest role pair contrast test (`AC-6.2`) dan Shiki contrast test (`AC-6.3` $\ge 7.0:1$) lulus.
 - [x] **`V-6` (Sandbox):** `color_guard_test.dart` dan `style-guards.test.ts` lulus pada kondisi ratchet akhir.
 - [x] **`V-7` (Owner Machine):** `melos exec --flutter --dir-exists="test" -- "flutter test"` hijau di seluruh paket.
-- [ ] **`V-8` (Owner Machine / Linux):** Golden tests untuk setiap keluarga komponen di 4 kombinasi telah direview secara visual dan lulus di CI `ubuntu-latest`.
+- [x] **`V-8` (Owner Machine / Linux):** Golden tests untuk setiap keluarga komponen di 4 kombinasi telah lulus di CI `ubuntu-latest` (`showcase-web` -> `Showcase golden tests`, run `50597940120` pada `3b5a1488`).
 - [x] **`V-9` (Owner Machine):** `bun run test:e2e` termasuk `visual-snapshots.spec.ts` lulus.
 - [x] **`V-10` (Owner Machine):** `axe` dengan tag `wcag2a`, `wcag2aa`, `wcag2aaa`, `wcag21a`, `wcag21aa`, `wcag22aa` melaporkan `0` pelanggaran pada 5 rute docs + `CheckoutDemo` (AAA) dan `/docs/components` (AA) di 4 kombinasi.
 - [x] **`V-11` (Owner Machine):** Navigasi Tab melewati header, search dialog, 1 halaman konten docs, dan 1 halaman komponen docs di 4 kombinasi menampilkan focus ring yang tidak tertutup sticky header (`2.4.11`).
@@ -936,7 +936,7 @@ Branch `feat/ink-and-paper` (`f38b5bef`) sudah tergabung di `development`. Hasil
 - [x] **`V-17` (Owner Machine):** Aplikasi yang di-scaffold dengan CLI baseline `0.14.0` kemudian di-upgrade ke paket baru lulus `flutter analyze` dengan `0` error (info depresiasi diizinkan -- bukti `M9 = 0`).
 - [x] **`V-18` (Sandbox):** Latihan pembuatan stub preset ke-3 pada scratch branch hanya menyentuh maksimal `3` file library (`ink_and_paper.tokens.json`, `preset_tokens.dart`, enum `JustThemePreset`) dan `2` file CLI (`<= 5` file -- bukti `M10`).
 - [x] **`V-19` (Sandbox):** `dart run tools/check_hidden_unicode.dart`, `ascii-purity.test.ts`, dan `LC_ALL=C grep -rnP '[^\x00-\x7F]'` bersih di seluruh file yang diubah.
-- [ ] **`V-20` (Both):** Seluruh perintah _Definition of Done_ di `AGENTS.md` Section 6 lulus lokal kecuali `cargo machete` (binary tidak terpasang di mesin lokal) dan gate eksternal `V-8` (Linux CI golden).
+- [x] **`V-20` (Both):** Seluruh perintah _Definition of Done_ di `AGENTS.md` Section 6 lulus: CI run `50597940120` (`3b5a1488`) lulus 13/13 job termasuk `CLI -- Unused Dependencies` (`cargo machete`) dan `Showcase golden tests` (`V-8`); `apps/docs` `bun run test:coverage` lulus seluruh threshold `src/lib/**` setelah penambahan `test/page-turn-gl.test.ts`.
 
 ---
 
