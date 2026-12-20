@@ -138,7 +138,10 @@ describe('components page locales and links', () => {
     const accordionDocs = findInRunner(display, (header) =>
       header.queryByRole('link', { name: 'Buka dokumentasi accordion' })
     );
-    expect(accordionDocs).toHaveAttribute('href', '/id/docs/components/accordion');
+    expect(accordionDocs).toHaveAttribute(
+      'href',
+      '/id/docs/components/accordion'
+    );
     const overlays = main.getByRole('region', { name: 'Overlay' });
     const tooltipCopy = findInRunner(overlays, (header) =>
       header.queryByRole('button', {

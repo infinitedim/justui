@@ -7,6 +7,9 @@ function rowHeadersByRole(table: HTMLElement): Map<string, HTMLElement> {
   const headers = within(table).getAllByRole('rowheader');
   const map = new Map<string, HTMLElement>();
   for (const header of headers) {
+    expect(header).not.toHaveAttribute('aria-label');
+    expect(header).not.toHaveAttribute('aria-labelledby');
+    expect(header).not.toHaveAttribute('aria-hidden', 'true');
     const key = header.textContent?.trim() ?? '';
     if (map.has(key)) throw new Error(`Duplicate rowheader ${key}`);
     map.set(key, header);
