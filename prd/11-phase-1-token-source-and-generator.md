@@ -154,9 +154,9 @@ preset.
 
 ### FR-1.4 Generator
 
-Path: `tools/generate_tokens.dart`, optional helpers in `tools/tokens/`
-(`oklch.dart`, `wcag.dart`, `emit_dart.dart`, `emit_css.dart`,
-`emit_ts.dart`). Uses only `dart:convert`, `dart:io` and `dart:math`.
+Path: `tools/generate_tokens.dart`, with helpers in `tools/tokens/`
+(`source.dart`, `render.dart`, `render_flutter.dart`). Uses only
+`dart:convert`, `dart:io` and `dart:math`.
 
 Pipeline:
 
@@ -188,11 +188,13 @@ Every output starts with the header:
 
 | Output                                                  | Content                                                                                                                                                                       | Wired in                               |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `packages/tokens/lib/src/colors/brand_palette.dart`     | `abstract final class JustBrandPalette` with `static const Color` per primitive and status color, and `static const Map<String, double> neutralLightness`                     | P2                                     |
-| `packages/tokens/lib/src/colors/color_semantic.dart`    | Regenerated `JustColorSemanticLight` and `JustColorSemanticDark` with new roles plus `@Deprecated` constants under old names                                                  | P2 (emitted to a temporary path in P1) |
-| `packages/tokens/test/contrast_contract_generated.dart` | Contrast rules and part mappings as `const` data for tests (not shipped, `test/` is not embedded)                                                                             | P2                                     |
-| `apps/docs/src/app/tokens.generated.css`                | `--just-*` variables for `:root, .preset-default`, `.dark`, `.theme-neobrutalism`, `.dark .theme-neobrutalism` (part mappings), and a `@media (prefers-contrast: more)` block | P6                                     |
-| `apps/docs/src/lib/tokens.generated.ts`                 | Typed `as const` objects: roles per mode, parts per preset, contrast rules, neutral L table                                                                                   | P6, P7                                 |
+| `packages/tokens/lib/src/colors/brand_palette.dart`     | `abstract final class JustBrandPalette` with `static const Color` per primitive, status color (`error*`, `success*`, `warning*`), and `inkShadow*`, plus `static const Map<String, double> neutralLightness` | P2                                     |
+| `packages/tokens/lib/src/colors/color_semantic.dart`    | Regenerated `JustColorSemanticLight` and `JustColorSemanticDark` with new roles plus `@Deprecated` constants under old names                                                                               | P2                                     |
+| `packages/core/lib/src/theme/ink_paper_roles.g.dart`    | Generated Flutter role mapping helpers used by `packages/core` theme engine                                                                                                                                | P3                                     |
+| `packages/core/lib/src/theme/ink_paper_parts.g.dart`    | Generated Flutter preset parts mapping helpers used by `JustPresetTokens`                                                                                                                                  | P3                                     |
+| `packages/tokens/test/contrast_contract_generated.dart` | Contrast rules (`generatedContrastRules`) and part mappings as `const` data for tests (not shipped, `test/` is not embedded)                                                                               | P2                                     |
+| `apps/docs/src/app/tokens.generated.css`                | `--just-*` variables for `:root, .preset-default`, `.dark`, `.theme-neobrutalism`, `.dark .theme-neobrutalism` (part mappings), and a `@media (prefers-contrast: more)` block                              | P6                                     |
+| `apps/docs/src/lib/tokens.generated.ts`                 | Typed `as const` objects: roles per mode, parts per preset, contrast rules, neutral L table                                                                                                                | P6, P7                                 |
 
 Dart outputs must be stable under `dart format`; CSS and TS under Prettier.
 The generator sorts keys so output order is deterministic.
@@ -224,7 +226,9 @@ The generator sorts keys so output order is deterministic.
 | `packages/tokens/design/ink_and_paper.tokens.json`      | New                               |
 | `tools/generate_tokens.dart`, `tools/tokens/*.dart`     | New                               |
 | `tools/test/generate_tokens_test.dart`                  | New                               |
-| `packages/tokens/lib/src/colors/brand_palette.dart`     | New (generated, not exported yet) |
+| `packages/tokens/lib/src/colors/brand_palette.dart`     | New (generated, exported in P2)   |
+| `packages/core/lib/src/theme/ink_paper_roles.g.dart`    | New (generated)                   |
+| `packages/core/lib/src/theme/ink_paper_parts.g.dart`    | New (generated)                   |
 | `packages/tokens/test/contrast_contract_generated.dart` | New (generated)                   |
 | `apps/docs/src/app/tokens.generated.css`                | New (generated, not imported yet) |
 | `apps/docs/src/lib/tokens.generated.ts`                 | New (generated, not imported yet) |

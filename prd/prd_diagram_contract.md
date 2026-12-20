@@ -1,9 +1,10 @@
 # JustUI "Ink and Paper" Rebrand: Master Tracker, Architecture Diagrams & API Contracts
 
-- **PRD Baseline Version:** Draft v4 (2026-10-15)
+- **PRD Baseline Version:** Draft v5 (2026-10-16)
 - **Repository:** `https://github.com/infinitedim/justui`
 - **Baseline Commit:** `development` @ `d80b55e` (2026-10-13)
-- **Feature Branch:** `feat/ink-and-paper`
+- **Synced Repo State:** `development` @ `628747bf` (`feat/ink-and-paper` @ `f38b5bef` merged)
+- **Feature Branch:** `feat/ink-and-paper` (merged into `development`)
 - **Target Release:** Next minor from the P9 changeset dry run (`DP-1`)
 - **Owner:** Dimas (`infinitedim`)
 
@@ -26,7 +27,7 @@ flowchart LR
 
   subgraph P0["Phase 0: Baseline & Safety Nets"]
     direction LR
-    P0_T1["P0.T1: Approve PRD v4 & DP-1..14"] --> P0_T2["P0.T2: Rule Patches (FR-0.4)"]
+    P0_T1["P0.T1: Approve PRD v5 & DP-1..14"] --> P0_T2["P0.T2: Rule Patches (FR-0.4)"]
     P0_T1 --> P0_T3["P0.T3: Branch feat/ink-and-paper"]
     P0_T3 --> P0_T4["P0.T4: Fix globals.css Comment + Test"]
     P0_T3 --> P0_T5["P0.T5: Flutter color_guard_test.dart"]
@@ -83,7 +84,7 @@ flowchart LR
   subgraph P5["Phase 5: Registry, Showcase & Preview"]
     direction LR
     P5_T1["P5.T1: Final Registry Checksum & Sign"] --> P5_T2["P5.T2: Identical-Preset Guard"]
-    P5_T3["P5.T3: Preview tokens_usecases.dart"] --> P5_T4["P5.T4: 29 Component Usecases (4 Combos)"]
+    P5_T3["P5.T3: Preview tokens_preview.dart"] --> P5_T4["P5.T4: 33 Scenes (4 Combos)"]
     P5_T2 --> P5_T5["P5.T5: Regenerate apps/sandbox via CLI"]
     P5_T4 --> P5_T5
   end
@@ -104,10 +105,10 @@ flowchart LR
     P7_T0["P7.T0: Split In-Scope vs Deprecated Graph"] --> P7_T1["P7.T1: Accent Sweep G1 & G2 (In-Scope)"]
     P7_T1 --> P7_T2["P7.T2: Accent Sweep G3, G4, G5 (In-Scope)"]
     P7_T0 --> P7_T3["P7.T3: Status Sweep (In-Scope)"]
-    P7_DEP["P7.T4..T6: Studio & Landing (DEPRECATED -> OS-2)"]:::deprecatedNode
-    P7_T2 --> P7_T7["P7.T7: Shrink Aliases & Close In-Scope Ratchets"]
+    P7_DEP["P7.T4..T6: Studio & Landing (Superseded -> Redesign OS-2)"]:::deprecatedNode
+    P7_T2 --> P7_T7["P7.T7: Close Ratchets (COLOR_ALLOWANCES)"]
     P7_T3 --> P7_T7
-    P7_T8["P7.T8: MDX (en/id) + ColorRoleTable + Migration"] --> P7_T9["P7.T9: axe AAA Gate (Docs Only) + README Badge"]
+    P7_T8["P7.T8: MDX (en/id/cn) + ColorRoleTable + Migration"] --> P7_T9["P7.T9: axe AAA Gate (5 Routes + CheckoutDemo)"]
     P7_T7 --> P7_T9
     P7_T9 --> P7_T10["P7.T10: Changeset docs"]
   end
@@ -170,7 +171,9 @@ flowchart LR
   subgraph Outputs["3. Generated Artifacts (Never Hand-Edited)"]
     DART_PAL["packages/tokens/lib/src/colors/brand_palette.dart<br/>(JustBrandPalette + neutralLightness map)"]
     DART_SEM["packages/tokens/lib/src/colors/color_semantic.dart<br/>(JustColorSemanticLight & Dark + Deprecated)"]
-    DART_TEST["packages/tokens/test/contrast_contract_generated.dart<br/>(Const contract rules for test runner)"]
+    DART_ROLES["packages/core/lib/src/theme/ink_paper_roles.g.dart<br/>(Generated Flutter role helpers)"]
+    DART_PARTS["packages/core/lib/src/theme/ink_paper_parts.g.dart<br/>(Generated Flutter preset part helpers)"]
+    DART_TEST["packages/tokens/test/contrast_contract_generated.dart<br/>(generatedContrastRules + part mappings)"]
     WEB_CSS["apps/docs/src/app/tokens.generated.css<br/>(--just-* vars, .dark, .theme-neobrutalism, prefers-contrast)"]
     WEB_TS["apps/docs/src/lib/tokens.generated.ts<br/>(Typed const roles, parts, contrast rules, neutral L)"]
   end
@@ -184,12 +187,16 @@ flowchart LR
   JSON --> GEN
   GEN --> DART_PAL
   GEN --> DART_SEM
+  GEN --> DART_ROLES
+  GEN --> DART_PARTS
   GEN --> DART_TEST
   GEN --> WEB_CSS
   GEN --> WEB_TS
 
   DART_PAL --> FLUTTER
   DART_SEM --> FLUTTER
+  DART_ROLES --> FLUTTER
+  DART_PARTS --> FLUTTER
   FLUTTER --> CLI
   WEB_CSS --> DOCS
   WEB_TS --> DOCS
@@ -248,16 +255,16 @@ Gunakan kotak centang (`[ ]` / `[x]`) di bawah ini untuk memantau progres penger
 
 | Phase  | Nama Fase                         | Dokumen PRD                                | Bergantung Pada    | Lingkungan Uji Utama          | Progress Task   | Status        |
 | :----- | :-------------------------------- | :----------------------------------------- | :----------------- | :---------------------------- | :-------------- | :------------ |
-| **P0** | Baseline and Safety Nets          | `10-phase-0-baseline-and-safety-nets.md`   | Approval PRD v4    | Sandbox + Owner Machine       | Lolos lokal | Patch aturan menunggu owner |
-| **P1** | Token Source and Generator        | `11-phase-1-token-source-and-generator.md` | P0                 | Sandbox (Pure Dart + Vitest)  | Lolos lokal | Generator dan check drift di CI |
-| **P2** | Tokens API                        | `12-phase-2-tokens-api.md`                 | P1                 | Sandbox + Owner Machine       | Lolos lokal | Role, font, dan alias lama |
+| **P0** | Baseline and Safety Nets          | `10-phase-0-baseline-and-safety-nets.md`   | Approval PRD v5    | Sandbox + Owner Machine       | Lolos lokal | Patch aturan sudah diterapkan |
+| **P1** | Token Source and Generator        | `11-phase-1-token-source-and-generator.md` | P0                 | Sandbox (Pure Dart + Vitest)  | Lolos lokal | 7 output, `--check` di DoD |
+| **P2** | Tokens API                        | `12-phase-2-tokens-api.md`                 | P1                 | Sandbox + Owner Machine       | Lolos lokal | `JustTypo`, 6 `.ttf` + 2 OFL |
 | **P3** | Core Theme Engine                 | `13-phase-3-core-theme-engine.md`          | P2                 | Sandbox + Owner Machine       | Lolos lokal | Theme, tint, dan Material bridge |
-| **P4** | Component Migration (30 Families) | `14-phase-4-component-migration.md`        | P3                 | Owner Machine + Linux CI      | Lolos lokal | Core test dan golden |
-| **P5** | Registry, Showcase and Preview    | `15-phase-5-registry-showcase-preview.md`  | P4, P8.T1, P8.T4b  | Owner Machine                 | Teruji dengan kandidat | Signature registry resmi menunggu owner |
-| **P6** | Docs Foundation                   | `16-phase-6-docs-foundation.md`            | P0, P1             | Sandbox + Owner Machine (e2e) | Lolos lokal | Foundation dan cek browser |
-| **P7** | Docs UI and Content               | `17-phase-7-docs-ui-and-content.md`        | P6, P3             | Sandbox + Owner Machine (axe) | Lolos lokal | Docs dan 219 tes Playwright |
-| **P8** | CLI (`justui` Rust Crate)         | `18-phase-8-cli.md`                        | P2 (`AC-2.10`), P3 | Sandbox (`cargo`) + Owner     | Lolos lokal | CLI dan fixture Flutter |
-| **P9** | Verification and Release Gate     | `19-phase-9-verification-and-release.md`   | P0 s/d P8          | Sandbox + Owner Machine       | Verifikasi lokal | Signature dan sign-off owner terbuka |
+| **P4** | Component Migration (30 Families) | `14-phase-4-component-migration.md`        | P3                 | Owner Machine + Linux CI      | Lolos lokal | Goldens di `apps/showcase/test/goldens/` |
+| **P5** | Registry, Showcase and Preview    | `15-phase-5-registry-showcase-preview.md`  | P4, P8.T1, P8.T4b  | Owner Machine                 | Lolos lokal | Registry `0.16.0` synced & signed (`acda22ff`) |
+| **P6** | Docs Foundation                   | `16-phase-6-docs-foundation.md`            | P0, P1             | Sandbox + Owner Machine (e2e) | Lolos lokal | `.ink-paper` + `--ip-*` redesign |
+| **P7** | Docs UI and Content               | `17-phase-7-docs-ui-and-content.md`        | P6, P3             | Sandbox + Owner Machine (axe) | Lolos lokal | Docs `en`/`id`/`cn`, non-docs redesigned |
+| **P8** | CLI (`justui` Rust Crate)         | `18-phase-8-cli.md`                        | P2 (`AC-2.10`), P3 | Sandbox (`cargo`) + Owner     | Lolos lokal | `dart:ui` template, font checks |
+| **P9** | Verification and Release Gate     | `19-phase-9-verification-and-release.md`   | P0 s/d P8          | Sandbox + Owner Machine       | Pending S9  | `V-8` CI & `P9.T7` sign-off terbuka |
 
 ---
 
@@ -265,8 +272,8 @@ Gunakan kotak centang (`[ ]` / `[x]`) di bawah ini untuk memantau progres penger
 
 #### Phase 0: Baseline and Safety Nets
 
-- [x] **`P0.T1`** -- Owner menyetujui PRD Draft v4 dan keputusan `DP-1` s/d `DP-14` di `90-pending-decisions.md`.
-- [ ] **`P0.T2`** -- Tulis _unified-diff patches_ untuk `.agents/rules/{design,flutter,docs-web}.md` dan `AGENTS.md` (`FR-0.4`); Owner menerapkan patch sebelum P1 dimulai (`AC-0.7`).
+- [x] **`P0.T1`** -- Owner menyetujui PRD Draft v5 dan keputusan `DP-1` s/d `DP-14` di `90-pending-decisions.md`.
+- [x] **`P0.T2`** -- Tulis _unified-diff patches_ untuk `.agents/rules/{design,flutter,docs-web}.md` dan `AGENTS.md` (`FR-0.4`); Owner menerapkan patch sebelum P1 dimulai (`AC-0.7`).
 - [x] **`P0.T3`** -- Buat branch `feat/ink-and-paper` dari `development` (`d80b55e`), commit lokal saja (`FR-0.5`).
 - [x] **`P0.T4`** -- Buat `apps/docs/test/globals-css.test.ts` (pastikan gagal di baseline), tutup komentar `/*` yang menggantung di `apps/docs/src/app/globals.css:297` sebelum `body {`, lalu pastikan tes lulus (`FR-0.1`, `AC-0.1`, `AC-0.2`).
 - [x] **`P0.T5`** -- Buat `packages/core/test/color_guard_test.dart` dengan aturan regex `CG-1` s/d `CG-7` dan _ratchet allow-list_ sesuai angka baseline (`FR-0.2`, `AC-0.3`, `AC-0.4`).
@@ -278,51 +285,51 @@ Gunakan kotak centang (`[ ]` / `[x]`) di bawah ini untuk memantau progres penger
 - [x] **`P1.T1`** -- Buat `packages/tokens/design/ink_and_paper.tokens.json` (di luar `lib/`) dengan seluruh nilai primitif, 25 role, 10 preset parts (`default` & `neobrutalism`), aturan kontras, dan objek `fonts` (`sans: { css, flutter }`, `mono: { css }`) (`FR-1.1` s/d `FR-1.3`, `AC-1.1`).
 - [x] **`P1.T2`** -- Implementasikan `tools/generate_tokens.dart` (beserta helper di `tools/tokens/*.dart`) dan unit test di `tools/test/generate_tokens_test.dart` (`FR-1.4`, `FR-1.6`, `AC-1.3`).
 - [x] **`P1.T3`** -- Jalankan generator untuk mengeluarkan `brand_palette.dart`, `contrast_contract_generated.dart`, `tokens.generated.css`, dan `tokens.generated.ts` (sementara `color_semantic.dart` ke path sementara) (`FR-1.5`, `AC-1.4` s/d `AC-1.7`).
-- [ ] **`P1.T4`** -- Pastikan `dart run tools/generate_tokens.dart --check` menghasilkan exit code 0 dan masuk ke _Definition of Done_ (`AC-1.2`).
+- [x] **`P1.T4`** -- Pastikan `dart run tools/generate_tokens.dart --check` menghasilkan exit code 0 dan masuk ke _Definition of Done_ (`AC-1.2`).
 
 #### Phase 2: Tokens API
 
-- [ ] **`P2.T1`** -- Tambahkan 25 abstract getters baru dan 10 `@Deprecated` concrete forwarding getters pada `JustColorScheme` di `packages/tokens/lib/src/colors/color_tokens.dart`; perbarui `operator ==` dan `hashCode` agar hanya membandingkan 25 role aktif (`FR-2.1` s/d `FR-2.3`, `AC-2.1`, `AC-2.2`).
-- [ ] **`P2.T2`** -- Arahkan generator untuk menulis `packages/tokens/lib/src/colors/color_semantic.dart` secara langsung; hubungkan `_JustColorSchemeLight` & `_JustColorSchemeDark`; ubah skema neobrutalism menjadi `@Deprecated` alias ke skema light/dark (`FR-2.4`, `AC-2.3`, `AC-2.5`, `AC-2.6`).
-- [ ] **`P2.T3`** -- Beri anotasi `@Deprecated` pada `JustColorPalette` dan 68 re-export `JustColors.<family><step>`; export `JustBrandPalette` dari `lib/just_ui_tokens.dart` (`FR-2.4`, `FR-2.5`).
-- [ ] **`P2.T4`** -- Tambahkan `const CustomColorScheme.roles({...})`, pertahankan `const CustomColorScheme({...})` dengan 16 parameter lama sebagai `@Deprecated` (untuk menjaga `M9 = 0`), tambahkan `copyWith`, dan deprekasi `resolveSemantic` (`FR-2.6`).
-- [ ] **`P2.T5`** -- Tambahkan helper `isAccessibleAaaWith(Color background, {bool largeText = false})` di `colors_accessibility.dart` (`FR-2.9`).
-- [ ] **`P2.T6`** -- Buat `contrast_contract_test.dart` (dengan _hand-written floors_), `custom_scheme_test.dart`, parity test OKLCH, dan perbarui `colors_test.dart` (`FR-2.8`, `FR-2.10`, `AC-2.4`, `AC-2.8`).
-- [ ] **`P2.T6b`** -- Ubah default `fontFamily` di `typography.dart:9` menjadi `'PlusJakartaSans'`; commit 4 file `.ttf` (`PlusJakartaSans-{Regular,Medium,SemiBold,Bold}.ttf`) dan `OFL.txt` ke `packages/tokens/assets/fonts/` tanpa mendeklarasikannya di `packages/tokens/pubspec.yaml` (`FR-2.11`, `AC-2.10`).
-- [ ] **`P2.T7`** -- Tambahkan changeset `.changeset-polyglot/ink-and-paper-tokens.md` (`"just_ui_tokens": minor`) (`AC-2.7`, `AC-2.9`).
+- [x] **`P2.T1`** -- Tambahkan 25 abstract getters baru dan 10 `@Deprecated` concrete forwarding getters pada `JustColorScheme` di `packages/tokens/lib/src/colors/color_tokens.dart`; perbarui `operator ==` dan `hashCode` agar hanya membandingkan 25 role aktif (`FR-2.1` s/d `FR-2.3`, `AC-2.1`, `AC-2.2`).
+- [x] **`P2.T2`** -- Arahkan generator untuk menulis `packages/tokens/lib/src/colors/color_semantic.dart` secara langsung; hubungkan `_JustColorSchemeLight` & `_JustColorSchemeDark`; ubah skema neobrutalism menjadi `@Deprecated` alias ke skema light/dark (`FR-2.4`, `AC-2.3`, `AC-2.5`, `AC-2.6`).
+- [x] **`P2.T3`** -- Beri anotasi `@Deprecated` pada `JustColorPalette` dan 68 re-export `JustColors.<family><step>`; export `JustBrandPalette` dari `lib/just_ui_tokens.dart` (`FR-2.4`, `FR-2.5`).
+- [x] **`P2.T4`** -- Tambahkan `const CustomColorScheme.roles({...})`, pertahankan `const CustomColorScheme({...})` dengan 16 parameter lama sebagai `@Deprecated` (untuk menjaga `M9 = 0`), tambahkan `copyWith`, dan deprekasi `resolveSemantic` (`FR-2.6`).
+- [x] **`P2.T5`** -- Tambahkan helper `isAccessibleAaaWith(Color background, {bool largeText = false})` di `colors_accessibility.dart` (`FR-2.9`).
+- [x] **`P2.T6`** -- Buat `contrast_contract_test.dart` (dengan _hand-written floors_ dan `generatedContrastRules`), `custom_scheme_test.dart`, parity test OKLCH, dan perbarui `colors_test.dart` (`FR-2.8`, `FR-2.10`, `AC-2.4`, `AC-2.8`).
+- [x] **`P2.T6b`** -- `JustTypo` (`packages/tokens/lib/src/typography.dart:7`) memakai `fontFamily = 'PlusJakartaSans'` dan `monoFontFamily = 'IBMPlexMono'`; commit 6 file `.ttf` (`PlusJakartaSans` 400-700, `IBMPlexMono` 400-500) dan 2 lisensi (`PlusJakartaSans-OFL.txt`, `IBMPlexMono-OFL.txt`) di `packages/tokens/assets/fonts/` tanpa mendeklarasikannya di `packages/tokens/pubspec.yaml` (`FR-2.11`, `AC-2.10`).
+- [x] **`P2.T7`** -- Tambahkan changeset `.changeset-polyglot/ink-and-paper-tokens.md` (`"just_ui_tokens": minor`) (`AC-2.7`, `AC-2.9`).
 
 #### Phase 3: Core Theme Engine
 
-- [ ] **`P3.T1`** -- Tambahkan 14 member baru pada `JustPresetTokens` (termasuk enum `JustPrimaryEmphasis` dan `JustPresetParts resolveParts(JustColorScheme c)` yang memetakan `"transparent"` ke `Color(0x00000000)`), serta beri `@Deprecated` pada `showsDefaultBorder` (`FR-3.1`, `FR-3.2`).
-- [ ] **`P3.T2`** -- Implementasikan `InkShadowScheme`, wajibkan parameter `shadowColor` pada `NeobrutalismShadowScheme`, perbarui `packages/tokens/lib/src/shadows.dart`, dan deprekasi `TintedShadowScheme` (`FR-3.3`, `AC-3.7`).
-- [ ] **`P3.T3`** -- Buat `packages/core/lib/src/theme/tint.dart` (`class const JustTint` dengan `assert` di initializer list + `factory JustTint.clamped`), tambahkan factory `JustThemeData.inkAndPaper`, delegasikan `shadowOffset`/`resolveShadows` ke `presetTokens`, dan deprekasi `fromSeed` dengan konversi Option D (`FR-3.4`, `AC-3.1` s/d `AC-3.4`).
-- [ ] **`P3.T4`** -- Tulis ulang `applyHighContrastOverrides` agar mempertahankan kanvas kertas/tinta dan meruntuhkan hirarki teks/border (`FR-3.5`, `AC-3.5`).
-- [ ] **`P3.T5`** -- Petakan ulang `packages/core/lib/src/theme/theme_data_material.dart` ke role baru sambil menjaga baris anchor `// CLI:REGISTER_EXTENSIONS` tetap identik byte-per-byte (`FR-3.6`, `AC-3.6`).
-- [ ] **`P3.T6`** -- Perbarui `theme_test.dart`, `theme_schemes_test.dart`, `accessibility_semantics_test.dart`, dan buat changeset `.changeset-polyglot/ink-and-paper-core.md` (`AC-3.8`).
+- [x] **`P3.T1`** -- Tambahkan 14 member baru pada `JustPresetTokens` (termasuk enum `JustPrimaryEmphasis` dan `JustPresetParts resolveParts(JustColorScheme c)` dengan `final class const JustPresetParts` di `preset_tokens.dart:30` yang memetakan `"transparent"` ke `Color(0x00000000)`), serta beri `@Deprecated` pada `showsDefaultBorder` (`FR-3.1`, `FR-3.2`).
+- [x] **`P3.T2`** -- Implementasikan `InkShadowScheme`, jadikan parameter `shadowColor` opsional pada `NeobrutalismShadowScheme` dengan default `JustBrandPalette.n174` (`shadow_scheme.dart:199-202`), perbarui `packages/tokens/lib/src/shadows.dart`, dan deprekasi `TintedShadowScheme` (`FR-3.3`, `AC-3.7`).
+- [x] **`P3.T3`** -- Buat `packages/core/lib/src/theme/tint.dart` (traditional `class JustTint` dengan `assert` di initializer list + `factory JustTint.clamped`, aman untuk transpiler), tambahkan factory `JustThemeData.inkAndPaper`, delegasikan `shadowOffset`/`resolveShadows` ke `presetTokens`, dan deprekasi `fromSeed` dengan konversi Option D (`FR-3.4`, `AC-3.1` s/d `AC-3.4`).
+- [x] **`P3.T4`** -- Tulis ulang `applyHighContrastOverrides` agar mempertahankan kanvas kertas/tinta dan meruntuhkan hirarki teks/border (`FR-3.5`, `AC-3.5`).
+- [x] **`P3.T5`** -- Petakan ulang `packages/core/lib/src/theme/theme_data_material.dart` ke role baru sambil menjaga baris anchor `// CLI:REGISTER_EXTENSIONS` tetap identik byte-per-byte (`FR-3.6`, `AC-3.6`).
+- [x] **`P3.T6`** -- Perbarui `theme_test.dart`, `theme_schemes_test.dart`, `accessibility_semantics_test.dart`, dan buat changeset `.changeset-polyglot/ink-and-paper-core.md` (`AC-3.8`).
 
 #### Phase 4: Component Migration (30 Families)
 
-- [ ] **`P4.BatchA`** -- Migrasi 11 keluarga komponen berisiko tinggi (`button`/`icon-button`, `input`, `select`, `date_picker`/`date_range_picker`, `time_picker`, `badge`, `avatar`, `toast`, `checkbox`, `switch`, `slider`), sinkronisasi + sign registry, turunkan ratchet `color_guard_test.dart`, dan perbarui widget tests (`Section 7`, `Section 10`).
-- [ ] **`P4.BatchB`** -- Migrasi 13 keluarga komponen berisiko menengah (`tabs`/`tab_indicator`, `toggle`, `table`, `sidebar`, `carousel` termasuk `@Deprecated JustCarouselTheme.neobrutalism`, `resizable`, `progress`, `radio`, `breadcrumb`, `bottom_nav`, `card`, `skeleton`, `shared focus indicator`), sinkronisasi + sign registry, turunkan ratchet guard (`Section 8`, `Section 10`).
-- [ ] **`P4.BatchC`** -- Migrasi 6 keluarga komponen berisiko rendah (`accordion`, `dialog`/`sheet`, `tooltip`, `separator`, `scroll_area`, `shared pressable/overlays/spinner`), sinkronisasi + sign registry, kunci target akhir `color_guard_test.dart` dan tes nol pembacaan getter `@Deprecated` di `components/` (`Section 9`, `AC-4.1` s/d `AC-4.4`).
-- [ ] **`P4.Goldens`** -- Tambahkan `packages/core/test/flutter_test_config.dart` untuk memuat 4 file `.ttf` `PlusJakartaSans` via `FontLoader`, lalu rekam dan tinjau _golden baselines_ pada mesin Linux (`ubuntu-latest`) untuk 4 kombinasi (`Section 13`, `AC-4.5`, `AC-4.6`).
+- [x] **`P4.BatchA`** -- Migrasi 11 keluarga komponen berisiko tinggi (`button`/`icon-button`, `input`, `select`, `date_picker`/`date_range_picker`, `time_picker`, `badge`, `avatar`, `toast`, `checkbox`, `switch`, `slider`), sinkronisasi + sign registry, turunkan ratchet `color_guard_test.dart`, dan perbarui widget tests (`Section 7`, `Section 10`).
+- [x] **`P4.BatchB`** -- Migrasi 13 keluarga komponen berisiko menengah (`tabs`/`tab_indicator`, `toggle`, `table`, `sidebar`, `carousel` termasuk `@Deprecated JustCarouselTheme.neobrutalism`, `resizable`, `progress`, `radio`, `breadcrumb`, `bottom_nav`, `card`, `skeleton`, `shared focus indicator`), sinkronisasi + sign registry, turunkan ratchet guard (`Section 8`, `Section 10`).
+- [x] **`P4.BatchC`** -- Migrasi 6 keluarga komponen berisiko rendah (`accordion`, `dialog`/`sheet`, `tooltip`, `separator`, `scroll_area`, `shared pressable/overlays/spinner`), sinkronisasi + sign registry, kunci target akhir `color_guard_test.dart` dan tes nol pembacaan getter `@Deprecated` di `components/` (`Section 9`, `AC-4.1` s/d `AC-4.4`).
+- [x] **`P4.Goldens`** -- Muat file font `.ttf` via `FontLoader`, lalu rekam dan tinjau _golden baselines_ di `apps/showcase/test/goldens/controls/` (36 PNG) dan `apps/showcase/test/goldens/goldens/` (144 PNG) untuk 4 kombinasi (`Section 13`, `AC-4.5`, `AC-4.6`).
 
 #### Phase 5: Registry, Showcase and Preview
 
-- [ ] **`P5.T1`** -- Jalankan `dart run tools/generate_checksums.dart` dan tandatangani ulang registry dengan `cargo run -p justui -- sign-registry` (`FR-5.1`, `AC-5.1`).
+- [x] **`P5.T1`** -- Jalankan `dart run tools/generate_checksums.dart` (`--dry-run` exit 1 pada drift di baris `426`) dan tandatangani ulang registry `0.16.0` dengan `cargo run -p justui -- sign-registry` (`packages/cli/src/main.rs:290`, synced & signed `acda22ff`) (`FR-5.1`, `AC-5.1`).
 - [x] **`P5.T2`** -- Tambahkan _identical-preset guard_ di `tools/generate_checksums.dart` dan uji dengan folder preset tiruan yang identik (`FR-5.2`, `AC-5.2`).
-- [x] **`P5.T3`** -- Sediakan tabel role, rasio kontras runtime, dan kontrol tint di Flutter Widget Preview `apps/showcase` (`FR-5.4`, `AC-5.6`).
-- [x] **`P5.T4`** -- Uji semua scene Flutter Widget Preview `apps/showcase` di empat kombinasi dan uji state interaktif melalui tes widget (`FR-5.5`, `AC-5.5`).
-- [ ] **`P5.T5`** -- Regenerasi `apps/sandbox` menggunakan biner CLI baru (`justui init -y --preset neobrutalism ...` + `justui add --all -y`), format, analyze, dan jalankan `flutter test` (`FR-5.3`, `AC-5.3`, `AC-5.4`).
+- [x] **`P5.T3`** -- Sediakan tabel role, rasio kontras runtime, dan kontrol tint di `apps/showcase/lib/previews/tokens_preview.dart` (`FR-5.4`, `AC-5.6`).
+- [x] **`P5.T4`** -- Uji 33 scene Flutter Widget Preview `apps/showcase` di empat kombinasi dan uji state interaktif melalui tes widget (`FR-5.5`, `AC-5.5`).
+- [x] **`P5.T5`** -- Regenerasi `apps/sandbox` menggunakan biner CLI baru (`justui init -y --preset neobrutalism ...` + `justui add --all -y`), format, analyze, dan jalankan `flutter test` (`FR-5.3`, `AC-5.3`, `AC-5.4`).
 
 #### Phase 6: Docs Foundation
 
-- [ ] **`P6.T1`** -- Import `./tokens.generated.css` di `apps/docs/src/app/globals.css`, hapus ~104 nilai hex manual, dan tambahkan blok _transitional aliases_ (`FR-6.1`, `FR-6.2`, `AC-6.1`).
-- [ ] **`P6.T2`** -- Petakan `@theme` Tailwind v4, variabel `--color-fd-*` Fumadocs di blok `body`, dan `::selection` (`FR-6.2`, `FR-6.3`, `AC-6.4`).
-- [ ] **`P6.T3`** -- Definisikan `--just-focus-ring-width` (`2px` / `2.5px` / `3px`), perbarui `focusRing` dan `link` di `ui-classes.ts`, tambahkan `@media (forced-colors: active)` & `@media (prefers-contrast: more)`, serta `viewport.themeColor` (`FR-6.4`, `FR-6.5`, `AC-6.5` s/d `AC-6.7`).
-- [ ] **`P6.T4`** -- Hubungkan `src/lib/justui-shiki-theme.ts` dan `--just-syn-*` ke `tokens.generated.ts` dengan IBM Plex Mono weight 500 untuk keyword (`FR-6.6`, `AC-6.3`).
-- [ ] **`P6.T4b`** - Ganti `IBM_Plex_Sans` menjadi `Plus_Jakarta_Sans` (weights 400, 500, 600, 700) di `src/app/[lang]/layout.tsx` tanpa menyentuh _inline preset script_, hapus IBM Plex Sans sepenuhnya, dan batasi IBM Plex Mono hanya untuk teks monospace (`FR-6.7`, `FR-6.8`, `AC-6.9`).
-- [ ] **`P6.T5`** -- Tambahkan Vitest contrast & Shiki tests serta Playwright foundation specs; jalankan `bun run lint`, `type-check`, `test`, dan `build` (`Section 9`, `AC-6.2`, `AC-6.8`).
+- [x] **`P6.T1`** -- Import `./tokens.generated.css` di `apps/docs/src/app/globals.css`, hapus hex manual; blok _transitional aliases_ `OS-2` kini telah digantikan redesign `.ink-paper` + `--ip-*` (`FR-6.1`, `FR-6.2`, `AC-6.1`).
+- [x] **`P6.T2`** -- Petakan `@theme` Tailwind v4, variabel `--color-fd-*` Fumadocs di blok `body`, dan `::selection` (`FR-6.2`, `FR-6.3`, `AC-6.4`).
+- [x] **`P6.T3`** -- Definisikan `--just-focus-ring-width` (`2px` / `2.5px` / `3px`), global `:focus-visible` (menggantikan `ui-classes.ts`), `@media (forced-colors: active)` & `@media (prefers-contrast: more)`, serta `viewport.themeColor` (`FR-6.4`, `FR-6.5`, `AC-6.5` s/d `AC-6.7`).
+- [x] **`P6.T4`** -- Hubungkan `src/lib/justui-shiki-theme.ts` dan `--just-syn-*` ke `tokens.generated.ts` dengan IBM Plex Mono weight 500 untuk keyword (`FR-6.6`, `AC-6.3`).
+- [x] **`P6.T4b`** -- Ganti `IBM_Plex_Sans` menjadi `Plus_Jakarta_Sans` (weights 400, 500, 600, 700) via `@/lib/fonts` (inline preset script di `[lang]/layout.tsx` telah digantikan redesign `.ink-paper` + `--ip-*`), hapus IBM Plex Sans sepenuhnya, dan batasi IBM Plex Mono hanya untuk teks monospace (`FR-6.7`, `FR-6.8`, `AC-6.9`).
+- [x] **`P6.T5`** -- Tambahkan Vitest contrast & Shiki tests serta Playwright foundation specs; jalankan `bun run lint`, `type-check`, `test`, dan `build` (`Section 9`, `AC-6.2`, `AC-6.8`).
 
 #### Phase 7: Docs UI and Content (Non-Docs Pages Deprecated)
 
@@ -330,17 +337,17 @@ Gunakan kotak centang (`[ ]` / `[x]`) di bawah ini untuk memantau progres penger
 - [x] **`P7.T1`** -- Lakukan _accent sweep_ pada file In-Scope di grup **G1** dan **G2** sesuai tabel makna `FR-7.1`; turunkan allow-list di `style-guards.test.ts`.
 - [x] **`P7.T2`** -- Lakukan _accent sweep_ pada file In-Scope di grup **G3**, **G4**, dan **G5** (`FR-7.1`).
 - [x] **`P7.T3`** -- Lakukan _status sweep_ pada file In-Scope di `FR-7.2` (wajib ada glyph + teks pendamping).
-- [ ] ~~**`P7.T4` s/d `P7.T6`**~~ -- _DEPRECATED: Studio tint picker, URL serializer, code export, parity test, dan landing page dipindah ke proyek redesign (`91-out-of-scope.md` `OS-2`)._
-- [x] **`P7.T7`** -- Susutkan blok alias di `globals.css` hanya untuk yang masih dipakai file deprecated (beri komentar `OS-2`), dan kunci `ACCENT_ALLOWED` serta 4 _hard bans_ di `style-guards.test.ts` agar kosong untuk seluruh file In-Scope (`FR-7.8`, `AC-7.1` s/d `AC-7.4`).
-- [x] **`P7.T8`** -- Buat komponen server `ColorRoleTable`, tulis ulang halaman MDX (`en` dan `id` dalam commit yang sama), dan tambahkan `guides/migrate-ink-and-paper.mdx` (`FR-7.9`, `AC-7.8`).
-- [x] **`P7.T9`** -- Perbarui `e2e/accessibility.spec.ts` dengan tag `wcag2aaa` & `wcag22aa` pada 4 halaman docs In-Scope (landing page sebagai _informational_), regenerasi snapshot baselines, dan ubah badge `README.md:10` dari `lime` ke `11100f` (`FR-7.10`, `FR-7.11`, `AC-7.9`, `AC-7.11`).
+- [ ] ~~**`P7.T4` s/d `P7.T6`**~~ -- _SUPERSEDED: redesign non-docs (`OS-2`) telah selesai (`/studio` dihapus, `/components` dipindah ke `/docs/components`, alias transisional diganti `.ink-paper` + `--ip-*`)._
+- [x] **`P7.T7`** -- Blok alias transisional `OS-2` kini telah digantikan redesign `.ink-paper` + `--ip-*`, dan `style-guards.test.ts` mengunci `COLOR_ALLOWANCES` dengan `0` accent leaks serta `0` _hard bans_ di seluruh `apps/docs/src` (`FR-7.8`, `AC-7.1` s/d `AC-7.4`).
+- [x] **`P7.T8`** -- Buat komponen server `ColorRoleTable`, tulis ulang halaman MDX (`en`, `id`, dan `cn`), dan tambahkan `guides/migrate-ink-and-paper.mdx` (`FR-7.9`, `AC-7.8`).
+- [x] **`P7.T9`** -- Perbarui `e2e/accessibility.spec.ts` (5 rute docs + `CheckoutDemo` pada AAA, `/docs/components` pada AA), regenerasi snapshot baselines, dan ubah badge `README.md:10` dari `lime` ke `11100f` (`FR-7.10`, `FR-7.11`, `AC-7.9`, `AC-7.11`).
 - [x] **`P7.T10`** -- Tambahkan changeset `.changeset/ink-and-paper-docs.md` (`"docs": minor`).
 
 #### Phase 8: CLI (`packages/cli`)
 
 - [x] **`P8.T1`** -- Perbarui template `lib/core/theme/just_theme.dart` di `src/commands/init.rs` agar menulis `JustThemeData.inkAndPaper` (`FR-8.4`).
 - [x] **`P8.T2`** -- Tambahkan flag `--tint`, `--tint-hue`, `--no-font`, depresiasi `--seed` (konversi via `src/utils/oklch.rs`), dan perbarui prompt interaktif (`FR-8.1` s/d `FR-8.3`).
-- [x] **`P8.T3`** -- Tambahkan pemeriksaan token lawas (`Color get inverse`) dan pemeriksaan font `PlusJakartaSans` di `src/commands/doctor.rs` (`FR-8.5`).
+- [x] **`P8.T3`** -- Tambahkan pemeriksaan token lawas (`Color get inverse`) dan pemeriksaan font `PlusJakartaSans` serta `IBMPlexMono` di `src/commands/doctor.rs` (`FR-8.5`).
 - [x] **`P8.T4b`** -- Embed font dan lisensi sebagai _raw bytes_ di `embedded_templates.rs`, serta fungsi penyisipan blok `flutter: fonts:` di `pubspec_editor.rs` (`FR-8.6`, `FR-8.9`).
 - [x] **`P8.T4`** -- Tulis dan perbarui pengujian di `init_tests.rs`, `doctor_tests.rs`, `oklch.rs`, dan `tests/cli_tests.rs`; pastikan 5 _area checks_ Rust lulus (`FR-8.7`, `AC-8.1` s/d `AC-8.7`).
 - [x] **`P8.T5`** -- Tambahkan changeset `.changeset-polyglot/cli-ink-and-paper-init.md` (`"justui_cli": minor`) (`FR-8.8`).
@@ -518,7 +525,7 @@ Bagian ini merangkum seluruh kontrak antarmuka, tipe data, tanda tangan fungsi, 
 abstract final class JustBrandPalette {
   static const Color n1000 = Color(0xFFFFFFFF);
   static const Color n985  = Color(0xFFFBFAF8);
-  // ... all 22 neutral primitives + status primitives (oxblood, bottle, cognac)
+  // ... all 22 neutral primitives + status constants (error*, success*, warning*, inkShadow*)
   static const Map<String, double> neutralLightness = {
     'n1000': 1.0000,
     'n985': 0.9850,
@@ -663,10 +670,15 @@ extension JustColorAccessibility on Color {
 ### 3.3 Layer 3: Flutter Core Theme Engine Contract (`P3` -- `packages/core/lib/src/theme`)
 
 ```dart
-// 1. packages/core/lib/src/theme/tint.dart
-class const JustTint({double hue = 80.0, double chroma = 0.0035})
-    : assert(hue >= 0.0 && hue < 360.0),
-      assert(chroma >= 0.0 && chroma <= 0.010) {
+// 1. packages/core/lib/src/theme/tint.dart (traditional class, transpiler-safe)
+class JustTint {
+  final double hue;
+  final double chroma;
+
+  const JustTint({this.hue = 80.0, this.chroma = 0.0035})
+    : assert(hue >= 0.0 && hue < 360.0, 'hue must be in [0.0, 360.0)'),
+      assert(chroma >= 0.0 && chroma <= 0.010, 'chroma must be in [0.0, 0.010]');
+
   static const JustTint warm = JustTint();
   static const JustTint graphite = JustTint(hue: 260.0);
 
@@ -680,7 +692,7 @@ class const JustTint({double hue = 80.0, double chroma = 0.0035})
 // 2. packages/core/lib/src/theme/preset_tokens.dart
 enum JustPrimaryEmphasis { inverseFill, elevatedSurface }
 
-class const JustPresetParts({
+final class const JustPresetParts({
   required Color primaryBg,
   required Color primaryFg,
   required Color primaryBorder,
@@ -729,12 +741,18 @@ class JustThemeData {
     JustColorSpaceEngine colorSpace = .oklch,
   });
 
+  // Note: NeobrutalismShadowScheme.shadowColor is optional with default
+  // JustBrandPalette.n174 (shadow_scheme.dart:199-202).
   @Deprecated('Use JustThemeData.inkAndPaper')
-  static JustThemeData fromSeed({
-    required Color seedColor,
-    required Brightness brightness,
+  static JustThemeData fromSeed(
+    Color seedColor, {
+    bool isDark = false,
+    JustTypographyScheme typography = const DefaultTypographyScheme(),
+    JustSpacingScheme spacing = const DefaultSpacingScheme(),
+    JustRadiusScheme radius = const DefaultRadiusScheme(),
+    JustMotionProfile animations = .standard,
     JustThemePreset preset = .default_,
-    JustColorSpaceEngine colorSpace = .oklch,
+    JustColorSpaceEngine colorSpace = .hsl,
     // Converts seedColor to OKLCH: if chroma < 0.02 -> JustTint.warm, else JustTint.clamped(hue: seedHue)
   });
 }
@@ -772,8 +790,8 @@ class JustThemeData {
 | **Tailwind `@theme` Status**              | `error`, `error-hover`, `error-tint`, `success`, `success-tint`, `warning`, `warning-tint`     | `--just-error*`, `--just-success*`, `--just-warning*`                                                                                                |
 | **Tailwind `@theme` Preset Parts**        | `primary-bg`, `primary-fg`, `primary-border`, `primary-shadow`                                 | Part variables dari `tokens.generated.css`                                                                                                           |
 | **Focus Ring Variable (`FR-6.4`)**        | `--just-focus-ring-width`                                                                      | `:root` = `2px`, `.theme-neobrutalism` = `2.5px`, `prefers-contrast: more` = `3px`                                                                   |
-| **Helper `focusRing` (`ui-classes.ts`)**  | `focusRing`                                                                                    | `focus-visible:outline-solid focus-visible:outline-[length:var(--just-focus-ring-width)] focus-visible:outline-offset-2 focus-visible:outline-focus` |
-| **Helper `link` (`ui-classes.ts`)**       | `link` (menggantikan `accentLink`)                                                             | `underline underline-offset-4 decoration-1 hover:decoration-2`                                                                                       |
+| **Focus Ring (`FR-6.4` / Redesign)**      | `--just-focus-ring-width` + global `:focus-visible`                                            | Superseded `ui-classes.ts` & inline preset script via `.ink-paper` + `--ip-*` + global `:focus-visible` in `globals.css` (`2px` / `2.5px` / `3px`)   |
+| **Helper `link` (Redesign)**              | Underline on prose links                                                                       | `underline underline-offset-4 decoration-1 hover:decoration-2` (`ui-classes.ts` superseded; `kit-classes.ts` holds runner-kit helpers)               |
 | **Shiki Theme (`justui-shiki-theme.ts`)** | Background `sunken` (`#f3f1ef` / `#090807`)                                                    | Oxblood for keywords and commands, bottle for strings, cognac for types, constants and YAML keys. Punctuation and comments retain neutral roles. |
 
 ---
@@ -786,13 +804,13 @@ class JustThemeData {
 | :----------------- | :--------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--tint <name>`    | `warm`, `graphite`     | `warm`  | Konflik dengan `--tint-hue` dan `--seed` (exit code `2`).                                                                                                                                            |
 | `--tint-hue <deg>` | Integer `0..=359`      | -       | Custom tint dengan chroma `0.0035`. Konflik dengan `--tint` dan `--seed` (exit code `2`).                                                                                                            |
-| `--no-font`        | Boolean flag           | `false` | Melewatkan penyalinan 4 file `.ttf` + `OFL.txt` ke `assets/fonts/` dan melewatkan pengeditan `pubspec.yaml`.                                                                                         |
+| `--no-font`        | Boolean flag           | `false` | Melewatkan penyalinan 6 file `.ttf` + 2 lisensi (`PlusJakartaSans-OFL.txt`, `IBMPlexMono-OFL.txt`) ke `assets/fonts/` dan melewatkan pengeditan `pubspec.yaml`.                                      |
 | `--seed <hex>`     | Hex warna (Deprecated) | -       | Tersembunyi dari short help. Konversi via `src/utils/oklch.rs`: jika chroma `< 0.02` $\rightarrow$ `warm`, selain itu $\rightarrow$ `--tint-hue <round(h)>`. Mencetak 1 baris peringatan depresiasi. |
 
 #### Output Template `lib/core/theme/just_theme.dart` (`FR-8.4`)
 
 ```dart
-import 'package:flutter/material.dart' show Brightness;
+import 'dart:ui' show Brightness;
 import '../just_ui_core.dart';
 
 /// Ink and Paper light theme.
@@ -817,45 +835,45 @@ Gunakan tabel ini saat mengeksekusi **Fase 4** untuk memastikan setiap komponen 
 
 ### Batch A: High Risk (11 Component Families)
 
-- [ ] **1. `button` & `icon-button`** (`bF:1, lit:13, sDB:20, warn:1, err:1`) -- Switch pada `presetTokens.primaryEmphasis` untuk Primary & Destructive; Link selalu bergaris bawah; hapus literal di `just_button_style.dart:123,193` dan `info` di `:211-214`.
-- [ ] **2. `input`** (`bF:1, lit:1, sDB:4, succ:2, err:2`) -- Border dari `resolveControlBorderColor`; error border `errorBorderWidth` (`2.0`/`3.0`) + ikon + pesan; hapus _success border_ (`:482, 1056`); hapus `JustColorPalette.primary500` (`:826`) & `#888888` (`:827`); placeholder `textTertiary`.
-- [ ] **3. `select`** (`bF:4, lit:1, sDB:12, err:3`) -- Trigger memakai control border; menu di atas `raised` + `borderSubtle`; highlight `hoverFill`; item terpilih memakai ikon centang + `w600` (tanpa blok penuh `inverse`); hapus 12 `showsDefaultBorder`.
-- [ ] **4. `date_picker` & `date_range_picker`** (`bF:6, sDB:8, err:2`) -- Hari terpilih `inverse`/`onInverse`; rentang tengah `hoverFill`; hari ini ring 1px `borderControl` + `w600`.
-- [ ] **5. `time_picker`** (`bF:7, lit:4, sDB:18`) -- Jarum dial, segmen terpilih, dan AM/PM memakai `inverse`/`onInverse`; border segmen dari `resolveControlBorderColor`; hapus 18 `showsDefaultBorder` & 4 literal.
-- [ ] **6. `badge`** (`bF:1, lit:10, sDB:4, warn:2, succ:1, err:1`) -- Primary `inverse`/`onInverse`; Secondary `sunken`/`textPrimary`; varian status (`success`, `warning`, `error`, `info`) tampil monokrom dengan _leading glyph_ dan ditandai `@Deprecated` (`DP-3`).
-- [ ] **7. `avatar`** (`lit:2, sDB:2`) -- Warna inisial nama dari 3-step neutral lookup (`sunken`, `borderSubtle`, `hoverFill`) + teks `textPrimary`; indikator _presence_ dibedakan lewat bentuk (online: titik penuh, offline: cincin kosong, away: setengah isi, busy: titik bergaris) + `Semantics`; hapus referensi palet (`:80-85, 199-208`) dan literal putih (`:228`).
-- [ ] **8. `toast`** (`sDB:1, warn:2, succ:2, err:2`) -- Kontainer memakai _status tint_; ikon dan judul memakai warna status; teks isi `textPrimary`; `info` memakai `textPrimary` + glyph info; hapus alpha tints (`:599-602`).
-- [ ] **9. `checkbox`** (`bF:1, lit:1, sDB:2, warn:1`) -- Unchecked memakai `resolveControlBorderColor`; checked memakai `inverse` + tanda `onInverse`; hapus `warning` (`:190`).
-- [ ] **10. `switch`** (`bF:1, sDB:1, succ:1`) -- Off: outline track & thumb `borderControl` di atas `surface`; On: track `inverse`, thumb `onInverse`; hapus `success` (`:233`).
-- [ ] **11. `slider`** (`bF:1, sDB:9, warn:1`) -- Inactive track `borderControl`; active track `inverse`; thumb memakai `resolveParts(colors).primaryBg` & `primaryBorder` + `containerBorderWidth`; hapus 9 `showsDefaultBorder` dan `warning` (`:227`).
-- [ ] **Checkpoint Batch A:** Jalankan `generate_checksums.dart`, `sign-registry`, turunkan allow-list `color_guard_test.dart`, pastikan widget tests hijau, dan buat commit lokal.
+- [x] **1. `button` & `icon-button`** (`bF:1, lit:13, sDB:20, warn:1, err:1`) -- Switch pada `presetTokens.primaryEmphasis` untuk Primary & Destructive; Link selalu bergaris bawah; hapus literal di `just_button_style.dart:123,193` dan `info` di `:211-214`.
+- [x] **2. `input`** (`bF:1, lit:1, sDB:4, succ:2, err:2`) -- Border dari `resolveControlBorderColor`; error border `errorBorderWidth` (`2.0`/`3.0`) + ikon + pesan; hapus _success border_ (`:482, 1056`); hapus `JustColorPalette.primary500` (`:826`) & `#888888` (`:827`); placeholder `textTertiary`.
+- [x] **3. `select`** (`bF:4, lit:1, sDB:12, err:3`) -- Trigger memakai control border; menu di atas `raised` + `borderSubtle`; highlight `hoverFill`; item terpilih memakai ikon centang + `w600` (tanpa blok penuh `inverse`); hapus 12 `showsDefaultBorder`.
+- [x] **4. `date_picker` & `date_range_picker`** (`bF:6, sDB:8, err:2`) -- Hari terpilih `inverse`/`onInverse`; rentang tengah `hoverFill`; hari ini ring 1px `borderControl` + `w600`.
+- [x] **5. `time_picker`** (`bF:7, lit:4, sDB:18`) -- Jarum dial, segmen terpilih, dan AM/PM memakai `inverse`/`onInverse`; border segmen dari `resolveControlBorderColor`; hapus 18 `showsDefaultBorder` & 4 literal.
+- [x] **6. `badge`** (`bF:1, lit:10, sDB:4, warn:2, succ:1, err:1`) -- Primary `inverse`/`onInverse`; Secondary `sunken`/`textPrimary`; varian status (`success`, `warning`, `error`, `info`) tampil monokrom dengan _leading glyph_ dan ditandai `@Deprecated` (`DP-3`).
+- [x] **7. `avatar`** (`lit:2, sDB:2`) -- Warna inisial nama dari 3-step neutral lookup (`sunken`, `borderSubtle`, `hoverFill`) + teks `textPrimary`; indikator _presence_ dibedakan lewat bentuk (online: titik penuh, offline: cincin kosong, away: setengah isi, busy: titik bergaris) + `Semantics`; hapus referensi palet (`:80-85, 199-208`) dan literal putih (`:228`).
+- [x] **8. `toast`** (`sDB:1, warn:2, succ:2, err:2`) -- Kontainer memakai _status tint_; ikon dan judul memakai warna status; teks isi `textPrimary`; `info` memakai `textPrimary` + glyph info; hapus alpha tints (`:599-602`).
+- [x] **9. `checkbox`** (`bF:1, lit:1, sDB:2, warn:1`) -- Unchecked memakai `resolveControlBorderColor`; checked memakai `inverse` + tanda `onInverse`; hapus `warning` (`:190`).
+- [x] **10. `switch`** (`bF:1, sDB:1, succ:1`) -- Off: outline track & thumb `borderControl` di atas `surface`; On: track `inverse`, thumb `onInverse`; hapus `success` (`:233`).
+- [x] **11. `slider`** (`bF:1, sDB:9, warn:1`) -- Inactive track `borderControl`; active track `inverse`; thumb memakai `resolveParts(colors).primaryBg` & `primaryBorder` + `containerBorderWidth`; hapus 9 `showsDefaultBorder` dan `warning` (`:227`).
+- [x] **Checkpoint Batch A:** Jalankan `generate_checksums.dart`, `sign-registry`, turunkan allow-list `color_guard_test.dart`, pastikan widget tests hijau, dan buat commit lokal.
 
 ### Batch B: Medium Risk (13 Component Families)
 
-- [ ] **12. `tabs` & `tab_indicator`** (`bF:2, lit:1, sDB:4, succ:1`) -- Garis bawah `inverse` dengan `resolveTabIndicatorThickness` (`2`/`4`); pill memakai `inverse`; hapus `success` alpha (`:107`).
-- [ ] **13. `toggle`** (`bF:3, lit:1, sDB:1`) -- On: `inverse`/`onInverse`; Off: transparan + control border.
-- [ ] **14. `table`** (`bF:4, sDB:9`) -- Hover baris & baris terpilih memakai `hoverFill` (ditambah checkbox tercentang); header `textSecondary` `w600`; garis pembagi `borderSubtle`.
-- [ ] **15. `sidebar`** (`bF:1, lit:6, sDB:8`) -- Item aktif: bilah `inverse` (`2px` / `3px` dari `emphasizedBorderWidth`), `w600`, `hoverFill`; hapus 6 literal.
-- [ ] **16. `carousel`** (`bF:4, cmp:5`) -- Hapus 5 perbandingan `preset == .neobrutalism` (`:676, 772, 851, 885, 1097`); indikator aktif `inverse` / inaktif `borderControl`; counter fill `raised`; pertahankan `@Deprecated JustCarouselTheme.neobrutalism(theme)` yang meneruskan ke `fromTheme(theme)`.
-- [ ] **17. `resizable`** (`bF:2, cmp:2`) -- Hapus 2 perbandingan preset (`:676, 995`); ketebalan pembagi `containerBorderWidth` (`1.0`/`2.5`); warna dasar `resolveControlBorderColor`, saat drag/hover/focus `inverse`.
-- [ ] **18. `progress`** (`bF:1, lit:1, sDB:4`) -- Indikator `inverse`; track `sunken` dengan 1px control border.
-- [ ] **19. `radio`** (`bF:1, sDB:1`) -- Cincin `resolveControlBorderColor`; titik terpilih `inverse`.
-- [ ] **20. `breadcrumb`** (`bF:5, lit:1, sDB:3`) -- Item aktif `textPrimary` `w600` + Semantics `current-page`; item lain `textSecondary`; ganti 5 pembacaan `borderFocus`.
-- [ ] **21. `bottom_nav`** (`bF:1`) -- Item aktif indikator `inverse` + `w600`; inaktif `textSecondary`.
-- [ ] **22. `card`** (`bF:1, lit:2, sDB:6`) -- Border dari `resolveContainerBorderColor` & `containerBorderWidth`; kartu interaktif mendapat focus ring.
-- [ ] **23. `skeleton`** (`lit:8`) -- Base `sunken` (light) atau `raised` (dark); highlight `borderSubtle`; hapus 8 literal warna slate.
-- [ ] **24. `shared` (`_shared_focus_indicator.dart`)** (`bF:1, sDB:2`) -- Gunakan `focusRing`, `focusRingWidth`, `focusRingGap` (`3px` saat `MediaQuery.highContrast`) via `context.justPresetTokens`.
-- [ ] **Checkpoint Batch B:** Jalankan `generate_checksums.dart`, `sign-registry`, turunkan allow-list `color_guard_test.dart`, pastikan widget tests hijau, dan buat commit lokal.
+- [x] **12. `tabs` & `tab_indicator`** (`bF:2, lit:1, sDB:4, succ:1`) -- Garis bawah `inverse` dengan `resolveTabIndicatorThickness` (`2`/`4`); pill memakai `inverse`; hapus `success` alpha (`:107`).
+- [x] **13. `toggle`** (`bF:3, lit:1, sDB:1`) -- On: `inverse`/`onInverse`; Off: transparan + control border.
+- [x] **14. `table`** (`bF:4, sDB:9`) -- Hover baris & baris terpilih memakai `hoverFill` (ditambah checkbox tercentang); header `textSecondary` `w600`; garis pembagi `borderSubtle`.
+- [x] **15. `sidebar`** (`bF:1, lit:6, sDB:8`) -- Item aktif: bilah `inverse` (`2px` / `3px` dari `emphasizedBorderWidth`), `w600`, `hoverFill`; hapus 6 literal.
+- [x] **16. `carousel`** (`bF:4, cmp:5`) -- Hapus 5 perbandingan `preset == .neobrutalism` (`:676, 772, 851, 885, 1097`); indikator aktif `inverse` / inaktif `borderControl`; counter fill `raised`; pertahankan `@Deprecated JustCarouselTheme.neobrutalism(theme)` yang meneruskan ke `fromTheme(theme)`.
+- [x] **17. `resizable`** (`bF:2, cmp:2`) -- Hapus 2 perbandingan preset (`:676, 995`); ketebalan pembagi `containerBorderWidth` (`1.0`/`2.5`); warna dasar `resolveControlBorderColor`, saat drag/hover/focus `inverse`.
+- [x] **18. `progress`** (`bF:1, lit:1, sDB:4`) -- Indikator `inverse`; track `sunken` dengan 1px control border.
+- [x] **19. `radio`** (`bF:1, sDB:1`) -- Cincin `resolveControlBorderColor`; titik terpilih `inverse`.
+- [x] **20. `breadcrumb`** (`bF:5, lit:1, sDB:3`) -- Item aktif `textPrimary` `w600` + Semantics `current-page`; item lain `textSecondary`; ganti 5 pembacaan `borderFocus`.
+- [x] **21. `bottom_nav`** (`bF:1`) -- Item aktif indikator `inverse` + `w600`; inaktif `textSecondary`.
+- [x] **22. `card`** (`bF:1, lit:2, sDB:6`) -- Border dari `resolveContainerBorderColor` & `containerBorderWidth`; kartu interaktif mendapat focus ring.
+- [x] **23. `skeleton`** (`lit:8`) -- Base `sunken` (light) atau `raised` (dark); highlight `borderSubtle`; hapus 8 literal warna slate.
+- [x] **24. `shared` (`_shared_focus_indicator.dart`)** (`bF:1, sDB:2`) -- Gunakan `focusRing`, `focusRingWidth`, `focusRingGap` (`3px` saat `MediaQuery.highContrast`) via `context.justPresetTokens`.
+- [x] **Checkpoint Batch B:** Jalankan `generate_checksums.dart`, `sign-registry`, turunkan allow-list `color_guard_test.dart`, pastikan widget tests hijau, dan buat commit lokal.
 
 ### Batch C: Low Risk (6 Component Families)
 
-- [ ] **25. `accordion`** (`sDB:4`) -- Pembagi `borderSubtle`; ikon chevron `textSecondary`.
-- [ ] **26. `dialog`** (`sDB:1`) & **`sheet`** (`sDB:2`) -- Fill `raised`, backdrop `scrim`, garis tepi 1px `borderSubtle` pada mode gelap (`DP-11`).
-- [ ] **27. `tooltip`** (`sDB:3`) -- Fill `inverse`, teks `onInverse`.
-- [ ] **28. `separator`** (`0`) -- Gunakan `resolveContainerBorderColor` dan `resolveSeparatorThickness`.
-- [ ] **29. `scroll`** (`bF:1, lit:9, sDB:1`) -- Thumb memakai `borderControl`; 9 literal putih pada `ShaderMask` (`:740-768`) dipertahankan dan masuk allow-list `CG-1`.
-- [ ] **30. `shared` (pressable, overlay transition, spinner)** -- Spinner memakai `textPrimary` atau `onInverse` sesuai host-nya.
-- [ ] **Checkpoint Batch C:** Jalankan `generate_checksums.dart`, `sign-registry`, pastikan `color_guard_test.dart` mencapai target akhir di Bagian 5, dan buat commit lokal.
+- [x] **25. `accordion`** (`sDB:4`) -- Pembagi `borderSubtle`; ikon chevron `textSecondary`.
+- [x] **26. `dialog`** (`sDB:1`) & **`sheet`** (`sDB:2`) -- Fill `raised`, backdrop `scrim`, garis tepi 1px `borderSubtle` pada mode gelap (`DP-11`).
+- [x] **27. `tooltip`** (`sDB:3`) -- Fill `inverse`, teks `onInverse`.
+- [x] **28. `separator`** (`0`) -- Gunakan `resolveContainerBorderColor` dan `resolveSeparatorThickness`.
+- [x] **29. `scroll`** (`bF:1, lit:9, sDB:1`) -- Thumb memakai `borderControl`; literal putih pada `ShaderMask` (`scroll/just_scroll_area.dart: 6`) dipertahankan dan masuk allow-list `CG-1`.
+- [x] **30. `shared` (pressable, overlay transition, spinner)** -- Spinner memakai `textPrimary` atau `onInverse` sesuai host-nya.
+- [x] **Checkpoint Batch C:** Jalankan `generate_checksums.dart`, `sign-registry`, pastikan `color_guard_test.dart` mencapai target akhir di Bagian 5, dan buat commit lokal.
 
 ---
 
@@ -865,37 +883,37 @@ Tabel ini memantau penyusutan angka pelanggaran dari **Fase 0** hingga mencapai 
 
 | Guard ID      | Lokasi Test                                | Pola yang Dipindai                                                                     | Baseline (P0)                     | Target Akhir (P4 / P7)                                                                             | Status |
 | :------------ | :----------------------------------------- | :------------------------------------------------------------------------------------- | :-------------------------------- | :------------------------------------------------------------------------------------------------- | :----- |
-| **`CG-1`**    | `packages/core/test/color_guard_test.dart` | `Color\(0x(FF\|ff)[0-9A-Fa-f]{6}\)`                                                    | `18` di `components/`             | **Hanya mask di `scroll/just_scroll_area.dart`** (`0` di komponen lain)                            | `[ ]`  |
-| **`CG-2`**    | `packages/core/test/color_guard_test.dart` | `JustColorPalette\.`                                                                   | `11` di `components/`             | **`0`**                                                                                            | `[ ]`  |
-| **`CG-3`**    | `packages/core/test/color_guard_test.dart` | `(==\|!=)\s*(JustThemePreset)?\.neobrutalism\|case\s+(JustThemePreset)?\.neobrutalism` | `7` (`carousel:5`, `resizable:2`) | **`0`**                                                                                            | `[ ]`  |
-| **`CG-4`**    | `packages/core/test/color_guard_test.dart` | `showsDefaultBorder`                                                                   | `130` di 24 komponen              | **`0`**                                                                                            | `[ ]`  |
-| **`CG-5`**    | `packages/core/test/color_guard_test.dart` | `colors\.(warning\|success\|info)\b`                                                   | `31` di `components/`             | **Hanya `toast/just_toast.dart`** (`0` di komponen lain)                                           | `[ ]`  |
-| **`CG-6`**    | `packages/core/test/color_guard_test.dart` | `\.borderFocus\b`                                                                      | `50` di `components/`             | **`0`**                                                                                            | `[ ]`  |
-| **`CG-7`**    | `packages/core/test/color_guard_test.dart` | `withValues\(alpha:`                                                                   | `83` di `components/`             | **`0` untuk state colors di `components/`** (animasi alpha yang tersisa wajib terdaftar eksplisit) | `[ ]`  |
-| **`DEP-1`**   | `packages/core/test/color_guard_test.dart` | Pembacaan 10 getter `@Deprecated` `JustColorScheme`                                    | N/A                               | **`0` di dalam `packages/core/lib/src/components`**                                                | `[ ]`  |
-| **`DOC-ACC`** | `apps/docs/test/style-guards.test.ts`      | `*-accent*` utilities (`ACCENT_ALLOWED`)                                               | `124` di `54` file                | **`0` pada file In-Scope** (hanya menyisakan file Deprecated `P7.T0`)                              | `[ ]`  |
-| **`DOC-BAN`** | `apps/docs/test/style-guards.test.ts`      | `focus-visible:outline-accent`, `bg-black`, `bg-white`, `text-white`                   | Baseline files (P0)               | **`0` pada file In-Scope** (hanya menyisakan file Deprecated `P7.T0`)                              | `[ ]`  |
+| **`CG-1`**    | `packages/core/test/color_guard_test.dart` | `Color\(0x(FF\|ff)[0-9A-Fa-f]{6}\)`                                                    | `18` di `components/`             | **Hanya mask di `scroll/just_scroll_area.dart` (`6`)** (`0` di komponen lain)                      | `[x]`  |
+| **`CG-2`**    | `packages/core/test/color_guard_test.dart` | `JustColorPalette\.`                                                                   | `11` di `components/`             | **`0`**                                                                                            | `[x]`  |
+| **`CG-3`**    | `packages/core/test/color_guard_test.dart` | `(==\|!=)\s*(JustThemePreset)?\.neobrutalism\|case\s+(JustThemePreset)?\.neobrutalism` | `7` (`carousel:5`, `resizable:2`) | **`0`**                                                                                            | `[x]`  |
+| **`CG-4`**    | `packages/core/test/color_guard_test.dart` | `showsDefaultBorder`                                                                   | `130` di 24 komponen              | **`0`**                                                                                            | `[x]`  |
+| **`CG-5`**    | `packages/core/test/color_guard_test.dart` | `colors\.(warning\|success\|info)\b`                                                   | `31` di `components/`             | **Hanya `toast/just_toast.dart` (`2`)** (`0` di komponen lain)                                     | `[x]`  |
+| **`CG-6`**    | `packages/core/test/color_guard_test.dart` | `\.borderFocus\b`                                                                      | `50` di `components/`             | **`0`**                                                                                            | `[x]`  |
+| **`CG-7`**    | `packages/core/test/color_guard_test.dart` | `withValues\(alpha:`                                                                   | `83` di `components/`             | **`0` untuk state colors** (`scroll_area:1`, `shared/_shared_focus_indicator:1` terdaftar)         | `[x]`  |
+| **`DEP-1`**   | `packages/core/test/color_guard_test.dart` | Pembacaan 10 getter `@Deprecated` `JustColorScheme`                                    | N/A                               | **`0` di dalam `packages/core/lib/src/components`** (10/10 getter termasuk `borderFocus`)          | `[x]`  |
+| **`DOC-ACC`** | `apps/docs/test/style-guards.test.ts`      | `*-accent*` utilities (`COLOR_ALLOWANCES`)                                             | `124` di `54` file                | **`0` di seluruh `apps/docs/src`**                                                                 | `[x]`  |
+| **`DOC-BAN`** | `apps/docs/test/style-guards.test.ts`      | `focus-visible:outline-accent`, `bg-black`, `bg-white`, `text-white`                   | Baseline files (P0)               | **`0` di seluruh `apps/docs/src`** (`COLOR_ALLOWANCES`)                                            | `[x]`  |
 
 ---
 
 ## 6. Release Gate & Verification Matrix Tracker (Phase 9)
 
-Sebelum branch `feat/ink-and-paper` dinyatakan siap untuk di-_merge_ oleh Owner, seluruh 10 Metrik Keberhasilan (`M1`-`M10`) dan 20 Pemeriksaan Verifikasi (`V-1`-`V-20`) di bawah ini harus tercatat di `verification-report.md` di folder run lokal `.agents/tmp/runs/`.
+Branch `feat/ink-and-paper` (`f38b5bef`) sudah tergabung di `development` (`628747bf`). Untuk penutupan gate verifikasi P9, seluruh 10 Metrik Keberhasilan (`M1`-`M10`) dan 20 Pemeriksaan Verifikasi (`V-1`-`V-20`) di bawah ini dicatat di `verification-report.md` di folder run lokal `.agents/tmp/runs/` (nilai `M1`-`M10` diisi oleh orchestrator pada S9).
 
 ### 6.1 Tabel Target Metrik Keberhasilan (`M1` - `M10`)
 
 | ID        | Metrik                                                                       | Target                   | Sumber Bukti         | Nilai Terukur | Status |
 | :-------- | :--------------------------------------------------------------------------- | :----------------------- | :------------------- | :------------ | :----- |
-| **`M1`**  | Kontras teks minimum di semua role, surface, preset, dan mode                | `>= 7.00:1`              | `V-1`, `V-2`, `V-5`  | `...`         | `[ ]`  |
-| **`M2`**  | Kontras batas kontrol (`borderControl`) & focus ring minimum                 | `>= 3.00:1`              | `V-1`, `V-2`, `V-11` | `...`         | `[ ]`  |
-| **`M3`**  | Pelanggaran `axe` dengan tag `wcag2aaa` & `wcag22aa` pada halaman docs gated | `0`                      | `V-10`               | `...`         | `[ ]`  |
-| **`M4`**  | Opaque `Color(0xFF...)` di dalam komponen (di luar mask `scroll_area`)       | `0`                      | `V-6` (`CG-1`)       | `...`         | `[ ]`  |
-| **`M5`**  | Pembacaan `presetTokens.showsDefaultBorder` di dalam komponen                | `0`                      | `V-6` (`CG-4`)       | `...`         | `[ ]`  |
-| **`M6`**  | Perbandingan `preset == .neobrutalism` di core dan komponen                  | `0`                      | `V-6` (`CG-3`)       | `...`         | `[ ]`  |
-| **`M7`**  | Penggunaan utility `*-accent*` pada file docs In-Scope (`P7.T0`)             | `0`                      | `V-6` (`DOC-ACC`)    | `...`         | `[ ]`  |
-| **`M8`**  | Jumlah tempat di mana nilai warna ditulis manual dengan tangan               | `1` (JSON token)         | Audit file           | `...`         | `[ ]`  |
-| **`M9`**  | Kode pengguna lama yang gagal dikompilasi setelah upgrade dari fixture `v0.14.0`       | `0`                      | `V-17`               | `...`         | `[ ]`  |
-| **`M10`** | Jumlah file _hand-edited_ yang harus disentuh saat menambah preset ke-3      | `<= 5` (`3 lib + 2 CLI`) | `V-18`               | `...`         | `[ ]`  |
+| **`M1`**  | Kontras teks minimum di semua role, surface, preset, dan mode                | `>= 7.00:1`              | `V-1`, `V-2`, `V-5`  | `pending S9`  | `[ ]`  |
+| **`M2`**  | Kontras batas kontrol (`borderControl`) & focus ring minimum                 | `>= 3.00:1`              | `V-1`, `V-2`, `V-11` | `pending S9`  | `[ ]`  |
+| **`M3`**  | Pelanggaran `axe` dengan tag `wcag2aaa` & `wcag22aa` pada halaman docs gated | `0`                      | `V-10`               | `pending S9`  | `[ ]`  |
+| **`M4`**  | Opaque `Color(0xFF...)` di dalam komponen (di luar mask `scroll_area`)       | `0`                      | `V-6` (`CG-1`)       | `pending S9`  | `[ ]`  |
+| **`M5`**  | Pembacaan `presetTokens.showsDefaultBorder` di dalam komponen                | `0`                      | `V-6` (`CG-4`)       | `pending S9`  | `[ ]`  |
+| **`M6`**  | Perbandingan `preset == .neobrutalism` di core dan komponen                  | `0`                      | `V-6` (`CG-3`)       | `pending S9`  | `[ ]`  |
+| **`M7`**  | Penggunaan utility `*-accent*` pada file docs In-Scope (`P7.T0`)             | `0`                      | `V-6` (`DOC-ACC`)    | `pending S9`  | `[ ]`  |
+| **`M8`**  | Jumlah tempat di mana nilai warna ditulis manual dengan tangan               | `1` (JSON token)         | Audit file           | `pending S9`  | `[ ]`  |
+| **`M9`**  | Kode pengguna lama yang gagal dikompilasi setelah upgrade dari fixture `v0.14.0`       | `0`                      | `V-17`               | `pending S9`  | `[ ]`  |
+| **`M10`** | Jumlah file _hand-edited_ yang harus disentuh saat menambah preset ke-3      | `<= 5` (`3 lib + 2 CLI`) | `V-18`               | `pending S9`  | `[ ]`  |
 
 ### 6.2 Checklist Matriks Verifikasi (`V-1` - `V-20`)
 
@@ -908,7 +926,7 @@ Sebelum branch `feat/ink-and-paper` dinyatakan siap untuk di-_merge_ oleh Owner,
 - [x] **`V-7` (Owner Machine):** `melos exec --flutter --dir-exists="test" -- "flutter test"` hijau di seluruh paket.
 - [ ] **`V-8` (Owner Machine / Linux):** Golden tests untuk setiap keluarga komponen di 4 kombinasi telah direview secara visual dan lulus di CI `ubuntu-latest`.
 - [x] **`V-9` (Owner Machine):** `bun run test:e2e` termasuk `visual-snapshots.spec.ts` lulus.
-- [x] **`V-10` (Owner Machine):** `axe` dengan tag `wcag2a`, `wcag2aa`, `wcag2aaa`, `wcag21a`, `wcag21aa`, `wcag22aa` melaporkan `0` pelanggaran pada 4 halaman docs gated di 4 kombinasi.
+- [x] **`V-10` (Owner Machine):** `axe` dengan tag `wcag2a`, `wcag2aa`, `wcag2aaa`, `wcag21a`, `wcag21aa`, `wcag22aa` melaporkan `0` pelanggaran pada 5 rute docs + `CheckoutDemo` (AAA) dan `/docs/components` (AA) di 4 kombinasi.
 - [x] **`V-11` (Owner Machine):** Navigasi Tab melewati header, search dialog, 1 halaman konten docs, dan 1 halaman komponen docs di 4 kombinasi menampilkan focus ring yang tidak tertutup sticky header (`2.4.11`).
 - [x] **`V-12` (Owner Machine):** Emulasi Chromium `forcedColors: 'active'` menampilkan border minimal `1px` pada tombol primary, `Highlight` pada state terpilih, dan focus outline yang terlihat.
 - [x] **`V-13` (Both):** `prefers-contrast: more` di web dan `MediaQuery.highContrast` di Flutter sama-sama meruntuhkan `textSecondary`/`textTertiary` ke `textPrimary` dan `borderSubtle` ke `borderControl`/`textPrimary`.
@@ -934,5 +952,5 @@ Agar AI Agent bekerja dengan akurasi maksimal dan tidak mengalami _context rot_,
    - Di setiap sesi, cukup minta agen membaca: `AGENTS.md`, `00-README.md`, `02-design-spec.md`, dan **1 file PRD fase yang sedang dikerjakan** (ditambah `90-pending-decisions.md` jika fase tersebut memiliki referensi `DP-*`).
 3. **Tiga Catatan Teknis Kritis yang Wajib Diingatkan ke Agen Saat Eksekusi:**
    - **Saat Sesi Fase 2 (`P2.T4`):** Ingatkan agen bahwa pada `CustomColorScheme`, _derived roles_ (`inverseHover`, `inversePressed`, `errorHover`, tints, `scrim`) disimpan sebagai _nullable private final fields_ (`final Color? _inverseHover;`) yang bernilai `null` ketika dipanggil dari konstruktor `@Deprecated const CustomColorScheme({...})` dan dihitung saat getter dibaca (`_inverseHover ?? _computeInverseHover()`).
-   - **Saat Sesi Fase 3 (`P3.T3`):** Ingatkan agen untuk memastikan sintaks header `class const JustTint` dengan `: assert(...)` di `packages/core/lib/src/theme/tint.dart` kompatibel dengan regex transpiler `apply_dart_target` milik CLI Rust (`--dart-target standard`).
-   - **Saat Sesi Fase 7 (`P7.T8`):** Ingatkan agen bahwa contoh kode _"keep my old look"_ di `guides/migrate-ink-and-paper.mdx` harus memanggil `CustomColorScheme.roles(...)` (atau diletakkan di dalam blok _"before"_ jika memakai konstruktor tanpa nama) agar lolos pengujian `mdx-dart-snippets.test.ts` (`AC-7.8`).
+   - **Saat Sesi Fase 3 (`P3.T3`):** `packages/core/lib/src/theme/tint.dart` menggunakan sintaks tradisional `class JustTint` dengan `: assert(...)` agar kompatibel dengan regex transpiler `apply_dart_target` milik CLI Rust (`--dart-target standard`).
+   - **Saat Sesi Fase 7 (`P7.T8`):** Ingatkan agen bahwa contoh kode _"keep my old look"_ di `guides/migrate-ink-and-paper.mdx` (`en`, `id`, `cn`) harus memanggil `CustomColorScheme.roles(...)` (atau diletakkan di dalam blok _"before"_ jika memakai konstruktor tanpa nama) agar lolos pengujian `mdx-dart-snippets.test.ts` (`AC-7.8`).

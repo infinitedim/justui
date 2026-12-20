@@ -8,6 +8,7 @@ Changes in v5 (2026-10-16): IBM Plex Sans removed everywhere; IBM Plex Mono kept
 Owner: Dimas (GitHub: infinitedim)
 Repository: https://github.com/infinitedim/justui
 Baseline commit: `development` at `d80b55e` (2026-10-13)
+Synced repo state: `development` at `628747bf` (`feat/ink-and-paper` @ `f38b5bef` merged)
 
 This folder holds the product requirements for the JustUI color rebrand called
 "Ink and Paper". The rebrand replaces the lime docs identity and the blue
@@ -46,7 +47,7 @@ Read the files in this order:
 | 14-phase-4-component-migration.md        | All 30 component families                         |
 | 15-phase-5-registry-showcase-preview.md  | Registry sync, sandbox, Flutter Widget Preview    |
 | 16-phase-6-docs-foundation.md            | Docs tokens, Fumadocs, focus, links, code blocks  |
-| 17-phase-7-docs-ui-and-content.md        | Docs UI sweep and MDX (non-docs pages deprecated) |
+| 17-phase-7-docs-ui-and-content.md        | Docs UI sweep and MDX (en/id/cn; non-docs redesigned) |
 | 18-phase-8-cli.md                        | CLI init, tint option, doctor check               |
 | 19-phase-9-verification-and-release.md   | Release gate, changelog, migration guide          |
 | 90-pending-decisions.md                  | Open questions with the assumed defaults          |

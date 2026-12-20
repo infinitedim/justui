@@ -171,23 +171,26 @@ Existing methods are unchanged.
 
 ### FR-2.11 Typography family: Plus Jakarta Sans (owner decision 2026-10-14)
 
-1. `JustTypography` default `fontFamily` changes from `Inter`
-   (`typography.dart:9`) to `PlusJakartaSans`.
+1. `JustTypo` (`packages/tokens/lib/src/typography.dart:7`) default `fontFamily`
+   changes from `Inter` to `'PlusJakartaSans'`, and defines
+   `monoFontFamily = 'IBMPlexMono'`.
 2. The library stays zero-dependency: it does not use the `google_fonts`
-   package. The font files are assets. This phase adds them to the repository:
-   `packages/tokens/assets/fonts/PlusJakartaSans-{Regular,Medium,SemiBold,Bold}.ttf`
-   and `OFL.txt` (downloaded on the owner machine; the sandbox is offline).
-   Note: today `typography.dart:9` names Inter but no package bundles it, so
-   Flutter already falls back to the platform font; shipping the files is new
-   work, not a swap.
+   package. The font files are assets. This phase adds six `.ttf` files and
+   two OFL license files to the repository under `packages/tokens/assets/fonts/`:
+   `PlusJakartaSans-{Regular,Medium,SemiBold,Bold}.ttf`,
+   `IBMPlexMono-{Regular,Medium}.ttf`, `PlusJakartaSans-OFL.txt`, and
+   `IBMPlexMono-OFL.txt` (downloaded on the owner machine; the sandbox is offline).
+   Note: today `typography.dart` names `PlusJakartaSans` and `IBMPlexMono`;
+   shipping the files makes them available to the CLI embed and test `FontLoader`.
    Do not declare the font in `packages/tokens/pubspec.yaml`. A font declared
    by a package is registered as `packages/just_ui_tokens/PlusJakartaSans`,
    which would not match the plain `PlusJakartaSans` family that copied code
    in user apps uses. The folder is a source for the CLI embed and the test
-   `FontLoader` only; each app (`apps/preview`, `apps/showcase`, user apps)
+   `FontLoader` only; each app (`apps/showcase`, user apps)
    declares the plain family in its own `pubspec.yaml`. The registry/CLI copies
-   `PlusJakartaSans` (OFL license, weights 400, 500, 600, 700) into the user's
-   `assets/fonts/` and adds the `fonts:` entry to `pubspec.yaml` (P8, FR-8.9).
+   both font families (OFL licenses, Plus Jakarta Sans weights 400-700 and
+   IBM Plex Mono weights 400-500) into the user's `assets/fonts/` and adds the
+   `fonts:` entries to `pubspec.yaml` (P8, FR-8.9).
 3. If the font asset is missing, Flutter falls back to the platform default
    font; nothing crashes. The deprecation story: apps that set their own
    `fontFamily` are unaffected.
@@ -215,7 +218,7 @@ Existing methods are unchanged.
 | `packages/tokens/lib/src/colors/colors_accessibility.dart` | AAA helper                                      |
 | `packages/tokens/lib/just_ui_tokens.dart`                  | Export brand palette                            |
 | `packages/tokens/lib/src/typography.dart`                  | Font family                                     |
-| `packages/tokens/assets/fonts/*.ttf`, `OFL.txt`            | New (font files)                                |
+| `packages/tokens/assets/fonts/*.ttf`, `*-OFL.txt`          | New (6 `.ttf` + 2 OFL license files)            |
 | `packages/tokens/test/*.dart`                              | Updated and new tests                           |
 | `.changeset-polyglot/ink-and-paper-tokens.md`              | New changeset                                   |
 
@@ -248,11 +251,13 @@ Existing methods are unchanged.
 8. AC-2.8: `melos exec --no-flutter --dir-exists="test" -- "dart test"` and
    `flutter test` in `packages/tokens` pass (owner machine for Flutter).
 9. AC-2.9: `packages/core` still compiles (deprecation infos allowed).
-10. AC-2.10: `packages/tokens/assets/fonts/` contains
-    `PlusJakartaSans-Regular.ttf`, `PlusJakartaSans-Medium.ttf`,
-    `PlusJakartaSans-SemiBold.ttf`, `PlusJakartaSans-Bold.ttf` and
-    `PlusJakartaSans-OFL.txt`, committed on the branch. P4 loads the real
-    fonts in goldens. P8 embeds the declared font files as bytes.
+10. AC-2.10: `packages/tokens/assets/fonts/` contains six `.ttf` files
+    (`PlusJakartaSans-Regular.ttf`, `PlusJakartaSans-Medium.ttf`,
+    `PlusJakartaSans-SemiBold.ttf`, `PlusJakartaSans-Bold.ttf`,
+    `IBMPlexMono-Regular.ttf`, `IBMPlexMono-Medium.ttf`) and two license files
+    (`PlusJakartaSans-OFL.txt`, `IBMPlexMono-OFL.txt`), committed on the branch.
+    P4 goldens under `apps/showcase/test/goldens/` load the real fonts. P8
+    embeds all eight files as bytes.
 
 ## 10. Risks
 

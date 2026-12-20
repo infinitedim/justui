@@ -26,8 +26,8 @@ the components.
    syn-string, syn-type, syn-number, syn-comment.
 3. The focus ring and links fail WCAG (`03-baseline-audit.md` section 2).
 4. Shiki colors fail AAA.
-5. The inline preset script in `src/app/[lang]/layout.tsx` adds
-   `theme-neobrutalism` before hydration. It must not change.
+5. The inline preset script originally planned for `src/app/[lang]/layout.tsx`
+   was superseded by the `.ink-paper` + `--ip-*` token redesign.
 
 ## 3. Goals
 
@@ -83,7 +83,8 @@ Add:
 | warning-tint                                           | `--just-warning-tint`             |
 | primary-bg, primary-fg, primary-border, primary-shadow | part variables from the generator |
 
-Transitional aliases (shrunk in P7.T7 to what deprecated non-docs files still use; removed by the redesign, OS-2), in one clearly marked block:
+Transitional aliases (historically shrunk in P7.T7; later superseded by the
+`.ink-paper` + `--ip-*` redesign, OS-2), in one clearly marked block:
 
 | Old utility                            | Alias to      |
 | -------------------------------------- | ------------- |
@@ -129,8 +130,12 @@ Plus `::selection { background: var(--just-selection); color: var(--just-text-pr
 
 1. Define `--just-focus-ring-width` in `globals.css`: `2px` on `:root`,
    `2.5px` on `.theme-neobrutalism`, `3px` inside
-   `@media (prefers-contrast: more)`. `ui-classes.ts` `focusRing` becomes
-   `focus-visible:outline-solid focus-visible:outline-[length:var(--just-focus-ring-width)] focus-visible:outline-offset-2 focus-visible:outline-focus`.
+   `@media (prefers-contrast: more)`. Note: `ui-classes.ts` was superseded by
+   global `:focus-visible` rules in `globals.css` and `.ink-paper` + `--ip-*`
+   styling (`kit-classes.ts` holds runner-kit helpers). The original helper
+   design was `focus-visible:outline-solid
+   focus-visible:outline-[length:var(--just-focus-ring-width)]
+   focus-visible:outline-offset-2 focus-visible:outline-focus`.
    A fixed utility such as `outline-2` must not be used: in Tailwind v4
    (`tailwindcss` ^4.3.3) it compiles to a static `outline-width: 2px`, so the
    neobrutalism value would never apply and AC-6.5 would fail.
@@ -209,10 +214,10 @@ Plus `::selection { background: var(--just-selection); color: var(--just-text-pr
 | File                                           | Change                                                               |
 | ---------------------------------------------- | -------------------------------------------------------------------- |
 | `apps/docs/src/app/globals.css`                | Import, mapping, aliases, media queries                              |
-| `apps/docs/src/lib/ui-classes.ts`              | focusRing, link                                                      |
-| `apps/docs/src/lib/catalog-i18n/ui-classes.ts` | Same as above if it duplicates them                                  |
-| `apps/docs/src/lib/justui-shiki-theme.ts`      | Generated roles                                                      |
-| `apps/docs/src/app/[lang]/layout.tsx`          | `Plus_Jakarta_Sans` font swap and themeColor (not the inline script) |
+| `apps/docs/src/lib/ui-classes.ts`              | Superseded by global `:focus-visible` in `globals.css` and `kit-classes.ts` |
+| `apps/docs/src/lib/catalog-i18n/ui-classes.ts` | Superseded by `.ink-paper` + `--ip-*` redesign                              |
+| `apps/docs/src/lib/justui-shiki-theme.ts`      | Generated roles                                                             |
+| `apps/docs/src/app/[lang]/layout.tsx`          | Font variables (`@/lib/fonts`) and themeColor (no inline preset script)     |
 | `apps/docs/test/*.test.ts`                     | New tests (section 9)                                                |
 | `apps/docs/e2e/*.spec.ts`                      | New checks (section 9)                                               |
 

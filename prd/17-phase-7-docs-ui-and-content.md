@@ -5,7 +5,14 @@ Depends on: P6 (tokens and utilities), P3 (Dart API used in snippets)
 Blocks: P9
 Areas: `apps/docs/src/components`, `apps/docs/src/app/[lang]`, `apps/docs/src/lib`, `apps/docs/content/docs`, `apps/docs/test`, `apps/docs/e2e`, `README.md`
 
-## 0. Scope change (2026-10-14, owner decision)
+## 0. Scope change (2026-10-14, owner decision; updated post-redesign)
+
+> Implementation update: non-docs pages were subsequently redesigned
+> (`OS-2`), `/studio` was removed, `/components` moved to `/docs/components`,
+> and `ui-classes.ts`, the inline preset script in `[lang]/layout.tsx`, and the
+> transitional alias block were replaced by `.ink-paper` + `--ip-*` + global
+> `:focus-visible` in `globals.css`. The `cn` MDX docs are now populated
+> alongside `en` and `id`.
 
 The owner will redesign every Next.js page that is not a docs page. In this
 phase those pages are deprecated: they are not migrated, they only keep
@@ -76,11 +83,11 @@ palette, the tint and the migration path in English and Indonesian.
    which is deprecated after P3.
 6. `e2e/accessibility.spec.ts:16` runs axe with AA tags only.
 7. `README.md:10` shows a lime "docs" badge.
-8. MDX pages that describe colors, contrast or theming exist in `en` and `id`
-   (`cn` is empty): `tokens/colors`, `tokens/shadows`, `theming`,
-   `guides/custom-theme`, `guides/accessibility`, `guides/copy-paste-workflow`,
-   `guides/migration`, `cli-setup`, and the component pages for carousel,
-   dialog, toast and tooltip.
+8. MDX pages that describe colors, contrast or theming exist in `en`, `id`,
+   and `cn` (populated alongside `en` and `id`): `tokens/colors`,
+   `tokens/shadows`, `theming`, `guides/custom-theme`, `guides/accessibility`,
+   `guides/copy-paste-workflow`, `guides/migration`, `cli-setup`, and the
+   component pages for carousel, dialog, toast and tooltip.
 
 ## 3. Goals
 
@@ -96,7 +103,7 @@ palette, the tint and the migration path in English and Indonesian.
 
 1. Changing page layout, spacing, typography scale or copy outside color and
    theming topics.
-2. Translating to `cn`.
+2. `cn` MDX docs are populated alongside `en` and `id` (`OS-7` closed as served).
 3. Redesigning the landing page structure (`91-out-of-scope.md`).
 4. Touching the inline preset script in `src/app/[lang]/layout.tsx`.
 
@@ -278,11 +285,11 @@ Rules:
 ### FR-7.10 Accessibility test levels
 
 1. `e2e/accessibility.spec.ts` adds the tags `wcag2aaa` and `wcag22aa`.
-2. Gated runs cover light and dark, default and neobrutalism, on in-scope
-   docs pages only: the docs index, the theming page, the colors token page
-   and one component docs page (button). The landing page runs in an
-   informational project that reports but never fails the build. Catalog and
-   Studio are not run until the redesign (section 0 item 5).
+2. Gated runs cover light and dark, default and neobrutalism: 5 docs routes
+   (`/en/docs/introduction`, `/id/docs/introduction`, `/en/docs/theming`,
+   `/en/docs/tokens/colors`, `/en/docs/components/button`) plus `CheckoutDemo`
+   at AAA (`wcag2aaa` + `wcag22aa`), and `/en/docs/components` +
+   `/id/docs/components` at AA (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`).
 3. Any axe rule excluded must be listed with a reason in the spec file. Color
    contrast rules may not be excluded.
 
@@ -336,9 +343,9 @@ change in this phase.
    `(bg|text|border|fill|caret|accent|outline|ring|decoration)-accent` matches
    no in-scope file from the P7.T0 list. Matches in deprecated files are
    counted and reported as the number left for the redesign.
-2. AC-7.2: `style-guards.test.ts` passes with `ACCENT_ALLOWED` limited to
-   deprecated files and the hard bans at empty allow-lists for in-scope
-   files.
+2. AC-7.2: `style-guards.test.ts` passes using `COLOR_ALLOWANCES` with `0`
+   accent leaks, `0` `bg-black`, `0` `bg-white`, `0` `text-white`, and `0`
+   `focus-visible:outline-accent` anywhere in `apps/docs/src`.
 3. AC-7.3: Every status utility left in in-scope files sits next to a glyph
    or text label (checked by review of the `STATUS_ALLOWED` list, which has at
    most the files in FR-7.2).

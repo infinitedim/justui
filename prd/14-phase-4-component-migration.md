@@ -133,10 +133,12 @@ A new test asserts zero reads of deprecated `JustColorScheme` getters inside
 
 ## 10. After each batch
 
-1. `dart run tools/generate_checksums.dart --dry-run`, read the drift report,
-   then run without `--dry-run`.
+1. `dart run tools/generate_checksums.dart --dry-run` (exits `1` on drift at
+   `tools/generate_checksums.dart:426`), read the drift report, then run
+   without `--dry-run`.
 2. Re-sign the registry with the existing hidden command
-   `cargo run -p justui -- sign-registry` (writes `registry/index.json.sig`).
+   `cargo run -p justui -- sign-registry` (`packages/cli/src/main.rs:290`,
+   writes `registry/index.json.sig`).
 3. Lower the guard allowances.
 4. Update or add widget tests.
 5. Commit locally.
@@ -166,16 +168,17 @@ A new test asserts zero reads of deprecated `JustColorScheme` getters inside
 1. Widget tests per component: resolved decoration colors, border widths
    (error 2.0 / 3.0), shadows (neobrutalism primary 4px, selected none),
    Semantics flags, for variant x state x preset x brightness.
-2. Golden tests (new, `packages/core/test/goldens/`): button, input (error),
-   select (open), checkbox, switch, toast, date picker, badge, in 4
-   combinations. Baselines created once on the owner machine with
+2. Golden tests (under `apps/showcase/test/goldens/`): `controls/` holds 36
+   control golden PNGs (button, input error, open select, checkbox, switch,
+   toast, date picker, badge, status in 4 combinations) and `goldens/` holds
+   144 scene golden PNGs. Baselines are created on the owner machine with
    `--update-goldens` and reviewed by eye.
    Font loading: `flutter test` does not load app fonts; text renders in the
    built-in test font (blocks), so goldens would not show Plus Jakarta Sans
-   metrics. Add `packages/core/test/flutter_test_config.dart` that loads the
-   four `.ttf` files from `packages/tokens/assets/fonts/` with `FontLoader`
-   under the family `PlusJakartaSans` before any golden runs. Widget tests
-   that do not compare pixels are unaffected.
+   metrics. The showcase test config loads the font files from
+   `packages/tokens/assets/fonts/` (6 `.ttf` files plus 2 OFL license files)
+   before any golden runs. Widget tests that do not compare pixels are
+   unaffected.
    Platform match: CI runs `flutter test` on `ubuntu-latest`
    (`.github/workflows/ci.yaml`), and golden pixels differ between operating
    systems and font rasterizers. Baselines must be produced on Linux with the

@@ -100,7 +100,7 @@ Rules:
 `init` writes `lib/core/theme/just_theme.dart` as:
 
 ```
-import 'package:flutter/material.dart' show Brightness;
+import 'dart:ui' show Brightness;
 import '../just_ui_core.dart';
 
 /// Ink and Paper light theme.
@@ -125,8 +125,10 @@ Where:
 3. `colorSpace` is no longer written. `--color-space` stays accepted and is
    still saved to `justui.config.yaml` because other commands read it; its
    help text says it no longer affects theme colors.
-4. The import line matches what the P3 API needs (`Brightness` comes from
-   `dart:ui` through Flutter); the formatter pass after writing stays.
+4. The import line stays `import 'dart:ui' show Brightness;`
+   (`packages/cli/src/commands/init.rs:382`) because `Brightness` is pure
+   `dart:ui` and `env_resolver.rs` handles `material_ui` auto-detection for
+   Material-dependent files; the formatter pass after writing stays.
 5. The write keeps using `path_guard::atomic_write`.
 6. `--dart-target` (`primary` or `standard`) only controls constructor syntax
    in copied library files through `apply_dart_target`; the theme file is
@@ -181,8 +183,8 @@ and `tests/cli_tests.rs`:
    `#a3e635` against reference values with a tolerance of 0.001 for L and C
    and 0.5 degree for h.
 7. Font assets: `init -y` copies the six `.ttf` files and two OFL licenses
-   byte for byte (compare with the embedded source) and adds each family
-   to `pubspec.yaml` once. Running it twice does not add
+   (`PlusJakartaSans-OFL.txt`, `IBMPlexMono-OFL.txt`) byte for byte (compare
+   with the embedded source) and adds each family to `pubspec.yaml` once. Running it twice does not add
    a second block; a `pubspec.yaml` that already has a `flutter:` section
    (for example `uses-material-design: true`) keeps it; `init -y --no-font`
    creates no `assets/fonts/` folder and leaves `pubspec.yaml` byte-identical.
@@ -230,7 +232,7 @@ doctor warning.
 | `packages/cli/src/utils/pubspec_editor.rs`      | `fonts:` block insert                              |
 | `packages/cli/src/utils/mod.rs`                 | Register module                                    |
 | `packages/cli/tests/cli_tests.rs`               | Flag tests                                         |
-| `packages/cli/tests/fixtures/**`                | Old and new token fixtures                         |
+| `packages/cli/tests/fixtures/**`                | Inline `tempfile` fixtures in `doctor_tests.rs` (no static dir) |
 | `.changeset-polyglot/cli-ink-and-paper-init.md` | New                                                |
 
 `src/config.rs` is not changed.

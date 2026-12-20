@@ -66,10 +66,10 @@ Each member is implemented in `DefaultPresetTokens` and
 Part colors (`primaryBg`, `primaryFg`, `containerBorder`, and so on) come from
 the generated part mapping (P1 FR-1.2). Add
 `JustPresetParts resolveParts(JustColorScheme c)` that returns them as a
-`const`-constructible value object, so components read
-`presetTokens.resolveParts(colors).primaryBg` instead of branching. A part
-mapped to `"transparent"` resolves to `Color(0x00000000)`, not to a role
-getter (`JustColorScheme` has no `transparent` role).
+`final class const JustPresetParts` value object (`preset_tokens.dart:30`), so
+components read `presetTokens.resolveParts(colors).primaryBg` instead of
+branching. A part mapped to `"transparent"` resolves to `Color(0x00000000)`,
+not to a role getter (`JustColorScheme` has no `transparent` role).
 
 ### FR-3.2 Deprecate `showsDefaultBorder`
 
@@ -85,8 +85,9 @@ getter (`JustColorScheme` has no `transparent` role).
 1. New `InkShadowScheme`: xs and sm empty; md to xxl one layer of
    `textPrimary` at 6% alpha (light) or 40% alpha (dark), blur 2 x elevation,
    no spread (`02-design-spec.md` section 7).
-2. `const NeobrutalismShadowScheme()` remains valid for existing callers and
-   defaults to generated light ink. Built-in themes pass their mode's
+2. `const NeobrutalismShadowScheme()` remains valid for existing callers:
+   `shadowColor` is optional and defaults to `JustBrandPalette.n174`
+   (`shadow_scheme.dart:199-202`). Built-in themes pass their mode's
    `textPrimary` as `shadowColor`. Offsets are 2, 4, 6, 8, 10, 12 for xs to xxl.
 3. `TintedShadowScheme`, `DefaultShadowSchemeLight` and
    `DefaultShadowSchemeDark` become `@Deprecated` and stay functional.
@@ -103,7 +104,14 @@ getter (`JustColorScheme` has no `transparent` role).
 3. New `JustTint` value class in `packages/core/lib/src/theme/tint.dart`:
 
 ```dart
-class const JustTint({double hue = 80.0, double chroma = 0.0035}) {
+class JustTint {
+  final double hue;
+  final double chroma;
+
+  const JustTint({this.hue = 80.0, this.chroma = 0.0035})
+    : assert(hue >= 0.0 && hue < 360.0, 'hue must be in [0.0, 360.0)'),
+      assert(chroma >= 0.0 && chroma <= 0.010, 'chroma must be in [0.0, 0.010]');
+
   static const JustTint warm = JustTint();
   static const JustTint graphite = JustTint(hue: 260.0);
 }
@@ -117,9 +125,9 @@ Clamping and hue normalization happen in a non-const
 `fromSeed` conversion; the Rust CLI validates its own input and writes a
 plain `JustTint(hue: ...)` literal, so it never calls this factory) and again defensively inside
 `inkAndPaper()` before calling the color engine. `static const warm` and
-`graphite` stay compile-time constants. The class uses the primary
-constructor syntax already used in the repository (for example
-`class const JustBadge(`). It is exported through `theme_data.dart`, never
+`graphite` stay compile-time constants. The class uses traditional Dart class
+syntax (not a primary constructor) so the CLI `--dart-target standard`
+transpiler handles it safely. It is exported through `theme_data.dart`, never
 through a component.
 
 4. New factory:
@@ -145,7 +153,9 @@ static JustThemeData inkAndPaper({
 - `animations` defaults to `preset.tokens.defaultMotion`.
 
 5. `fromSeed` becomes `@Deprecated('Use JustThemeData.inkAndPaper')` and keeps
-   its signature (option D, DP-4):
+   its existing signature (`theme_data.dart:189-198`):
+   `fromSeed(Color seedColor, {bool isDark = false, JustTypographyScheme typography = const DefaultTypographyScheme(), JustSpacingScheme spacing = const DefaultSpacingScheme(), JustRadiusScheme radius = const DefaultRadiusScheme(), JustMotionProfile animations = .standard, JustThemePreset preset = .default_, JustColorSpaceEngine colorSpace = .hsl})`
+   (option D, DP-4):
    - The seed's OKLCH hue becomes the tint hue with chroma 0.0035.
    - A seed with chroma below 0.02 maps to `JustTint.warm`.
    - `colorSpace` is accepted and ignored for color.
@@ -210,7 +220,7 @@ The line `// CLI:REGISTER_EXTENSIONS` (line 31) must stay byte-identical.
 | File                                                                                                 | Change                                           |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `packages/core/lib/src/theme/preset_tokens.dart`                                                     | New members, deprecation                         |
-| `packages/core/lib/src/theme/schemes/shadow_scheme.dart`                                             | InkShadowScheme, required shadow color           |
+| `packages/core/lib/src/theme/schemes/shadow_scheme.dart`                                             | InkShadowScheme, optional shadowColor default    |
 | `packages/tokens/lib/src/shadows.dart`                                                               | Default shadow values                            |
 | `packages/core/lib/src/theme/theme_data.dart`                                                        | Delegation, inkAndPaper, fromSeed, high contrast |
 | `packages/core/lib/src/theme/tint.dart`                                                              | New                                              |

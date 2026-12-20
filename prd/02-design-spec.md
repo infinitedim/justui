@@ -80,6 +80,13 @@ Status primitives:
 | bottle  | #115629 | -           | #edf6ee    | #99cda3 | -          | #111d13   |
 | cognac  | #723f00 | -           | #faf2e9    | #e3b47d | -          | #21170c   |
 
+In the generated `JustBrandPalette` (`packages/tokens/lib/src/colors/brand_palette.dart`),
+these status primitives use semantic role-family constant names: `errorLight`,
+`errorDark`, `errorHoverLight`, `errorHoverDark`, `errorTintLight`,
+`errorTintDark`, `successLight`, `successDark`, `successTintLight`,
+`successTintDark`, `warningLight`, `warningDark`, `warningTintLight`, and
+`warningTintDark` (plus `inkShadowLight` and `inkShadowDark` for Ink shadow layers).
+
 Note on exact hex: rebuilding every neutral from (L, hue 80, chroma 0.0035)
 reproduces the table exactly except for six values that differ by one unit in
 one 8-bit channel (light borderControl, textTertiary, textDisabled; dark
