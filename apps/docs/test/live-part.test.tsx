@@ -95,7 +95,10 @@ describe('LivePart', () => {
       throw new Error('fixture: view unavailable');
     });
     const failed = renderPart();
-    await waitFor(() => expect(fake.app.addView).toHaveBeenCalledTimes(1), WAIT);
+    await waitFor(
+      () => expect(fake.app.addView).toHaveBeenCalledTimes(1),
+      WAIT
+    );
 
     const neighbor = renderPart();
     await waitFor(() => expect(neighbor.part.dataset.state).toBe('live'), WAIT);
@@ -147,9 +150,7 @@ describe('LivePart and the theme', () => {
     const fake = installFakeFlutter({ reuseEngine: true });
     let resolveUpdate: () => void = () => {};
     const { part, rerender } = renderPart();
-    await waitFor(() => expect(part.dataset.state).toBe('live'), {
-      interval: 5,
-    });
+    await waitFor(() => expect(part.dataset.state).toBe('live'), WAIT);
     fake.controller.update.mockReturnValueOnce(
       new Promise<void>((resolve) => (resolveUpdate = resolve))
     );
@@ -166,31 +167,23 @@ describe('LivePart and the theme', () => {
         expect(fake.controller.update).toHaveBeenCalledWith(
           expect.objectContaining({ theme: 'dark' })
         ),
-      { interval: 5 }
+      WAIT
     );
     expect(part.dataset.state).toBe('fallback');
     await act(async () => resolveUpdate());
-    await waitFor(() => expect(part.dataset.state).toBe('live'), {
-      interval: 5,
-    });
+    await waitFor(() => expect(part.dataset.state).toBe('live'), WAIT);
   });
 
   it('falls back while the theme switch runs', async () => {
     installFakeFlutter({ reuseEngine: true });
     const { part } = renderPart();
-    await waitFor(() => expect(part.dataset.state).toBe('live'), {
-      interval: 5,
-    });
+    await waitFor(() => expect(part.dataset.state).toBe('live'), WAIT);
     act(() =>
       document.documentElement.setAttribute('data-theme-switching', '')
     );
-    await waitFor(() => expect(part.dataset.state).toBe('fallback'), {
-      interval: 5,
-    });
+    await waitFor(() => expect(part.dataset.state).toBe('fallback'), WAIT);
     act(() => document.documentElement.removeAttribute('data-theme-switching'));
-    await waitFor(() => expect(part.dataset.state).toBe('live'), {
-      interval: 5,
-    });
+    await waitFor(() => expect(part.dataset.state).toBe('live'), WAIT);
   });
 });
 
@@ -207,17 +200,19 @@ describe('LivePart playground lifecycle', () => {
     const input = screen.getByRole('textbox', { name: 'Project' });
     expect(fake.app.addView).not.toHaveBeenCalled();
     rerender(view(true));
-    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'), {
-      interval: 5,
-    });
+    await waitFor(
+      () => expect(part).toHaveAttribute('data-state', 'live'),
+      WAIT
+    );
     rerender(view(false));
     expect(part).toHaveAttribute('data-state', 'fallback');
     expect(screen.getByRole('textbox', { name: 'Project' })).toBe(input);
     expect(fake.app.removeView).toHaveBeenCalledWith(1);
     rerender(view(true));
-    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'), {
-      interval: 5,
-    });
+    await waitFor(
+      () => expect(part).toHaveAttribute('data-state', 'live'),
+      WAIT
+    );
     expect(fake.app.addView).toHaveBeenCalledTimes(2);
   });
 
@@ -228,9 +223,10 @@ describe('LivePart playground lifecycle', () => {
         <input aria-label="Project" defaultValue="just_ui" />
       </LivePart>
     );
-    await waitFor(() => expect(fake.app.addView).toHaveBeenCalledTimes(1), {
-      interval: 5,
-    });
+    await waitFor(
+      () => expect(fake.app.addView).toHaveBeenCalledTimes(1),
+      WAIT
+    );
     const input = screen.getByRole('textbox', { name: 'Project' });
     act(() => input.focus());
     fireEvent.change(input, { target: { value: 'Updated' } });
@@ -242,9 +238,10 @@ describe('LivePart playground lifecycle', () => {
     act(() => {
       Reflect.apply(ready, undefined, [fake.controller]);
     });
-    await waitFor(() => expect(fake.app.removeView).toHaveBeenCalledWith(1), {
-      interval: 5,
-    });
+    await waitFor(
+      () => expect(fake.app.removeView).toHaveBeenCalledWith(1),
+      WAIT
+    );
     expect(container.querySelector('[data-live-part]')).toHaveAttribute(
       'data-state',
       'fallback'

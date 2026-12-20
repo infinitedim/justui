@@ -1,10 +1,16 @@
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
+
+/** Options passed to `FakeFlutter.app.addView`. */
+export interface AddViewOptions {
+  hostElement?: HTMLElement;
+  initialData: { onReady: (c: unknown) => void };
+}
 
 /** A stand-in for Flutter's loader, engine and multi-view app. */
 export interface FakeFlutter {
   app: {
-    addView: ReturnType<typeof vi.fn>;
-    removeView: ReturnType<typeof vi.fn>;
+    addView: Mock<(options: AddViewOptions) => number>;
+    removeView: Mock<(viewId: number) => unknown>;
   };
   controller: { update: ReturnType<typeof vi.fn> };
   engineConfig: Array<unknown>;
@@ -27,9 +33,7 @@ let sharedEngineState: FakeFlutter | null = null;
 const sharedEngineConfig: Array<unknown> = [];
 
 const sharedAppProxy = {
-  addView(options: {
-    initialData: { onReady: (c: unknown) => void };
-  }): unknown {
+  addView(options: AddViewOptions): number {
     if (sharedEngineState === null) {
       throw new Error('No active FakeFlutter installed for reused engine');
     }
@@ -91,19 +95,20 @@ export function installFakeFlutter({
   reuseEngine = false,
 }: InstallFakeFlutterOptions = {}): FakeFlutter {
   const fake: FakeFlutter = {
-    app: { addView: vi.fn(), removeView: vi.fn() },
+    app: {
+      addView: vi.fn<(options: AddViewOptions) => number>(),
+      removeView: vi.fn<(viewId: number) => unknown>(),
+    },
     controller: { update: vi.fn(() => Promise.resolve()) },
     engineConfig: reuseEngine ? sharedEngineConfig : [],
     initialData: [],
   };
   let nextId = 1;
-  fake.app.addView.mockImplementation(
-    (options: { initialData: { onReady: (c: unknown) => void } }) => {
-      fake.initialData.push(options.initialData);
-      if (ready) setTimeout(() => options.initialData.onReady(fake.controller));
-      return nextId++;
-    }
-  );
+  fake.app.addView.mockImplementation((options: AddViewOptions) => {
+    fake.initialData.push(options.initialData);
+    if (ready) setTimeout(() => options.initialData.onReady(fake.controller));
+    return nextId++;
+  });
   if (reuseEngine) {
     sharedEngineState = fake;
   }
