@@ -625,19 +625,21 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     final bool isFocused = _isSameDay(date, _focusedDate);
     final bool isSelectable = _isDateSelectable(date);
 
-    // Range checking
+    // Range checking: prioritize an in-progress first tap over any prior range.
     bool isRangeStart = false;
     bool isRangeEnd = false;
     bool isInRange = false;
+    bool isPendingStart = false;
 
-    if (widget.selectedRange != null) {
+    if (_rangeStart != null) {
+      isPendingStart = _isSameDay(date, _rangeStart!);
+      isRangeStart = isPendingStart;
+    } else if (widget.selectedRange != null) {
       final DateTime start = widget.selectedRange!.start;
       final DateTime end = widget.selectedRange!.end;
       isRangeStart = _isSameDay(date, start);
       isRangeEnd = _isSameDay(date, end);
       isInRange = date.isAfter(start) && date.isBefore(end);
-    } else if (_rangeStart != null) {
-      isRangeStart = _isSameDay(date, _rangeStart!);
     }
 
     if (widget.dayBuilder != null) {
@@ -702,6 +704,13 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                     : cellBgColor,
                 borderRadius: cellBorderRadius,
                 border: border,
+                boxShadow: isPendingStart
+                    ? <BoxShadow>[
+                        // Paint the outer ring first, then punch the inner gap.
+                        BoxShadow(color: colors.focusRing, spreadRadius: 3.0),
+                        BoxShadow(color: colors.raised, spreadRadius: 1.5),
+                      ]
+                    : null,
               ),
               child: Center(
                 child: Text(

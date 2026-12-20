@@ -308,7 +308,7 @@ class const JustButton({
                   style?.padding ??
                   themeStyle?.padding ??
                   (variant == .link ? .zero : .symmetric(horizontal: paddingH));
-              final TextStyle finalTextStyle =
+              final TextStyle rawTextStyle =
                   style?.textStyle ??
                   themeStyle?.textStyle ??
                   textStyle.copyWith(
@@ -317,6 +317,11 @@ class const JustButton({
                         ? presetTokens.primaryLabelWeight
                         : .w500,
                   );
+              // Keep button labels optically centered with icons and container height.
+              final TextStyle finalTextStyle =
+                  rawTextStyle.leadingDistribution == null
+                  ? rawTextStyle.copyWith(leadingDistribution: .even)
+                  : rawTextStyle;
 
               // Link decoration
               final bool isLinkWithHover = variant == .link && isHovered;
@@ -422,7 +427,9 @@ class const JustButton({
                           )
                         : null,
                     child: AnimatedContainer(
-                      duration: raised ? animations.instant : animations.fast,
+                      duration: isPressed || raised
+                          ? animations.instant
+                          : animations.fast,
                       curve: animations.defaultCurve,
                       height: height,
                       padding: finalPadding,

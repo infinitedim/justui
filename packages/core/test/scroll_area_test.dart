@@ -1229,5 +1229,49 @@ void main() {
         expect(controller.offset, equals(afterFirstPump));
       },
     );
+
+    testWidgets(
+      'Pointer wheel registers with pointerSignalResolver to prevent page scroll leak',
+      (WidgetTester tester) async {
+        final ScrollController controller = ScrollController();
+        addTearDown(controller.dispose);
+        bool ancestorScrollReceived = false;
+
+        await tester.pumpWidget(
+          buildTestScrollArea(
+            controller: controller,
+            smoothScroll: true,
+            child: const SizedBox(height: 1200, child: Text('WheelCapture')),
+          ),
+        );
+
+        final Offset center = tester.getCenter(find.byType(JustScrollArea));
+        final TestPointer pointer = TestPointer(7, .mouse);
+        await tester.sendEventToBinding(pointer.hover(center));
+
+        // Simulate a parent scroll listener observing whether the signal was claimed.
+        await tester.pumpWidget(
+          Listener(
+            onPointerSignal: (PointerSignalEvent event) {
+              GestureBinding.instance.pointerSignalResolver.register(
+                event,
+                (PointerSignalEvent _) => ancestorScrollReceived = true,
+              );
+            },
+            child: buildTestScrollArea(
+              controller: controller,
+              smoothScroll: true,
+              child: const SizedBox(height: 1200, child: Text('WheelCapture')),
+            ),
+          ),
+        );
+        await tester.sendEventToBinding(
+          pointer.scroll(const Offset(0.0, 120.0)),
+        );
+        await tester.pump();
+
+        expect(ancestorScrollReceived, isFalse);
+      },
+    );
   });
 }

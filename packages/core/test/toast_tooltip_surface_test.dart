@@ -455,5 +455,51 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    testWidgets(
+      'JustTooltip does not pin open on touch-mode focus and adds no extra focus stop',
+      (WidgetTester tester) async {
+        final FocusHighlightStrategy prev =
+            FocusManager.instance.highlightStrategy;
+        addTearDown(() => FocusManager.instance.highlightStrategy = prev);
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTouch;
+
+        final FocusNode childNode = FocusNode();
+        addTearDown(childNode.dispose);
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            JustTooltip(
+              message: 'Copy',
+              child: Focus(focusNode: childNode, child: const Text('Btn')),
+            ),
+          ),
+        );
+
+        // Focusing in touch/pointer mode must not open the tooltip.
+        childNode.requestFocus();
+        await tester.pumpAndSettle();
+        expect(find.byType(JustTooltipBubble), findsNothing);
+
+        // Switching to keyboard traditional mode shows the tooltip.
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        await tester.pumpAndSettle();
+        expect(find.byType(JustTooltipBubble), findsOneWidget);
+
+        // Only the child focus node participates in traversal.
+        final Focus tooltipFocus = tester.widget<Focus>(
+          find
+              .descendant(
+                of: find.byType(JustTooltip),
+                matching: find.byType(Focus),
+              )
+              .first,
+        );
+        expect(tooltipFocus.canRequestFocus, isFalse);
+        expect(tooltipFocus.skipTraversal, isTrue);
+      },
+    );
   });
 }

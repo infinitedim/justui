@@ -1,6 +1,8 @@
 // ignore_for_file: implementation_imports
-import 'dart:ui' show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
+import 'dart:ui'
+    show PointerDeviceKind, ViewFocusDirection, ViewFocusEvent, ViewFocusState;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/src/components/button/just_button.dart';
@@ -83,4 +85,35 @@ void main() {
       );
     });
   }
+
+  testWidgets(
+    'mouse click hides focus ring while keyboard navigation shows it',
+    (WidgetTester tester) async {
+      await pumpTwoViews(tester);
+
+      // Simulate a desktop mouse click (which normally sets traditional mode).
+      final Offset center = tester.getCenter(find.byType(JustButton));
+      final TestGesture mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.down(center);
+      await mouse.up();
+      await tester.pump();
+      expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
+
+      // Keyboard navigation switches highlightMode to traditional (ring visible).
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        FocusManager.instance.highlightMode,
+        FocusHighlightMode.traditional,
+      );
+
+      // Clicking with a mouse again hides the ring immediately.
+      await mouse.down(center);
+      await mouse.up();
+      await tester.pump();
+      expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
+    },
+  );
 }

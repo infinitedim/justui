@@ -231,6 +231,51 @@ void main() {
       expect(selectedRange!.end, equals(DateTime(2026, 8, 20)));
     });
 
+    testWidgets(
+      'First tap shows pending start indicator even when an initial range exists',
+      (WidgetTester tester) async {
+        final JustThemeData theme = JustThemeData.inkAndPaper(
+          preset: .default_,
+          brightness: .light,
+        );
+        await tester.pumpWidget(
+          buildTestApp(
+            JustDateRangePicker(
+              value: JustDateTimeRange(
+                start: DateTime(2026, 8, 16),
+                end: DateTime(2026, 8, 18),
+              ),
+              onChanged: (_) {},
+            ),
+            theme: theme,
+          ),
+        );
+
+        BoxDecoration dayDecoration(String day) =>
+            tester
+                    .widget<Container>(
+                      find
+                          .ancestor(
+                            of: find.text(day),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration;
+
+        // First tap on day 10 starts a new pending range immediately.
+        await tester.tap(find.text('10'));
+        await tester.pumpAndSettle();
+
+        expect(dayDecoration('10').color, equals(theme.colors.inverse));
+        expect(dayDecoration('10').boxShadow, isNotEmpty);
+        expect(dayDecoration('16').color, equals(const Color(0x00000000)));
+        expect(dayDecoration('17').color, equals(const Color(0x00000000)));
+        expect(dayDecoration('18').color, equals(const Color(0x00000000)));
+      },
+    );
+
     testWidgets('Triggers range preset button selection', (
       WidgetTester tester,
     ) async {

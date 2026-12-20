@@ -362,6 +362,19 @@ class _JustScrollAreaState extends State<JustScrollArea>
     if (event is! PointerScrollEvent) return;
     if (!_resolvedController.hasClients) return;
 
+    // Register with the resolver so Flutter Web calls preventDefault() on the
+    // DOM wheel event instead of scrolling the outer page.
+    GestureBinding.instance.pointerSignalResolver.register(event, (
+      PointerSignalEvent resolved,
+    ) {
+      if (resolved is! PointerScrollEvent || !_resolvedController.hasClients) {
+        return;
+      }
+      _applyPointerScroll(resolved);
+    });
+  }
+
+  void _applyPointerScroll(PointerScrollEvent event) {
     final double maxScroll = _resolvedController.position.maxScrollExtent;
     final DateTime now = .now();
     final double dtMs = _lastPointerEventTime == null

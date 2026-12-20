@@ -162,6 +162,14 @@ void main() {
             theme.presetTokens.emphasizedBorderWidth,
           );
           expect(
+            (selectedRow.borderRadius! as BorderRadius).topLeft,
+            Radius.zero,
+          );
+          expect(
+            (selectedRow.borderRadius! as BorderRadius).bottomLeft,
+            Radius.zero,
+          );
+          expect(
             tester.widget<Text>(find.text('Active')).style?.fontWeight,
             FontWeight.w600,
           );

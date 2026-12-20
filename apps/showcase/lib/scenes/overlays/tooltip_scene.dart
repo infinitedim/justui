@@ -6,24 +6,18 @@ import 'package:just_ui_core/src/components/tooltip/just_tooltip.dart';
 
 import '../scene.dart';
 
-/// Part 32, tooltip: a static tooltip bubble above an icon button, like
-/// `KitPart` `tooltip` (`KitTooltip`).
-///
-/// The static bubble sits inside [ExcludeSemantics] so screen readers announce
-/// the icon button's [JustIconButton.tooltip] label only once.
+/// Part 32, tooltip: an interactive icon button wrapped in [JustTooltip] so
+/// the tooltip appears on hover, focus, or long-press instead of sitting open.
 Widget tooltipScene(BuildContext context, SceneContext scene) {
   final String label = scene.strings.text('copy');
-  return Column(
-    mainAxisSize: .min,
-    children: <Widget>[
-      ExcludeSemantics(child: JustTooltipBubble(message: label)),
-      const SizedBox(height: 6),
-      JustIconButton(
-        icon: const Icon(Icons.copy, size: 16),
-        tooltip: label,
-        variant: .secondary,
-        onPressed: () {},
-      ),
-    ],
+  return JustTooltip(
+    message: label,
+    preferredPosition: .right,
+    child: JustIconButton(
+      icon: const Icon(Icons.copy, size: 16),
+      tooltip: label,
+      variant: .secondary,
+      onPressed: () {},
+    ),
   );
 }

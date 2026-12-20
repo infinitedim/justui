@@ -175,6 +175,7 @@ class _JustTooltipState extends State<JustTooltip>
       duration: const Duration(milliseconds: 150),
     );
     _focusNode.addListener(_onFocusChanged);
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
   }
 
   @override
@@ -202,6 +203,7 @@ class _JustTooltipState extends State<JustTooltip>
 
   @override
   void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
     _focusNode.removeListener(_onFocusChanged);
     _focusNode.dispose();
     _showTimer?.cancel();
@@ -210,8 +212,15 @@ class _JustTooltipState extends State<JustTooltip>
     super.dispose();
   }
 
-  void _onFocusChanged() {
-    _isFocused = _focusNode.hasFocus;
+  void _onFocusChanged() => _updateFocusVisibility();
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) =>
+      _updateFocusVisibility();
+
+  void _updateFocusVisibility() {
+    _isFocused =
+        _focusNode.hasFocus &&
+        FocusManager.instance.highlightMode == .traditional;
     _updateTooltipVisibility();
   }
 
@@ -271,6 +280,9 @@ class _JustTooltipState extends State<JustTooltip>
   Widget build(BuildContext context) {
     Widget target = Focus(
       focusNode: _focusNode,
+      // Observe descendant focus without adding a duplicate Tab stop.
+      canRequestFocus: false,
+      skipTraversal: true,
       onKeyEvent: (FocusNode node, KeyEvent event) {
         if (event is KeyDownEvent &&
             event.logicalKey == .escape &&

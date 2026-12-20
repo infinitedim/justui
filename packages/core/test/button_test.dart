@@ -441,6 +441,42 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets(
+      'Press state uses instant duration and even leading distribution',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            JustButton.primary(label: 'Quick Click', onPressed: () {}),
+          ),
+        );
+
+        final Text label = tester.widget<Text>(find.text('Quick Click'));
+        expect(
+          label.style?.leadingDistribution,
+          equals(TextLeadingDistribution.even),
+        );
+
+        final TestGesture gesture = await tester.startGesture(
+          tester.getCenter(find.text('Quick Click')),
+        );
+        await tester.pump();
+
+        final AnimatedContainer container = tester.widget<AnimatedContainer>(
+          find.ancestor(
+            of: find.text('Quick Click'),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        expect(
+          container.duration,
+          equals(JustThemeData.light.animations.instant),
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+      },
+    );
+
     testWidgets('Haptic feedback is invoked when enableHaptic is true', (
       WidgetTester tester,
     ) async {

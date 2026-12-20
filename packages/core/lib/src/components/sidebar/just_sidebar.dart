@@ -649,10 +649,23 @@ class const _JustSidebarItemWidget({
       left: isRtl ? .none : activeBar,
       right: isRtl ? activeBar : .none,
     );
+    // Flatten the edge with the active bar so Flutter draws a straight stroke
+    // instead of a curved crescent around the rounded corners.
+    final BorderRadius resolvedRadius = isSelected
+        ? (isRtl
+              ? .only(
+                  topLeft: itemRadius.topLeft,
+                  bottomLeft: itemRadius.bottomLeft,
+                )
+              : .only(
+                  topRight: itemRadius.topRight,
+                  bottomRight: itemRadius.bottomRight,
+                ))
+        : itemRadius;
 
     return BoxDecoration(
       color: itemBg,
-      borderRadius: itemRadius,
+      borderRadius: resolvedRadius,
       border: itemBorder,
     );
   }

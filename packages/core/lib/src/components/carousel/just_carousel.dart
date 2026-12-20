@@ -213,7 +213,7 @@ class _JustCarouselState extends State<JustCarousel> {
   bool _isHovered = false;
   bool _isInteracting = false;
   bool _isPausedManually = false;
-  bool _isFocused = false;
+  bool _isFocusVisible = false;
   int _lastWheelTime = 0;
 
   JustCarouselController get _effectiveController =>
@@ -270,16 +270,24 @@ class _JustCarouselState extends State<JustCarousel> {
     super.initState();
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChange);
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChange);
     _effectiveController._attach(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _startAutoScroll();
     });
   }
 
-  void _onFocusChange() {
-    if (_isFocused != _focusNode.hasFocus) {
+  void _onFocusChange() => _updateFocusVisible();
+
+  void _onHighlightModeChange(FocusHighlightMode mode) => _updateFocusVisible();
+
+  void _updateFocusVisible() {
+    final bool visible =
+        _focusNode.hasFocus &&
+        FocusManager.instance.highlightMode == .traditional;
+    if (_isFocusVisible != visible) {
       setState(() {
-        _isFocused = _focusNode.hasFocus;
+        _isFocusVisible = visible;
       });
     }
   }
@@ -340,6 +348,7 @@ class _JustCarouselState extends State<JustCarousel> {
   @override
   void dispose() {
     _stopAutoScroll();
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChange);
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
     widget.controller?._detach(this);
@@ -1115,7 +1124,7 @@ class _JustCarouselState extends State<JustCarousel> {
             focusNode: _focusNode,
             onKeyEvent: _handleKeyEvent,
             child: FocusIndicator(
-              isFocused: _isFocused,
+              isFocused: _isFocusVisible,
               borderRadius: context.justPresetTokens.resolveBorderRadius(
                 context.justRadius,
               ),

@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../scene.dart';
 
-/// Part sidebar: compact 180 px vertical section panel with `Components`
-/// active by default, like `KitPart` `sidebar` (`KitSidebar`, `w-45`).
+/// Part sidebar: compact 220 px vertical section panel with `Components`
+/// active by default, like `KitPart` `sidebar` (`KitSidebar`).
 Widget sidebarScene(BuildContext context, SceneContext scene) =>
     _SidebarDemo(scene: scene);
 
@@ -32,7 +32,7 @@ class _SidebarDemoState extends State<_SidebarDemo> {
       alignment: .topLeft,
       child: JustSidebar(
         variant: .inset,
-        width: 180,
+        width: 220,
         autoCollapse: false,
         selectedIndex: _selectedIndex,
         onItemSelected: (int index) => setState(() => _selectedIndex = index),

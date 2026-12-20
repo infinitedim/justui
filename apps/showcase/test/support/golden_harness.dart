@@ -39,7 +39,8 @@ Future<void> pumpScene(
     ColoredBox(
       color: InkPaperTheme.roles(mode).canvas,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        // ViewHost adds 6 px horizontal padding for outer focus rings.
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
         child: ViewHost(
           viewId: 0,
           fallbackConfig: ViewConfig(

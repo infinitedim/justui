@@ -95,11 +95,11 @@ export function LivePart({
         data-live-host=""
         inert={!live}
         aria-hidden={live ? undefined : true}
-        className="pointer-events-none absolute inset-0 overflow-hidden opacity-0 transition-opacity duration-150 group-data-[state=live]/live:pointer-events-auto group-data-[state=live]/live:opacity-100 motion-reduce:transition-none"
+        className="pointer-events-none absolute -inset-2 overflow-hidden opacity-0 transition-opacity duration-150 group-data-[state=live]/live:pointer-events-auto group-data-[state=live]/live:opacity-100 motion-reduce:transition-none"
       >
         <div
           ref={host}
-          className="absolute top-[calc(50%-172px)] left-0 h-86 w-[320px] [&_flutter-view]:touch-pan-y!"
+          className="absolute top-[calc(50%-172px)] left-0.5 h-86 w-[320px] [&_flutter-view]:touch-pan-y!"
         />
       </div>
     </div>

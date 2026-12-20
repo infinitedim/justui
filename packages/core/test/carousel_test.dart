@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/carousel/just_carousel.dart';
+import 'package:just_ui_core/src/components/shared/_shared_focus_indicator.dart';
 
 Widget buildTestApp(
   Widget child, {
@@ -1010,6 +1011,56 @@ void main() {
 
         expect(find.text('1 / 2'), findsOneWidget);
         expect(find.bySemanticsLabel('Next slide'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Mouse tap does not show focus ring while keyboard focus does',
+      (WidgetTester tester) async {
+        final FocusHighlightStrategy prev =
+            FocusManager.instance.highlightStrategy;
+        addTearDown(() => FocusManager.instance.highlightStrategy = prev);
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTouch;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            const SizedBox(
+              width: 400.0,
+              height: 300.0,
+              child: JustCarousel(
+                children: <Widget>[Text('Slide 0'), Text('Slide 1')],
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byType(JustCarousel));
+        await tester.pumpAndSettle();
+
+        final FocusIndicator afterTap = tester.widget<FocusIndicator>(
+          find
+              .descendant(
+                of: find.byType(JustCarousel),
+                matching: find.byType(FocusIndicator),
+              )
+              .first,
+        );
+        expect(afterTap.isFocused, isFalse);
+
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        await tester.pumpAndSettle();
+
+        final FocusIndicator afterTraditional = tester.widget<FocusIndicator>(
+          find
+              .descendant(
+                of: find.byType(JustCarousel),
+                matching: find.byType(FocusIndicator),
+              )
+              .first,
+        );
+        expect(afterTraditional.isFocused, isTrue);
       },
     );
   });

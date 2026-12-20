@@ -23,9 +23,9 @@ const Map<String, Size> sceneSizes = <String, Size>{
   'tabs': Size(272, 88),
   'breadcrumb': Size(320, 96),
   'bottom-nav': Size(288, 96),
-  'sidebar': Size(220, 200),
+  'sidebar': Size(260, 200),
   // Overlays
-  'dialog': Size(300, 172),
+  'dialog': Size(300, 196),
   'sheet': Size(288, 128),
   'toast': Size(288, 128),
   'tooltip': Size(160, 136),

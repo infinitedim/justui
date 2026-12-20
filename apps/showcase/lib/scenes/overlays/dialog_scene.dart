@@ -7,59 +7,13 @@ import 'package:just_ui_core/src/components/dialog/just_dialog.dart';
 import 'package:just_ui_core/src/components/dialog/just_dialog_variants.dart';
 import 'package:just_ui_core/src/components/dialog/just_dialog_style.dart';
 
-import '../../theme/ink_paper_theme.dart';
 import '../scene.dart';
 import '../playground_props.dart';
 
-/// Part 29, dialog: an inline confirmation card with a destructive action,
-/// matching `KitPart` `dialog` (`KitDialog`, `max-w-62.5`).
-Widget dialogScene(BuildContext context, SceneContext scene) {
-  if (scene.props.isNotEmpty) return _DialogPlayground(scene: scene);
-  final String title = scene.strings.text('discardTitle');
-  return Semantics(
-    container: true,
-    explicitChildNodes: true,
-    label: title,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 250),
-      child: JustDialogSurface(
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .start,
-          children: <Widget>[
-            Text(
-              title,
-              style: const TextStyle(
-                fontFamily: InkPaperTheme.fontFamily,
-                fontSize: 15,
-                fontWeight: .w700,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: .end,
-              children: <Widget>[
-                JustButton(
-                  label: scene.strings.text('cancel'),
-                  variant: .secondary,
-                  size: .sm,
-                  onPressed: () {},
-                ),
-                const SizedBox(width: 8),
-                JustButton(
-                  label: scene.strings.text('discard'),
-                  variant: .destructive,
-                  size: .sm,
-                  onPressed: () {},
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
+/// Part 29, dialog: a destructive trigger that opens a real modal dialog
+/// with a dimmed scrim and Cancel/Discard/Escape dismissal.
+Widget dialogScene(BuildContext context, SceneContext scene) =>
+    _DialogPlayground(scene: scene);
 
 class _DialogPlayground extends StatefulWidget {
   const _DialogPlayground({required this.scene});
@@ -82,17 +36,19 @@ class _DialogPlaygroundState extends State<_DialogPlayground> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isPlayground = widget.scene.props.isNotEmpty;
+    final Widget trigger = IntrinsicWidth(
+      child: JustButton(
+        label: widget.scene.strings.text('discard'),
+        variant: .destructive,
+        onPressed: _open,
+      ),
+    );
     return JustDialogScope(
       controller: _controller,
-      child: Center(
-        child: IntrinsicWidth(
-          child: JustButton(
-            label: widget.scene.strings.text('discard'),
-            variant: .destructive,
-            onPressed: _open,
-          ),
-        ),
-      ),
+      child: isPlayground
+          ? Center(child: trigger)
+          : Row(mainAxisSize: .min, children: <Widget>[trigger]),
     );
   }
 
@@ -100,11 +56,12 @@ class _DialogPlaygroundState extends State<_DialogPlayground> {
     if (_controller.isVisible) return;
     final SceneContext scene = widget.scene;
     final PlaygroundProps props = PlaygroundProps(scene.props);
+    final bool isPlayground = scene.props.isNotEmpty;
     await _controller.show<void>(
       position: props.choice('position', DialogPosition.values, .center),
       barrierDismissable: props.flag('barrierDismissable', fallback: true),
       style: JustDialogStyle(
-        maxWidth: 280,
+        maxWidth: isPlayground ? 280 : 224,
         borderWidth: context.justPresetTokens.containerBorderWidth,
         borderColor: context.justPresetTokens.resolveContainerBorderColor(
           context.justColors,

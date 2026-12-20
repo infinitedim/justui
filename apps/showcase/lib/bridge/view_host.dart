@@ -4,6 +4,8 @@ import 'dart:ui' show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
 import 'package:material_ui/material_ui.dart'
     show Material, MaterialApp, MaterialType;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
@@ -36,11 +38,45 @@ class const ViewHost({
 }
 
 class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
+  // Share pointer/keyboard modality across sibling views so clicks behave
+  // like CSS :focus-visible instead of Flutter desktop's traditional default.
+  static int _activeHosts = 0;
+  static bool _isModifierKey(LogicalKeyboardKey key) =>
+      key == .shift ||
+      key == .shiftLeft ||
+      key == .shiftRight ||
+      key == .control ||
+      key == .controlLeft ||
+      key == .controlRight ||
+      key == .alt ||
+      key == .altLeft ||
+      key == .altRight ||
+      key == .meta ||
+      key == .metaLeft ||
+      key == .metaRight ||
+      key == .capsLock;
+
+  static bool _onHardwareKey(KeyEvent event) {
+    if (event is KeyDownEvent && !_isModifierKey(event.logicalKey)) {
+      FocusManager.instance.highlightStrategy = .alwaysTraditional;
+    }
+    return false;
+  }
+
+  static void _onPointerInteraction() {
+    FocusManager.instance.highlightStrategy = .alwaysTouch;
+  }
+
   ViewConfig? _config;
 
   @override
   void initState() {
     super.initState();
+    if (_activeHosts == 0) {
+      FocusManager.instance.highlightStrategy = .alwaysTouch;
+      HardwareKeyboard.instance.addHandler(_onHardwareKey);
+    }
+    _activeHosts++;
     WidgetsBinding.instance.addObserver(this);
     _config =
         ViewConfig.parse(bridgePlatform.initialConfig(widget.viewId)) ??
@@ -57,6 +93,11 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _activeHosts--;
+    if (_activeHosts == 0) {
+      HardwareKeyboard.instance.removeHandler(_onHardwareKey);
+      FocusManager.instance.highlightStrategy = .automatic;
+    }
     super.dispose();
   }
 
@@ -75,7 +116,10 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
         event.state != ViewFocusState.focused) {
       return;
     }
-    scheduleMicrotask(() => _focusEdge(event.direction));
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      _focusEdge(event.direction);
+    });
   }
 
   void _focusEdge(ViewFocusDirection direction) {
@@ -111,30 +155,38 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
         : sceneRegistry[config.scene];
     if (config == null || scene == null) return const SizedBox.shrink();
     final JustThemeData theme = InkPaperTheme.build(config.preset, config.mode);
-    return JustThemeProvider(
-      lightTheme: theme,
-      darkTheme: theme,
-      initialThemeMode: .light,
-      transitionDuration: .zero,
-      child: MaterialApp(
-        title: null,
-        debugShowCheckedModeBanner: false,
-        // The page awaits update() until the frame shows the new theme, so
-        // the switch must not animate (the docs crossfade covers it).
-        themeAnimationDuration: .zero,
-        theme: theme.toThemeData(additionalExtensions: inkPaperExtensions()),
-        // Transparent Material gives text its default style (no debug
-        // underline) and lets the docs stage show through.
-        home: Material(
-          type: MaterialType.transparency,
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Builder(
-              builder: (BuildContext context) => scene(
-                context,
-                SceneContext(
-                  strings: KitStrings(values: config.strings),
-                  props: config.props,
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _onPointerInteraction(),
+      child: JustThemeProvider(
+        lightTheme: theme,
+        darkTheme: theme,
+        initialThemeMode: .light,
+        transitionDuration: .zero,
+        child: MaterialApp(
+          title: null,
+          debugShowCheckedModeBanner: false,
+          // The page awaits update() until the frame shows the new theme, so
+          // the switch must not animate (the docs crossfade covers it).
+          themeAnimationDuration: .zero,
+          theme: theme.toThemeData(additionalExtensions: inkPaperExtensions()),
+          // Transparent Material gives text its default style (no debug
+          // underline) and lets the docs stage show through.
+          home: Material(
+            type: MaterialType.transparency,
+            child: Padding(
+              // Keep outer FocusIndicator strokes (up to 3.5px) inside the canvas.
+              padding: const EdgeInsets.symmetric(horizontal: 6.0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Builder(
+                  builder: (BuildContext context) => scene(
+                    context,
+                    SceneContext(
+                      strings: KitStrings(values: config.strings),
+                      props: config.props,
+                    ),
+                  ),
                 ),
               ),
             ),
