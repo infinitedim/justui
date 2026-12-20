@@ -44,9 +44,12 @@ function lint(
 
 describe('Bun lint compatibility', () => {
   it('keeps the native and JavaScript plugin checks active', () => {
+    // Keep intentionally invalid utilities out of autofixable JSX literals.
+    const noncanonicalClass = ['w', '[16px]'].join('-');
+    const deprecatedClass = ['flex', 'shrink', '0'].join('-');
     const source = [
       'export function Good() { return <label><input type="checkbox" role="switch" defaultChecked /><span>Toggle</span></label>; }',
-      'export function Bad() { return <div role="checkbox" className="made-up-justui-utility  p-2 p-2 p-4 w-4 shrink-0" />; }',
+      `export function Bad() { return <div role="checkbox" className="made-up-justui-utility  p-2 p-2 p-4 ${noncanonicalClass} ${deprecatedClass}" />; }`,
       'export function BadImg() { return <img src="/test.png" />; }',
       'export function BadPromise() { Promise.resolve(1); }',
       "export function BadConcat(color: string) { return <div className={'bg-' + color} />; }",
