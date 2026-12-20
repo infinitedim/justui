@@ -85,7 +85,7 @@ function LocaleTrigger({
       onClick={(event) => onToggle(event.detail > 0)}
       onKeyDown={handleKeyDown}
       className={cn(
-        'text-ip-text-secondary hover:bg-ip-hover hover:text-ip-text-primary inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[8px] px-2.5 text-[13px] font-semibold tracking-[0.04em] transition-colors duration-150',
+        'text-ip-text-secondary hover:bg-ip-hover hover:text-ip-text-primary inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[8px] px-2.5 text-[14px] font-semibold tracking-[0.04em] transition-colors duration-150',
         open && 'bg-ip-hover text-ip-text-primary'
       )}
     >

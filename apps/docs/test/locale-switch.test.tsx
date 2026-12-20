@@ -231,3 +231,64 @@ describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
     expect(pillTarget?.isConnected).toBe(true);
   });
 });
+
+describe('LocaleSwitch handoff spec parity', () => {
+  it('matches the handoff menu styling and open/pill/close timings', () => {
+    mockReducedMotion(false);
+    const calls: Array<{
+      target: HTMLElement;
+      duration: string | number | CSSNumericValue | undefined;
+      easing: string | undefined;
+    }> = [];
+    HTMLElement.prototype.animate = vi.fn(function (
+      this: HTMLElement,
+      _keyframes: Array<Keyframe> | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions
+    ) {
+      const opts = typeof options === 'object' ? options : undefined;
+      calls.push({
+        target: this,
+        duration: opts?.duration,
+        easing: opts?.easing,
+      });
+      return {
+        finished: Promise.resolve(),
+        cancel: vi.fn(),
+      } as unknown as Animation;
+    });
+
+    render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+
+    const menu = screen.getByRole('menu');
+    expect(menu).toHaveClass('top-[calc(100%+8px)]');
+    expect(screen.getByRole('menuitemradio', { name: 'English' })).toHaveClass(
+      'font-semibold'
+    );
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Bahasa Indonesia' })
+    ).toHaveClass('font-medium');
+
+    const idItem = screen.getByRole('menuitemradio', {
+      name: 'Bahasa Indonesia',
+    });
+    idItem.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(idItem);
+
+    expect(calls).toContainEqual({
+      target: menu,
+      duration: 300,
+      easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    });
+    expect(calls).toContainEqual({
+      target: expect.objectContaining({ tagName: 'SPAN' }),
+      duration: 280,
+      easing: 'cubic-bezier(0.45, 0, 0.15, 1)',
+    });
+    expect(calls).toContainEqual({
+      target: menu,
+      duration: 160,
+      easing: 'cubic-bezier(0.4, 0, 1, 1)',
+    });
+  });
+});

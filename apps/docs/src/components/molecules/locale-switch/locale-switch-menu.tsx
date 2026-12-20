@@ -90,10 +90,10 @@ function LocaleOption({
       tabIndex={-1}
       onClick={onSelect}
       className={cn(
-        'relative z-1 flex h-11 items-center justify-between rounded-[8px] px-3 text-[14px] font-medium transition-colors duration-150',
+        'relative z-1 flex h-11 items-center justify-between rounded-[8px] px-3 text-[14px] transition-colors duration-150',
         selected
-          ? 'text-ip-on-inverse'
-          : 'text-ip-text-primary hover:bg-ip-hover'
+          ? 'text-ip-on-inverse font-semibold'
+          : 'text-ip-text-primary hover:bg-ip-hover font-medium'
       )}
     >
       <span>{name}</span>
@@ -136,7 +136,7 @@ export function LocaleSwitchMenu({
       aria-label={label}
       onKeyDown={(event) => handleMenuListKeyDown(event, itemRefs, onClose)}
       className={cn(
-        'bg-ip-raised border-ip-border-subtle absolute top-[calc(100%+6px)] right-0 z-50 min-w-55 rounded-[12px] border p-1.5 shadow-(--ip-shadow-lg) max-sm:right-auto max-sm:left-[calc(50%-110px)]',
+        'bg-ip-raised border-ip-border-subtle absolute top-[calc(100%+8px)] right-0 z-50 min-w-55 rounded-[12px] border p-1.5 shadow-(--ip-shadow-lg) max-sm:right-auto max-sm:left-[calc(50%-110px)]',
         !open && 'pointer-events-none'
       )}
     >

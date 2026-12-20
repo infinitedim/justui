@@ -42,7 +42,7 @@ export function TextWipe({
         </span>
         <div
           className={cn(
-            'flex w-full justify-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            'flex w-full justify-center transition-transform duration-600 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
             showInk ? '-translate-x-1/4' : 'translate-x-0'
           )}
         >
@@ -55,7 +55,7 @@ export function TextWipe({
         style={{
           clipPath: showInk ? 'inset(0 0 0 50%)' : 'inset(0 0 0 100%)',
         }}
-        className="ink-paper-invert absolute inset-0 bg-(--ip-band) transition-[clip-path] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        className="ink-paper-invert absolute inset-0 bg-(--ip-band) transition-[clip-path] duration-600 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
       >
         <PresetStage animated={false} className="flex h-full items-center">
           <span

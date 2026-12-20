@@ -1,10 +1,11 @@
 import { prefersReducedMotion } from '@/lib/use-reduced-motion';
 
 const ITEM_STEP_PX = 46;
-const PILL_DURATION_MS = 240;
-const OPEN_DURATION_MS = 220;
-const CLOSE_DURATION_MS = 140;
-const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const PILL_DURATION_MS = 280;
+const OPEN_DURATION_MS = 300;
+const CLOSE_DURATION_MS = 160;
+const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const EASE_PILL = 'cubic-bezier(0.45, 0, 0.15, 1)';
 const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
 
 const activeAnimations = new WeakMap<HTMLElement, Animation>();
@@ -75,7 +76,7 @@ export function placeLangPill(
       { transform: `translateY(${String(prevY)}px)` },
       { transform: `translateY(${String(targetY)}px)` },
     ],
-    { duration: PILL_DURATION_MS, easing: EASE_OUT }
+    { duration: PILL_DURATION_MS, easing: EASE_PILL }
   );
   trackAnimation(pill, anim);
 }
