@@ -14,9 +14,9 @@ import { partDir, partMainFile } from '@/lib/parts';
 import type { CutCliPanelProps } from './cut-sequence.types';
 
 const TOKEN_CLASSES = {
-  error: 'text-ip-error font-semibold',
-  warning: 'text-ip-warning font-semibold',
-  success: 'text-ip-success',
+  error: 'text-syn-keyword font-semibold',
+  warning: 'text-syn-type font-semibold',
+  success: 'text-syn-string',
   secondary: 'text-ip-text-secondary',
   plain: '',
 } satisfies Record<DartTokenKind, string>;

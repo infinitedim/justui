@@ -36,7 +36,7 @@ const COLOR_ALLOWANCES: Array<{
   },
   {
     // Docs includes the MDX component map and PartsIndex's shared runner
-    // parts. The two non-docs allowances belong to the cut log and 404 input.
+    // parts. The non-docs allowance belongs to the 404 validation input.
     rule: 'status utility',
     pattern:
       /\b(?:bg|text|border)-(?:\(--ip-part-danger-[a-z-]+\)|(?:ip-)?(?:success|warning|error|info|destructive)(?:-[a-z-]+)?\b)/g,
@@ -45,7 +45,6 @@ const COLOR_ALLOWANCES: Array<{
       'components/docs/just-button-preview.tsx': 2,
       // Invalid editable playground drafts use the documented error border.
       'components/docs/playground/controls.tsx': 1,
-      'components/organisms/cut-sequence/cut-cli-panel.tsx': 3,
       'components/organisms/not-found-runner/part-lookup-field.tsx': 1,
       'components/runner-kit/kit-fields/kit-fields.tsx': 2,
       'components/runner-kit/kit-surfaces/kit-surfaces.tsx': 3,
