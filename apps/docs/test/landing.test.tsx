@@ -2,7 +2,13 @@ import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import HomePage, { generateMetadata } from '@/app/[lang]/page';
+import { CutSequence } from '@/components/organisms/cut-sequence';
+import { FeatureRows } from '@/components/organisms/feature-rows';
+import { InstallSteps } from '@/components/organisms/install-steps';
+import { LandingHero } from '@/components/organisms/landing-hero';
+import { TwoRunners } from '@/components/organisms/two-runners';
 import { PresetProvider } from '@/components/providers';
+import { InstallOsProvider } from '@/components/providers/install-os-provider';
 
 vi.mock('next/link', () => ({
   default: ({
@@ -58,13 +64,13 @@ async function renderLanding(lang: string) {
 describe('landing page', () => {
   it('opens with the headline, the description and a working install command', async () => {
     await renderLanding('en');
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'One command. One file. Yours.',
-      })
-    ).toBeInTheDocument();
-    const hero = heroSection();
+    const title = screen.getByRole('heading', {
+      level: 1,
+      name: 'One command. One file. Yours.',
+    });
+    expect(title).toBeInTheDocument();
+    const hero = title.closest('section');
+    if (!hero) throw new Error('hero section missing');
     const panel = within(hero).getByRole('tabpanel', { name: 'macOS / Linux' });
     expect(panel).toHaveTextContent(
       'curl -fsSL https://justui.vercel.app/install.sh | sh'
@@ -86,7 +92,8 @@ describe('landing page', () => {
 
   it('switches only the stage when the visitor picks another runner', async () => {
     const { container } = await renderLanding('en');
-    const shelf = screen.getByRole('radiogroup', { name: 'Preset' });
+    const hero = heroSection();
+    const shelf = within(hero).getByRole('radiogroup', { name: 'Preset' });
     const neo = within(shelf).getByRole('radio', { name: /Neobrutalism/ });
     fireEvent.click(neo);
     expect(neo).toHaveAttribute('aria-checked', 'true');
@@ -98,8 +105,14 @@ describe('landing page', () => {
     );
   });
 
-  it('cuts the part whose gate label is pressed', async () => {
-    await renderLanding('en');
+  it('cuts the part whose gate label is pressed', () => {
+    render(
+      <PresetProvider>
+        <InstallOsProvider>
+          <LandingHero lang="en" />
+        </InstallOsProvider>
+      </PresetProvider>
+    );
     const hero = heroSection();
     expect(within(hero).getByText('justui add button')).toBeInTheDocument();
     fireEvent.click(
@@ -113,8 +126,12 @@ describe('landing page', () => {
 });
 
 describe('landing page CutSequence', () => {
-  it('deals 6 non-hero parts and lands the initial snippet deterministically', async () => {
-    await renderLanding('en');
+  it('deals 6 non-hero parts and lands the initial snippet deterministically', () => {
+    render(
+      <PresetProvider>
+        <CutSequence lang="en" />
+      </PresetProvider>
+    );
     const cut = screen.getByRole('region', {
       name: 'Cut one part. One file lands.',
     });
@@ -143,8 +160,12 @@ describe('landing page CutSequence', () => {
 });
 
 describe('landing page cut sequence interactive controls', () => {
-  it('cuts another part on gate click, switches tree rows, and supports redeal', async () => {
-    await renderLanding('en');
+  it('cuts another part on gate click, switches tree rows, and supports redeal', () => {
+    render(
+      <PresetProvider>
+        <CutSequence lang="en" />
+      </PresetProvider>
+    );
     const cut = screen.getByRole('region', {
       name: 'Cut one part. One file lands.',
     });
@@ -183,8 +204,12 @@ describe('landing page cut sequence interactive controls', () => {
     ).toHaveLength(1);
   });
 
-  it('renders Indonesian CutSequence copy and controls on /id', async () => {
-    await renderLanding('id');
+  it('renders Indonesian CutSequence copy and controls on /id', () => {
+    render(
+      <PresetProvider>
+        <CutSequence lang="id" />
+      </PresetProvider>
+    );
     const cut = screen.getByRole('region', {
       name: 'Potong satu part. Satu file mendarat.',
     });
@@ -195,8 +220,15 @@ describe('landing page cut sequence interactive controls', () => {
 });
 
 describe('landing page sections', () => {
-  it('shows the same numbered parts in both presets', async () => {
-    const { container } = await renderLanding('en');
+  it('shows the same numbered parts in both presets', () => {
+    const { container } = render(
+      <PresetProvider>
+        <InstallOsProvider>
+          <LandingHero lang="en" />
+          <TwoRunners lang="en" />
+        </InstallOsProvider>
+      </PresetProvider>
+    );
     const runners = screen.getByRole('region', {
       name: 'Same parts, two runners.',
     });
@@ -216,8 +248,12 @@ describe('landing page sections', () => {
     expect(container.querySelectorAll('[data-pbox]').length).toBeGreaterThan(0);
   });
 
-  it('lists the three install steps and closing beat in vertical timeline order', async () => {
-    await renderLanding('en');
+  it('lists the three install steps and closing beat in vertical timeline order', () => {
+    render(
+      <InstallOsProvider>
+        <InstallSteps lang="en" />
+      </InstallOsProvider>
+    );
     const band = screen.getByRole('region', {
       name: 'From an empty project to your first part.',
     });
@@ -246,8 +282,8 @@ describe('landing page sections', () => {
 });
 
 describe('landing page What You Get and Parts Index', () => {
-  it('shows 2 chapters with Checksum verified stage and no token comparison table', async () => {
-    await renderLanding('en');
+  it('shows 2 chapters with Checksum verified stage and no token comparison table', () => {
+    render(<FeatureRows lang="en" />);
     const features = screen.getByRole('region', {
       name: 'After the cut, the file is yours.',
     });
@@ -279,17 +315,16 @@ describe('landing page Parts Index', () => {
     if (!(parts instanceof HTMLElement)) {
       throw new Error('#parts section missing');
     }
+    const partsScope = within(parts);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(
-      screen.getByRole('heading', {
+      partsScope.getByRole('heading', {
         level: 2,
         name: 'Every part on the runner',
       })
     ).toBeInTheDocument();
     expect(
-      within(parts)
-        .getAllByRole('heading', { level: 3 })
-        .map((h) => h.textContent)
+      partsScope.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     ).toEqual([
       'Actions',
       'Inputs',
@@ -298,14 +333,21 @@ describe('landing page Parts Index', () => {
       'Display',
       'Layout',
     ]);
-    expect(
-      within(parts).getAllByRole('button', {
+    const copyButtons = partsScope.getAllByRole('listitem').map((cell) => {
+      const header = cell.firstElementChild;
+      if (!(header instanceof HTMLElement)) {
+        throw new Error('Part cell header missing');
+      }
+      return within(header).getByRole('button', {
         name: / - Copy justui add /,
-      })
-    ).toHaveLength(33);
+      });
+    });
+    expect(copyButtons).toHaveLength(33);
+    const header = container.querySelector('header');
+    if (!header) throw new Error('header missing');
     expect(
       within(
-        screen.getByRole('navigation', { name: 'Main navigation' })
+        within(header).getByRole('navigation', { name: 'Main navigation' })
       ).getByRole('link', { name: 'Components' })
     ).toHaveAttribute('href', '/en/docs/components');
   });
@@ -313,7 +355,7 @@ describe('landing page Parts Index', () => {
 
 describe('landing page What You Get stage interaction', () => {
   it('switches the sticky What You Get stage to the ink split when chapter 2 crosses 50vh', async () => {
-    await renderLanding('en');
+    render(<FeatureRows lang="en" />);
     const features = screen.getByRole('region', {
       name: 'After the cut, the file is yours.',
     });
@@ -334,7 +376,7 @@ describe('landing page What You Get stage interaction', () => {
     });
     await act(async () => {
       fireEvent.scroll(window);
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
     });
 
     expect(within(features).getByText('On paper')).toHaveClass('opacity-100');
@@ -357,13 +399,16 @@ describe('landing page What You Get stage interaction', () => {
 describe('landing page locales and fonts', () => {
   it('renders the Indonesian copy on /id', async () => {
     await renderLanding('id');
+    const title = screen.getByRole('heading', {
+      level: 1,
+      name: 'Satu perintah. Satu file. Milikmu.',
+    });
+    expect(title).toBeInTheDocument();
+    const hero = title.closest('section');
+    if (!hero) throw new Error('hero section missing');
     expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Satu perintah. Satu file. Milikmu.',
-      })
+      within(hero).getByText('Runner di dalam kotak ini')
     ).toBeInTheDocument();
-    expect(screen.getByText('Runner di dalam kotak ini')).toBeInTheDocument();
   });
 
   it('gives each locale its own metadata', async () => {
@@ -388,10 +433,16 @@ describe('landing page locales and fonts', () => {
     });
   });
 
-  it.each(['en', 'id', 'cn'])(
+  it.each(['en', 'id', 'cn'] as const)(
     'keeps the headline line height in %s',
-    async (lang) => {
-      await renderLanding(lang);
+    (lang) => {
+      render(
+        <PresetProvider>
+          <InstallOsProvider>
+            <LandingHero lang={lang} />
+          </InstallOsProvider>
+        </PresetProvider>
+      );
       const title = screen.getByRole('heading', { level: 1 });
       expect(title).toHaveClass('leading-[1.04]', 'min-[960px]:leading-[1.02]');
     }
