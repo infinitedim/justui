@@ -1,17 +1,19 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ButtonPlayground } from '@/components/docs/button-playground';
 import { installFakeFlutter, removeFakeFlutter } from './support/fake-flutter';
 
 class VisibleObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
   observe(target: Element): void {
-    setTimeout(() => {
+    queueMicrotask(() => {
       this.callback(
         [{ isIntersecting: true, target } as IntersectionObserverEntry],
         this as unknown as IntersectionObserver
@@ -31,21 +33,21 @@ class WideStageObserver {
 }
 
 afterEach(() => {
+  cleanup();
   removeFakeFlutter();
   vi.unstubAllGlobals();
 });
 
 describe('Playground rapid configuration updates', () => {
   it('restores the live label when reverting a pending configuration update', async () => {
-    vi.resetModules();
     vi.stubGlobal('IntersectionObserver', VisibleObserver);
     vi.stubGlobal('ResizeObserver', WideStageObserver);
-    const fake = installFakeFlutter();
-    const { ButtonPlayground } =
-      await import('@/components/docs/button-playground');
+    const fake = installFakeFlutter({ reuseEngine: true });
     const { container } = render(<ButtonPlayground />);
     const part = container.querySelector('[data-live-part]');
-    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'));
+    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'), {
+      interval: 5,
+    });
     let finishUpdate: () => void = () => {};
     fake.controller.update.mockReturnValueOnce(
       new Promise<void>((resolve) => {
@@ -54,24 +56,30 @@ describe('Playground rapid configuration updates', () => {
     );
     const label = screen.getByRole('textbox', { name: 'Label' });
     fireEvent.change(label, { target: { value: 'Send' } });
-    await waitFor(() =>
-      expect(fake.controller.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          props: expect.objectContaining({ label: 'Send' }),
-        })
-      )
+    await waitFor(
+      () =>
+        expect(fake.controller.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            props: expect.objectContaining({ label: 'Send' }),
+          })
+        ),
+      { interval: 5 }
     );
     fireEvent.change(label, { target: { value: 'Save' } });
     await act(async () => finishUpdate());
     expect(label).toHaveValue('Save');
     expect(screen.getByText("'Save'", { exact: true })).toBeVisible();
-    await waitFor(() =>
-      expect(fake.controller.update).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          props: expect.objectContaining({ label: 'Save' }),
-        })
-      )
+    await waitFor(
+      () =>
+        expect(fake.controller.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            props: expect.objectContaining({ label: 'Save' }),
+          })
+        ),
+      { interval: 5 }
     );
-    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'));
+    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'), {
+      interval: 5,
+    });
   });
 });
