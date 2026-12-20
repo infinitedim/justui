@@ -10,10 +10,7 @@ vi.mock('fumadocs-core/search/server', () => ({
 }));
 
 import nextConfig from '../next.config';
-import {
-  GET as searchGet,
-  _resetRateLimitsForTesting,
-} from '@/app/api/search/route';
+import type { GET as SearchGet } from '@/app/api/search/route';
 import type { NextRequest } from 'next/server';
 import { buildCustomRoute } from 'next/dist/lib/build-custom-route';
 
@@ -286,9 +283,17 @@ describe('security.txt RFC 9116 validation', () => {
   });
 });
 
+it('search route exports only Next.js route handlers and segment configuration', async () => {
+  const route = await import('@/app/api/search/route');
+  expect(Object.keys(route).sort()).toEqual(['GET', 'dynamic']);
+});
+
 describe('search API route security (/api/search)', () => {
-  beforeEach(() => {
-    _resetRateLimitsForTesting();
+  let searchGet: typeof SearchGet;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ GET: searchGet } = await import('@/app/api/search/route'));
   });
 
   it('returns status 400 when query length exceeds 400 characters', async () => {
@@ -350,32 +355,25 @@ describe('search API route security (/api/search)', () => {
     expect(body.error).toBe('Too many requests');
   });
 
-  it('allows requests again after rate limits are reset', async () => {
-    const testIp = '198.51.100.99';
+  it('allows requests again after the rate limit window expires', async () => {
+    const request = createSearchRequest(
+      'https://justui.vercel.app/api/search?query=button',
+      { 'x-forwarded-for': '198.51.100.99' }
+    );
 
     for (let i = 0; i < 60; i++) {
-      await searchGet(
-        createSearchRequest(
-          'https://justui.vercel.app/api/search?query=button',
-          { 'x-forwarded-for': testIp }
-        )
-      );
+      await searchGet(request);
     }
 
-    const blockedRes = await searchGet(
-      createSearchRequest('https://justui.vercel.app/api/search?query=button', {
-        'x-forwarded-for': testIp,
-      })
-    );
+    const blockedRes = await searchGet(request);
     expect(blockedRes.status).toBe(429);
 
-    _resetRateLimitsForTesting();
-
-    const allowedRes = await searchGet(
-      createSearchRequest('https://justui.vercel.app/api/search?query=button', {
-        'x-forwarded-for': testIp,
-      })
-    );
-    expect(allowedRes.status).toBe(200);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    try {
+      const allowedRes = await searchGet(request);
+      expect(allowedRes.status).toBe(200);
+    } finally {
+      now.mockRestore();
+    }
   });
 });

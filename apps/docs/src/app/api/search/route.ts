@@ -30,14 +30,6 @@ interface RateLimitRecord {
 const rateLimitStore = new Map<string, RateLimitRecord>();
 
 /**
- * Resets the in-memory rate limit store.
- * For testing use only.
- */
-export function _resetRateLimitsForTesting(): void {
-  rateLimitStore.clear();
-}
-
-/**
  * Extracts client IP from trusted reverse proxy headers or direct socket info.
  * Prioritizes x-real-ip, then x-forwarded-for, capped at 64 characters.
  */
