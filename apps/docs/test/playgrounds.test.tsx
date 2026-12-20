@@ -11,6 +11,14 @@ import { GENERATED_COMPONENTS } from '@/lib/components.generated';
 import { locales } from '@/lib/i18n';
 import { dartString, isPlaygroundText } from '@/lib/playground-code';
 
+const radioGroup = (scope: HTMLElement, name: string) =>
+  within(within(scope).getByRole('radiogroup', { name }));
+
+const focusInAct = (el: HTMLElement) =>
+  act(() => {
+    el.focus();
+  });
+
 describe('Reusable playground adapters', () => {
   it('retains a named button when its label draft contains only spaces', () => {
     render(<ButtonPlayground />);
@@ -66,26 +74,26 @@ describe('Reusable playground adapters', () => {
       container.querySelectorAll<HTMLElement>('[data-playground]')
     );
     if (!first || !second) throw new Error('Expected two playgrounds');
-    const group = within(first).getByRole('radiogroup', { name: 'Variant' });
-    const primary = within(group).getByRole('radio', { name: 'primary' });
+    const firstVariant = radioGroup(first, 'Variant');
+    const secondVariant = radioGroup(second, 'Variant');
+    const firstPreset = radioGroup(first, 'Preview preset');
+    const secondPreset = radioGroup(second, 'Preview preset');
+    const primary = firstVariant.getByRole('radio', { name: 'primary' });
     primary.focus();
     fireEvent.keyDown(primary, { key: 'ArrowRight' });
+    const secondary = firstVariant.getByRole('radio', { name: 'secondary' });
+    expect(secondary).toHaveFocus();
+    expect(secondary).toHaveAttribute('aria-checked', 'true');
     expect(
-      within(group).getByRole('radio', { name: 'secondary' })
-    ).toHaveFocus();
-    expect(
-      within(group).getByRole('radio', { name: 'secondary' })
+      secondVariant.getByRole('radio', { name: 'primary' })
     ).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(firstPreset.getByRole('radio', { name: 'neobrutalism' }));
     expect(
-      within(second).getByRole('radio', { name: 'primary' })
-    ).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(within(first).getByRole('radio', { name: 'neobrutalism' }));
-    expect(
-      within(second).getByRole('radio', { name: 'default' })
+      secondPreset.getByRole('radio', { name: 'default' })
     ).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(within(first).getByRole('button', { name: 'Reset' }));
     expect(
-      within(first).getByRole('radio', { name: 'neobrutalism' })
+      firstPreset.getByRole('radio', { name: 'neobrutalism' })
     ).toHaveAttribute('aria-checked', 'true');
   });
 });
@@ -113,7 +121,7 @@ describe('Interactive and localized playgrounds', () => {
         <ComponentPlayground slug="input" lang="en" />
       );
       const input = screen.getByRole('textbox', { name: 'Project name' });
-      input.focus();
+      focusInAct(input);
       fireEvent.change(input, { target: { value: 'Bad name' } });
       const stage = container.querySelector<HTMLDivElement>('.ink-paper');
       if (!stage) throw new Error('Missing preview stage');

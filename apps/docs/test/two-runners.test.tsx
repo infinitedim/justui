@@ -10,9 +10,13 @@ function renderRunners(lang: Locale = 'en') {
       <TwoRunners lang={lang} />
     </PresetProvider>
   );
+  const spineEl = container.querySelector<HTMLElement>('[data-asm-spine]');
+  if (!spineEl) throw new Error('Expected assembly spine element');
   return {
+    container,
     left: within(screen.getByRole('group', { name: 'Default' })),
     right: within(screen.getByRole('group', { name: 'Neobrutalism' })),
+    spine: within(spineEl),
     liveRegions: container.querySelectorAll('[aria-live="polite"]'),
   };
 }
@@ -61,24 +65,32 @@ describe('shared runner settings', () => {
   });
 
   it('shows two warnings and announces the change once when digest is turned off', () => {
-    const { left, right, liveRegions } = renderRunners();
+    const { container, left, right, liveRegions } = renderRunners();
     const digest = { name: 'Weekly digest' };
+    const leftDigest = left.getByRole('switch', digest);
+    const rightDigest = right.getByRole('switch', digest);
     expect(liveRegions).toHaveLength(1);
     const [notice] = liveRegions;
     expect(notice).toBeEmptyDOMElement();
     expect(notice).toHaveAttribute('aria-atomic', 'true');
-    expect(left.getByRole('switch', digest)).toBeChecked();
-    expect(screen.queryByText('Weekly digest is off')).not.toBeInTheDocument();
-    fireEvent.click(left.getByRole('switch', digest));
-    expect(right.getByRole('switch', digest)).not.toBeChecked();
-    expect(screen.getAllByText('Weekly digest is off')).toHaveLength(2);
+    expect(leftDigest).toBeChecked();
+    expect(
+      within(container).queryByText('Weekly digest is off')
+    ).not.toBeInTheDocument();
+    fireEvent.click(leftDigest);
+    expect(rightDigest).not.toBeChecked();
+    expect(within(container).getAllByText('Weekly digest is off')).toHaveLength(
+      2
+    );
     expect(notice).toHaveTextContent('Weekly digest is off');
-    fireEvent.click(right.getByRole('switch', digest));
-    expect(screen.queryByText('Weekly digest is off')).not.toBeInTheDocument();
+    fireEvent.click(rightDigest);
+    expect(
+      within(container).queryByText('Weekly digest is off')
+    ).not.toBeInTheDocument();
   });
 
   it('focuses the invalid email on Save and never displays success', () => {
-    const { left, right, liveRegions } = renderRunners();
+    const { container, left, right, liveRegions } = renderRunners();
     const field = { name: 'Send to' };
     const input = right.getByRole('textbox', field);
     fireEvent.change(input, { target: { value: 'team@example..com' } });
@@ -88,13 +100,13 @@ describe('shared runner settings', () => {
     );
     fireEvent.click(right.getByRole('button', { name: 'Save' }));
     expect(input).toHaveFocus();
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(within(container).queryByText('Saved')).not.toBeInTheDocument();
     expect(liveRegions[0]).toBeEmptyDOMElement();
   });
 
   it('focuses the card itself when its spine button is activated', () => {
-    renderRunners();
-    fireEvent.click(screen.getByRole('button', { name: /08 card/ }));
+    const { spine } = renderRunners();
+    fireEvent.click(spine.getByRole('button', { name: /08 card/ }));
     expect(document.activeElement).toHaveAttribute('data-part', 'card');
   });
 });
@@ -135,34 +147,34 @@ describe('saved feedback', () => {
 
   it('shows both toasts and their spine pill for four seconds from the last Save', () => {
     vi.useFakeTimers();
-    const { left, right, liveRegions } = renderRunners();
+    const { container, left, right, spine, liveRegions } = renderRunners();
     const save = { name: 'Save' };
     const [notice] = liveRegions;
     fireEvent.click(left.getByRole('button', save));
-    expect(screen.getAllByText('Saved')).toHaveLength(2);
+    expect(within(container).getAllByText('Saved')).toHaveLength(2);
     expect(notice).toHaveTextContent('Saved');
-    expect(
-      screen.getByRole('button', { name: /31 toast/ })
-    ).toBeInTheDocument();
+    expect(spine.getByRole('button', { name: /31 toast/ })).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(3999));
     fireEvent.click(right.getByRole('button', save));
     expect(notice).toBeEmptyDOMElement();
     act(() => vi.advanceTimersByTime(100));
     expect(notice).toHaveTextContent('Saved. Notification settings updated.');
     act(() => vi.advanceTimersByTime(3899));
-    expect(screen.getAllByText('Saved')).toHaveLength(2);
+    expect(within(container).getAllByText('Saved')).toHaveLength(2);
     act(() => vi.advanceTimersByTime(1));
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(within(container).queryByText('Saved')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /31 toast/ })
+      spine.queryByRole('button', { name: /31 toast/ })
     ).not.toBeInTheDocument();
   });
 });
 
 it('localizes both runner controls and the shared notice in Indonesian', () => {
-  const { left, right, liveRegions } = renderRunners('id');
+  const { container, left, right, liveRegions } = renderRunners('id');
   fireEvent.click(left.getByRole('switch', { name: 'Ringkasan mingguan' }));
-  expect(screen.getAllByText('Ringkasan mingguan nonaktif')).toHaveLength(2);
+  expect(
+    within(container).getAllByText('Ringkasan mingguan nonaktif')
+  ).toHaveLength(2);
   expect(right.getByRole('button', { name: 'Hapus perangkat' })).toBeVisible();
   fireEvent.click(right.getByRole('button', { name: 'Simpan' }));
   expect(liveRegions[0]).toHaveTextContent(

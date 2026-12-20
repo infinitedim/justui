@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleSwitch } from '@/components/molecules/locale-switch';
 import { localizedHref } from '@/lib/i18n';
@@ -39,6 +39,17 @@ afterEach(() => {
   HTMLElement.prototype.animate = originalAnimate;
   vi.restoreAllMocks();
 });
+
+const resolvedAnimation = () =>
+  ({
+    finished: Promise.resolve(),
+    cancel: vi.fn(),
+  }) as unknown as Animation;
+
+const flushMicrotask = () =>
+  act(async () => {
+    await Promise.resolve();
+  });
 
 const hrefs = {
   en: localizedHref('en', ''),
@@ -204,15 +215,12 @@ describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
     expect(closeAnim?.cancel).toHaveBeenCalled();
   });
 
-  it('keeps the ink pill mounted while sliding on locale switch', () => {
+  it('keeps the ink pill mounted while sliding on locale switch', async () => {
     mockReducedMotion(false);
     const pillTargets: Array<HTMLElement> = [];
     HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement) {
       pillTargets.push(this);
-      return {
-        finished: Promise.resolve(),
-        cancel: vi.fn(),
-      } as unknown as Animation;
+      return resolvedAnimation();
     });
 
     render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
@@ -229,11 +237,12 @@ describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
     );
     expect(pillTarget).toBeDefined();
     expect(pillTarget?.isConnected).toBe(true);
+    await flushMicrotask();
   });
 });
 
 describe('LocaleSwitch handoff spec parity', () => {
-  it('matches the handoff menu styling and open/pill/close timings', () => {
+  it('matches the handoff menu styling and open/pill/close timings', async () => {
     mockReducedMotion(false);
     const calls: Array<{
       target: HTMLElement;
@@ -251,10 +260,7 @@ describe('LocaleSwitch handoff spec parity', () => {
         duration: opts?.duration,
         easing: opts?.easing,
       });
-      return {
-        finished: Promise.resolve(),
-        cancel: vi.fn(),
-      } as unknown as Animation;
+      return resolvedAnimation();
     });
 
     render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
@@ -290,5 +296,6 @@ describe('LocaleSwitch handoff spec parity', () => {
       duration: 160,
       easing: 'cubic-bezier(0.4, 0, 1, 1)',
     });
+    await flushMicrotask();
   });
 });
