@@ -27,6 +27,23 @@ describe('docs color foundation', () => {
     expect(hexMatches).toEqual([]);
   });
 
+  it('contains zero raw rgb() literals and derives Ink and Paper shadows from tokens', () => {
+    const rgbMatches = css.match(/\brgba?\s*\(/gi) ?? [];
+    expect(rgbMatches).toEqual([]);
+    expect(withoutComments).toMatch(
+      /--ip-ink-shadow:\s*color-mix\(\s*in srgb,\s*var\(--just-text-primary\)\s+6%,\s*transparent\s*\)/
+    );
+    expect(withoutComments).toMatch(
+      /--ip-shadow-thumb:\s*0 1px 2px\s+color-mix\(\s*in srgb,\s*var\(--just-text-primary\)\s+25%,\s*transparent\s*\)/
+    );
+    expect(withoutComments).toMatch(
+      /--ip-ink-shadow:\s*color-mix\(\s*in srgb,\s*var\(--just-opposite-ink\)\s+40%,\s*transparent\s*\)/
+    );
+    expect(withoutComments).toMatch(
+      /--ip-shadow-thumb:\s*0 1px 2px\s+color-mix\(\s*in srgb,\s*var\(--just-sunken\)\s+45%,\s*transparent\s*\)/
+    );
+  });
+
   it('maps the Fumadocs background and roles to generated Ink and Paper tokens', () => {
     expect(withoutComments).toMatch(
       /@utility fumadocs-theme\s*\{[^}]*--color-fd-background:\s*var\(--just-canvas\)/

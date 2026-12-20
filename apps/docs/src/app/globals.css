@@ -473,7 +473,8 @@ body:has(.ink-paper),
 html:has([data-landing-scrollbars]),
 .dark .ink-paper .ink-paper-invert {
   --ip-ink-shadow: color-mix(in srgb, var(--just-text-primary) 6%, transparent);
-  --ip-shadow-thumb: 0 1px 2px rgb(17 16 15 / 0.25);
+  --ip-shadow-thumb: 0 1px 2px
+    color-mix(in srgb, var(--just-text-primary) 25%, transparent);
   color-scheme: light;
 }
 
@@ -481,8 +482,13 @@ html:has([data-landing-scrollbars]),
 .dark body:has(.ink-paper),
 html.dark:has([data-landing-scrollbars]),
 .ink-paper .ink-paper-invert {
-  --ip-ink-shadow: rgb(17 16 15 / 0.4);
-  --ip-shadow-thumb: 0 1px 2px rgb(0 0 0 / 0.45);
+  --ip-ink-shadow: color-mix(
+    in srgb,
+    var(--just-opposite-ink) 40%,
+    transparent
+  );
+  --ip-shadow-thumb: 0 1px 2px
+    color-mix(in srgb, var(--just-sunken) 45%, transparent);
   color-scheme: dark;
 }
 

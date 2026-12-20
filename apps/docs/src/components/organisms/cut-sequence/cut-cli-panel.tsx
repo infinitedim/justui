@@ -14,8 +14,8 @@ import { partDir, partMainFile } from '@/lib/parts';
 import type { CutCliPanelProps } from './cut-sequence.types';
 
 const TOKEN_CLASSES = {
-  error: 'text-syn-keyword font-semibold',
-  warning: 'text-syn-type font-semibold',
+  error: 'text-syn-keyword font-medium',
+  warning: 'text-syn-type font-medium',
   success: 'text-syn-string',
   secondary: 'text-ip-text-secondary',
   plain: '',
