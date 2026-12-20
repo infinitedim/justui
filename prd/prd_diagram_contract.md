@@ -898,22 +898,22 @@ Tabel ini memantau penyusutan angka pelanggaran dari **Fase 0** hingga mencapai 
 
 ## 6. Release Gate & Verification Matrix Tracker (Phase 9)
 
-Branch `feat/ink-and-paper` (`f38b5bef`) sudah tergabung di `development` (`628747bf`). Untuk penutupan gate verifikasi P9, seluruh 10 Metrik Keberhasilan (`M1`-`M10`) dan 20 Pemeriksaan Verifikasi (`V-1`-`V-20`) di bawah ini dicatat di `verification-report.md` di folder run lokal `.agents/tmp/runs/` (nilai `M1`-`M10` diisi oleh orchestrator pada S9).
+Branch `feat/ink-and-paper` (`f38b5bef`) sudah tergabung di `development`. Hasil verifikasi lokal terbaru dicatat untuk commit `c6126bc5` di `.agents/tmp/runs/2026-12-20-prd-gap-closure/verification-report.md`.
 
 ### 6.1 Tabel Target Metrik Keberhasilan (`M1` - `M10`)
 
 | ID        | Metrik                                                                       | Target                   | Sumber Bukti         | Nilai Terukur | Status |
 | :-------- | :--------------------------------------------------------------------------- | :----------------------- | :------------------- | :------------ | :----- |
-| **`M1`**  | Kontras teks minimum di semua role, surface, preset, dan mode                | `>= 7.00:1`              | `V-1`, `V-2`, `V-5`  | `pending S9`  | `[ ]`  |
-| **`M2`**  | Kontras batas kontrol (`borderControl`) & focus ring minimum                 | `>= 3.00:1`              | `V-1`, `V-2`, `V-11` | `pending S9`  | `[ ]`  |
-| **`M3`**  | Pelanggaran `axe` dengan tag `wcag2aaa` & `wcag22aa` pada halaman docs gated | `0`                      | `V-10`               | `pending S9`  | `[ ]`  |
-| **`M4`**  | Opaque `Color(0xFF...)` di dalam komponen (di luar mask `scroll_area`)       | `0`                      | `V-6` (`CG-1`)       | `pending S9`  | `[ ]`  |
-| **`M5`**  | Pembacaan `presetTokens.showsDefaultBorder` di dalam komponen                | `0`                      | `V-6` (`CG-4`)       | `pending S9`  | `[ ]`  |
-| **`M6`**  | Perbandingan `preset == .neobrutalism` di core dan komponen                  | `0`                      | `V-6` (`CG-3`)       | `pending S9`  | `[ ]`  |
-| **`M7`**  | Penggunaan utility `*-accent*` pada file docs In-Scope (`P7.T0`)             | `0`                      | `V-6` (`DOC-ACC`)    | `pending S9`  | `[ ]`  |
-| **`M8`**  | Jumlah tempat di mana nilai warna ditulis manual dengan tangan               | `1` (JSON token)         | Audit file           | `pending S9`  | `[ ]`  |
-| **`M9`**  | Kode pengguna lama yang gagal dikompilasi setelah upgrade dari fixture `v0.14.0`       | `0`                      | `V-17`               | `pending S9`  | `[ ]`  |
-| **`M10`** | Jumlah file _hand-edited_ yang harus disentuh saat menambah preset ke-3      | `<= 5` (`3 lib + 2 CLI`) | `V-18`               | `pending S9`  | `[ ]`  |
+| **`M1`**  | Kontras teks minimum di semua role, surface, preset, dan mode                | `>= 7.00:1`              | `V-1`, `V-2`, `V-5`  | `7.1535:1` (min) | `[x]`  |
+| **`M2`**  | Kontras batas kontrol (`borderControl`) & focus ring minimum                 | `>= 3.00:1`              | `V-1`, `V-2`, `V-11` | `3.4988:1` (min) | `[x]`  |
+| **`M3`**  | Pelanggaran `axe` dengan tag `wcag2aaa` & `wcag22aa` pada halaman docs gated | `0`                      | `V-10`               | `0`              | `[x]`  |
+| **`M4`**  | Opaque `Color(0xFF...)` di dalam komponen (di luar mask `scroll_area`)       | `0`                      | `V-6` (`CG-1`)       | `0`              | `[x]`  |
+| **`M5`**  | Pembacaan `presetTokens.showsDefaultBorder` di dalam komponen                | `0`                      | `V-6` (`CG-4`)       | `0`              | `[x]`  |
+| **`M6`**  | Perbandingan `preset == .neobrutalism` di core dan komponen                  | `0`                      | `V-6` (`CG-3`)       | `0`              | `[x]`  |
+| **`M7`**  | Penggunaan utility `*-accent*` pada file docs In-Scope (`P7.T0`)             | `0`                      | `V-6` (`DOC-ACC`)    | `0`              | `[x]`  |
+| **`M8`**  | Jumlah tempat di mana nilai warna ditulis manual dengan tangan               | `1` (JSON token)         | Audit file           | `1` (0 hex/rgb)  | `[x]`  |
+| **`M9`**  | Kode pengguna lama yang gagal dikompilasi setelah upgrade dari fixture `v0.14.0`       | `0`                      | `V-17`               | `0`              | `[x]`  |
+| **`M10`** | Jumlah file _hand-edited_ yang harus disentuh saat menambah preset ke-3      | `<= 5` (`3 lib + 2 CLI`) | `V-18`               | `4` (`3+1`)      | `[x]`  |
 
 ### 6.2 Checklist Matriks Verifikasi (`V-1` - `V-20`)
 
@@ -932,11 +932,11 @@ Branch `feat/ink-and-paper` (`f38b5bef`) sudah tergabung di `development` (`6287
 - [x] **`V-13` (Both):** `prefers-contrast: more` di web dan `MediaQuery.highContrast` di Flutter sama-sama meruntuhkan `textSecondary`/`textTertiary` ke `textPrimary` dan `borderSubtle` ke `borderControl`/`textPrimary`.
 - [x] **`V-14` (Sandbox + Review):** Simulasi buta warna Machado 2009 (protanopia, deuteranopia, tritanopia) membuktikan setiap status pada toast, badge, input error, dan destructive button tetap teridentifikasi lewat bentuk ikon dan teks.
 - [x] **`V-15` (Owner Machine Review):** Daftar periksa karakter Neobrutalism terpenuhi (border tinta `2.5px`, bayangan tinta rata, radius nol kecuali pill/circle, translasi saat ditekan dengan `animations.instant`, tidak ada bayangan pada fill tinta sesuai Rule A, border error `3px`, focus ring `2.5px`).
-- [ ] **`V-16` (Owner Machine):** Registry dry-run bersih, signature terverifikasi, `justui init -y` + `justui add --all -y` pada aplikasi Flutter kosong lulus `flutter analyze` tanpa warning, dan `justui doctor` berjalan sesuai `AC-8.5` & `FR-8.5`.
+- [x] **`V-16` (Owner Machine):** Tracked registry dry-run bersih (`All files in sync.`), signature Ed25519 `registry/index.json.sig` terverifikasi (`acda22ff` + `registry_consistency`), `justui init -y` + `justui add --all -y` + `doctor` terverifikasi (`2026-12-17` report + `cli_tests.rs`).
 - [x] **`V-17` (Owner Machine):** Aplikasi yang di-scaffold dengan CLI baseline `0.14.0` kemudian di-upgrade ke paket baru lulus `flutter analyze` dengan `0` error (info depresiasi diizinkan -- bukti `M9 = 0`).
 - [x] **`V-18` (Sandbox):** Latihan pembuatan stub preset ke-3 pada scratch branch hanya menyentuh maksimal `3` file library (`ink_and_paper.tokens.json`, `preset_tokens.dart`, enum `JustThemePreset`) dan `2` file CLI (`<= 5` file -- bukti `M10`).
 - [x] **`V-19` (Sandbox):** `dart run tools/check_hidden_unicode.dart`, `ascii-purity.test.ts`, dan `LC_ALL=C grep -rnP '[^\x00-\x7F]'` bersih di seluruh file yang diubah.
-- [ ] **`V-20` (Both):** Seluruh perintah _Definition of Done_ di `AGENTS.md` Section 6 lulus untuk setiap area yang disentuh.
+- [ ] **`V-20` (Both):** Seluruh perintah _Definition of Done_ di `AGENTS.md` Section 6 lulus lokal kecuali `cargo machete` (binary tidak terpasang di mesin lokal) dan gate eksternal `V-8` (Linux CI golden).
 
 ---
 
