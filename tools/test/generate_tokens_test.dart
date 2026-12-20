@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../tokens/render.dart' show renderFlutterParts, renderFlutterRoles;
+import '../tokens/render.dart'
+    show renderContract, renderFlutterParts, renderFlutterRoles;
 import '../tokens/source.dart';
 
 const String sourcePath = 'packages/tokens/design/ink_and_paper.tokens.json';
@@ -196,12 +197,52 @@ void testCheckMode() {
   }
 }
 
+void testContrastRulesEmission(TokenSource source) {
+  final String contract = renderContract(source);
+  final List<Object?> rules = source.data['contrast'] as List<Object?>;
+  check(
+    contract.contains('const List<Map<String, Object>> generatedContrastRules'),
+    'renderContract emits generatedContrastRules declaration',
+  );
+  for (final Object? raw in rules) {
+    final Map<String, dynamic> rule = raw as Map<String, dynamic>;
+    final String fg = rule['fg'] as String;
+    final List<String> on = (rule['on'] as List<Object?>).cast<String>();
+    final double min = (rule['min'] as num).toDouble();
+    final bool hasRule =
+        contract.contains("'fg': '$fg',") &&
+        contract.contains("'min': $min,") &&
+        on.every((String bg) => contract.contains("'$bg'"));
+    check(hasRule, 'renderContract emits rule $fg >= $min');
+  }
+  check(
+    !contract.contains("'modes':") && !contract.contains("'presets':"),
+    'renderContract omits optional modes and presets when absent',
+  );
+
+  final Map<String, dynamic> scoped = clone(source.data);
+  (scoped['contrast'] as List<Object?>).add(<String, Object>{
+    'fg': 'part:primaryFg',
+    'on': <String>['part:primaryBg'],
+    'min': 7.0,
+    'modes': <String>['light'],
+    'presets': <String>['default'],
+  });
+  final String scopedContract = renderContract(TokenSource(scoped)..validate());
+  check(
+    scopedContract.contains("'modes': <String>['light'],") &&
+        scopedContract.contains("'presets': <String>['default'],"),
+    'renderContract emits optional modes and presets when present',
+  );
+}
+
 void main() {
   final TokenSource source = TokenSource.parse(
     File(sourcePath).readAsStringSync(),
   );
   testSource(source);
   testContrast();
+  testContrastRulesEmission(source);
   testCheckMode();
   final String css = File('apps/docs/src/app/tokens.generated.css')
       .readAsStringSync();

@@ -111,3 +111,76 @@ const Map<String, Map<String, Map<String, String>>> generatedParts =
         },
       },
     };
+const List<Map<String, Object>> generatedContrastRules = <Map<String, Object>>[
+  <String, Object>{
+    'fg': 'textPrimary',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised', 'hoverFill'],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'textSecondary',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised', 'hoverFill'],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'textTertiary',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised', 'hoverFill'],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'textPrimary',
+    'on': <String>['selection', 'errorTint', 'successTint', 'warningTint'],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'onInverse',
+    'on': <String>[
+      'inverse',
+      'inverseHover',
+      'inversePressed',
+      'error',
+      'errorHover',
+    ],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'error',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised', 'errorTint'],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'success',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised', 'successTint'],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'warning',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised', 'warningTint'],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'borderControl',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised', 'hoverFill'],
+    'min': 3.0,
+  },
+  <String, Object>{
+    'fg': 'focusRing',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised'],
+    'min': 3.0,
+  },
+  <String, Object>{
+    'fg': 'inverse',
+    'on': <String>['canvas', 'surface', 'sunken', 'raised'],
+    'min': 3.0,
+  },
+  <String, Object>{
+    'fg': 'part:primaryFg',
+    'on': <String>['part:primaryBg'],
+    'min': 7.0,
+  },
+  <String, Object>{
+    'fg': 'part:selectedFg',
+    'on': <String>['part:selectedBg'],
+    'min': 7.0,
+  },
+];

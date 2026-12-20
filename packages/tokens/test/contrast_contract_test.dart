@@ -74,91 +74,15 @@ void _expectGeneratedParity(
   }
 }
 
-void _expectPartRules(String mode, String presetKey) {
-  final Map<String, String> parts = generatedParts[presetKey]![mode]!;
-  final Color primaryFg = _parseGeneratedColor(parts['primaryFg']!);
-  final Color primaryBg = _parseGeneratedColor(parts['primaryBg']!);
-  expect(primaryFg.isAccessibleAaaWith(primaryBg), isTrue);
-
-  final Color selectedFg = _parseGeneratedColor(parts['selectedFg']!);
-  final Color selectedBg = _parseGeneratedColor(parts['selectedBg']!);
-  expect(selectedFg.isAccessibleAaaWith(selectedBg), isTrue);
-}
-
-void _expectTextAndStatusRules(Map<String, Color> roles) {
-  const List<String> allSurfaces = <String>[
-    'canvas',
-    'surface',
-    'sunken',
-    'raised',
-    'hoverFill',
-  ];
-  for (final String fg in <String>[
-    'textPrimary',
-    'textSecondary',
-    'textTertiary',
-  ]) {
-    for (final String bg in allSurfaces) {
-      expect(roles[fg]!.isAccessibleAaaWith(roles[bg]!), isTrue);
-    }
+Color _resolveRuleColor(
+  String token,
+  Map<String, Color> roles,
+  Map<String, String> parts,
+) {
+  if (token.startsWith('part:')) {
+    return _parseGeneratedColor(parts[token.substring(5)]!);
   }
-  for (final String tint in <String>[
-    'selection',
-    'errorTint',
-    'successTint',
-    'warningTint',
-  ]) {
-    expect(roles['textPrimary']!.isAccessibleAaaWith(roles[tint]!), isTrue);
-  }
-  for (final String fill in <String>[
-    'inverse',
-    'inverseHover',
-    'inversePressed',
-    'error',
-    'errorHover',
-  ]) {
-    expect(roles['onInverse']!.isAccessibleAaaWith(roles[fill]!), isTrue);
-  }
-  for (final (String status, String tint) in <(String, String)>[
-    ('error', 'errorTint'),
-    ('success', 'successTint'),
-    ('warning', 'warningTint'),
-  ]) {
-    for (final String bg in <String>[
-      'canvas',
-      'surface',
-      'sunken',
-      'raised',
-      tint,
-    ]) {
-      expect(roles[status]!.isAccessibleAaaWith(roles[bg]!), isTrue);
-    }
-  }
-}
-
-void _expectBoundaryRules(Map<String, Color> roles) {
-  for (final String bg in <String>[
-    'canvas',
-    'surface',
-    'sunken',
-    'raised',
-    'hoverFill',
-  ]) {
-    expect(
-      roles['borderControl']!.contrastRatioWith(roles[bg]!),
-      greaterThanOrEqualTo(3.0),
-    );
-  }
-  for (final String bg in <String>['canvas', 'surface', 'sunken', 'raised']) {
-    expect(
-      roles['focusRing']!.contrastRatioWith(roles[bg]!),
-      greaterThanOrEqualTo(3.0),
-    );
-    expect(
-      roles['inverse']!.contrastRatioWith(roles[bg]!),
-      greaterThanOrEqualTo(3.0),
-    );
-  }
+  return roles[token]!;
 }
 
 void _expectContractRules(
@@ -166,9 +90,25 @@ void _expectContractRules(
   String presetKey,
   Map<String, Color> roles,
 ) {
-  _expectPartRules(mode, presetKey);
-  _expectTextAndStatusRules(roles);
-  _expectBoundaryRules(roles);
+  final Map<String, String> parts = generatedParts[presetKey]![mode]!;
+  for (final Map<String, Object> rule in generatedContrastRules) {
+    final List<String>? ruleModes = rule['modes'] as List<String>?;
+    if (ruleModes != null && !ruleModes.contains(mode)) continue;
+    final List<String>? rulePresets = rule['presets'] as List<String>?;
+    if (rulePresets != null && !rulePresets.contains(presetKey)) continue;
+    final String fgName = rule['fg'] as String;
+    final List<String> backgrounds = rule['on'] as List<String>;
+    final double min = rule['min'] as double;
+    final Color fg = _resolveRuleColor(fgName, roles, parts);
+    for (final String bgName in backgrounds) {
+      final Color bg = _resolveRuleColor(bgName, roles, parts);
+      expect(
+        fg.contrastRatioWith(bg),
+        greaterThanOrEqualTo(min),
+        reason: '$presetKey/$mode: $fgName on $bgName must be >= $min',
+      );
+    }
+  }
 }
 
 void _expectHandwrittenFloors(String mode, JustColorScheme scheme) {

@@ -37,7 +37,7 @@ final Map<String, (RegExp, Map<String, int>)> guards =
       'Deprecated color getters': (
         RegExp(
           r'\b(?:colors|scheme|justColors)\s*\.\s*'
-          r'(?:background|card|elevated|muted|overlay|textInverse|borderDefault|borderError|info)\b',
+          r'(?:background|card|elevated|muted|overlay|textInverse|borderDefault|borderFocus|borderError|info)\b',
         ),
         <String, int>{},
       ),

@@ -315,5 +315,52 @@ String renderContract(TokenSource source) {
     buffer.writeln('      },');
   }
   buffer.writeln('    };');
+  _writeContrastRules(buffer, source);
   return buffer.toString();
+}
+
+void _writeStringListField(
+  StringBuffer buffer,
+  String key,
+  List<String> values,
+) {
+  final String items = values.map((String v) => "'$v'").join(', ');
+  final String inline = "    '$key': <String>[$items],";
+  if (inline.length <= 80) {
+    buffer.writeln(inline);
+    return;
+  }
+  buffer.writeln("    '$key': <String>[");
+  for (final String value in values) {
+    buffer.writeln("      '$value',");
+  }
+  buffer.writeln('    ],');
+}
+
+void _writeContrastRules(StringBuffer buffer, TokenSource source) {
+  buffer.writeln(
+    'const List<Map<String, Object>> generatedContrastRules = <Map<String, Object>>[',
+  );
+  for (final Object? rule in source.data['contrast'] as List<Object?>) {
+    final Map<String, dynamic> item = rule as Map<String, dynamic>;
+    final String fg = item['fg'] as String;
+    final List<String> on = (item['on'] as List<Object?>).cast<String>();
+    final double min = (item['min'] as num).toDouble();
+    final List<String>? ruleModes = (item['modes'] as List<Object?>?)
+        ?.cast<String>();
+    final List<String>? rulePresets = (item['presets'] as List<Object?>?)
+        ?.cast<String>();
+    buffer.writeln('  <String, Object>{');
+    buffer.writeln("    'fg': '$fg',");
+    _writeStringListField(buffer, 'on', on);
+    buffer.writeln("    'min': $min,");
+    if (ruleModes != null) {
+      _writeStringListField(buffer, 'modes', ruleModes);
+    }
+    if (rulePresets != null) {
+      _writeStringListField(buffer, 'presets', rulePresets);
+    }
+    buffer.writeln('  },');
+  }
+  buffer.writeln('];');
 }
