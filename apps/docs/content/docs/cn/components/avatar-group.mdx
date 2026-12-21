@@ -118,7 +118,7 @@ Widget buildAdvancedAvatarGroup(BuildContext context) {
 
 - **显示项**：每个 `JustAvatar` 会保留自身的 `border`、`backgroundColor`、`shape` 和 `style`（`JustAvatarStyle`：`backgroundColor`、`foregroundColor`、`borderColor`、`borderWidth`）。如果某个头像未设置 `border`，组会为其添加 `BorderSide(color: colors.canvas, width: presetTokens.containerBorderWidth)` 作为分隔描边。
 - **溢出徽标 (`+N`)**：渲染为一个 `JustAvatar`，使用 `backgroundColor: colors.sunken`、`shape` 沿用 `avatars.first.shape`（否则为 `.circle`），并应用相同的 `colors.canvas` 与 `presetTokens.containerBorderWidth` 描边。
-- **子项令牌**：颜色、圆角（圆形为 `radius.full`，圆角方形为 `radius.xl`）以及状态点颜色由 `JustAvatar` 从 `context.justColors`、`context.justRadius` 和 `context.justPresetTokens` 解析。
+- **子项令牌**：颜色、圆角（`.circle` 为 `radius.full`，`.rounded` 为 `radius.xl`）以及状态点颜色由 `JustAvatar` 从 `context.justColors`、`context.justRadius` 和 `context.justPresetTokens` 解析。
 
 ```dart
 import 'package:flutter/widgets.dart';

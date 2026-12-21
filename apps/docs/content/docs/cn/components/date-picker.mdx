@@ -101,7 +101,7 @@ Widget buildAdvancedDatePicker(BuildContext context, DateTime? activeDate, Value
 
 `JustDatePickerStyle` 定义了 `backgroundColor`、`dayTextColor`、`sundayTextColor`、`selectedDayColor`、`selectedDayTextColor`、`todayBorderColor`、`rangeHighlightColor`、`borderColor`、`borderRadius`、`padding`、`cellSize` 和 `elevation`。
 
-在当前实现中，共享日历容器 (`DatePickerCalendar`) 按以下顺序解析 `backgroundColor`、`borderColor`、`borderRadius` 和 `padding`：实例 `style` -> `JustDatePickerTheme.inlineStyle` -> `JustThemeData` 默认值（`colors.raised`、`presetTokens.resolveContainerBorderColor(colors)`、`presetTokens.resolveBorderRadius(radius)`、`EdgeInsets.all(spacing.md)`）。`modalStyle`、`dropdownStyle` 和 `JustDatePickerTheme.enableHaptic` 已在扩展类中声明，但 `DatePickerCalendar` 当前不会读取它们（`enableHaptic` 会从组件属性直接回退到 `presetTokens.selectionHapticDefault`）。
+在当前实现中，共享日历容器 (`DatePickerCalendar`) 按以下顺序解析 `backgroundColor`、`borderColor`、`borderRadius` 和 `padding`：实例 `style` -> `JustDatePickerTheme.inlineStyle` -> `JustThemeData` 默认值（`colors.raised`、`presetTokens.resolveContainerBorderColor(colors)`、`presetTokens.resolveBorderRadius(radius)`、`EdgeInsets.all(spacing.md)`）。日期单元格颜色字段（`dayTextColor`、`sundayTextColor`、`selectedDayColor`、`selectedDayTextColor`、`todayBorderColor`、`rangeHighlightColor`）仅从实例 `style` 读取（不读取 `inlineStyle`）。`cellSize`、`elevation`、`modalStyle`、`dropdownStyle` 和 `JustDatePickerTheme.enableHaptic` 已在相关类中声明，但 `DatePickerCalendar` 当前不会读取它们（`enableHaptic` 会从组件属性直接回退到 `presetTokens.selectionHapticDefault`）。
 
 ```dart
 import 'package:flutter/widgets.dart';

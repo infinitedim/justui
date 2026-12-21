@@ -115,7 +115,7 @@ Widget buildAdvancedIconButtons(BuildContext context) {
 `JustIconButton` berbagi `JustButtonTheme` dan `JustButtonStyle` dari komponen `button` (tidak ada kelas `JustIconButtonTheme` terpisah):
 
 - **Slot varian**: Karena `JustIconButton` memakai `variant: .ghost` secara bawaan, `JustButtonTheme.ghostStyle` mengatur gaya bawaannya. Varian lain dibaca lewat `styleFor(variant)`.
-- **Field yang dipakai**: `JustIconButton` membaca `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, dan `elevation` dari `JustButtonStyle`. `padding` dan `textStyle` tidak dibaca karena ukuran tombol persegi mengikuti `size`.
+- **Field yang dipakai**: `JustIconButton` membaca `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, dan `elevation` dari `JustButtonStyle`. `padding` dan `textStyle` tidak dibaca karena ukuran tombol persegi mengikuti `size`. `elevation` tidak berpengaruh pada varian `.ghost` (bawaan) maupun `.link` karena resolusi bayangan tombol tidak menghasilkan bayangan untuk kedua varian tersebut.
 - **Urutan prioritas**: `style` pada instance -> `JustButtonTheme.styleFor(variant)` -> nilai bawaan `JustThemeData` (`colors`, `radius`, `shadows`, `presetTokens`). Haptik mengikuti `enableHaptic` pada instance -> `JustButtonTheme.enableHaptic` -> `presetTokens.selectionHapticDefault`.
 
 ```dart

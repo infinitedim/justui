@@ -112,7 +112,7 @@ Widget buildAdvancedCarousel(BuildContext context) {
 
 - **Theme fields**: `style` (`JustCarouselStyle?`), `viewportFraction` (`1.0`), `animationDuration` (`300ms`), `animationCurve` (`Curves.easeInOut`), `indicator` (`.dots`), `indicatorPosition` (`.inside`), `transition` (`.slide`), `indicatorColor`, `activeIndicatorColor`, `indicatorSize` (`8.0`), `activeIndicatorSize` (`8.0`), `indicatorSpacing` (`8.0`), `indicatorRadius`, `autoScroll`, `interactiveIndicators` (`true`), `enableMouseWheel` (`true`), `enableKeyboardNavigation` (`true`), `showArrows` (`false`), `arrowColor`, `activeArrowColor`, `arrowSize` (`36.0`), and `arrowRadius`.
 - **Per-instance overrides**: `JustCarouselStyle` mirrors the same 21 nullable fields.
-- **Resolution order**: direct widget prop (when provided) -> `widget.style` -> `JustCarouselTheme.style` -> `JustCarouselTheme` fields -> token defaults (`colors.borderControl`, `colors.inverse`, `preset.resolveBorderRadius(context.justRadius)`).
+- **Resolution order**: direct widget prop (when provided) -> `widget.style` -> `JustCarouselTheme.style` -> `JustCarouselTheme` fields -> token defaults (`colors.borderControl`, `colors.inverse`, `colors.surface`, `colors.textPrimary`, `preset.resolveBorderRadius(context.justRadius)`). Note: `viewportFraction` resolves from `widget.style?.viewportFraction ?? theme.style?.viewportFraction ?? widget.viewportFraction` (`JustCarouselTheme.viewportFraction` is not read), and only `.dots` reads `indicatorRadius` (`.line` always uses `preset.resolveBorderRadius(context.justRadius)`).
 
 ```dart
 import 'package:material_ui/material_ui.dart' show ThemeData;

@@ -115,7 +115,7 @@ Widget buildAdvancedIconButtons(BuildContext context) {
 `JustIconButton` 与 `button` 组件共用 `JustButtonTheme` 和 `JustButtonStyle`（不存在单独的 `JustIconButtonTheme` 类）：
 
 - **变体槽位**：由于 `JustIconButton` 默认使用 `variant: .ghost`，`JustButtonTheme.ghostStyle` 用于设置其默认主题样式，其他变体通过 `styleFor(variant)` 解析。
-- **读取字段**：`JustIconButton` 从 `JustButtonStyle` 读取 `backgroundColor`、`foregroundColor`、`borderColor`、`borderRadius` 和 `elevation`。由于图标按钮采用由 `size` 决定的固定正方形尺寸，因此不读取 `padding` 和 `textStyle`。
+- **读取字段**：`JustIconButton` 从 `JustButtonStyle` 读取 `backgroundColor`、`foregroundColor`、`borderColor`、`borderRadius` 和 `elevation`。由于图标按钮采用由 `size` 决定的固定正方形尺寸，因此不读取 `padding` 和 `textStyle`。`elevation` 对 `.ghost`（默认变体）和 `.link` 无效，因为按钮阴影解析会为这两个变体返回空阴影列表。
 - **解析顺序**：实例 `style` -> `JustButtonTheme.styleFor(variant)` -> `JustThemeData` 默认值（`colors`、`radius`、`shadows`、`presetTokens`）。触觉反馈顺序为：实例 `enableHaptic` -> `JustButtonTheme.enableHaptic` -> `presetTokens.selectionHapticDefault`。
 
 ```dart

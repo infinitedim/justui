@@ -112,7 +112,7 @@ Widget buildAdvancedCarousel(BuildContext context) {
 
 - **Field tema**: `style` (`JustCarouselStyle?`), `viewportFraction` (`1.0`), `animationDuration` (`300ms`), `animationCurve` (`Curves.easeInOut`), `indicator` (`.dots`), `indicatorPosition` (`.inside`), `transition` (`.slide`), `indicatorColor`, `activeIndicatorColor`, `indicatorSize` (`8.0`), `activeIndicatorSize` (`8.0`), `indicatorSpacing` (`8.0`), `indicatorRadius`, `autoScroll`, `interactiveIndicators` (`true`), `enableMouseWheel` (`true`), `enableKeyboardNavigation` (`true`), `showArrows` (`false`), `arrowColor`, `activeArrowColor`, `arrowSize` (`36.0`), dan `arrowRadius`.
 - **Override per instance**: `JustCarouselStyle` menyediakan 21 field nullable yang sama.
-- **Urutan prioritas**: properti langsung pada widget (jika diisi) -> `widget.style` -> `JustCarouselTheme.style` -> field `JustCarouselTheme` -> nilai bawaan token (`colors.borderControl`, `colors.inverse`, `preset.resolveBorderRadius(context.justRadius)`).
+- **Urutan prioritas**: properti langsung pada widget (jika diisi) -> `widget.style` -> `JustCarouselTheme.style` -> field `JustCarouselTheme` -> nilai bawaan token (`colors.borderControl`, `colors.inverse`, `colors.surface`, `colors.textPrimary`, `preset.resolveBorderRadius(context.justRadius)`). Catatan: `viewportFraction` dibaca dari `widget.style?.viewportFraction ?? theme.style?.viewportFraction ?? widget.viewportFraction` (`JustCarouselTheme.viewportFraction` tidak dibaca), dan hanya `.dots` yang membaca `indicatorRadius` (`.line` selalu memakai `preset.resolveBorderRadius(context.justRadius)`).
 
 ```dart
 import 'package:material_ui/material_ui.dart' show ThemeData;

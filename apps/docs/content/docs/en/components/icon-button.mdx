@@ -115,7 +115,7 @@ Widget buildAdvancedIconButtons(BuildContext context) {
 `JustIconButton` shares `JustButtonTheme` and `JustButtonStyle` from the `button` component (there is no separate `JustIconButtonTheme` class):
 
 - **Variant slot**: Because `JustIconButton` defaults to `variant: .ghost`, `JustButtonTheme.ghostStyle` sets its default theme override. Other variants resolve through `styleFor(variant)`.
-- **Fields used**: `JustIconButton` reads `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, and `elevation` from `JustButtonStyle`. It does not read `padding` or `textStyle` because its square box comes from `size`.
+- **Fields used**: `JustIconButton` reads `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, and `elevation` from `JustButtonStyle`. It does not read `padding` or `textStyle` because its square box comes from `size`. `elevation` has no effect on `.ghost` (the default variant) or `.link`, because button shadow resolution returns no shadows for those variants.
 - **Resolution order**: instance `style` -> `JustButtonTheme.styleFor(variant)` -> `JustThemeData` defaults (`colors`, `radius`, `shadows`, `presetTokens`). Haptics resolve as instance `enableHaptic` -> `JustButtonTheme.enableHaptic` -> `presetTokens.selectionHapticDefault`.
 
 ```dart

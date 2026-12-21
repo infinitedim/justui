@@ -118,7 +118,7 @@ Widget buildAdvancedAvatarGroup(BuildContext context) {
 
 - **Displayed items**: Each `JustAvatar` preserves its own `border`, `backgroundColor`, `shape`, and `style` (`JustAvatarStyle`: `backgroundColor`, `foregroundColor`, `borderColor`, `borderWidth`). If an item omits `border`, the group applies `BorderSide(color: colors.canvas, width: presetTokens.containerBorderWidth)` as the cutout ring.
 - **Overflow badge (`+N`)**: Renders a `JustAvatar` with `backgroundColor: colors.sunken`, `shape` copied from `avatars.first.shape` (or `.circle`), and the same `colors.canvas` cutout border using `presetTokens.containerBorderWidth`.
-- **Item tokens**: Colors, corner radius (`radius.full` for circle, `radius.xl` for rounded/square), and status dot colors come from `JustAvatar` reading `context.justColors`, `context.justRadius`, and `context.justPresetTokens`.
+- **Item tokens**: Colors, corner radius (`radius.full` for `.circle`, `radius.xl` for `.rounded`), and status dot colors come from `JustAvatar` reading `context.justColors`, `context.justRadius`, and `context.justPresetTokens`.
 
 ```dart
 import 'package:flutter/widgets.dart';

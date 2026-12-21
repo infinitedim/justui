@@ -118,7 +118,7 @@ Widget buildAdvancedAvatarGroup(BuildContext context) {
 
 - **Item yang ditampilkan**: Setiap `JustAvatar` mempertahankan `border`, `backgroundColor`, `shape`, dan `style` (`JustAvatarStyle`: `backgroundColor`, `foregroundColor`, `borderColor`, `borderWidth`) masing-masing. Jika item tidak mengisi `border`, grup memasang `BorderSide(color: colors.canvas, width: presetTokens.containerBorderWidth)` sebagai cincin pemisah.
 - **Lencana sisa (`+N`)**: Dirender sebagai `JustAvatar` dengan `backgroundColor: colors.sunken`, `shape` mengikuti `avatars.first.shape` (atau `.circle`), dan garis pemisah `colors.canvas` dengan ketebalan `presetTokens.containerBorderWidth`.
-- **Token item**: Warna, radius sudut (`radius.full` untuk lingkaran, `radius.xl` untuk persegi bersudut), dan warna indikator status berasal dari `JustAvatar` yang membaca `context.justColors`, `context.justRadius`, dan `context.justPresetTokens`.
+- **Token item**: Warna, radius sudut (`radius.full` untuk `.circle`, `radius.xl` untuk `.rounded`), dan warna indikator status berasal dari `JustAvatar` yang membaca `context.justColors`, `context.justRadius`, dan `context.justPresetTokens`.
 
 ```dart
 import 'package:flutter/widgets.dart';

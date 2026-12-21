@@ -101,7 +101,7 @@ Widget buildAdvancedDateRangePicker(BuildContext context, JustDateTimeRange? ran
 
 `JustDateRangePicker` 通过内部组件 `DatePickerCalendar` 共用 `date-picker` 的 `JustDatePickerTheme` 和 `JustDatePickerStyle`（不存在单独的 `JustDateRangePickerTheme` 类）：
 
-- **日历容器**：按以下顺序解析 `backgroundColor`、`borderColor`、`borderRadius` 和 `padding`：实例 `style` -> `JustDatePickerTheme.inlineStyle` -> `JustThemeData` 默认值（`colors.raised`、`presetTokens.resolveContainerBorderColor(colors)`、`presetTokens.resolveBorderRadius(radius)`、`EdgeInsets.all(spacing.md)`）。`modalStyle`、`dropdownStyle` 和 `JustDatePickerTheme.enableHaptic` 已在 `JustDatePickerTheme` 中声明，但 `DatePickerCalendar` 当前不会读取它们（`enableHaptic` 会从组件属性直接回退到 `presetTokens.selectionHapticDefault`）。
+- **日历容器**：按以下顺序解析 `backgroundColor`、`borderColor`、`borderRadius` 和 `padding`：实例 `style` -> `JustDatePickerTheme.inlineStyle` -> `JustThemeData` 默认值（`colors.raised`、`presetTokens.resolveContainerBorderColor(colors)`、`presetTokens.resolveBorderRadius(radius)`、`EdgeInsets.all(spacing.md)`）。日期单元格颜色字段（`dayTextColor`、`sundayTextColor`、`selectedDayColor`、`selectedDayTextColor`、`todayBorderColor`、`rangeHighlightColor`）仅从实例 `style` 读取（不读取 `inlineStyle`）。`cellSize`、`elevation`、`modalStyle`、`dropdownStyle` 和 `JustDatePickerTheme.enableHaptic` 已在相关类中声明，但 `DatePickerCalendar` 当前不会读取它们（`enableHaptic` 会从组件属性直接回退到 `presetTokens.selectionHapticDefault`）。
 - **预设列**：直接从 `JustThemeData` 读取 `colors.raised`、`colors.hoverFill`、`colors.textPrimary`、`typo.bodySm`、`spacing.xs`、`spacing.sm`、`radius.sm` 以及 `presetTokens`（`resolveBorderRadius`、`resolveContainerBorderColor`、`containerBorderWidth`）。
 
 ```dart
