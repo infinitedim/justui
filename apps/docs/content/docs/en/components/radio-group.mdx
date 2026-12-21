@@ -108,10 +108,10 @@ Widget buildAdvancedRadioGroup(BuildContext context, String? selectedMethod, Val
 
 - **`JustRadioTheme`** (`ThemeExtension<JustRadioTheme>`):
   - `style` (`JustRadioStyle?`, default `null`): global base style override applied to each radio item.
-  - `enableHaptic` (`bool`, default `false`): enables haptic feedback on selection when `JustRadio.enableHaptic` is `null`.
+  - `enableHaptic` (`bool`, default `false`): enables haptic feedback on selection. Resolution follows `JustRadio.enableHaptic ?? radioTheme?.enableHaptic ?? presetTokens.selectionHapticDefault` (`false` on default, `true` on neobrutalism), so registering `JustRadioTheme` with its default `enableHaptic = false` overrides `presetTokens.selectionHapticDefault`.
 - **`JustRadioStyle`**:
-  - `activeColor` (`Color?`): selected ring and inner dot color (falls back to `colors.inverse`).
-  - `borderColor` (`Color?`): unselected ring color (falls back to `presetTokens.resolveControlBorderColor(colors)`).
+  - `activeColor` (`Color?`): fallback color used only for `dotColor` (falls back to `colors.inverse`); it does not color the ring.
+  - `borderColor` (`Color?`): ring color for both selected and unselected states (falls back to `presetTokens.resolveControlBorderColor(colors)`).
   - `dotColor` (`Color?`): inner dot color (falls back to resolved `activeColor`).
   - `textStyle` (`TextStyle?`): label text style (falls back to `bodySm`, `bodyMd`, or `bodyLg` with `colors.textPrimary`).
 - **Preset tokens**: `JustRadio` resolves its resting border via `presetTokens.resolveControlBorderColor(colors)`, its resting shadow via `presetTokens.resolveShadow(shadows, .xs, isPressed: false)`, and its motion profile via `context.justAnimations`.

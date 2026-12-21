@@ -108,10 +108,10 @@ Widget buildAdvancedRadioGroup(BuildContext context, String? selectedMethod, Val
 
 - **`JustRadioTheme`**（`ThemeExtension<JustRadioTheme>`）：
   - `style`（`JustRadioStyle?`，默认 `null`）：应用于每个单选项的全局基础样式覆盖。
-  - `enableHaptic`（`bool`，默认 `false`）：当 `JustRadio.enableHaptic` 为 `null` 时，在切换选中项时启用触觉反馈。
+  - `enableHaptic`（`bool`，默认 `false`）：在切换选中项时启用触觉反馈。解析顺序为 `JustRadio.enableHaptic ?? radioTheme?.enableHaptic ?? presetTokens.selectionHapticDefault`（默认预设为 `false`，neobrutalism 为 `true`），因此使用默认 `enableHaptic = false` 注册 `JustRadioTheme` 会覆盖 `presetTokens.selectionHapticDefault`。
 - **`JustRadioStyle`**：
-  - `activeColor`（`Color?`）：选中态圆环和内部圆点颜色（回退至 `colors.inverse`）。
-  - `borderColor`（`Color?`）：未选中态圆环颜色（回退至 `presetTokens.resolveControlBorderColor(colors)`）。
+  - `activeColor`（`Color?`）：仅作为 `dotColor` 的回退颜色（回退至 `colors.inverse`），不会为外圈圆环着色。
+  - `borderColor`（`Color?`）：用于选中态和未选中态的圆环边框颜色（回退至 `presetTokens.resolveControlBorderColor(colors)`）。
   - `dotColor`（`Color?`）：内部圆点颜色（回退至解析后的 `activeColor`）。
   - `textStyle`（`TextStyle?`）：标签文本样式（回退至使用 `colors.textPrimary` 的 `bodySm`、`bodyMd` 或 `bodyLg`）。
 - **预设令牌**：`JustRadio` 通过 `presetTokens.resolveControlBorderColor(colors)` 解析边框颜色，通过 `presetTokens.resolveShadow(shadows, .xs, isPressed: false)` 解析静止态阴影，并通过 `context.justAnimations` 获取动效配置。

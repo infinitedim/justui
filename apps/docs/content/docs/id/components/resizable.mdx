@@ -158,7 +158,7 @@ Widget buildAdvancedResizable(BuildContext context) {
   - `doubleTapBehavior` (`JustResizableDoubleTapBehavior`, bawaan `.toggle`): aksi ketuk ganda splitter bawaan (`.toggle`, `.collapse`, `.reset`, atau `.none`).
   - `keyboardStep` (`double`, bawaan `16.0`): jarak piksel per penekanan tombol panah.
   - `keyboardShiftStep` (`double`, bawaan `4.0`): jarak piksel per penekanan Shift+Arrow.
-- **`JustResizableStyle`**: mendukung `dividerThickness`, `dividerColor`, `activeDividerColor`, `handleHitSize`, `handleVariant`, `gripSize`, `gripColor`, `activeGripColor`, `gripBorderColor`, `activeGripBorderColor`, `gripDotColor`, `gripRadius`, `doubleTapBehavior`, `keyboardStep`, dan `keyboardShiftStep`.
+- **`JustResizableStyle`**: mendukung `dividerThickness`, `dividerColor`, `activeDividerColor`, `handleVariant`, `gripSize`, `gripColor`, `activeGripColor`, `gripBorderColor`, `activeGripBorderColor`, `gripDotColor`, `gripRadius`, `doubleTapBehavior`, `keyboardStep`, dan `keyboardShiftStep`. Properti `handleHitSize` juga dideklarasikan pada `JustResizableStyle`, tetapi saat ini belum dibaca oleh `JustResizable` karena widget langsung memakai `widget.handleHitSize`.
 - **Token preset**: garis pemisah saat diam memakai `presetTokens.resolveControlBorderColor(colors)` lalu berubah menjadi `colors.inverse` saat di-hover, diseret, atau difokuskan. Pada mode `.grip`, pill memakai `colors.raised`, `presetTokens.containerBorderWidth`, dan `presetTokens.resolveBorderRadius(context.justRadius)`.
 
 ```dart

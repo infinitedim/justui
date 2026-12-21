@@ -103,12 +103,12 @@ Widget buildAdvancedTimePicker(BuildContext context, JustTimeOfDay? activeTime, 
 `JustTimePicker`、`TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 通过 `context.justThemeExtension<JustTimePickerTheme>()` 读取 `JustTimePickerTheme`。
 
 - **`JustTimePickerTheme`**（`ThemeExtension<JustTimePickerTheme>`）：
-  - `inlineStyle`（`JustTimePickerStyle?`，默认 `null`）：当组件 `style` 字段为 `null` 时，由 `JustTimePicker`、`TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 读取的回退样式。
+  - `inlineStyle`（`JustTimePickerStyle?`，默认 `null`）：当组件 `style` 字段为 `null` 时，由 `JustTimePicker`、`TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 读取的回退样式。有两处例外会直接读取 `widget.style` 并跳过 `inlineStyle`：`TimePickerInput` 直接读取 `widget.style?.padding`，`TimePickerDial` 在手势、键盘和自动推进计算中直接读取 `widget.style?.dialSize ?? 240.0`（渲染时仍回退至 `inlineStyle?.dialSize`）。
   - `modalStyle`（`JustTimePickerStyle?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段。
   - `dropdownStyle`（`JustTimePickerStyle?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段。
   - `defaultMode`（`JustTimePickerMode?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段（`JustTimePicker.mode` 默认为 `.dial`）。
-  - `enableHaptic`（`bool`，默认 `false`）：当组件 `enableHaptic` 为 `null` 时，由 `TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 读取。
-- **`JustTimePickerStyle`**：支持 `backgroundColor`、`dialFaceColor`、`handColor`、`dialTextColor`、`selectedTextColor`、`periodActiveColor`、`borderColor`、`borderRadius`、`padding`、`dialSize`、`spinnerRowHeight`、`overAndUnderCenterOpacity` 和 `elevation`。
+  - `enableHaptic`（`bool`，默认 `false`）：由 `TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 读取。解析顺序为 `widget.enableHaptic ?? timePickerTheme?.enableHaptic ?? presetTokens.selectionHapticDefault`（默认预设为 `false`，neobrutalism 为 `true`），因此使用默认 `enableHaptic = false` 注册 `JustTimePickerTheme` 会覆盖 `presetTokens.selectionHapticDefault`。
+- **`JustTimePickerStyle`**：支持 `backgroundColor`、`dialFaceColor`、`handColor`、`dialTextColor`、`selectedTextColor`、`periodActiveColor`、`borderColor`、`borderRadius`、`padding`、`dialSize`、`spinnerRowHeight` 和 `overAndUnderCenterOpacity`。`elevation` 虽已在 `JustTimePickerStyle` 中声明，但当前选择器组件尚未读取该字段。
 - **预设令牌**：内联容器使用 `colors.raised`、`presetTokens.resolveContainerBorderColor(colors)`、`presetTokens.containerBorderWidth`（默认预设为 `1.0`，neobrutalism 为 `2.5`）、`presetTokens.resolveBorderRadius(radius)` 和 `presetTokens.resolveShadow(shadows, .md, isPressed: false)`。头部激活控件使用 `colors.inverse` 和 `colors.onInverse`，非激活控件使用 `colors.sunken`。
 
 ```dart

@@ -103,12 +103,12 @@ Widget buildAdvancedTimePicker(BuildContext context, JustTimeOfDay? activeTime, 
 `JustTimePicker`, `TimePickerDial`, `TimePickerSpinner`, and `TimePickerInput` read `JustTimePickerTheme` via `context.justThemeExtension<JustTimePickerTheme>()`.
 
 - **`JustTimePickerTheme`** (`ThemeExtension<JustTimePickerTheme>`):
-  - `inlineStyle` (`JustTimePickerStyle?`, default `null`): fallback style read by `JustTimePicker`, `TimePickerDial`, `TimePickerSpinner`, and `TimePickerInput` when widget `style` fields are `null`.
+  - `inlineStyle` (`JustTimePickerStyle?`, default `null`): fallback style read by `JustTimePicker`, `TimePickerDial`, `TimePickerSpinner`, and `TimePickerInput` when widget `style` fields are `null`. Two exceptions read `widget.style` directly and bypass `inlineStyle`: `TimePickerInput` reads `widget.style?.padding` directly, and `TimePickerDial` reads `widget.style?.dialSize ?? 240.0` directly in its gesture, keyboard, and auto-advance calculations (while still falling back to `inlineStyle?.dialSize` during rendering).
   - `modalStyle` (`JustTimePickerStyle?`, default `null`): declared on the extension; not currently read by the picker widgets.
   - `dropdownStyle` (`JustTimePickerStyle?`, default `null`): declared on the extension; not currently read by the picker widgets.
   - `defaultMode` (`JustTimePickerMode?`, default `null`): declared on the extension; not currently read by the picker widgets (`JustTimePicker.mode` defaults to `.dial`).
-  - `enableHaptic` (`bool`, default `false`): read by `TimePickerDial`, `TimePickerSpinner`, and `TimePickerInput` when widget `enableHaptic` is `null`.
-- **`JustTimePickerStyle`**: supports `backgroundColor`, `dialFaceColor`, `handColor`, `dialTextColor`, `selectedTextColor`, `periodActiveColor`, `borderColor`, `borderRadius`, `padding`, `dialSize`, `spinnerRowHeight`, `overAndUnderCenterOpacity`, and `elevation`.
+  - `enableHaptic` (`bool`, default `false`): read by `TimePickerDial`, `TimePickerSpinner`, and `TimePickerInput`. Resolution follows `widget.enableHaptic ?? timePickerTheme?.enableHaptic ?? presetTokens.selectionHapticDefault` (`false` on default, `true` on neobrutalism), so registering `JustTimePickerTheme` with its default `enableHaptic = false` overrides `presetTokens.selectionHapticDefault`.
+- **`JustTimePickerStyle`**: supports `backgroundColor`, `dialFaceColor`, `handColor`, `dialTextColor`, `selectedTextColor`, `periodActiveColor`, `borderColor`, `borderRadius`, `padding`, `dialSize`, `spinnerRowHeight`, and `overAndUnderCenterOpacity`. Note that `elevation` is declared on `JustTimePickerStyle` but is not currently read by the picker widgets.
 - **Preset tokens**: the inline container uses `colors.raised`, `presetTokens.resolveContainerBorderColor(colors)`, `presetTokens.containerBorderWidth` (`1.0` default, `2.5` neobrutalism), `presetTokens.resolveBorderRadius(radius)`, and `presetTokens.resolveShadow(shadows, .md, isPressed: false)`. Active header controls use `colors.inverse` and `colors.onInverse`, and inactive controls use `colors.sunken`.
 
 ```dart
