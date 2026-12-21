@@ -21,6 +21,14 @@ description: '支持圆形表盘、可滚动滚轮和数字输入模式的时间
 
 ---
 
+## 添加到你的项目
+
+CLI 会将源码写入你的组件目录，不会修改 `pubspec.yaml`。
+
+```bash
+justui add time-picker
+```
+
 ## 用法
 
 ### 基本用法
@@ -87,6 +95,45 @@ Widget buildAdvancedTimePicker(BuildContext context, JustTimeOfDay? activeTime, 
 - **`JustTimePickerStyle.overAndUnderCenterOpacity`**（`double?`，默认 `null`，解析为 `0.82`）：控制当前选中行上方和下方滚轮行的不透明度，使偏离中心位置的标签仍满足 WCAG 1.4.3 对比度要求。
 - **`TimePickerSpinner.showContainer`**（`bool`，默认 `true`）：控制独立的 `TimePickerSpinner` 是否渲染其外层卡片边框与背景（当组合在 `JustTimePicker` 内部时自动设为 `false` 以避免嵌套卡片）。
 - **`JustTimePickerLocale`**：支持自定义 `hourLabel`、`minuteLabel`、`periodLabel`、`amLabel`、`pmLabel`、`cancelLabel`、`confirmLabel`、模式提示文本，以及用于 `TimePickerDial` 语义递增/递减描述的 `nextValueLabel`（默认 `'Next value'`）和 `previousValueLabel`（默认 `'Previous value'`）。
+
+---
+
+## 主题
+
+`JustTimePicker`、`TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 通过 `context.justThemeExtension<JustTimePickerTheme>()` 读取 `JustTimePickerTheme`。
+
+- **`JustTimePickerTheme`**（`ThemeExtension<JustTimePickerTheme>`）：
+  - `inlineStyle`（`JustTimePickerStyle?`，默认 `null`）：当组件 `style` 字段为 `null` 时，由 `JustTimePicker`、`TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 读取的回退样式。
+  - `modalStyle`（`JustTimePickerStyle?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段。
+  - `dropdownStyle`（`JustTimePickerStyle?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段。
+  - `defaultMode`（`JustTimePickerMode?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段（`JustTimePicker.mode` 默认为 `.dial`）。
+  - `enableHaptic`（`bool`，默认 `false`）：当组件 `enableHaptic` 为 `null` 时，由 `TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 读取。
+- **`JustTimePickerStyle`**：支持 `backgroundColor`、`dialFaceColor`、`handColor`、`dialTextColor`、`selectedTextColor`、`periodActiveColor`、`borderColor`、`borderRadius`、`padding`、`dialSize`、`spinnerRowHeight`、`overAndUnderCenterOpacity` 和 `elevation`。
+- **预设令牌**：内联容器使用 `colors.raised`、`presetTokens.resolveContainerBorderColor(colors)`、`presetTokens.containerBorderWidth`（默认预设为 `1.0`，neobrutalism 为 `2.5`）、`presetTokens.resolveBorderRadius(radius)` 和 `presetTokens.resolveShadow(shadows, .md, isPressed: false)`。头部激活控件使用 `colors.inverse` 和 `colors.onInverse`，非激活控件使用 `colors.sunken`。
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/time-picker/just_time_picker.dart';
+
+ThemeData buildTimePickerThemeData() {
+  final JustThemeData justTheme = JustThemeData.light;
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustTimePickerTheme(
+        inlineStyle: JustTimePickerStyle(
+          backgroundColor: justTheme.colors.raised,
+          borderColor: justTheme.colors.borderControl,
+          periodActiveColor: justTheme.colors.inverse,
+          selectedTextColor: justTheme.colors.onInverse,
+          overAndUnderCenterOpacity: 0.82,
+        ),
+        enableHaptic: true,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

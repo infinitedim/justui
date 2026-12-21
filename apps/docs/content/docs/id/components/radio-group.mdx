@@ -18,6 +18,14 @@ Komponen `JustRadioGroup` menyediakan kontainer terkoordinasi untuk serangkaian 
 
 ---
 
+## Tambahkan ke proyek
+
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
+
+```bash
+justui add radio-group
+```
+
 ## Penggunaan
 
 ### Penggunaan Dasar
@@ -91,6 +99,45 @@ Widget buildAdvancedRadioGroup(BuildContext context, String? selectedMethod, Val
 | `value`      | `T`       | _wajib_       | Nilai pengidentifikasi opsi ini.                       |
 | `label`      | `Widget`  | _wajib_       | Widget label yang dirender di samping lingkaran radio. |
 | `isDisabled` | `bool`    | `false`       | Menonaktifkan interaksi khusus untuk opsi ini saja.    |
+
+---
+
+## Tema
+
+`JustRadioGroup` tidak memiliki kelas theme extension terpisah. Komponen ini membaca `context.justSpacing.md` saat `spacing` bernilai `null` dan merender item `JustRadio` (ikut terpasang lewat dependensi registry `radio`), yang membaca `JustRadioTheme` melalui `context.justThemeExtension<JustRadioTheme>()`.
+
+- **`JustRadioTheme`** (`ThemeExtension<JustRadioTheme>`):
+  - `style` (`JustRadioStyle?`, bawaan `null`): override style dasar global untuk setiap item radio.
+  - `enableHaptic` (`bool`, bawaan `false`): mengaktifkan umpan balik haptik saat pilihan berubah jika `JustRadio.enableHaptic` bernilai `null`.
+- **`JustRadioStyle`**:
+  - `activeColor` (`Color?`): warna cincin dan titik dalam saat terpilih (fallback ke `colors.inverse`).
+  - `borderColor` (`Color?`): warna cincin saat belum terpilih (fallback ke `presetTokens.resolveControlBorderColor(colors)`).
+  - `dotColor` (`Color?`): warna titik dalam (fallback ke `activeColor` yang telah diselesaikan).
+  - `textStyle` (`TextStyle?`): style teks label (fallback ke `bodySm`, `bodyMd`, atau `bodyLg` dengan `colors.textPrimary`).
+- **Token preset**: `JustRadio` menyelesaikan warna border melalui `presetTokens.resolveControlBorderColor(colors)`, bayangan diam melalui `presetTokens.resolveShadow(shadows, .xs, isPressed: false)`, dan profil animasi melalui `context.justAnimations`.
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio/just_radio_style.dart';
+import 'package:your_app/widgets/radio/just_radio_theme.dart';
+
+ThemeData buildRadioGroupThemeData() {
+  final JustThemeData justTheme = JustThemeData.light;
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustRadioTheme(
+        style: JustRadioStyle(
+          activeColor: justTheme.colors.inverse,
+          borderColor: justTheme.colors.borderControl,
+          dotColor: justTheme.colors.inverse,
+        ),
+        enableHaptic: true,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

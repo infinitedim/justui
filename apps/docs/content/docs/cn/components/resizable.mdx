@@ -19,6 +19,14 @@ description: 带有可交互拖拽分隔手柄、键盘无障碍支持及折叠�
 
 ---
 
+## 添加到你的项目
+
+CLI 会将源码写入你的组件目录，不会修改 `pubspec.yaml`。
+
+```bash
+justui add resizable
+```
+
 ## 用法
 
 ### 基础用法
@@ -135,6 +143,49 @@ Widget buildAdvancedResizable(BuildContext context) {
 | `collapseThreshold` | `double?`       | `null`  | 触发完全折叠的像素阈值，默认为 minSize 的 50%。         |
 | `snapPoints`        | `List<double>?` | `null`  | 拖拽手柄产生磁性吸附的目标比例列表。                    |
 | `resizable`         | `bool`          | `true`  | 为 false 时锁定相邻分隔条，禁止用户手动调整此面板大小。 |
+
+---
+
+## 主题
+
+`JustResizable` 通过 `context.justThemeExtension<JustResizableTheme>() ?? .defaults` 读取 `JustResizableTheme`（别名为 `JustResizableThemeData`）。
+
+- **`JustResizableTheme`**（`ThemeExtension<JustResizableTheme>`）：
+  - `style`（`JustResizableStyle?`，默认 `null`）：分隔线、手柄及交互行为的基础样式覆盖。
+  - `dividerThickness`（`double`，默认 `1.0`）：分隔线像素宽度。当使用 `JustResizableTheme.defaults` 且组件或样式未显式传入厚度时，默认回退至 `presetTokens.containerBorderWidth`（默认预设为 `1.0`，neobrutalism 为 `2.5`）；自定义的 `JustResizableTheme` 若设置 `dividerThickness > 0.0` 则会覆盖该默认值。
+  - `handleHitSize`（`double`，默认 `8.0`）：在主题扩展中声明；`JustResizable` 当前直接使用组件自身的 `handleHitSize` 参数（默认 `8.0`）。
+  - `handleVariant`（`JustResizableHandleVariant`，默认 `.line`）：默认手柄外观（`.line`、`.grip` 或 `.none`）。
+  - `doubleTapBehavior`（`JustResizableDoubleTapBehavior`，默认 `.toggle`）：默认双击分隔条的行为（`.toggle`、`.collapse`、`.reset` 或 `.none`）。
+  - `keyboardStep`（`double`，默认 `16.0`）：每次按下方向键调整的像素距离。
+  - `keyboardShiftStep`（`double`，默认 `4.0`）：按住 Shift 并按下方向键时调整的像素距离。
+- **`JustResizableStyle`**：支持 `dividerThickness`、`dividerColor`、`activeDividerColor`、`handleHitSize`、`handleVariant`、`gripSize`、`gripColor`、`activeGripColor`、`gripBorderColor`、`activeGripBorderColor`、`gripDotColor`、`gripRadius`、`doubleTapBehavior`、`keyboardStep` 和 `keyboardShiftStep`。
+- **预设令牌**：静止态分隔线使用 `presetTokens.resolveControlBorderColor(colors)`，悬停、拖拽或聚焦时切换为 `colors.inverse`。在 `.grip` 模式下，居中手柄使用 `colors.raised`、`presetTokens.containerBorderWidth` 和 `presetTokens.resolveBorderRadius(context.justRadius)`。
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/resizable/just_resizable.dart';
+
+ThemeData buildResizableThemeData() {
+  final JustThemeData justTheme = JustThemeData.light;
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustResizableTheme(
+        dividerThickness: 2.0,
+        handleVariant: .grip,
+        doubleTapBehavior: .toggle,
+        keyboardStep: 16.0,
+        keyboardShiftStep: 4.0,
+        style: JustResizableStyle(
+          dividerColor: justTheme.colors.borderControl,
+          activeDividerColor: justTheme.colors.inverse,
+          gripColor: justTheme.colors.raised,
+        ),
+      ),
+    ],
+  );
+}
+```
 
 ---
 

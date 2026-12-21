@@ -19,6 +19,14 @@ The `JustResizable` component divides a viewport into proportional resizable pan
 
 ---
 
+## Add to your project
+
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
+
+```bash
+justui add resizable
+```
+
 ## Usage
 
 ### Basic Usage
@@ -135,6 +143,49 @@ Widget buildAdvancedResizable(BuildContext context) {
 | `collapseThreshold` | `double?`       | `null`        | Pixel threshold triggering complete collapse. Defaults to 50% of minSize. |
 | `snapPoints`        | `List<double>?` | `null`        | List of target fractions where drag handle magnetically snaps.            |
 | `resizable`         | `bool`          | `true`        | When false, locks bounding splitters to prevent user resizing.            |
+
+---
+
+## Theming
+
+`JustResizable` reads `JustResizableTheme` (aliased as `JustResizableThemeData`) via `context.justThemeExtension<JustResizableTheme>() ?? .defaults`.
+
+- **`JustResizableTheme`** (`ThemeExtension<JustResizableTheme>`):
+  - `style` (`JustResizableStyle?`, default `null`): base style override for dividers, grips, and splitter behavior.
+  - `dividerThickness` (`double`, default `1.0`): divider line width in pixels. When `JustResizableTheme.defaults` is active and no explicit width is set on the widget or style, `presetTokens.containerBorderWidth` (`1.0` default, `2.5` neobrutalism) is used; a custom `JustResizableTheme` with `dividerThickness > 0.0` overrides that fallback.
+  - `handleHitSize` (`double`, default `8.0`): declared on the theme extension; `JustResizable` currently applies its own `handleHitSize` parameter (default `8.0`) directly.
+  - `handleVariant` (`JustResizableHandleVariant`, default `.line`): default handle appearance (`.line`, `.grip`, or `.none`).
+  - `doubleTapBehavior` (`JustResizableDoubleTapBehavior`, default `.toggle`): default splitter double-tap action (`.toggle`, `.collapse`, `.reset`, or `.none`).
+  - `keyboardStep` (`double`, default `16.0`): pixels adjusted per arrow keypress.
+  - `keyboardShiftStep` (`double`, default `4.0`): pixels adjusted per Shift+Arrow keypress.
+- **`JustResizableStyle`**: supports `dividerThickness`, `dividerColor`, `activeDividerColor`, `handleHitSize`, `handleVariant`, `gripSize`, `gripColor`, `activeGripColor`, `gripBorderColor`, `activeGripBorderColor`, `gripDotColor`, `gripRadius`, `doubleTapBehavior`, `keyboardStep`, and `keyboardShiftStep`.
+- **Preset tokens**: resting dividers use `presetTokens.resolveControlBorderColor(colors)` and switch to `colors.inverse` when hovered, dragged, or focused. In `.grip` mode, the pill uses `colors.raised`, `presetTokens.containerBorderWidth`, and `presetTokens.resolveBorderRadius(context.justRadius)`.
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/resizable/just_resizable.dart';
+
+ThemeData buildResizableThemeData() {
+  final JustThemeData justTheme = JustThemeData.light;
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustResizableTheme(
+        dividerThickness: 2.0,
+        handleVariant: .grip,
+        doubleTapBehavior: .toggle,
+        keyboardStep: 16.0,
+        keyboardShiftStep: 4.0,
+        style: JustResizableStyle(
+          dividerColor: justTheme.colors.borderControl,
+          activeDividerColor: justTheme.colors.inverse,
+          gripColor: justTheme.colors.raised,
+        ),
+      ),
+    ],
+  );
+}
+```
 
 ---
 

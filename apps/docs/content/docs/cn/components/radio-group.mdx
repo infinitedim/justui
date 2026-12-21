@@ -18,6 +18,14 @@ description: 在垂直或水平布局中管理互斥单选项的分组容器组�
 
 ---
 
+## 添加到你的项目
+
+CLI 会将源码写入你的组件目录，不会修改 `pubspec.yaml`。
+
+```bash
+justui add radio-group
+```
+
 ## 用法
 
 ### 基础用法
@@ -91,6 +99,45 @@ Widget buildAdvancedRadioGroup(BuildContext context, String? selectedMethod, Val
 | `value`      | `T`      | _必填_  | 用于标识该选项的值。             |
 | `label`      | `Widget` | _必填_  | 渲染在单选圆圈旁的标签 Widget。  |
 | `isDisabled` | `bool`   | `false` | 为 true 时，仅禁用当前特定选项。 |
+
+---
+
+## 主题
+
+`JustRadioGroup` 本身不定义独立的主题扩展类。当 `spacing` 为 `null` 时，它会读取 `context.justSpacing.md`，并通过 `radio` registry 依赖渲染 `JustRadio` 项；后者通过 `context.justThemeExtension<JustRadioTheme>()` 读取 `JustRadioTheme`。
+
+- **`JustRadioTheme`**（`ThemeExtension<JustRadioTheme>`）：
+  - `style`（`JustRadioStyle?`，默认 `null`）：应用于每个单选项的全局基础样式覆盖。
+  - `enableHaptic`（`bool`，默认 `false`）：当 `JustRadio.enableHaptic` 为 `null` 时，在切换选中项时启用触觉反馈。
+- **`JustRadioStyle`**：
+  - `activeColor`（`Color?`）：选中态圆环和内部圆点颜色（回退至 `colors.inverse`）。
+  - `borderColor`（`Color?`）：未选中态圆环颜色（回退至 `presetTokens.resolveControlBorderColor(colors)`）。
+  - `dotColor`（`Color?`）：内部圆点颜色（回退至解析后的 `activeColor`）。
+  - `textStyle`（`TextStyle?`）：标签文本样式（回退至使用 `colors.textPrimary` 的 `bodySm`、`bodyMd` 或 `bodyLg`）。
+- **预设令牌**：`JustRadio` 通过 `presetTokens.resolveControlBorderColor(colors)` 解析边框颜色，通过 `presetTokens.resolveShadow(shadows, .xs, isPressed: false)` 解析静止态阴影，并通过 `context.justAnimations` 获取动效配置。
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio/just_radio_style.dart';
+import 'package:your_app/widgets/radio/just_radio_theme.dart';
+
+ThemeData buildRadioGroupThemeData() {
+  final JustThemeData justTheme = JustThemeData.light;
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustRadioTheme(
+        style: JustRadioStyle(
+          activeColor: justTheme.colors.inverse,
+          borderColor: justTheme.colors.borderControl,
+          dotColor: justTheme.colors.inverse,
+        ),
+        enableHaptic: true,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

@@ -21,6 +21,14 @@ Komponen `JustTimePicker` menyediakan mekanisme pemilihan waktu yang presisi mel
 
 ---
 
+## Tambahkan ke proyek
+
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
+
+```bash
+justui add time-picker
+```
+
 ## Penggunaan
 
 ### Penggunaan Dasar
@@ -87,6 +95,45 @@ Widget buildAdvancedTimePicker(BuildContext context, JustTimeOfDay? activeTime, 
 - **`JustTimePickerStyle.overAndUnderCenterOpacity`** (`double?`, bawaan `null`, nilai efektif `0.82`): Mengatur opasitas baris di atas dan bawah baris aktif pada roda spinner agar kontras teks di luar pusat tetap memenuhi WCAG 1.4.3.
 - **`TimePickerSpinner.showContainer`** (`bool`, bawaan `true`): Mengatur apakah `TimePickerSpinner` mandiri menampilkan border dan latar kartu luar (otomatis disetel `false` saat dipakai di dalam `JustTimePicker` agar tidak ada kartu bertumpuk).
 - **`JustTimePickerLocale`**: Kamu bisa menyesuaikan `hourLabel`, `minuteLabel`, `periodLabel`, `amLabel`, `pmLabel`, `cancelLabel`, `confirmLabel`, tooltip pergantian mode, serta `nextValueLabel` (bawaan `'Next value'`) dan `previousValueLabel` (bawaan `'Previous value'`) untuk deskripsi semantik naik/turun pada `TimePickerDial`.
+
+---
+
+## Tema
+
+`JustTimePicker`, `TimePickerDial`, `TimePickerSpinner`, dan `TimePickerInput` membaca `JustTimePickerTheme` melalui `context.justThemeExtension<JustTimePickerTheme>()`.
+
+- **`JustTimePickerTheme`** (`ThemeExtension<JustTimePickerTheme>`):
+  - `inlineStyle` (`JustTimePickerStyle?`, bawaan `null`): style fallback yang dibaca oleh `JustTimePicker`, `TimePickerDial`, `TimePickerSpinner`, dan `TimePickerInput` saat field `style` pada widget bernilai `null`.
+  - `modalStyle` (`JustTimePickerStyle?`, bawaan `null`): dideklarasikan pada extension, tetapi saat ini belum dibaca oleh widget pemilih waktu.
+  - `dropdownStyle` (`JustTimePickerStyle?`, bawaan `null`): dideklarasikan pada extension, tetapi saat ini belum dibaca oleh widget pemilih waktu.
+  - `defaultMode` (`JustTimePickerMode?`, bawaan `null`): dideklarasikan pada extension, tetapi saat ini belum dibaca oleh widget pemilih waktu (`JustTimePicker.mode` memiliki nilai bawaan `.dial`).
+  - `enableHaptic` (`bool`, bawaan `false`): dibaca oleh `TimePickerDial`, `TimePickerSpinner`, dan `TimePickerInput` saat parameter `enableHaptic` pada widget bernilai `null`.
+- **`JustTimePickerStyle`**: mendukung `backgroundColor`, `dialFaceColor`, `handColor`, `dialTextColor`, `selectedTextColor`, `periodActiveColor`, `borderColor`, `borderRadius`, `padding`, `dialSize`, `spinnerRowHeight`, `overAndUnderCenterOpacity`, dan `elevation`.
+- **Token preset**: kontainer inline memakai `colors.raised`, `presetTokens.resolveContainerBorderColor(colors)`, `presetTokens.containerBorderWidth` (`1.0` default, `2.5` neobrutalism), `presetTokens.resolveBorderRadius(radius)`, dan `presetTokens.resolveShadow(shadows, .md, isPressed: false)`. Kontrol header aktif memakai `colors.inverse` dan `colors.onInverse`, sedangkan kontrol nonaktif memakai `colors.sunken`.
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/time-picker/just_time_picker.dart';
+
+ThemeData buildTimePickerThemeData() {
+  final JustThemeData justTheme = JustThemeData.light;
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustTimePickerTheme(
+        inlineStyle: JustTimePickerStyle(
+          backgroundColor: justTheme.colors.raised,
+          borderColor: justTheme.colors.borderControl,
+          periodActiveColor: justTheme.colors.inverse,
+          selectedTextColor: justTheme.colors.onInverse,
+          overAndUnderCenterOpacity: 0.82,
+        ),
+        enableHaptic: true,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

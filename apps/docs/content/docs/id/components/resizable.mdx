@@ -19,6 +19,14 @@ Komponen `JustResizable` membagi viewport menjadi beberapa panel fleksibel denga
 
 ---
 
+## Tambahkan ke proyek
+
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
+
+```bash
+justui add resizable
+```
+
 ## Penggunaan
 
 ### Penggunaan Dasar
@@ -135,6 +143,49 @@ Widget buildAdvancedResizable(BuildContext context) {
 | `collapseThreshold` | `double?`       | `null`        | Ambang piksel untuk memicu pelipatan penuh. Default 50% dari minSize.   |
 | `snapPoints`        | `List<double>?` | `null`        | Daftar fraksi target untuk penguncian magnetik tuas geser.              |
 | `resizable`         | `bool`          | `true`        | Jika bernilai false, mengunci tuas geser agar ukuran tidak diubah user. |
+
+---
+
+## Tema
+
+`JustResizable` membaca `JustResizableTheme` (dengan alias `JustResizableThemeData`) melalui `context.justThemeExtension<JustResizableTheme>() ?? .defaults`.
+
+- **`JustResizableTheme`** (`ThemeExtension<JustResizableTheme>`):
+  - `style` (`JustResizableStyle?`, bawaan `null`): override style dasar untuk garis pemisah, grip, dan perilaku splitter.
+  - `dividerThickness` (`double`, bawaan `1.0`): ketebalan garis pemisah dalam piksel. Saat `JustResizableTheme.defaults` aktif dan tidak ada nilai eksplisit pada widget maupun style, `presetTokens.containerBorderWidth` (`1.0` default, `2.5` neobrutalism) yang dipakai; instance kustom `JustResizableTheme` dengan `dividerThickness > 0.0` menggantikan nilai fallback tersebut.
+  - `handleHitSize` (`double`, bawaan `8.0`): dideklarasikan pada theme extension, sementara `JustResizable` saat ini memakai parameter `handleHitSize` miliknya (bawaan `8.0`) secara langsung.
+  - `handleVariant` (`JustResizableHandleVariant`, bawaan `.line`): tampilan tuas bawaan (`.line`, `.grip`, atau `.none`).
+  - `doubleTapBehavior` (`JustResizableDoubleTapBehavior`, bawaan `.toggle`): aksi ketuk ganda splitter bawaan (`.toggle`, `.collapse`, `.reset`, atau `.none`).
+  - `keyboardStep` (`double`, bawaan `16.0`): jarak piksel per penekanan tombol panah.
+  - `keyboardShiftStep` (`double`, bawaan `4.0`): jarak piksel per penekanan Shift+Arrow.
+- **`JustResizableStyle`**: mendukung `dividerThickness`, `dividerColor`, `activeDividerColor`, `handleHitSize`, `handleVariant`, `gripSize`, `gripColor`, `activeGripColor`, `gripBorderColor`, `activeGripBorderColor`, `gripDotColor`, `gripRadius`, `doubleTapBehavior`, `keyboardStep`, dan `keyboardShiftStep`.
+- **Token preset**: garis pemisah saat diam memakai `presetTokens.resolveControlBorderColor(colors)` lalu berubah menjadi `colors.inverse` saat di-hover, diseret, atau difokuskan. Pada mode `.grip`, pill memakai `colors.raised`, `presetTokens.containerBorderWidth`, dan `presetTokens.resolveBorderRadius(context.justRadius)`.
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/resizable/just_resizable.dart';
+
+ThemeData buildResizableThemeData() {
+  final JustThemeData justTheme = JustThemeData.light;
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustResizableTheme(
+        dividerThickness: 2.0,
+        handleVariant: .grip,
+        doubleTapBehavior: .toggle,
+        keyboardStep: 16.0,
+        keyboardShiftStep: 4.0,
+        style: JustResizableStyle(
+          dividerColor: justTheme.colors.borderControl,
+          activeDividerColor: justTheme.colors.inverse,
+          gripColor: justTheme.colors.raised,
+        ),
+      ),
+    ],
+  );
+}
+```
 
 ---
 
