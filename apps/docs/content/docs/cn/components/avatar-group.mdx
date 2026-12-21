@@ -18,6 +18,14 @@ description: 支持自动溢出计数器和可配置间距的重叠用户头像�
 
 ---
 
+## 添加到你的项目
+
+CLI 会将源码写入你的组件目录，不会修改 `pubspec.yaml`。
+
+```bash
+justui add avatar-group
+```
+
 ## 用法
 
 ### 基础用法
@@ -101,6 +109,43 @@ Widget buildAdvancedAvatarGroup(BuildContext context) {
 | `maxDisplay` | `int`              | `3`    | 在显示 `+N` 徽标之前最多单独渲染的头像数量。 |
 | `overlap`    | `double`           | `8.0`  | 相邻头像之间的重叠像素距离。                 |
 | `size`       | `JustAvatarSize`   | `.md`  | 应用于组内所有头像的物理尺寸。               |
+
+---
+
+## 主题
+
+`JustAvatarGroup` 没有独立的 `JustAvatarGroupTheme` 扩展，它直接从 `JustThemeData` 读取 `context.justColors` 和 `context.justPresetTokens`：
+
+- **显示项**：每个 `JustAvatar` 会保留自身的 `border`、`backgroundColor`、`shape` 和 `style`（`JustAvatarStyle`：`backgroundColor`、`foregroundColor`、`borderColor`、`borderWidth`）。如果某个头像未设置 `border`，组会为其添加 `BorderSide(color: colors.canvas, width: presetTokens.containerBorderWidth)` 作为分隔描边。
+- **溢出徽标 (`+N`)**：渲染为一个 `JustAvatar`，使用 `backgroundColor: colors.sunken`、`shape` 沿用 `avatars.first.shape`（否则为 `.circle`），并应用相同的 `colors.canvas` 与 `presetTokens.containerBorderWidth` 描边。
+- **子项令牌**：颜色、圆角（圆形为 `radius.full`，圆角方形为 `radius.xl`）以及状态点颜色由 `JustAvatar` 从 `context.justColors`、`context.justRadius` 和 `context.justPresetTokens` 解析。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/avatar/just_avatar_style.dart';
+import 'package:your_app/widgets/avatar-group/just_avatar_group.dart';
+
+Widget buildThemedAvatarGroup(BuildContext context) {
+  final colors = context.justColors;
+  return JustAvatarGroup(
+    maxDisplay: 3,
+    avatars: [
+      JustAvatar(
+        name: 'Sara Wijaya',
+        style: JustAvatarStyle(
+          borderColor: colors.surface,
+          borderWidth: 2.0,
+        ),
+      ),
+      const JustAvatar(name: 'Budi Santoso'),
+      const JustAvatar(name: 'Citra Dewi'),
+      const JustAvatar(name: 'Dedi Setiadi'),
+    ],
+  );
+}
+```
 
 ---
 

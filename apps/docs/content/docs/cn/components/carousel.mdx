@@ -19,6 +19,14 @@ description: "\u9ad8\u6027\u80fd\u3001\u89e6\u63a7\u53cb\u597d\u7684\u8f6e\u64ad
 
 ---
 
+## &#28155;&#21152;&#21040;&#20320;&#30340;&#39033;&#30446;
+
+CLI &#20250;&#23558;&#28304;&#30721;&#20889;&#20837;&#20320;&#30340;&#32452;&#20214;&#30446;&#24405;&#65292;&#19981;&#20250;&#20462;&#25913; `pubspec.yaml`&#12290;
+
+```bash
+justui add carousel
+```
+
 ## &#29992;&#27861;
 
 ### &#22522;&#30784;&#29992;&#27861;
@@ -95,6 +103,36 @@ Widget buildAdvancedCarousel(BuildContext context) {
 | `autoScroll`       | `Duration?`                      | `null`                   | &#33258;&#21160;&#20999;&#25442;&#30340;&#38388;&#38548;&#26102;&#38388;&#12290;&#29992;&#25143;&#20132;&#20114;&#26102;&#20250;&#33258;&#21160;&#26242;&#20572;&#12290;                                                               |
 | `showArrows`       | `bool?`                          | `null`                   | &#26174;&#24335;&#23637;&#31034;&#25110;&#38544;&#34255;&#26700;&#38754;&#31471;&#30340;&#19978;&#19968;&#39029;/&#19979;&#19968;&#39029;&#23548;&#33322;&#25353;&#38062;&#12290;                                                      |
 | `onPageChanged`    | `ValueChanged<int>?`             | `null`                   | &#27599;&#24403;&#28608;&#27963;&#24187;&#28783;&#29255;&#32034;&#24341;&#21457;&#29983;&#21464;&#21270;&#26102;&#25191;&#34892;&#30340;&#22238;&#35843;&#20989;&#25968;&#12290;                                                       |
+
+---
+
+## &#20027;&#39064;
+
+`JustCarouselTheme`&#65288;&#21035;&#21517; `JustCarouselThemeData`&#65289;&#32487;&#25215;&#33258; `ThemeExtension<JustCarouselTheme>`&#65292;&#29992;&#20110;&#20026;&#20840;&#23616;&#36718;&#25773;&#35774;&#32622;&#40664;&#35748;&#20540;&#12290;&#35843;&#29992; `JustCarouselTheme.fromTheme(theme)` &#21487;&#20174; `JustThemeData` &#33258;&#21160;&#22635;&#20805;&#39068;&#33394;&#21644;&#22278;&#35282;&#65288;`indicatorColor: colors.borderControl`&#12289;`activeIndicatorColor: colors.inverse`&#12289;`indicatorRadius: radius`&#12289;`arrowColor: colors.surface`&#12289;`activeArrowColor: colors.textPrimary`&#12289;`arrowRadius: radius`&#65289;&#12290;
+
+- **&#20027;&#39064;&#23383;&#27573;**&#65306;`style` (`JustCarouselStyle?`)&#12289;`viewportFraction` (`1.0`)&#12289;`animationDuration` (`300ms`)&#12289;`animationCurve` (`Curves.easeInOut`)&#12289;`indicator` (`.dots`)&#12289;`indicatorPosition` (`.inside`)&#12289;`transition` (`.slide`)&#12289;`indicatorColor`&#12289;`activeIndicatorColor`&#12289;`indicatorSize` (`8.0`)&#12289;`activeIndicatorSize` (`8.0`)&#12289;`indicatorSpacing` (`8.0`)&#12289;`indicatorRadius`&#12289;`autoScroll`&#12289;`interactiveIndicators` (`true`)&#12289;`enableMouseWheel` (`true`)&#12289;`enableKeyboardNavigation` (`true`)&#12289;`showArrows` (`false`)&#12289;`arrowColor`&#12289;`activeArrowColor`&#12289;`arrowSize` (`36.0`) &#21644; `arrowRadius`&#12290;
+- **&#23454;&#20363;&#35206;&#30422;**&#65306;`JustCarouselStyle` &#25552;&#20379;&#30456;&#21516;&#30340; 21 &#20010;&#21487;&#31354;&#23383;&#27573;&#12290;
+- **&#35299;&#26512;&#39034;&#24207;**&#65306;&#32452;&#20214;&#30452;&#25509;&#23646;&#24615;&#65288;&#33509;&#24050;&#20256;&#20837;&#65289; -> `widget.style` -> `JustCarouselTheme.style` -> `JustCarouselTheme` &#23383;&#27573; -> &#20196;&#29260;&#40664;&#35748;&#20540;&#65288;`colors.borderControl`&#12289;`colors.inverse`&#12289;`preset.resolveBorderRadius(context.justRadius)`&#65289;&#12290;
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/carousel/just_carousel_theme.dart';
+
+ThemeData buildCarouselTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustCarouselTheme.fromTheme(justTheme).copyWith(
+        indicator: .line,
+        indicatorPosition: .outside,
+        showArrows: true,
+        indicatorSpacing: 6.0,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

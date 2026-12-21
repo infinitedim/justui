@@ -210,6 +210,37 @@ class _CheckoutActionsState extends State<CheckoutActions> {
 | `style`        | `JustButtonStyle?`  | `null`                 | Meng-override gaya desain tombol ikon secara spesifik.                                       |
 | `enableHaptic` | `bool?`             | `null`                 | Mengaktifkan umpan balik getaran ringan (_haptic feedback_) saat tombol ditekan.             |
 
+## Tema
+
+Daftarkan `JustButtonTheme` (alias `JustButtonThemeData`) sebagai `ThemeExtension` untuk mengatur nilai bawaan global bagi `JustButton` dan `JustIconButton`:
+
+- **Field `JustButtonTheme`**: `primaryStyle`, `secondaryStyle`, `ghostStyle`, `destructiveStyle`, `linkStyle` (masing-masing `JustButtonStyle?`), serta `enableHaptic` (`bool?`). `styleFor(variant)` mengembalikan gaya untuk `JustButtonVariant` yang aktif.
+- **Field `JustButtonStyle`**: `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, `padding`, `textStyle`, dan `elevation`. (`JustIconButton` membaca `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, dan `elevation`; `padding` dan `textStyle` tidak dibaca.)
+- **Urutan prioritas**: `style` pada instance -> `JustButtonTheme.styleFor(variant)` -> nilai bawaan `JustThemeData` (`colors`, `radius`, `shadows`, `presetTokens`). Haptik mengikuti `enableHaptic` pada instance -> `JustButtonTheme.enableHaptic` -> `presetTokens.selectionHapticDefault`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button_style.dart';
+import 'package:your_app/widgets/button/just_button_theme.dart';
+
+ThemeData buildButtonTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: const [
+      JustButtonTheme(
+        primaryStyle: JustButtonStyle(
+          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+          padding: EdgeInsets.symmetric(horizontal: 20.0),
+        ),
+        enableHaptic: false,
+      ),
+    ],
+  );
+}
+```
+
 ## Preset visual
 
 Default memakai sudut membulat dan mengecilkan tombol ke 97% saat ditekan. Neobrutalism memakai sudut siku-siku untuk `JustButton` secara bawaan, dengan garis tepi setebal 2,5 piksel logis pada varian yang menampilkannya. Saat ditekan, tombol bergeser dan bayangan jatuhnya menghilang jika ada.

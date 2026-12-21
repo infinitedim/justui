@@ -19,6 +19,14 @@ Komponen `JustCarousel` menyediakan peragaan slide yang dioptimalkan untuk inter
 
 ---
 
+## Tambahkan ke proyek
+
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
+
+```bash
+justui add carousel
+```
+
 ## Penggunaan
 
 ### Penggunaan Dasar
@@ -95,6 +103,36 @@ Widget buildAdvancedCarousel(BuildContext context) {
 | `autoScroll`       | `Duration?`               | `null`            | Interval durasi pergantian otomatis antar slide. Berhenti saat interaksi pengguna.    |
 | `showArrows`       | `bool?`                   | `null`            | Menampilkan atau menyembunyikan tombol navigasi panah kiri/kanan.                     |
 | `onPageChanged`    | `ValueChanged<int>?`      | `null`            | Callback yang dipanggil setiap kali indeks halaman aktif berganti.                    |
+
+---
+
+## Tema
+
+`JustCarouselTheme` (alias `JustCarouselThemeData`) memperluas `ThemeExtension<JustCarouselTheme>` untuk mengatur nilai bawaan carousel di seluruh aplikasi. Gunakan `JustCarouselTheme.fromTheme(theme)` untuk mengisi warna dan radius dari `JustThemeData` (`indicatorColor: colors.borderControl`, `activeIndicatorColor: colors.inverse`, `indicatorRadius: radius`, `arrowColor: colors.surface`, `activeArrowColor: colors.textPrimary`, `arrowRadius: radius`).
+
+- **Field tema**: `style` (`JustCarouselStyle?`), `viewportFraction` (`1.0`), `animationDuration` (`300ms`), `animationCurve` (`Curves.easeInOut`), `indicator` (`.dots`), `indicatorPosition` (`.inside`), `transition` (`.slide`), `indicatorColor`, `activeIndicatorColor`, `indicatorSize` (`8.0`), `activeIndicatorSize` (`8.0`), `indicatorSpacing` (`8.0`), `indicatorRadius`, `autoScroll`, `interactiveIndicators` (`true`), `enableMouseWheel` (`true`), `enableKeyboardNavigation` (`true`), `showArrows` (`false`), `arrowColor`, `activeArrowColor`, `arrowSize` (`36.0`), dan `arrowRadius`.
+- **Override per instance**: `JustCarouselStyle` menyediakan 21 field nullable yang sama.
+- **Urutan prioritas**: properti langsung pada widget (jika diisi) -> `widget.style` -> `JustCarouselTheme.style` -> field `JustCarouselTheme` -> nilai bawaan token (`colors.borderControl`, `colors.inverse`, `preset.resolveBorderRadius(context.justRadius)`).
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/carousel/just_carousel_theme.dart';
+
+ThemeData buildCarouselTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustCarouselTheme.fromTheme(justTheme).copyWith(
+        indicator: .line,
+        indicatorPosition: .outside,
+        showArrows: true,
+        indicatorSpacing: 6.0,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

@@ -19,6 +19,14 @@ The `JustCarousel` component offers a touch-optimized slide showcase built direc
 
 ---
 
+## Add to your project
+
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
+
+```bash
+justui add carousel
+```
+
 ## Usage
 
 ### Basic Usage
@@ -95,6 +103,36 @@ Widget buildAdvancedCarousel(BuildContext context) {
 | `autoScroll`       | `Duration?`               | `null`            | Interval between automatic transitions. Pauses on user interaction.           |
 | `showArrows`       | `bool?`                   | `null`            | Explicitly displays or hides desktop next/previous navigation buttons.        |
 | `onPageChanged`    | `ValueChanged<int>?`      | `null`            | Callback executed whenever the active slide index changes.                    |
+
+---
+
+## Theming
+
+`JustCarouselTheme` (alias `JustCarouselThemeData`) extends `ThemeExtension<JustCarouselTheme>` and configures carousel defaults across your app. Call `JustCarouselTheme.fromTheme(theme)` to populate colors and radii from `JustThemeData` (`indicatorColor: colors.borderControl`, `activeIndicatorColor: colors.inverse`, `indicatorRadius: radius`, `arrowColor: colors.surface`, `activeArrowColor: colors.textPrimary`, `arrowRadius: radius`).
+
+- **Theme fields**: `style` (`JustCarouselStyle?`), `viewportFraction` (`1.0`), `animationDuration` (`300ms`), `animationCurve` (`Curves.easeInOut`), `indicator` (`.dots`), `indicatorPosition` (`.inside`), `transition` (`.slide`), `indicatorColor`, `activeIndicatorColor`, `indicatorSize` (`8.0`), `activeIndicatorSize` (`8.0`), `indicatorSpacing` (`8.0`), `indicatorRadius`, `autoScroll`, `interactiveIndicators` (`true`), `enableMouseWheel` (`true`), `enableKeyboardNavigation` (`true`), `showArrows` (`false`), `arrowColor`, `activeArrowColor`, `arrowSize` (`36.0`), and `arrowRadius`.
+- **Per-instance overrides**: `JustCarouselStyle` mirrors the same 21 nullable fields.
+- **Resolution order**: direct widget prop (when provided) -> `widget.style` -> `JustCarouselTheme.style` -> `JustCarouselTheme` fields -> token defaults (`colors.borderControl`, `colors.inverse`, `preset.resolveBorderRadius(context.justRadius)`).
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/carousel/just_carousel_theme.dart';
+
+ThemeData buildCarouselTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustCarouselTheme.fromTheme(justTheme).copyWith(
+        indicator: .line,
+        indicatorPosition: .outside,
+        showArrows: true,
+        indicatorSpacing: 6.0,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

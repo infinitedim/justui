@@ -210,6 +210,37 @@ class _CheckoutActionsState extends State<CheckoutActions> {
 | `style`        | `JustButtonStyle?`  | `null`   | 针对图标按钮覆盖设计样式。                                                      |
 | `enableHaptic` | `bool?`             | `null`   | 按下按钮时启用轻微触觉反馈。                                                    |
 
+## 主题
+
+将 `JustButtonTheme`（别名 `JustButtonThemeData`）注册为 `ThemeExtension`，即可为 `JustButton` 和 `JustIconButton` 设置全局默认样式：
+
+- **`JustButtonTheme` 字段**：`primaryStyle`、`secondaryStyle`、`ghostStyle`、`destructiveStyle`、`linkStyle`（均为 `JustButtonStyle?`）以及 `enableHaptic`（`bool?`）。`styleFor(variant)` 返回当前 `JustButtonVariant` 对应的覆盖样式。
+- **`JustButtonStyle` 字段**：`backgroundColor`、`foregroundColor`、`borderColor`、`borderRadius`、`padding`、`textStyle` 和 `elevation`。（`JustIconButton` 读取 `backgroundColor`、`foregroundColor`、`borderColor`、`borderRadius` 和 `elevation`，不读取 `padding` 和 `textStyle`。）
+- **解析顺序**：实例 `style` -> `JustButtonTheme.styleFor(variant)` -> `JustThemeData` 默认值（`colors`、`radius`、`shadows`、`presetTokens`）。触觉反馈顺序为：实例 `enableHaptic` -> `JustButtonTheme.enableHaptic` -> `presetTokens.selectionHapticDefault`。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button_style.dart';
+import 'package:your_app/widgets/button/just_button_theme.dart';
+
+ThemeData buildButtonTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: const [
+      JustButtonTheme(
+        primaryStyle: JustButtonStyle(
+          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+          padding: EdgeInsets.symmetric(horizontal: 20.0),
+        ),
+        enableHaptic: false,
+      ),
+    ],
+  );
+}
+```
+
 ## &#x89C6;&#x89C9;&#x9884;&#x8BBE;
 
 Default &#x4F7F;&#x7528;&#x5706;&#x89D2;&#xFF0C;&#x6309;&#x4E0B;&#x65F6;&#x6309;&#x94AE;&#x7F29;&#x653E;&#x5230; 97%&#x3002;Neobrutalism &#x9ED8;&#x8BA4;&#x4E3A; `JustButton` &#x4F7F;&#x7528;&#x76F4;&#x89D2;&#xFF0C;&#x9700;&#x8981;&#x663E;&#x793A;&#x8FB9;&#x6846;&#x7684;&#x53D8;&#x4F53;&#x4F7F;&#x7528; 2.5 &#x4E2A;&#x903B;&#x8F91;&#x50CF;&#x7D20;&#x7684;&#x8FB9;&#x6846;&#x3002;&#x6309;&#x4E0B;&#x6309;&#x94AE;&#x65F6;&#xFF0C;&#x6309;&#x94AE;&#x4F1A;&#x79FB;&#x52A8;&#xFF0C;&#x539F;&#x6709;&#x7684;&#x504F;&#x79FB;&#x9634;&#x5F71;&#x4F1A;&#x6D88;&#x5931;&#x3002;

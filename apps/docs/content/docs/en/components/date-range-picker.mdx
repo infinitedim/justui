@@ -18,6 +18,14 @@ The `JustDateRangePicker` component provides an intuitive multi-day selection ex
 
 ---
 
+## Add to your project
+
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
+
+```bash
+justui add date-range-picker
+```
+
 ## Usage
 
 ### Basic Usage
@@ -86,6 +94,37 @@ Widget buildAdvancedDateRangePicker(BuildContext context, JustDateTimeRange? ran
 | `firstDayOfWeek`  | `int`                              | `7`           | First day of week (1 = Monday, 7 = Sunday).                               |
 | `style`           | `JustDatePickerStyle?`             | `null`        | Visual styling overrides for range highlight fills and endpoints.         |
 | `enableHaptic`    | `bool?`                            | `null`        | Controls haptic feedback on boundary selection.                           |
+
+---
+
+## Theming
+
+`JustDateRangePicker` shares `JustDatePickerTheme` and `JustDatePickerStyle` from the `date-picker` component through the internal `DatePickerCalendar` widget (there is no separate `JustDateRangePickerTheme` class):
+
+- **Calendar container**: Resolves `backgroundColor`, `borderColor`, `borderRadius`, and `padding` in order: instance `style` -> `JustDatePickerTheme.inlineStyle` -> `JustThemeData` defaults (`colors.raised`, `presetTokens.resolveContainerBorderColor(colors)`, `presetTokens.resolveBorderRadius(radius)`, `EdgeInsets.all(spacing.md)`). `modalStyle`, `dropdownStyle`, and `JustDatePickerTheme.enableHaptic` are declared on `JustDatePickerTheme` but are not currently read by `DatePickerCalendar` (`enableHaptic` falls back from the widget prop directly to `presetTokens.selectionHapticDefault`).
+- **Presets column**: Reads `colors.raised`, `colors.hoverFill`, `colors.textPrimary`, `typo.bodySm`, `spacing.xs`, `spacing.sm`, `radius.sm`, and `presetTokens` (`resolveBorderRadius`, `resolveContainerBorderColor`, `containerBorderWidth`) directly from `JustThemeData`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/date-picker/just_date_picker_style.dart';
+import 'package:your_app/widgets/date-picker/just_date_picker_theme.dart';
+
+ThemeData buildDateRangePickerTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: const [
+      JustDatePickerTheme(
+        inlineStyle: JustDatePickerStyle(
+          borderRadius: BorderRadius.all(Radius.circular(12.0)),
+          padding: EdgeInsets.all(16.0),
+        ),
+      ),
+    ],
+  );
+}
+```
 
 ---
 

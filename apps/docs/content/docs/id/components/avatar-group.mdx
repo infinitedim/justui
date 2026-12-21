@@ -18,6 +18,14 @@ Komponen `JustAvatarGroup` menampilkan sekelompok avatar pengguna yang saling be
 
 ---
 
+## Tambahkan ke proyek
+
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
+
+```bash
+justui add avatar-group
+```
+
 ## Penggunaan
 
 ### Penggunaan Dasar
@@ -101,6 +109,43 @@ Widget buildAdvancedAvatarGroup(BuildContext context) {
 | `maxDisplay` | `int`              | `3`           | Jumlah maksimum avatar yang dirender sebelum menampilkan lencana `+N`.  |
 | `overlap`    | `double`           | `8.0`         | Jarak piksel tumpang tindih antar avatar yang berdekatan.               |
 | `size`       | `JustAvatarSize`   | `.md`         | Klasifikasi ukuran yang diterapkan ke seluruh avatar di dalam kelompok. |
+
+---
+
+## Tema
+
+`JustAvatarGroup` tidak memiliki ekstensi `JustAvatarGroupTheme`. Komponen ini membaca `context.justColors` dan `context.justPresetTokens` langsung dari `JustThemeData`:
+
+- **Item yang ditampilkan**: Setiap `JustAvatar` mempertahankan `border`, `backgroundColor`, `shape`, dan `style` (`JustAvatarStyle`: `backgroundColor`, `foregroundColor`, `borderColor`, `borderWidth`) masing-masing. Jika item tidak mengisi `border`, grup memasang `BorderSide(color: colors.canvas, width: presetTokens.containerBorderWidth)` sebagai cincin pemisah.
+- **Lencana sisa (`+N`)**: Dirender sebagai `JustAvatar` dengan `backgroundColor: colors.sunken`, `shape` mengikuti `avatars.first.shape` (atau `.circle`), dan garis pemisah `colors.canvas` dengan ketebalan `presetTokens.containerBorderWidth`.
+- **Token item**: Warna, radius sudut (`radius.full` untuk lingkaran, `radius.xl` untuk persegi bersudut), dan warna indikator status berasal dari `JustAvatar` yang membaca `context.justColors`, `context.justRadius`, dan `context.justPresetTokens`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/avatar/just_avatar_style.dart';
+import 'package:your_app/widgets/avatar-group/just_avatar_group.dart';
+
+Widget buildThemedAvatarGroup(BuildContext context) {
+  final colors = context.justColors;
+  return JustAvatarGroup(
+    maxDisplay: 3,
+    avatars: [
+      JustAvatar(
+        name: 'Sara Wijaya',
+        style: JustAvatarStyle(
+          borderColor: colors.surface,
+          borderWidth: 2.0,
+        ),
+      ),
+      const JustAvatar(name: 'Budi Santoso'),
+      const JustAvatar(name: 'Citra Dewi'),
+      const JustAvatar(name: 'Dedi Setiadi'),
+    ],
+  );
+}
+```
 
 ---
 

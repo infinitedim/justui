@@ -210,6 +210,37 @@ class _CheckoutActionsState extends State<CheckoutActions> {
 | `style`        | `JustButtonStyle?`  | `null`        | Overrides the icon button design style specifically.                                      |
 | `enableHaptic` | `bool?`             | `null`        | Enables light haptic feedback when the button is pressed.                                 |
 
+## Theming
+
+Register `JustButtonTheme` (alias `JustButtonThemeData`) as a `ThemeExtension` to set global defaults for `JustButton` and `JustIconButton`:
+
+- **`JustButtonTheme` fields**: `primaryStyle`, `secondaryStyle`, `ghostStyle`, `destructiveStyle`, `linkStyle` (each `JustButtonStyle?`), and `enableHaptic` (`bool?`). `styleFor(variant)` returns the override for the active `JustButtonVariant`.
+- **`JustButtonStyle` fields**: `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, `padding`, `textStyle`, and `elevation`. (`JustIconButton` reads `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, and `elevation`; it ignores `padding` and `textStyle`.)
+- **Resolution order**: instance `style` -> `JustButtonTheme.styleFor(variant)` -> `JustThemeData` defaults (`colors`, `radius`, `shadows`, `presetTokens`). Haptics resolve as instance `enableHaptic` -> `JustButtonTheme.enableHaptic` -> `presetTokens.selectionHapticDefault`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button_style.dart';
+import 'package:your_app/widgets/button/just_button_theme.dart';
+
+ThemeData buildButtonTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: const [
+      JustButtonTheme(
+        primaryStyle: JustButtonStyle(
+          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+          padding: EdgeInsets.symmetric(horizontal: 20.0),
+        ),
+        enableHaptic: false,
+      ),
+    ],
+  );
+}
+```
+
 ## Visual presets
 
 Default uses rounded corners and scales the button to 97% when pressed. Neobrutalism gives `JustButton` square corners by default and uses a 2.5-logical-pixel border on variants that draw one. Pressing shifts the button and removes its offset shadow when present.
