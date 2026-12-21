@@ -15,9 +15,9 @@ JustUI separates motion timing, curves, and spring physics into compile-time tok
 | `slow` | `400` ms | Page transitions and longer path animations |
 | `slower` | `600` ms | Sequential or orchestrated transitions |
 
-### Distance Scaling (`JustDuration.scaleForDistance`)
+### Distance Scaling
 
-When an element travels a variable pixel distance, compute a clamped duration from velocity:
+Use `JustDuration.scaleForDistance` when an element travels a variable pixel distance to compute a clamped duration from velocity:
 
 ```dart
 static Duration scaleForDistance(

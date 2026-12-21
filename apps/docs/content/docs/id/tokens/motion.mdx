@@ -15,9 +15,9 @@ JustUI memisahkan durasi gerak, curve, dan fisika spring ke dalam kelas token wa
 | `slow` | `400` ms | Transisi halaman dan animasi jalur panjang |
 | `slower` | `600` ms | Transisi berurutan atau terorkestrasi |
 
-### Skala Jarak (`JustDuration.scaleForDistance`)
+### Skala Jarak
 
-Saat elemen berpindah dengan jarak piksel yang berubah-ubah, hitung durasi terbatasi berdasarkan kecepatan:
+Saat elemen berpindah dengan jarak piksel yang berubah-ubah, gunakan `JustDuration.scaleForDistance` untuk menghitung durasi terbatasi berdasarkan kecepatan:
 
 ```dart
 static Duration scaleForDistance(

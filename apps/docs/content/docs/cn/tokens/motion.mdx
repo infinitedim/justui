@@ -15,9 +15,9 @@ JustUI 将动效时长、曲线和弹簧物理拆分为编译期令牌类，并�
 | `slow` | `400` ms | 页面过渡与长路径动画 |
 | `slower` | `600` ms | 顺序或编排过渡 |
 
-### 按距离缩放（`JustDuration.scaleForDistance`）
+### 按距离缩放
 
-元素移动距离不固定时，可按速度计算并限制在上下界内的时长：
+元素移动距离不固定时，可使用 `JustDuration.scaleForDistance` 按速度计算并限制在上下界内的时长：
 
 ```dart
 static Duration scaleForDistance(
