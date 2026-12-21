@@ -1,6 +1,6 @@
 ---
-title: "表单与校验"
-description: "使用 Flutter Form 和可访问的错误播报来校验 JustFormInput、JustSelect 及其他 JustUI 表单控件。"
+title: '表单与校验'
+description: '使用 Flutter Form 和可访问的错误播报来校验 JustFormInput、JustSelect 及其他 JustUI 表单控件。'
 ---
 
 JustUI 直接集成 Flutter 的 `Form` 和 `FormField` API，而不引入独立的表单状态管理器。不同控件的内置校验支持程度不同。
@@ -9,12 +9,12 @@ JustUI 直接集成 Flutter 的 `Form` 和 `FormField` API，而不引入独立�
 
 设计表单前，请先确认各控件对 `validator`、`errorText` 和 `FormField` 的支持情况：
 
-| 控件 | `errorText` | `validator` / `FormField` 包装 | 说明 |
-| --- | --- | --- | --- |
-| `JustInput` | 支持 | 不支持（请使用 `JustFormInput`） | 通过 `SemanticsService.announce` 播报 `errorText` |
-| `JustFormInput` | 由 `FormField` 管理 | 支持 (`FormField<String>`) | 支持 `.text`、`.password`、`.search`、`.number`、`.textarea`、`.otp` |
-| `JustSelect` | 支持 | 不支持 | 在 `Form` 中校验时请用 `FormField<T>` 包裹 |
-| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | 不支持 | 不支持 | 请用 `FormField<T>` 包裹并在控件下方渲染错误文本 |
+| 控件                                                                                                                                 | `errorText`         | `validator` / `FormField` 包装   | 说明                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | -------------------------------- | -------------------------------------------------------------------- |
+| `JustInput`                                                                                                                          | 支持                | 不支持（请使用 `JustFormInput`） | 通过 `SemanticsService.announce` 播报 `errorText`                    |
+| `JustFormInput`                                                                                                                      | 由 `FormField` 管理 | 支持 (`FormField<String>`)       | 支持 `.text`、`.password`、`.search`、`.number`、`.textarea`、`.otp` |
+| `JustSelect`                                                                                                                         | 支持                | 不支持                           | 在 `Form` 中校验时请用 `FormField<T>` 包裹                           |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | 不支持              | 不支持                           | 请用 `FormField<T>` 包裹并在控件下方渲染错误文本                     |
 
 ## 使用 `JustFormInput`
 

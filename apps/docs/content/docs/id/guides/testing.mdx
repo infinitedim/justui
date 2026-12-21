@@ -68,10 +68,10 @@ void main() {
 
 Extension `JustColorAccessibility` pada `Color` menyediakan tiga helper untuk unit test:
 
-| Method | Signature | Ambang batas |
-| --- | --- | --- |
-| `contrastRatioWith` | `double contrastRatioWith(Color other)` | Mengembalikan `1.0` sampai `21.0` |
-| `isAccessibleWith` | `bool isAccessibleWith(Color other, {bool isLargeText = false})` | WCAG AA: `4.5:1` normal, `3.0:1` besar |
+| Method                | Signature                                                              | Ambang batas                            |
+| --------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
+| `contrastRatioWith`   | `double contrastRatioWith(Color other)`                                | Mengembalikan `1.0` sampai `21.0`       |
+| `isAccessibleWith`    | `bool isAccessibleWith(Color other, {bool isLargeText = false})`       | WCAG AA: `4.5:1` normal, `3.0:1` besar  |
 | `isAccessibleAaaWith` | `bool isAccessibleAaaWith(Color background, {bool largeText = false})` | WCAG AAA: `7.0:1` normal, `4.5:1` besar |
 
 Perhatikan perbedaan nama parameter: `isAccessibleWith` memakai `isLargeText`, sedangkan `isAccessibleAaaWith` memakai `largeText`.

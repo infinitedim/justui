@@ -9,14 +9,14 @@ JustUI memodelkan elevasi lewat `JustShadowScheme` dan memilih skemanya secara o
 
 `InkShadowScheme(colors, brightness)` membentuk satu lapisan bayangan tinta dari `colors.textPrimary` (`#11100f` di mode terang, `#f1f0ee` di mode gelap) dengan **alpha 6% di mode terang** dan **alpha 40% di mode gelap**. Level `xs` dan `sm` datar (`const <BoxShadow>[]`). Untuk `md` sampai `xxl`, `blurRadius` bernilai `2x` elevasi dengan `spreadRadius: 0.0`.
 
-| Tier | Elevasi | Offset `(x, y)` | Blur | Spread | Alpha Terang | Alpha Gelap |
-| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| `xs` | Datar | `const <BoxShadow>[]` | - | - | - | - |
-| `sm` | Datar | `const <BoxShadow>[]` | - | - | - | - |
-| `md` | `4.0` dp | `(0.0, 4.0)` | `8.0` dp | `0.0` dp | `6%` | `40%` |
-| `lg` | `10.0` dp | `(0.0, 10.0)` | `20.0` dp | `0.0` dp | `6%` | `40%` |
-| `xl` | `20.0` dp | `(0.0, 20.0)` | `40.0` dp | `0.0` dp | `6%` | `40%` |
-| `xxl` | `25.0` dp | `(0.0, 25.0)` | `50.0` dp | `0.0` dp | `6%` | `40%` |
+| Tier  | Elevasi   | Offset `(x, y)`       | Blur      | Spread   | Alpha Terang | Alpha Gelap |
+| :---- | :-------- | :-------------------- | :-------- | :------- | :----------- | :---------- |
+| `xs`  | Datar     | `const <BoxShadow>[]` | -         | -        | -            | -           |
+| `sm`  | Datar     | `const <BoxShadow>[]` | -         | -        | -            | -           |
+| `md`  | `4.0` dp  | `(0.0, 4.0)`          | `8.0` dp  | `0.0` dp | `6%`         | `40%`       |
+| `lg`  | `10.0` dp | `(0.0, 10.0)`         | `20.0` dp | `0.0` dp | `6%`         | `40%`       |
+| `xl`  | `20.0` dp | `(0.0, 20.0)`         | `40.0` dp | `0.0` dp | `6%`         | `40%`       |
+| `xxl` | `25.0` dp | `(0.0, 25.0)`         | `50.0` dp | `0.0` dp | `6%`         | `40%`       |
 
 Konstanta statis waktu kompilasi juga tersedia di `JustShadows` (`xs`..`xxl` memakai `JustBrandPalette.inkShadowLight` dan `xsDark`..`xxlDark` memakai `JustBrandPalette.inkShadowDark`, keduanya berbasis `n174` `#11100f`).
 
@@ -24,14 +24,14 @@ Konstanta statis waktu kompilasi juga tersedia di `JustShadows` (`xs`..`xxl` mem
 
 `NeobrutalismShadowScheme` menggambar bayangan tinta solid dengan offset tanpa blur. Saat dibuat oleh `NeobrutalismPresetTokens`, `shadowColor` diambil dari `colors.textPrimary`; pemanggilan konstruktor langsung default ke `JustBrandPalette.n174`.
 
-| Tier | Offset `(x, y)` | Blur | Spread | Peran / Penggunaan |
-| :-- | :-- | :-- | :-- | :-- |
-| `xs` | `(2.0, 2.0)` dp | `0.0` dp | `0.0` dp | Kedalaman sekunder tipis |
-| `sm` | `(4.0, 4.0)` dp | `0.0` dp | `0.0` dp | Kontrol primer Rule A |
-| `md` | `(6.0, 6.0)` dp | `0.0` dp | `0.0` dp | Card terangkat dan popover |
-| `lg` | `(8.0, 8.0)` dp | `0.0` dp | `0.0` dp | Menu dan dialog |
-| `xl` | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | Modal |
-| `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | Sheet melayang dan toast |
+| Tier  | Offset `(x, y)`   | Blur     | Spread   | Peran / Penggunaan         |
+| :---- | :---------------- | :------- | :------- | :------------------------- |
+| `xs`  | `(2.0, 2.0)` dp   | `0.0` dp | `0.0` dp | Kedalaman sekunder tipis   |
+| `sm`  | `(4.0, 4.0)` dp   | `0.0` dp | `0.0` dp | Kontrol primer Rule A      |
+| `md`  | `(6.0, 6.0)` dp   | `0.0` dp | `0.0` dp | Card terangkat dan popover |
+| `lg`  | `(8.0, 8.0)` dp   | `0.0` dp | `0.0` dp | Menu dan dialog            |
+| `xl`  | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | Modal                      |
+| `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | Sheet melayang dan toast   |
 
 Di Neobrutalism, menekan kontrol Rule A menggeser widget mengisi offset ketika bayangannya hilang. Memanggil `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed)` bersama `theme.buildPressEffect(...)` menjaga translasi dan hilangnya bayangan tetap selaras di kedua preset (di `default`, `buildPressEffect` mengecilkan skala ke `0.97` dan `resolveShadows` mempertahankan daftar bayangan dasar).
 

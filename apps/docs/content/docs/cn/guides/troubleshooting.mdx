@@ -1,6 +1,6 @@
 ---
-title: "故障排查与常见问题"
-description: "排查环境检查结果、CLI 退出码、字体注册、自适应 Material 导入以及本地更新冲突。"
+title: '故障排查与常见问题'
+description: '排查环境检查结果、CLI 退出码、字体注册、自适应 Material 导入以及本地更新冲突。'
 ---
 
 先在 Flutter 项目根目录运行 CLI 诊断命令：
@@ -11,31 +11,31 @@ justui doctor
 
 ## `justui doctor` 检查项
 
-| 类别 | 检查项 | 含义 |
-| --- | --- | --- |
-| Toolchain | `Flutter SDK` / `Dart SDK` | 确认 `PATH` 中可访问 `flutter` 和 `dart` |
-| Project | `pubspec.yaml` | 验证命令是否在 Flutter 项目根目录运行 |
-| Dependencies | `JustUI Packages` | 若 `pubspec.yaml` 缺少 `just_ui_tokens` 或 `just_ui_core` 则发出警告 |
-| Configuration | `justui.config.yaml` | 确认项目已完成初始化 |
-| Directory | `Components` / `Tokens` / `Shared` | 检查磁盘上是否存在 `components_dir`、`tokens_dir` 和 `shared_dir` |
-| Design Tokens | `Ink and Paper Roles` | 检测在 Ink and Paper 之前复制的令牌（`color_tokens.dart` / `color_schemes.dart`） |
+| 类别          | 检查项                                          | 含义                                                                               |
+| ------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Toolchain     | `Flutter SDK` / `Dart SDK`                      | 确认 `PATH` 中可访问 `flutter` 和 `dart`                                           |
+| Project       | `pubspec.yaml`                                  | 验证命令是否在 Flutter 项目根目录运行                                              |
+| Dependencies  | `JustUI Packages`                               | 若 `pubspec.yaml` 缺少 `just_ui_tokens` 或 `just_ui_core` 则发出警告               |
+| Configuration | `justui.config.yaml`                            | 确认项目已完成初始化                                                               |
+| Directory     | `Components` / `Tokens` / `Shared`              | 检查磁盘上是否存在 `components_dir`、`tokens_dir` 和 `shared_dir`                  |
+| Design Tokens | `Ink and Paper Roles`                           | 检测在 Ink and Paper 之前复制的令牌（`color_tokens.dart` / `color_schemes.dart`）  |
 | Design Tokens | `Plus Jakarta Sans Font` / `IBM Plex Mono Font` | 检查 `pubspec.yaml` 中的字体注册，除非已在 `lib/core/theme/just_theme.dart` 中覆盖 |
-| Configuration | `Dart Target` | 报告 `primary (Dart 3.10+)` 或 `standard` 构造函数语法目标 |
-| Registry | `Registry Source` / `Registry Index` | 报告 `official` 或 `custom`、`trusted` 或 `untrusted` 以及索引可达性 |
+| Configuration | `Dart Target`                                   | 报告 `primary (Dart 3.10+)` 或 `standard` 构造函数语法目标                         |
+| Registry      | `Registry Source` / `Registry Index`            | 报告 `official` 或 `custom`、`trusted` 或 `untrusted` 以及索引可达性               |
 
 ## CLI 退出码
 
 脚本和 CI 任务可以根据 CLI 定义的退出码进行分支处理：
 
-| 退出码 | 含义 | 常规处理 |
-| --- | --- | --- |
-| `0` | 成功 | 继续执行 |
-| `1` | 一般错误（JSON 解析、组件不存在、IO） | 查看终端输出的错误信息 |
-| `2` | 用法错误或无 TTY 环境下触发交互提示 | 修正参数，或在非交互式 Shell 中传入 `-y` |
-| `3` | 网络错误、registry 不可达或非 2xx HTTP 响应 | 检查网络连接、代理设置或 `registry_url` |
-| `4` | 完整性校验失败（SHA-256 校验和或签名不匹配） | 立即停止并在重试前核实 registry 来源 |
-| `5` | 文件冲突 | 运行 `justui diff` 并解决本地修改 |
-| `130` | 用户取消 | 准备好后重新运行 |
+| 退出码 | 含义                                         | 常规处理                                 |
+| ------ | -------------------------------------------- | ---------------------------------------- |
+| `0`    | 成功                                         | 继续执行                                 |
+| `1`    | 一般错误（JSON 解析、组件不存在、IO）        | 查看终端输出的错误信息                   |
+| `2`    | 用法错误或无 TTY 环境下触发交互提示          | 修正参数，或在非交互式 Shell 中传入 `-y` |
+| `3`    | 网络错误、registry 不可达或非 2xx HTTP 响应  | 检查网络连接、代理设置或 `registry_url`  |
+| `4`    | 完整性校验失败（SHA-256 校验和或签名不匹配） | 立即停止并在重试前核实 registry 来源     |
+| `5`    | 文件冲突                                     | 运行 `justui diff` 并解决本地修改        |
+| `130`  | 用户取消                                     | 准备好后重新运行                         |
 
 ## 常见问题
 

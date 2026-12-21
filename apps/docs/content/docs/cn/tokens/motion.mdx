@@ -7,13 +7,13 @@ JustUI 将动效时长、曲线和弹簧物理拆分为编译期令牌类，并�
 
 ## 1. 时长（`JustDuration`）
 
-| 令牌 | 时长 | 主要用途 |
-| :-- | :-- | :-- |
-| `instant` | `50` ms | 激活与按压反馈 |
-| `fast` | `150` ms | 悬停与焦点过渡 |
-| `normal` | `250` ms | 折叠、开关与缩放过渡 |
-| `slow` | `400` ms | 页面过渡与长路径动画 |
-| `slower` | `600` ms | 顺序或编排过渡 |
+| 令牌      | 时长     | 主要用途             |
+| :-------- | :------- | :------------------- |
+| `instant` | `50` ms  | 激活与按压反馈       |
+| `fast`    | `150` ms | 悬停与焦点过渡       |
+| `normal`  | `250` ms | 折叠、开关与缩放过渡 |
+| `slow`    | `400` ms | 页面过渡与长路径动画 |
+| `slower`  | `600` ms | 顺序或编排过渡       |
 
 ### 按距离缩放
 
@@ -32,38 +32,38 @@ static Duration scaleForDistance(
 
 ## 2. 缓动曲线（`JustCurves`）
 
-| 令牌 | 定义 | 作用 |
-| :-- | :-- | :-- |
-| `emphasized` | `Cubic(0.2, 0.0, 0.0, 1.0)` | 屏幕内移动 |
-| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0)` | 进入视口 |
-| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15)` | 离开视口 |
-| `standard` | `Cubic(0.2, 0.0, 0.0, 1.0)` | 细微交互 |
-| `standardDecelerate` | `Cubic(0.0, 0.0, 0.2, 1.0)` | 常用进入过渡 |
-| `sharp` | `Cubic(0.4, 0.0, 0.6, 1.0)` | 快速关闭 |
-| `spring` | `Cubic(0.34, 1.56, 0.64, 1.0)` | 低过冲弹性缓动 |
-| `mechanical` | `Curves.linear` | `neobrutalism` 使用的线性曲线 |
+| 令牌                   | 定义                           | 作用                          |
+| :--------------------- | :----------------------------- | :---------------------------- |
+| `emphasized`           | `Cubic(0.2, 0.0, 0.0, 1.0)`    | 屏幕内移动                    |
+| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0)`   | 进入视口                      |
+| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15)`   | 离开视口                      |
+| `standard`             | `Cubic(0.2, 0.0, 0.0, 1.0)`    | 细微交互                      |
+| `standardDecelerate`   | `Cubic(0.0, 0.0, 0.2, 1.0)`    | 常用进入过渡                  |
+| `sharp`                | `Cubic(0.4, 0.0, 0.6, 1.0)`    | 快速关闭                      |
+| `spring`               | `Cubic(0.34, 1.56, 0.64, 1.0)` | 低过冲弹性缓动                |
+| `mechanical`           | `Curves.linear`                | `neobrutalism` 使用的线性曲线 |
 
 兼容别名指向 emphasized 曲线：`default_`（`emphasized`）、`enter`（`emphasizedDecelerate`）和 `exit`（`emphasizedAccelerate`）。
 
 ## 3. 弹簧物理（`JustSpring`）
 
-| 令牌 | 质量 | 刚度 | 阻尼 | 主要用途 |
-| :-- | :-- | :-- | :-- | :-- |
-| `snappy` | `1.0` | `400.0` | `30.0` | 控件、开关与微手势 |
-| `smooth` | `1.0` | `220.0` | `25.0` | 模态框、卡片与抽屉拖动 |
-| `expressive` | `1.0` | `180.0` | `14.0` | 带回弹的手势动画 |
+| 令牌         | 质量  | 刚度    | 阻尼   | 主要用途               |
+| :----------- | :---- | :------ | :----- | :--------------------- |
+| `snappy`     | `1.0` | `400.0` | `30.0` | 控件、开关与微手势     |
+| `smooth`     | `1.0` | `220.0` | `25.0` | 模态框、卡片与抽屉拖动 |
+| `expressive` | `1.0` | `180.0` | `14.0` | 带回弹的手势动画       |
 
 ## 4. 动效配置（`JustMotionProfile`）
 
 `JustMotionProfile` 包含 `instant`、`fast`、`normal`、`slow`、`slower`、`defaultCurve`、`enter`、`exit`、`spring`、`sharp` 和 `springPhysics`。
 
-| 配置 | `instant / fast / normal / slow / slower` | `defaultCurve` | `enter / exit` | `springPhysics` |
-| :-- | :-- | :-- | :-- | :-- |
-| `standard` | `50 / 150 / 250 / 400 / 600` ms | `JustCurves.default_` | `JustCurves.enter` / `exit` | `JustSpring.snappy` |
-| `expressive` | `50 / 200 / 350 / 500 / 700` ms | `Curves.easeInOutBack` | `Curves.easeOutBack` / `easeInBack` | `JustSpring.expressive` |
-| `compact` | `50 / 100 / 180 / 300 / 450` ms | `Curves.easeOutQuad` | `Curves.easeOutCubic` / `easeInCubic` | `JustSpring.snappy` |
-| `neobrutalism` | `40 / 100 / 150 / 250 / 400` ms | `Curves.linear` | `Curves.easeOutQuad` / `easeInQuad` | `mass: 0.5, stiffness: 600, damping: 40` |
-| `reduced` | `0 / 0 / 0 / 0 / 0` ms | `Curves.linear` | `Curves.linear` / `linear` | `mass: 1.0, stiffness: 1000, damping: 100` |
+| 配置           | `instant / fast / normal / slow / slower` | `defaultCurve`         | `enter / exit`                        | `springPhysics`                            |
+| :------------- | :---------------------------------------- | :--------------------- | :------------------------------------ | :----------------------------------------- |
+| `standard`     | `50 / 150 / 250 / 400 / 600` ms           | `JustCurves.default_`  | `JustCurves.enter` / `exit`           | `JustSpring.snappy`                        |
+| `expressive`   | `50 / 200 / 350 / 500 / 700` ms           | `Curves.easeInOutBack` | `Curves.easeOutBack` / `easeInBack`   | `JustSpring.expressive`                    |
+| `compact`      | `50 / 100 / 180 / 300 / 450` ms           | `Curves.easeOutQuad`   | `Curves.easeOutCubic` / `easeInCubic` | `JustSpring.snappy`                        |
+| `neobrutalism` | `40 / 100 / 150 / 250 / 400` ms           | `Curves.linear`        | `Curves.easeOutQuad` / `easeInQuad`   | `mass: 0.5, stiffness: 600, damping: 40`   |
+| `reduced`      | `0 / 0 / 0 / 0 / 0` ms                    | `Curves.linear`        | `Curves.linear` / `linear`            | `mass: 1.0, stiffness: 1000, damping: 100` |
 
 `JustMotionProfile.resolve(context)` 会检查 `MediaQuery.disableAnimationsOf(context)`，在启用减弱动态效果时返回 `JustMotionProfile.reduced`。`JustMotionProfile.neobrutalism` 还会将 `sharp` 设为 `Curves.linear`、`spring` 设为 `Curves.easeOutBack`；`JustMotionProfile.compact` 将 `spring` 设为 `Curves.easeOutBack`；`JustMotionProfile.reduced` 将所有曲线设为 `Curves.linear`。
 

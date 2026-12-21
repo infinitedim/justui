@@ -7,16 +7,16 @@ JustUI is a polyglot monorepo distributed shadcn-style: the Rust CLI copies comp
 
 ## Monorepo structure
 
-| Path | Stack | Role |
-| --- | --- | --- |
-| `packages/tokens` | Dart | Tokens, OKLCH/HSLuv color engines, motion, typography (`just_ui_tokens`) |
-| `packages/core` | Flutter | Theme engine and components (`just_ui_core`) |
-| `packages/cli` | Rust | `justui` CLI: init, add, diff, update, preset, create, doctor, upgrade |
-| `registry/` | JSON + Dart | Generated registry consumed by the CLI |
-| `apps/docs` | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | Docs site and landing page |
-| `apps/showcase` | Flutter (Wasm) | Multi-view embed bridge for live component previews |
-| `apps/sandbox` | Flutter | Generated CLI output verification app |
-| `tools/` | Dart, Bash | Token generator, registry checksums, changeset checks |
+| Path              | Stack                                           | Role                                                                     |
+| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
+| `packages/tokens` | Dart                                            | Tokens, OKLCH/HSLuv color engines, motion, typography (`just_ui_tokens`) |
+| `packages/core`   | Flutter                                         | Theme engine and components (`just_ui_core`)                             |
+| `packages/cli`    | Rust                                            | `justui` CLI: init, add, diff, update, preset, create, doctor, upgrade   |
+| `registry/`       | JSON + Dart                                     | Generated registry consumed by the CLI                                   |
+| `apps/docs`       | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | Docs site and landing page                                               |
+| `apps/showcase`   | Flutter (Wasm)                                  | Multi-view embed bridge for live component previews                      |
+| `apps/sandbox`    | Flutter                                         | Generated CLI output verification app                                    |
+| `tools/`          | Dart, Bash                                      | Token generator, registry checksums, changeset checks                    |
 
 ## Toolchain versions
 

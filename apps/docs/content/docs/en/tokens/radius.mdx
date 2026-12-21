@@ -9,16 +9,16 @@ JustUI defines corner rounding with compile-time constants in `JustRadius` and `
 
 Use `JustRadius` when a widget expects a `Radius`, or `JustBorderRadius` when it expects a `BorderRadius` without repeating `.all(...)`.
 
-| Token | Value | Primary Use |
-| :-- | :-- | :-- |
-| `none` | `0.0` px | Sharp corners (`.zero`), default container shape in `neobrutalism` |
-| `xs` | `2.0` px | Subtle inner elements |
-| `sm` | `4.0` px | Badges and tags |
-| `md` | `8.0` px | Buttons, inputs, and checkboxes |
-| `lg` | `12.0` px | Cards and banners |
-| `xl` | `16.0` px | Dialogs and sheets |
-| `xxl` | `24.0` px | Bottom sheets and large modals |
-| `full` | `9999.0` px | Avatars, pills, and circular indicators |
+| Token  | Value       | Primary Use                                                        |
+| :----- | :---------- | :----------------------------------------------------------------- |
+| `none` | `0.0` px    | Sharp corners (`.zero`), default container shape in `neobrutalism` |
+| `xs`   | `2.0` px    | Subtle inner elements                                              |
+| `sm`   | `4.0` px    | Badges and tags                                                    |
+| `md`   | `8.0` px    | Buttons, inputs, and checkboxes                                    |
+| `lg`   | `12.0` px   | Cards and banners                                                  |
+| `xl`   | `16.0` px   | Dialogs and sheets                                                 |
+| `xxl`  | `24.0` px   | Bottom sheets and large modals                                     |
+| `full` | `9999.0` px | Avatars, pills, and circular indicators                            |
 
 ## 2. Radius Schemes (`JustRadiusScheme`)
 
@@ -27,16 +27,16 @@ Use `JustRadius` when a widget expects a `Radius`, or `JustBorderRadius` when it
 - `DefaultRadiusScheme`: returns the fixed `JustRadius` constants above. This is the default scheme in `JustThemeData.inkAndPaper`.
 - `FluidRadiusScheme`: linearly interpolates corners between `640.0` px (`JustBreakpoints.sm`) and `1024.0` px (`JustBreakpoints.lg`) via `resolve(double width)`.
 
-| Token | At 640.0 px | At 1024.0 px |
-| :-- | :-- | :-- |
-| `none` | `0.0` px | `0.0` px |
-| `xs` | `1.5` px | `2.0` px |
-| `sm` | `3.0` px | `4.0` px |
-| `md` | `6.0` px | `8.0` px |
-| `lg` | `8.0` px | `12.0` px |
-| `xl` | `12.0` px | `16.0` px |
-| `xxl` | `16.0` px | `24.0` px |
-| `full` | `9999.0` px | `9999.0` px |
+| Token  | At 640.0 px | At 1024.0 px |
+| :----- | :---------- | :----------- |
+| `none` | `0.0` px    | `0.0` px     |
+| `xs`   | `1.5` px    | `2.0` px     |
+| `sm`   | `3.0` px    | `4.0` px     |
+| `md`   | `6.0` px    | `8.0` px     |
+| `lg`   | `8.0` px    | `12.0` px    |
+| `xl`   | `12.0` px   | `16.0` px    |
+| `xxl`  | `16.0` px   | `24.0` px    |
+| `full` | `9999.0` px | `9999.0` px  |
 
 `JustThemeProvider` calls `resolvedTheme.radius.resolve(width)` using the current `MediaQuery` width (defaulting to `1024.0` px when unavailable).
 
@@ -44,11 +44,11 @@ Use `JustRadius` when a widget expects a `Radius`, or `JustBorderRadius` when it
 
 Presets resolve container corners through `JustPresetTokens.resolveBorderRadius`:
 
-| Shape | `default` (`JustThemePreset.default_`) | `neobrutalism` (`JustThemePreset.neobrutalism`) |
-| :-- | :-- | :-- |
-| Standard container | `BorderRadius.all(radius.md)` | `BorderRadius.zero` (sharp corners) |
-| Pill (`isPill: true`) | `BorderRadius.all(radius.full)` | `BorderRadius.all(radius.full)` |
-| Circle (`isCircle: true`) | `BorderRadius.all(radius.full)` | `BorderRadius.all(radius.full)` |
+| Shape                     | `default` (`JustThemePreset.default_`) | `neobrutalism` (`JustThemePreset.neobrutalism`) |
+| :------------------------ | :------------------------------------- | :---------------------------------------------- |
+| Standard container        | `BorderRadius.all(radius.md)`          | `BorderRadius.zero` (sharp corners)             |
+| Pill (`isPill: true`)     | `BorderRadius.all(radius.full)`        | `BorderRadius.all(radius.full)`                 |
+| Circle (`isCircle: true`) | `BorderRadius.all(radius.full)`        | `BorderRadius.all(radius.full)`                 |
 
 Avatars, radio dots, pill buttons, and status indicators stay fully rounded in both presets while cards, inputs, and standard buttons switch to sharp corners under `neobrutalism`.
 

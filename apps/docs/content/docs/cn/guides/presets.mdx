@@ -1,6 +1,6 @@
 ---
-title: "预设"
-description: "对比 Default 和 Neobrutalism 预设，了解 JustPresetTokens，并通过 CLI 安全切换预设。"
+title: '预设'
+description: '对比 Default 和 Neobrutalism 预设，了解 JustPresetTokens，并通过 CLI 安全切换预设。'
 ---
 
 JustUI 在同一套 Ink and Paper 颜色角色上提供两种视觉预设：`default` 和 `neobrutalism`。组件通过 `JustPresetTokens` 契约读取视觉差异，而不是直接判断预设名称。
@@ -9,42 +9,42 @@ JustUI 在同一套 Ink and Paper 颜色角色上提供两种视觉预设：`def
 
 两种预设（`JustThemePreset.default_` 与 `JustThemePreset.neobrutalism`）共享相同的中性色调、语义颜色角色和字体族（`PlusJakartaSans` 与 `IBMPlexMono`）。它们在边框宽度、圆角半径、阴影几何、动效配置、按压反馈和选中状态行为上有所不同。
 
-| 令牌 | Default | Neobrutalism |
-| --- | --- | --- |
-| 主要强调<br />`primaryEmphasis` | `inverseFill`<br />（背景 `inverse`，前景 `onInverse`） | `elevatedSurface`<br />（背景 `surface`，边框 `textPrimary`，阴影 4.0 dp） |
-| 标准边框<br />`borderWidth` | `1.0` dp | `2.5` dp |
-| 容器边框<br />`containerBorderWidth` | `1.0` dp | `2.5` dp |
-| 强调边框<br />`emphasizedBorderWidth` | `2.0` dp | `3.0` dp |
-| 错误边框<br />`errorBorderWidth` | `2.0` dp | `3.0` dp |
-| 焦点环/间距<br />`focusRingWidth` / `focusRingGap` | `2.0` dp / `2.0` dp | `2.5` dp / `2.0` dp |
-| 容器边框色<br />`resolveContainerBorderColor` | `colors.borderSubtle` | `colors.textPrimary` |
-| 控件边框色<br />`resolveControlBorderColor` | `colors.borderControl` | `colors.textPrimary` |
-| 圆角半径<br />`resolveBorderRadius` | `radius.md`<br />（胶囊/圆形：`radius.full`） | `.zero`<br />（胶囊/圆形：`radius.full`） |
-| 阴影偏移<br />`shadowOffset` | `.zero` | `Offset(4.0, 4.0)` |
-| 次要阴影<br />`secondaryShadowDepth` | `0.0` dp | `2.0` dp |
-| 选中去阴影<br />`selectedDropsShadow` | `false` | `true` |
-| 主标签字重<br />`primaryLabelWeight` | `.w500` | `.w700` |
-| 按压效果<br />`buildPressEffect` | `AnimatedScale`<br />（`0.97`） | `AnimatedContainer`<br />平移 `(4.0, 4.0)` |
-| 默认动效<br />`defaultMotion` | `JustMotionProfile`<br />`.standard`（`50/150/250ms`） | `JustMotionProfile`<br />`.neobrutalism`（`40/100/150ms`, linear） |
-| 选择/滑块触觉反馈 | `false` | `true` |
-| 骨架屏动画<br />`usePulsingSkeleton` | 扫光闪烁（`false`） | 透明度脉冲（`true`） |
+| 令牌                                               | Default                                                 | Neobrutalism                                                               |
+| -------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 主要强调<br />`primaryEmphasis`                    | `inverseFill`<br />（背景 `inverse`，前景 `onInverse`） | `elevatedSurface`<br />（背景 `surface`，边框 `textPrimary`，阴影 4.0 dp） |
+| 标准边框<br />`borderWidth`                        | `1.0` dp                                                | `2.5` dp                                                                   |
+| 容器边框<br />`containerBorderWidth`               | `1.0` dp                                                | `2.5` dp                                                                   |
+| 强调边框<br />`emphasizedBorderWidth`              | `2.0` dp                                                | `3.0` dp                                                                   |
+| 错误边框<br />`errorBorderWidth`                   | `2.0` dp                                                | `3.0` dp                                                                   |
+| 焦点环/间距<br />`focusRingWidth` / `focusRingGap` | `2.0` dp / `2.0` dp                                     | `2.5` dp / `2.0` dp                                                        |
+| 容器边框色<br />`resolveContainerBorderColor`      | `colors.borderSubtle`                                   | `colors.textPrimary`                                                       |
+| 控件边框色<br />`resolveControlBorderColor`        | `colors.borderControl`                                  | `colors.textPrimary`                                                       |
+| 圆角半径<br />`resolveBorderRadius`                | `radius.md`<br />（胶囊/圆形：`radius.full`）           | `.zero`<br />（胶囊/圆形：`radius.full`）                                  |
+| 阴影偏移<br />`shadowOffset`                       | `.zero`                                                 | `Offset(4.0, 4.0)`                                                         |
+| 次要阴影<br />`secondaryShadowDepth`               | `0.0` dp                                                | `2.0` dp                                                                   |
+| 选中去阴影<br />`selectedDropsShadow`              | `false`                                                 | `true`                                                                     |
+| 主标签字重<br />`primaryLabelWeight`               | `.w500`                                                 | `.w700`                                                                    |
+| 按压效果<br />`buildPressEffect`                   | `AnimatedScale`<br />（`0.97`）                         | `AnimatedContainer`<br />平移 `(4.0, 4.0)`                                 |
+| 默认动效<br />`defaultMotion`                      | `JustMotionProfile`<br />`.standard`（`50/150/250ms`）  | `JustMotionProfile`<br />`.neobrutalism`（`40/100/150ms`, linear）         |
+| 选择/滑块触觉反馈                                  | `false`                                                 | `true`                                                                     |
+| 骨架屏动画<br />`usePulsingSkeleton`               | 扫光闪烁（`false`）                                     | 透明度脉冲（`true`）                                                       |
 
 ## 组件级别差异
 
 `JustPresetTokens` 还会调整部分交互组件的几何参数：
 
-| 组件 | Default | Neobrutalism |
-| --- | --- | --- |
-| 滑块轨道高度 (`sm` / `md` / `lg`) | `4.0` / `6.0` / `8.0` dp | `6.0` / `10.0` / `14.0` dp |
-| 滑块拇指尺寸 (`sm` / `md` / `lg`) | `14.0` / `20.0` / `26.0` dp | `16.0` / `22.0` / `28.0` dp |
-| 进度条描边宽度 (`sm` / `md` / `lg`) | `2.0` / `3.0` / `4.0` dp | `3.0` / `4.0` / `5.0` dp |
-| 进度条标签字重 | `.w500` | `.w700` |
-| 分隔线厚度 | 基础值 | 最小 `2.0` dp |
-| 标签页指示器厚度 | `2.0` dp | `4.0` dp |
-| 日期选择器单元格 / 选中形态 | `40.0` dp，圆形 | `42.0` dp，直角 |
-| 时间选择器滚轮行高 / 选中形态 | `44.0` dp，圆形 | `48.0` dp，直角 |
-| 焦点过渡时长 | `150ms` | `50ms` |
-| 下拉菜单打开时长 / 曲线 | `200ms`，`Curves.easeOut` | `80ms`，`Curves.linear` |
+| 组件                                | Default                     | Neobrutalism                |
+| ----------------------------------- | --------------------------- | --------------------------- |
+| 滑块轨道高度 (`sm` / `md` / `lg`)   | `4.0` / `6.0` / `8.0` dp    | `6.0` / `10.0` / `14.0` dp  |
+| 滑块拇指尺寸 (`sm` / `md` / `lg`)   | `14.0` / `20.0` / `26.0` dp | `16.0` / `22.0` / `28.0` dp |
+| 进度条描边宽度 (`sm` / `md` / `lg`) | `2.0` / `3.0` / `4.0` dp    | `3.0` / `4.0` / `5.0` dp    |
+| 进度条标签字重                      | `.w500`                     | `.w700`                     |
+| 分隔线厚度                          | 基础值                      | 最小 `2.0` dp               |
+| 标签页指示器厚度                    | `2.0` dp                    | `4.0` dp                    |
+| 日期选择器单元格 / 选中形态         | `40.0` dp，圆形             | `42.0` dp，直角             |
+| 时间选择器滚轮行高 / 选中形态       | `44.0` dp，圆形             | `48.0` dp，直角             |
+| 焦点过渡时长                        | `150ms`                     | `50ms`                      |
+| 下拉菜单打开时长 / 曲线             | `200ms`，`Curves.easeOut`   | `80ms`，`Curves.linear`     |
 
 ## 在代码中选择预设
 

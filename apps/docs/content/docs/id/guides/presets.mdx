@@ -9,42 +9,42 @@ JustUI menyediakan dua visual preset di atas color roles Ink and Paper yang sama
 
 Kedua preset (`JustThemePreset.default_` dan `JustThemePreset.neobrutalism`) memakai neutral tint, semantic color roles, dan font family yang sama (`PlusJakartaSans` dan `IBMPlexMono`). Perbedaannya ada di ketebalan border, corner radius, geometri shadow, motion profile, efek tekan, dan perilaku state terpilih.
 
-| Token | Default | Neobrutalism |
-| --- | --- | --- |
-| Primary emphasis<br />`primaryEmphasis` | `inverseFill`<br />(bg `inverse`, fg `onInverse`) | `elevatedSurface`<br />(bg `surface`, border `textPrimary`, shadow 4.0 dp) |
-| Border width<br />`borderWidth` | `1.0` dp | `2.5` dp |
-| Container border<br />`containerBorderWidth` | `1.0` dp | `2.5` dp |
-| Emphasized border<br />`emphasizedBorderWidth` | `2.0` dp | `3.0` dp |
-| Error border<br />`errorBorderWidth` | `2.0` dp | `3.0` dp |
-| Focus ring / gap<br />`focusRingWidth` / `focusRingGap` | `2.0` dp / `2.0` dp | `2.5` dp / `2.0` dp |
-| Container border color<br />`resolveContainerBorderColor` | `colors.borderSubtle` | `colors.textPrimary` |
-| Control border color<br />`resolveControlBorderColor` | `colors.borderControl` | `colors.textPrimary` |
-| Corner radius<br />`resolveBorderRadius` | `radius.md`<br />(pill/circle: `radius.full`) | `.zero`<br />(pill/circle: `radius.full`) |
-| Shadow offset<br />`shadowOffset` | `.zero` | `Offset(4.0, 4.0)` |
-| Secondary shadow<br />`secondaryShadowDepth` | `0.0` dp | `2.0` dp |
-| Selected drops shadow<br />`selectedDropsShadow` | `false` | `true` |
-| Primary label weight<br />`primaryLabelWeight` | `.w500` | `.w700` |
-| Press effect<br />`buildPressEffect` | `AnimatedScale`<br />(`0.97`) | `AnimatedContainer`<br />translate `(4.0, 4.0)` |
-| Default motion<br />`defaultMotion` | `JustMotionProfile`<br />`.standard` (`50/150/250ms`) | `JustMotionProfile`<br />`.neobrutalism` (`40/100/150ms`, linear) |
-| Haptic selection / slider | `false` | `true` |
-| Animasi skeleton<br />`usePulsingSkeleton` | Shimmer sweep (`false`) | Opacity pulse (`true`) |
+| Token                                                     | Default                                               | Neobrutalism                                                               |
+| --------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| Primary emphasis<br />`primaryEmphasis`                   | `inverseFill`<br />(bg `inverse`, fg `onInverse`)     | `elevatedSurface`<br />(bg `surface`, border `textPrimary`, shadow 4.0 dp) |
+| Border width<br />`borderWidth`                           | `1.0` dp                                              | `2.5` dp                                                                   |
+| Container border<br />`containerBorderWidth`              | `1.0` dp                                              | `2.5` dp                                                                   |
+| Emphasized border<br />`emphasizedBorderWidth`            | `2.0` dp                                              | `3.0` dp                                                                   |
+| Error border<br />`errorBorderWidth`                      | `2.0` dp                                              | `3.0` dp                                                                   |
+| Focus ring / gap<br />`focusRingWidth` / `focusRingGap`   | `2.0` dp / `2.0` dp                                   | `2.5` dp / `2.0` dp                                                        |
+| Container border color<br />`resolveContainerBorderColor` | `colors.borderSubtle`                                 | `colors.textPrimary`                                                       |
+| Control border color<br />`resolveControlBorderColor`     | `colors.borderControl`                                | `colors.textPrimary`                                                       |
+| Corner radius<br />`resolveBorderRadius`                  | `radius.md`<br />(pill/circle: `radius.full`)         | `.zero`<br />(pill/circle: `radius.full`)                                  |
+| Shadow offset<br />`shadowOffset`                         | `.zero`                                               | `Offset(4.0, 4.0)`                                                         |
+| Secondary shadow<br />`secondaryShadowDepth`              | `0.0` dp                                              | `2.0` dp                                                                   |
+| Selected drops shadow<br />`selectedDropsShadow`          | `false`                                               | `true`                                                                     |
+| Primary label weight<br />`primaryLabelWeight`            | `.w500`                                               | `.w700`                                                                    |
+| Press effect<br />`buildPressEffect`                      | `AnimatedScale`<br />(`0.97`)                         | `AnimatedContainer`<br />translate `(4.0, 4.0)`                            |
+| Default motion<br />`defaultMotion`                       | `JustMotionProfile`<br />`.standard` (`50/150/250ms`) | `JustMotionProfile`<br />`.neobrutalism` (`40/100/150ms`, linear)          |
+| Haptic selection / slider                                 | `false`                                               | `true`                                                                     |
+| Animasi skeleton<br />`usePulsingSkeleton`                | Shimmer sweep (`false`)                               | Opacity pulse (`true`)                                                     |
 
 ## Perbedaan di level komponen
 
 `JustPresetTokens` juga menyesuaikan geometri pada beberapa komponen interaktif:
 
-| Komponen | Default | Neobrutalism |
-| --- | --- | --- |
-| Tinggi track slider (`sm` / `md` / `lg`) | `4.0` / `6.0` / `8.0` dp | `6.0` / `10.0` / `14.0` dp |
-| Ukuran thumb slider (`sm` / `md` / `lg`) | `14.0` / `20.0` / `26.0` dp | `16.0` / `22.0` / `28.0` dp |
-| Stroke width progress (`sm` / `md` / `lg`) | `2.0` / `3.0` / `4.0` dp | `3.0` / `4.0` / `5.0` dp |
-| Label weight progress | `.w500` | `.w700` |
-| Ketebalan separator | Nilai dasar | Minimum `2.0` dp |
-| Ketebalan tab indicator | `2.0` dp | `4.0` dp |
-| Ukuran sel / seleksi date picker | `40.0` dp, bulat | `42.0` dp, sudut tajam |
-| Tinggi baris spinner / seleksi time picker | `44.0` dp, bulat | `48.0` dp, sudut tajam |
-| Durasi transisi fokus | `150ms` | `50ms` |
-| Durasi / curve buka dropdown | `200ms`, `Curves.easeOut` | `80ms`, `Curves.linear` |
+| Komponen                                   | Default                     | Neobrutalism                |
+| ------------------------------------------ | --------------------------- | --------------------------- |
+| Tinggi track slider (`sm` / `md` / `lg`)   | `4.0` / `6.0` / `8.0` dp    | `6.0` / `10.0` / `14.0` dp  |
+| Ukuran thumb slider (`sm` / `md` / `lg`)   | `14.0` / `20.0` / `26.0` dp | `16.0` / `22.0` / `28.0` dp |
+| Stroke width progress (`sm` / `md` / `lg`) | `2.0` / `3.0` / `4.0` dp    | `3.0` / `4.0` / `5.0` dp    |
+| Label weight progress                      | `.w500`                     | `.w700`                     |
+| Ketebalan separator                        | Nilai dasar                 | Minimum `2.0` dp            |
+| Ketebalan tab indicator                    | `2.0` dp                    | `4.0` dp                    |
+| Ukuran sel / seleksi date picker           | `40.0` dp, bulat            | `42.0` dp, sudut tajam      |
+| Tinggi baris spinner / seleksi time picker | `44.0` dp, bulat            | `48.0` dp, sudut tajam      |
+| Durasi transisi fokus                      | `150ms`                     | `50ms`                      |
+| Durasi / curve buka dropdown               | `200ms`, `Curves.easeOut`   | `80ms`, `Curves.linear`     |
 
 ## Memilih preset lewat kode
 

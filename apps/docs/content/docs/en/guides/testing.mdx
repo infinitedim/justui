@@ -68,10 +68,10 @@ void main() {
 
 The `JustColorAccessibility` extension on `Color` provides three helpers for unit tests:
 
-| Method | Signature | Threshold |
-| --- | --- | --- |
-| `contrastRatioWith` | `double contrastRatioWith(Color other)` | Returns `1.0` to `21.0` |
-| `isAccessibleWith` | `bool isAccessibleWith(Color other, {bool isLargeText = false})` | WCAG AA: `4.5:1` normal, `3.0:1` large |
+| Method                | Signature                                                              | Threshold                               |
+| --------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
+| `contrastRatioWith`   | `double contrastRatioWith(Color other)`                                | Returns `1.0` to `21.0`                 |
+| `isAccessibleWith`    | `bool isAccessibleWith(Color other, {bool isLargeText = false})`       | WCAG AA: `4.5:1` normal, `3.0:1` large  |
 | `isAccessibleAaaWith` | `bool isAccessibleAaaWith(Color background, {bool largeText = false})` | WCAG AAA: `7.0:1` normal, `4.5:1` large |
 
 Notice the parameter name difference: `isAccessibleWith` takes `isLargeText`, while `isAccessibleAaaWith` takes `largeText`.

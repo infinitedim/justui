@@ -11,31 +11,31 @@ justui doctor
 
 ## Yang diperiksa oleh `justui doctor`
 
-| Kategori | Pemeriksaan | Arti |
-| --- | --- | --- |
-| Toolchain | `Flutter SDK` / `Dart SDK` | Memastikan `flutter` dan `dart` tersedia di `PATH` |
-| Project | `pubspec.yaml` | Memastikan perintah dijalankan di root proyek Flutter |
-| Dependencies | `JustUI Packages` | Memberi peringatan jika `just_ui_tokens` atau `just_ui_core` tidak ada di `pubspec.yaml` |
-| Configuration | `justui.config.yaml` | Memastikan proyek sudah diinisialisasi |
-| Directory | `Components` / `Tokens` / `Shared` | Mengecek apakah `components_dir`, `tokens_dir`, dan `shared_dir` ada di disk |
-| Design Tokens | `Ink and Paper Roles` | Mendeteksi token yang disalin sebelum Ink and Paper (`color_tokens.dart` / `color_schemes.dart`) |
+| Kategori      | Pemeriksaan                                     | Arti                                                                                               |
+| ------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Toolchain     | `Flutter SDK` / `Dart SDK`                      | Memastikan `flutter` dan `dart` tersedia di `PATH`                                                 |
+| Project       | `pubspec.yaml`                                  | Memastikan perintah dijalankan di root proyek Flutter                                              |
+| Dependencies  | `JustUI Packages`                               | Memberi peringatan jika `just_ui_tokens` atau `just_ui_core` tidak ada di `pubspec.yaml`           |
+| Configuration | `justui.config.yaml`                            | Memastikan proyek sudah diinisialisasi                                                             |
+| Directory     | `Components` / `Tokens` / `Shared`              | Mengecek apakah `components_dir`, `tokens_dir`, dan `shared_dir` ada di disk                       |
+| Design Tokens | `Ink and Paper Roles`                           | Mendeteksi token yang disalin sebelum Ink and Paper (`color_tokens.dart` / `color_schemes.dart`)   |
 | Design Tokens | `Plus Jakarta Sans Font` / `IBM Plex Mono Font` | Mengecek registrasi font di `pubspec.yaml` kecuali di-override di `lib/core/theme/just_theme.dart` |
-| Configuration | `Dart Target` | Melaporkan sintaks konstruktor `primary (Dart 3.10+)` atau `standard` |
-| Registry | `Registry Source` / `Registry Index` | Melaporkan `official` vs `custom`, `trusted` vs `untrusted`, dan keterjangkauan index |
+| Configuration | `Dart Target`                                   | Melaporkan sintaks konstruktor `primary (Dart 3.10+)` atau `standard`                              |
+| Registry      | `Registry Source` / `Registry Index`            | Melaporkan `official` vs `custom`, `trusted` vs `untrusted`, dan keterjangkauan index              |
 
 ## Exit code CLI
 
 Script dan CI job bisa bercabang berdasarkan exit code yang didefinisikan oleh CLI:
 
-| Kode | Arti | Langkah umum |
-| --- | --- | --- |
-| `0` | Berhasil | Lanjutkan |
-| `1` | Error umum (parse JSON, komponen tidak ditemukan, IO) | Cek pesan error yang tercetak |
-| `2` | Usage error atau prompt interaktif tanpa TTY | Perbaiki flag atau tambahkan `-y` di shell non-interaktif |
-| `3` | Error jaringan, registry tidak terjangkau, atau HTTP non-2xx | Cek koneksi, proxy, atau `registry_url` |
-| `4` | Kegagalan integrity (SHA-256 checksum atau signature mismatch) | Hentikan dan verifikasi sumber registry sebelum mencoba ulang |
-| `5` | File conflict | Jalankan `justui diff` dan selesaikan perubahan lokal |
-| `130` | Dibatalkan user | Jalankan ulang saat siap |
+| Kode  | Arti                                                           | Langkah umum                                                  |
+| ----- | -------------------------------------------------------------- | ------------------------------------------------------------- |
+| `0`   | Berhasil                                                       | Lanjutkan                                                     |
+| `1`   | Error umum (parse JSON, komponen tidak ditemukan, IO)          | Cek pesan error yang tercetak                                 |
+| `2`   | Usage error atau prompt interaktif tanpa TTY                   | Perbaiki flag atau tambahkan `-y` di shell non-interaktif     |
+| `3`   | Error jaringan, registry tidak terjangkau, atau HTTP non-2xx   | Cek koneksi, proxy, atau `registry_url`                       |
+| `4`   | Kegagalan integrity (SHA-256 checksum atau signature mismatch) | Hentikan dan verifikasi sumber registry sebelum mencoba ulang |
+| `5`   | File conflict                                                  | Jalankan `justui diff` dan selesaikan perubahan lokal         |
+| `130` | Dibatalkan user                                                | Jalankan ulang saat siap                                      |
 
 ## Pertanyaan yang sering muncul
 

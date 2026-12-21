@@ -11,31 +11,31 @@ justui doctor
 
 ## What `justui doctor` checks
 
-| Category | Check | Meaning |
-| --- | --- | --- |
-| Toolchain | `Flutter SDK` / `Dart SDK` | Confirms `flutter` and `dart` are reachable on `PATH` |
-| Project | `pubspec.yaml` | Verifies the command runs in a Flutter project root |
-| Dependencies | `JustUI Packages` | Warns if `just_ui_tokens` or `just_ui_core` are absent from `pubspec.yaml` |
-| Configuration | `justui.config.yaml` | Confirms project initialization |
-| Directory | `Components` / `Tokens` / `Shared` | Checks whether `components_dir`, `tokens_dir`, and `shared_dir` exist on disk |
-| Design Tokens | `Ink and Paper Roles` | Detects tokens copied before Ink and Paper (`color_tokens.dart` / `color_schemes.dart`) |
+| Category      | Check                                           | Meaning                                                                                       |
+| ------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Toolchain     | `Flutter SDK` / `Dart SDK`                      | Confirms `flutter` and `dart` are reachable on `PATH`                                         |
+| Project       | `pubspec.yaml`                                  | Verifies the command runs in a Flutter project root                                           |
+| Dependencies  | `JustUI Packages`                               | Warns if `just_ui_tokens` or `just_ui_core` are absent from `pubspec.yaml`                    |
+| Configuration | `justui.config.yaml`                            | Confirms project initialization                                                               |
+| Directory     | `Components` / `Tokens` / `Shared`              | Checks whether `components_dir`, `tokens_dir`, and `shared_dir` exist on disk                 |
+| Design Tokens | `Ink and Paper Roles`                           | Detects tokens copied before Ink and Paper (`color_tokens.dart` / `color_schemes.dart`)       |
 | Design Tokens | `Plus Jakarta Sans Font` / `IBM Plex Mono Font` | Checks `pubspec.yaml` font registration unless overridden in `lib/core/theme/just_theme.dart` |
-| Configuration | `Dart Target` | Reports `primary (Dart 3.10+)` or `standard` constructor syntax |
-| Registry | `Registry Source` / `Registry Index` | Reports `official` vs `custom`, `trusted` vs `untrusted`, and index reachability |
+| Configuration | `Dart Target`                                   | Reports `primary (Dart 3.10+)` or `standard` constructor syntax                               |
+| Registry      | `Registry Source` / `Registry Index`            | Reports `official` vs `custom`, `trusted` vs `untrusted`, and index reachability              |
 
 ## CLI exit codes
 
 Scripts and CI jobs can branch on the exit codes defined by the CLI:
 
-| Code | Meaning | Typical action |
-| --- | --- | --- |
-| `0` | Success | Continue |
-| `1` | General error (JSON parse, missing component, IO) | Inspect the printed error message |
-| `2` | Usage error or interactive prompt without a TTY | Fix flags or pass `-y` in non-interactive shells |
-| `3` | Network error, unreachable registry, or non-2xx HTTP response | Check connectivity, proxy settings, or `registry_url` |
-| `4` | Integrity failure (SHA-256 checksum or signature mismatch) | Stop and verify the registry source before retrying |
-| `5` | File conflict | Run `justui diff` and resolve local modifications |
-| `130` | Cancelled by user | Re-run when ready |
+| Code  | Meaning                                                       | Typical action                                        |
+| ----- | ------------------------------------------------------------- | ----------------------------------------------------- |
+| `0`   | Success                                                       | Continue                                              |
+| `1`   | General error (JSON parse, missing component, IO)             | Inspect the printed error message                     |
+| `2`   | Usage error or interactive prompt without a TTY               | Fix flags or pass `-y` in non-interactive shells      |
+| `3`   | Network error, unreachable registry, or non-2xx HTTP response | Check connectivity, proxy settings, or `registry_url` |
+| `4`   | Integrity failure (SHA-256 checksum or signature mismatch)    | Stop and verify the registry source before retrying   |
+| `5`   | File conflict                                                 | Run `justui diff` and resolve local modifications     |
+| `130` | Cancelled by user                                             | Re-run when ready                                     |
 
 ## Frequently asked questions
 

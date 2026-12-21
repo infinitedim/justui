@@ -9,14 +9,14 @@ JustUI models elevation through `JustShadowScheme` and picks the scheme automati
 
 `InkShadowScheme(colors, brightness)` derives a single ink layer from `colors.textPrimary` (`#11100f` in light mode, `#f1f0ee` in dark mode) at **6% alpha in light mode** and **40% alpha in dark mode**. Levels `xs` and `sm` are flat (`const <BoxShadow>[]`). For `md` through `xxl`, `blurRadius` equals `2x` elevation with `spreadRadius: 0.0`.
 
-| Tier | Elevation | Offset `(x, y)` | Blur | Spread | Light Alpha | Dark Alpha |
-| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| `xs` | Flat | `const <BoxShadow>[]` | - | - | - | - |
-| `sm` | Flat | `const <BoxShadow>[]` | - | - | - | - |
-| `md` | `4.0` dp | `(0.0, 4.0)` | `8.0` dp | `0.0` dp | `6%` | `40%` |
-| `lg` | `10.0` dp | `(0.0, 10.0)` | `20.0` dp | `0.0` dp | `6%` | `40%` |
-| `xl` | `20.0` dp | `(0.0, 20.0)` | `40.0` dp | `0.0` dp | `6%` | `40%` |
-| `xxl` | `25.0` dp | `(0.0, 25.0)` | `50.0` dp | `0.0` dp | `6%` | `40%` |
+| Tier  | Elevation | Offset `(x, y)`       | Blur      | Spread   | Light Alpha | Dark Alpha |
+| :---- | :-------- | :-------------------- | :-------- | :------- | :---------- | :--------- |
+| `xs`  | Flat      | `const <BoxShadow>[]` | -         | -        | -           | -          |
+| `sm`  | Flat      | `const <BoxShadow>[]` | -         | -        | -           | -          |
+| `md`  | `4.0` dp  | `(0.0, 4.0)`          | `8.0` dp  | `0.0` dp | `6%`        | `40%`      |
+| `lg`  | `10.0` dp | `(0.0, 10.0)`         | `20.0` dp | `0.0` dp | `6%`        | `40%`      |
+| `xl`  | `20.0` dp | `(0.0, 20.0)`         | `40.0` dp | `0.0` dp | `6%`        | `40%`      |
+| `xxl` | `25.0` dp | `(0.0, 25.0)`         | `50.0` dp | `0.0` dp | `6%`        | `40%`      |
 
 Static compile-time equivalents also exist in `JustShadows` (`xs`..`xxl` with `JustBrandPalette.inkShadowLight` and `xsDark`..`xxlDark` with `JustBrandPalette.inkShadowDark`, both based on `n174` `#11100f`).
 
@@ -24,13 +24,13 @@ Static compile-time equivalents also exist in `JustShadows` (`xs`..`xxl` with `J
 
 `NeobrutalismShadowScheme` paints solid ink offset shadows with zero blur. When created by `NeobrutalismPresetTokens`, `shadowColor` comes from `colors.textPrimary`; direct construction defaults to `JustBrandPalette.n174`.
 
-| Tier | Offset `(x, y)` | Blur | Spread | Role / Use |
-| :-- | :-- | :-- | :-- | :-- |
-| `xs` | `(2.0, 2.0)` dp | `0.0` dp | `0.0` dp | Subtle secondary depth |
-| `sm` | `(4.0, 4.0)` dp | `0.0` dp | `0.0` dp | Rule A primary controls |
-| `md` | `(6.0, 6.0)` dp | `0.0` dp | `0.0` dp | Raised cards and popovers |
-| `lg` | `(8.0, 8.0)` dp | `0.0` dp | `0.0` dp | Menus and dialogs |
-| `xl` | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | Modals |
+| Tier  | Offset `(x, y)`   | Blur     | Spread   | Role / Use                 |
+| :---- | :---------------- | :------- | :------- | :------------------------- |
+| `xs`  | `(2.0, 2.0)` dp   | `0.0` dp | `0.0` dp | Subtle secondary depth     |
+| `sm`  | `(4.0, 4.0)` dp   | `0.0` dp | `0.0` dp | Rule A primary controls    |
+| `md`  | `(6.0, 6.0)` dp   | `0.0` dp | `0.0` dp | Raised cards and popovers  |
+| `lg`  | `(8.0, 8.0)` dp   | `0.0` dp | `0.0` dp | Menus and dialogs          |
+| `xl`  | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | Modals                     |
 | `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | Floating sheets and toasts |
 
 Under Neobrutalism, pressing a Rule A control translates it into the shadow offset as the shadow collapses. Calling `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed)` together with `theme.buildPressEffect(...)` keeps translation and shadow collapse aligned in both presets (in `default`, `buildPressEffect` scales to `0.97` and `resolveShadows` preserves the base shadow list).

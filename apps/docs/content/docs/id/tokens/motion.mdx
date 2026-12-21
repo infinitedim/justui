@@ -7,13 +7,13 @@ JustUI memisahkan durasi gerak, curve, dan fisika spring ke dalam kelas token wa
 
 ## 1. Durasi (`JustDuration`)
 
-| Token | Durasi | Kegunaan Utama |
-| :-- | :-- | :-- |
-| `instant` | `50` ms | Umpan balik aktif dan tekan |
-| `fast` | `150` ms | Transisi hover dan fokus |
-| `normal` | `250` ms | Collapse, switch, dan transisi skala |
-| `slow` | `400` ms | Transisi halaman dan animasi jalur panjang |
-| `slower` | `600` ms | Transisi berurutan atau terorkestrasi |
+| Token     | Durasi   | Kegunaan Utama                             |
+| :-------- | :------- | :----------------------------------------- |
+| `instant` | `50` ms  | Umpan balik aktif dan tekan                |
+| `fast`    | `150` ms | Transisi hover dan fokus                   |
+| `normal`  | `250` ms | Collapse, switch, dan transisi skala       |
+| `slow`    | `400` ms | Transisi halaman dan animasi jalur panjang |
+| `slower`  | `600` ms | Transisi berurutan atau terorkestrasi      |
 
 ### Skala Jarak
 
@@ -32,38 +32,38 @@ Nilai `<= 0` mengembalikan `min`. Jarak positif menghitung `(distancePixels / sp
 
 ## 2. Curve Easing (`JustCurves`)
 
-| Token | Definisi | Peran |
-| :-- | :-- | :-- |
-| `emphasized` | `Cubic(0.2, 0.0, 0.0, 1.0)` | Gerakan di dalam layar |
-| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0)` | Masuk ke viewport |
-| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15)` | Keluar dari viewport |
-| `standard` | `Cubic(0.2, 0.0, 0.0, 1.0)` | Mikro-interaksi halus |
-| `standardDecelerate` | `Cubic(0.0, 0.0, 0.2, 1.0)` | Transisi masuk yang produktif |
-| `sharp` | `Cubic(0.4, 0.0, 0.6, 1.0)` | Penutupan cepat |
-| `spring` | `Cubic(0.34, 1.56, 0.64, 1.0)` | Easing pegas dengan overshoot rendah |
-| `mechanical` | `Curves.linear` | Curve linear untuk `neobrutalism` |
+| Token                  | Definisi                       | Peran                                |
+| :--------------------- | :----------------------------- | :----------------------------------- |
+| `emphasized`           | `Cubic(0.2, 0.0, 0.0, 1.0)`    | Gerakan di dalam layar               |
+| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0)`   | Masuk ke viewport                    |
+| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15)`   | Keluar dari viewport                 |
+| `standard`             | `Cubic(0.2, 0.0, 0.0, 1.0)`    | Mikro-interaksi halus                |
+| `standardDecelerate`   | `Cubic(0.0, 0.0, 0.2, 1.0)`    | Transisi masuk yang produktif        |
+| `sharp`                | `Cubic(0.4, 0.0, 0.6, 1.0)`    | Penutupan cepat                      |
+| `spring`               | `Cubic(0.34, 1.56, 0.64, 1.0)` | Easing pegas dengan overshoot rendah |
+| `mechanical`           | `Curves.linear`                | Curve linear untuk `neobrutalism`    |
 
 Alias kompatibilitas mengarah ke curve emphasized: `default_` (`emphasized`), `enter` (`emphasizedDecelerate`), dan `exit` (`emphasizedAccelerate`).
 
 ## 3. Fisika Spring (`JustSpring`)
 
-| Token | Mass | Stiffness | Damping | Kegunaan Utama |
-| :-- | :-- | :-- | :-- | :-- |
-| `snappy` | `1.0` | `400.0` | `30.0` | Kontrol, toggle, dan gestur mikro |
-| `smooth` | `1.0` | `220.0` | `25.0` | Modal, card, dan drag bottom sheet |
-| `expressive` | `1.0` | `180.0` | `14.0` | Animasi gestur memantul |
+| Token        | Mass  | Stiffness | Damping | Kegunaan Utama                     |
+| :----------- | :---- | :-------- | :------ | :--------------------------------- |
+| `snappy`     | `1.0` | `400.0`   | `30.0`  | Kontrol, toggle, dan gestur mikro  |
+| `smooth`     | `1.0` | `220.0`   | `25.0`  | Modal, card, dan drag bottom sheet |
+| `expressive` | `1.0` | `180.0`   | `14.0`  | Animasi gestur memantul            |
 
 ## 4. Profil Gerak (`JustMotionProfile`)
 
 `JustMotionProfile` menggabungkan `instant`, `fast`, `normal`, `slow`, `slower`, `defaultCurve`, `enter`, `exit`, `spring`, `sharp`, dan `springPhysics`.
 
-| Profil | `instant / fast / normal / slow / slower` | `defaultCurve` | `enter / exit` | `springPhysics` |
-| :-- | :-- | :-- | :-- | :-- |
-| `standard` | `50 / 150 / 250 / 400 / 600` ms | `JustCurves.default_` | `JustCurves.enter` / `exit` | `JustSpring.snappy` |
-| `expressive` | `50 / 200 / 350 / 500 / 700` ms | `Curves.easeInOutBack` | `Curves.easeOutBack` / `easeInBack` | `JustSpring.expressive` |
-| `compact` | `50 / 100 / 180 / 300 / 450` ms | `Curves.easeOutQuad` | `Curves.easeOutCubic` / `easeInCubic` | `JustSpring.snappy` |
-| `neobrutalism` | `40 / 100 / 150 / 250 / 400` ms | `Curves.linear` | `Curves.easeOutQuad` / `easeInQuad` | `mass: 0.5, stiffness: 600, damping: 40` |
-| `reduced` | `0 / 0 / 0 / 0 / 0` ms | `Curves.linear` | `Curves.linear` / `linear` | `mass: 1.0, stiffness: 1000, damping: 100` |
+| Profil         | `instant / fast / normal / slow / slower` | `defaultCurve`         | `enter / exit`                        | `springPhysics`                            |
+| :------------- | :---------------------------------------- | :--------------------- | :------------------------------------ | :----------------------------------------- |
+| `standard`     | `50 / 150 / 250 / 400 / 600` ms           | `JustCurves.default_`  | `JustCurves.enter` / `exit`           | `JustSpring.snappy`                        |
+| `expressive`   | `50 / 200 / 350 / 500 / 700` ms           | `Curves.easeInOutBack` | `Curves.easeOutBack` / `easeInBack`   | `JustSpring.expressive`                    |
+| `compact`      | `50 / 100 / 180 / 300 / 450` ms           | `Curves.easeOutQuad`   | `Curves.easeOutCubic` / `easeInCubic` | `JustSpring.snappy`                        |
+| `neobrutalism` | `40 / 100 / 150 / 250 / 400` ms           | `Curves.linear`        | `Curves.easeOutQuad` / `easeInQuad`   | `mass: 0.5, stiffness: 600, damping: 40`   |
+| `reduced`      | `0 / 0 / 0 / 0 / 0` ms                    | `Curves.linear`        | `Curves.linear` / `linear`            | `mass: 1.0, stiffness: 1000, damping: 100` |
 
 `JustMotionProfile.resolve(context)` mengecek `MediaQuery.disableAnimationsOf(context)` dan mengembalikan `JustMotionProfile.reduced` ketika reduced motion aktif. `JustMotionProfile.neobrutalism` juga mengatur `sharp` ke `Curves.linear` dan `spring` ke `Curves.easeOutBack`; `JustMotionProfile.compact` mengatur `spring` ke `Curves.easeOutBack`; `JustMotionProfile.reduced` mengatur semua curve ke `Curves.linear`.
 

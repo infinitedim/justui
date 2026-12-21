@@ -9,12 +9,12 @@ JustUI integrates with Flutter's `Form` and `FormField` APIs instead of shipping
 
 Check which controls support `validator`, `errorText`, or `FormField` before designing a form:
 
-| Control | `errorText` | `validator` / `FormField` wrapper | Notes |
-| --- | --- | --- | --- |
-| `JustInput` | Yes | No (use `JustFormInput`) | Announces `errorText` via `SemanticsService.announce` |
-| `JustFormInput` | Managed by `FormField` | Yes (`FormField<String>`) | Supports `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
-| `JustSelect` | Yes | No | Wrap in `FormField<T>` when validating inside a `Form` |
-| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | No | No | Wrap in `FormField<T>` and render the error message below the control |
+| Control                                                                                                                              | `errorText`            | `validator` / `FormField` wrapper | Notes                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | --------------------------------- | ------------------------------------------------------------------------ |
+| `JustInput`                                                                                                                          | Yes                    | No (use `JustFormInput`)          | Announces `errorText` via `SemanticsService.announce`                    |
+| `JustFormInput`                                                                                                                      | Managed by `FormField` | Yes (`FormField<String>`)         | Supports `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
+| `JustSelect`                                                                                                                         | Yes                    | No                                | Wrap in `FormField<T>` when validating inside a `Form`                   |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | No                     | No                                | Wrap in `FormField<T>` and render the error message below the control    |
 
 ## Use `JustFormInput`
 

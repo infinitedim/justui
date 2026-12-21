@@ -9,14 +9,14 @@ JustUI 通过 `JustShadowScheme` 表示层级，并在 `JustThemeData.inkAndPape
 
 `InkShadowScheme(colors, brightness)` 基于 `colors.textPrimary`（浅色 `#11100f`，深色 `#f1f0ee`）生成单层墨色阴影，**浅色模式下为 6% 不透明度**，**深色模式下为 40% 不透明度**。`xs` 和 `sm` 为平面无阴影（`const <BoxShadow>[]`）。`md` 至 `xxl` 的 `blurRadius` 等于高程的 `2` 倍，`spreadRadius` 为 `0.0`。
 
-| 档位 | 高程 | 偏移 `(x, y)` | 模糊半径 | 扩散半径 | 浅色不透明度 | 深色不透明度 |
-| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| `xs` | 平面 | `const <BoxShadow>[]` | - | - | - | - |
-| `sm` | 平面 | `const <BoxShadow>[]` | - | - | - | - |
-| `md` | `4.0` dp | `(0.0, 4.0)` | `8.0` dp | `0.0` dp | `6%` | `40%` |
-| `lg` | `10.0` dp | `(0.0, 10.0)` | `20.0` dp | `0.0` dp | `6%` | `40%` |
-| `xl` | `20.0` dp | `(0.0, 20.0)` | `40.0` dp | `0.0` dp | `6%` | `40%` |
-| `xxl` | `25.0` dp | `(0.0, 25.0)` | `50.0` dp | `0.0` dp | `6%` | `40%` |
+| 档位  | 高程      | 偏移 `(x, y)`         | 模糊半径  | 扩散半径 | 浅色不透明度 | 深色不透明度 |
+| :---- | :-------- | :-------------------- | :-------- | :------- | :----------- | :----------- |
+| `xs`  | 平面      | `const <BoxShadow>[]` | -         | -        | -            | -            |
+| `sm`  | 平面      | `const <BoxShadow>[]` | -         | -        | -            | -            |
+| `md`  | `4.0` dp  | `(0.0, 4.0)`          | `8.0` dp  | `0.0` dp | `6%`         | `40%`        |
+| `lg`  | `10.0` dp | `(0.0, 10.0)`         | `20.0` dp | `0.0` dp | `6%`         | `40%`        |
+| `xl`  | `20.0` dp | `(0.0, 20.0)`         | `40.0` dp | `0.0` dp | `6%`         | `40%`        |
+| `xxl` | `25.0` dp | `(0.0, 25.0)`         | `50.0` dp | `0.0` dp | `6%`         | `40%`        |
 
 `JustShadows` 中也提供了对应的编译期常量（浅色 `xs`..`xxl` 使用 `JustBrandPalette.inkShadowLight`，深色 `xsDark`..`xxlDark` 使用 `JustBrandPalette.inkShadowDark`，二者均基于 `n174` `#11100f`）。
 
@@ -24,13 +24,13 @@ JustUI 通过 `JustShadowScheme` 表示层级，并在 `JustThemeData.inkAndPape
 
 `NeobrutalismShadowScheme` 绘制无模糊的纯色墨色偏移阴影。由 `NeobrutalismPresetTokens` 构建时，`shadowColor` 取自 `colors.textPrimary`；直接实例化时默认使用 `JustBrandPalette.n174`。
 
-| 档位 | 偏移 `(x, y)` | 模糊半径 | 扩散半径 | 作用/用途 |
-| :-- | :-- | :-- | :-- | :-- |
-| `xs` | `(2.0, 2.0)` dp | `0.0` dp | `0.0` dp | 轻微次级层次 |
-| `sm` | `(4.0, 4.0)` dp | `0.0` dp | `0.0` dp | Rule A 主控件 |
-| `md` | `(6.0, 6.0)` dp | `0.0` dp | `0.0` dp | 抬升卡片与气泡框 |
-| `lg` | `(8.0, 8.0)` dp | `0.0` dp | `0.0` dp | 菜单与对话框 |
-| `xl` | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | 模态框 |
+| 档位  | 偏移 `(x, y)`     | 模糊半径 | 扩散半径 | 作用/用途        |
+| :---- | :---------------- | :------- | :------- | :--------------- |
+| `xs`  | `(2.0, 2.0)` dp   | `0.0` dp | `0.0` dp | 轻微次级层次     |
+| `sm`  | `(4.0, 4.0)` dp   | `0.0` dp | `0.0` dp | Rule A 主控件    |
+| `md`  | `(6.0, 6.0)` dp   | `0.0` dp | `0.0` dp | 抬升卡片与气泡框 |
+| `lg`  | `(8.0, 8.0)` dp   | `0.0` dp | `0.0` dp | 菜单与对话框     |
+| `xl`  | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | 模态框           |
 | `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | 浮动抽屉与提示条 |
 
 在 Neobrutalism 预设下，按下 Rule A 控件时控件会平移到阴影偏移处，同时阴影归零。搭配调用 `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed)` 与 `theme.buildPressEffect(...)` 可在两种预设中保持位移和阴影变化一致（在 `default` 中，`buildPressEffect` 缩放至 `0.97`，`resolveShadows` 保留基础阴影列表）。

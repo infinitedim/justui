@@ -7,16 +7,16 @@ JustUI adalah monorepo polyglot dengan distribusi bergaya shadcn: CLI Rust menya
 
 ## Struktur monorepo
 
-| Path | Stack | Peran |
-| --- | --- | --- |
-| `packages/tokens` | Dart | Token, color engine OKLCH/HSLuv, motion, tipografi (`just_ui_tokens`) |
-| `packages/core` | Flutter | Theme engine dan komponen (`just_ui_core`) |
-| `packages/cli` | Rust | CLI `justui`: init, add, diff, update, preset, create, doctor, upgrade |
-| `registry/` | JSON + Dart | Registry hasil generate yang dipakai CLI |
-| `apps/docs` | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | Situs docs dan landing page |
-| `apps/showcase` | Flutter (Wasm) | Bridge multi-view untuk preview komponen live |
-| `apps/sandbox` | Flutter | Aplikasi verifikasi output CLI hasil generate |
-| `tools/` | Dart, Bash | Generator token, checksum registry, pengecekan changeset |
+| Path              | Stack                                           | Peran                                                                  |
+| ----------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `packages/tokens` | Dart                                            | Token, color engine OKLCH/HSLuv, motion, tipografi (`just_ui_tokens`)  |
+| `packages/core`   | Flutter                                         | Theme engine dan komponen (`just_ui_core`)                             |
+| `packages/cli`    | Rust                                            | CLI `justui`: init, add, diff, update, preset, create, doctor, upgrade |
+| `registry/`       | JSON + Dart                                     | Registry hasil generate yang dipakai CLI                               |
+| `apps/docs`       | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | Situs docs dan landing page                                            |
+| `apps/showcase`   | Flutter (Wasm)                                  | Bridge multi-view untuk preview komponen live                          |
+| `apps/sandbox`    | Flutter                                         | Aplikasi verifikasi output CLI hasil generate                          |
+| `tools/`          | Dart, Bash                                      | Generator token, checksum registry, pengecekan changeset               |
 
 ## Versi toolchain
 

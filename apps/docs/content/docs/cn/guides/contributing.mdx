@@ -1,22 +1,22 @@
 ---
-title: "贡献指南与架构"
-description: "JustUI 贡献者需了解的 monorepo 结构、4 文件组件规范、registry 生成流程及开发检查。"
+title: '贡献指南与架构'
+description: 'JustUI 贡献者需了解的 monorepo 结构、4 文件组件规范、registry 生成流程及开发检查。'
 ---
 
 JustUI 是一个采用 shadcn 风格分发的多语言 monorepo：Rust CLI 会将组件源码从 registry 直接复制到用户的 Flutter 项目中。
 
 ## Monorepo 结构
 
-| 路径 | 技术栈 | 职责 |
-| --- | --- | --- |
-| `packages/tokens` | Dart | 令牌、OKLCH/HSLuv 色彩引擎、动效与排版 (`just_ui_tokens`) |
-| `packages/core` | Flutter | 主题引擎与组件 (`just_ui_core`) |
-| `packages/cli` | Rust | `justui` CLI：init、add、diff、update、preset、create、doctor、upgrade |
-| `registry/` | JSON + Dart | 供 CLI 使用的生成 registry |
-| `apps/docs` | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | 文档站点与落地页 |
-| `apps/showcase` | Flutter (Wasm) | 用于实时组件预览的多视图嵌入桥接应用 |
-| `apps/sandbox` | Flutter | CLI 输出结果的生成式验证应用 |
-| `tools/` | Dart, Bash | 令牌生成器、registry 校验和与 changeset 检查 |
+| 路径              | 技术栈                                          | 职责                                                                   |
+| ----------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `packages/tokens` | Dart                                            | 令牌、OKLCH/HSLuv 色彩引擎、动效与排版 (`just_ui_tokens`)              |
+| `packages/core`   | Flutter                                         | 主题引擎与组件 (`just_ui_core`)                                        |
+| `packages/cli`    | Rust                                            | `justui` CLI：init、add、diff、update、preset、create、doctor、upgrade |
+| `registry/`       | JSON + Dart                                     | 供 CLI 使用的生成 registry                                             |
+| `apps/docs`       | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | 文档站点与落地页                                                       |
+| `apps/showcase`   | Flutter (Wasm)                                  | 用于实时组件预览的多视图嵌入桥接应用                                   |
+| `apps/sandbox`    | Flutter                                         | CLI 输出结果的生成式验证应用                                           |
+| `tools/`          | Dart, Bash                                      | 令牌生成器、registry 校验和与 changeset 检查                           |
 
 ## 工具链版本
 

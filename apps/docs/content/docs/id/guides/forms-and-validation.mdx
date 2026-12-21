@@ -9,12 +9,12 @@ JustUI terintegrasi dengan API `Form` dan `FormField` bawaan Flutter tanpa memba
 
 Cek kontrol mana yang mendukung `validator`, `errorText`, atau `FormField` sebelum merancang form kamu:
 
-| Kontrol | `errorText` | `validator` / wrapper `FormField` | Catatan |
-| --- | --- | --- | --- |
-| `JustInput` | Ya | Tidak (pakai `JustFormInput`) | Mengumumkan `errorText` lewat `SemanticsService.announce` |
-| `JustFormInput` | Dikelola `FormField` | Ya (`FormField<String>`) | Mendukung `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
-| `JustSelect` | Ya | Tidak | Bungkus dengan `FormField<T>` saat validasi di dalam `Form` |
-| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | Tidak | Tidak | Bungkus dengan `FormField<T>` dan tampilkan pesan error di bawah kontrol |
+| Kontrol                                                                                                                              | `errorText`          | `validator` / wrapper `FormField` | Catatan                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | --------------------------------- | ------------------------------------------------------------------------- |
+| `JustInput`                                                                                                                          | Ya                   | Tidak (pakai `JustFormInput`)     | Mengumumkan `errorText` lewat `SemanticsService.announce`                 |
+| `JustFormInput`                                                                                                                      | Dikelola `FormField` | Ya (`FormField<String>`)          | Mendukung `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
+| `JustSelect`                                                                                                                         | Ya                   | Tidak                             | Bungkus dengan `FormField<T>` saat validasi di dalam `Form`               |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | Tidak                | Tidak                             | Bungkus dengan `FormField<T>` dan tampilkan pesan error di bawah kontrol  |
 
 ## Menggunakan `JustFormInput`
 

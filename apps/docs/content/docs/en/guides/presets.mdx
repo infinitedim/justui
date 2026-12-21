@@ -9,42 +9,42 @@ JustUI ships two visual presets on the same Ink and Paper color roles: `default`
 
 Both presets (`JustThemePreset.default_` and `JustThemePreset.neobrutalism`) share the same neutral tint, semantic color roles, and font families (`PlusJakartaSans` and `IBMPlexMono`). They differ in border weight, corner radius, shadow geometry, motion profile, press feedback, and selected-state behavior.
 
-| Token | Default | Neobrutalism |
-| --- | --- | --- |
-| Primary emphasis<br />`primaryEmphasis` | `inverseFill`<br />(`inverse` bg, `onInverse` fg) | `elevatedSurface`<br />(`surface` bg, `textPrimary` border, 4.0 dp shadow) |
-| Border width<br />`borderWidth` | `1.0` dp | `2.5` dp |
-| Container border<br />`containerBorderWidth` | `1.0` dp | `2.5` dp |
-| Emphasized border<br />`emphasizedBorderWidth` | `2.0` dp | `3.0` dp |
-| Error border<br />`errorBorderWidth` | `2.0` dp | `3.0` dp |
-| Focus ring / gap<br />`focusRingWidth` / `focusRingGap` | `2.0` dp / `2.0` dp | `2.5` dp / `2.0` dp |
-| Container border color<br />`resolveContainerBorderColor` | `colors.borderSubtle` | `colors.textPrimary` |
-| Control border color<br />`resolveControlBorderColor` | `colors.borderControl` | `colors.textPrimary` |
-| Corner radius<br />`resolveBorderRadius` | `radius.md`<br />(pill/circle: `radius.full`) | `.zero`<br />(pill/circle: `radius.full`) |
-| Shadow offset<br />`shadowOffset` | `.zero` | `Offset(4.0, 4.0)` |
-| Secondary shadow<br />`secondaryShadowDepth` | `0.0` dp | `2.0` dp |
-| Selected drops shadow<br />`selectedDropsShadow` | `false` | `true` |
-| Primary label weight<br />`primaryLabelWeight` | `.w500` | `.w700` |
-| Press effect<br />`buildPressEffect` | `AnimatedScale`<br />(`0.97`) | `AnimatedContainer`<br />translate `(4.0, 4.0)` |
-| Default motion<br />`defaultMotion` | `JustMotionProfile`<br />`.standard` (`50/150/250ms`) | `JustMotionProfile`<br />`.neobrutalism` (`40/100/150ms`, linear) |
-| Selection / slider haptics | `false` | `true` |
-| Skeleton animation<br />`usePulsingSkeleton` | Shimmer sweep (`false`) | Opacity pulse (`true`) |
+| Token                                                     | Default                                               | Neobrutalism                                                               |
+| --------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| Primary emphasis<br />`primaryEmphasis`                   | `inverseFill`<br />(`inverse` bg, `onInverse` fg)     | `elevatedSurface`<br />(`surface` bg, `textPrimary` border, 4.0 dp shadow) |
+| Border width<br />`borderWidth`                           | `1.0` dp                                              | `2.5` dp                                                                   |
+| Container border<br />`containerBorderWidth`              | `1.0` dp                                              | `2.5` dp                                                                   |
+| Emphasized border<br />`emphasizedBorderWidth`            | `2.0` dp                                              | `3.0` dp                                                                   |
+| Error border<br />`errorBorderWidth`                      | `2.0` dp                                              | `3.0` dp                                                                   |
+| Focus ring / gap<br />`focusRingWidth` / `focusRingGap`   | `2.0` dp / `2.0` dp                                   | `2.5` dp / `2.0` dp                                                        |
+| Container border color<br />`resolveContainerBorderColor` | `colors.borderSubtle`                                 | `colors.textPrimary`                                                       |
+| Control border color<br />`resolveControlBorderColor`     | `colors.borderControl`                                | `colors.textPrimary`                                                       |
+| Corner radius<br />`resolveBorderRadius`                  | `radius.md`<br />(pill/circle: `radius.full`)         | `.zero`<br />(pill/circle: `radius.full`)                                  |
+| Shadow offset<br />`shadowOffset`                         | `.zero`                                               | `Offset(4.0, 4.0)`                                                         |
+| Secondary shadow<br />`secondaryShadowDepth`              | `0.0` dp                                              | `2.0` dp                                                                   |
+| Selected drops shadow<br />`selectedDropsShadow`          | `false`                                               | `true`                                                                     |
+| Primary label weight<br />`primaryLabelWeight`            | `.w500`                                               | `.w700`                                                                    |
+| Press effect<br />`buildPressEffect`                      | `AnimatedScale`<br />(`0.97`)                         | `AnimatedContainer`<br />translate `(4.0, 4.0)`                            |
+| Default motion<br />`defaultMotion`                       | `JustMotionProfile`<br />`.standard` (`50/150/250ms`) | `JustMotionProfile`<br />`.neobrutalism` (`40/100/150ms`, linear)          |
+| Selection / slider haptics                                | `false`                                               | `true`                                                                     |
+| Skeleton animation<br />`usePulsingSkeleton`              | Shimmer sweep (`false`)                               | Opacity pulse (`true`)                                                     |
 
 ## Component-level differences
 
 `JustPresetTokens` also adjusts geometry on several interactive components:
 
-| Component | Default | Neobrutalism |
-| --- | --- | --- |
-| Slider track height (`sm` / `md` / `lg`) | `4.0` / `6.0` / `8.0` dp | `6.0` / `10.0` / `14.0` dp |
-| Slider thumb size (`sm` / `md` / `lg`) | `14.0` / `20.0` / `26.0` dp | `16.0` / `22.0` / `28.0` dp |
-| Progress stroke width (`sm` / `md` / `lg`) | `2.0` / `3.0` / `4.0` dp | `3.0` / `4.0` / `5.0` dp |
-| Progress label weight | `.w500` | `.w700` |
-| Separator thickness | Base value | Minimum `2.0` dp |
-| Tab indicator thickness | `2.0` dp | `4.0` dp |
-| Date picker cell size / selection | `40.0` dp, circular | `42.0` dp, sharp corners |
-| Time picker spinner row height / selection | `44.0` dp, circular | `48.0` dp, sharp corners |
-| Focus transition duration | `150ms` | `50ms` |
-| Dropdown open duration / curve | `200ms`, `Curves.easeOut` | `80ms`, `Curves.linear` |
+| Component                                  | Default                     | Neobrutalism                |
+| ------------------------------------------ | --------------------------- | --------------------------- |
+| Slider track height (`sm` / `md` / `lg`)   | `4.0` / `6.0` / `8.0` dp    | `6.0` / `10.0` / `14.0` dp  |
+| Slider thumb size (`sm` / `md` / `lg`)     | `14.0` / `20.0` / `26.0` dp | `16.0` / `22.0` / `28.0` dp |
+| Progress stroke width (`sm` / `md` / `lg`) | `2.0` / `3.0` / `4.0` dp    | `3.0` / `4.0` / `5.0` dp    |
+| Progress label weight                      | `.w500`                     | `.w700`                     |
+| Separator thickness                        | Base value                  | Minimum `2.0` dp            |
+| Tab indicator thickness                    | `2.0` dp                    | `4.0` dp                    |
+| Date picker cell size / selection          | `40.0` dp, circular         | `42.0` dp, sharp corners    |
+| Time picker spinner row height / selection | `44.0` dp, circular         | `48.0` dp, sharp corners    |
+| Focus transition duration                  | `150ms`                     | `50ms`                      |
+| Dropdown open duration / curve             | `200ms`, `Curves.easeOut`   | `80ms`, `Curves.linear`     |
 
 ## Choose a preset in code
 

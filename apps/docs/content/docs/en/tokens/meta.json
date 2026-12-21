@@ -1,5 +1,13 @@
 {
   "title": "Tokens",
   "defaultOpen": true,
-  "pages": ["colors", "typography", "spacing", "radius", "shadows", "motion", "breakpoints"]
+  "pages": [
+    "colors",
+    "typography",
+    "spacing",
+    "radius",
+    "shadows",
+    "motion",
+    "breakpoints"
+  ]
 }
