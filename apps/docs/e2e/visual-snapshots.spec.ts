@@ -14,45 +14,62 @@ import {
  * widths, plus the docs shell. Reduced motion puts every scroll sequence in its finished layout,
  * so full-page captures are stable.
  */
+/** Content that only exists once each page has hydrated. */
+const HYDRATED_CHECKS = {
+  // CutSequence v3 mounts deterministically under reduced motion.
+  landing: (page: Page) =>
+    page.getByRole('button', { name: 'Cut another part' }),
+  // The lookup reads the requested path in the browser.
+  'not-found': (page: Page) =>
+    page.getByText('No part named buton. Did you mean button?'),
+  docs: (page: Page) => page.getByRole('heading', { level: 1 }).first(),
+  colors: (page: Page) => page.getByRole('table').first(),
+  radius: (page: Page) => page.getByRole('table').first(),
+  motion: (page: Page) => page.getByRole('table').first(),
+  breakpoints: (page: Page) => page.getByRole('table').first(),
+  migration: (page: Page) =>
+    page.getByRole('heading', { level: 1, name: 'Migrate to Ink and Paper' }),
+  components: (page: Page) =>
+    page.getByRole('heading', { level: 1, name: 'Every part on the runner' }),
+};
+
+const SNAPSHOT_PAGES = [
+  { name: 'landing', path: '/en', widths: [360, 768, 1280] },
+  { name: 'not-found', path: '/en/buton', widths: [360, 768, 1280] },
+  {
+    name: 'components',
+    path: '/en/docs/components',
+    widths: [360, 768, 1280],
+  },
+  { name: 'docs', path: '/en/docs/introduction', widths: [1280] },
+  {
+    name: 'colors',
+    path: '/en/docs/tokens/colors',
+    widths: [360, 768, 1280],
+  },
+  { name: 'radius', path: '/en/docs/tokens/radius', widths: [1280] },
+  { name: 'motion', path: '/en/docs/tokens/motion', widths: [1280] },
+  {
+    name: 'breakpoints',
+    path: '/en/docs/tokens/breakpoints',
+    widths: [1280],
+  },
+  {
+    name: 'migration',
+    path: '/en/docs/guides/migrate-ink-and-paper',
+    widths: [360, 768, 1280],
+  },
+] as const;
+
+const VIEWPORT_ONLY_PAGES = new Set([
+  'docs',
+  'radius',
+  'motion',
+  'breakpoints',
+]);
+
 test.describe('Visual Regression Snapshots', () => {
-  /** Content that only exists once the page has hydrated. */
-  const hydrated = {
-    // CutSequence v3 mounts deterministically under reduced motion.
-    landing: (page: Page) =>
-      page.getByRole('button', { name: 'Cut another part' }),
-    // The lookup reads the requested path in the browser.
-    'not-found': (page: Page) =>
-      page.getByText('No part named buton. Did you mean button?'),
-    docs: (page: Page) => page.getByRole('heading', { level: 1 }).first(),
-    colors: (page: Page) => page.getByRole('table').first(),
-    migration: (page: Page) =>
-      page.getByRole('heading', { level: 1, name: 'Migrate to Ink and Paper' }),
-    components: (page: Page) =>
-      page.getByRole('heading', { level: 1, name: 'Every part on the runner' }),
-  };
-
-  const pages = [
-    { name: 'landing', path: '/en', widths: [360, 768, 1280] },
-    { name: 'not-found', path: '/en/buton', widths: [360, 768, 1280] },
-    {
-      name: 'components',
-      path: '/en/docs/components',
-      widths: [360, 768, 1280],
-    },
-    { name: 'docs', path: '/en/docs/introduction', widths: [1280] },
-    {
-      name: 'colors',
-      path: '/en/docs/tokens/colors',
-      widths: [360, 768, 1280],
-    },
-    {
-      name: 'migration',
-      path: '/en/docs/guides/migrate-ink-and-paper',
-      widths: [360, 768, 1280],
-    },
-  ] as const;
-
-  for (const { name, path, widths } of pages) {
+  for (const { name, path, widths } of SNAPSHOT_PAGES) {
     for (const width of widths) {
       for (const preset of PRESETS) {
         for (const theme of THEMES) {
@@ -68,7 +85,7 @@ test.describe('Visual Regression Snapshots', () => {
             });
             await page.setViewportSize({ width, height: 900 });
             await page.goto(path);
-            await expect(hydrated[name](page)).toBeVisible();
+            await expect(HYDRATED_CHECKS[name](page)).toBeVisible();
             // PresetProvider reads localStorage in useEffect; wait until
             // client preset applies so fullPage height does not shift mid-shot.
             if (
@@ -86,7 +103,10 @@ test.describe('Visual Regression Snapshots', () => {
             }
             await expect(page).toHaveScreenshot(
               `${name}-${width}-${preset}-${theme}.png`,
-              { fullPage: name !== 'docs', animations: 'disabled' }
+              {
+                fullPage: !VIEWPORT_ONLY_PAGES.has(name),
+                animations: 'disabled',
+              }
             );
           });
         }
