@@ -116,4 +116,53 @@ void main() {
       expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
     },
   );
+
+  testWidgets(
+    'mounting a sibling view does not steal primary focus from a focused control',
+    (WidgetTester tester) async {
+      final int buttonView = tester.view.viewId;
+      debugBridgePlatform = FakeBridgePlatform(<int, Object?>{
+        buttonView: _config('button'),
+        100: _config('badge'),
+      });
+      await tester.pumpWidget(
+        ViewCollection(
+          views: <Widget>[
+            View(
+              view: tester.view,
+              child: ViewHost(viewId: buttonView),
+            ),
+          ],
+        ),
+        wrapWithView: false,
+      );
+      await tester.pumpAndSettle();
+      await focusView(tester, buttonView, .forward);
+      expect(onButton(), isTrue);
+
+      // A sibling view entering the page while the user interacts with buttonView
+      // must not steal Flutter's global primary focus away from the control.
+      await tester.pumpWidget(
+        ViewCollection(
+          views: <Widget>[
+            View(
+              view: tester.view,
+              child: ViewHost(viewId: buttonView),
+            ),
+            View(
+              view: FakeView(tester.view),
+              child: const ViewHost(viewId: 100),
+            ),
+          ],
+        ),
+        wrapWithView: false,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        onButton(),
+        isTrue,
+        reason: 'focus stolen by: ${FocusManager.instance.primaryFocus}',
+      );
+    },
+  );
 }

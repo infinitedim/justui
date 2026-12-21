@@ -67,7 +67,8 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
     FocusManager.instance.highlightStrategy = .alwaysTouch;
   }
 
-  ViewConfig? _config;
+  final ValueNotifier<ViewConfig?> _config = ValueNotifier<ViewConfig?>(null);
+  bool _receivedUserFocus = false;
 
   @override
   void initState() {
@@ -78,16 +79,48 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
     }
     _activeHosts++;
     WidgetsBinding.instance.addObserver(this);
-    _config =
+    final FocusNode? currentFocus = FocusManager.instance.primaryFocus;
+    final FocusNode? priorFocus =
+        currentFocus != null &&
+            currentFocus is! FocusScopeNode &&
+            !currentFocus.skipTraversal
+        ? currentFocus
+        : null;
+    _config.value =
         ViewConfig.parse(bridgePlatform.initialConfig(widget.viewId)) ??
         widget.fallbackConfig;
     // The controller goes out once, after the first frame, so the page
     // swaps its fallback only when the view has painted.
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _config != null) {
+      if (!mounted) return;
+      _restoreFocusIfStolenOnMount(priorFocus);
+      if (_config.value != null) {
         bridgePlatform.announce(widget.viewId, _update);
       }
     });
+  }
+
+  /// Restores [priorFocus] when Navigator's hardcoded startup autofocus
+  /// grabbed focus while this sibling view mounted without user interaction.
+  void _restoreFocusIfStolenOnMount(FocusNode? priorFocus) {
+    if (_receivedUserFocus ||
+        priorFocus == null ||
+        !priorFocus.canRequestFocus ||
+        priorFocus.context == null) {
+      return;
+    }
+    // Flush Navigator's pending startup autofocus before checking who holds
+    // primary focus; it otherwise runs in a microtask after this callback.
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    final FocusNode? active = FocusManager.instance.primaryFocus;
+    final FocusScopeNode view = FocusScope.of(context);
+    final bool stolenByStartup =
+        active != null &&
+        active.ancestors.contains(view) &&
+        (active is FocusScopeNode || active.skipTraversal);
+    if (stolenByStartup) {
+      priorFocus.requestFocus();
+    }
   }
 
   @override
@@ -98,6 +131,7 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
       HardwareKeyboard.instance.removeHandler(_onHardwareKey);
       FocusManager.instance.highlightStrategy = .automatic;
     }
+    _config.dispose();
     super.dispose();
   }
 
@@ -116,6 +150,7 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
         event.state != ViewFocusState.focused) {
       return;
     }
+    _receivedUserFocus = true;
     scheduleMicrotask(() {
       if (!mounted) return;
       _focusEdge(event.direction);
@@ -129,6 +164,7 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
     final bool onControl =
         primary != null &&
         primary is! FocusScopeNode &&
+        !primary.skipTraversal &&
         primary.ancestors.contains(view);
     if (onControl) return;
     // Tree order is the scenes' Tab order: they use the default reading
@@ -141,15 +177,15 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
   }
 
   Future<void> _update(Object? patch) {
-    final ViewConfig? current = _config;
+    final ViewConfig? current = _config.value;
     if (!mounted || current == null) return Future<void>.value();
-    setState(() => _config = current.merge(patch));
+    setState(() => _config.value = current.merge(patch));
     return SchedulerBinding.instance.endOfFrame;
   }
 
   @override
   Widget build(BuildContext context) {
-    final ViewConfig? config = _config;
+    final ViewConfig? config = _config.value;
     final SceneBuilder? scene = config == null
         ? null
         : sceneRegistry[config.scene];
@@ -157,7 +193,10 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
     final JustThemeData theme = InkPaperTheme.build(config.preset, config.mode);
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _onPointerInteraction(),
+      onPointerDown: (_) {
+        _receivedUserFocus = true;
+        _onPointerInteraction();
+      },
       child: JustThemeProvider(
         lightTheme: theme,
         darkTheme: theme,
@@ -171,25 +210,48 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
           themeAnimationDuration: .zero,
           theme: theme.toThemeData(additionalExtensions: inkPaperExtensions()),
           // Transparent Material gives text its default style (no debug
-          // underline) and lets the docs stage show through.
-          home: Material(
-            type: MaterialType.transparency,
-            child: Padding(
-              // Keep outer FocusIndicator strokes (up to 3.5px) inside the canvas.
-              padding: const EdgeInsets.symmetric(horizontal: 6.0),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Builder(
-                  builder: (BuildContext context) => scene(
-                    context,
-                    SceneContext(
-                      strings: KitStrings(values: config.strings),
-                      props: config.props,
+          // underline) and lets the docs stage show through. Use an explicit
+          // initial route with requestFocus: false so mounting a sibling view
+          // never steals global primary focus from an already-focused control
+          // in another view (Route.didAdd otherwise calls scope.requestFocus()).
+          onGenerateRoute: (RouteSettings settings) => PageRouteBuilder<void>(
+            settings: settings,
+            requestFocus: false,
+            transitionDuration: .zero,
+            reverseTransitionDuration: .zero,
+            pageBuilder:
+                (
+                  BuildContext context,
+                  Animation<double> animation,
+                  Animation<double> secondaryAnimation,
+                ) => Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    // Keep outer FocusIndicator strokes (up to 3.5px) inside the canvas.
+                    padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ValueListenableBuilder<ViewConfig?>(
+                        valueListenable: _config,
+                        builder: (BuildContext context, ViewConfig? active, _) {
+                          final SceneBuilder? activeScene = active == null
+                              ? null
+                              : sceneRegistry[active.scene];
+                          if (active == null || activeScene == null) {
+                            return const SizedBox.shrink();
+                          }
+                          return activeScene(
+                            context,
+                            SceneContext(
+                              strings: KitStrings(values: active.strings),
+                              props: active.props,
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
           ),
         ),
       ),
