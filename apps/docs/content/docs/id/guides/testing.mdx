@@ -1,0 +1,106 @@
+---
+title: Testing
+description: Uji komponen JustUI dengan JustThemeProvider, cek rasio kontras, dan cakup state responsif serta reduced motion.
+---
+
+Widget yang membaca context extension JustUI (`context.justColors`, `context.justSpacing`, `context.justTypo`, `context.justRadius`, `context.justPreset`) memerlukan ancestor `JustThemeProvider` di dalam test.
+
+## Bungkus widget dengan `JustThemeProvider`
+
+Buat helper kecil yang memasang `JustThemeProvider` sesuai preset dan brightness yang diuji. Tambahkan `MaterialApp` dengan `theme.toThemeData()` jika widget atau test memakai API Material seperti `Scaffold`:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+
+Widget buildTestApp(
+  Widget child, {
+  JustThemeData? theme,
+  JustThemeMode themeMode = .light,
+}) {
+  final JustThemeData effective =
+      theme ?? JustThemeData.inkAndPaper(brightness: .light);
+
+  return MaterialApp(
+    theme: effective.toThemeData(),
+    home: JustThemeProvider(
+      initialThemeMode: themeMode,
+      lightTheme: effective,
+      darkTheme: JustThemeData.inkAndPaper(
+        brightness: .dark,
+        preset: effective.preset,
+      ),
+      child: Scaffold(body: Center(child: child)),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('invokes onPressed for default and neobrutalism presets', (
+    WidgetTester tester,
+  ) async {
+    for (final JustThemePreset preset in JustThemePreset.values) {
+      bool tapped = false;
+      final JustThemeData theme = JustThemeData.inkAndPaper(
+        brightness: .light,
+        preset: preset,
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustButton(label: 'Save', onPressed: () => tapped = true),
+          theme: theme,
+        ),
+      );
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(tapped, isTrue);
+    }
+  });
+}
+```
+
+## Cek kontras warna secara programatik
+
+Extension `JustColorAccessibility` pada `Color` menyediakan tiga helper untuk unit test:
+
+| Method | Signature | Ambang batas |
+| --- | --- | --- |
+| `contrastRatioWith` | `double contrastRatioWith(Color other)` | Mengembalikan `1.0` sampai `21.0` |
+| `isAccessibleWith` | `bool isAccessibleWith(Color other, {bool isLargeText = false})` | WCAG AA: `4.5:1` normal, `3.0:1` besar |
+| `isAccessibleAaaWith` | `bool isAccessibleAaaWith(Color background, {bool largeText = false})` | WCAG AAA: `7.0:1` normal, `4.5:1` besar |
+
+Perhatikan perbedaan nama parameter: `isAccessibleWith` memakai `isLargeText`, sedangkan `isAccessibleAaaWith` memakai `largeText`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+void main() {
+  test('Ink and Paper text and control borders meet contrast targets', () {
+    for (final Brightness brightness in Brightness.values) {
+      final JustColorScheme colors = JustThemeData.inkAndPaper(
+        brightness: brightness,
+      ).colors;
+
+      expect(colors.textPrimary.isAccessibleAaaWith(colors.canvas), isTrue);
+      expect(colors.borderControl.contrastRatioWith(colors.canvas), greaterThanOrEqualTo(3.0));
+    }
+  });
+}
+```
+
+## Yang dihitung otomatis oleh `JustThemeProvider`
+
+Saat menulis test responsif atau aksesibilitas, ingat bahwa `JustThemeProvider` otomatis menghitung:
+
+- `spacing.resolve(width)` dan `radius.resolve(width)` dari `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0`.
+- `animations.resolve(context)`, yang mengembalikan `JustMotionProfile.reduced` ketika `MediaQuery.disableAnimationsOf(context)` bernilai true.
+- `applyHighContrastOverrides()` saat mode high contrast platform atau `MediaQuery` aktif.
+
+Uji kedua mode `Brightness.light` dan `Brightness.dark`, kedua preset (`JustThemePreset.default_` dan `JustThemePreset.neobrutalism`), serta interaksi keyboard dan semantics untuk setiap komponen interaktif.

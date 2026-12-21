@@ -1,0 +1,106 @@
+---
+title: "测试"
+description: "使用 JustThemeProvider 测试 JustUI 组件、校验对比度并覆盖响应式与减弱动画状态。"
+---
+
+读取 JustUI 上下文扩展（`context.justColors`、`context.justSpacing`、`context.justTypo`、`context.justRadius`、`context.justPreset`）的组件在测试中必须位于 `JustThemeProvider` 祖先节点下。
+
+## 用 `JustThemeProvider` 包裹组件
+
+定义一个辅助函数，为待测预设和亮度挂载 `JustThemeProvider`。如果组件或测试使用 `Scaffold` 等 Material API，请同时添加带有 `theme.toThemeData()` 的 `MaterialApp`：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+
+Widget buildTestApp(
+  Widget child, {
+  JustThemeData? theme,
+  JustThemeMode themeMode = .light,
+}) {
+  final JustThemeData effective =
+      theme ?? JustThemeData.inkAndPaper(brightness: .light);
+
+  return MaterialApp(
+    theme: effective.toThemeData(),
+    home: JustThemeProvider(
+      initialThemeMode: themeMode,
+      lightTheme: effective,
+      darkTheme: JustThemeData.inkAndPaper(
+        brightness: .dark,
+        preset: effective.preset,
+      ),
+      child: Scaffold(body: Center(child: child)),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('invokes onPressed for default and neobrutalism presets', (
+    WidgetTester tester,
+  ) async {
+    for (final JustThemePreset preset in JustThemePreset.values) {
+      bool tapped = false;
+      final JustThemeData theme = JustThemeData.inkAndPaper(
+        brightness: .light,
+        preset: preset,
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustButton(label: 'Save', onPressed: () => tapped = true),
+          theme: theme,
+        ),
+      );
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(tapped, isTrue);
+    }
+  });
+}
+```
+
+## 以编程方式检查颜色对比度
+
+`Color` 上的 `JustColorAccessibility` 扩展为单元测试提供三个辅助方法：
+
+| 方法 | 签名 | 阈值 |
+| --- | --- | --- |
+| `contrastRatioWith` | `double contrastRatioWith(Color other)` | 返回 `1.0` 到 `21.0` |
+| `isAccessibleWith` | `bool isAccessibleWith(Color other, {bool isLargeText = false})` | WCAG AA：普通文本 `4.5:1`，大字号 `3.0:1` |
+| `isAccessibleAaaWith` | `bool isAccessibleAaaWith(Color background, {bool largeText = false})` | WCAG AAA：普通文本 `7.0:1`，大字号 `4.5:1` |
+
+请注意参数名称差异：`isAccessibleWith` 使用 `isLargeText`，而 `isAccessibleAaaWith` 使用 `largeText`。
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+void main() {
+  test('Ink and Paper text and control borders meet contrast targets', () {
+    for (final Brightness brightness in Brightness.values) {
+      final JustColorScheme colors = JustThemeData.inkAndPaper(
+        brightness: brightness,
+      ).colors;
+
+      expect(colors.textPrimary.isAccessibleAaaWith(colors.canvas), isTrue);
+      expect(colors.borderControl.contrastRatioWith(colors.canvas), greaterThanOrEqualTo(3.0));
+    }
+  });
+}
+```
+
+## `JustThemeProvider` 自动解析的内容
+
+编写响应式或无障碍测试时，请注意 `JustThemeProvider` 会自动计算：
+
+- 基于 `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0` 的 `spacing.resolve(width)` 和 `radius.resolve(width)`。
+- `animations.resolve(context)`，当 `MediaQuery.disableAnimationsOf(context)` 为 true 时返回 `JustMotionProfile.reduced`。
+- 当平台或 `MediaQuery` 开启高对比度时应用 `applyHighContrastOverrides()`。
+
+对于每个交互组件，请测试 `Brightness.light` 和 `Brightness.dark`、两种预设（`JustThemePreset.default_` 和 `JustThemePreset.neobrutalism`）以及键盘和语义交互。

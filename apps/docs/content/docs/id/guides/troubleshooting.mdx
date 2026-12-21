@@ -1,0 +1,64 @@
+---
+title: Troubleshooting dan FAQ
+description: Cek hasil diagnostik lingkungan, exit code CLI, registrasi font, import Material adaptif, dan konflik update lokal.
+---
+
+Mulai dengan menjalankan perintah diagnostik CLI di root proyek Flutter kamu:
+
+```bash
+justui doctor
+```
+
+## Yang diperiksa oleh `justui doctor`
+
+| Kategori | Pemeriksaan | Arti |
+| --- | --- | --- |
+| Toolchain | `Flutter SDK` / `Dart SDK` | Memastikan `flutter` dan `dart` tersedia di `PATH` |
+| Project | `pubspec.yaml` | Memastikan perintah dijalankan di root proyek Flutter |
+| Dependencies | `JustUI Packages` | Memberi peringatan jika `just_ui_tokens` atau `just_ui_core` tidak ada di `pubspec.yaml` |
+| Configuration | `justui.config.yaml` | Memastikan proyek sudah diinisialisasi |
+| Directory | `Components` / `Tokens` / `Shared` | Mengecek apakah `components_dir`, `tokens_dir`, dan `shared_dir` ada di disk |
+| Design Tokens | `Ink and Paper Roles` | Mendeteksi token yang disalin sebelum Ink and Paper (`color_tokens.dart` / `color_schemes.dart`) |
+| Design Tokens | `Plus Jakarta Sans Font` / `IBM Plex Mono Font` | Mengecek registrasi font di `pubspec.yaml` kecuali di-override di `lib/core/theme/just_theme.dart` |
+| Configuration | `Dart Target` | Melaporkan sintaks konstruktor `primary (Dart 3.10+)` atau `standard` |
+| Registry | `Registry Source` / `Registry Index` | Melaporkan `official` vs `custom`, `trusted` vs `untrusted`, dan keterjangkauan index |
+
+## Exit code CLI
+
+Script dan CI job bisa bercabang berdasarkan exit code yang didefinisikan oleh CLI:
+
+| Kode | Arti | Langkah umum |
+| --- | --- | --- |
+| `0` | Berhasil | Lanjutkan |
+| `1` | Error umum (parse JSON, komponen tidak ditemukan, IO) | Cek pesan error yang tercetak |
+| `2` | Usage error atau prompt interaktif tanpa TTY | Perbaiki flag atau tambahkan `-y` di shell non-interaktif |
+| `3` | Error jaringan, registry tidak terjangkau, atau HTTP non-2xx | Cek koneksi, proxy, atau `registry_url` |
+| `4` | Kegagalan integrity (SHA-256 checksum atau signature mismatch) | Hentikan dan verifikasi sumber registry sebelum mencoba ulang |
+| `5` | File conflict | Jalankan `justui diff` dan selesaikan perubahan lokal |
+| `130` | Dibatalkan user | Jalankan ulang saat siap |
+
+## Pertanyaan yang sering muncul
+
+### Kenapa komponen hasil salinan meng-import `package:flutter/material.dart` alih-alih `material_ui`?
+
+CLI memeriksa `pubspec.yaml` kamu sebelum menulis import. Jika `material_ui` tidak tercantum di `dependencies` atau constraint Flutter kamu di bawah `3.50.0`, CLI otomatis menulis ulang import ke `package:flutter/material.dart`. Snippet di docs menargetkan Flutter `3.50+` dengan `package:material_ui/material_ui.dart`.
+
+### Kenapa font kembali ke font bawaan platform?
+
+`justui init` menyalin `PlusJakartaSans` dan `IBMPlexMono` ke `assets/fonts/` lalu mendaftarkannya di `pubspec.yaml`, kecuali kamu memakai `--no-font`. Jalankan `justui doctor` untuk mengecek family mana yang kurang. Jika kamu memang memakai font lain, override `fontFamily` dan `monoFontFamily` di `lib/core/theme/just_theme.dart` agar `doctor` melewati peringatan default.
+
+### Bagaimana menangani error custom registry yang belum tepercaya?
+
+Registry resmi otomatis tepercaya secara default. Jika memakai `registry_url` kustom, tambahkan `--trust-registry` hanya kalau kamu mengontrol dan sudah memverifikasi sumber registry tersebut. Jangan gunakan `--trust-registry` untuk URL yang belum diverifikasi.
+
+### Bagaimana menyelesaikan konflik lokal saat `justui update`?
+
+Kalau kamu sudah mengedit file komponen lokal, metadata hash-nya tidak lagi cocok dengan versi registry. Jalankan `justui diff` untuk melihat perbedaan baris demi baris, lalu pilih apakah mau mempertahankan perubahan lokal, menimpanya, atau merge manual. Lihat [Migration and Updates](./migration) untuk detailnya.
+
+### Kenapa `justui init` gagal di CI atau terminal piped?
+
+Prompt interaktif akan gagal dengan exit code `2` jika tidak ada TTY yang terpasang. Tambahkan `-y` (serta flag eksplisit seperti `--preset`, `--tint`, atau `--dart-target`) untuk setup non-interaktif.
+
+### Bagaimana cara menghapus komponen?
+
+CLI tidak menyediakan perintah `remove` karena kode hasil salinan menjadi milik proyek kamu. Hapus folder komponen di dalam `components_dir` dan hapus registrasi `ThemeExtension`-nya dari `lib/core/theme/theme_data_material.dart` jika ada.

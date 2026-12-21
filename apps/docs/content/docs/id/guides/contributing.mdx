@@ -1,0 +1,85 @@
+---
+title: Contributing dan Arsitektur
+description: Struktur monorepo, konvensi komponen 4 file, generasi registry, dan pemeriksaan development bagi kontributor JustUI.
+---
+
+JustUI adalah monorepo polyglot dengan distribusi bergaya shadcn: CLI Rust menyalin source file komponen dari registry langsung ke proyek Flutter pengguna.
+
+## Struktur monorepo
+
+| Path | Stack | Peran |
+| --- | --- | --- |
+| `packages/tokens` | Dart | Token, color engine OKLCH/HSLuv, motion, tipografi (`just_ui_tokens`) |
+| `packages/core` | Flutter | Theme engine dan komponen (`just_ui_core`) |
+| `packages/cli` | Rust | CLI `justui`: init, add, diff, update, preset, create, doctor, upgrade |
+| `registry/` | JSON + Dart | Registry hasil generate yang dipakai CLI |
+| `apps/docs` | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | Situs docs dan landing page |
+| `apps/showcase` | Flutter (Wasm) | Bridge multi-view untuk preview komponen live |
+| `apps/sandbox` | Flutter | Aplikasi verifikasi output CLI hasil generate |
+| `tools/` | Dart, Bash | Generator token, checksum registry, pengecekan changeset |
+
+## Versi toolchain
+
+- **Flutter / Dart**: constraint SDK di `pubspec.yaml` adalah Flutter `>=3.41.0` dan Dart `>=3.13.0` (`.fvmrc` mengikuti `stable`; bundle showcase dan snippet docs menargetkan Flutter `3.50.0+`).
+- **Rust**: `1.98.1` (dipatok di `rust-toolchain.toml`).
+- **Bun**: `1.5.0` (tercantum di `apps/docs/package.json`).
+
+Bootstrap package Dart dan Flutter dari root repo dengan `melos bootstrap`.
+
+## Invariant inti
+
+1. `packages/core` dan `packages/tokens` tidak memiliki third-party pub dependency (hanya Flutter SDK).
+2. Jangan export file komponen dari `packages/core/lib/just_ui_core.dart`. Komponen adalah file mandiri yang disalin oleh CLI.
+3. Jangan edit manual `registry/components/` atau `apps/sandbox/lib/{core,tokens,widgets}`. Regenerate file registry lewat `dart run tools/generate_checksums.dart`.
+4. Jangan hapus atau ubah nama `// CLI:REGISTER_EXTENSIONS` di `packages/core/lib/src/theme/theme_data_material.dart`.
+5. Gunakan `JustPresetTokens` alih-alih mengecek `theme.preset == JustThemePreset.neobrutalism`, pakai dot shorthand (`.all(radius.md)`), pakai `color.withValues(alpha: x)`, dan import Material hanya dengan `show`.
+
+## Konvensi komponen 4 file
+
+Letakkan setiap komponen di bawah `packages/core/lib/src/components/<name>/`:
+
+- `just_<name>.dart` - widget utama, state, layout, dan `Semantics`
+- `just_<name>_style.dart` - override gaya per instance
+- `just_<name>_variants.dart` - enum variant dan size
+- `just_<name>_theme.dart` - default `ThemeExtension<Just<Name>Theme>`
+
+Utilitas internal bersama berada di `components/shared/_shared_*.dart` dan diarahkan ke `shared/` saat `internal: true` di `registry/index.json`.
+
+## Menambahkan komponen ke registry
+
+1. Implementasikan komponen 4 file di `packages/core/lib/src/components/<name>/`.
+2. Tambahkan widget test di `packages/core/test/<name>_test.dart`.
+3. Pastikan entri metadatanya tersedia di `registry/index.json`.
+4. Sinkronkan file registry dan checksum:
+
+```bash
+dart run tools/generate_checksums.dart --dry-run
+dart run tools/generate_checksums.dart
+```
+
+5. Preview di `apps/showcase` atau uji instalasi CLI di dalam `apps/sandbox`.
+
+## Pemeriksaan sebelum membuka PR
+
+Jalankan pemeriksaan untuk setiap area yang kamu ubah:
+
+```bash
+# Dart and Flutter
+dart format --set-exit-if-changed .
+melos exec --flutter -- "flutter analyze ."
+melos exec --flutter --dir-exists="test" -- "flutter test"
+melos exec --no-flutter --dir-exists="test" -- "dart test"
+
+# Rust CLI (inside packages/cli)
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets
+
+# Docs (inside apps/docs)
+bun run lint
+bun run type-check
+bun run test
+bun run build
+```
+
+Lihat `CONTRIBUTING.md` di root repositori untuk panduan PR dan konvensi commit selengkapnya.

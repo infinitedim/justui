@@ -1,0 +1,147 @@
+---
+title: Forms and Validation
+description: Validasi JustFormInput, JustSelect, dan kontrol form JustUI lain dengan Flutter Form serta pengumuman error yang aksesibel.
+---
+
+JustUI terintegrasi dengan API `Form` dan `FormField` bawaan Flutter tanpa membawa form state manager terpisah. Setiap kontrol memiliki tingkat dukungan validasi bawaan yang berbeda.
+
+## Dukungan validasi bawaan
+
+Cek kontrol mana yang mendukung `validator`, `errorText`, atau `FormField` sebelum merancang form kamu:
+
+| Kontrol | `errorText` | `validator` / wrapper `FormField` | Catatan |
+| --- | --- | --- | --- |
+| `JustInput` | Ya | Tidak (pakai `JustFormInput`) | Mengumumkan `errorText` lewat `SemanticsService.announce` |
+| `JustFormInput` | Dikelola `FormField` | Ya (`FormField<String>`) | Mendukung `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
+| `JustSelect` | Ya | Tidak | Bungkus dengan `FormField<T>` saat validasi di dalam `Form` |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | Tidak | Tidak | Bungkus dengan `FormField<T>` dan tampilkan pesan error di bawah kontrol |
+
+## Menggunakan `JustFormInput`
+
+`JustFormInput` berada di dalam `just_input.dart` dan menghubungkan `JustInput` ke `FormField<String>` Flutter:
+
+- Meneruskan `validator`, `initialValue`, `onSaved`, `enabled`, `label`, `hint`, `helper`, `controller`, `focusNode`, `size`, `style`, dan `variant`.
+- Memanggil `field.didChange(value)` saat input berubah dan meneruskan `field.errorText` ke `JustInput`.
+- Keterbatasan: `variant: .otp` mematok `length: 6`, dan `JustFormInput` tidak meneruskan `leading`, `trailing`, `successText`, atau `onSubmitted`. Gunakan `JustInput` langsung dengan `FormField<String>` buatan kamu jika butuh parameter tersebut.
+
+## Membungkus kontrol tanpa `FormField` bawaan
+
+Gabungkan `JustFormInput` dengan wrapper `FormField<T>` standar untuk `JustSelect` dan `JustCheckbox`:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/checkbox/just_checkbox.dart';
+import 'package:your_app/widgets/input/just_input.dart';
+import 'package:your_app/widgets/select/just_select.dart';
+
+class SignupForm extends StatefulWidget {
+  const SignupForm({super.key});
+
+  @override
+  State<SignupForm> createState() => _SignupFormState();
+}
+
+class _SignupFormState extends State<SignupForm> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  void _submit() {
+    if (_formKey.currentState?.validate() ?? false) {
+      _formKey.currentState?.save();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustTypographyScheme typography = context.justTypo;
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: spacing.md,
+        children: <Widget>[
+          JustFormInput(
+            label: 'Email',
+            hint: 'name@example.com',
+            validator: (String? value) {
+              if (value == null || !value.contains('@')) {
+                return 'Enter a valid email address.';
+              }
+              return null;
+            },
+          ),
+          FormField<String>(
+            validator: (String? value) =>
+                value == null ? 'Select a role.' : null,
+            builder: (FormFieldState<String> field) {
+              return JustSelect<String>(
+                label: 'Role',
+                placeholder: 'Choose a role',
+                value: field.value,
+                errorText: field.errorText,
+                options: const <JustSelectOption<String>>[
+                  JustSelectOption<String>(value: 'dev', label: 'Developer'),
+                  JustSelectOption<String>(value: 'design', label: 'Designer'),
+                ],
+                onChanged: field.didChange,
+              );
+            },
+          ),
+          FormField<bool>(
+            initialValue: false,
+            validator: (bool? value) =>
+                value == true ? null : 'Accept the terms to continue.',
+            builder: (FormFieldState<bool> field) {
+              return Column(
+                crossAxisAlignment: .start,
+                spacing: spacing.xs,
+                children: <Widget>[
+                  JustCheckbox(
+                    value: field.value ?? false,
+                    label: const Text('Accept terms of service'),
+                    onChanged: (bool? checked) =>
+                        field.didChange(checked ?? false),
+                  ),
+                  if (field.errorText != null)
+                    Row(
+                      spacing: spacing.xs,
+                      children: <Widget>[
+                        Icon(
+                          Icons.error_outline,
+                          size: 16.0,
+                          color: colors.error,
+                        ),
+                        Text(
+                          field.errorText!,
+                          style: typography.bodySm.copyWith(
+                            color: colors.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+          JustButton(
+            label: 'Create account',
+            isFullWidth: true,
+            onPressed: _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+## Checklist aksesibilitas untuk error
+
+- Pasangkan `colors.error` dengan ikon dan teks error yang terlihat agar state tidak bergantung pada warna saja.
+- `JustInput` mengumumkan `errorText` secara otomatis lewat `SemanticsService.announce(widget.errorText!, .ltr)`. Untuk pesan error `FormField` kustom, umumkan error baru saat validasi gagal atau ekspos lewat semantics.
+- Biarkan teks `helper` terlihat saat tidak ada error, dan kembalikan instruksi perbaikan yang ringkas dari `validator`.

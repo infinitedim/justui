@@ -1,0 +1,85 @@
+---
+title: "贡献指南与架构"
+description: "JustUI 贡献者需了解的 monorepo 结构、4 文件组件规范、registry 生成流程及开发检查。"
+---
+
+JustUI 是一个采用 shadcn 风格分发的多语言 monorepo：Rust CLI 会将组件源码从 registry 直接复制到用户的 Flutter 项目中。
+
+## Monorepo 结构
+
+| 路径 | 技术栈 | 职责 |
+| --- | --- | --- |
+| `packages/tokens` | Dart | 令牌、OKLCH/HSLuv 色彩引擎、动效与排版 (`just_ui_tokens`) |
+| `packages/core` | Flutter | 主题引擎与组件 (`just_ui_core`) |
+| `packages/cli` | Rust | `justui` CLI：init、add、diff、update、preset、create、doctor、upgrade |
+| `registry/` | JSON + Dart | 供 CLI 使用的生成 registry |
+| `apps/docs` | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | 文档站点与落地页 |
+| `apps/showcase` | Flutter (Wasm) | 用于实时组件预览的多视图嵌入桥接应用 |
+| `apps/sandbox` | Flutter | CLI 输出结果的生成式验证应用 |
+| `tools/` | Dart, Bash | 令牌生成器、registry 校验和与 changeset 检查 |
+
+## 工具链版本
+
+- **Flutter / Dart**：`pubspec.yaml` 中的 SDK 约束为 Flutter `>=3.41.0` 和 Dart `>=3.13.0`（`.fvmrc` 跟踪 `stable`；showcase 构建包和文档代码片段面向 Flutter `3.50.0+`）。
+- **Rust**：`1.98.1`（固定在 `rust-toolchain.toml`）。
+- **Bun**：`1.5.0`（声明在 `apps/docs/package.json`）。
+
+在仓库根目录运行 `melos bootstrap` 以初始化 Dart 和 Flutter 包。
+
+## 核心不变量
+
+1. `packages/core` 和 `packages/tokens` 不包含任何第三方 pub 依赖（仅依赖 Flutter SDK）。
+2. 不要从 `packages/core/lib/just_ui_core.dart` 导出组件文件。组件是由 CLI 复制的独立文件。
+3. 不要手动编辑 `registry/components/` 或 `apps/sandbox/lib/{core,tokens,widgets}`。请通过 `dart run tools/generate_checksums.dart` 重新生成 registry 文件。
+4. 不要删除或重命名 `packages/core/lib/src/theme/theme_data_material.dart` 中的 `// CLI:REGISTER_EXTENSIONS`。
+5. 使用 `JustPresetTokens` 而不是判断 `theme.preset == JustThemePreset.neobrutalism`，使用点简写（`.all(radius.md)`），使用 `color.withValues(alpha: x)`，且仅通过 `show` 导入 Material。
+
+## 4 文件组件规范
+
+每个组件位于 `packages/core/lib/src/components/<name>/`：
+
+- `just_<name>.dart` - 主组件、状态、布局与 `Semantics`
+- `just_<name>_style.dart` - 单实例样式覆盖
+- `just_<name>_variants.dart` - 变体与尺寸枚举
+- `just_<name>_theme.dart` - `ThemeExtension<Just<Name>Theme>` 默认值
+
+共享内部工具位于 `components/shared/_shared_*.dart`，当 `registry/index.json` 中 `internal: true` 时会被路由到 `shared/`。
+
+## 向 registry 添加组件
+
+1. 在 `packages/core/lib/src/components/<name>/` 实现 4 文件组件。
+2. 在 `packages/core/test/<name>_test.dart` 添加组件测试。
+3. 确保元数据条目已写入 `registry/index.json`。
+4. 同步 registry 文件和校验和：
+
+```bash
+dart run tools/generate_checksums.dart --dry-run
+dart run tools/generate_checksums.dart
+```
+
+5. 在 `apps/showcase` 中预览，或在 `apps/sandbox` 中测试 CLI 安装。
+
+## 提交 PR 前的检查
+
+针对你修改的每个区域运行对应检查：
+
+```bash
+# Dart and Flutter
+dart format --set-exit-if-changed .
+melos exec --flutter -- "flutter analyze ."
+melos exec --flutter --dir-exists="test" -- "flutter test"
+melos exec --no-flutter --dir-exists="test" -- "dart test"
+
+# Rust CLI (inside packages/cli)
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets
+
+# Docs (inside apps/docs)
+bun run lint
+bun run type-check
+bun run test
+bun run build
+```
+
+完整的 PR 规范和提交约定请参阅仓库根目录的 `CONTRIBUTING.md`。

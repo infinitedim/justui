@@ -1,0 +1,111 @@
+---
+title: "预设"
+description: "对比 Default 和 Neobrutalism 预设，了解 JustPresetTokens，并通过 CLI 安全切换预设。"
+---
+
+JustUI 在同一套 Ink and Paper 颜色角色上提供两种视觉预设：`default` 和 `neobrutalism`。组件通过 `JustPresetTokens` 契约读取视觉差异，而不是直接判断预设名称。
+
+## 对比 Default 和 Neobrutalism
+
+两种预设共享相同的中性色调、语义颜色角色和字体族（`PlusJakartaSans` 与 `IBMPlexMono`）。它们在边框宽度、圆角半径、阴影几何、动效配置、按压反馈和选中状态行为上有所不同。
+
+| 令牌或行为 | Default (`default_`) | Neobrutalism (`neobrutalism`) |
+| --- | --- | --- |
+| 主要强调 (`primaryEmphasis`) | `inverseFill`（背景 `inverse`，前景 `onInverse`） | `elevatedSurface`（背景 `surface`，边框 `textPrimary`，阴影 4.0 dp） |
+| 标准边框宽度 (`borderWidth`) | `1.0` dp | `2.5` dp |
+| 容器边框宽度 (`containerBorderWidth`) | `1.0` dp | `2.5` dp |
+| 强调边框宽度 (`emphasizedBorderWidth`) | `2.0` dp | `3.0` dp |
+| 错误边框宽度 (`errorBorderWidth`) | `2.0` dp | `3.0` dp |
+| 焦点环宽度 / 间距 (`focusRingWidth` / `focusRingGap`) | `2.0` dp / `2.0` dp | `2.5` dp / `2.0` dp |
+| 容器边框颜色 (`resolveContainerBorderColor`) | `colors.borderSubtle` | `colors.textPrimary` |
+| 控件边框颜色 (`resolveControlBorderColor`) | `colors.borderControl` | `colors.textPrimary` |
+| 圆角半径 (`resolveBorderRadius`) | `radius.md`（胶囊/圆形：`radius.full`） | `.zero`（胶囊/圆形：`radius.full`） |
+| 阴影偏移 (`shadowOffset`) | `.zero` | `Offset(4.0, 4.0)` |
+| 次要阴影深度 (`secondaryShadowDepth`) | `0.0` dp | `2.0` dp |
+| 选中时去除阴影 (`selectedDropsShadow`) | `false` | `true` |
+| 主要标签字重 (`primaryLabelWeight`) | `.w500` | `.w700` |
+| 按压效果 (`buildPressEffect`) | `AnimatedScale` (`0.97`) | `AnimatedContainer` 平移 `(4.0, 4.0)` |
+| 默认动效 (`defaultMotion`) | `JustMotionProfile.standard` (`50/150/250ms`) | `JustMotionProfile.neobrutalism` (`40/100/150ms`, linear) |
+| 选择/滑块默认触觉反馈 | `false` | `true` |
+| 骨架屏动画 (`usePulsingSkeleton`) | 扫光闪烁 (`false`) | 透明度脉冲 (`true`) |
+
+## 组件级别差异
+
+`JustPresetTokens` 还会调整部分交互组件的几何参数：
+
+| 组件 | Default | Neobrutalism |
+| --- | --- | --- |
+| 滑块轨道高度 (`sm` / `md` / `lg`) | `4.0` / `6.0` / `8.0` dp | `6.0` / `10.0` / `14.0` dp |
+| 滑块拇指尺寸 (`sm` / `md` / `lg`) | `14.0` / `20.0` / `26.0` dp | `16.0` / `22.0` / `28.0` dp |
+| 进度条描边宽度 (`sm` / `md` / `lg`) | `2.0` / `3.0` / `4.0` dp | `3.0` / `4.0` / `5.0` dp |
+| 进度条标签字重 | `.w500` | `.w700` |
+| 分隔线厚度 | 基础值 | 最小 `2.0` dp |
+| 标签页指示器厚度 | `2.0` dp | `4.0` dp |
+| 日期选择器单元格 / 选中形态 | `40.0` dp，圆形 | `42.0` dp，直角 |
+| 时间选择器滚轮行高 / 选中形态 | `44.0` dp，圆形 | `48.0` dp，直角 |
+| 焦点过渡时长 | `150ms` | `50ms` |
+| 下拉菜单打开时长 / 曲线 | `200ms`，`Curves.easeOut` | `80ms`，`Curves.linear` |
+
+## 在代码中选择预设
+
+构造 `JustThemeData.inkAndPaper` 时传入 `preset`，并为浅色和深色主题使用同一个预设：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+final JustThemeData lightTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.default_,
+);
+
+final JustThemeData darkTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+);
+```
+
+在自定义组件中，请从 `theme.presetTokens` 读取令牌，而不要直接判断 `theme.preset == JustThemePreset.neobrutalism`：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+Widget buildPresetBox(BuildContext context, Widget child) {
+  final JustPresetTokens tokens = context.justPreset.tokens;
+  final JustColorScheme colors = context.justColors;
+  final JustRadiusScheme radius = context.justRadius;
+
+  return Container(
+    decoration: BoxDecoration(
+      color: colors.surface,
+      border: .all(
+        color: tokens.resolveContainerBorderColor(colors),
+        width: tokens.containerBorderWidth,
+      ),
+      borderRadius: tokens.resolveBorderRadius(radius),
+    ),
+    child: child,
+  );
+}
+```
+
+## 通过 CLI 切换预设
+
+在已初始化的项目中使用 `justui preset` 命令查看和切换预设：
+
+```bash
+justui preset list
+justui preset info neobrutalism
+justui preset apply neobrutalism
+```
+
+`justui preset apply <name>` 会执行以下操作：
+
+1. 校验预设名称并确认配置的 registry 受信任。
+2. 检测已安装组件，并在存在不支持目标预设的组件时发出警告（不支持的组件会被跳过并保留当前预设）。
+3. 请求一次确认后，直接用目标预设版本覆盖受支持的组件文件，不会逐个文件弹出 diff 确认（`auto_yes: true`）。运行前请先提交或备份本地修改。
+4. 如果 `lib/core/theme/just_theme.dart` 未被自定义，则同步更新它；若被跳过，则会打印警告和手动修改提示。
+5. 仅在所有组件更新成功后才将新的 `preset` 值写入 `justui.config.yaml`。如果发生完整性错误（退出码 `4`），命令会立即停止且不会更新 `justui.config.yaml`。
+
+有关按维度重建的说明，请参阅[主题系统](../theming)；有关两种预设的阴影与深度行为，请参阅[阴影](../tokens/shadows)。

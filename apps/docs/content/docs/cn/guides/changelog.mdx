@@ -1,0 +1,56 @@
+---
+title: "更新日志"
+description: "JustUI 近期版本摘要、Ink and Paper 变更以及包与 CLI 版本的追踪位置。"
+---
+
+权威发布记录位于仓库根目录的 `CHANGELOG.md`。本页汇总当前版本和主要变更，方便快速查阅。
+
+## 当前版本
+
+| 产物 | 版本 |
+| --- | --- |
+| `just_ui_core` (`packages/core/pubspec.yaml`) | `0.16.0` |
+| `justui` CLI (`packages/cli/Cargo.toml`) | `0.16.0` |
+| Registry (`registry/index.json`) | `0.16.0` |
+| `just_ui_tokens` (`packages/tokens/pubspec.yaml`) | `0.15.0` |
+| 最新 git 标签 | `v0.16.0` |
+
+未发布的变更通过两个 changeset 目录排队管理：
+
+- `.changeset/` 用于 `docs` 站点。
+- `.changeset-polyglot/` 用于 `just_ui_core`、`just_ui_tokens` 和 `justui_cli`。
+
+## Unreleased（Ink and Paper 周期）
+
+### 破坏性变更
+
+- 默认 Flutter 主题从蓝色切换为 Ink and Paper 单色调色板。
+- Neobrutalism 采用 Ink and Paper 颜色角色，同时保留粗边框、偏移阴影、直角和即时按压反馈。
+- 已弃用的状态徽章变体改为搭配状态图标的单色样式。
+- Flutter 和文档的界面字体切换为 `PlusJakartaSans`，这可能改变文本换行。
+
+### 新增
+
+- 为 Flutter 和文档从单一来源生成共享的 Ink and Paper 颜色角色，并提供自动化对比度检查。
+- 新增 `JustThemeData.inkAndPaper`、`JustTint` 和 `isAccessibleAaaWith`。
+- 新增 `justui init --tint` 与 `--tint-hue`、内置字体与 `--no-font` 选项，以及 `justui doctor` 对旧版令牌和缺失字体的检查。
+- 新增 Ink and Paper 迁移指南以及文档中的交互式组件 playground。
+- 新增 Fumadocs 令牌桥接（`--color-fd-*` 映射到 `--just-*`）、Shiki 浅色与深色代码高亮主题以及 `en`、`id`、`cn` 本地化。
+
+### 已弃用
+
+计划在下一个次要版本中移除：
+
+- `CustomColorScheme` 无名构造函数、旧版颜色 getter 和 `JustColorPalette`。
+- `JustThemeData.fromSeed`、`showsDefaultBorder`、neobrutalism 配色别名和 `resolveSemantic`。
+- `justui init --seed`。
+
+替代方案请参阅[迁移到 Ink and Paper](./migrate-ink-and-paper)。
+
+## 0.14.0 (2026-09-13)
+
+- 搭建 `apps/docs` 的 atom 和 molecule 组件库。
+- 添加首页双现实舞台和交互式 CLI 终端模拟器。
+- 为 CLI 自更新安装器添加 SHA-256 校验。
+
+完整逐条记录请查看仓库中的 `CHANGELOG.md` 和 GitHub Releases。

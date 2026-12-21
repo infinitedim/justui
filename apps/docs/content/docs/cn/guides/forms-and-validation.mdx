@@ -1,0 +1,147 @@
+---
+title: "表单与校验"
+description: "使用 Flutter Form 和可访问的错误播报来校验 JustFormInput、JustSelect 及其他 JustUI 表单控件。"
+---
+
+JustUI 直接集成 Flutter 的 `Form` 和 `FormField` API，而不引入独立的表单状态管理器。不同控件的内置校验支持程度不同。
+
+## 内置校验支持
+
+设计表单前，请先确认各控件对 `validator`、`errorText` 和 `FormField` 的支持情况：
+
+| 控件 | `errorText` | `validator` / `FormField` 包装 | 说明 |
+| --- | --- | --- | --- |
+| `JustInput` | 支持 | 不支持（请使用 `JustFormInput`） | 通过 `SemanticsService.announce` 播报 `errorText` |
+| `JustFormInput` | 由 `FormField` 管理 | 支持 (`FormField<String>`) | 支持 `.text`、`.password`、`.search`、`.number`、`.textarea`、`.otp` |
+| `JustSelect` | 支持 | 不支持 | 在 `Form` 中校验时请用 `FormField<T>` 包裹 |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | 不支持 | 不支持 | 请用 `FormField<T>` 包裹并在控件下方渲染错误文本 |
+
+## 使用 `JustFormInput`
+
+`JustFormInput` 定义在 `just_input.dart` 中，用于将 `JustInput` 连接到 Flutter 的 `FormField<String>`：
+
+- 转发 `validator`、`initialValue`、`onSaved`、`enabled`、`label`、`hint`、`helper`、`controller`、`focusNode`、`size`、`style` 和 `variant`。
+- 在输入变更时调用 `field.didChange(value)`，并将 `field.errorText` 传给 `JustInput`。
+- 限制：`variant: .otp` 固定为 `length: 6`，且 `JustFormInput` 不转发 `leading`、`trailing`、`successText` 或 `onSubmitted`。如果需要这些参数，请直接使用 `JustInput` 并自行包裹 `FormField<String>`。
+
+## 包裹没有内置 `FormField` 的控件
+
+将 `JustFormInput` 与标准的 `FormField<T>` 包装器结合使用，以同时校验 `JustSelect` 和 `JustCheckbox`：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/checkbox/just_checkbox.dart';
+import 'package:your_app/widgets/input/just_input.dart';
+import 'package:your_app/widgets/select/just_select.dart';
+
+class SignupForm extends StatefulWidget {
+  const SignupForm({super.key});
+
+  @override
+  State<SignupForm> createState() => _SignupFormState();
+}
+
+class _SignupFormState extends State<SignupForm> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  void _submit() {
+    if (_formKey.currentState?.validate() ?? false) {
+      _formKey.currentState?.save();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustTypographyScheme typography = context.justTypo;
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: spacing.md,
+        children: <Widget>[
+          JustFormInput(
+            label: 'Email',
+            hint: 'name@example.com',
+            validator: (String? value) {
+              if (value == null || !value.contains('@')) {
+                return 'Enter a valid email address.';
+              }
+              return null;
+            },
+          ),
+          FormField<String>(
+            validator: (String? value) =>
+                value == null ? 'Select a role.' : null,
+            builder: (FormFieldState<String> field) {
+              return JustSelect<String>(
+                label: 'Role',
+                placeholder: 'Choose a role',
+                value: field.value,
+                errorText: field.errorText,
+                options: const <JustSelectOption<String>>[
+                  JustSelectOption<String>(value: 'dev', label: 'Developer'),
+                  JustSelectOption<String>(value: 'design', label: 'Designer'),
+                ],
+                onChanged: field.didChange,
+              );
+            },
+          ),
+          FormField<bool>(
+            initialValue: false,
+            validator: (bool? value) =>
+                value == true ? null : 'Accept the terms to continue.',
+            builder: (FormFieldState<bool> field) {
+              return Column(
+                crossAxisAlignment: .start,
+                spacing: spacing.xs,
+                children: <Widget>[
+                  JustCheckbox(
+                    value: field.value ?? false,
+                    label: const Text('Accept terms of service'),
+                    onChanged: (bool? checked) =>
+                        field.didChange(checked ?? false),
+                  ),
+                  if (field.errorText != null)
+                    Row(
+                      spacing: spacing.xs,
+                      children: <Widget>[
+                        Icon(
+                          Icons.error_outline,
+                          size: 16.0,
+                          color: colors.error,
+                        ),
+                        Text(
+                          field.errorText!,
+                          style: typography.bodySm.copyWith(
+                            color: colors.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+          JustButton(
+            label: 'Create account',
+            isFullWidth: true,
+            onPressed: _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+## 错误提示无障碍检查清单
+
+- 将 `colors.error` 与图标和可见错误文本搭配使用，避免仅靠颜色传达状态。
+- `JustInput` 会通过 `SemanticsService.announce(widget.errorText!, .ltr)` 自动播报 `errorText`。对于自定义的 `FormField` 错误提示，请在校验失败时播报新错误或将其暴露给语义树。
+- 在没有错误时保持 `helper` 文本可见，并从 `validator` 返回简明可操作的修复说明。

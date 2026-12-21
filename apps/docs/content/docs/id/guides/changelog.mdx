@@ -1,0 +1,56 @@
+---
+title: Changelog
+description: Ringkasan rilis JustUI terbaru, perubahan Ink and Paper, dan tempat memantau versi package serta CLI.
+---
+
+Riwayat rilis resmi berada di `CHANGELOG.md` pada root repositori. Halaman ini merangkum versi aktif dan perubahan utama sebagai referensi cepat.
+
+## Versi saat ini
+
+| Artefak | Versi |
+| --- | --- |
+| `just_ui_core` (`packages/core/pubspec.yaml`) | `0.16.0` |
+| `justui` CLI (`packages/cli/Cargo.toml`) | `0.16.0` |
+| Registry (`registry/index.json`) | `0.16.0` |
+| `just_ui_tokens` (`packages/tokens/pubspec.yaml`) | `0.15.0` |
+| Git tag terbaru | `v0.16.0` |
+
+Perubahan yang belum dirilis dicatat melalui dua direktori changeset:
+
+- `.changeset/` untuk situs `docs`.
+- `.changeset-polyglot/` untuk `just_ui_core`, `just_ui_tokens`, dan `justui_cli`.
+
+## Unreleased (siklus Ink and Paper)
+
+### Breaking
+
+- Tema Flutter default berpindah dari biru ke palet monokrom Ink and Paper.
+- Neobrutalism memakai color roles Ink and Paper sambil mempertahankan border tebal, offset shadow, sudut tajam, dan press feedback instan.
+- Varian status badge yang deprecated beralih ke gaya monokrom dengan status glyph.
+- Tipografi Flutter dan docs beralih ke `PlusJakartaSans` untuk teks antarmuka, sehingga wrapping teks bisa berubah.
+
+### Added
+
+- Color roles Ink and Paper yang dihasilkan dari satu sumber untuk Flutter dan docs, lengkap dengan pengecekan kontras otomatis.
+- `JustThemeData.inkAndPaper`, `JustTint`, dan `isAccessibleAaaWith` untuk pembuat tema.
+- `justui init --tint` dan `--tint-hue`, bundling font dengan opsi `--no-font`, serta cek `justui doctor` untuk token pra-Ink and Paper dan font yang hilang.
+- Panduan migrasi Ink and Paper dan playground komponen interaktif di docs.
+- Bridge token Fumadocs (`--color-fd-*` dipetakan ke `--just-*`), tema sintaks Shiki light dan dark, serta lokalisasi `en`, `id`, dan `cn`.
+
+### Deprecated
+
+Direncanakan dihapus pada rilis minor berikutnya:
+
+- Konstruktor `CustomColorScheme` tanpa nama, getter warna legacy, dan `JustColorPalette`.
+- `JustThemeData.fromSeed`, `showsDefaultBorder`, alias color scheme neobrutalism, dan `resolveSemantic`.
+- `justui init --seed`.
+
+Lihat [Migrasi ke Ink and Paper](./migrate-ink-and-paper) untuk penggantinya.
+
+## 0.14.0 (2026-09-13)
+
+- Menyiapkan library komponen atom dan molecule pada `apps/docs`.
+- Menambahkan dual-reality stage dan simulator terminal CLI interaktif di halaman utama.
+- Menambahkan verifikasi SHA-256 pada installer self-update CLI.
+
+Cek `CHANGELOG.md` di repositori dan GitHub Releases untuk riwayat baris demi baris selengkapnya.

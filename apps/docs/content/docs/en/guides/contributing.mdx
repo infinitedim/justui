@@ -1,0 +1,85 @@
+---
+title: Contributing and Architecture
+description: Monorepo layout, 4-file component conventions, registry generation, and development checks for JustUI contributors.
+---
+
+JustUI is a polyglot monorepo distributed shadcn-style: the Rust CLI copies component source files from the registry directly into consumer Flutter projects.
+
+## Monorepo structure
+
+| Path | Stack | Role |
+| --- | --- | --- |
+| `packages/tokens` | Dart | Tokens, OKLCH/HSLuv color engines, motion, typography (`just_ui_tokens`) |
+| `packages/core` | Flutter | Theme engine and components (`just_ui_core`) |
+| `packages/cli` | Rust | `justui` CLI: init, add, diff, update, preset, create, doctor, upgrade |
+| `registry/` | JSON + Dart | Generated registry consumed by the CLI |
+| `apps/docs` | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | Docs site and landing page |
+| `apps/showcase` | Flutter (Wasm) | Multi-view embed bridge for live component previews |
+| `apps/sandbox` | Flutter | Generated CLI output verification app |
+| `tools/` | Dart, Bash | Token generator, registry checksums, changeset checks |
+
+## Toolchain versions
+
+- **Flutter / Dart**: SDK constraints in `pubspec.yaml` are Flutter `>=3.41.0` and Dart `>=3.13.0` (`.fvmrc` tracks `stable`; the showcase bundle and docs snippets target Flutter `3.50.0+`).
+- **Rust**: `1.98.1` (pinned in `rust-toolchain.toml`).
+- **Bun**: `1.5.0` (declared in `apps/docs/package.json`).
+
+Bootstrap Dart and Flutter packages from the repo root with `melos bootstrap`.
+
+## Core invariants
+
+1. `packages/core` and `packages/tokens` have zero third-party pub dependencies (Flutter SDK only).
+2. Never export component files from `packages/core/lib/just_ui_core.dart`. Components are standalone files copied by the CLI.
+3. Never hand-edit `registry/components/` or `apps/sandbox/lib/{core,tokens,widgets}`. Regenerate registry files with `dart run tools/generate_checksums.dart`.
+4. Never remove or rename `// CLI:REGISTER_EXTENSIONS` in `packages/core/lib/src/theme/theme_data_material.dart`.
+5. Use `JustPresetTokens` instead of branching on `theme.preset == JustThemePreset.neobrutalism`, use dot shorthands (`.all(radius.md)`), use `color.withValues(alpha: x)`, and import Material only with `show`.
+
+## 4-file component convention
+
+Place each component under `packages/core/lib/src/components/<name>/`:
+
+- `just_<name>.dart` - main widget, state, layout, and `Semantics`
+- `just_<name>_style.dart` - per-instance style overrides
+- `just_<name>_variants.dart` - variant and size enums
+- `just_<name>_theme.dart` - `ThemeExtension<Just<Name>Theme>` defaults
+
+Shared internals live in `components/shared/_shared_*.dart` and route to `shared/` when `internal: true` in `registry/index.json`.
+
+## Adding a component to the registry
+
+1. Implement the 4-file component in `packages/core/lib/src/components/<name>/`.
+2. Add widget tests in `packages/core/test/<name>_test.dart`.
+3. Ensure its metadata entry exists in `registry/index.json`.
+4. Sync registry files and checksums:
+
+```bash
+dart run tools/generate_checksums.dart --dry-run
+dart run tools/generate_checksums.dart
+```
+
+5. Preview it in `apps/showcase` or test CLI installation inside `apps/sandbox`.
+
+## Checks before opening a PR
+
+Run the checks for every area you change:
+
+```bash
+# Dart and Flutter
+dart format --set-exit-if-changed .
+melos exec --flutter -- "flutter analyze ."
+melos exec --flutter --dir-exists="test" -- "flutter test"
+melos exec --no-flutter --dir-exists="test" -- "dart test"
+
+# Rust CLI (inside packages/cli)
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets
+
+# Docs (inside apps/docs)
+bun run lint
+bun run type-check
+bun run test
+bun run build
+```
+
+See `CONTRIBUTING.md` in the repository root for full PR guidelines and commit conventions.

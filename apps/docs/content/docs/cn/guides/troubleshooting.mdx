@@ -1,0 +1,64 @@
+---
+title: "故障排查与常见问题"
+description: "排查环境检查结果、CLI 退出码、字体注册、自适应 Material 导入以及本地更新冲突。"
+---
+
+先在 Flutter 项目根目录运行 CLI 诊断命令：
+
+```bash
+justui doctor
+```
+
+## `justui doctor` 检查项
+
+| 类别 | 检查项 | 含义 |
+| --- | --- | --- |
+| Toolchain | `Flutter SDK` / `Dart SDK` | 确认 `PATH` 中可访问 `flutter` 和 `dart` |
+| Project | `pubspec.yaml` | 验证命令是否在 Flutter 项目根目录运行 |
+| Dependencies | `JustUI Packages` | 若 `pubspec.yaml` 缺少 `just_ui_tokens` 或 `just_ui_core` 则发出警告 |
+| Configuration | `justui.config.yaml` | 确认项目已完成初始化 |
+| Directory | `Components` / `Tokens` / `Shared` | 检查磁盘上是否存在 `components_dir`、`tokens_dir` 和 `shared_dir` |
+| Design Tokens | `Ink and Paper Roles` | 检测在 Ink and Paper 之前复制的令牌（`color_tokens.dart` / `color_schemes.dart`） |
+| Design Tokens | `Plus Jakarta Sans Font` / `IBM Plex Mono Font` | 检查 `pubspec.yaml` 中的字体注册，除非已在 `lib/core/theme/just_theme.dart` 中覆盖 |
+| Configuration | `Dart Target` | 报告 `primary (Dart 3.10+)` 或 `standard` 构造函数语法目标 |
+| Registry | `Registry Source` / `Registry Index` | 报告 `official` 或 `custom`、`trusted` 或 `untrusted` 以及索引可达性 |
+
+## CLI 退出码
+
+脚本和 CI 任务可以根据 CLI 定义的退出码进行分支处理：
+
+| 退出码 | 含义 | 常规处理 |
+| --- | --- | --- |
+| `0` | 成功 | 继续执行 |
+| `1` | 一般错误（JSON 解析、组件不存在、IO） | 查看终端输出的错误信息 |
+| `2` | 用法错误或无 TTY 环境下触发交互提示 | 修正参数，或在非交互式 Shell 中传入 `-y` |
+| `3` | 网络错误、registry 不可达或非 2xx HTTP 响应 | 检查网络连接、代理设置或 `registry_url` |
+| `4` | 完整性校验失败（SHA-256 校验和或签名不匹配） | 立即停止并在重试前核实 registry 来源 |
+| `5` | 文件冲突 | 运行 `justui diff` 并解决本地修改 |
+| `130` | 用户取消 | 准备好后重新运行 |
+
+## 常见问题
+
+### 为什么复制后的组件导入 `package:flutter/material.dart` 而不是 `material_ui`？
+
+CLI 在写入导入前会检查 `pubspec.yaml`。如果 `dependencies` 中没有列出 `material_ui`，或 Flutter 版本约束低于 `3.50.0`，CLI 会自动将导入重写为 `package:flutter/material.dart`。文档示例代码面向 Flutter `3.50+` 和 `package:material_ui/material_ui.dart`。
+
+### 为什么字体回退到了平台默认字体？
+
+除非传入 `--no-font`，`justui init` 会将 `PlusJakartaSans` 和 `IBMPlexMono` 复制到 `assets/fonts/` 并在 `pubspec.yaml` 中注册。运行 `justui doctor` 可检查缺少哪个字体族。如果你有意使用其他字体，请在 `lib/core/theme/just_theme.dart` 中覆盖 `fontFamily` 和 `monoFontFamily`，`doctor` 会跳过默认警告。
+
+### 如何处理不受信任的自定义 registry 错误？
+
+官方 registry 默认受信任。使用自定义 `registry_url` 时，仅在你自己控制并已验证该 registry 来源的情况下才传入 `--trust-registry`。请勿对未经验证的 URL 使用 `--trust-registry`。
+
+### 如何解决 `justui update` 期间的本地冲突？
+
+如果你在本地修改过已复制的组件文件，其元数据哈希将不再匹配 registry 副本。运行 `justui diff` 逐行查看差异，然后选择保留本地修改、覆盖文件或手动合并。详情请参阅[迁移与更新](./migration)。
+
+### 为什么 `justui init` 在 CI 或管道终端中失败？
+
+没有附加 TTY 时，交互式提示会以退出码 `2` 失败。在非交互式环境中，请传入 `-y` 以及 `--preset`、`--tint` 或 `--dart-target` 等显式参数。
+
+### 如何移除组件？
+
+CLI 不提供 `remove` 命令，因为复制后的源码归你的项目所有。请删除 `components_dir` 下对应的组件文件夹，并在 `lib/core/theme/theme_data_material.dart` 中移除该组件的 `ThemeExtension` 注册（如果存在）。

@@ -1,0 +1,106 @@
+---
+title: Testing
+description: Test JustUI components with JustThemeProvider, verify contrast ratios, and cover responsive and reduced-motion states.
+---
+
+Widgets that read JustUI context extensions (`context.justColors`, `context.justSpacing`, `context.justTypo`, `context.justRadius`, `context.justPreset`) require a `JustThemeProvider` ancestor in tests.
+
+## Wrap widgets in `JustThemeProvider`
+
+Define a small helper that mounts `JustThemeProvider` for the preset and brightness under test. Add `MaterialApp` with `theme.toThemeData()` when the widget or test uses Material APIs such as `Scaffold`:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+
+Widget buildTestApp(
+  Widget child, {
+  JustThemeData? theme,
+  JustThemeMode themeMode = .light,
+}) {
+  final JustThemeData effective =
+      theme ?? JustThemeData.inkAndPaper(brightness: .light);
+
+  return MaterialApp(
+    theme: effective.toThemeData(),
+    home: JustThemeProvider(
+      initialThemeMode: themeMode,
+      lightTheme: effective,
+      darkTheme: JustThemeData.inkAndPaper(
+        brightness: .dark,
+        preset: effective.preset,
+      ),
+      child: Scaffold(body: Center(child: child)),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('invokes onPressed for default and neobrutalism presets', (
+    WidgetTester tester,
+  ) async {
+    for (final JustThemePreset preset in JustThemePreset.values) {
+      bool tapped = false;
+      final JustThemeData theme = JustThemeData.inkAndPaper(
+        brightness: .light,
+        preset: preset,
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustButton(label: 'Save', onPressed: () => tapped = true),
+          theme: theme,
+        ),
+      );
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(tapped, isTrue);
+    }
+  });
+}
+```
+
+## Check color contrast programmatically
+
+The `JustColorAccessibility` extension on `Color` provides three helpers for unit tests:
+
+| Method | Signature | Threshold |
+| --- | --- | --- |
+| `contrastRatioWith` | `double contrastRatioWith(Color other)` | Returns `1.0` to `21.0` |
+| `isAccessibleWith` | `bool isAccessibleWith(Color other, {bool isLargeText = false})` | WCAG AA: `4.5:1` normal, `3.0:1` large |
+| `isAccessibleAaaWith` | `bool isAccessibleAaaWith(Color background, {bool largeText = false})` | WCAG AAA: `7.0:1` normal, `4.5:1` large |
+
+Notice the parameter name difference: `isAccessibleWith` takes `isLargeText`, while `isAccessibleAaaWith` takes `largeText`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+void main() {
+  test('Ink and Paper text and control borders meet contrast targets', () {
+    for (final Brightness brightness in Brightness.values) {
+      final JustColorScheme colors = JustThemeData.inkAndPaper(
+        brightness: brightness,
+      ).colors;
+
+      expect(colors.textPrimary.isAccessibleAaaWith(colors.canvas), isTrue);
+      expect(colors.borderControl.contrastRatioWith(colors.canvas), greaterThanOrEqualTo(3.0));
+    }
+  });
+}
+```
+
+## What `JustThemeProvider` resolves automatically
+
+When writing responsive or accessibility tests, keep in mind that `JustThemeProvider` automatically computes:
+
+- `spacing.resolve(width)` and `radius.resolve(width)` from `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0`.
+- `animations.resolve(context)`, returning `JustMotionProfile.reduced` when `MediaQuery.disableAnimationsOf(context)` is true.
+- `applyHighContrastOverrides()` when platform or `MediaQuery` high contrast is enabled.
+
+Test both `Brightness.light` and `Brightness.dark`, both presets (`JustThemePreset.default_` and `JustThemePreset.neobrutalism`), and keyboard/semantics interactions for every interactive component.

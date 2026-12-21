@@ -1,0 +1,64 @@
+---
+title: Troubleshooting and FAQ
+description: Diagnose environment checks, CLI exit codes, font registration, adaptive Material imports, and local update conflicts.
+---
+
+Start by running the CLI diagnostic command in the root of your Flutter project:
+
+```bash
+justui doctor
+```
+
+## What `justui doctor` checks
+
+| Category | Check | Meaning |
+| --- | --- | --- |
+| Toolchain | `Flutter SDK` / `Dart SDK` | Confirms `flutter` and `dart` are reachable on `PATH` |
+| Project | `pubspec.yaml` | Verifies the command runs in a Flutter project root |
+| Dependencies | `JustUI Packages` | Warns if `just_ui_tokens` or `just_ui_core` are absent from `pubspec.yaml` |
+| Configuration | `justui.config.yaml` | Confirms project initialization |
+| Directory | `Components` / `Tokens` / `Shared` | Checks whether `components_dir`, `tokens_dir`, and `shared_dir` exist on disk |
+| Design Tokens | `Ink and Paper Roles` | Detects tokens copied before Ink and Paper (`color_tokens.dart` / `color_schemes.dart`) |
+| Design Tokens | `Plus Jakarta Sans Font` / `IBM Plex Mono Font` | Checks `pubspec.yaml` font registration unless overridden in `lib/core/theme/just_theme.dart` |
+| Configuration | `Dart Target` | Reports `primary (Dart 3.10+)` or `standard` constructor syntax |
+| Registry | `Registry Source` / `Registry Index` | Reports `official` vs `custom`, `trusted` vs `untrusted`, and index reachability |
+
+## CLI exit codes
+
+Scripts and CI jobs can branch on the exit codes defined by the CLI:
+
+| Code | Meaning | Typical action |
+| --- | --- | --- |
+| `0` | Success | Continue |
+| `1` | General error (JSON parse, missing component, IO) | Inspect the printed error message |
+| `2` | Usage error or interactive prompt without a TTY | Fix flags or pass `-y` in non-interactive shells |
+| `3` | Network error, unreachable registry, or non-2xx HTTP response | Check connectivity, proxy settings, or `registry_url` |
+| `4` | Integrity failure (SHA-256 checksum or signature mismatch) | Stop and verify the registry source before retrying |
+| `5` | File conflict | Run `justui diff` and resolve local modifications |
+| `130` | Cancelled by user | Re-run when ready |
+
+## Frequently asked questions
+
+### Why do my copied components import `package:flutter/material.dart` instead of `material_ui`?
+
+The CLI inspects your `pubspec.yaml` before writing imports. If `material_ui` is not listed in `dependencies` or your Flutter constraint is below `3.50.0`, the CLI automatically rewrites imports to `package:flutter/material.dart`. Docs snippets target Flutter `3.50+` with `package:material_ui/material_ui.dart`.
+
+### Why do fonts fall back to the platform default?
+
+`justui init` copies `PlusJakartaSans` and `IBMPlexMono` into `assets/fonts/` and registers them in `pubspec.yaml` unless you pass `--no-font`. Run `justui doctor` to check which family is missing. If you intentionally use different font families, override `fontFamily` and `monoFontFamily` in `lib/core/theme/just_theme.dart` so `doctor` skips the default warning.
+
+### How do I handle an untrusted custom registry error?
+
+Official registries are trusted by default. When using a custom `registry_url`, run the command with `--trust-registry` only if you control and verify that registry source. Do not pass `--trust-registry` for unverified URLs.
+
+### How do I resolve local conflicts during `justui update`?
+
+If you edited a copied component file locally, its metadata hash no longer matches the registry copy. Run `justui diff` to inspect line-by-line differences, then choose whether to keep your edits, overwrite them, or merge manually. See [Migration and Updates](./migration) for details.
+
+### Why did `justui init` fail in CI or a piped terminal?
+
+Interactive prompts fail with exit code `2` when no TTY is attached. Pass `-y` (plus explicit flags such as `--preset`, `--tint`, or `--dart-target`) for non-interactive setups.
+
+### How do I remove a component?
+
+The CLI does not provide a `remove` command because copied source belongs to your project. Delete the component folder under `components_dir` and remove its `ThemeExtension` registration from `lib/core/theme/theme_data_material.dart` if present.

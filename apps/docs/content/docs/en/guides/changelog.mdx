@@ -1,0 +1,56 @@
+---
+title: Changelog
+description: Summary of recent JustUI releases, Ink and Paper changes, and where to track package and CLI versions.
+---
+
+The canonical release history lives in `CHANGELOG.md` at the repository root. This page summarizes current versions and major changes for quick reference.
+
+## Current versions
+
+| Artifact | Version |
+| --- | --- |
+| `just_ui_core` (`packages/core/pubspec.yaml`) | `0.16.0` |
+| `justui` CLI (`packages/cli/Cargo.toml`) | `0.16.0` |
+| Registry (`registry/index.json`) | `0.16.0` |
+| `just_ui_tokens` (`packages/tokens/pubspec.yaml`) | `0.15.0` |
+| Latest git tag | `v0.16.0` |
+
+Unreleased changes are queued through two changeset directories:
+
+- `.changeset/` for the `docs` site.
+- `.changeset-polyglot/` for `just_ui_core`, `just_ui_tokens`, and `justui_cli`.
+
+## Unreleased (Ink and Paper cycle)
+
+### Breaking
+
+- Default Flutter theme moves from blue to the Ink and Paper monochrome palette.
+- Neobrutalism adopts Ink and Paper color roles while keeping thick borders, offset shadows, sharp corners, and immediate press feedback.
+- Deprecated status badge variants switch to monochrome styling paired with status glyphs.
+- Flutter and docs typography switch to `PlusJakartaSans` for interface text, which can change text wrapping.
+
+### Added
+
+- Shared Ink and Paper color roles generated from a single source for Flutter and docs, with automated contrast checks.
+- `JustThemeData.inkAndPaper`, `JustTint`, and `isAccessibleAaaWith` for theme authors.
+- `justui init --tint` and `--tint-hue`, bundled fonts with `--no-font` opt-out, and `justui doctor` checks for pre-Ink and Paper tokens and missing fonts.
+- Migration guide for Ink and Paper and interactive component playgrounds in the docs.
+- Shared Fumadocs token bridge (`--color-fd-*` mapped to `--just-*`), Shiki light and dark syntax themes, and `en`, `id`, and `cn` localization.
+
+### Deprecated
+
+Planned for removal in the next minor release:
+
+- Unnamed `CustomColorScheme` constructor, legacy color getters, and `JustColorPalette`.
+- `JustThemeData.fromSeed`, `showsDefaultBorder`, neobrutalism color scheme aliases, and `resolveSemantic`.
+- `justui init --seed`.
+
+See [Migrate to Ink and Paper](./migrate-ink-and-paper) for replacements.
+
+## 0.14.0 (2026-09-13)
+
+- Scaffolded the `apps/docs` atom and molecule component library.
+- Added the homepage dual-reality stage and interactive CLI terminal simulator.
+- Added SHA-256 verification to the CLI self-update installer.
+
+Check the repository `CHANGELOG.md` and GitHub Releases for the full line-by-line history.
