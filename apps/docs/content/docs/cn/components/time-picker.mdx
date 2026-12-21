@@ -103,7 +103,7 @@ Widget buildAdvancedTimePicker(BuildContext context, JustTimeOfDay? activeTime, 
 `JustTimePicker`、`TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 通过 `context.justThemeExtension<JustTimePickerTheme>()` 读取 `JustTimePickerTheme`。
 
 - **`JustTimePickerTheme`**（`ThemeExtension<JustTimePickerTheme>`）：
-  - `inlineStyle`（`JustTimePickerStyle?`，默认 `null`）：当组件 `style` 字段为 `null` 时，由 `JustTimePicker`、`TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 读取的回退样式。有两处例外会直接读取 `widget.style` 并跳过 `inlineStyle`：`TimePickerInput` 直接读取 `widget.style?.padding`，`TimePickerDial` 在手势、键盘和自动推进计算中直接读取 `widget.style?.dialSize ?? 240.0`（渲染时仍回退至 `inlineStyle?.dialSize`）。
+  - `inlineStyle`（`JustTimePickerStyle?`，默认 `null`）：当组件 `style` 字段为 `null` 时，由 `JustTimePicker`、`TimePickerDial`、`TimePickerSpinner` 和 `TimePickerInput` 读取的回退样式。有两处例外会直接读取 `widget.style` 并跳过 `inlineStyle`：`TimePickerInput` 直接读取 `widget.style?.padding`，`TimePickerDial` 在 `didUpdateWidget`、自动推进和键盘处理中直接读取 `widget.style?.dialSize ?? 240.0`，并在 `initState` 中硬编码 `240.0`（手势检测和渲染则使用解析后的表盘尺寸）。
   - `modalStyle`（`JustTimePickerStyle?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段。
   - `dropdownStyle`（`JustTimePickerStyle?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段。
   - `defaultMode`（`JustTimePickerMode?`，默认 `null`）：已在扩展上声明；当前选择器组件尚未读取该字段（`JustTimePicker.mode` 默认为 `.dial`）。
