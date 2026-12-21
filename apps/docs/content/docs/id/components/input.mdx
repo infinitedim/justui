@@ -3,26 +3,6 @@ title: Input
 description: Kolom input teks canggih yang mendukung label melayang, kloning FormField dengan validasi, dan segmentasi digit OTP.
 ---
 
-# Input
-
-Komponen `JustInput` adalah elemen pengisian teks berkinerja tinggi yang dirancang tanpa membungkus `TextField` Material standar. Komponen ini langsung berinteraksi dengan `EditableText` Flutter untuk meminimalisasi overhead rendering dan menjaga integritas visual sistem desain.
-
----
-
-## Deskripsi
-
-- **`JustInput`**: Kolom input teks dasar dengan dukungan label melayang (_floating label_), ikon prefix/suffix, teks pembantu, teks kesalahan, teks sukses, serta tombol hapus instan.
-- **`JustFormInput`**: Varian pembungkus `JustInput` yang terintegrasi dengan sistem `Form` Flutter untuk kebutuhan validasi nilai input.
-- **`JustInput.otp`**: Varian khusus untuk pengisian kode verifikasi OTP (One-Time Password) satu digit per kolom dengan perpindahan fokus otomatis dan dukungan _paste_ teks pintar.
-
----
-
-## Playground
-
-Ubah nilai awal dan coba validasi input di pratinjau.
-
-<ComponentPlayground slug="input" lang="id" />
-
 ## Tambahkan ke proyek
 
 CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
@@ -30,6 +10,22 @@ CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 ```bash
 justui add input
 ```
+
+## Playground
+
+Ubah nilai awal dan coba validasi input di pratinjau.
+
+<ComponentPlayground slug="input" lang="id" />
+
+## Deskripsi
+
+Komponen `JustInput` adalah elemen pengisian teks berkinerja tinggi yang dirancang tanpa membungkus `TextField` Material standar. Komponen ini langsung berinteraksi dengan `EditableText` Flutter untuk meminimalisasi overhead rendering dan menjaga integritas visual sistem desain.
+
+- **`JustInput`**: Kolom input teks dasar dengan dukungan label melayang (_floating label_), ikon prefix/suffix, teks pembantu, teks kesalahan, teks sukses, serta tombol hapus instan.
+- **`JustFormInput`**: Varian pembungkus `JustInput` yang terintegrasi dengan sistem `Form` Flutter untuk kebutuhan validasi nilai input.
+- **`JustInput.otp`**: Varian khusus untuk pengisian kode verifikasi OTP (One-Time Password) satu digit per kolom dengan perpindahan fokus otomatis dan dukungan _paste_ teks pintar.
+
+---
 
 ## Usage
 

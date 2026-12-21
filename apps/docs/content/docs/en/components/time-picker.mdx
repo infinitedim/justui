@@ -3,13 +3,17 @@ title: Time Picker
 description: Time selection component supporting circular dial, scrollable spinner, and numeric input modes in 12h and 24h formats.
 ---
 
-# Time Picker
+## Add to your project
 
-The `JustTimePicker` component offers precise time selection across multiple input paradigms. It supports an interactive circular clock dial, three-column magnetic scroll spinners, and direct numeric text entry, accommodating both 12-hour (AM/PM) and 24-hour military formats.
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add time-picker
+```
 
 ## Description
+
+The `JustTimePicker` component offers precise time selection across multiple input paradigms. It supports an interactive circular clock dial, three-column magnetic scroll spinners, and direct numeric text entry, accommodating both 12-hour (AM/PM) and 24-hour military formats.
 
 - **Multiple Interaction Modes**:
   - **Dial Mode (`.dial`)**: Interactive circular clock face with draggable hour and minute hands.
@@ -20,14 +24,6 @@ The `JustTimePicker` component offers precise time selection across multiple inp
 - **Boundary Constraints**: Enforces selectable time bounds via `firstTime`, `lastTime`, and `selectableTimePredicate`.
 
 ---
-
-## Add to your project
-
-The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
-
-```bash
-justui add time-picker
-```
 
 ## Usage
 

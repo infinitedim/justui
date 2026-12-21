@@ -23,6 +23,8 @@ const HYDRATED_CHECKS = {
   'not-found': (page: Page) =>
     page.getByText('No part named buton. Did you mean button?'),
   docs: (page: Page) => page.getByRole('heading', { level: 1 }).first(),
+  'docs-component': (page: Page) =>
+    page.getByRole('heading', { level: 1, name: 'Button', exact: true }),
   colors: (page: Page) => page.getByRole('table').first(),
   radius: (page: Page) => page.getByRole('table').first(),
   motion: (page: Page) => page.getByRole('table').first(),
@@ -41,7 +43,12 @@ const SNAPSHOT_PAGES = [
     path: '/en/docs/components',
     widths: [360, 768, 1280],
   },
-  { name: 'docs', path: '/en/docs/introduction', widths: [1280] },
+  { name: 'docs', path: '/en/docs/introduction', widths: [360, 768, 1280] },
+  {
+    name: 'docs-component',
+    path: '/en/docs/components/button',
+    widths: [360, 768, 1280],
+  },
   {
     name: 'colors',
     path: '/en/docs/tokens/colors',
@@ -63,6 +70,7 @@ const SNAPSHOT_PAGES = [
 
 const VIEWPORT_ONLY_PAGES = new Set([
   'docs',
+  'docs-component',
   'radius',
   'motion',
   'breakpoints',

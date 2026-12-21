@@ -84,8 +84,8 @@ const mockGenerateParams = vi
 vi.mock('@/lib/source', () => ({
   source: {
     pageTree: {
-      id: {},
-      en: {},
+      id: { name: 'Docs', children: [] },
+      en: { name: 'Docs', children: [] },
     },
     getPage: (slug: Array<string>, lang: string) => mockGetPage(slug, lang),
     generateParams: () => mockGenerateParams(),

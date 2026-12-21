@@ -3,13 +3,17 @@ title: Tooltip
 description: Widget popup hover/gestur deklaratif yang menampilkan deskripsi singkat atau label bantuan saat dipicu.
 ---
 
-# Tooltip
+## Instalasi
 
-Komponen Tooltip adalah widget overlay deklaratif yang digunakan untuk menyediakan petunjuk konteks singkat saat pengguna mengarahkan kursor (hover) ke atas atau menekan lama elemen interaktif. Berbeda dengan komponen overlay lainnya (seperti Toast, Dialog, atau Sheet), `JustTooltip` didefinisikan secara langsung di tatanan widget yang membungkus targetnya, bukan dipicu secara terprogram melalui pengontrol imperatif.
+Pasang komponen melalui CLI:
 
----
+```bash
+justui add tooltip
+```
 
 ## Deskripsi
+
+Komponen Tooltip adalah widget overlay deklaratif yang digunakan untuk menyediakan petunjuk konteks singkat saat pengguna mengarahkan kursor (hover) ke atas atau menekan lama elemen interaktif. Berbeda dengan komponen overlay lainnya (seperti Toast, Dialog, atau Sheet), `JustTooltip` didefinisikan secara langsung di tatanan widget yang membungkus targetnya, bukan dipicu secara terprogram melalui pengontrol imperatif.
 
 - **`JustTooltip`**: Widget kontainer yang membungkus elemen target interaktif apa pun (`child`). Komponen ini mengelola peristiwa hover (masuk/keluar kursor) dan pengenal gestur (tekan lama) secara otomatis, membuka balon melayang di lapisan overlay.
 - **`JustTooltipBubble`**: Widget permukaan stateless yang merender tampilan balon tooltip bertema (`message` dan `style` opsional) secara inline tanpa overlay atau pemicu hover/tekan lama.
@@ -18,14 +22,6 @@ Komponen Tooltip adalah widget overlay deklaratif yang digunakan untuk menyediak
 ---
 
 ## Penggunaan
-
-### Instalasi
-
-Pasang komponen melalui CLI:
-
-```bash
-justui add tooltip
-```
 
 ### Penggunaan Dasar
 

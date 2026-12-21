@@ -3,20 +3,6 @@ title: Slider
 description: A custom slider component supporting single-value and range modes with integrated haptic feedback and visual presets.
 ---
 
-# Slider
-
-`JustSlider` is a high-performance, custom slider component built without wrapping the native Material Design `Slider`. It is constructed using `GestureDetector` and `LayoutBuilder` to provide full control over interactions and rendering. It supports both single-value selection and range-value selection in a single widget, and adapts to **Default** and **Neobrutalism** presets out of the box.
-
----
-
-## Description
-
-- **`JustSlider`**: Standard slider component for selecting a single value.
-- **`JustSlider.range`**: A named constructor for selecting a range of values between a start and end point using two thumbs.
-- **`JustRangeValues`**: An immutable data class holding the `start` and `end` values for range mode. Constructor: `JustRangeValues(double start, double end)` with a `start <= end` assertion.
-
----
-
 ## Add to your project
 
 The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
@@ -24,6 +10,16 @@ The CLI writes the source into your components directory. It does not touch `pub
 ```bash
 justui add slider
 ```
+
+## Description
+
+`JustSlider` is a high-performance, custom slider component built without wrapping the native Material Design `Slider`. It is constructed using `GestureDetector` and `LayoutBuilder` to provide full control over interactions and rendering. It supports both single-value selection and range-value selection in a single widget, and adapts to **Default** and **Neobrutalism** presets out of the box.
+
+- **`JustSlider`**: Standard slider component for selecting a single value.
+- **`JustSlider.range`**: A named constructor for selecting a range of values between a start and end point using two thumbs.
+- **`JustRangeValues`**: An immutable data class holding the `start` and `end` values for range mode. Constructor: `JustRangeValues(double start, double end)` with a `start <= end` assertion.
+
+---
 
 ## Usage
 

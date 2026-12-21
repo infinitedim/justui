@@ -3,13 +3,17 @@ title: Resizable
 description: Split-view container with interactive draggable divider handles, keyboard accessibility, and collapse snapping.
 ---
 
-# Resizable
+## Add to your project
 
-The `JustResizable` component divides a viewport into proportional resizable panes separated by interactive splitters. Built on continuous pixel partition algorithms, it avoids subpixel rounding drift while supporting magnetic snap points and collapsible panes.
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add resizable
+```
 
 ## Description
+
+The `JustResizable` component divides a viewport into proportional resizable panes separated by interactive splitters. Built on continuous pixel partition algorithms, it avoids subpixel rounding drift while supporting magnetic snap points and collapsible panes.
 
 - **Dual-Axis Layout**: Supports both horizontal (side-by-side columns) and vertical (stacked rows) orientation.
 - **Magnetic Snap Points**: Panes can smoothly snap to target proportions (e.g. 25%, 50%, 75%) within configurable thresholds.
@@ -18,14 +22,6 @@ The `JustResizable` component divides a viewport into proportional resizable pan
 - **Keyboard Navigation**: Splitters support keyboard focus with Arrow key incremental sizing.
 
 ---
-
-## Add to your project
-
-The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
-
-```bash
-justui add resizable
-```
 
 ## Usage
 

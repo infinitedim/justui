@@ -3,19 +3,6 @@ title: Avatar
 description: A flexible user profile photo component with image failure tolerance, deterministic initial colors, and avatar grouping support.
 ---
 
-# Avatar
-
-The `JustAvatar` and `JustAvatarGroup` components are used to visually represent users or entities. They are designed with a robust automatic fallback mechanism (using name initials or a custom vector drawing when an image fails to load) and a consistent initial color algorithm.
-
----
-
-## Description
-
-- **`JustAvatar`**: A single round or rounded-square profile photo element. Supports remote image loading, automatic text initials, an alternative icon, and activity status indicators (such as online/offline).
-- **`JustAvatarGroup`**: A container for stacking multiple avatars horizontally with a maximum display limit and an automatic overflow count badge (`+X`).
-
----
-
 ## Add to your project
 
 The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
@@ -23,6 +10,15 @@ The CLI writes the source into your components directory. It does not touch `pub
 ```bash
 justui add avatar
 ```
+
+## Description
+
+The `JustAvatar` and `JustAvatarGroup` components are used to visually represent users or entities. They are designed with a robust automatic fallback mechanism (using name initials or a custom vector drawing when an image fails to load) and a consistent initial color algorithm.
+
+- **`JustAvatar`**: A single round or rounded-square profile photo element. Supports remote image loading, automatic text initials, an alternative icon, and activity status indicators (such as online/offline).
+- **`JustAvatarGroup`**: A container for stacking multiple avatars horizontally with a maximum display limit and an automatic overflow count badge (`+X`).
+
+---
 
 ## Usage
 

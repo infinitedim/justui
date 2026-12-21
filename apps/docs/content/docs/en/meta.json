@@ -7,8 +7,8 @@
     "cli-setup",
     "theming",
     "---Reference---",
+    "components",
     "tokens",
-    "guides",
-    "components"
+    "guides"
   ]
 }

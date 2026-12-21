@@ -1,14 +1,14 @@
 {
   "pages": [
-    "---快速开始---",
+    "---\u5feb\u901f\u5f00\u59cb---",
     "introduction",
     "installation",
     "quick-start",
     "cli-setup",
     "theming",
-    "---参考---",
+    "---\u53c2\u8003---",
+    "components",
     "tokens",
-    "guides",
-    "components"
+    "guides"
   ]
 }

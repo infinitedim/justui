@@ -3,21 +3,6 @@ title: Avatar Group
 description: Overlapping stack of user avatars with automatic overflow counter and configurable spacing.
 ---
 
-# Avatar Group
-
-The `JustAvatarGroup` component renders an overlapping horizontal cluster of user avatars. It neatly arranges team members, project collaborators, or participants, automatically collapsing excess users into an overflow counter badge.
-
----
-
-## Description
-
-- **Overlapping Cascade**: Arranges `JustAvatar` widgets with consistent negative margins so leading avatars gracefully layer over trailing ones.
-- **Overflow Counter**: Automatically displays a `+N` badge when the total avatars count exceeds `maxDisplay`.
-- **Theme Awareness**: Adapts border cutouts to match background colors across both light and dark themes.
-- **Size Consistency**: Scales uniformly across JustUI avatar size scales (`.xs`, `.sm`, `.md`, `.lg`, `.xl`, `.xxl`).
-
----
-
 ## Add to your project
 
 The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
@@ -25,6 +10,17 @@ The CLI writes the source into your components directory. It does not touch `pub
 ```bash
 justui add avatar-group
 ```
+
+## Description
+
+The `JustAvatarGroup` component renders an overlapping horizontal cluster of user avatars. It neatly arranges team members, project collaborators, or participants, automatically collapsing excess users into an overflow counter badge.
+
+- **Overlapping Cascade**: Arranges `JustAvatar` widgets with consistent negative margins so leading avatars gracefully layer over trailing ones.
+- **Overflow Counter**: Automatically displays a `+N` badge when the total avatars count exceeds `maxDisplay`.
+- **Theme Awareness**: Adapts border cutouts to match background colors across both light and dark themes.
+- **Size Consistency**: Scales uniformly across JustUI avatar size scales (`.xs`, `.sm`, `.md`, `.lg`, `.xl`, `.xxl`).
+
+---
 
 ## Usage
 

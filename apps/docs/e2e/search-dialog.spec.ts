@@ -78,11 +78,20 @@ test.describe('Long search results', () => {
       await page.setViewportSize({ width, height: 800 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/en/docs/introduction');
-      const trigger = page.locator(
-        width < 768
-          ? '#nd-subnav button[data-search]:visible'
-          : '#nd-sidebar button[data-search-full]:visible'
-      );
+      if (width === 768) {
+        await expect(page.locator('#nd-docs-layout')).toHaveAttribute(
+          'data-sidebar-collapsed',
+          'true'
+        );
+      }
+      const searchRegion =
+        width === 360 ? '#nd-subnav' : '[data-sidebar-panel]';
+      const trigger =
+        width <= 768
+          ? page
+              .locator(searchRegion)
+              .getByRole('button', { name: 'Open Search' })
+          : page.locator('#nd-sidebar button[data-search-full]:visible');
       await trigger.press('Enter');
       const dialog = page.getByRole('dialog');
       const input = dialog.getByRole('combobox');

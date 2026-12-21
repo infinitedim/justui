@@ -3,13 +3,17 @@ title: 选择器 (Select)
 description: 基于 OverlayPortal 构建的无障碍下拉选择输入组件，支持自定义搜索过滤与键盘导航。
 ---
 
-# 选择器 (Select)
+## 安装
 
-Select 组件是一个自定义的下拉选择输入控件，不依赖 Flutter 默认的 Material `DropdownButton`。它内部利用 `OverlayPortal` 确保与设计系统的视觉风格保持一致，提供完整的键盘导航支持，并支持可选的前缀图标、分隔线和文本搜索功能。
+通过 CLI 安装该组件：
 
----
+```bash
+justui add select
+```
 
 ## 描述
+
+Select 组件是一个自定义的下拉选择输入控件，不依赖 Flutter 默认的 Material `DropdownButton`。它内部利用 `OverlayPortal` 确保与设计系统的视觉风格保持一致，提供完整的键盘导航支持，并支持可选的前缀图标、分隔线和文本搜索功能。
 
 - **`JustSelect<T>`**：下拉选择容器组件，负责管理选中状态、标签、校验状态、搜索输入选项以及通过 `inlineDropdown` 控制的可选内联展开模式。
 - **`JustSelectOption<T>`**：表示单个下拉选项的数据模型（支持标签文本、前缀图标、禁用状态，或作为分隔线项使用）。
@@ -17,14 +21,6 @@ Select 组件是一个自定义的下拉选择输入控件，不依赖 Flutter �
 ---
 
 ## 用法
-
-### 安装
-
-通过 CLI 安装该组件：
-
-```bash
-justui add select
-```
 
 ### 基础用法
 

@@ -3,19 +3,6 @@ title: Avatar
 description: Komponen foto profil pengguna yang fleksibel dengan toleransi kegagalan gambar, warna inisial deterministik, dan dukungan pengelompokan avatar.
 ---
 
-# Avatar
-
-Komponen `JustAvatar` dan `JustAvatarGroup` digunakan untuk merepresentasikan pengguna atau entitas secara visual. Komponen ini dirancang dengan mekanisme fallback otomatis yang andal (menggunakan inisial nama atau lukisan vektor kustom jika gambar gagal dimuat) serta algoritma warna inisial yang konsisten.
-
----
-
-## Deskripsi
-
-- **`JustAvatar`**: Elemen foto profil tunggal berbentuk bulat atau persegi bersudut. Mendukung pemuatan gambar jarak jauh, inisial teks otomatis, ikon alternatif, dan indikator status aktivitas (seperti online/offline).
-- **`JustAvatarGroup`**: Kontainer untuk menggabungkan beberapa avatar secara bertumpuk horizontal dengan batasan jumlah tampilan maksimum dan lencana jumlah sisa otomatis (`+X`).
-
----
-
 ## Tambahkan ke proyek
 
 CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
@@ -23,6 +10,15 @@ CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 ```bash
 justui add avatar
 ```
+
+## Deskripsi
+
+Komponen `JustAvatar` dan `JustAvatarGroup` digunakan untuk merepresentasikan pengguna atau entitas secara visual. Komponen ini dirancang dengan mekanisme fallback otomatis yang andal (menggunakan inisial nama atau lukisan vektor kustom jika gambar gagal dimuat) serta algoritma warna inisial yang konsisten.
+
+- **`JustAvatar`**: Elemen foto profil tunggal berbentuk bulat atau persegi bersudut. Mendukung pemuatan gambar jarak jauh, inisial teks otomatis, ikon alternatif, dan indikator status aktivitas (seperti online/offline).
+- **`JustAvatarGroup`**: Kontainer untuk menggabungkan beberapa avatar secara bertumpuk horizontal dengan batasan jumlah tampilan maksimum dan lencana jumlah sisa otomatis (`+X`).
+
+---
 
 ## Usage
 

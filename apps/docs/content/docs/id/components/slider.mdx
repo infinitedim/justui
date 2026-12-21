@@ -3,20 +3,6 @@ title: Slider
 description: Komponen input geser kustom yang mendukung mode nilai tunggal (single) dan rentang (range) dengan feedback haptik serta preset visual terintegrasi.
 ---
 
-# Slider
-
-`JustSlider` adalah komponen input geser kustom berkinerja tinggi yang dibuat tanpa menggunakan wrapper komponen bawaan Material Design. Komponen ini sepenuhnya dibangun menggunakan `GestureDetector` dan `LayoutBuilder` untuk memberikan kontrol penuh terhadap interaksi dan rendering. `JustSlider` mendukung pilihan nilai tunggal (single) maupun pilihan rentang nilai (range) dalam satu widget, serta mendukung preset visual **Default** dan **Neobrutalism** secara bawaan.
-
----
-
-## Deskripsi
-
-- **`JustSlider`**: Komponen slider standar untuk memilih satu nilai tunggal.
-- **`JustSlider.range`**: Konstruktor bernama (_named constructor_) untuk memilih rentang nilai antara titik mulai (_start_) dan akhir (_end_) menggunakan dua penunjuk (_thumb_).
-- **`JustRangeValues`**: Kelas data (_data class_) imutabel untuk menampung nilai awal (`start`) dan akhir (`end`) pada mode rentang. Constructor: `JustRangeValues(double start, double end)` dengan asersi `start <= end`.
-
----
-
 ## Tambahkan ke proyek
 
 CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
@@ -24,6 +10,16 @@ CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 ```bash
 justui add slider
 ```
+
+## Deskripsi
+
+`JustSlider` adalah komponen input geser kustom berkinerja tinggi yang dibuat tanpa menggunakan wrapper komponen bawaan Material Design. Komponen ini sepenuhnya dibangun menggunakan `GestureDetector` dan `LayoutBuilder` untuk memberikan kontrol penuh terhadap interaksi dan rendering. `JustSlider` mendukung pilihan nilai tunggal (single) maupun pilihan rentang nilai (range) dalam satu widget, serta mendukung preset visual **Default** dan **Neobrutalism** secara bawaan.
+
+- **`JustSlider`**: Komponen slider standar untuk memilih satu nilai tunggal.
+- **`JustSlider.range`**: Konstruktor bernama (_named constructor_) untuk memilih rentang nilai antara titik mulai (_start_) dan akhir (_end_) menggunakan dua penunjuk (_thumb_).
+- **`JustRangeValues`**: Kelas data (_data class_) imutabel untuk menampung nilai awal (`start`) dan akhir (`end`) pada mode rentang. Constructor: `JustRangeValues(double start, double end)` dengan asersi `start <= end`.
+
+---
 
 ## Usage
 

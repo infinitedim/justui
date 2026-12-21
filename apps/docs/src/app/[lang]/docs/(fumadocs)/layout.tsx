@@ -1,5 +1,7 @@
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import { source } from '@/lib/source';
+import { groupDocsTree } from '@/components/docs/docs-navigation';
+import { DocsSidebarNavigation } from '@/components/docs/docs-sidebar-navigation';
 import { baseOptions } from '@/lib/layout.shared';
 import type { ReactNode } from 'react';
 
@@ -15,10 +17,15 @@ export default async function Layout({
   const tree = source.pageTree[lang] ??
     source.pageTree['en'] ?? { name: 'Docs', children: [] };
 
+  const options = baseOptions(lang);
+
   return (
     <DocsLayout
-      {...baseOptions(lang)}
-      tree={tree}
+      {...options}
+      links={options.links?.filter((link) => link.type === 'icon')}
+      tree={groupDocsTree(tree)}
+      tabs={false}
+      sidebar={{ banner: <DocsSidebarNavigation lang={lang} /> }}
       containerProps={{ className: 'fumadocs-theme' }}
     >
       {children}

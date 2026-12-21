@@ -3,13 +3,17 @@ title: Select
 description: An accessible dropdown select input component built with OverlayPortal and support for custom search filtering and keyboard navigation.
 ---
 
-# Select
+## Installation
 
-The Select component is a custom dropdown select input element built without relying on Flutter's default Material `DropdownButton`. Utilizing `OverlayPortal` internally, it ensures visual style consistency with the design system, features full keyboard navigation support, and provides optional prefix icons, divider lines, and text searching.
+Install the component via the CLI:
 
----
+```bash
+justui add select
+```
 
 ## Description
+
+The Select component is a custom dropdown select input element built without relying on Flutter's default Material `DropdownButton`. Utilizing `OverlayPortal` internally, it ensures visual style consistency with the design system, features full keyboard navigation support, and provides optional prefix icons, divider lines, and text searching.
 
 - **`JustSelect<T>`**: The dropdown select container widget managing selection, labels, validation states, search input options, and optional inline expansion via `inlineDropdown`.
 - **`JustSelectOption<T>`**: A data model representing a single dropdown option item (supporting label text, prefix icon, disabled status, or acting as a divider separator).
@@ -17,14 +21,6 @@ The Select component is a custom dropdown select input element built without rel
 ---
 
 ## Usage
-
-### Installation
-
-Install the component via the CLI:
-
-```bash
-justui add select
-```
 
 ### Basic Usage
 

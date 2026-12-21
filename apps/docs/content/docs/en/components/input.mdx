@@ -3,26 +3,6 @@ title: Input
 description: Advanced text input field supporting floating labels, FormField cloning with validation, and OTP digit segmentation.
 ---
 
-# Input
-
-The `JustInput` component is a high-performance text input element designed without wrapping the standard Material `TextField`. It directly interacts with Flutter's `EditableText` to minimize rendering overhead and maintain design system visual integrity.
-
----
-
-## Description
-
-- **`JustInput`**: A basic text input field with support for floating labels, prefix/suffix icons, helper text, error text, success text, and an instant clear button.
-- **`JustFormInput`**: A wrapper variant of `JustInput` integrated with Flutter's `Form` system for input value validation needs.
-- **`JustInput.otp`**: A special variant for entering OTP (One-Time Password) verification codes with one digit per field, automatic focus shifting, and smart text paste support.
-
----
-
-## Playground
-
-Edit the initial value and try input validation in the preview.
-
-<ComponentPlayground slug="input" lang="en" />
-
 ## Add to your project
 
 The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
@@ -30,6 +10,22 @@ The CLI writes the source into your components directory. It does not touch `pub
 ```bash
 justui add input
 ```
+
+## Playground
+
+Edit the initial value and try input validation in the preview.
+
+<ComponentPlayground slug="input" lang="en" />
+
+## Description
+
+The `JustInput` component is a high-performance text input element designed without wrapping the standard Material `TextField`. It directly interacts with Flutter's `EditableText` to minimize rendering overhead and maintain design system visual integrity.
+
+- **`JustInput`**: A basic text input field with support for floating labels, prefix/suffix icons, helper text, error text, success text, and an instant clear button.
+- **`JustFormInput`**: A wrapper variant of `JustInput` integrated with Flutter's `Form` system for input value validation needs.
+- **`JustInput.otp`**: A special variant for entering OTP (One-Time Password) verification codes with one digit per field, automatic focus shifting, and smart text paste support.
+
+---
 
 ## Usage
 

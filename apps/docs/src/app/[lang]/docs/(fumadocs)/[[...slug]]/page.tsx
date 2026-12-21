@@ -7,6 +7,8 @@ import {
 } from 'fumadocs-ui/page';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { createHeadingIds } from 'fumadocs-core/mdx-plugins/remark-heading.runtime';
+import { findNeighbour } from 'fumadocs-core/page-tree';
 
 import { mdxComponents } from '@/components/docs/mdx-components';
 import { localeAlternates } from '@/lib/i18n';
@@ -56,12 +58,46 @@ export default async function Page({
   }
 
   const MDX = page.data.body;
+  const isComponent = slug.length === 2 && slug[0] === 'components';
+  // The sidebar scopes each section to a root. Pagination still follows the
+  // complete documentation sequence, including section boundaries.
+  const tree = source.pageTree[lang] ?? source.pageTree.en;
+  const footerItems = tree
+    ? findNeighbour(tree, page.url, { separateRoot: false })
+    : undefined;
+  // The title replaces the former MDX h1. Retain its Fumadocs heading ID
+  // so previously shared links still resolve after the page is reorganized.
+  const titleId = isComponent
+    ? createHeadingIds((_, slugify) => [slugify([page.data.title])])({})[0]
+    : undefined;
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
-      <DocsTitle>{page.data.title}</DocsTitle>
-      <DocsDescription>{page.data.description}</DocsDescription>
-      <DocsBody>
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      breadcrumb={{ includeRoot: true }}
+      footer={{ items: footerItems }}
+    >
+      <DocsTitle
+        id={titleId}
+        className={
+          isComponent ? 'scroll-m-28 text-3xl tracking-tight' : undefined
+        }
+      >
+        {page.data.title}
+      </DocsTitle>
+      <DocsDescription
+        className={isComponent ? 'mb-2 text-base/7 sm:text-lg/7' : undefined}
+      >
+        {page.data.description}
+      </DocsDescription>
+      <DocsBody
+        className={
+          isComponent
+            ? '[&>h2:first-child]:mb-2 [&>h2:first-child]:text-lg [&>h2:first-child+p]:my-2 [&>h2:first-child+p+figure]:mt-3 [&>h2:first-child+p+figure+h2]:mt-8'
+            : undefined
+        }
+      >
         <MDX components={mdxComponents} />
       </DocsBody>
     </DocsPage>

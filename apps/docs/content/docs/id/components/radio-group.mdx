@@ -3,21 +3,6 @@ title: Radio Group
 description: Kontainer pengelompokan yang mengoordinasikan pilihan radio eksklusif dalam tata letak vertikal atau horizontal.
 ---
 
-# Radio Group
-
-Komponen `JustRadioGroup` menyediakan kontainer terkoordinasi untuk serangkaian opsi pilihan yang saling eksklusif (hanya satu yang dapat dipilih). Komponen ini mempermudah pengelolaan data formulir dengan menyatukan beberapa tombol `JustRadio` ke dalam satu model nilai terpusat.
-
----
-
-## Deskripsi
-
-- **Keadaan Terkoordinasi**: Mensinkronisasikan status nilai aktif di semua opsi radio bersarang melalui satu callback `onChanged`.
-- **Pengaturan Orientasi**: Menyusun opsi secara vertikal maupun horizontal dengan jarak spasi yang mengikuti token tema.
-- **Dukungan Generik (Type-Safe)**: Mendukung tipe nilai data generik (`String`, `int`, `enum`, atau model kustom).
-- **Penonaktifan Grup**: Menonaktifkan seluruh opsi radio sekaligus hanya dengan satu tanda `isDisabled`.
-
----
-
 ## Tambahkan ke proyek
 
 CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
@@ -25,6 +10,17 @@ CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 ```bash
 justui add radio-group
 ```
+
+## Deskripsi
+
+Komponen `JustRadioGroup` menyediakan kontainer terkoordinasi untuk serangkaian opsi pilihan yang saling eksklusif (hanya satu yang dapat dipilih). Komponen ini mempermudah pengelolaan data formulir dengan menyatukan beberapa tombol `JustRadio` ke dalam satu model nilai terpusat.
+
+- **Keadaan Terkoordinasi**: Mensinkronisasikan status nilai aktif di semua opsi radio bersarang melalui satu callback `onChanged`.
+- **Pengaturan Orientasi**: Menyusun opsi secara vertikal maupun horizontal dengan jarak spasi yang mengikuti token tema.
+- **Dukungan Generik (Type-Safe)**: Mendukung tipe nilai data generik (`String`, `int`, `enum`, atau model kustom).
+- **Penonaktifan Grup**: Menonaktifkan seluruh opsi radio sekaligus hanya dengan satu tanda `isDisabled`.
+
+---
 
 ## Penggunaan
 

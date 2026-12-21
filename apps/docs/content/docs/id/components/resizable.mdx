@@ -3,13 +3,17 @@ title: Resizable
 description: Kontainer split-view dengan tuas pemisah interaktif yang dapat digeser, aksesibilitas keyboard, dan fitur snap lipat.
 ---
 
-# Resizable
+## Tambahkan ke proyek
 
-Komponen `JustResizable` membagi viewport menjadi beberapa panel fleksibel dengan proporsi yang dapat diubah menggunakan tuas geser interaktif. Dirancang dengan algoritma partisi piksel diskret untuk mencegah pergeseran desimal (subpixel drift) serta mendukung titik magnetik (magnetic snap) dan panel yang dapat dilipat.
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add resizable
+```
 
 ## Deskripsi
+
+Komponen `JustResizable` membagi viewport menjadi beberapa panel fleksibel dengan proporsi yang dapat diubah menggunakan tuas geser interaktif. Dirancang dengan algoritma partisi piksel diskret untuk mencegah pergeseran desimal (subpixel drift) serta mendukung titik magnetik (magnetic snap) dan panel yang dapat dilipat.
 
 - **Tata Letak Dual-Axis**: Mendukung orientasi horizontal (kolom berdampingan) dan vertikal (baris bertumpuk).
 - **Magnetic Snap Points**: Panel dapat mengunci secara mulus pada rasio target tertentu (misal 25%, 50%, 75%) dalam batas toleransi dinamis.
@@ -18,14 +22,6 @@ Komponen `JustResizable` membagi viewport menjadi beberapa panel fleksibel denga
 - **Navigasi Keyboard**: Tuas pemisah dapat difokuskan dengan keyboard dan digeser langkah demi langkah menggunakan tombol panah.
 
 ---
-
-## Tambahkan ke proyek
-
-CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
-
-```bash
-justui add resizable
-```
 
 ## Penggunaan
 

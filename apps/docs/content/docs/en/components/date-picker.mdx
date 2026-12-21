@@ -3,21 +3,6 @@ title: Date Picker
 description: Accessible calendar date picker component supporting inline, dropdown, modal, and responsive presentation modes.
 ---
 
-# Date Picker
-
-The `JustDatePicker` component allows users to select a single calendar date. Designed with zero external dependencies, it provides calendar grid navigation, week number toggling, disabled date predicates, and responsive display variants.
-
----
-
-## Description
-
-- **Multiple Presentation Variants**: Supports inline embedding (`.inline`), popover dropdowns (`.dropdown`), centered dialogs (`.modal`), and adaptive screen-size switching (`.responsive`).
-- **Date Constraints**: Restricts selection using `firstDate`, `lastDate`, and custom `selectableDayPredicate` validation functions.
-- **View Hierarchy**: Switches between day grid, month overview, and year selector views.
-- **Internationalization**: Configurable first day of week (Monday or Sunday) and localized month and day names.
-
----
-
 ## Add to your project
 
 The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
@@ -25,6 +10,17 @@ The CLI writes the source into your components directory. It does not touch `pub
 ```bash
 justui add date-picker
 ```
+
+## Description
+
+The `JustDatePicker` component allows users to select a single calendar date. Designed with zero external dependencies, it provides calendar grid navigation, week number toggling, disabled date predicates, and responsive display variants.
+
+- **Multiple Presentation Variants**: Supports inline embedding (`.inline`), popover dropdowns (`.dropdown`), centered dialogs (`.modal`), and adaptive screen-size switching (`.responsive`).
+- **Date Constraints**: Restricts selection using `firstDate`, `lastDate`, and custom `selectableDayPredicate` validation functions.
+- **View Hierarchy**: Switches between day grid, month overview, and year selector views.
+- **Internationalization**: Configurable first day of week (Monday or Sunday) and localized month and day names.
+
+---
 
 ## Usage
 

@@ -426,3 +426,42 @@ describe('Component MDX Widget Imports', () => {
     }
   });
 });
+
+const componentLocales = ['en', 'id', 'cn'] as const;
+const pilotSlugs = ['button', 'input', 'dialog'] as const;
+
+describe('Component documentation layout', () => {
+  it.each(componentLocales)(
+    'starts every %s component page with its installation command',
+    (locale) => {
+      for (const { slug } of GENERATED_COMPONENTS) {
+        const file = path.join(mdxDir, locale, 'components', `${slug}.mdx`);
+        const body = readFileSync(file, 'utf-8').replace(
+          /^---\n[\s\S]*?\n---\n\n/,
+          ''
+        );
+        const prose = body.replace(/```[\s\S]*?```/g, '');
+        expect(prose, file).not.toMatch(/^# /m);
+        const installation = body.match(
+          /^## [^\n]+\n\n[^\n]+\n\n```bash\n([^\n]+)\n```/
+        );
+        expect(installation?.[1], file).toBe(`justui add ${slug}`);
+      }
+    }
+  );
+
+  it.each(componentLocales)(
+    'puts the %s pilot playground directly after installation',
+    (locale) => {
+      for (const slug of pilotSlugs) {
+        const file = path.join(mdxDir, locale, 'components', `${slug}.mdx`);
+        const body = readFileSync(file, 'utf-8');
+        const afterInstall = body.split(`justui add ${slug}\n\`\`\``)[1];
+        const playground = afterInstall?.match(
+          /^\n\n## [^\n]+\n(?:\n[^\n]+\n)?\n<ComponentPlayground slug="([^"]+)" lang="([^"]+)" \/>/
+        );
+        expect(playground?.slice(1), file).toEqual([slug, locale]);
+      }
+    }
+  );
+});

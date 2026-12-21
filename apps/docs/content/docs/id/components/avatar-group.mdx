@@ -3,21 +3,6 @@ title: Avatar Group
 description: Tumpukan avatar pengguna yang saling bertumpuk dengan penghitung sisa otomatis dan konfigurasi jarak tumpang-tindih.
 ---
 
-# Avatar Group
-
-Komponen `JustAvatarGroup` menampilkan sekelompok avatar pengguna yang saling bertumpuk secara horizontal. Sangat ideal untuk menampilkan anggota tim kerja, kontributor proyek, atau peserta percakapan, dengan kemampuan melipat avatar berlebih ke dalam lencana penghitung otomatis.
-
----
-
-## Deskripsi
-
-- **Penataan Bertumpuk (Overlapping Cascade)**: Menyusun widget `JustAvatar` dengan margin negatif yang terukur sehingga avatar sebelah kiri berada di atas avatar berikutnya.
-- **Lencana Sisa Otomatis**: Secara otomatis menampilkan lencana `+N` jika jumlah total avatar melebihi nilai `maxDisplay`.
-- **Penyesuaian Tema**: Garis batas pembatas secara otomatis mengikuti warna latar belakang sistem baik pada mode terang maupun gelap.
-- **Keseragaman Ukuran**: Menyesuaikan skala ukuran avatar JustUI secara seragam (`.xs`, `.sm`, `.md`, `.lg`, `.xl`, `.xxl`).
-
----
-
 ## Tambahkan ke proyek
 
 CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
@@ -25,6 +10,17 @@ CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 ```bash
 justui add avatar-group
 ```
+
+## Deskripsi
+
+Komponen `JustAvatarGroup` menampilkan sekelompok avatar pengguna yang saling bertumpuk secara horizontal. Sangat ideal untuk menampilkan anggota tim kerja, kontributor proyek, atau peserta percakapan, dengan kemampuan melipat avatar berlebih ke dalam lencana penghitung otomatis.
+
+- **Penataan Bertumpuk (Overlapping Cascade)**: Menyusun widget `JustAvatar` dengan margin negatif yang terukur sehingga avatar sebelah kiri berada di atas avatar berikutnya.
+- **Lencana Sisa Otomatis**: Secara otomatis menampilkan lencana `+N` jika jumlah total avatar melebihi nilai `maxDisplay`.
+- **Penyesuaian Tema**: Garis batas pembatas secara otomatis mengikuti warna latar belakang sistem baik pada mode terang maupun gelap.
+- **Keseragaman Ukuran**: Menyesuaikan skala ukuran avatar JustUI secara seragam (`.xs`, `.sm`, `.md`, `.lg`, `.xl`, `.xxl`).
+
+---
 
 ## Penggunaan
 

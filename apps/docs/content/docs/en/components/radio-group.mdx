@@ -3,21 +3,6 @@ title: Radio Group
 description: Group container managing mutually exclusive radio selections across vertical or horizontal layouts.
 ---
 
-# Radio Group
-
-The `JustRadioGroup` component provides a cohesive container that coordinates selection state across a set of mutually exclusive options. It simplifies managing form data by grouping individual `JustRadio` buttons under a single selected value model.
-
----
-
-## Description
-
-- **Coordinated State**: Synchronizes active values across all nested radio options with a single `onChanged` handler.
-- **Orientation Control**: Arranges options vertically or horizontally with theme-aware spacing.
-- **Type-Safe Generics**: Supports generic option value types (`String`, `int`, `enum`, or custom domain objects).
-- **Group Disabling**: Disables all contained radio options simultaneously via a single `isDisabled` flag.
-
----
-
 ## Add to your project
 
 The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
@@ -25,6 +10,17 @@ The CLI writes the source into your components directory. It does not touch `pub
 ```bash
 justui add radio-group
 ```
+
+## Description
+
+The `JustRadioGroup` component provides a cohesive container that coordinates selection state across a set of mutually exclusive options. It simplifies managing form data by grouping individual `JustRadio` buttons under a single selected value model.
+
+- **Coordinated State**: Synchronizes active values across all nested radio options with a single `onChanged` handler.
+- **Orientation Control**: Arranges options vertically or horizontally with theme-aware spacing.
+- **Type-Safe Generics**: Supports generic option value types (`String`, `int`, `enum`, or custom domain objects).
+- **Group Disabling**: Disables all contained radio options simultaneously via a single `isDisabled` flag.
+
+---
 
 ## Usage
 
