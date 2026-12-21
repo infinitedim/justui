@@ -3,6 +3,62 @@ import { expect, test } from '@playwright/test';
 const sidebar = '#nd-sidebar';
 const drawer = '#nd-sidebar-mobile';
 
+test('stacks section links and moves a single highlight between them', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/en/docs/introduction');
+  const nav = page.locator(sidebar).getByRole('navigation', { name: 'Docs' });
+  const sections = ['Get Started', 'Components', 'Tokens', 'Guides'].map(
+    (name) => nav.getByRole('link', { name, exact: true })
+  );
+  const firstBounds = await sections[0]?.boundingBox();
+  expect(firstBounds).not.toBeNull();
+  for (const [index, link] of sections.entries()) {
+    const bounds = await link.boundingBox();
+    expect(bounds?.x).toBe(firstBounds?.x);
+    expect(bounds?.width).toBe(firstBounds?.width);
+    expect(bounds?.y).toBe(
+      (firstBounds?.y ?? 0) + index * (firstBounds?.height ?? 0)
+    );
+  }
+
+  const highlight = nav.locator('[data-section-highlight]');
+  await expect(highlight).toHaveCount(1);
+  const inspectHighlight = async (name: string) => {
+    const link = nav.getByRole('link', { name, exact: true });
+    const bounds = await link.boundingBox();
+    await expect
+      .poll(async () => (await highlight.boundingBox())?.y)
+      .toBe(bounds?.y);
+  };
+  await inspectHighlight('Get Started');
+  await nav.getByRole('link', { name: 'Components', exact: true }).hover();
+  await expect(highlight).toHaveCSS('transition-duration', '0.18s');
+  await inspectHighlight('Components');
+  await nav.getByRole('link', { name: 'Guides' }).hover();
+  await inspectHighlight('Guides');
+  const current = nav.getByRole('link', { name: 'Get Started' });
+  await expect(current).toHaveAttribute('aria-current', 'location');
+  await page.mouse.move(700, 200);
+  await inspectHighlight('Get Started');
+
+  await current.focus();
+  await current.press('Tab');
+  await expect(
+    nav.getByRole('link', { name: 'Components', exact: true })
+  ).toBeFocused();
+  await inspectHighlight('Components');
+  await page.keyboard.press('Shift+Tab');
+  await expect(current).toBeFocused();
+  await inspectHighlight('Get Started');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(highlight).toHaveCSS('transition-property', 'none');
+  await nav.getByRole('link', { name: 'Tokens' }).hover();
+  await inspectHighlight('Tokens');
+});
+
 test('switches sections and keeps the catalog link outside the scrolling page list', async ({
   page,
 }) => {
@@ -92,6 +148,7 @@ test('shows localized sections in the mobile drawer and closes after navigation'
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/id/docs/introduction');
   const open = page.locator(
     '#nd-subnav button[aria-controls="nd-sidebar-mobile"]'
@@ -105,6 +162,26 @@ test('shows localized sections in the mobile drawer and closes after navigation'
     'location'
   );
   await expect(nav.getByRole('link', { name: 'Semua Komponen' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Mulai' })).toBeInViewport({
+    ratio: 1,
+  });
+  const rows = await nav.getByRole('link').evaluateAll((links) =>
+    links.slice(0, 4).map((link) => {
+      const { x, y, height } = link.getBoundingClientRect();
+      return { name: link.textContent, x, y, height };
+    })
+  );
+  expect(rows.map((row) => row.name)).toEqual([
+    'Mulai',
+    'Komponen',
+    'Tokens',
+    'Panduan',
+  ]);
+  for (const [index, row] of rows.entries()) {
+    expect(row.x).toBe(rows[0]?.x);
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    expect(row.y).toBe((rows[0]?.y ?? 0) + index * (rows[0]?.height ?? 0));
+  }
   await nav.getByRole('link', { name: 'Komponen', exact: true }).click();
   await expect(page).toHaveURL('/id/docs/components/button');
   await expect(page.locator(drawer)).toBeHidden();
