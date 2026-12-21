@@ -7,27 +7,27 @@ JustUI ships two visual presets on the same Ink and Paper color roles: `default`
 
 ## Compare Default and Neobrutalism
 
-Both presets share the same neutral tint, semantic color roles, and font families (`PlusJakartaSans` and `IBMPlexMono`). They differ in border weight, corner radius, shadow geometry, motion profile, press feedback, and selected-state behavior.
+Both presets (`JustThemePreset.default_` and `JustThemePreset.neobrutalism`) share the same neutral tint, semantic color roles, and font families (`PlusJakartaSans` and `IBMPlexMono`). They differ in border weight, corner radius, shadow geometry, motion profile, press feedback, and selected-state behavior.
 
-| Token or behavior | Default (`default_`) | Neobrutalism (`neobrutalism`) |
+| Token | Default | Neobrutalism |
 | --- | --- | --- |
-| Primary emphasis (`primaryEmphasis`) | `inverseFill` (`inverse` bg, `onInverse` fg) | `elevatedSurface` (`surface` bg, `textPrimary` border, 4.0 dp shadow) |
-| Standard border width (`borderWidth`) | `1.0` dp | `2.5` dp |
-| Container border width (`containerBorderWidth`) | `1.0` dp | `2.5` dp |
-| Emphasized border width (`emphasizedBorderWidth`) | `2.0` dp | `3.0` dp |
-| Error border width (`errorBorderWidth`) | `2.0` dp | `3.0` dp |
-| Focus ring width / gap (`focusRingWidth` / `focusRingGap`) | `2.0` dp / `2.0` dp | `2.5` dp / `2.0` dp |
-| Container border color (`resolveContainerBorderColor`) | `colors.borderSubtle` | `colors.textPrimary` |
-| Control border color (`resolveControlBorderColor`) | `colors.borderControl` | `colors.textPrimary` |
-| Corner radius (`resolveBorderRadius`) | `radius.md` (pill/circle: `radius.full`) | `.zero` (pill/circle: `radius.full`) |
-| Shadow offset (`shadowOffset`) | `.zero` | `Offset(4.0, 4.0)` |
-| Secondary shadow depth (`secondaryShadowDepth`) | `0.0` dp | `2.0` dp |
-| Selected drops shadow (`selectedDropsShadow`) | `false` | `true` |
-| Primary label weight (`primaryLabelWeight`) | `.w500` | `.w700` |
-| Press effect (`buildPressEffect`) | `AnimatedScale` (`0.97`) | `AnimatedContainer` translate `(4.0, 4.0)` |
-| Default motion (`defaultMotion`) | `JustMotionProfile.standard` (`50/150/250ms`) | `JustMotionProfile.neobrutalism` (`40/100/150ms`, linear) |
-| Selection / slider haptics default | `false` | `true` |
-| Skeleton animation (`usePulsingSkeleton`) | Shimmer sweep (`false`) | Opacity pulse (`true`) |
+| Primary emphasis<br />`primaryEmphasis` | `inverseFill`<br />(`inverse` bg, `onInverse` fg) | `elevatedSurface`<br />(`surface` bg, `textPrimary` border, 4.0 dp shadow) |
+| Border width<br />`borderWidth` | `1.0` dp | `2.5` dp |
+| Container border<br />`containerBorderWidth` | `1.0` dp | `2.5` dp |
+| Emphasized border<br />`emphasizedBorderWidth` | `2.0` dp | `3.0` dp |
+| Error border<br />`errorBorderWidth` | `2.0` dp | `3.0` dp |
+| Focus ring / gap<br />`focusRingWidth` / `focusRingGap` | `2.0` dp / `2.0` dp | `2.5` dp / `2.0` dp |
+| Container border color<br />`resolveContainerBorderColor` | `colors.borderSubtle` | `colors.textPrimary` |
+| Control border color<br />`resolveControlBorderColor` | `colors.borderControl` | `colors.textPrimary` |
+| Corner radius<br />`resolveBorderRadius` | `radius.md`<br />(pill/circle: `radius.full`) | `.zero`<br />(pill/circle: `radius.full`) |
+| Shadow offset<br />`shadowOffset` | `.zero` | `Offset(4.0, 4.0)` |
+| Secondary shadow<br />`secondaryShadowDepth` | `0.0` dp | `2.0` dp |
+| Selected drops shadow<br />`selectedDropsShadow` | `false` | `true` |
+| Primary label weight<br />`primaryLabelWeight` | `.w500` | `.w700` |
+| Press effect<br />`buildPressEffect` | `AnimatedScale`<br />(`0.97`) | `AnimatedContainer`<br />translate `(4.0, 4.0)` |
+| Default motion<br />`defaultMotion` | `JustMotionProfile`<br />`.standard` (`50/150/250ms`) | `JustMotionProfile`<br />`.neobrutalism` (`40/100/150ms`, linear) |
+| Selection / slider haptics | `false` | `true` |
+| Skeleton animation<br />`usePulsingSkeleton` | Shimmer sweep (`false`) | Opacity pulse (`true`) |
 
 ## Component-level differences
 

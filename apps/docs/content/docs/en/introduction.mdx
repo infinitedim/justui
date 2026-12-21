@@ -1,18 +1,21 @@
 ---
 title: Introduction
-description: Welcome to JustUI, a Flutter UI component library based on the copy-paste philosophy.
+description: Overview of JustUI, a copy-paste Flutter UI component library built on the Ink and Paper design system.
 ---
 
-# Introduction
+**JustUI** is a Flutter UI component library built around a **copy-paste** workflow inspired by shadcn/ui. Instead of adding a versioned UI package to `pubspec.yaml`, you run the `justui` CLI to copy component source files directly into your project, where you own and edit them.
 
-**JustUI** is a collection of Flutter UI components designed with premium aesthetics, high accessibility, and maximum performance. JustUI is not installed as a third-party package but instead uses a **copy-paste** workflow inspired by shadcn/ui.
+## Core Design Principles
 
-## Why JustUI?
-
-1. **Zero-Dependency Footprint**: JustUI components do not rely on third-party pub.dev packages beyond the built-in Flutter SDK.
-2. **Full Customization**: Because the component source code lives directly in your project, you are free to change parameters, visuals, and logic without any limitations.
-3. Ink and Paper uses warm, neutral color roles, Plus Jakarta Sans for interface text, and IBM Plex Mono for code. Choose Default or Neobrutalism to change outlines, shadows, and press feedback.
+1. **Copy-Paste Ownership**: The `justui` CLI copies Dart source files into your app's configured directories, so you can modify layout, behavior, and theme wiring without waiting on upstream releases.
+2. **Minimal Dependency Footprint**: Targeting Flutter 3.50's decoupled Material package, `just_ui_core` depends on `material_ui` (`^1.11.0`) and `just_ui_tokens` keeps `material_ui` in `dev_dependencies` only. Neither package pulls in other third-party `pub.dev` runtime dependencies.
+3. **Ink and Paper Identity**: All components share warm monochrome semantic color roles, `Plus Jakarta Sans` for UI and prose, and `IBM Plex Mono` for code, token names, and commands.
+4. **Two Visual Presets**: Switch between `default` (1.0 dp subtle borders, rounded corners, soft ink shadows, scale press) and `neobrutalism` (2.5 dp ink borders, sharp corners, solid offset shadows, translate press) through the same `JustPresetTokens` contract.
 
 ## Next Steps
 
-Let's set up the CLI tool and initialize it in your project through the [Installation](./installation) page.
+- [Installation](./installation): install the Rust `justui` CLI and run `justui init`.
+- [Quick Start](./quick-start): add your first component and wire `JustThemeProvider`.
+- [Color Tokens](./tokens/colors): explore Ink and Paper color roles and contrast targets.
+- [Presets](./guides/presets): compare `default` and `neobrutalism` token values and CLI switching.
+- [Components](./components): browse available components and copy-paste usage guides.

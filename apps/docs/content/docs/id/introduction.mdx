@@ -1,18 +1,21 @@
 ---
 title: Pendahuluan
-description: Selamat datang di JustUI, pustaka komponen Flutter UI berbasis filosofi copy-paste.
+description: Ringkasan JustUI, pustaka komponen Flutter UI copy-paste yang dibangun di atas sistem desain Ink and Paper.
 ---
 
-# Pendahuluan
+**JustUI** adalah pustaka komponen UI Flutter dengan alur kerja **copy-paste** yang terinspirasi dari shadcn/ui. Alih-alih menambahkan package UI ke `pubspec.yaml`, kamu menjalankan CLI `justui` untuk menyalin kode sumber komponen langsung ke proyek kamu sehingga bebas diubah dan dimiliki sepenuhnya.
 
-**JustUI** adalah sekumpulan komponen UI Flutter yang dirancang dengan estetika premium, aksesibilitas tinggi, dan performa maksimal. JustUI tidak diinstal sebagai package pihak ketiga melainkan menggunakan alur kerja **copy-paste** yang terinspirasi dari shadcn/ui.
+## Prinsip Desain Utama
 
-## Mengapa JustUI?
-
-1. **Zero-Dependency Footprint**: Komponen JustUI tidak mengandalkan package pub.dev pihak ketiga selain bawaan Flutter SDK.
-2. **Kustomisasi Penuh**: Karena kode sumber komponen berada langsung di proyek kamu, kamu bebas mengubah parameter, visual, maupun logikanya tanpa hambatan.
-3. Ink and Paper memakai role warna netral yang hangat, Plus Jakarta Sans untuk teks antarmuka, dan IBM Plex Mono untuk kode. Pilih Default atau Neobrutalism untuk mengubah outline, bayangan, dan efek tekan.
+1. **Kepemilikan Copy-Paste**: CLI `justui` menyalin file sumber Dart ke direktori yang kamu konfigurasi, jadi kamu bisa mengubah tata letak, perilaku, dan integrasi tema tanpa menunggu rilis upstream.
+2. **Ketergantungan Minimal**: Mengikuti pemisahan package Material di Flutter 3.50, `just_ui_core` bergantung pada `material_ui` (`^1.11.0`), sementara `just_ui_tokens` hanya menaruh `material_ui` di `dev_dependencies`. Keduanya tidak memakai dependensi runtime `pub.dev` pihak ketiga lainnya.
+3. **Identitas Ink and Paper**: Semua komponen berbagi role warna monokrom hangat, `Plus Jakarta Sans` untuk antarmuka dan teks, serta `IBM Plex Mono` untuk kode, nama token, dan perintah.
+4. **Dua Preset Visual**: Beralih antara `default` (border halus 1.0 dp, sudut membulat, bayangan tinta lembut, efek tekan skala) dan `neobrutalism` (border tinta 2.5 dp, sudut tajam, bayangan offset solid, efek tekan geser) lewat kontrak `JustPresetTokens` yang sama.
 
 ## Langkah Selanjutnya
 
-Mari kita siapkan CLI tool dan lakukan inisialisasi pada proyek kamu melalui halaman [Instalasi](./installation).
+- [Instalasi](./installation): pasang CLI Rust `justui` dan jalankan `justui init`.
+- [Quick Start](./quick-start): tambahkan komponen pertama kamu dan hubungkan `JustThemeProvider`.
+- [Token Warna](./tokens/colors): pelajari role warna Ink and Paper dan target kontrasnya.
+- [Presets](./guides/presets): bandingkan nilai token `default` dan `neobrutalism` serta cara mengganti preset lewat CLI.
+- [Komponen](./components): jelajahi komponen yang tersedia beserta panduan penggunaannya.

@@ -1,0 +1,89 @@
+---
+title: 圆角
+description: JustUI 的圆角令牌（JustRadius、JustBorderRadius）、响应式 JustRadiusScheme、context.justRadius 以及预设圆角行为。
+---
+
+JustUI 在 `JustRadius` 和 `JustBorderRadius` 中以编译期常量定义圆角尺寸，并通过 `JustRadiusScheme` 向主题提供，确保组件在不同预设和视口宽度下保持一致。
+
+## 1. 圆角档位（`JustRadius` 与 `JustBorderRadius`）
+
+组件需要 `Radius` 时使用 `JustRadius`，需要 `BorderRadius` 时使用 `JustBorderRadius`，避免重复编写 `.all(...)`。
+
+| 令牌 | 数值 | 主要用途 |
+| :-- | :-- | :-- |
+| `none` | `0.0` px | 直角（`.zero`），`neobrutalism` 预设的默认容器形状 |
+| `xs` | `2.0` px | 微妙的内部元素 |
+| `sm` | `4.0` px | 徽章与标签 |
+| `md` | `8.0` px | 按钮、输入框与复选框 |
+| `lg` | `12.0` px | 卡片与横幅 |
+| `xl` | `16.0` px | 对话框与面板 |
+| `xxl` | `24.0` px | 底部抽屉与大型模态框 |
+| `full` | `9999.0` px | 头像、胶囊按钮与圆形指示器 |
+
+## 2. 圆角方案（`JustRadiusScheme`）
+
+`JustThemeData` 持有 `JustRadiusScheme`，无需修改组件代码即可在固定圆角和随视口缩放的圆角之间切换。
+
+- `DefaultRadiusScheme`：返回上述固定 `JustRadius` 常量，是 `JustThemeData.inkAndPaper` 的默认方案。
+- `FluidRadiusScheme`：通过 `resolve(double width)` 在 `640.0` px（`JustBreakpoints.sm`）到 `1024.0` px（`JustBreakpoints.lg`）之间对圆角做线性插值。
+
+| 令牌 | 640.0 px 时 | 1024.0 px 时 |
+| :-- | :-- | :-- |
+| `none` | `0.0` px | `0.0` px |
+| `xs` | `1.5` px | `2.0` px |
+| `sm` | `3.0` px | `4.0` px |
+| `md` | `6.0` px | `8.0` px |
+| `lg` | `8.0` px | `12.0` px |
+| `xl` | `12.0` px | `16.0` px |
+| `xxl` | `16.0` px | `24.0` px |
+| `full` | `9999.0` px | `9999.0` px |
+
+`JustThemeProvider` 会根据当前 `MediaQuery` 宽度调用 `resolvedTheme.radius.resolve(width)`（无法读取宽度时默认 `1024.0` px）。
+
+## 3. 预设行为
+
+预设通过 `JustPresetTokens.resolveBorderRadius` 解析容器圆角：
+
+| 形状 | `default`（`JustThemePreset.default_`） | `neobrutalism`（`JustThemePreset.neobrutalism`） |
+| :-- | :-- | :-- |
+| 标准容器 | `BorderRadius.all(radius.md)` | `BorderRadius.zero`（直角） |
+| 胶囊（`isPill: true`） | `BorderRadius.all(radius.full)` | `BorderRadius.all(radius.full)` |
+| 圆形（`isCircle: true`） | `BorderRadius.all(radius.full)` | `BorderRadius.all(radius.full)` |
+
+在两种预设中，头像、单选圆点、胶囊按钮和状态指示器都保持 `full` 全圆角，而卡片、输入框和标准按钮在 `neobrutalism` 下会切换为直角。
+
+## 4. 在 Flutter 中读取圆角
+
+使用 `context.justRadius` 仅订阅 `JustThemeAspect.radius`，再将其传入 `tokens.resolveBorderRadius(...)`，让自定义组件跟随当前预设：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class PresetCard extends StatelessWidget {
+  const PresetCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens tokens = context.justPresetTokens;
+    final JustColorScheme colors = context.justColors;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: .all(
+          color: tokens.resolveContainerBorderColor(colors),
+          width: tokens.containerBorderWidth,
+        ),
+        borderRadius: tokens.resolveBorderRadius(radius),
+      ),
+      child: child,
+    );
+  }
+}
+```
+
+对于胶囊形状或固定圆角，可使用 `tokens.resolveBorderRadius(radius, isPill: true)` 或 `JustBorderRadius.lg` 等常量。全部预设几何规则见[预设](../guides/presets)。

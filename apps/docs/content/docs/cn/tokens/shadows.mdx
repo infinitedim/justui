@@ -1,14 +1,84 @@
 ---
-title: "\u9634\u5f71"
-description: "\u4e86\u89e3 Ink and Paper \u9884\u8bbe\u7684\u5c42\u6b21\u548c\u6309\u538b\u53cd\u9988\u3002"
+title: 阴影
+description: InkShadowScheme 浅色与深色档位、NeobrutalismShadowScheme 偏移阴影、按压辅助方法以及已弃用的旧方案。
 ---
 
-## Default &#39044;&#35774;
+JustUI 通过 `JustShadowScheme` 表示层级，并在 `JustThemeData.inkAndPaper` 中根据当前预设和明暗模式自动选择对应方案。
 
-`InkShadowScheme` &#30340; `xs` &#21644; `sm` &#20026;&#24179;&#38754;&#25928;&#26524;&#65288;`const <BoxShadow>[]`&#65289;&#12290;`md`&#12289;`lg`&#12289;`xl` &#21644; `xxl` &#36890;&#36807;&#22522;&#20110;&#24403;&#21069;&#39068;&#33394;&#35282;&#33394;&#30340;&#22696;&#33394;&#38452;&#24433;&#34920;&#29616;&#23618;&#27425;&#12290;&#22312; build &#26041;&#27861;&#20013;&#20351;&#29992; `context.justShadows`&#65292;&#20351;&#32452;&#20214;&#36319;&#38543;&#20027;&#39064;&#12290;
+## 1. Default 预设（`InkShadowScheme`）
 
-## Neobrutalism &#39044;&#35774;
+`InkShadowScheme(colors, brightness)` 基于 `colors.textPrimary`（浅色 `#11100f`，深色 `#f1f0ee`）生成单层墨色阴影，**浅色模式下为 6% 不透明度**，**深色模式下为 40% 不透明度**。`xs` 和 `sm` 为平面无阴影（`const <BoxShadow>[]`）。`md` 至 `xxl` 的 `blurRadius` 等于高程的 `2` 倍，`spreadRadius` 为 `0.0`。
 
-&#27492;&#39044;&#35774;&#20351;&#29992;&#36793;&#32536;&#28165;&#26224;&#12289;&#26080;&#27169;&#31946;&#30340;&#22696;&#33394;&#38452;&#24433;&#12290;Rule A &#20026;&#20027;&#25511;&#20214;&#25552;&#20379;&#36718;&#24275;&#21644; 4 dp &#20559;&#31227;&#12290;&#25353;&#19979;&#25511;&#20214;&#26102;&#65292;&#25511;&#20214;&#21521;&#38452;&#24433;&#26041;&#21521;&#31227;&#21160;&#65292;&#21516;&#26102;&#38452;&#24433;&#28040;&#22833;&#12290;&#25645;&#37197;&#20351;&#29992; `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed)` &#21644; `theme.buildPressEffect`&#65292;&#20351;&#20004;&#31181;&#21453;&#39304;&#20445;&#25345;&#19968;&#33268;&#12290;
+| 档位 | 高程 | 偏移 `(x, y)` | 模糊半径 | 扩散半径 | 浅色不透明度 | 深色不透明度 |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| `xs` | 平面 | `const <BoxShadow>[]` | - | - | - | - |
+| `sm` | 平面 | `const <BoxShadow>[]` | - | - | - | - |
+| `md` | `4.0` dp | `(0.0, 4.0)` | `8.0` dp | `0.0` dp | `6%` | `40%` |
+| `lg` | `10.0` dp | `(0.0, 10.0)` | `20.0` dp | `0.0` dp | `6%` | `40%` |
+| `xl` | `20.0` dp | `(0.0, 20.0)` | `40.0` dp | `0.0` dp | `6%` | `40%` |
+| `xxl` | `25.0` dp | `(0.0, 25.0)` | `50.0` dp | `0.0` dp | `6%` | `40%` |
 
-`DefaultShadowSchemeLight`&#12289;`DefaultShadowSchemeDark` &#21644; `TintedShadowScheme` &#24050;&#24323;&#29992;&#12290;&#29992; `JustThemeData.inkAndPaper` &#21019;&#24314;&#20027;&#39064;&#65292;&#21363;&#21487;&#33719;&#24471;&#19982;&#39044;&#35774;&#21644;&#26126;&#26263;&#27169;&#24335;&#21305;&#37197;&#30340;&#38452;&#24433;&#26041;&#26696;&#12290;
+`JustShadows` 中也提供了对应的编译期常量（浅色 `xs`..`xxl` 使用 `JustBrandPalette.inkShadowLight`，深色 `xsDark`..`xxlDark` 使用 `JustBrandPalette.inkShadowDark`，二者均基于 `n174` `#11100f`）。
+
+## 2. Neobrutalism 预设（`NeobrutalismShadowScheme`）
+
+`NeobrutalismShadowScheme` 绘制无模糊的纯色墨色偏移阴影。由 `NeobrutalismPresetTokens` 构建时，`shadowColor` 取自 `colors.textPrimary`；直接实例化时默认使用 `JustBrandPalette.n174`。
+
+| 档位 | 偏移 `(x, y)` | 模糊半径 | 扩散半径 | 作用/用途 |
+| :-- | :-- | :-- | :-- | :-- |
+| `xs` | `(2.0, 2.0)` dp | `0.0` dp | `0.0` dp | 轻微次级层次 |
+| `sm` | `(4.0, 4.0)` dp | `0.0` dp | `0.0` dp | Rule A 主控件 |
+| `md` | `(6.0, 6.0)` dp | `0.0` dp | `0.0` dp | 抬升卡片与气泡框 |
+| `lg` | `(8.0, 8.0)` dp | `0.0` dp | `0.0` dp | 菜单与对话框 |
+| `xl` | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | 模态框 |
+| `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | 浮动抽屉与提示条 |
+
+在 Neobrutalism 预设下，按下 Rule A 控件时控件会平移到阴影偏移处，同时阴影归零。搭配调用 `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed)` 与 `theme.buildPressEffect(...)` 可在两种预设中保持位移和阴影变化一致（在 `default` 中，`buildPressEffect` 缩放至 `0.97`，`resolveShadows` 保留基础阴影列表）。
+
+## 3. 在 Flutter 中使用
+
+仅需订阅 `JustThemeAspect.shadows` 时读取 `context.justShadows`，为可按压控件配合使用 `theme.resolveShadows` 和 `theme.buildPressEffect`：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class PressableSurface extends StatelessWidget {
+  const PressableSurface({
+    super.key,
+    required this.isPressed,
+    required this.child,
+  });
+
+  final bool isPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final JustThemeData theme = context.justTheme;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens tokens = theme.presetTokens;
+
+    return theme.buildPressEffect(
+      isPressed: isPressed,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: .all(
+            color: tokens.resolveControlBorderColor(colors),
+            width: tokens.borderWidth,
+          ),
+          borderRadius: tokens.resolveBorderRadius(context.justRadius),
+          boxShadow: theme.resolveShadows(shadows.sm, isPressed: isPressed),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+```
+
+## 4. 已弃用的方案
+
+`DefaultShadowSchemeLight`、`DefaultShadowSchemeDark` 和 `TintedShadowScheme` 已弃用，计划在下一个次版本中移除。请直接使用 `InkShadowScheme`，或通过 `JustThemeData.inkAndPaper` 构建主题以自动匹配当前预设和明暗模式。
