@@ -1,4 +1,6 @@
 {
+  "title": "指南",
+  "defaultOpen": false,
   "pages": [
     "accessibility",
     "presets",

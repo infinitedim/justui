@@ -1,0 +1,5 @@
+{
+  "title": "Tokens",
+  "defaultOpen": true,
+  "pages": ["colors", "typography", "spacing", "shadows"]
+}

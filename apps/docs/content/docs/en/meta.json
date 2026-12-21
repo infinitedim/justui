@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "---Get Started---",
+    "introduction",
+    "installation",
+    "quick-start",
+    "cli-setup",
+    "theming",
+    "---Reference---",
+    "tokens",
+    "guides",
+    "components"
+  ]
+}

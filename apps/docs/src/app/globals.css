@@ -301,6 +301,73 @@ body {
   --color-fd-muted: inherit;
   --color-fd-muted-foreground: inherit;
   --color-fd-secondary: inherit;
+  background-color: var(--just-canvas);
+  border-inline-end-color: var(--just-border-subtle);
+}
+
+/* Match left sidebar items and active indicator with the right TOC ink rail. */
+.fumadocs-theme #nd-sidebar a[data-active],
+.fumadocs-theme #nd-sidebar button[aria-expanded] {
+  color: var(--just-text-tertiary);
+  background-color: transparent;
+  border-radius: var(--just-radius-sm);
+  transition: color 150ms ease;
+}
+
+.fumadocs-theme #nd-sidebar a[data-active]:hover,
+.fumadocs-theme #nd-sidebar button[aria-expanded]:hover {
+  color: var(--just-text-primary);
+  background-color: transparent;
+}
+
+.fumadocs-theme #nd-sidebar a[data-active='true'] {
+  color: var(--just-text-primary);
+  background-color: transparent;
+  font-weight: 500;
+}
+
+.fumadocs-theme #nd-sidebar p ~ a[data-active='true']::before,
+.fumadocs-theme #nd-sidebar div[data-state] a[data-active='true']::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.4375rem;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 9999px;
+  background-color: var(--just-text-primary);
+}
+
+.fumadocs-theme #nd-sidebar div[data-state] a[data-active='true']::before {
+  inset-inline-start: 0.625rem;
+  width: 1.5px;
+}
+
+.fumadocs-theme #nd-sidebar p {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--just-text-tertiary);
+  margin-top: 1.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.fumadocs-theme #nd-toc #toc-title {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--just-text-tertiary);
+}
+
+.fumadocs-theme #nd-toc a[data-active='true'] {
+  color: var(--just-text-primary);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fumadocs-theme #nd-sidebar a[data-active],
+  .fumadocs-theme #nd-sidebar button[aria-expanded] {
+    transition: none;
+  }
 }
 
 /* Standalone Shiki code blocks sit on sunken; bold keywords use Plex Mono 500. */

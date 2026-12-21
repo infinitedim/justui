@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "---Mulai---",
+    "introduction",
+    "installation",
+    "quick-start",
+    "cli-setup",
+    "theming",
+    "---Referensi---",
+    "tokens",
+    "guides",
+    "components"
+  ]
+}

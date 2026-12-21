@@ -1,4 +1,6 @@
 {
+  "title": "Guides",
+  "defaultOpen": false,
   "pages": [
     "accessibility",
     "presets",

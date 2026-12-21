@@ -6,6 +6,7 @@ export interface SiteDictionary {
   mainNavigation: string;
   docs: string;
   components: string;
+  allComponents: string;
   search: string;
   menu: string;
   closeMenu: string;
@@ -37,6 +38,7 @@ export const siteTranslations = {
     mainNavigation: 'Main navigation',
     docs: 'Docs',
     components: 'Components',
+    allComponents: 'All Components',
     search: 'Search docs',
     menu: 'Menu',
     closeMenu: 'Close menu',
@@ -78,6 +80,7 @@ export const siteTranslations = {
     mainNavigation: 'Navigasi utama',
     docs: 'Dokumentasi',
     components: 'Komponen',
+    allComponents: 'Semua Komponen',
     search: 'Cari dokumentasi',
     menu: 'Menu',
     closeMenu: 'Tutup menu',
@@ -119,6 +122,7 @@ export const siteTranslations = {
     mainNavigation: '主导航',
     docs: '文档',
     components: '组件',
+    allComponents: '全部组件',
     search: '搜索文档',
     menu: '菜单',
     closeMenu: '关闭菜单',

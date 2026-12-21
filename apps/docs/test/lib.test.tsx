@@ -116,11 +116,14 @@ describe('Library Helpers (layout.shared)', () => {
           'text' in link && link.type !== 'icon' ? [link.text] : []
         );
 
-      expect(linkText(baseOptions('en'))).toEqual(['Docs', 'Components']);
-      expect(linkText(baseOptions('id'))).toEqual(['Dokumentasi', 'Komponen']);
+      expect(linkText(baseOptions('en'))).toEqual(['Docs', 'All Components']);
+      expect(linkText(baseOptions('id'))).toEqual([
+        'Dokumentasi',
+        'Semua Komponen',
+      ]);
       expect(linkText(baseOptions('cn'))).toEqual([
         '\u6587\u6863',
-        '\u7ec4\u4ef6',
+        '\u5168\u90e8\u7ec4\u4ef6',
       ]);
     });
 

@@ -58,7 +58,7 @@ export function baseOptions(lang: string): BaseLayoutProps {
         active: 'nested-url',
       },
       {
-        text: t.components,
+        text: t.allComponents,
         url: `/${lang}/docs/components`,
         active: 'url',
       },

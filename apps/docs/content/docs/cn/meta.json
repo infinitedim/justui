@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "---快速开始---",
+    "introduction",
+    "installation",
+    "quick-start",
+    "cli-setup",
+    "theming",
+    "---参考---",
+    "tokens",
+    "guides",
+    "components"
+  ]
+}
