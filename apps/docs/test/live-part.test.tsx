@@ -25,9 +25,12 @@ class VisibleObserver {
   observe(target: Element): void {
     queueMicrotask(() => this.setVisible(target, true));
   }
-  setVisible(target: Element, visible: boolean): void {
+  setVisible(target: Element, ...visibility: Array<boolean>): void {
     this.callback(
-      [{ isIntersecting: visible, target } as IntersectionObserverEntry],
+      visibility.map(
+        (visible) =>
+          ({ isIntersecting: visible, target }) as IntersectionObserverEntry
+      ),
       this as unknown as IntersectionObserver
     );
   }
@@ -156,7 +159,7 @@ describe('LivePart viewport scheduling', () => {
     const observer = observe.mock.instances[0];
     if (!(observer instanceof VisibleObserver)) throw new Error('no observer');
 
-    observer.setVisible(part, false);
+    observer.setVisible(part, true, false);
     const callback = idle.mock.calls[0]?.[0];
     await act(async () => {
       callback?.({ didTimeout: true, timeRemaining: () => 0 });

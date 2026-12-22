@@ -132,7 +132,7 @@ export function useLivePart(
     };
     const observer = new IntersectionObserver(
       (entries) => {
-        near = entries.some((entry) => entry.isIntersecting);
+        near = entries.at(-1)?.isIntersecting ?? near;
         window.clearTimeout(removeTimer);
         if (!near) {
           cancelIdle?.();
