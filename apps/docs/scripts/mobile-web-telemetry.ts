@@ -349,6 +349,57 @@ async function resolveChromePath(): Promise<string | null> {
   return null;
 }
 
+/** Selects software WebGL for the headless Linux runner. */
+export function chromeWrapperSource(
+  chromePath: string,
+  noSandbox = false
+): string {
+  const quotedPath = `'${chromePath.replaceAll("'", "'\\''")}'`;
+  const flags = noSandbox ? ' --no-sandbox' : '';
+  return `#!/bin/sh\nexec ${quotedPath} --use-angle=swiftshader${flags} "$@"\n`;
+}
+
+function runProfiler(args: string[], chromePath: string | null) {
+  const run = (profileArgs: string[]) =>
+    spawnSync(process.execPath, profileArgs, {
+      cwd: docsDir,
+      encoding: 'utf-8',
+    });
+  if (!chromePath) return run(args);
+  if (process.platform !== 'linux') {
+    return run([...args, '--chrome-path', chromePath]);
+  }
+
+  const wrapperDir = mkdtempSync(path.join(tmpdir(), 'justui-chrome-'));
+  const wrapperPath = path.join(wrapperDir, 'chrome-wrapper.sh');
+  const writeWrapper = (noSandbox = false) => {
+    writeFileSync(wrapperPath, chromeWrapperSource(chromePath, noSandbox), {
+      encoding: 'utf-8',
+      mode: 0o700,
+    });
+    chmodSync(wrapperPath, 0o700);
+  };
+  try {
+    // Recent Chromium needs an explicit software renderer on GPU-less runners.
+    // Keep the sandbox enabled unless the local host cannot provide one.
+    writeWrapper();
+    const profileArgs = [...args, '--chrome-path', wrapperPath];
+    const res = run(profileArgs);
+    if (
+      !res.error &&
+      res.status !== 0 &&
+      !res.stdout.trim() &&
+      /No usable sandbox|setuid sandbox/i.test(res.stderr)
+    ) {
+      writeWrapper(true);
+      return run(profileArgs);
+    }
+    return res;
+  } finally {
+    rmSync(wrapperDir, { recursive: true, force: true });
+  }
+}
+
 async function runMobileProfiler(
   targetUrl: string
 ): Promise<MobileProfileReport> {
@@ -371,38 +422,7 @@ async function runMobileProfiler(
     'none',
     '--json',
   ];
-  const chromePath = await resolveChromePath();
-  if (chromePath) args.push('--chrome-path', chromePath);
-  const run = (profileArgs: string[]) =>
-    spawnSync(process.execPath, profileArgs, {
-      cwd: docsDir,
-      encoding: 'utf-8',
-    });
-  let res = run(args);
-  if (
-    chromePath &&
-    res.status !== 0 &&
-    !res.stdout.trim() &&
-    /No usable sandbox|setuid sandbox/i.test(res.stderr)
-  ) {
-    const wrapperDir = mkdtempSync(path.join(tmpdir(), 'justui-chrome-'));
-    const wrapperPath = path.join(wrapperDir, 'chrome-wrapper.sh');
-    const quotedChromePath = `'${chromePath.replaceAll("'", "'\\''")}'`;
-    writeFileSync(
-      wrapperPath,
-      `#!/bin/sh\nexec ${quotedChromePath} --no-sandbox "$@"\n`,
-      { encoding: 'utf-8', mode: 0o700 }
-    );
-    chmodSync(wrapperPath, 0o700);
-    try {
-      const retryArgs = args.slice();
-      const chromeArgIndex = retryArgs.indexOf('--chrome-path');
-      retryArgs[chromeArgIndex + 1] = wrapperPath;
-      res = run(retryArgs);
-    } finally {
-      rmSync(wrapperDir, { recursive: true, force: true });
-    }
-  }
+  const res = runProfiler(args, await resolveChromePath());
   if (res.error) throw res.error;
   if (res.status !== 0 && !res.stdout.trim()) {
     throw new Error(`profile_mobile_web.mjs failed: ${res.stderr}`);

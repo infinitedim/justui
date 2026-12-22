@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BundleReportSchema,
   MobileProfileReportSchema,
+  chromeWrapperSource,
   evaluateBundleReport,
   evaluateMobileProfileReport,
   formatTelemetryMarkdown,
@@ -97,6 +98,15 @@ function makeMobileReport(
 }
 
 describe('mobile-web-telemetry schemas and CLI flags', () => {
+  it('selects software ANGLE for headless Linux without disabling the sandbox by default', () => {
+    const source = chromeWrapperSource("/path/with 'quote'/chrome");
+    expect(source).toContain("'/path/with '\\''quote'\\''/chrome'");
+    expect(source).toContain('--use-angle=swiftshader');
+    expect(source).not.toContain('--no-sandbox');
+    expect(chromeWrapperSource('/chrome', true)).toContain('--no-sandbox');
+    expect(source).toContain('"$@"');
+  });
+
   it('parses CLI flags cleanly and rejects unknown flags', () => {
     const parsed = parseCliArgs([
       '--bundle-only',
