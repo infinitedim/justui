@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
+import { PRESET_LABELS } from '../src/lib/presets';
 import {
   blockFlutter,
   fontsReady,
@@ -10,6 +11,7 @@ import {
 } from './helpers';
 
 const PILOTS = ['button', 'input', 'dialog'] as const;
+const PREVIEW_HEIGHT = { button: 192, input: 240, dialog: 344 } as const;
 
 test.describe('Playground fallback visuals', () => {
   for (const slug of PILOTS) {
@@ -29,11 +31,21 @@ test.describe('Playground fallback visuals', () => {
             const playground = page.locator(`[data-playground="${slug}"]`);
             await expect(
               playground
-                .getByRole('radio', { name: preset, exact: true })
+                .getByRole('radio', {
+                  name: PRESET_LABELS[preset],
+                  exact: true,
+                })
                 .first()
             ).toHaveAttribute('aria-checked', 'true');
             await fontsReady(page);
             await playground.scrollIntoViewIfNeeded();
+            expect(
+              (
+                await playground
+                  .locator('[data-playground-stage]')
+                  .boundingBox()
+              )?.height
+            ).toBe(PREVIEW_HEIGHT[slug]);
             await expect(playground).toHaveScreenshot(
               `${slug}-${width}-${preset}-${theme}.png`
             );
@@ -63,16 +75,18 @@ test.describe('Playground controls and behavior', () => {
     await expect(
       sandbox.getByRole('button', { name: "O'Brien" })
     ).toBeVisible();
-    await sandbox.getByRole('radio', { name: 'destructive' }).click();
+    await sandbox
+      .getByRole('combobox', { name: 'Variant' })
+      .selectOption('destructive');
     await sandbox.getByRole('button', { name: 'Copy', exact: true }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
       "label: 'O\\'Brien'"
     );
-    await sandbox.getByRole('radio', { name: 'neobrutalism' }).click();
-    await sandbox.getByRole('button', { name: 'Reset' }).click();
+    await sandbox.getByRole('radio', { name: 'Neobrutalism' }).click();
+    await sandbox.getByRole('button', { name: 'Reset props' }).click();
     await expect(label).toHaveValue('Save');
     await expect(
-      sandbox.getByRole('radio', { name: 'neobrutalism' })
+      sandbox.getByRole('radio', { name: 'Neobrutalism' })
     ).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -127,6 +141,37 @@ test.describe('Playground controls and behavior', () => {
       )
     ).toBe(true);
     expect(flutterRequests).toEqual([]);
+  });
+});
+
+test.describe('Mobile playground layout', () => {
+  test('keeps the mobile input preview reachable after editing and code collapsed', async ({
+    page,
+    context,
+  }) => {
+    await blockFlutter(page);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/en/docs/components/input');
+    const playground = page.locator('[data-playground="input"]');
+    const stage = playground.locator('[data-playground-stage]');
+    await expect(
+      playground.getByRole('button', { name: 'View code' })
+    ).toHaveAttribute('aria-expanded', 'false');
+    await playground
+      .getByRole('textbox', { name: 'Initial value' })
+      .fill('new_project');
+    await playground.getByText('Advanced options').click();
+    expect((await stage.boundingBox())?.height).toBe(240);
+    await playground.getByRole('button', { name: 'Back to preview' }).click();
+    await expect(stage).toBeInViewport({ ratio: 0.9 });
+    await expect(
+      stage.getByRole('textbox', { name: 'Project name' })
+    ).toHaveValue('new_project');
+    await playground.getByRole('button', { name: 'Copy', exact: true }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      'new_project'
+    );
   });
 });
 
@@ -219,7 +264,9 @@ test.describe('Live Flutter playground', () => {
       timeout: 30_000,
     });
     await playground.getByRole('textbox', { name: 'Label' }).fill('Send draft');
-    await playground.getByRole('radio', { name: 'secondary' }).click();
+    await playground
+      .getByRole('combobox', { name: 'Variant' })
+      .selectOption('secondary');
     await expect(live).toHaveAttribute('data-state', 'live', {
       timeout: 30_000,
     });
@@ -228,6 +275,7 @@ test.describe('Live Flutter playground', () => {
         .locator('[data-live-host]')
         .getByRole('button', { name: 'Send draft', exact: true })
     ).toBeVisible();
+    await playground.getByRole('button', { name: 'View code' }).click();
     await expect(
       playground.getByRole('region', { name: 'Dart', exact: true })
     ).toContainText('secondary');

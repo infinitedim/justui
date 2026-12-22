@@ -627,7 +627,8 @@ html.dark:has([data-landing-scrollbars]),
 }
 
 /* Preset shape tokens for Ink and Paper stages */
-.ink-paper {
+.ink-paper,
+body:has(.ink-paper) {
   --ip-shadow-swatch: 3px 3px 0 0 currentColor;
 }
 

@@ -4,6 +4,9 @@ export interface PlaygroundDictionary {
   preview: string;
   preset: string;
   reset: string;
+  backToPreview: string;
+  viewCode: string;
+  hideCode: string;
   copy: string;
   copied: string;
   copyFailed: string;
@@ -35,7 +38,10 @@ export const playgroundTranslations = {
   en: {
     preview: 'Preview',
     preset: 'Preview preset',
-    reset: 'Reset',
+    reset: 'Reset props',
+    backToPreview: 'Back to preview',
+    viewCode: 'View code',
+    hideCode: 'Hide code',
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the code to copy manually.',
@@ -65,7 +71,10 @@ export const playgroundTranslations = {
   id: {
     preview: 'Pratinjau',
     preset: 'Preset pratinjau',
-    reset: 'Reset',
+    reset: 'Reset properti',
+    backToPreview: 'Kembali ke pratinjau',
+    viewCode: 'Lihat kode',
+    hideCode: 'Sembunyikan kode',
     copy: 'Salin',
     copied: 'Tersalin',
     copyFailed: 'Gagal menyalin. Pilih kode untuk menyalin secara manual.',
@@ -95,7 +104,10 @@ export const playgroundTranslations = {
   cn: {
     preview: '\u9884\u89c8',
     preset: '\u9884\u89c8\u9884\u8bbe',
-    reset: '\u91cd\u7f6e',
+    reset: '\u91cd\u7f6e\u5c5e\u6027',
+    backToPreview: '\u8fd4\u56de\u9884\u89c8',
+    viewCode: '\u67e5\u770b\u4ee3\u7801',
+    hideCode: '\u9690\u85cf\u4ee3\u7801',
     copy: '\u590d\u5236',
     copied: '\u5df2\u590d\u5236',
     copyFailed:

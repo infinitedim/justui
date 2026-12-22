@@ -14,6 +14,7 @@ import {
   BooleanField,
   ChoiceField,
   ControlGroup,
+  SelectField,
   TextField,
 } from './playground/controls';
 import type { JustButtonSize, JustButtonVariant } from './just-button-preview';
@@ -76,7 +77,7 @@ export function PropsPanel({
   return (
     <>
       <ControlGroup label={t.appearance}>
-        <ChoiceField
+        <SelectField
           label={t.variant}
           options={VARIANTS}
           value={props.variant}
@@ -89,42 +90,50 @@ export function PropsPanel({
           onChange={(size) => onChange({ size })}
         />
       </ControlGroup>
-      <ControlGroup label={t.content}>
-        <TextField
-          label={t.label}
-          value={props.label}
-          hint={t.textHint}
-          onChange={(label) => onChange({ label })}
-        />
-      </ControlGroup>
-      <AdvancedControls label={t.advanced}>
-        <BooleanField
-          label={t.loading}
-          checked={props.loading}
-          onChange={(loading) => onChange({ loading })}
-        />
-        <BooleanField
-          label={t.disabled}
-          checked={props.disabled}
-          onChange={(disabled) => onChange({ disabled })}
-        />
+      <div className="min-w-0 space-y-4">
+        <ControlGroup label={t.content}>
+          <TextField
+            label={t.label}
+            value={props.label}
+            hint={t.textHint}
+            onChange={(label) => onChange({ label })}
+          />
+        </ControlGroup>
+        <ControlGroup label={t.behavior}>
+          <div className="grid grid-cols-2 gap-3">
+            <BooleanField
+              label={t.loading}
+              checked={props.loading}
+              onChange={(loading) => onChange({ loading })}
+            />
+            <BooleanField
+              label={t.disabled}
+              checked={props.disabled}
+              onChange={(disabled) => onChange({ disabled })}
+            />
+          </div>
+        </ControlGroup>
+      </div>
+      <AdvancedControls label={t.advanced} className="@xl:col-span-2">
         <BooleanField
           label={t.fullWidth}
           checked={props.fullWidth}
           onChange={(fullWidth) => onChange({ fullWidth })}
         />
-        <ChoiceField
-          label={t.leading}
-          options={ICONS}
-          value={props.leading ?? 'none'}
-          onChange={(leading) => onChange({ leading })}
-        />
-        <ChoiceField
-          label={t.trailing}
-          options={ICONS}
-          value={props.trailing ?? 'none'}
-          onChange={(trailing) => onChange({ trailing })}
-        />
+        <div className="grid gap-3 @xl:grid-cols-2">
+          <SelectField
+            label={t.leading}
+            options={ICONS}
+            value={props.leading ?? 'none'}
+            onChange={(leading) => onChange({ leading })}
+          />
+          <SelectField
+            label={t.trailing}
+            options={ICONS}
+            value={props.trailing ?? 'none'}
+            onChange={(trailing) => onChange({ trailing })}
+          />
+        </div>
       </AdvancedControls>
     </>
   );

@@ -18,7 +18,7 @@ export interface PreviewStageProps {
 }
 
 const STAGE_HEIGHT = {
-  compact: 'min-h-52',
+  compact: 'min-h-48',
   wide: 'min-h-60',
   interaction: 'min-h-86',
 };

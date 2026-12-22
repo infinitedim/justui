@@ -44,6 +44,7 @@ describe('Playground rapid configuration updates', () => {
     vi.stubGlobal('ResizeObserver', WideStageObserver);
     const fake = installFakeFlutter({ reuseEngine: true });
     const { container } = render(<ButtonPlayground />);
+    fireEvent.click(screen.getByRole('button', { name: 'View code' }));
     const part = container.querySelector('[data-live-part]');
     await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'), {
       interval: 5,

@@ -51,6 +51,7 @@ describe('Reusable playground adapters', () => {
 
   it('keeps invalid drafts out of both the preview and generated Dart', () => {
     render(<ButtonPlayground />);
+    fireEvent.click(screen.getByRole('button', { name: 'View code' }));
     const label = screen.getByRole('textbox', { name: 'Label' });
     fireEvent.change(label, { target: { value: "O'Brien $" } });
     expect(screen.getByRole('button', { name: "O'Brien $" })).toBeVisible();
@@ -58,11 +59,13 @@ describe('Reusable playground adapters', () => {
     fireEvent.change(label, { target: { value: '' } });
     expect(label).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: "O'Brien $" })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset props' }));
     expect(screen.getByRole('textbox', { name: 'Label' })).toHaveValue('Save');
     expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
   });
+});
 
+describe('Playground configuration controls', () => {
   it('supports radio keyboard selection and isolates multiple instances', () => {
     const { container } = render(
       <>
@@ -74,27 +77,49 @@ describe('Reusable playground adapters', () => {
       container.querySelectorAll<HTMLElement>('[data-playground]')
     );
     if (!first || !second) throw new Error('Expected two playgrounds');
-    const firstVariant = radioGroup(first, 'Variant');
-    const secondVariant = radioGroup(second, 'Variant');
+    const firstVariant = within(first).getByRole('combobox', {
+      name: 'Variant',
+    });
+    const secondVariant = within(second).getByRole('combobox', {
+      name: 'Variant',
+    });
+    const firstSize = radioGroup(first, 'Size');
+    const secondSize = radioGroup(second, 'Size');
     const firstPreset = radioGroup(first, 'Preview preset');
     const secondPreset = radioGroup(second, 'Preview preset');
-    const primary = firstVariant.getByRole('radio', { name: 'primary' });
-    primary.focus();
-    fireEvent.keyDown(primary, { key: 'ArrowRight' });
-    const secondary = firstVariant.getByRole('radio', { name: 'secondary' });
-    expect(secondary).toHaveFocus();
-    expect(secondary).toHaveAttribute('aria-checked', 'true');
+    fireEvent.change(firstVariant, { target: { value: 'secondary' } });
+    expect(firstVariant).toHaveValue('secondary');
+    expect(secondVariant).toHaveValue('primary');
+    const medium = firstSize.getByRole('radio', { name: 'md' });
+    medium.focus();
+    fireEvent.keyDown(medium, { key: 'ArrowRight' });
+    const large = firstSize.getByRole('radio', { name: 'lg' });
+    expect(large).toHaveFocus();
+    expect(large).toHaveAttribute('aria-checked', 'true');
+    expect(secondSize.getByRole('radio', { name: 'md' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    fireEvent.click(firstPreset.getByRole('radio', { name: 'Neobrutalism' }));
     expect(
-      secondVariant.getByRole('radio', { name: 'primary' })
+      secondPreset.getByRole('radio', { name: 'Default' })
     ).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(firstPreset.getByRole('radio', { name: 'neobrutalism' }));
+    fireEvent.click(within(first).getByRole('button', { name: 'Reset props' }));
     expect(
-      secondPreset.getByRole('radio', { name: 'default' })
+      firstPreset.getByRole('radio', { name: 'Neobrutalism' })
     ).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(within(first).getByRole('button', { name: 'Reset' }));
+  });
+
+  it('shows loading and disabled as primary controls and discloses optional icons', () => {
+    render(<ButtonPlayground />);
+    expect(screen.getByRole('switch', { name: 'Loading' })).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Disabled' })).toBeVisible();
+    const advanced = screen.getByText('Advanced options');
+    expect(advanced.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(advanced);
     expect(
-      firstPreset.getByRole('radio', { name: 'neobrutalism' })
-    ).toHaveAttribute('aria-checked', 'true');
+      screen.getByRole('combobox', { name: 'Leading icon' })
+    ).toBeVisible();
   });
 });
 
@@ -146,7 +171,7 @@ describe('Interactive and localized playgrounds', () => {
     expect(screen.getByRole('textbox', { name: 'Initial value' })).toHaveValue(
       'just_ui'
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset props' }));
     expect(screen.getByRole('textbox', { name: 'Project name' })).toHaveValue(
       'just_ui'
     );
@@ -166,13 +191,36 @@ describe('Interactive and localized playgrounds', () => {
     expect(dialog).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+});
 
+describe('Playground localization and generated code', () => {
   it('localizes shared labels', () => {
     render(<ComponentPlayground slug="button" lang="id" />);
     expect(screen.getByRole('button', { name: 'Salin' })).toBeVisible();
     expect(
       screen.getByRole('radiogroup', { name: 'Preset pratinjau' })
     ).toBeVisible();
+  });
+
+  it('keeps long Dart snippets collapsed with copy available and reveals the current code', () => {
+    render(<ComponentPlayground slug="input" lang="en" />);
+    const reveal = screen.getByRole('button', { name: 'View code' });
+    expect(reveal).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeVisible();
+    expect(
+      screen.queryByRole('region', { name: 'Dart' })
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Initial value' }), {
+      target: { value: 'project_two' },
+    });
+    fireEvent.click(reveal);
+    expect(screen.getByRole('region', { name: 'Dart' })).toHaveTextContent(
+      'project_two'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hide code' }));
+    expect(
+      screen.queryByRole('region', { name: 'Dart' })
+    ).not.toBeInTheDocument();
   });
 
   it('rejects invalid bridge text and escapes Dart controls', () => {

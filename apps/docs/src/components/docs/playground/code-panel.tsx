@@ -1,8 +1,9 @@
 'use client';
 
 // Client leaf: clipboard confirmation belongs to the current snippet only.
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, Copy } from 'lucide-react';
+import { cn } from '@/lib/cn';
 import { StatusMessage } from '@/components/atoms/status-message';
 import { CodeLines } from '@/components/docs/highlight';
 import {
@@ -13,6 +14,7 @@ import {
 interface CopyCodeProps {
   code: string;
   dictionary?: PlaygroundDictionary;
+  initiallyExpanded?: boolean;
 }
 
 function ScrollableCode({ code }: { code: string }) {
@@ -29,10 +31,62 @@ function ScrollableCode({ code }: { code: string }) {
   );
 }
 
+interface CodeToolbarProps {
+  codeId: string;
+  expanded: boolean;
+  copied: boolean;
+  dictionary: PlaygroundDictionary;
+  onToggle: () => void;
+  onCopy: () => void;
+}
+
+function CodeToolbar({
+  codeId,
+  expanded,
+  copied,
+  dictionary,
+  onToggle,
+  onCopy,
+}: CodeToolbarProps) {
+  const Icon = copied ? Check : Copy;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-1 px-4 py-1">
+      <span className="text-secondary text-xs font-semibold">Dart</span>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={codeId}
+          onClick={onToggle}
+          className="hover:bg-hover text-foreground flex min-h-11 items-center gap-1.5 rounded-(--just-radius-sm) px-2 text-sm font-medium"
+        >
+          {expanded ? dictionary.hideCode : dictionary.viewCode}
+          <ChevronDown
+            size={15}
+            aria-hidden="true"
+            className={cn(expanded && 'rotate-180')}
+          />
+        </button>
+        <button
+          type="button"
+          onClick={onCopy}
+          className="hover:bg-hover text-foreground flex min-h-11 items-center gap-2 rounded-(--just-radius-sm) px-2 text-sm font-medium"
+        >
+          <Icon size={15} aria-hidden="true" />
+          {copied ? dictionary.copied : dictionary.copy}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function CopyCode({
   code,
   dictionary = playgroundTranslations.en,
+  initiallyExpanded = true,
 }: CopyCodeProps) {
+  const codeId = useId();
+  const [expanded, setExpanded] = useState(initiallyExpanded);
   const [feedback, setFeedback] = useState<{
     code: string;
     status: 'idle' | 'copied' | 'failed';
@@ -58,13 +112,16 @@ export function CopyCode({
     setFeedback({ code, status: 'idle' });
     if (!navigator.clipboard) {
       setFeedback({ code, status: 'failed' });
+      setExpanded(true);
       return;
     }
     try {
       await navigator.clipboard.writeText(code);
     } catch {
-      if (attempt.current === latestAttempt)
+      if (attempt.current === latestAttempt) {
         setFeedback({ code, status: 'failed' });
+        setExpanded(true);
+      }
       return;
     }
     if (attempt.current !== latestAttempt) return;
@@ -76,22 +133,18 @@ export function CopyCode({
   }
 
   const copied = feedback.status === 'copied';
-  const Icon = copied ? Check : Copy;
   return (
-    <div className="bg-sunken border-border-subtle min-w-0 border-t">
-      <div className="flex items-center justify-between gap-3 px-4 pt-2">
-        <span className="text-tertiary text-xs font-medium">Dart</span>
-        <button
-          type="button"
-          onClick={() => {
-            void copy();
-          }}
-          className="hover:bg-hover text-foreground flex min-h-11 items-center gap-2 rounded-(--just-radius-sm) px-2 text-sm font-medium"
-        >
-          <Icon size={15} aria-hidden="true" />
-          {copied ? dictionary.copied : dictionary.copy}
-        </button>
-      </div>
+    <div className="bg-sunken border-border-subtle min-w-0 rounded-b-(--just-radius-xl) border-t">
+      <CodeToolbar
+        codeId={codeId}
+        expanded={expanded}
+        copied={copied}
+        dictionary={dictionary}
+        onToggle={() => setExpanded((value) => !value)}
+        onCopy={() => {
+          void copy();
+        }}
+      />
       <div
         role="status"
         className={feedback.status === 'failed' ? 'px-4' : 'sr-only'}
@@ -104,7 +157,9 @@ export function CopyCode({
           ''
         )}
       </div>
-      <ScrollableCode code={code} />
+      <div id={codeId} hidden={!expanded}>
+        <ScrollableCode code={code} />
+      </div>
     </div>
   );
 }

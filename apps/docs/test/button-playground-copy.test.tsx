@@ -91,7 +91,11 @@ describe('Button playground clipboard feedback', () => {
 
   it('keeps the copy action and snippet visible without a Clipboard API', async () => {
     vi.stubGlobal('navigator', {});
-    render(<CopyCode code={snippet} />);
+    render(<CopyCode code={snippet} initiallyExpanded={false} />);
+    expect(screen.getByRole('button', { name: 'View code' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
 
     await clickCopy();
     expect(screen.getByRole('button', { name: 'Copy' })).toBeVisible();
@@ -249,12 +253,14 @@ describe('Docs UI Ink and Paper font scope', () => {
     expect(screen.getByRole('button', { name: 'Copy' })).not.toHaveClass(
       'font-mono'
     );
-    expect(screen.getByRole('radio', { name: 'primary' })).toHaveClass(
+    expect(screen.getByRole('combobox', { name: 'Variant' })).toHaveValue(
+      'primary'
+    );
+    expect(screen.getByRole('radio', { name: 'md' })).toHaveClass(
       'bg-inverse',
       'text-on-inverse'
     );
-    fireEvent.click(screen.getByText('Advanced options'));
-    expect(screen.getByRole('checkbox', { name: 'Loading' })).not.toHaveClass(
+    expect(screen.getByRole('switch', { name: 'Loading' })).not.toHaveClass(
       'font-mono'
     );
   });

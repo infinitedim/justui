@@ -93,23 +93,27 @@ export function DialogPlayground({ lang }: { lang: Locale }) {
               onChange={(title) => setConfig((old) => ({ ...old, title }))}
             />
           </ControlGroup>
-          <ControlGroup label={t.appearance}>
-            <ChoiceField
-              label={t.position}
-              options={POSITIONS}
-              value={config.position}
-              onChange={(position) =>
-                setConfig((old) => ({ ...old, position }))
-              }
-            />
-            <BooleanField
-              label={t.barrierDismiss}
-              checked={config.barrierDismissable}
-              onChange={(barrierDismissable) =>
-                setConfig((old) => ({ ...old, barrierDismissable }))
-              }
-            />
-          </ControlGroup>
+          <div className="min-w-0 space-y-4">
+            <ControlGroup label={t.appearance}>
+              <ChoiceField
+                label={t.position}
+                options={POSITIONS}
+                value={config.position}
+                onChange={(position) =>
+                  setConfig((old) => ({ ...old, position }))
+                }
+              />
+            </ControlGroup>
+            <ControlGroup label={t.behavior}>
+              <BooleanField
+                label={t.barrierDismiss}
+                checked={config.barrierDismissable}
+                onChange={(barrierDismissable) =>
+                  setConfig((old) => ({ ...old, barrierDismissable }))
+                }
+              />
+            </ControlGroup>
+          </div>
         </>
       }
     />

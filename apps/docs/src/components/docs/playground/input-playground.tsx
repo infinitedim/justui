@@ -140,19 +140,19 @@ export function InputPlayground({ lang }: { lang: Locale }) {
               checked={config.showClearButton}
               onChange={(showClearButton) => update({ showClearButton })}
             />
-            <AdvancedControls label={t.advanced}>
-              <BooleanField
-                label={t.disabled}
-                checked={config.disabled}
-                onChange={(disabled) => update({ disabled })}
-              />
-              <BooleanField
-                label={t.readOnly}
-                checked={config.readOnly}
-                onChange={(readOnly) => update({ readOnly })}
-              />
-            </AdvancedControls>
           </ControlGroup>
+          <AdvancedControls label={t.advanced} className="@xl:col-span-2">
+            <BooleanField
+              label={t.disabled}
+              checked={config.disabled}
+              onChange={(disabled) => update({ disabled })}
+            />
+            <BooleanField
+              label={t.readOnly}
+              checked={config.readOnly}
+              onChange={(readOnly) => update({ readOnly })}
+            />
+          </AdvancedControls>
         </>
       }
     />

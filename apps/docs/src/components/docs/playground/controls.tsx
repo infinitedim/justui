@@ -7,92 +7,7 @@ import { StatusMessage } from '@/components/atoms/status-message';
 import { cn } from '@/lib/cn';
 import { isPlaygroundText } from '@/lib/playground-code';
 
-interface ChoiceProps<T extends string> {
-  label: string;
-  options: readonly T[];
-  value: T;
-  onChange: (value: T) => void;
-  hideLabel?: boolean;
-  className?: string;
-}
-
-/** Single-select control with radio keyboard navigation and visible selection. */
-export function ChoiceField<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  hideLabel,
-  className,
-}: ChoiceProps<T>) {
-  const id = useId();
-  return (
-    <div className={cn('min-w-0', className)}>
-      <span
-        id={id}
-        className={cn(
-          'mb-1.5 block text-sm font-medium',
-          hideLabel && 'sr-only'
-        )}
-      >
-        {label}
-      </span>
-      <div
-        role="radiogroup"
-        aria-labelledby={id}
-        className="flex flex-wrap gap-1.5"
-      >
-        {options.map((option, index) => (
-          <button
-            key={option}
-            type="button"
-            role="radio"
-            aria-checked={option === value}
-            tabIndex={option === value ? 0 : -1}
-            onClick={() => onChange(option)}
-            onKeyDown={(event) => {
-              const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key)
-                ? -1
-                : 1;
-              if (
-                ![
-                  'ArrowLeft',
-                  'ArrowUp',
-                  'ArrowRight',
-                  'ArrowDown',
-                  'Home',
-                  'End',
-                ].includes(event.key)
-              )
-                return;
-              event.preventDefault();
-              const next =
-                event.key === 'Home'
-                  ? 0
-                  : event.key === 'End'
-                    ? options.length - 1
-                    : (index + direction + options.length) % options.length;
-              const selected = options[next];
-              if (selected === undefined) return;
-              onChange(selected);
-              const buttons =
-                event.currentTarget.parentElement?.querySelectorAll('button');
-              buttons?.[next]?.focus();
-            }}
-            className={cn(
-              'border-border-control min-h-11 rounded-(--just-radius-sm) border px-2.5 text-xs font-medium',
-              option === value
-                ? 'bg-inverse text-on-inverse border-inverse'
-                : 'bg-card text-secondary hover:bg-hover'
-            )}
-          >
-            {option}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
+export { ChoiceField, SelectField } from './choice-fields';
 
 interface TextFieldProps {
   label: string;
@@ -126,7 +41,7 @@ export function TextField({ label, value, onChange, hint }: TextFieldProps) {
         aria-invalid={invalid}
         aria-describedby={`${id}-hint`}
         className={cn(
-          'bg-sunken text-foreground border-border-control min-h-11 w-full rounded-(--just-radius-sm) border px-3 text-sm',
+          'bg-card text-foreground border-border-control min-h-11 w-full rounded-(--just-radius-md) border px-3 text-sm',
           invalid && 'border-error border-2'
         )}
       />
@@ -145,14 +60,29 @@ interface ToggleProps {
 
 export function BooleanField({ label, checked, onChange }: ToggleProps) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+    <label className="hover:bg-hover flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-(--just-radius-sm) text-sm">
+      <span>{label}</span>
       <input
         type="checkbox"
+        role="switch"
         checked={checked}
         onChange={(event) => onChange(event.currentTarget.checked)}
-        className="accent-foreground size-4 shrink-0"
+        className="peer sr-only"
       />
-      {label}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'border-border-control peer-focus-visible:outline-foreground flex h-6 w-10 shrink-0 items-center rounded-full border p-0.5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-solid',
+          checked ? 'border-inverse bg-inverse' : 'bg-card'
+        )}
+      >
+        <span
+          className={cn(
+            'size-4 rounded-full transition-transform duration-150 motion-reduce:transition-none',
+            checked ? 'bg-on-inverse translate-x-4' : 'bg-border-control'
+          )}
+        />
+      </span>
     </label>
   );
 }
@@ -166,7 +96,7 @@ export function ControlGroup({
 }) {
   return (
     <fieldset className="min-w-0 space-y-3">
-      <legend className="text-tertiary mb-2 text-xs font-semibold">
+      <legend className="text-secondary mb-2 text-sm font-semibold">
         {label}
       </legend>
       {children}
@@ -177,12 +107,16 @@ export function ControlGroup({
 export function AdvancedControls({
   label,
   children,
+  className,
 }: {
   label: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <details className="group border-border-subtle border-t pt-2">
+    <details
+      className={cn('group border-border-subtle border-t pt-2', className)}
+    >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
         {label}
         <ChevronDown
