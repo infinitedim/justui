@@ -34,8 +34,10 @@ export function PartCell({ slug, copy }: PartCellProps) {
           label={formatMessage(copy.page.copyPart, { name: slug })}
           copiedText={copy.copied}
         />
+        {/* Keep catalog prefetches from competing with live previews on mobile. */}
         <Link
           href={localizedHref(copy.lang, `/docs/components/${slug}`)}
+          prefetch={false}
           aria-label={formatMessage(copy.page.openDocs, { name: slug })}
           className="text-ip-text-secondary hover:bg-ip-hover hover:text-ip-text-primary mt-0.75 flex size-6.5 shrink-0 items-center justify-center rounded-[6px]"
         >

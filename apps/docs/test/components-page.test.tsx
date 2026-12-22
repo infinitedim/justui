@@ -13,14 +13,14 @@ vi.mock('next/link', () => ({
   default: ({
     children,
     href,
-    prefetch: _prefetch,
+    prefetch,
     ...props
   }: {
     children: ReactNode;
     href: string;
     prefetch?: boolean;
   }) => (
-    <a href={href} {...props}>
+    <a href={href} data-prefetch={prefetch?.toString()} {...props}>
       {children}
     </a>
   ),
@@ -111,6 +111,9 @@ describe('components page', () => {
     expect(docs).toHaveLength(33);
     expect(docs[0]).toHaveAccessibleName('Open button docs');
     expect(docs[0]).toHaveAttribute('href', '/en/docs/components/button');
+    for (const link of docs) {
+      expect(link).toHaveAttribute('data-prefetch', 'false');
+    }
   });
 
   it('names each copy label with its visible text first (WCAG 2.5.3)', async () => {

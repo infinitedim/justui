@@ -23,14 +23,15 @@ function configKey(config: ViewConfig): string {
   ]);
 }
 
-function onIdle(run: () => void): void {
+function onIdle(run: () => void): () => void {
   // Safari has no requestIdleCallback (it never loads Flutter, but keep the
   // hook safe everywhere).
   if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(run, { timeout: 1500 });
-  } else {
-    globalThis.setTimeout(run, 200);
+    const id = window.requestIdleCallback(run, { timeout: 1500 });
+    return () => window.cancelIdleCallback(id);
   }
+  const id = window.setTimeout(run, 200);
+  return () => window.clearTimeout(id);
 }
 
 /** Serializes patches for each view, coalescing superseded configurations. */
@@ -101,18 +102,20 @@ export function useLivePart(
     if (!enabled || !box || !target || !canRunFlutter()) return undefined;
     let current: LiveView | null = null;
     let mounting = false;
-    let disposed = false;
+    let near = false;
+    let cancelIdle: (() => void) | null = null;
     const lifecycle = new AbortController();
     let removeTimer = 0;
     const mount = () => {
-      if (current || mounting || disposed) return;
+      cancelIdle = null;
+      if (current || mounting || lifecycle.signal.aborted || !near) return;
       mounting = true;
       const mountedWith = latest.current;
       void (async () => {
         const result = await mountView(target, mountedWith, lifecycle.signal);
         mounting = false;
         if (!result.ok) return;
-        if (disposed) {
+        if (lifecycle.signal.aborted || !near) {
           result.value.remove();
           return;
         }
@@ -129,18 +132,23 @@ export function useLivePart(
     };
     const observer = new IntersectionObserver(
       (entries) => {
-        const near = entries.some((entry) => entry.isIntersecting);
+        near = entries.some((entry) => entry.isIntersecting);
         window.clearTimeout(removeTimer);
-        if (near) onIdle(mount);
-        else if (current)
-          removeTimer = window.setTimeout(unmount, REMOVE_DELAY_MS);
+        if (!near) {
+          cancelIdle?.();
+          cancelIdle = null;
+          if (current)
+            removeTimer = window.setTimeout(unmount, REMOVE_DELAY_MS);
+        } else if (!current && !mounting && !cancelIdle) {
+          cancelIdle = onIdle(mount);
+        }
       },
       { rootMargin: NEAR_MARGIN }
     );
     observer.observe(box);
     return () => {
-      disposed = true;
       observer.disconnect();
+      cancelIdle?.();
       window.clearTimeout(removeTimer);
       lifecycle.abort();
       unmount();

@@ -23,11 +23,12 @@ vi.mock('next-themes', () => ({
 class VisibleObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
   observe(target: Element): void {
-    queueMicrotask(() =>
-      this.callback(
-        [{ isIntersecting: true, target } as IntersectionObserverEntry],
-        this as unknown as IntersectionObserver
-      )
+    queueMicrotask(() => this.setVisible(target, true));
+  }
+  setVisible(target: Element, visible: boolean): void {
+    this.callback(
+      [{ isIntersecting: visible, target } as IntersectionObserverEntry],
+      this as unknown as IntersectionObserver
     );
   }
   disconnect(): void {}
@@ -142,6 +143,62 @@ describe('LivePart', () => {
     const fallback =
       part.querySelector('[data-live-host]')?.previousElementSibling;
     expect(fallback).toHaveClass('w-full');
+  });
+});
+
+describe('LivePart viewport scheduling', () => {
+  it('does not mount a view that leaves the near viewport before idle work runs', async () => {
+    const fake = installFakeFlutter({ reuseEngine: true });
+    const observe = vi.spyOn(VisibleObserver.prototype, 'observe');
+    const idle = vi.spyOn(window, 'requestIdleCallback').mockReturnValue(1);
+    const { part } = renderPart();
+    await waitFor(() => expect(idle).toHaveBeenCalledTimes(1), WAIT);
+    const observer = observe.mock.instances[0];
+    if (!(observer instanceof VisibleObserver)) throw new Error('no observer');
+
+    observer.setVisible(part, false);
+    const callback = idle.mock.calls[0]?.[0];
+    await act(async () => {
+      callback?.({ didTimeout: true, timeRemaining: () => 0 });
+    });
+    expect(fake.app.addView).not.toHaveBeenCalled();
+
+    observer.setVisible(part, true);
+    observer.setVisible(part, true);
+    expect(idle).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      idle.mock.calls[1]?.[0]({ didTimeout: true, timeRemaining: () => 0 });
+    });
+    await waitFor(() => expect(part.dataset.state).toBe('live'), WAIT);
+    expect(fake.app.addView).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases a view that finishes mounting after it leaves the near viewport', async () => {
+    const fake = installFakeFlutter({ ready: false, reuseEngine: true });
+    const observe = vi.spyOn(VisibleObserver.prototype, 'observe');
+    const { part } = renderPart();
+    await waitFor(
+      () => expect(fake.app.addView).toHaveBeenCalledTimes(1),
+      WAIT
+    );
+    const observer = observe.mock.instances[0];
+    if (!(observer instanceof VisibleObserver)) throw new Error('no observer');
+
+    observer.setVisible(part, false);
+    const options = fake.app.addView.mock.calls[0]?.[0];
+    await act(async () => options?.initialData.onReady(fake.controller));
+    expect(fake.app.removeView).toHaveBeenCalledTimes(1);
+    expect(part.dataset.state).toBe('fallback');
+
+    observer.setVisible(part, true);
+    await waitFor(
+      () => expect(fake.app.addView).toHaveBeenCalledTimes(2),
+      WAIT
+    );
+    await act(async () => {
+      fake.app.addView.mock.calls[1]?.[0].initialData.onReady(fake.controller);
+    });
+    await waitFor(() => expect(part.dataset.state).toBe('live'), WAIT);
   });
 });
 
