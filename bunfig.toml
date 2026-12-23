@@ -9,6 +9,24 @@ pathIgnorePatterns = [
   "**/.next/**"
 ]
 
+[lint]
+ignorePatterns = [
+  "/.github/",
+  "/.agents/skills/impeccable/scripts/",
+  "/apps/showcase/.dart_tool/",
+  "/apps/showcase/build/",
+  "/apps/showcase/web/flutter_bootstrap.js",
+  "/apps/sandbox/.dart_tool/",
+  "/apps/sandbox/build/",
+  "/apps/sandbox/web/flutter_bootstrap.js",
+  "/apps/docs/public/flutter/"
+]
+
+# The Flutter bootstrap provides this global to the standalone web harness.
+[[lint.overrides]]
+files = ["apps/showcase/web/harness.js"]
+globals = { _flutter = "readonly" }
+
 [install]
 minimumReleaseAge = 604800
 # Temporary excludes for the Bun 1.5.0 + TypeScript 7.1.2 migration (published
