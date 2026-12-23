@@ -81,7 +81,7 @@ Widget buildAdvancedDatePicker(BuildContext context, DateTime? activeDate, Value
 | `onChanged`              | `ValueChanged<DateTime>?`  | `null`          | 选中新日期时执行的回调函数。                                  |
 | `firstDate`              | `DateTime?`                | `null`          | 可选日期的最早边界。                                          |
 | `lastDate`               | `DateTime?`                | `null`          | 可选日期的最晚边界。                                          |
-| `selectableDayPredicate` | `bool Function(DateTime)?` | `null`          | 自定义断言函数，返回 `false` 时对应日期不可选。               |
+| `selectableDayPredicate` | `bool Function(DateTime)?` | `null`          | 自定义断言函数，返回 false 时对应日期不可选。               |
 | `variant`                | `JustDatePickerVariant`    | `.dropdown`     | 展示变体（`.inline`、`.modal`、`.dropdown`、`.responsive`）。 |
 | `initialView`            | `JustCalendarView`         | `.day`          | 初始视图层级（`.day`、`.month`、`.year`）。                   |
 | `showWeekNumbers`        | `bool`                     | `false`         | 是否在左侧列显示周数序号。                                    |
@@ -126,4 +126,4 @@ ThemeData buildDatePickerTheme() {
 ## 无障碍
 
 - **键盘导航**：支持使用方向键在日期之间移动、使用 PageUp/PageDown 切换月份，以及使用 Enter 键确认选择。
-- **焦点锁定**：在弹窗 (`.modal`) 变体下，焦点会安全地锁定在对话框内部，直到弹窗关闭。
+- **焦点锁定**：在弹窗变体下，焦点会安全地锁定在对话框内部，直到弹窗关闭。

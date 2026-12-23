@@ -230,7 +230,7 @@ class _AdvancedSidebarExampleState extends State<AdvancedSidebarExample> {
 
 ### 自动折叠响应式、无界高度与文件夹动画
 
-- **自动折叠**：默认情况下（`autoCollapse: true`），当视口宽度小于或等于 `JustBreakpoints.md`（768px）时，侧边栏会自动折叠至 `collapsedWidth`（`68.0` px），以保证窄屏上页面内容的可读性。在紧凑预览、分栏面板或窄容器中嵌入 `JustSidebar` 且希望保持展开时，请将 `autoCollapse` 设为 `false`。
+- **自动折叠**：默认情况下（`autoCollapse: true`），当视口宽度小于或等于 `JustBreakpoints.md`（768px）时，侧边栏会自动折叠至 `collapsedWidth`（`68.0` px），以保证窄屏上页面内容的可读性。在紧凑预览、分栏面板或窄容器中嵌入 `JustSidebar` 且希望保持展开时，请设置 `autoCollapse: false`。
 - **无界高度安全**：`JustSidebar` 通过 `LayoutBuilder` 检查 `constraints.hasBoundedHeight`。当放置在有界垂直容器中时，它会填满可用高度并在 `Expanded(child: SingleChildScrollView(...))` 中滚动菜单项；当放置在无界布局中时，它会根据内容自适应尺寸（`MainAxisSize.min`），不会抛出布局错误。
 - **递归文件夹**：嵌套子分支在每一级都会缩进 `depth * 16.0` px，并通过 `SizeTransition` 实现垂直折叠展开。
 - **悬浮提示气泡**：当侧边栏折叠时，悬停在菜单项上会在浮动的 `JustTooltipOverlay` 中显示其标签，使纯图标导航依然清晰明了。

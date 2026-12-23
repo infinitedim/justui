@@ -149,6 +149,48 @@ test('detects changes to component nesting even when JSX element order is stable
   assert.match(check(root, 1, '--changed'), /Changed MDX jsx/);
 });
 
+test('accepts route-specific playground locales and localized color table labels', (t) => {
+  const root = fixture(t);
+  write(root, page('en'), fixtures.en + '\n<ComponentPlayground slug="button" lang="en" />\n\n<ColorRoleTable />\n');
+  write(root, page('cn'), fixtures.cn + '\n<ComponentPlayground slug="button" lang="cn" />\n\n' +
+    '<ColorRoleTable labels={{role: "\u89d2\u8272", light: "\u6d45\u8272", dark: "\u6df1\u8272", contrast: "\u5bf9\u6bd4\u5ea6", noRule: "\u65e0\u914d\u5bf9"}} />\n');
+  assert.match(check(root, 0, '--changed'), /0 FAIL, 0 WARN, 0 UNAVAILABLE/);
+});
+
+test('rejects wrong or missing playground locale and changed component slug', (t) => {
+  const root = fixture(t);
+  write(root, page('en'), fixtures.en + '\n<ComponentPlayground slug="button" lang="en" />\n');
+
+  for (const markup of [
+    '<ComponentPlayground slug="button" lang="en" />',
+    '<ComponentPlayground slug="button" />',
+    '<ComponentPlayground slug="button" lang="cn" {...props} />',
+  ]) {
+    write(root, page('cn'), fixtures.cn + `\n${markup}\n`);
+    assert.match(check(root, 1, '--changed'), /Invalid ComponentPlayground locale/);
+  }
+
+  write(root, page('cn'), fixtures.cn + '\n<ComponentPlayground slug="dialog" lang="cn" />\n');
+  assert.match(check(root, 1, '--changed'), /Changed MDX jsx/);
+});
+
+test('rejects absent, incomplete, duplicate, or nonliteral color table labels', (t) => {
+  const root = fixture(t);
+  write(root, page('en'), fixtures.en + '\n<ColorRoleTable />\n');
+
+  for (const markup of [
+    '<ColorRoleTable />',
+    '<ColorRoleTable labels={{role: "role", light: "light"}} />',
+    '<ColorRoleTable labels={{role: "role", light: "light", dark: "dark", contrast: "contrast", role: "other"}} />',
+    '<ColorRoleTable labels={{role: "role", light: "light", dark: "dark", contrast: "contrast", noRule: ""}} />',
+    '<ColorRoleTable labels={{role: "role", light: "light", dark: "dark", contrast: "contrast", noRule: getLabel()}} />',
+    '<ColorRoleTable labels={{role: "role", light: "light", dark: "dark", contrast: "contrast", noRule: "none"}} {...props} />',
+  ]) {
+    write(root, page('cn'), fixtures.cn + `\n${markup}\n`);
+    assert.match(check(root, 1, '--changed'), /Invalid ColorRoleTable labels/);
+  }
+});
+
 test('resolves reference link destinations at their point of use', (t) => {
   const root = fixture(t);
   const definitions = '\n\n[button]: /docs/components/button\n[badge]: /docs/components/badge\n';
