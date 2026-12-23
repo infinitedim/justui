@@ -1,4 +1,5 @@
 [test]
+environment = "jsdom"
 preload = [
   "./tests/bun-preload.ts",
   "./apps/docs/test/setup.ts"
