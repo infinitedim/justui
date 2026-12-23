@@ -1,8 +1,6 @@
-import type { CUT_POOL } from '@/lib/constants/cut-deal';
+import type { CUT_POOL, PART_GROUPS, PRESETS } from '@/lib/constants';
 import type { locales } from '@/lib/constants/i18n';
 import type { INSTALL_PLATFORMS } from '@/lib/constants/install-commands';
-import type { PART_GROUPS } from '@/lib/constants/part-groups';
-import type { PRESETS } from '@/lib/constants/presets';
 
 export type CutPartSlug = (typeof CUT_POOL)[number];
 

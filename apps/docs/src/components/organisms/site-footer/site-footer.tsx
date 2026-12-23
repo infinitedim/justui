@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { getComponentsPageDictionary } from '@/lib/helpers/components-page-translations';
 import { localizedHref } from '@/lib/helpers/i18n';
-import { PART_GROUPS } from '@/lib/constants/part-groups';
+import { PART_GROUPS } from '@/lib/constants';
 import { DOCS_FOOTER_LINKS, PROJECT_FOOTER_LINKS } from '@/lib/constants/site';
 import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import { FooterInstall } from './footer-install';

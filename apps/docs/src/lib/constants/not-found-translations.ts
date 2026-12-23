@@ -1,5 +1,5 @@
 import type { Locale } from '@/lib/types';
-import type { NotFoundDictionary } from '@/lib/interfaces/not-found-translations';
+import type { NotFoundDictionary } from '@/lib/interfaces';
 
 export const notFoundTranslations = {
   en: {

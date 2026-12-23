@@ -1,6 +1,6 @@
 import type { CutPartSlug, DartTokenKind } from '@/lib/types';
 import { partDir, partMainFile } from '@/lib/helpers/parts';
-import type { DartToken } from '@/lib/interfaces/dart-highlight';
+import type { DartToken } from '@/lib/interfaces';
 
 const TOKEN_PATTERN =
   /('(?:\\.|[^'\\])*'?|"(?:\\.|[^"\\])*"?)|\b(import|const|final|var|true|false|null)\b|\b(Just\w+|Text|String)\b|\b(\w+)(?=:\s)/g;

@@ -1,5 +1,5 @@
 import type { Locale } from '@/lib/types';
-import type { SiteDictionary } from '@/lib/interfaces/site-translations';
+import type { SiteDictionary } from '@/lib/interfaces';
 
 export const siteTranslations = {
   en: {

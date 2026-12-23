@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { CopyText } from '@/lib/interfaces/use-copy-text';
+import type { CopyText } from '@/lib/interfaces';
 
 const RESET_MS = 1600;
 

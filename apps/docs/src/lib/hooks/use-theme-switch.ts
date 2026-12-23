@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
 import { prefersReducedMotion } from '@/lib/helpers/prefers-reduced-motion';
-import type { ThemeSwitch } from '@/lib/interfaces/use-theme-switch';
+import type { ThemeSwitch } from '@/lib/interfaces';
 import { commitTheme } from '@/lib/helpers/commit-theme';
 
 function noopSubscribe(): () => void {

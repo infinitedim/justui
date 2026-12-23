@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { KitDictionary } from '@/lib/interfaces/kit-translations';
+import type { KitDictionary } from '@/lib/interfaces';
 
 /** Renders one part's default demo. `uid` keeps radio names unique. */
 export type KitPartRenderer = (t: KitDictionary, uid: string) => ReactNode;

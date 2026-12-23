@@ -9,7 +9,7 @@ import {
   readLastCut,
   writeLastCut,
 } from '@/lib/helpers/cut-deal';
-import type { CutDeal } from '@/lib/interfaces/cut-deal';
+import type { CutDeal } from '@/lib/interfaces';
 import type { CutPartSlug } from '@/lib/types';
 import { useReducedMotion } from '@/lib/hooks/use-reduced-motion';
 import {

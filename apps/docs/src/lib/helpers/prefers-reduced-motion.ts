@@ -1,4 +1,4 @@
-import { REDUCED_MOTION_QUERY } from '@/lib/constants/reduced-motion';
+import { REDUCED_MOTION_QUERY } from '@/lib/constants';
 
 /** Reads the reduced-motion preference outside React (event handlers). */
 export function prefersReducedMotion(): boolean {

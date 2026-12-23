@@ -4,7 +4,7 @@ import {
   CUT_PHONE_SIZE,
   CUT_POOL,
   LAST_CUT_STORAGE_KEY,
-} from '@/lib/constants/cut-deal';
+} from '@/lib/constants';
 import {
   initialCutDeal,
   isCutPartSlug,

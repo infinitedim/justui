@@ -11,7 +11,7 @@ import { KitTabs } from '@/components/runner-kit/kit-navigation';
 import { KitSlider } from '@/components/runner-kit/kit-range';
 import { KitCheckbox, KitSwitch } from '@/components/runner-kit/kit-selection';
 import { KitToast } from '@/components/runner-kit/kit-surfaces';
-import { PRESET_LABELS } from '@/lib/constants/presets';
+import { PRESET_LABELS } from '@/lib/constants';
 import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import { CutBar } from './cut-bar';
 import { RunnerPart } from './runner-part';

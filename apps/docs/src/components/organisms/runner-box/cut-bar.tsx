@@ -1,7 +1,7 @@
 import { Scissors } from 'lucide-react';
 import { CopyControl } from '@/components/molecules/copy-control';
 import { partCode, partDir, partMainFile } from '@/lib/helpers/parts';
-import type { SiteDictionary } from '@/lib/interfaces/site-translations';
+import type { SiteDictionary } from '@/lib/interfaces';
 
 interface CutBarProps {
   cut: string;

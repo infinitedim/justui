@@ -1,5 +1,5 @@
 import { useCallback, useRef, type KeyboardEvent } from 'react';
-import type { UseRovingTabsReturn } from '@/lib/interfaces/use-roving-tabs';
+import type { UseRovingTabsReturn } from '@/lib/interfaces';
 
 const KEY_STEP: Record<string, number> = {
   ArrowRight: 1,

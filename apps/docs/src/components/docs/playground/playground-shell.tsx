@@ -6,7 +6,7 @@ import { ArrowUp, RotateCcw } from 'lucide-react';
 import { PresetSwatch } from '@/components/atoms/preset-swatch';
 import { usePreset } from '@/components/providers/preset-provider';
 import type { Locale, JustUIPreset } from '@/lib/types';
-import { PRESET_LABELS, PRESETS } from '@/lib/constants/presets';
+import { PRESET_LABELS, PRESETS } from '@/lib/constants';
 import { playgroundTranslations } from '@/lib/constants/playground-translations';
 import { ChoiceField } from './controls';
 import { CopyCode } from './code-panel';

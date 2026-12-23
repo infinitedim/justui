@@ -1,5 +1,5 @@
 import { isLocale } from '@/lib/helpers/i18n';
-import type { LandingDictionary } from '@/lib/interfaces/landing-translations';
+import type { LandingDictionary } from '@/lib/interfaces';
 import { landingTranslations } from '@/lib/constants/landing-translations';
 
 /** Landing dictionary for a locale; unknown values fall back to English. */

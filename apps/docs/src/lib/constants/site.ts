@@ -1,5 +1,5 @@
 import { env } from '@/lib/env';
-import type { DocsFooterItem, ProjectFooterItem } from '@/lib/interfaces/site';
+import type { DocsFooterItem, ProjectFooterItem } from '@/lib/interfaces';
 
 /**
  * The deployed docs site. Install scripts, share links, metadata, robots and

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Locale, JustUIPreset } from '@/lib/types';
-import type { KitDictionary } from '@/lib/interfaces/kit-translations';
-import type { LandingDictionary } from '@/lib/interfaces/landing-translations';
+import type { KitDictionary, LandingDictionary } from '@/lib/interfaces';
 
 export interface TwoRunnersProps {
   lang: Locale;

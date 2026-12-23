@@ -3,7 +3,7 @@ import { usePreset } from '@/components/providers';
 import { formatMessage } from '@/lib/helpers/format-message';
 import { PART_SLUGS } from '@/lib/constants/parts';
 import { partCode } from '@/lib/helpers/parts';
-import { PRESET_LABELS } from '@/lib/constants/presets';
+import { PRESET_LABELS } from '@/lib/constants';
 import { MissingSocket } from './missing-socket';
 import { NearestPart } from './nearest-part';
 import type { RunnerFieldProps } from './not-found-runner.types';

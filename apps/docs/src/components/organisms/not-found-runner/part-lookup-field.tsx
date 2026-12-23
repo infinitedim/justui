@@ -6,7 +6,7 @@ import {
 } from '@/components/atoms/status-message';
 import { cn } from '@/lib/helpers/cn';
 import { formatMessage } from '@/lib/helpers/format-message';
-import type { NotFoundDictionary } from '@/lib/interfaces/not-found-translations';
+import type { NotFoundDictionary } from '@/lib/interfaces';
 import {
   classifyPartLookup,
   normalizePartQuery,

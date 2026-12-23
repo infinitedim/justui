@@ -1,5 +1,5 @@
 import type { Locale } from '@/lib/types';
-import type { LandingDictionary } from '@/lib/interfaces/landing-translations';
+import type { LandingDictionary } from '@/lib/interfaces';
 
 export const landingTranslations = {
   en: {

@@ -1,5 +1,5 @@
 import { isLocale } from '@/lib/helpers/i18n';
-import type { NotFoundDictionary } from '@/lib/interfaces/not-found-translations';
+import type { NotFoundDictionary } from '@/lib/interfaces';
 import { notFoundTranslations } from '@/lib/constants/not-found-translations';
 
 /** 404 dictionary for a locale; unknown values fall back to English. */

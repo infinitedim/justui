@@ -1,5 +1,5 @@
 import { isLocale } from '@/lib/helpers/i18n';
-import type { KitDictionary } from '@/lib/interfaces/kit-translations';
+import type { KitDictionary } from '@/lib/interfaces';
 import { kitTranslations } from '@/lib/constants/kit-translations';
 
 /** Kit dictionary for a locale; unknown values fall back to English. */

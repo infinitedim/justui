@@ -1,5 +1,5 @@
 import type { Locale } from '@/lib/types';
-import type { KitDictionary } from '@/lib/interfaces/kit-translations';
+import type { KitDictionary } from '@/lib/interfaces';
 
 export const kitTranslations = {
   en: {

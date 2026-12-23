@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 import { locales } from '@/lib/constants/i18n';
-import { PRESETS } from '@/lib/constants/presets';
+import { PRESETS } from '@/lib/constants';
 import { FLUTTER_SCENES } from './scenes';
 
 /**

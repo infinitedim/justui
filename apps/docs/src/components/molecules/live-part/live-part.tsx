@@ -7,7 +7,7 @@ import { useRef, useState } from 'react';
 import { usePreset } from '@/components/providers';
 import { cn } from '@/lib/helpers/cn';
 import { getKitDictionary } from '@/lib/helpers/kit-translations';
-import type { KitDictionary } from '@/lib/interfaces/kit-translations';
+import type { KitDictionary } from '@/lib/interfaces';
 import { useLivePart } from '@/lib/hooks/use-live-part';
 import { useThemeSwitching } from '@/lib/hooks/use-theme-switching';
 import type { LivePartProps } from './live-part.types';

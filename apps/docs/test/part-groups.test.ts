@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PART_GROUPS } from '@/lib/constants/part-groups';
+import { PART_GROUPS } from '@/lib/constants';
 import { isWidePart } from '@/lib/helpers/part-groups';
 import { PART_SLUGS } from '@/lib/constants/parts';
 

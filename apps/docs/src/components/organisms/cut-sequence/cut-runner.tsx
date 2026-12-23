@@ -9,7 +9,7 @@ import { cn } from '@/lib/helpers/cn';
 import type { CutPartSlug } from '@/lib/types';
 import { formatMessage } from '@/lib/helpers/format-message';
 import { partCode } from '@/lib/helpers/parts';
-import { PRESET_LABELS } from '@/lib/constants/presets';
+import { PRESET_LABELS } from '@/lib/constants';
 import { CutPartPreview } from './cut-part-demos';
 import type { CutPhase, CutRunnerProps } from './cut-sequence.types';
 

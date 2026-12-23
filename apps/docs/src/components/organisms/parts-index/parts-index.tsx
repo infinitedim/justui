@@ -2,7 +2,7 @@ import { getComponentsPageDictionary } from '@/lib/helpers/components-page-trans
 import { formatMessage } from '@/lib/helpers/format-message';
 import { getKitDictionary } from '@/lib/helpers/kit-translations';
 import { getLandingDictionary } from '@/lib/helpers/landing-translations';
-import { PART_GROUPS } from '@/lib/constants/part-groups';
+import { PART_GROUPS } from '@/lib/constants';
 import { PART_COUNT } from '@/lib/constants/parts';
 import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import { PartRunner } from './part-runner';

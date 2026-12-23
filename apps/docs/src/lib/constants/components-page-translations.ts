@@ -1,5 +1,5 @@
 import type { Locale } from '@/lib/types';
-import type { ComponentsPageDictionary } from '@/lib/interfaces/components-page-translations';
+import type { ComponentsPageDictionary } from '@/lib/interfaces';
 
 export const componentsPageTranslations = {
   en: {

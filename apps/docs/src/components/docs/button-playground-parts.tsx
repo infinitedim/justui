@@ -6,7 +6,7 @@ import { KitButton } from '@/components/runner-kit/kit-actions';
 import { cn } from '@/lib/helpers/cn';
 import { dartString } from '@/lib/helpers/playground-code';
 import { playgroundTranslations } from '@/lib/constants/playground-translations';
-import type { PlaygroundDictionary } from '@/lib/interfaces/playground-translations';
+import type { PlaygroundDictionary } from '@/lib/interfaces';
 import {
   AdvancedControls,
   BooleanField,

@@ -1,5 +1,5 @@
 import type { Locale } from '@/lib/types';
-import type { PlaygroundDictionary } from '@/lib/interfaces/playground-translations';
+import type { PlaygroundDictionary } from '@/lib/interfaces';
 
 /** Labels for the shared playground and its component-specific controls. */
 export const playgroundTranslations = {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { REDUCED_MOTION_QUERY } from '@/lib/constants/reduced-motion';
+import { REDUCED_MOTION_QUERY } from '@/lib/constants';
 
 function subscribe(onChange: () => void): () => void {
   const media = window.matchMedia(REDUCED_MOTION_QUERY);

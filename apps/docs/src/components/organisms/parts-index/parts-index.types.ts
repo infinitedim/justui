@@ -1,6 +1,5 @@
-import type { ComponentsPageDictionary } from '@/lib/interfaces/components-page-translations';
+import type { ComponentsPageDictionary, KitDictionary } from '@/lib/interfaces';
 import type { Locale, PartGroup } from '@/lib/types';
-import type { KitDictionary } from '@/lib/interfaces/kit-translations';
 
 export interface PartsIndexProps {
   lang: Locale;

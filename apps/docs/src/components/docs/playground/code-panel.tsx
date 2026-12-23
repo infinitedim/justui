@@ -7,7 +7,7 @@ import { cn } from '@/lib/helpers/cn';
 import { StatusMessage } from '@/components/atoms/status-message';
 import { CodeLines } from '@/components/docs/highlight';
 import { playgroundTranslations } from '@/lib/constants/playground-translations';
-import type { PlaygroundDictionary } from '@/lib/interfaces/playground-translations';
+import type { PlaygroundDictionary } from '@/lib/interfaces';
 
 interface CopyCodeProps {
   code: string;

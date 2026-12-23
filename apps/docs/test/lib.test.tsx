@@ -15,11 +15,7 @@ import { source } from '@/lib/constants/source';
 import { translations } from '@/lib/constants/layout-translations';
 import { baseOptions } from '@/lib/helpers/layout-options';
 import { isPreset } from '@/lib/helpers/presets';
-import {
-  PRESETS,
-  DEFAULT_PRESET,
-  PRESET_OPTIONS,
-} from '@/lib/constants/presets';
+import { PRESETS, DEFAULT_PRESET, PRESET_OPTIONS } from '@/lib/constants';
 import { justuiLight, justuiDark } from '@/lib/constants/justui-shiki-theme';
 
 describe('Library Helpers', () => {

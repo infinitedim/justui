@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { KitDictionary } from '@/lib/interfaces/kit-translations';
+import type { KitDictionary } from '@/lib/interfaces';
 import type { Locale } from '@/lib/types';
 
 export interface RunnerBoxProps {
