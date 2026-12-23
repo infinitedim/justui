@@ -3,17 +3,18 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { auditMdx, loadMdxParser } from './lib/mdx.mjs';
 import { auditDictionary, readContracts } from './lib/contracts.mjs';
 
 const docs = 'apps/docs';
 const content = `${docs}/content/docs`;
-const layout = `${docs}/src/lib/layout.shared.tsx`;
+const layouts = [`${docs}/src/lib/constants/layout-translations.ts`, `${docs}/src/lib/layout.shared.tsx`];
 const charsetTest = `${docs}/test/ascii-purity.test.ts`;
-const formatter = `${docs}/src/lib/format-message.ts`;
+const formatters = [`${docs}/src/lib/helpers/format-message.ts`, `${docs}/src/lib/format-message.ts`];
 const scope = [`${content}/en`, `${content}/cn`, `${docs}/src/lib`, charsetTest];
 const isDictionary = (file) =>
-  file === layout || /^apps\/docs\/src\/lib\/[a-z-]+-translations\.ts$/.test(file);
+  layouts.includes(file) || /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file);
 const isPage = (file) => /^apps\/docs\/content\/docs\/(?:en|cn)\/.+\.mdx$/s.test(file);
 const nulPaths = (value) => value.toString('utf8').split('\0').filter(Boolean);
 const diagnosticText = (value) => JSON.stringify(value).replace(
@@ -69,7 +70,7 @@ function selectInputs(root, ref) {
   ]));
   const untracked = nulPaths(git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...scope]));
   const files = new Set([...changed, ...untracked]);
-  if (files.has(charsetTest) || files.has(formatter)) {
+  if (files.has(charsetTest) || formatters.some((file) => files.has(file))) {
     for (const file of nulPaths(git(root, ['ls-files', '--cached', '-z', '--', ...scope]))) {
       files.add(file);
     }
@@ -93,7 +94,7 @@ function inspect(files, read, contracts, parser, report) {
       const bytes = read(file);
       if (!bytes) return;
       contracts.checkEncoding(file.slice(docs.length + 1), bytes, report, file);
-      auditDictionary(contracts, file, bytes.toString('utf8'), file === layout, report);
+      auditDictionary(contracts, file, bytes.toString('utf8'), layouts.includes(file), report);
     });
   }
   for (const page of pairs) {
@@ -137,25 +138,36 @@ async function main(args) {
   }
 
   const { files, read } = selectInputs(root, ref);
-  const required = (file) => {
-    const bytes = read(file);
-    if (!bytes) throw new Error(`Missing ${file}`);
-    return bytes.toString('utf8');
+  const required = (...paths) => {
+    for (const file of paths) {
+      const bytes = read(file);
+      if (bytes) return bytes.toString('utf8');
+    }
+    throw new Error(`Missing ${paths.join(' or ')}`);
   };
   const diagnostics = [];
   const report = (status, file, message) => diagnostics.push({ status, file, message });
   const packageRequire = createRequire(join(root, docs, 'package.json'));
-  const contracts = readContracts(packageRequire('typescript'), required(charsetTest), required(formatter));
-  let parser;
-  if (files.some(isPage)) {
-    try {
-      parser = await loadMdxParser(packageRequire);
-    } catch {
-      report('UNAVAILABLE', 'MDX parser', 'Install the repository docs dependencies to check MDX structure.');
+  const { API } = await import(pathToFileURL(packageRequire.resolve('typescript/sync')).href);
+  const ast = await import(pathToFileURL(packageRequire.resolve('typescript/ast')).href);
+  const api = new API();
+  let inspected;
+  try {
+    const contracts = readContracts(api, ast, required(charsetTest), required(...formatters));
+    let parser;
+    if (files.some(isPage)) {
+      try {
+        parser = await loadMdxParser(packageRequire);
+      } catch {
+        report('UNAVAILABLE', 'MDX parser', 'Install the repository docs dependencies to check MDX structure.');
+      }
     }
+    inspected = inspect(files, read, contracts, parser, report);
+  } finally {
+    api[Symbol.dispose]();
   }
 
-  const { pairs, dictionaries } = inspect(files, read, contracts, parser, report);
+  const { pairs, dictionaries } = inspected;
   const totals = { FAIL: 0, WARN: 0, UNAVAILABLE: 0 };
   for (const { status, file, message } of diagnostics) {
     totals[status]++;

@@ -1,13 +1,21 @@
 import { isDeepStrictEqual } from 'node:util';
 
-const readAst = (ts, file, text) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const objectField = Symbol('object');
 const arrayField = Symbol('array');
 
-function visit(ts, node, fn) {
+function withSourceFile(api, file, text, read) {
+  const lease = api.createSourceFile(file, text);
+  try {
+    return read(lease.sourceFile);
+  } finally {
+    lease.dispose();
+  }
+}
+
+function visit(node, fn) {
   fn(node);
-  ts.forEachChild(node, (child) => visit(ts, child, fn));
+  node.forEachChild((child) => visit(child, fn));
 }
 
 function property(ts, member) {
@@ -38,13 +46,15 @@ function pathMatcher(ts, source, node, pathName) {
   }
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken &&
       ts.isIdentifier(node.left) && node.left.text === pathName && ts.isStringLiteral(node.right)) {
-    return (path) => path === node.right.text;
+    const { text } = node.right;
+    return (path) => path === text;
   }
   if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.arguments.length === 1) {
     const { name, expression: target } = node.expression;
     const [argument] = node.arguments;
     if (name.text === 'startsWith' && ts.isIdentifier(target) && target.text === pathName && ts.isStringLiteral(argument)) {
-      return (path) => path.startsWith(argument.text);
+      const { text } = argument;
+      return (path) => path.startsWith(text);
     }
     if (name.text === 'test' && ts.isRegularExpressionLiteral(target) && ts.isIdentifier(argument) && argument.text === pathName) {
       const pattern = regex(target, source, /^\^(?:[a-z0-9_-]|\\[/.])+(?:\[[a-z-]+\]\+(?:[a-z0-9_-]|\\[/.])*)?\$$/);
@@ -54,45 +64,47 @@ function pathMatcher(ts, source, node, pathName) {
   throw new Error('Unsupported allowsChineseUtf8 expression in the canonical test');
 }
 
-function charsetRules(ts, text) {
-  const source = readAst(ts, 'ascii-purity.test.ts', text);
-  const allow = source.statements.find((node) =>
-    ts.isFunctionDeclaration(node) && node.name?.text === 'allowsChineseUtf8');
-  const name = allow?.parameters[0]?.name;
-  const statement = allow?.body?.statements[0];
-  if (!name || !ts.isIdentifier(name) || !statement || allow.body.statements.length !== 1 ||
-      !ts.isReturnStatement(statement) || !statement.expression) {
-    throw new Error('Missing or unsupported allowsChineseUtf8 in the canonical test');
-  }
-  const declarations = source.statements.filter(ts.isVariableStatement)
-    .flatMap((node) => [...node.declarationList.declarations]);
-  const disallowed = declarations.find((node) => node.name.getText(source) === 'DISALLOWED_UNICODE');
-  return {
-    allows: pathMatcher(ts, source, statement.expression, name.text),
-    excludes: regex(disallowed?.initializer, source, /^\[(?:\\u[0-9a-fA-F]{4}(?:-\\u[0-9a-fA-F]{4})?)+\]$/),
-  };
+function charsetRules(api, ts, text) {
+  return withSourceFile(api, 'ascii-purity.test.ts', text, (source) => {
+    const allow = source.statements.find((node) =>
+      ts.isFunctionDeclaration(node) && node.name?.text === 'allowsChineseUtf8');
+    const name = allow?.parameters[0]?.name;
+    const statement = allow?.body?.statements[0];
+    if (!name || !ts.isIdentifier(name) || !statement || allow.body.statements.length !== 1 ||
+        !ts.isReturnStatement(statement) || !statement.expression) {
+      throw new Error('Missing or unsupported allowsChineseUtf8 in the canonical test');
+    }
+    const declarations = source.statements.filter(ts.isVariableStatement)
+      .flatMap((node) => [...node.declarationList.declarations]);
+    const disallowed = declarations.find((node) => node.name.getText(source) === 'DISALLOWED_UNICODE');
+    return {
+      allows: pathMatcher(ts, source, statement.expression, name.text),
+      excludes: regex(disallowed?.initializer, source, /^\[(?:\\u[0-9a-fA-F]{4}(?:-\\u[0-9a-fA-F]{4})?)+\]$/),
+    };
+  });
 }
 
-function placeholderPattern(ts, text) {
-  const source = readAst(ts, 'format-message.ts', text);
-  const declaration = source.statements.find((node) =>
-    ts.isFunctionDeclaration(node) && node.name?.text === 'formatMessage');
-  const matches = [];
-  if (declaration) {
-    visit(ts, declaration, (node) => {
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
-          node.expression.name.text === 'replace' && node.arguments.length) {
-        matches.push(node.arguments[0]);
-      }
-    });
-  }
-  if (matches.length !== 1) throw new Error('Missing or ambiguous formatMessage replacement pattern');
-  return regex(matches[0], source, /^\\\{\((?:\\w|\[[a-zA-Z0-9_-]+\])\+\)\\\}$/, 'g');
+function placeholderPattern(api, ts, text) {
+  return withSourceFile(api, 'format-message.ts', text, (source) => {
+    const declaration = source.statements.find((node) =>
+      ts.isFunctionDeclaration(node) && node.name?.text === 'formatMessage');
+    const matches = [];
+    if (declaration) {
+      visit(declaration, (node) => {
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+            node.expression.name.text === 'replace' && node.arguments.length) {
+          matches.push(node.arguments[0]);
+        }
+      });
+    }
+    if (matches.length !== 1) throw new Error('Missing or ambiguous formatMessage replacement pattern');
+    return regex(matches[0], source, /^\\\{\((?:\\w|\[[a-zA-Z0-9_-]+\])\+\)\\\}$/, 'g');
+  });
 }
 
-export function readContracts(ts, charsetText, formatterText) {
-  const { allows, excludes } = charsetRules(ts, charsetText);
-  const placeholders = placeholderPattern(ts, formatterText);
+export function readContracts(api, ts, charsetText, formatterText) {
+  const { allows, excludes } = charsetRules(api, ts, charsetText);
+  const placeholders = placeholderPattern(api, ts, formatterText);
   const checkEncoding = (file, bytes, report, path) => {
     if (!allows(file)) {
       if (bytes.some((byte) => byte > 127)) report('FAIL', path, 'Contains non-ASCII bytes');
@@ -111,7 +123,7 @@ export function readContracts(ts, charsetText, formatterText) {
       report('FAIL', path, `Disallowed Unicode U+${point} at offset ${bad.index}`);
     }
   };
-  return { ts, placeholders, checkEncoding };
+  return { api, ts, placeholders, checkEncoding };
 }
 
 function unwrap(ts, node) {
@@ -126,7 +138,7 @@ function unwrap(ts, node) {
 
 function localeTables(ts, source, primary) {
   const tables = [];
-  visit(ts, source, (node) => {
+  visit(source, (node) => {
     if (!ts.isObjectLiteralExpression(node)) return;
     const objects = new Map(node.properties
       .filter((member) => ts.isPropertyAssignment(member))
@@ -166,18 +178,20 @@ function flatten(ts, node, target, path = []) {
   }
 }
 
-export function auditDictionary({ ts, placeholders }, file, text, partialEnglish, report) {
-  const source = readAst(ts, file, text);
-  if (source.parseDiagnostics.length) {
+export function auditDictionary({ api, ts, placeholders }, file, text, partialEnglish, report) {
+  const { diagnostics } = api.transpileModule(text, { fileName: file, reportDiagnostics: true });
+  if (diagnostics?.length) {
     report('FAIL', file, 'Invalid TypeScript in dictionary');
     return;
   }
-  const tables = localeTables(ts, source, partialEnglish ? 'id' : 'en');
-  if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
-  const [from, to] = tables[0].map((node) => {
-    const fields = new Map();
-    flatten(ts, node, fields);
-    return fields;
+  const [from, to] = withSourceFile(api, file, text, (source) => {
+    const tables = localeTables(ts, source, partialEnglish ? 'id' : 'en');
+    if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
+    return tables[0].map((node) => {
+      const fields = new Map();
+      flatten(ts, node, fields);
+      return fields;
+    });
   });
 
   const tokens = (value) => typeof value === 'string' ? (value.match(placeholders) ?? []).sort() : value;

@@ -5,11 +5,11 @@ import { isDeepStrictEqual } from 'node:util';
 export async function loadMdxParser(packageRequire) {
   const fumadocsRequire = createRequire(packageRequire.resolve('fumadocs-mdx'));
   const load = (name) => import(pathToFileURL(fumadocsRequire.resolve(name)).href);
-  const config = pathToFileURL(packageRequire.resolve('fumadocs-mdx/config')).href;
-  const [{ createProcessor }, { default: remarkGfm }, { parseDocument }, { frontmatterSchema }] =
-    await Promise.all([load('@mdx-js/mdx'), load('remark-gfm'), load('yaml'), import(config)]);
+  const schema = pathToFileURL(packageRequire.resolve('fumadocs-core/source/schema')).href;
+  const [{ createProcessor }, { default: remarkGfm }, { parseDocument }, { pageSchema }] =
+    await Promise.all([load('@mdx-js/mdx'), load('remark-gfm'), load('yaml'), import(schema)]);
   const parser = createProcessor({ remarkPlugins: [remarkGfm] });
-  return { parse: (source) => parser.parse(source), parseDocument, frontmatterSchema };
+  return { parse: (source) => parser.parse(source), parseDocument, frontmatterSchema: pageSchema };
 }
 
 function frontmatter(parseDocument, source) {

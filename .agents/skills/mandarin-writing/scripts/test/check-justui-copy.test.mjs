@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('../check-justui-copy.mjs', import.meta.url));
 const docs = fileURLToPath(new URL('../../../../../apps/docs/', import.meta.url));
-const dictionary = 'apps/docs/src/lib/fixture-translations.ts';
+const dictionary = 'apps/docs/src/lib/constants/fixture-translations.ts';
+const formatter = 'apps/docs/src/lib/helpers/format-message.ts';
 const page = (locale) => `apps/docs/content/docs/${locale}/page.mdx`;
 const fixtures = {
   en: ['---', 'title: Page', 'description: Example', '---', '', '## Heading', '',
@@ -44,7 +45,7 @@ function fixture(t) {
   write(root, '.gitignore', 'node_modules/\n');
   write(root, 'apps/docs/package.json', '{}');
   symlinkSync(join(docs, 'node_modules'), join(root, 'apps/docs/node_modules'), 'dir');
-  for (const file of ['test/ascii-purity.test.ts', 'src/lib/format-message.ts']) {
+  for (const file of ['test/ascii-purity.test.ts', 'src/lib/helpers/format-message.ts']) {
     const target = join(root, 'apps/docs', file);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(join(docs, file), target);
@@ -71,6 +72,26 @@ test('accepts translated tabs and reordered repeated placeholders in snapshot mo
   const output = check(root, 0, '--ref', 'HEAD');
   assert.match(output, /1 MDX pair\(s\), 1 dictionary candidate\(s\): 0 FAIL, 0 WARN, 0 UNAVAILABLE/);
   assert.equal(git(root, 'status', '--porcelain').toString(), '');
+});
+
+test('reads legacy formatter and dictionary locations from historical snapshots', (t) => {
+  const root = fixture(t);
+  const oldFormatter = 'apps/docs/src/lib/format-message.ts';
+  const oldDictionary = 'apps/docs/src/lib/fixture-translations.ts';
+  write(root, oldFormatter, readFileSync(join(root, formatter)));
+  write(root, oldDictionary, readFileSync(join(root, dictionary)));
+  rmSync(join(root, formatter));
+  rmSync(join(root, dictionary));
+  git(root, 'add', '-A');
+  git(root, 'commit', '-qm', 'legacy layout');
+  const ref = git(root, 'rev-parse', 'HEAD').toString().trim();
+  assert.match(check(root, 0, '--ref', ref), /1 dictionary candidate\(s\): 0 FAIL/);
+});
+
+test('reports invalid TypeScript in dictionaries', (t) => {
+  const root = fixture(t);
+  write(root, dictionary, 'export const dict = { en: { label: "a" }, cn: { label: "b" } ');
+  assert.match(check(root, 1, '--changed'), /Invalid TypeScript in dictionary/);
 });
 
 test('checks staged and unstaged changes and keeps snapshot input independent', (t) => {
@@ -176,7 +197,7 @@ test('reports invalid MDX and rejects invalid invocation or refs', (t) => {
 
 test('reports unsupported contract syntax as unavailable rather than guessing', (t) => {
   const root = fixture(t);
-  write(root, 'apps/docs/src/lib/format-message.ts', 'export function formatMessage() {}');
+  write(root, formatter, 'export function formatMessage() {}');
   assert.match(check(root, 1, '--changed'), /UNAVAILABLE .*formatMessage replacement pattern/);
 });
 
