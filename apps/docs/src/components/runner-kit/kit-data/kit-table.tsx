@@ -1,5 +1,5 @@
-import { cn } from '@/lib/cn';
-import { kitCardTitle } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { kitCardTitle } from '@/lib/constants/kit-classes';
 import type { KitTableProps, KitTimePickerProps } from './kit-data.types';
 
 const cell = 'px-2.5 py-[7px] text-left';

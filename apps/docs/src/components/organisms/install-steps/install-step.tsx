@@ -1,5 +1,5 @@
 import { CopyControl } from '@/components/molecules/copy-control';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import type {
   CommandBoxProps,
   InstallStepProps,

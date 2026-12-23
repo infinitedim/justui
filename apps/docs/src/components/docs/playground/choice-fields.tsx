@@ -3,7 +3,7 @@
 // Client leaf: native select and segmented radio controls edit enum props.
 import { useId, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 
 interface SelectionProps<T extends string> {
   label: string;

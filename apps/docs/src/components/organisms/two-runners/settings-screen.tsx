@@ -3,8 +3,8 @@ import { KitInput } from '@/components/runner-kit/kit-fields';
 import { KitSlider } from '@/components/runner-kit/kit-range';
 import { KitCheckbox, KitSwitch } from '@/components/runner-kit/kit-selection';
 import { KitCard, KitToast } from '@/components/runner-kit/kit-surfaces';
-import { cn } from '@/lib/cn';
-import { kitLabel } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { kitLabel } from '@/lib/constants/kit-classes';
 import type { SettingsScreenProps } from './two-runners.types';
 
 const separator =

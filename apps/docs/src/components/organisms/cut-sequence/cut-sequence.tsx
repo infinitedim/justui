@@ -3,12 +3,12 @@
 // Client leaf: deals 6 parts, autoplays cut on 40% visibility, supports redeal.
 import { useId, useRef } from 'react';
 import { usePreset } from '@/components/providers';
-import { cn } from '@/lib/cn';
-import { formatMessage } from '@/lib/format-message';
-import { getKitDictionary } from '@/lib/kit-translations';
-import { getLandingDictionary } from '@/lib/landing-translations';
-import { PART_COUNT } from '@/lib/parts';
-import { presetScopeClass } from '@/lib/presets';
+import { cn } from '@/lib/helpers/cn';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
+import { PART_COUNT } from '@/lib/constants/parts';
+import { presetScopeClass } from '@/lib/helpers/presets';
 import { CutCliPanel } from './cut-cli-panel';
 import { CutRunner } from './cut-runner';
 import { useCutAutoplay } from './use-cut-autoplay';

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getKitDictionary } from '@/lib/kit-translations';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
 import {
   ViewConfigSchema,
   ViewPatchSchema,

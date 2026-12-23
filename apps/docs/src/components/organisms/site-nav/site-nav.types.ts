@@ -1,5 +1,5 @@
 import type { Route } from 'next';
-import type { Locale } from '@/lib/i18n';
+import type { Locale } from '@/lib/types/i18n';
 
 export interface SiteNavProps {
   lang: Locale;

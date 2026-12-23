@@ -3,13 +3,11 @@
 // Client leaf: clipboard confirmation belongs to the current snippet only.
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Copy } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import { StatusMessage } from '@/components/atoms/status-message';
 import { CodeLines } from '@/components/docs/highlight';
-import {
-  playgroundTranslations,
-  type PlaygroundDictionary,
-} from '@/lib/playground-translations';
+import { playgroundTranslations } from '@/lib/constants/playground-translations';
+import type { PlaygroundDictionary } from '@/lib/interfaces/playground-translations';
 
 interface CopyCodeProps {
   code: string;

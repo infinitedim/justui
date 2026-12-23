@@ -1,10 +1,10 @@
-import { getComponentsPageDictionary } from '@/lib/components-page-translations';
-import { formatMessage } from '@/lib/format-message';
-import { getKitDictionary } from '@/lib/kit-translations';
-import { getLandingDictionary } from '@/lib/landing-translations';
-import { PART_GROUPS } from '@/lib/part-groups';
-import { PART_COUNT } from '@/lib/parts';
-import { getSiteDictionary } from '@/lib/site-translations';
+import { getComponentsPageDictionary } from '@/lib/helpers/components-page-translations';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
+import { PART_GROUPS } from '@/lib/constants/part-groups';
+import { PART_COUNT } from '@/lib/constants/parts';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import { PartRunner } from './part-runner';
 import type { PartCopy, PartsIndexProps } from './parts-index.types';
 

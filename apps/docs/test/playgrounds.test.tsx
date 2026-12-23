@@ -8,8 +8,8 @@ import {
   PLAYGROUND_ADAPTERS,
 } from '@/components/docs/playground/component-playground';
 import { GENERATED_COMPONENTS } from '@/lib/components.generated';
-import { locales } from '@/lib/i18n';
-import { dartString, isPlaygroundText } from '@/lib/playground-code';
+import { locales } from '@/lib/constants/i18n';
+import { dartString, isPlaygroundText } from '@/lib/helpers/playground-code';
 
 const radioGroup = (scope: HTMLElement, name: string) =>
   within(within(scope).getByRole('radiogroup', { name }));

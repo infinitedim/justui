@@ -4,15 +4,15 @@ import { PartsIndex } from '@/components/organisms/parts-index';
 import { SiteFooter } from '@/components/organisms/site-footer';
 import { SiteNav } from '@/components/organisms/site-nav';
 import { InkPaperPage } from '@/components/templates/ink-paper-page';
-import { getComponentsPageDictionary } from '@/lib/components-page-translations';
-import { formatMessage } from '@/lib/format-message';
+import { getComponentsPageDictionary } from '@/lib/helpers/components-page-translations';
+import { formatMessage } from '@/lib/helpers/format-message';
 import {
   buildLocaleHrefs,
   isLocale,
   localeAlternates,
   localeStaticParams,
-} from '@/lib/i18n';
-import { PART_COUNT } from '@/lib/parts';
+} from '@/lib/helpers/i18n';
+import { PART_COUNT } from '@/lib/constants/parts';
 
 const PATH = '/docs/components';
 

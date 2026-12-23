@@ -1,4 +1,4 @@
-import type { JustUIPreset } from '@/lib/presets';
+import type { JustUIPreset } from '@/lib/types/presets';
 
 export interface RunnerShelfProps {
   /** Visible heading above the list. */

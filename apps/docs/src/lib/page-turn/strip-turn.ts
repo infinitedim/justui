@@ -1,4 +1,4 @@
-import { clamp01 } from '@/lib/scroll-progress';
+import { clamp01 } from '@/lib/helpers/scroll-progress';
 import { createRun, snapshot, type Run } from './strip-run';
 import { easeInOutCubic, overlayDiv, type TurnOptions } from './shared';
 

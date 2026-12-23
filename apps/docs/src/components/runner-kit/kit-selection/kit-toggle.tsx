@@ -3,7 +3,7 @@
 // Client leaf: aria-pressed needs state; native inputs cover the rest.
 import { useState } from 'react';
 import { Bold } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import type { KitToggleProps } from './kit-selection.types';
 
 /** Icon toggle. Pressed: selection fill (default) or ink fill (neo). */

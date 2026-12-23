@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import robots from '@/app/robots';
 import sitemap from '@/app/sitemap';
-import { source } from '@/lib/source';
+import { source } from '@/lib/constants/source';
 
 describe('robots metadata route', () => {
   it('returns valid robots config with sitemap', () => {

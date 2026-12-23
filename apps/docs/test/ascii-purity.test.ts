@@ -46,8 +46,7 @@ const allFiles = [
 function allowsChineseUtf8(relPath: string): boolean {
   return (
     relPath.startsWith('content/docs/cn/') ||
-    /^src\/lib\/[a-z-]+-translations\.ts$/.test(relPath) ||
-    relPath === 'src/lib/layout.shared.tsx'
+    /^src\/lib\/constants\/[a-z-]+-translations\.ts$/.test(relPath)
   );
 }
 

@@ -3,8 +3,9 @@
 // Client leaf: manages dropdown menu trigger state and outside pointer dismissal.
 import { ChevronDown } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
-import { cn } from '@/lib/cn';
-import { type Locale, locales } from '@/lib/i18n';
+import { cn } from '@/lib/helpers/cn';
+import type { Locale } from '@/lib/types/i18n';
+import { locales } from '@/lib/constants/i18n';
 import type { LocaleSwitchProps } from './locale-switch.types';
 import { LocaleSwitchMenu } from './locale-switch-menu';
 import { animateLangClose } from './locale-switch-motion';

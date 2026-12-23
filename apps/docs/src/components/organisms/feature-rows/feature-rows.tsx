@@ -1,6 +1,6 @@
-import { getKitDictionary } from '@/lib/kit-translations';
-import { getLandingDictionary } from '@/lib/landing-translations';
-import { partDir, partMainFile } from '@/lib/parts';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
+import { partDir, partMainFile } from '@/lib/helpers/parts';
 import type { FeatureRowsProps, StageCopy } from './feature-rows.types';
 import { WhatYouGetStage } from './what-you-get-stage';
 

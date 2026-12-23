@@ -9,14 +9,14 @@ import { InkPaperPage } from '@/components/templates/ink-paper-page';
 import {
   htmlLang,
   localeFromPath,
-  locales,
   switchLocaleHrefs,
-} from '@/lib/i18n';
-import { getKitDictionary } from '@/lib/kit-translations';
-import { getNotFoundDictionary } from '@/lib/not-found-translations';
-import { nearestParts, normalizePartQuery } from '@/lib/part-lookup';
-import { getSiteDictionary } from '@/lib/site-translations';
-import { useRequestPath } from '@/lib/use-request-path';
+} from '@/lib/helpers/i18n';
+import { locales } from '@/lib/constants/i18n';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { getNotFoundDictionary } from '@/lib/helpers/not-found-translations';
+import { nearestParts, normalizePartQuery } from '@/lib/helpers/part-lookup';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
+import { useRequestPath } from '@/lib/hooks/use-request-path';
 import { NotFoundExits, NotFoundStatement } from './not-found-statement';
 import { PartLookupField } from './part-lookup-field';
 import { RunnerField } from './runner-field';

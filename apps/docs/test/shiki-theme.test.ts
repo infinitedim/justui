@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { justuiDark, justuiLight } from '@/lib/justui-shiki-theme';
+import { justuiDark, justuiLight } from '@/lib/constants/justui-shiki-theme';
 import { roles } from '@/lib/tokens.generated';
 
 function channelLuminance(byte: number): number {

@@ -5,8 +5,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { useSearchContext } from 'fumadocs-ui/contexts/search';
-import { localizedHref } from '@/lib/i18n';
-import { getSiteDictionary } from '@/lib/site-translations';
+import { localizedHref } from '@/lib/helpers/i18n';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import type { SiteNavMenuProps } from './site-nav.types';
 
 const item =

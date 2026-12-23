@@ -1,5 +1,5 @@
-import { cn } from '@/lib/cn';
-import { partCode } from '@/lib/parts';
+import { cn } from '@/lib/helpers/cn';
+import { partCode } from '@/lib/helpers/parts';
 import {
   ASM_PARTS,
   type AssemblyPart,

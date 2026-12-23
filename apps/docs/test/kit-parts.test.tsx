@@ -8,8 +8,8 @@ import { KitInput } from '@/components/runner-kit/kit-fields';
 import { KitSlider } from '@/components/runner-kit/kit-range';
 import { KitCheckbox, KitSwitch } from '@/components/runner-kit/kit-selection';
 import { KitToast } from '@/components/runner-kit/kit-surfaces';
-import { kitTranslations } from '@/lib/kit-translations';
-import { PART_SLUGS } from '@/lib/parts';
+import { kitTranslations } from '@/lib/constants/kit-translations';
+import { PART_SLUGS } from '@/lib/constants/parts';
 
 const t = kitTranslations.en;
 

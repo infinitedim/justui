@@ -81,7 +81,7 @@ const mockGenerateParams = vi
   .mockReturnValue([{ lang: 'en', slug: ['intro'] }]);
 (globalThis as any).mockGetPage = mockGetPage;
 (globalThis as any).mockGenerateParams = mockGenerateParams;
-vi.mock('@/lib/source', () => ({
+vi.mock('@/lib/constants/source', () => ({
   source: {
     pageTree: {
       id: { name: 'Docs', children: [] },

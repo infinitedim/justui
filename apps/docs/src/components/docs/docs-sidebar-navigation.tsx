@@ -13,8 +13,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { cn } from '@/lib/cn';
-import { getSiteDictionary } from '@/lib/site-translations';
+import { cn } from '@/lib/helpers/cn';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
 
 const sectionIcons: Record<string, LucideIcon> = {
   components: Component,

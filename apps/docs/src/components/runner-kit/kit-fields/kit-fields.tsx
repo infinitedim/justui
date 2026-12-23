@@ -3,8 +3,8 @@
 // Client leaf: the input validates as the visitor types.
 import { useId, useRef, useState } from 'react';
 import { ChevronDown, OctagonX, X } from 'lucide-react';
-import { cn } from '@/lib/cn';
-import { kitField, kitFieldLabel } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { kitField, kitFieldLabel } from '@/lib/constants/kit-classes';
 import { isKitInputValid } from './input-validation';
 import type { KitInputProps, KitSelectProps } from './kit-fields.types';
 

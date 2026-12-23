@@ -13,8 +13,8 @@ import {
   KitRadioGroup,
   KitToggle,
 } from '@/components/runner-kit/kit-selection';
-import type { CutPartSlug } from '@/lib/cut-deal';
-import type { KitDictionary } from '@/lib/kit-translations';
+import type { CutPartSlug } from '@/lib/types/cut-deal';
+import type { KitDictionary } from '@/lib/interfaces/kit-translations';
 
 interface CutPartPreviewProps {
   slug: CutPartSlug;

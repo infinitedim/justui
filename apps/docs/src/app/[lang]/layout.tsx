@@ -1,13 +1,13 @@
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import { i18nProvider } from 'fumadocs-ui/i18n';
-import { translations } from '@/lib/layout.shared';
+import { translations } from '@/lib/constants/layout-translations';
 import { HtmlLang } from '@/components/html-lang';
 import { CustomSearchDialog } from '@/components/search';
 import { notFound } from 'next/navigation';
-import { htmlLang, isLocale, localeStaticParams } from '@/lib/i18n';
+import { htmlLang, isLocale, localeStaticParams } from '@/lib/helpers/i18n';
 import type { Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { fontVariables } from '@/lib/fonts';
+import { fontVariables } from '@/lib/constants/fonts';
 import { roles } from '@/lib/tokens.generated';
 
 /**

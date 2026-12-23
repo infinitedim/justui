@@ -1,9 +1,9 @@
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import {
   kitButtonBase,
   kitButtonSizes,
   kitButtonVariants,
-} from '@/lib/kit-classes';
+} from '@/lib/constants/kit-classes';
 import type { KitButtonProps, KitIconButtonProps } from './kit-actions.types';
 
 /**

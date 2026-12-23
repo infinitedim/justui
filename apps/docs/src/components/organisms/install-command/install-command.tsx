@@ -5,14 +5,14 @@ import { Fragment } from 'react';
 import { CopyControl } from '@/components/molecules/copy-control';
 import { SegmentedPill } from '@/components/molecules/segmented-pill';
 import { useInstallOs } from '@/components/providers/install-os-provider';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import {
   INSTALL_COMMANDS,
   INSTALL_PLATFORM_LABELS,
   INSTALL_PLATFORMS,
-  commandSegments,
-} from '@/lib/install-commands';
-import { getSiteDictionary } from '@/lib/site-translations';
+} from '@/lib/constants/install-commands';
+import { commandSegments } from '@/lib/helpers/install-commands';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import type { InstallCommandProps } from './install-command.types';
 
 const options = INSTALL_PLATFORMS.map((value) => ({

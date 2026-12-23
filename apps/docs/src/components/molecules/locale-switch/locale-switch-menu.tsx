@@ -4,8 +4,10 @@
 import Link from 'next/link';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import type { Route } from 'next';
-import { cn } from '@/lib/cn';
-import { htmlLang, type Locale, locales } from '@/lib/i18n';
+import { cn } from '@/lib/helpers/cn';
+import { htmlLang } from '@/lib/helpers/i18n';
+import type { Locale } from '@/lib/types/i18n';
+import { locales } from '@/lib/constants/i18n';
 import {
   animateLangOpen,
   placeLangPill,

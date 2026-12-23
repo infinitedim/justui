@@ -1,4 +1,4 @@
-import { source } from '@/lib/source';
+import { source } from '@/lib/constants/source';
 import { createFromSource } from 'fumadocs-core/search/server';
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';

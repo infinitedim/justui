@@ -3,7 +3,7 @@
 // Client leaf: activates chapter 0 or 1 when it crosses 50% of viewport height.
 import { useEffect, useRef, useState } from 'react';
 import { Check, FileText } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import type { StageCopy, WhatYouGetStageProps } from './feature-rows.types';
 import { SourceCommandList, SurfaceMappingTable } from './stage-details';
 import { TextWipe } from './text-wipe';

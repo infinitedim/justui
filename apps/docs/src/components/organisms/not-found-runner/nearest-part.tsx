@@ -3,10 +3,10 @@ import { CopyControl } from '@/components/molecules/copy-control';
 import { LivePart } from '@/components/molecules/live-part';
 import { STAGE_HEIGHTS } from '@/components/organisms/parts-index/stage-heights';
 import { KitPart } from '@/components/runner-kit/kit-part';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import { isFlutterScene } from '@/lib/flutter-bridge';
-import { isWidePart } from '@/lib/part-groups';
-import { partCode } from '@/lib/parts';
+import { isWidePart } from '@/lib/helpers/part-groups';
+import { partCode } from '@/lib/helpers/parts';
 import type { NearestPartProps } from './not-found-runner.types';
 
 /** Compact scenes that reach 220-240 px plus neobrutalism shadow. */

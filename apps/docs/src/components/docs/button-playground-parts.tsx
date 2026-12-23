@@ -3,12 +3,10 @@
 // Client leaf: controls edit the Button adapter's configuration.
 import { ArrowRight, CircleX, Plus } from 'lucide-react';
 import { KitButton } from '@/components/runner-kit/kit-actions';
-import { cn } from '@/lib/cn';
-import { dartString } from '@/lib/playground-code';
-import {
-  playgroundTranslations,
-  type PlaygroundDictionary,
-} from '@/lib/playground-translations';
+import { cn } from '@/lib/helpers/cn';
+import { dartString } from '@/lib/helpers/playground-code';
+import { playgroundTranslations } from '@/lib/constants/playground-translations';
+import type { PlaygroundDictionary } from '@/lib/interfaces/playground-translations';
 import {
   AdvancedControls,
   BooleanField,

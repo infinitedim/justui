@@ -3,13 +3,13 @@
 // Client leaf: vertical timeline progress and inked step nodes track viewport scroll.
 import { useLayoutEffect, useRef } from 'react';
 import { InstallCommand } from '@/components/organisms/install-command';
-import { formatMessage } from '@/lib/format-message';
-import { getLandingDictionary } from '@/lib/landing-translations';
-import { partDir, partFiles, partMainFile } from '@/lib/parts';
-import { clamp01, viewportProgress } from '@/lib/scroll-progress';
-import { getSiteDictionary } from '@/lib/site-translations';
-import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { useScrollFrame } from '@/lib/use-scroll-frame';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
+import { partDir, partFiles, partMainFile } from '@/lib/helpers/parts';
+import { clamp01, viewportProgress } from '@/lib/helpers/scroll-progress';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
+import { useReducedMotion } from '@/lib/hooks/use-reduced-motion';
+import { useScrollFrame } from '@/lib/hooks/use-scroll-frame';
 import {
   CommandBox,
   InstallClosingBeat,

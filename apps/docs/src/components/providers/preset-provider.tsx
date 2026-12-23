@@ -2,7 +2,9 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
-import { type JustUIPreset, DEFAULT_PRESET, isPreset } from '@/lib/presets';
+import type { JustUIPreset } from '@/lib/types/presets';
+import { DEFAULT_PRESET } from '@/lib/constants/presets';
+import { isPreset } from '@/lib/helpers/presets';
 
 export type { JustUIPreset };
 

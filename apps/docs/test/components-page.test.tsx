@@ -7,7 +7,7 @@ import ComponentsPage, {
   generateMetadata,
 } from '@/app/[lang]/docs/components/page';
 import { PresetProvider } from '@/components/providers';
-import { PART_SLUGS } from '@/lib/parts';
+import { PART_SLUGS } from '@/lib/constants/parts';
 
 vi.mock('next/link', () => ({
   default: ({

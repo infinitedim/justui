@@ -11,7 +11,7 @@ describe('NEXT_PUBLIC_SITE_URL', () => {
     vi.resetModules();
 
     expect(env.NEXT_PUBLIC_SITE_URL).toBeUndefined();
-    const { SITE_URL } = await import('@/lib/site');
+    const { SITE_URL } = await import('@/lib/constants/site');
     expect(SITE_URL).toBe('https://justui.vercel.app');
   });
 
@@ -57,8 +57,8 @@ describe('NEXT_PUBLIC_SITE_URL', () => {
 
     const [{ SITE_URL }, { INSTALL_COMMANDS }, { default: robots }] =
       await Promise.all([
-        import('@/lib/site'),
-        import('@/lib/install-commands'),
+        import('@/lib/constants/site'),
+        import('@/lib/constants/install-commands'),
         import('@/app/robots'),
       ]);
 

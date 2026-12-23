@@ -1,5 +1,5 @@
-import { cn } from '@/lib/cn';
-import type { JustUIPreset } from '@/lib/presets';
+import { cn } from '@/lib/helpers/cn';
+import type { JustUIPreset } from '@/lib/types/presets';
 import type { PresetSwatchProps } from './preset-swatch.types';
 
 /** Each preset is drawn as its own corner, never as a letter. */

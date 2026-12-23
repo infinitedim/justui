@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
-import { SITE_URL } from '@/lib/site';
-import { source } from '@/lib/source';
-import { locales, defaultLocale } from '@/lib/i18n';
+import { SITE_URL } from '@/lib/constants/site';
+import { source } from '@/lib/constants/source';
+import { locales, defaultLocale } from '@/lib/constants/i18n';
 
 const BASE_URL = SITE_URL;
 

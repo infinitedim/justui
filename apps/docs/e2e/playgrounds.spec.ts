@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
-import { PRESET_LABELS } from '../src/lib/presets';
+import { PRESET_LABELS } from '../src/lib/constants/presets';
 import {
   blockFlutter,
   fontsReady,

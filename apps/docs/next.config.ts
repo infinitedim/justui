@@ -9,7 +9,7 @@ const withBundleAnalyzer = bundleAnalyzer({
 
 const withMDX = createMDX({
   macro: {
-    include: ['**/src/lib/source.ts'],
+    include: ['**/src/lib/constants/source.ts'],
   },
 });
 

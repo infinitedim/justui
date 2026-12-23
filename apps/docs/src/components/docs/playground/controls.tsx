@@ -4,8 +4,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { StatusMessage } from '@/components/atoms/status-message';
-import { cn } from '@/lib/cn';
-import { isPlaygroundText } from '@/lib/playground-code';
+import { cn } from '@/lib/helpers/cn';
+import { isPlaygroundText } from '@/lib/helpers/playground-code';
 
 export { ChoiceField, SelectField } from './choice-fields';
 

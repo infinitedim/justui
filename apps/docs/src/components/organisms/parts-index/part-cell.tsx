@@ -3,12 +3,12 @@ import { ArrowUpRight } from 'lucide-react';
 import { CopyGate } from '@/components/molecules/copy-gate';
 import { LivePart } from '@/components/molecules/live-part';
 import { KitPart } from '@/components/runner-kit/kit-part';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import { isFlutterScene } from '@/lib/flutter-bridge';
-import { formatMessage } from '@/lib/format-message';
-import { localizedHref } from '@/lib/i18n';
-import { isWidePart } from '@/lib/part-groups';
-import { partCode } from '@/lib/parts';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { localizedHref } from '@/lib/helpers/i18n';
+import { isWidePart } from '@/lib/helpers/part-groups';
+import { partCode } from '@/lib/helpers/parts';
 import type { PartCellProps } from './parts-index.types';
 import { DEFAULT_STAGE, STAGE_HEIGHTS } from './stage-heights';
 

@@ -2,15 +2,15 @@
 
 // Client leaf: CLI command bar, landed file tree, and highlighted Dart code.
 import { FilePlus, Folder } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import {
   getCutDartLines,
   getCutDartPath,
   tokenizeDartLine,
-  type DartTokenKind,
-} from '@/lib/dart-highlight';
-import { formatMessage } from '@/lib/format-message';
-import { partDir, partMainFile } from '@/lib/parts';
+} from '@/lib/helpers/dart-highlight';
+import type { DartTokenKind } from '@/lib/types/dart-highlight';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { partDir, partMainFile } from '@/lib/helpers/parts';
 import type { CutCliPanelProps } from './cut-sequence.types';
 
 const TOKEN_CLASSES = {

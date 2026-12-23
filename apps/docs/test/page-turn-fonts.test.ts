@@ -7,7 +7,7 @@ import {
   toDataUrl,
   type FaceRule,
 } from '@/lib/page-turn/fonts';
-import { commitTheme } from '@/lib/use-theme-switch';
+import { commitTheme } from '@/lib/helpers/commit-theme';
 
 const ORIGIN = 'https://justui.vercel.app';
 const SHEET = `${ORIGIN}/_next/static/chunks/main.css`;

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { NotFoundRunner } from '@/components/organisms/not-found-runner';
-import { fontVariables } from '@/lib/fonts';
-import { notFoundTranslations } from '@/lib/not-found-translations';
+import { fontVariables } from '@/lib/constants/fonts';
+import { notFoundTranslations } from '@/lib/constants/not-found-translations';
 
 export const metadata: Metadata = {
   title: notFoundTranslations.en.metaTitle,

@@ -4,23 +4,23 @@ import { isValidElement } from 'react';
 
 import {
   htmlLang,
-  i18n,
   isLocale,
   localeAlternates,
   localeStaticParams,
   localizedHref,
-  locales,
   switchLocalePath,
-} from '@/lib/i18n';
-import { source } from '@/lib/source';
-import { translations, baseOptions } from '@/lib/layout.shared';
+} from '@/lib/helpers/i18n';
+import { i18n, locales } from '@/lib/constants/i18n';
+import { source } from '@/lib/constants/source';
+import { translations } from '@/lib/constants/layout-translations';
+import { baseOptions } from '@/lib/helpers/layout-options';
+import { isPreset } from '@/lib/helpers/presets';
 import {
-  isPreset,
   PRESETS,
   DEFAULT_PRESET,
   PRESET_OPTIONS,
-} from '@/lib/presets';
-import { justuiLight, justuiDark } from '@/lib/justui-shiki-theme';
+} from '@/lib/constants/presets';
+import { justuiLight, justuiDark } from '@/lib/constants/justui-shiki-theme';
 
 describe('Library Helpers', () => {
   describe('i18n.ts', () => {

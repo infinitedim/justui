@@ -2,8 +2,8 @@
 
 // Client leaf: the visible percentage and the track fill follow the value.
 import { useId, useState } from 'react';
-import { cn } from '@/lib/cn';
-import { kitFieldLabel } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { kitFieldLabel } from '@/lib/constants/kit-classes';
 import type { KitSliderProps } from './kit-range.types';
 
 const DEFAULT_VALUE = 60;

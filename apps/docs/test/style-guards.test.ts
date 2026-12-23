@@ -48,7 +48,7 @@ const COLOR_ALLOWANCES: Array<{
       'components/organisms/not-found-runner/part-lookup-field.tsx': 1,
       'components/runner-kit/kit-fields/kit-fields.tsx': 2,
       'components/runner-kit/kit-surfaces/kit-surfaces.tsx': 3,
-      'lib/kit-classes.ts': 5,
+      'lib/constants/kit-classes.ts': 5,
     },
   },
   {
@@ -269,7 +269,7 @@ describe('style guards (component boundaries)', () => {
       (f) =>
         f.rel.startsWith('lib/flutter-bridge/') ||
         f.rel.startsWith('components/molecules/live-part/') ||
-        f.rel === 'lib/use-live-part.ts'
+        f.rel === 'lib/hooks/use-live-part.ts'
     );
     expect(bridge.length).toBeGreaterThanOrEqual(6);
     for (const file of bridge) {

@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { metadata } from '@/app/not-found';
 import { NotFoundRunner } from '@/components/organisms/not-found-runner';
 import { PresetProvider } from '@/components/providers';
-import { localeFromPath } from '@/lib/i18n';
+import { localeFromPath } from '@/lib/helpers/i18n';
 
 vi.mock('next/font/google', () => ({
   IBM_Plex_Mono: () => ({ variable: 'font-mono' }),

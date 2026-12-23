@@ -1,6 +1,6 @@
 'use client';
 
-import type { CutPartSlug } from '@/lib/cut-deal';
+import type { CutPartSlug } from '@/lib/types/cut-deal';
 
 const CMD_BASE = 'justui add ';
 

@@ -3,9 +3,9 @@
 // Client leaf: the accordion and the carousel keep open/current state.
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { cn } from '@/lib/cn';
-import { formatMessage } from '@/lib/format-message';
-import { kitSurface } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { kitSurface } from '@/lib/constants/kit-classes';
 import type {
   KitAccordionProps,
   KitCarouselProps,

@@ -15,8 +15,8 @@ import {
   isLocale,
   localeAlternates,
   localeStaticParams,
-} from '@/lib/i18n';
-import { getLandingDictionary } from '@/lib/landing-translations';
+} from '@/lib/helpers/i18n';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
 
 export function generateStaticParams() {
   return localeStaticParams();

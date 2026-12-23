@@ -63,7 +63,7 @@ describe('fonts guard (DP-6)', () => {
 
   it('configures Plus Jakarta Sans as --font-sans and IBM Plex Mono as --font-mono', async () => {
     fontCalls.length = 0;
-    const fonts = await import('@/lib/fonts');
+    const fonts = await import('@/lib/constants/fonts');
     expect(fonts.fontVariables).toBe('plus-jakarta-sans-var ibm-plex-mono-var');
     expect(fonts.jakartaSans.variable).toBe('plus-jakarta-sans-var');
     expect(fonts.plexMono.variable).toBe('ibm-plex-mono-var');

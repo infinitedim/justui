@@ -1,5 +1,5 @@
-import { cn } from '@/lib/cn';
-import { kitFieldLabel } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { kitFieldLabel } from '@/lib/constants/kit-classes';
 import type { KitProgressProps } from './kit-range.types';
 
 /** Determinate progress bar: ink indicator on a control-colored track. */

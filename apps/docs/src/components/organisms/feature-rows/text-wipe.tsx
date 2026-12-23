@@ -3,7 +3,7 @@
 // Client leaf: renders paper and inverted-ink previews inside separate PresetStages.
 import { PresetStage } from '@/components/organisms/preset-stage';
 import { KitButton } from '@/components/runner-kit/kit-actions';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import type { TextWipeProps } from './feature-rows.types';
 
 function ButtonGroup({ save, saveDraft }: { save: string; saveDraft: string }) {

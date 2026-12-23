@@ -2,8 +2,8 @@
 
 // Client leaf: the date pickers keep the selected day or range.
 import { useState } from 'react';
-import { cn } from '@/lib/cn';
-import { kitFieldLabel } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { kitFieldLabel } from '@/lib/constants/kit-classes';
 import type { KitDatePickerProps } from './kit-data.types';
 
 const DAYS = [14, 15, 16, 17, 18, 19, 20] as const;

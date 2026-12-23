@@ -11,15 +11,14 @@ import {
   type GeneratedComponentCategory,
   type GeneratedRegistryEntry,
 } from '@/lib/components.generated';
+import { locales, defaultLocale } from '@/lib/constants/i18n';
 import {
-  locales,
-  defaultLocale,
   isLocale,
   localeStaticParams,
   localizedHref,
   switchLocalePath,
-  type Locale,
-} from '@/lib/i18n';
+} from '@/lib/helpers/i18n';
+import type { Locale } from '@/lib/types/i18n';
 
 describe('Type Contract Checks (expectTypeOf)', () => {
   describe('components.generated.ts type contracts', () => {

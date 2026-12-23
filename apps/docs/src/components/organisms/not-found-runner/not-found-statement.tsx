@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import { localizedHref } from '@/lib/i18n';
+import { localizedHref } from '@/lib/helpers/i18n';
 import type {
   NotFoundExitsProps,
   NotFoundStatementProps,

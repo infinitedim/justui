@@ -2,8 +2,8 @@
 
 // Client leaf: reads and switches the next-themes mode.
 import { Moon, Sun } from 'lucide-react';
-import { cn } from '@/lib/cn';
-import { useThemeSwitch } from '@/lib/use-theme-switch';
+import { cn } from '@/lib/helpers/cn';
+import { useThemeSwitch } from '@/lib/hooks/use-theme-switch';
 import type { ThemeToggleProps } from './theme-toggle.types';
 
 /** Moon in light mode, sun in dark mode. The switch runs the page curl. */

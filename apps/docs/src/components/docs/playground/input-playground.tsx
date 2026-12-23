@@ -3,10 +3,10 @@
 // Client leaf: initial configuration and transient input state are separate.
 import { useState } from 'react';
 import { KitInput } from '@/components/runner-kit/kit-fields';
-import type { Locale } from '@/lib/i18n';
-import { getKitDictionary } from '@/lib/kit-translations';
-import { dartString } from '@/lib/playground-code';
-import { playgroundTranslations } from '@/lib/playground-translations';
+import type { Locale } from '@/lib/types/i18n';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { dartString } from '@/lib/helpers/playground-code';
+import { playgroundTranslations } from '@/lib/constants/playground-translations';
 import {
   AdvancedControls,
   BooleanField,

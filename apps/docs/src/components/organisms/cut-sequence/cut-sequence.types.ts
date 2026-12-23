@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
-import type { CutPartSlug } from '@/lib/cut-deal';
-import type { Locale } from '@/lib/i18n';
-import type { KitDictionary } from '@/lib/kit-translations';
+import type { CutPartSlug } from '@/lib/types/cut-deal';
+import type { Locale } from '@/lib/types/i18n';
+import type { KitDictionary } from '@/lib/interfaces/kit-translations';
 
 export interface CutSequenceProps {
   /** Active docs locale (`en` or `id`). */

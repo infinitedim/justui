@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PART_GROUPS, isWidePart } from '@/lib/part-groups';
-import { PART_SLUGS } from '@/lib/parts';
+import { PART_GROUPS } from '@/lib/constants/part-groups';
+import { isWidePart } from '@/lib/helpers/part-groups';
+import { PART_SLUGS } from '@/lib/constants/parts';
 
 describe('part groups', () => {
   it('hold every part exactly once', () => {

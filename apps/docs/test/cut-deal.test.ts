@@ -4,18 +4,20 @@ import {
   CUT_PHONE_SIZE,
   CUT_POOL,
   LAST_CUT_STORAGE_KEY,
+} from '@/lib/constants/cut-deal';
+import {
   initialCutDeal,
   isCutPartSlug,
   nextCutDeal,
   readLastCut,
   writeLastCut,
-} from '@/lib/cut-deal';
+} from '@/lib/helpers/cut-deal';
 import {
   getCutDartLines,
   getCutDartPath,
   tokenizeDartLine,
-} from '@/lib/dart-highlight';
-import { PART_SLUGS } from '@/lib/parts';
+} from '@/lib/helpers/dart-highlight';
+import { PART_SLUGS } from '@/lib/constants/parts';
 
 const HERO_PARTS = [
   'button',

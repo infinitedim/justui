@@ -1,7 +1,9 @@
 'use client';
 
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { writeLastCut, type CutDeal, type CutPartSlug } from '@/lib/cut-deal';
+import { writeLastCut } from '@/lib/helpers/cut-deal';
+import type { CutDeal } from '@/lib/interfaces/cut-deal';
+import type { CutPartSlug } from '@/lib/types/cut-deal';
 import {
   animateCodeStagger,
   flashLandedRow,

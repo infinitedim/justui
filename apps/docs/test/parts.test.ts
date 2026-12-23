@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { locales } from '@/lib/i18n';
+import { locales } from '@/lib/constants/i18n';
+import { PART_COUNT, PART_SLUGS } from '@/lib/constants/parts';
 import {
-  PART_COUNT,
-  PART_SLUGS,
   partCode,
   partDir,
   partFiles,
   partMainFile,
   partSharedDeps,
-} from '@/lib/parts';
+} from '@/lib/helpers/parts';
 import {
   classifyPartLookup,
   levenshteinDistance,
   nearestParts,
   normalizePartQuery,
-} from '@/lib/part-lookup';
+} from '@/lib/helpers/part-lookup';
 
 describe('parts', () => {
   it('lists the 33 public registry parts in alphabetical order', () => {

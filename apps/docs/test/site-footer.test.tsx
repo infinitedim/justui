@@ -6,7 +6,7 @@ import {
   InstallOsProvider,
   useInstallOs,
 } from '@/components/providers/install-os-provider';
-import { GITHUB_URL } from '@/lib/site';
+import { GITHUB_URL } from '@/lib/constants/site';
 
 vi.mock('next/link', () => ({
   default: ({

@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatMessage } from '@/lib/format-message';
-import { kitTranslations, getKitDictionary } from '@/lib/kit-translations';
-import {
-  landingTranslations,
-  getLandingDictionary,
-} from '@/lib/landing-translations';
-import {
-  notFoundTranslations,
-  getNotFoundDictionary,
-} from '@/lib/not-found-translations';
-import { siteTranslations, getSiteDictionary } from '@/lib/site-translations';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { kitTranslations } from '@/lib/constants/kit-translations';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { landingTranslations } from '@/lib/constants/landing-translations';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
+import { notFoundTranslations } from '@/lib/constants/not-found-translations';
+import { getNotFoundDictionary } from '@/lib/helpers/not-found-translations';
+import { siteTranslations } from '@/lib/constants/site-translations';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
 
 const modules = {
   site: siteTranslations,

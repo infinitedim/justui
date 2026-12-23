@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FLUTTER_SCENES } from '@/lib/flutter-bridge';
-import { PART_SLUGS } from '@/lib/parts';
+import { PART_SLUGS } from '@/lib/constants/parts';
 
 const scenesDir = path.resolve(__dirname, '../../showcase/lib/scenes');
 

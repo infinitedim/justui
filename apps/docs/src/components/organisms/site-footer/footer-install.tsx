@@ -4,7 +4,8 @@
 import { Fragment } from 'react';
 import { CopyControl } from '@/components/molecules/copy-control';
 import { useInstallOs } from '@/components/providers/install-os-provider';
-import { commandSegments, INSTALL_COMMANDS } from '@/lib/install-commands';
+import { commandSegments } from '@/lib/helpers/install-commands';
+import { INSTALL_COMMANDS } from '@/lib/constants/install-commands';
 
 export interface FooterInstallProps {
   label: string;

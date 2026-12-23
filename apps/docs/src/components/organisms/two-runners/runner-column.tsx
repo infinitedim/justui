@@ -1,6 +1,6 @@
 import { PresetSwatch } from '@/components/atoms/preset-swatch';
 import { PresetStage } from '@/components/organisms/preset-stage';
-import { PRESET_LABELS } from '@/lib/presets';
+import { PRESET_LABELS } from '@/lib/constants/presets';
 import type { RunnerColumnProps } from './two-runners.types';
 
 export function RunnerColumn({ side, preset, children }: RunnerColumnProps) {

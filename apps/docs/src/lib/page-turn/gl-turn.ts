@@ -1,4 +1,4 @@
-import { clamp01 } from '@/lib/scroll-progress';
+import { clamp01 } from '@/lib/helpers/scroll-progress';
 import { setup, toRgb, type Uniform } from './gl-program';
 import type { Raster } from './raster';
 import { SWITCHING, TOP_LAYER, easeInOutCubic, turnState } from './shared';

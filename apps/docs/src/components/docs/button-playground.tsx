@@ -8,8 +8,8 @@ import {
   dartCode,
   type PlaygroundProps,
 } from './button-playground-parts';
-import type { Locale } from '@/lib/i18n';
-import { playgroundTranslations } from '@/lib/playground-translations';
+import type { Locale } from '@/lib/types/i18n';
+import { playgroundTranslations } from '@/lib/constants/playground-translations';
 import { PlaygroundShell } from './playground/playground-shell';
 
 const INITIAL: PlaygroundProps = {

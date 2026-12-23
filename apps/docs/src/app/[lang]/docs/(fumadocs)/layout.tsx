@@ -1,8 +1,8 @@
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
-import { source } from '@/lib/source';
+import { source } from '@/lib/constants/source';
 import { groupDocsTree } from '@/components/docs/docs-navigation';
 import { DocsSidebarNavigation } from '@/components/docs/docs-sidebar-navigation';
-import { baseOptions } from '@/lib/layout.shared';
+import { baseOptions } from '@/lib/helpers/layout-options';
 import type { ReactNode } from 'react';
 
 export default async function Layout({

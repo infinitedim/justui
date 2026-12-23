@@ -1,4 +1,4 @@
-import { source } from '@/lib/source';
+import { source } from '@/lib/constants/source';
 import {
   DocsPage,
   DocsBody,
@@ -11,7 +11,7 @@ import { createHeadingIds } from 'fumadocs-core/mdx-plugins/remark-heading.runti
 import { findNeighbour } from 'fumadocs-core/page-tree';
 
 import { mdxComponents } from '@/components/docs/mdx-components';
-import { localeAlternates } from '@/lib/i18n';
+import { localeAlternates } from '@/lib/helpers/i18n';
 
 export async function generateMetadata({
   params,

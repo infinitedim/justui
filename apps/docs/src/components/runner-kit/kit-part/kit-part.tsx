@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { partDir } from '@/lib/parts';
+import { partDir } from '@/lib/helpers/parts';
 import { KitButton, KitIconButton } from '@/components/runner-kit/kit-actions';
 import {
   KitAccordion,
@@ -41,7 +41,7 @@ import {
   KitSheet,
   KitToast,
 } from '@/components/runner-kit/kit-surfaces';
-import { kitLabel } from '@/lib/kit-classes';
+import { kitLabel } from '@/lib/constants/kit-classes';
 import type { KitPartProps, KitPartRenderer } from './kit-part.types';
 
 const radios: KitPartRenderer = (t, uid) => (

@@ -4,11 +4,9 @@
 import { useRef, useState } from 'react';
 import { usePreset } from '@/components/providers';
 import { isKitInputValid } from '@/components/runner-kit/kit-fields/input-validation';
-import { getKitDictionary } from '@/lib/kit-translations';
-import {
-  getLandingDictionary,
-  type LandingDictionary,
-} from '@/lib/landing-translations';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
+import type { LandingDictionary } from '@/lib/interfaces/landing-translations';
 import { findPart, readAssemblyPart } from './assembly-dom';
 import type { AssemblyPart } from './assembly-geometry';
 import { AssemblySpine } from './assembly-spine';

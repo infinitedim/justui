@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Locale } from '@/lib/i18n';
+import type { Locale } from '@/lib/types/i18n';
 
 export interface InstallStepsProps {
   lang: Locale;

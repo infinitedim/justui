@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { presetScopeClass } from '@/lib/presets';
+import { presetScopeClass } from '@/lib/helpers/presets';
 import { PRESETS, blockFlutter, visitAs } from './helpers';
 
 /**

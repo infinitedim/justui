@@ -1,7 +1,7 @@
-import type { Locale } from '@/lib/i18n';
-import type { KitDictionary } from '@/lib/kit-translations';
-import type { NotFoundDictionary } from '@/lib/not-found-translations';
-import type { SiteDictionary } from '@/lib/site-translations';
+import type { Locale } from '@/lib/types/i18n';
+import type { KitDictionary } from '@/lib/interfaces/kit-translations';
+import type { NotFoundDictionary } from '@/lib/interfaces/not-found-translations';
+import type { SiteDictionary } from '@/lib/interfaces/site-translations';
 
 export interface RunnerFieldProps {
   /** The nearest real parts, best match first. */

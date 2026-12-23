@@ -4,11 +4,14 @@ import {
   StatusMessage,
   type StatusTone,
 } from '@/components/atoms/status-message';
-import { cn } from '@/lib/cn';
-import { formatMessage } from '@/lib/format-message';
-import type { NotFoundDictionary } from '@/lib/not-found-translations';
-import { classifyPartLookup, normalizePartQuery } from '@/lib/part-lookup';
-import { partCode } from '@/lib/parts';
+import { cn } from '@/lib/helpers/cn';
+import { formatMessage } from '@/lib/helpers/format-message';
+import type { NotFoundDictionary } from '@/lib/interfaces/not-found-translations';
+import {
+  classifyPartLookup,
+  normalizePartQuery,
+} from '@/lib/helpers/part-lookup';
+import { partCode } from '@/lib/helpers/parts';
 import type { PartLookupFieldProps } from './not-found-runner.types';
 
 interface LookupMessage {

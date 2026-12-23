@@ -3,11 +3,9 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import { SegmentedToggle } from '@/components/molecules/segmented-toggle';
 import { usePreset } from '@/components/providers/preset-provider';
-import {
-  PRESET_OPTIONS,
-  presetScopeClass,
-  type JustUIPreset,
-} from '@/lib/presets';
+import { PRESET_OPTIONS } from '@/lib/constants/presets';
+import { presetScopeClass } from '@/lib/helpers/presets';
+import type { JustUIPreset } from '@/lib/types/presets';
 
 /**
  * Local preset for a docs demo. Independent from the site-wide preset: the

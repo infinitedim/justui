@@ -1,10 +1,10 @@
 import { CircleCheck, TriangleAlert } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import {
   kitCardDescription,
   kitCardTitle,
   kitSurface,
-} from '@/lib/kit-classes';
+} from '@/lib/constants/kit-classes';
 import { KitButton } from '@/components/runner-kit/kit-actions';
 import type {
   KitCardProps,

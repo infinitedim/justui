@@ -2,10 +2,10 @@
 
 // Client leaf: the preview opens and closes an example confirmation dialog.
 import { useState } from 'react';
-import type { Locale } from '@/lib/i18n';
-import { getKitDictionary } from '@/lib/kit-translations';
-import { dartString } from '@/lib/playground-code';
-import { playgroundTranslations } from '@/lib/playground-translations';
+import type { Locale } from '@/lib/types/i18n';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { dartString } from '@/lib/helpers/playground-code';
+import { playgroundTranslations } from '@/lib/constants/playground-translations';
 import { BooleanField, ChoiceField, ControlGroup, TextField } from './controls';
 import { PlaygroundShell } from './playground-shell';
 import { DialogFallback } from './dialog-fallback';

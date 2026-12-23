@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from '@/lib/use-reduced-motion';
+import { prefersReducedMotion } from '@/lib/helpers/prefers-reduced-motion';
 
 const ITEM_STEP_PX = 46;
 const PILL_DURATION_MS = 280;

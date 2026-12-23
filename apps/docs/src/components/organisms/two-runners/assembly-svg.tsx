@@ -1,8 +1,6 @@
 import { useEffect, useRef } from 'react';
-import {
-  prefersReducedMotion,
-  useReducedMotion,
-} from '@/lib/use-reduced-motion';
+import { prefersReducedMotion } from '@/lib/helpers/prefers-reduced-motion';
+import { useReducedMotion } from '@/lib/hooks/use-reduced-motion';
 import type { AssemblyPart, AssemblyRow } from './assembly-geometry';
 
 function drawLines(svg: SVGSVGElement): Animation[] {

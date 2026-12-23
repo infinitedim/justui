@@ -5,11 +5,11 @@ import { Scissors } from 'lucide-react';
 import { GateLines } from '@/components/atoms/gate';
 import { PresetStage } from '@/components/organisms/preset-stage';
 import { usePreset } from '@/components/providers';
-import { cn } from '@/lib/cn';
-import type { CutPartSlug } from '@/lib/cut-deal';
-import { formatMessage } from '@/lib/format-message';
-import { partCode } from '@/lib/parts';
-import { PRESET_LABELS } from '@/lib/presets';
+import { cn } from '@/lib/helpers/cn';
+import type { CutPartSlug } from '@/lib/types/cut-deal';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { partCode } from '@/lib/helpers/parts';
+import { PRESET_LABELS } from '@/lib/constants/presets';
 import { CutPartPreview } from './cut-part-demos';
 import type { CutPhase, CutRunnerProps } from './cut-sequence.types';
 
