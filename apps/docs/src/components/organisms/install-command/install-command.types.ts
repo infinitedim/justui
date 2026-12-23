@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 
 export interface InstallCommandProps {
   lang: Locale;

@@ -1,7 +1,6 @@
-import type { CutPartSlug } from '@/lib/types/cut-deal';
+import type { CutPartSlug, DartTokenKind } from '@/lib/types';
 import { partDir, partMainFile } from '@/lib/helpers/parts';
 import type { DartToken } from '@/lib/interfaces/dart-highlight';
-import type { DartTokenKind } from '@/lib/types/dart-highlight';
 
 const TOKEN_PATTERN =
   /('(?:\\.|[^'\\])*'?|"(?:\\.|[^"\\])*"?)|\b(import|const|final|var|true|false|null)\b|\b(Just\w+|Text|String)\b|\b(\w+)(?=:\s)/g;

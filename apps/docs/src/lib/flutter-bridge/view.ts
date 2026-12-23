@@ -1,5 +1,5 @@
 import { err, ok } from '@/lib/helpers/result';
-import type { Result } from '@/lib/types/result';
+import type { Result } from '@/lib/types';
 import { callMethod, loadEngine, type FlutterApp } from './engine';
 import { keepEmptyViewOutOfTabOrder } from './tab-stop';
 import {

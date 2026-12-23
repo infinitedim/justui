@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 
 /** Chrome strings shared by the landing and the 404. */
 export interface SiteDictionary {

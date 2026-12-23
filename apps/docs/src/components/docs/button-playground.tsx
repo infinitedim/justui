@@ -8,7 +8,7 @@ import {
   dartCode,
   type PlaygroundProps,
 } from './button-playground-parts';
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import { playgroundTranslations } from '@/lib/constants/playground-translations';
 import { PlaygroundShell } from './playground/playground-shell';
 

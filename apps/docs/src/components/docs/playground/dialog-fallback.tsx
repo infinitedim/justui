@@ -11,7 +11,7 @@ import {
 import { CircleX } from 'lucide-react';
 import { KitButton } from '@/components/runner-kit/kit-actions';
 import { cn } from '@/lib/helpers/cn';
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import { kitSurface, kitCardTitle } from '@/lib/constants/kit-classes';
 import { getKitDictionary } from '@/lib/helpers/kit-translations';
 import type { DialogConfig } from './dialog-playground';

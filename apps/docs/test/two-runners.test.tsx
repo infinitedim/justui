@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TwoRunners } from '@/components/organisms/two-runners';
 import { PresetProvider } from '@/components/providers';
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 
 function renderRunners(lang: Locale = 'en') {
   const { container } = render(

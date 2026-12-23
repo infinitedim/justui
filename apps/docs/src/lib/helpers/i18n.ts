@@ -1,5 +1,5 @@
 import type { Route } from 'next';
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import { locales, defaultLocale } from '@/lib/constants/i18n';
 
 const HTML_LANG: Record<Locale, string> = {

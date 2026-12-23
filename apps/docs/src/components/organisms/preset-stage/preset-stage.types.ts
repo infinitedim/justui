@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { JustUIPreset } from '@/lib/types/presets';
+import type { JustUIPreset } from '@/lib/types';
 
 export interface PresetStageProps {
   /** Fixed preset; omit to follow the visitor's choice. */

@@ -1,4 +1,4 @@
-import type { PartGroupId } from '@/lib/types/part-groups';
+import type { PartGroupId } from '@/lib/types';
 
 /**
  * Copy of the components page (`/[lang]/docs/components`). `{count}` and

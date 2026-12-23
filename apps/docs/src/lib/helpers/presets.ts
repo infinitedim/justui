@@ -1,4 +1,4 @@
-import type { JustUIPreset } from '@/lib/types/presets';
+import type { JustUIPreset } from '@/lib/types';
 import { PRESETS } from '@/lib/constants/presets';
 
 export function isPreset(value: unknown): value is JustUIPreset {

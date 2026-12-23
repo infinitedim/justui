@@ -2,7 +2,7 @@
 
 // Client leaf: the preview opens and closes an example confirmation dialog.
 import { useState } from 'react';
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import { getKitDictionary } from '@/lib/helpers/kit-translations';
 import { dartString } from '@/lib/helpers/playground-code';
 import { playgroundTranslations } from '@/lib/constants/playground-translations';

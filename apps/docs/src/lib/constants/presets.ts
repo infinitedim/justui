@@ -1,4 +1,4 @@
-import type { JustUIPreset } from '@/lib/types/presets';
+import type { JustUIPreset } from '@/lib/types';
 
 /**
  * Single source of truth for preset names. Values match the CLI exactly

@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import type { KitDictionary } from '@/lib/interfaces/kit-translations';
 import type { NotFoundDictionary } from '@/lib/interfaces/not-found-translations';
 import type { SiteDictionary } from '@/lib/interfaces/site-translations';

@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import type { ComponentsPageDictionary } from '@/lib/interfaces/components-page-translations';
 
 export const componentsPageTranslations = {

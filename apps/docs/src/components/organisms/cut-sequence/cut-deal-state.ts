@@ -3,7 +3,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { writeLastCut } from '@/lib/helpers/cut-deal';
 import type { CutDeal } from '@/lib/interfaces/cut-deal';
-import type { CutPartSlug } from '@/lib/types/cut-deal';
+import type { CutPartSlug } from '@/lib/types';
 import {
   animateCodeStagger,
   flashLandedRow,

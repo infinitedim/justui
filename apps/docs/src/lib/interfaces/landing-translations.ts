@@ -1,4 +1,4 @@
-import type { JustUIPreset } from '@/lib/types/presets';
+import type { JustUIPreset } from '@/lib/types';
 
 /**
  * Landing copy. `{name}` placeholders are filled with `formatMessage`;

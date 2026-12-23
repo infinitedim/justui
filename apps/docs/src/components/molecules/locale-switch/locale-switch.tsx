@@ -4,7 +4,7 @@
 import { ChevronDown } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/helpers/cn';
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import { locales } from '@/lib/constants/i18n';
 import type { LocaleSwitchProps } from './locale-switch.types';
 import { LocaleSwitchMenu } from './locale-switch-menu';

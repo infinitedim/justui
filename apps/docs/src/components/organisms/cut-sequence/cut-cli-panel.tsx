@@ -8,7 +8,7 @@ import {
   getCutDartPath,
   tokenizeDartLine,
 } from '@/lib/helpers/dart-highlight';
-import type { DartTokenKind } from '@/lib/types/dart-highlight';
+import type { DartTokenKind } from '@/lib/types';
 import { formatMessage } from '@/lib/helpers/format-message';
 import { partDir, partMainFile } from '@/lib/helpers/parts';
 import type { CutCliPanelProps } from './cut-sequence.types';

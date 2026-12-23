@@ -1,7 +1,7 @@
 import { locales } from '@/lib/constants/i18n';
 import { PART_SLUGS } from '@/lib/constants/parts';
 import { DEFAULT_NEAREST_PARTS } from '@/lib/constants/part-lookup';
-import type { PartLookup } from '@/lib/types/part-lookup';
+import type { PartLookup } from '@/lib/types';
 
 /** Distance at or below which a missed lookup gets a "did you mean". */
 const NEAR_MISS_DISTANCE = 2;

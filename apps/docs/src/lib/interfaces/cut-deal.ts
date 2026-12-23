@@ -1,4 +1,4 @@
-import type { CutPartSlug } from '@/lib/types/cut-deal';
+import type { CutPartSlug } from '@/lib/types';
 
 export interface CutDeal {
   readonly deal: readonly CutPartSlug[];

@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import type { PlaygroundDictionary } from '@/lib/interfaces/playground-translations';
 
 /** Labels for the shared playground and its component-specific controls. */

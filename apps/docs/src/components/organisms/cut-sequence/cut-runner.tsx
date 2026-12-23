@@ -6,7 +6,7 @@ import { GateLines } from '@/components/atoms/gate';
 import { PresetStage } from '@/components/organisms/preset-stage';
 import { usePreset } from '@/components/providers';
 import { cn } from '@/lib/helpers/cn';
-import type { CutPartSlug } from '@/lib/types/cut-deal';
+import type { CutPartSlug } from '@/lib/types';
 import { formatMessage } from '@/lib/helpers/format-message';
 import { partCode } from '@/lib/helpers/parts';
 import { PRESET_LABELS } from '@/lib/constants/presets';

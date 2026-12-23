@@ -5,7 +5,7 @@ import {
   CUT_PHONE_SIZE,
   LAST_CUT_STORAGE_KEY,
 } from '@/lib/constants/cut-deal';
-import type { CutPartSlug } from '@/lib/types/cut-deal';
+import type { CutPartSlug } from '@/lib/types';
 import type { CutDeal } from '@/lib/interfaces/cut-deal';
 
 const CutPartSchema = z.enum(CUT_POOL);

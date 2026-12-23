@@ -18,7 +18,7 @@ import {
   localizedHref,
   switchLocalePath,
 } from '@/lib/helpers/i18n';
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 
 describe('Type Contract Checks (expectTypeOf)', () => {
   describe('components.generated.ts type contracts', () => {

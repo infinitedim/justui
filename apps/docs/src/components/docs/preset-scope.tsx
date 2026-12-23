@@ -5,7 +5,7 @@ import { SegmentedToggle } from '@/components/molecules/segmented-toggle';
 import { usePreset } from '@/components/providers/preset-provider';
 import { PRESET_OPTIONS } from '@/lib/constants/presets';
 import { presetScopeClass } from '@/lib/helpers/presets';
-import type { JustUIPreset } from '@/lib/types/presets';
+import type { JustUIPreset } from '@/lib/types';
 
 /**
  * Local preset for a docs demo. Independent from the site-wide preset: the

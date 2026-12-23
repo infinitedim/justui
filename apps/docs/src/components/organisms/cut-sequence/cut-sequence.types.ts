@@ -1,6 +1,5 @@
 import type { RefObject } from 'react';
-import type { CutPartSlug } from '@/lib/types/cut-deal';
-import type { Locale } from '@/lib/types/i18n';
+import type { CutPartSlug, Locale } from '@/lib/types';
 import type { KitDictionary } from '@/lib/interfaces/kit-translations';
 
 export interface CutSequenceProps {

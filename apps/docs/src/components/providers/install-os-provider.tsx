@@ -2,7 +2,7 @@
 
 // Client provider: the hero and the install band share one OS choice.
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import type { InstallPlatform } from '@/lib/types/install-commands';
+import type { InstallPlatform } from '@/lib/types';
 
 interface InstallOsContextValue {
   platform: InstallPlatform;

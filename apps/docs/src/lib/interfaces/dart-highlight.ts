@@ -1,4 +1,4 @@
-import type { DartTokenKind } from '@/lib/types/dart-highlight';
+import type { DartTokenKind } from '@/lib/types';
 
 export interface DartToken {
   readonly text: string;

@@ -1,5 +1,5 @@
 import { isLocale } from '@/lib/helpers/i18n';
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import { ButtonPlayground } from '@/components/docs/button-playground';
 import { DialogPlayground } from './dialog-playground';
 import { InputPlayground } from './input-playground';

@@ -7,7 +7,7 @@ import { usePreset } from '@/components/providers';
 import { cn } from '@/lib/helpers/cn';
 import { animatePresetSwap } from '@/lib/helpers/preset-swap';
 import { PRESET_LABELS, PRESETS } from '@/lib/constants/presets';
-import type { JustUIPreset } from '@/lib/types/presets';
+import type { JustUIPreset } from '@/lib/types';
 import { useRovingTabs } from '@/lib/hooks/use-roving-tabs';
 import { useSlidingPill } from '@/lib/hooks/use-sliding-pill';
 import type { RunnerShelfProps } from './runner-shelf.types';

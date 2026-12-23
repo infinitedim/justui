@@ -1,5 +1,5 @@
 import { err, ok } from '@/lib/helpers/result';
-import type { Result } from '@/lib/types/result';
+import type { Result } from '@/lib/types';
 import { canRunFlutter } from './support';
 
 /** Where `bun run flutter:build` puts the bridge bundle. */

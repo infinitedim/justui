@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FlutterScene } from '@/lib/flutter-bridge';
-import type { Locale } from '@/lib/types/i18n';
-import type { JustUIPreset } from '@/lib/types/presets';
+import type { Locale, JustUIPreset } from '@/lib/types';
 
 export interface LivePartProps {
   /** Registry slug of the Flutter scene to mount. */

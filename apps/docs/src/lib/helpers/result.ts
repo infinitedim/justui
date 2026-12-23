@@ -1,4 +1,4 @@
-import type { Result } from '@/lib/types/result';
+import type { Result } from '@/lib/types';
 
 /** A successful [Result]. */
 export function ok<T>(value: T): Result<T, never> {

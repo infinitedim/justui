@@ -1,5 +1,5 @@
 import { SITE_URL } from '@/lib/constants/site';
-import type { InstallPlatform } from '@/lib/types/install-commands';
+import type { InstallPlatform } from '@/lib/types';
 
 /** Operating systems the install command is offered for. */
 export const INSTALL_PLATFORMS = ['unix', 'windows'] as const;

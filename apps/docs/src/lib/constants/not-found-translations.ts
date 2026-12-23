@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/types/i18n';
+import type { Locale } from '@/lib/types';
 import type { NotFoundDictionary } from '@/lib/interfaces/not-found-translations';
 
 export const notFoundTranslations = {
