@@ -82,8 +82,8 @@ cache_archive=""
 if [ -n "${CACHE_DIR}" ]; then
   dest_real="$(realpath -m -- "${DEST}")"
   cache_real="$(realpath -m -- "${CACHE_DIR}")"
-  if [ "${cache_real}" = "${dest_real}" ] || [[ "${cache_real}" == "${dest_real}/"* ]]; then
-    log "FLUTTER_ARCHIVE_CACHE_DIR must not equal or lie inside DEST"
+  if [ "${dest_real}" = "/" ] || [ "${cache_real}" = "/" ] || [ "${cache_real}" = "${dest_real}" ] || [[ "${cache_real}" == "${dest_real}/"* ]] || [[ "${dest_real}" == "${cache_real}/"* ]]; then
+    log "DEST and FLUTTER_ARCHIVE_CACHE_DIR must be disjoint non-root paths"
     exit 1
   fi
   cache_archive="${CACHE_DIR}/flutter-${version}-${sha}.tar.xz"
