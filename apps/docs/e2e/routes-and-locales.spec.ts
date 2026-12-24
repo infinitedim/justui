@@ -100,16 +100,18 @@ test('the 404 lookup only takes up feedback space when it has a message', async 
   await expect(status).toHaveText('card is 08 on this runner.');
 });
 
-test('keeps the 404 title localized after Flutter and metadata settle', async ({
-  page,
-}) => {
-  for (const [path, title] of [
-    ['/id/buton', 'Part tidak ditemukan | JustUI'],
-    ['/cn/buton', '\u672a\u627e\u5230\u7ec4\u4ef6 | JustUI'],
-  ] as const) {
-    const response = await page.goto(path);
-    expect(response?.status()).toBe(404);
-    await flutterSettled(page);
-    await expect(page).toHaveTitle(title);
+test(
+  'keeps the 404 title localized after Flutter and metadata settle',
+  { tag: '@flutter' },
+  async ({ page }) => {
+    for (const [path, title] of [
+      ['/id/buton', 'Part tidak ditemukan | JustUI'],
+      ['/cn/buton', '\u672a\u627e\u5230\u7ec4\u4ef6 | JustUI'],
+    ] as const) {
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(404);
+      await flutterSettled(page);
+      await expect(page).toHaveTitle(title);
+    }
   }
-});
+);

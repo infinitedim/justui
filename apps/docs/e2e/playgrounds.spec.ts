@@ -250,7 +250,7 @@ test.describe('Playground accessibility', () => {
   }
 });
 
-test.describe('Live Flutter playground', () => {
+test.describe('Live Flutter playground', { tag: '@flutter' }, () => {
   test('button updates the real Flutter view from the same controls', async ({
     page,
   }) => {
@@ -282,33 +282,35 @@ test.describe('Live Flutter playground', () => {
   });
 });
 
-test('input and dialog expose their actual Flutter controls', async ({
-  page,
-}) => {
-  test.skip(!hasFlutterBundle(), 'no Flutter bundle: run flutter:build');
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/en/docs/components/input');
-  const input = page.locator('[data-playground="input"] [data-live-part]');
-  await input.scrollIntoViewIfNeeded();
-  await expect(input).toHaveAttribute('data-state', 'live', {
-    timeout: 30_000,
-  });
-  await expect(
-    input.locator('[data-live-host]').getByRole('textbox')
-  ).toBeVisible();
-  await page.goto('/en/docs/components/dialog');
-  const dialog = page.locator('[data-playground="dialog"] [data-live-part]');
-  await dialog.scrollIntoViewIfNeeded();
-  await expect(dialog).toHaveAttribute('data-state', 'live', {
-    timeout: 30_000,
-  });
-  const host = dialog.locator('[data-live-host]');
-  await host.getByRole('button', { name: 'Discard', exact: true }).click();
-  await expect(
-    host.getByRole('button', { name: 'Cancel', exact: true })
-  ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(
-    host.getByRole('button', { name: 'Cancel', exact: true })
-  ).toHaveCount(0);
-});
+test(
+  'input and dialog expose their actual Flutter controls',
+  { tag: '@flutter' },
+  async ({ page }) => {
+    test.skip(!hasFlutterBundle(), 'no Flutter bundle: run flutter:build');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en/docs/components/input');
+    const input = page.locator('[data-playground="input"] [data-live-part]');
+    await input.scrollIntoViewIfNeeded();
+    await expect(input).toHaveAttribute('data-state', 'live', {
+      timeout: 30_000,
+    });
+    await expect(
+      input.locator('[data-live-host]').getByRole('textbox')
+    ).toBeVisible();
+    await page.goto('/en/docs/components/dialog');
+    const dialog = page.locator('[data-playground="dialog"] [data-live-part]');
+    await dialog.scrollIntoViewIfNeeded();
+    await expect(dialog).toHaveAttribute('data-state', 'live', {
+      timeout: 30_000,
+    });
+    const host = dialog.locator('[data-live-host]');
+    await host.getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(
+      host.getByRole('button', { name: 'Cancel', exact: true })
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(
+      host.getByRole('button', { name: 'Cancel', exact: true })
+    ).toHaveCount(0);
+  }
+);

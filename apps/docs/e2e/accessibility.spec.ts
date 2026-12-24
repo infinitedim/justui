@@ -60,39 +60,41 @@ test.describe('Accessibility (WCAG AA Compliance)', () => {
     for (const preset of PRESETS) {
       for (const theme of THEMES) {
         const check = reportOnly ? 'reports' : 'gates';
-        test(`${check} WCAG AA on ${path} (${preset}, ${theme})`, async ({
-          page,
-        }, testInfo) => {
-          await visitAs(page, preset, theme);
-          const response = await page.goto(path);
-          expect(response?.status()).toBe(status);
-          await fontsReady(page);
-          // Live Flutter parts load near the viewport, so scroll each runner
-          // into view on pages that render PartsIndex before axe scans it.
-          const hasPartsIndex =
-            path.endsWith('/docs/components') ||
-            path === '/en' ||
-            path === '/id';
-          let runnerIssues: Array<unknown> = [];
-          if (hasPartsIndex && hasFlutterBundle()) {
-            test.slow();
-            runnerIssues = await runnerViolations(page);
-          } else {
-            await flutterSettled(page);
+        test(
+          `${check} WCAG AA on ${path} (${preset}, ${theme})`,
+          { tag: '@flutter' },
+          async ({ page }, testInfo) => {
+            await visitAs(page, preset, theme);
+            const response = await page.goto(path);
+            expect(response?.status()).toBe(status);
+            await fontsReady(page);
+            // Live Flutter parts load near the viewport, so scroll each runner
+            // into view on pages that render PartsIndex before axe scans it.
+            const hasPartsIndex =
+              path.endsWith('/docs/components') ||
+              path === '/en' ||
+              path === '/id';
+            let runnerIssues: Array<unknown> = [];
+            if (hasPartsIndex && hasFlutterBundle()) {
+              test.slow();
+              runnerIssues = await runnerViolations(page);
+            } else {
+              await flutterSettled(page);
+            }
+            const results = await new AxeBuilder({ page })
+              .withTags(WCAG_AA)
+              .analyze();
+            const violations = [...runnerIssues, ...results.violations];
+            if (reportOnly) {
+              await testInfo.attach('WCAG AA violations', {
+                body: JSON.stringify(violations, null, 2),
+                contentType: 'application/json',
+              });
+            } else {
+              expect(violations).toEqual([]);
+            }
           }
-          const results = await new AxeBuilder({ page })
-            .withTags(WCAG_AA)
-            .analyze();
-          const violations = [...runnerIssues, ...results.violations];
-          if (reportOnly) {
-            await testInfo.attach('WCAG AA violations', {
-              body: JSON.stringify(violations, null, 2),
-              contentType: 'application/json',
-            });
-          } else {
-            expect(violations).toEqual([]);
-          }
-        });
+        );
       }
     }
   }
@@ -122,19 +124,21 @@ test.describe('Accessibility (Docs WCAG 2.2 AA & AAA Compliance)', () => {
   for (const path of docsRoutes) {
     for (const preset of PRESETS) {
       for (const theme of THEMES) {
-        test(`meets WCAG 2.2 AA and AAA on ${path} (${preset}, ${theme})`, async ({
-          page,
-        }) => {
-          await visitAs(page, preset, theme);
-          const response = await page.goto(path);
-          expect(response?.status()).toBe(200);
-          await fontsReady(page);
-          await flutterSettled(page);
-          const results = await new AxeBuilder({ page })
-            .withTags(WCAG_DOCS_AAA)
-            .analyze();
-          expect(results.violations).toEqual([]);
-        });
+        test(
+          `meets WCAG 2.2 AA and AAA on ${path} (${preset}, ${theme})`,
+          { tag: path === '/en/docs/components/button' ? ['@flutter'] : [] },
+          async ({ page }) => {
+            await visitAs(page, preset, theme);
+            const response = await page.goto(path);
+            expect(response?.status()).toBe(200);
+            await fontsReady(page);
+            await flutterSettled(page);
+            const results = await new AxeBuilder({ page })
+              .withTags(WCAG_DOCS_AAA)
+              .analyze();
+            expect(results.violations).toEqual([]);
+          }
+        );
       }
     }
   }

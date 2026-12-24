@@ -123,34 +123,41 @@ test.describe('Visual Regression Snapshots', () => {
   }
 });
 
-test.describe('Visual Regression Snapshots live layout', () => {
-  // The page with live Flutter parts: the Flutter canvas is masked (GPU
-  // output differs between machines), so this locks the layout around it.
-  for (const preset of PRESETS) {
-    for (const theme of THEMES) {
-      test(`not-found live 1280px (${preset}-${theme})`, async ({ page }) => {
-        test.skip(!hasFlutterBundle(), 'no Flutter bundle: run flutter:build');
-        await visitAs(page, preset, theme);
-        await page.emulateMedia({
-          colorScheme: theme,
-          reducedMotion: 'reduce',
+test.describe(
+  'Visual Regression Snapshots live layout',
+  { tag: '@flutter' },
+  () => {
+    // The page with live Flutter parts: the Flutter canvas is masked (GPU
+    // output differs between machines), so this locks the layout around it.
+    for (const preset of PRESETS) {
+      for (const theme of THEMES) {
+        test(`not-found live 1280px (${preset}-${theme})`, async ({ page }) => {
+          test.skip(
+            !hasFlutterBundle(),
+            'no Flutter bundle: run flutter:build'
+          );
+          await visitAs(page, preset, theme);
+          await page.emulateMedia({
+            colorScheme: theme,
+            reducedMotion: 'reduce',
+          });
+          await page.setViewportSize({ width: 1280, height: 900 });
+          await page.goto('/en/buton');
+          await expect(
+            page.getByText('No part named buton. Did you mean button?')
+          ).toBeVisible();
+          await fontsReady(page);
+          await flutterSettled(page);
+          await expect(page).toHaveScreenshot(
+            `not-found-live-1280-${preset}-${theme}.png`,
+            {
+              fullPage: true,
+              animations: 'disabled',
+              mask: [page.locator('[data-live-host]')],
+            }
+          );
         });
-        await page.setViewportSize({ width: 1280, height: 900 });
-        await page.goto('/en/buton');
-        await expect(
-          page.getByText('No part named buton. Did you mean button?')
-        ).toBeVisible();
-        await fontsReady(page);
-        await flutterSettled(page);
-        await expect(page).toHaveScreenshot(
-          `not-found-live-1280-${preset}-${theme}.png`,
-          {
-            fullPage: true,
-            animations: 'disabled',
-            mask: [page.locator('[data-live-host]')],
-          }
-        );
-      });
+      }
     }
   }
-});
+);
