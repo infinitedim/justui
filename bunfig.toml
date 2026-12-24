@@ -14,7 +14,7 @@ pathIgnorePatterns = [
 ignorePatterns = [
   "**/*.umd.js",
   "/.github/",
-  "/.agents/skills/impeccable/scripts/",
+  "/.agents/skills/impeccable/",
   "/apps/showcase/.dart_tool/",
   "/apps/showcase/build/",
   "/apps/showcase/web/flutter_bootstrap.js",

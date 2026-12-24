@@ -372,7 +372,7 @@ export function auditDictionary(
   for (const [field, value] of enFields.entries()) {
     if (typeof value !== "string") continue;
     if (
-      /[^\x00-\x7f]/.test(value) &&
+      /\P{ASCII}/u.test(value) &&
       !(file === ALLOWED_AUTONYM_FILE && field === ALLOWED_AUTONYM_FIELD)
     ) {
       report(

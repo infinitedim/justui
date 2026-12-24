@@ -137,7 +137,7 @@ export function auditDictionary({ ts, placeholders }, file, text, partialEnglish
     if (typeof value !== 'string') continue;
     const isAutonym = file === autonymFile && field === autonymField;
     if (isAutonym) continue;
-    if (/[^\x00-\x7f]/.test(value)) report('FAIL', file, `Non-ASCII character in id dictionary field ${field}`);
+    if (/\P{ASCII}/u.test(value)) report('FAIL', file, `Non-ASCII character in id dictionary field ${field}`);
     auditProse(file, value, field, report);
   }
 }

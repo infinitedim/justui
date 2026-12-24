@@ -123,7 +123,7 @@ function checkRelativeTarget(file, url, line, isAsset, read, report) {
     );
     return;
   }
-  let found = false;
+  let found;
   if (normalized === docsRoot) {
     found = !isAsset && read(`${docsRoot}/index.mdx`) !== null;
   } else if (isAsset || posix.extname(normalized)) {

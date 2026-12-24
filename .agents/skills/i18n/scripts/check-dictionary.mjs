@@ -55,7 +55,9 @@ function readWorktree(root, file) {
       closeSync(fd);
     }
   } catch (error) {
-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw new Error(`Missing ${file}`);
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      throw new Error(`Missing ${file}`, { cause: error });
+    }
     throw error;
   }
 }

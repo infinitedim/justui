@@ -473,7 +473,7 @@ test("CLI escapes control bytes, rejects broken symlinks, re-checks on contract 
   write(root, "apps/docs/content/docs/en/ctrl\x1b\x7f\u0085.mdx", cleanGuide);
   const ctrlOut = check(root, 1, "--changed");
   assert.match(ctrlOut, /ctrl\\u001b\\u007f\\u0085\.mdx/i);
-  assert.doesNotMatch(ctrlOut, /[\x00-\x09\x0b-\x1f\x7f\u0080-\u009f]/);
+  assert.doesNotMatch(ctrlOut, /(?!\n)\p{Cc}/u);
   rmSync(join(root, "apps/docs/content/docs/en/ctrl\x1b\x7f\u0085.mdx"));
 
   rmSync(join(root, guidePage));
