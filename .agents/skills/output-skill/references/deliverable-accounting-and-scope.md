@@ -18,7 +18,7 @@ Before writing code, prose, or structured data, extract a concrete ledger:
    last items silently.
 4. **Verify 1:1 parity at close**: cross-check every ledger item against files
    written on disk or emitted sections, and use `--manifest` in
-   `scripts/check_output.mjs` when automating multi-file delivery checks.
+   `scripts/check_output.mts` when automating multi-file delivery checks.
 
 ## Full files vs targeted edits
 

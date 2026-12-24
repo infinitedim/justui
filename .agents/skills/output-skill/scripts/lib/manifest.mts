@@ -4,8 +4,13 @@
 
 import { lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { MAX_MANIFEST_BYTES, readRegularUtf8 } from "./io.mjs";
-import { makeFinding, safeText } from "./unicode.mjs";
+import { MAX_MANIFEST_BYTES, readRegularUtf8 } from "./io.mts";
+import { errorMessage, makeFinding, safeText } from "./unicode.mts";
+import type { Finding } from "./unicode.mts";
+
+export type Manifest = ReturnType<typeof prepareManifest>;
+type ManifestSpec = ReturnType<typeof parseManifestSpec>;
+type PendingTarget = { relPaths: string[]; present: boolean };
 
 const MANIFEST_KEYS = new Set([
   "schemaVersion",
@@ -15,14 +20,14 @@ const MANIFEST_KEYS = new Set([
   "expectedJsonKeys",
 ]);
 
-function isPlainObject(value) {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function validateStringArray(value, label) {
+function validateStringArray(value: unknown, label: string): string[] {
   if (
     !Array.isArray(value) ||
-    value.some((item) => typeof item !== "string" || item.trim() === "")
+    !value.every((item): item is string => typeof item === "string" && item.trim() !== "")
   ) {
     throw new Error(
       `--manifest: ${label} must be an array of nonempty strings`,
@@ -31,22 +36,21 @@ function validateStringArray(value, label) {
   return value;
 }
 
-function validateStringListMap(value, label) {
+function validateStringListMap(value: unknown, label: string): Record<string, string[]> {
   if (!isPlainObject(value)) {
     throw new Error(
       `--manifest: ${label} must be an object mapping file paths to string arrays`,
     );
   }
-  for (const [key, list] of Object.entries(value)) {
+  return Object.fromEntries(Object.entries(value).map(([key, list]) => {
     if (key.trim() === "")
       throw new Error(`--manifest: ${label} contains an empty path`);
-    validateStringArray(list, `${label}.${safeText(key)}`);
-  }
-  return value;
+    return [key, validateStringArray(list, `${label}.${safeText(key)}`)];
+  }));
 }
 
-function parseManifestSpec(rawJson) {
-  let parsed;
+function parseManifestSpec(rawJson: string) {
+  let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
   } catch (error) {
@@ -82,7 +86,7 @@ function parseManifestSpec(rawJson) {
   };
 }
 
-function validateRelativeTarget(relPath, fieldLabel = "target path") {
+function validateRelativeTarget(relPath: string, fieldLabel = "target path") {
   if (
     typeof relPath !== "string" ||
     relPath.trim() === "" ||
@@ -111,7 +115,7 @@ function validateRelativeTarget(relPath, fieldLabel = "target path") {
   return segments;
 }
 
-function assertInsideRoot(rootReal, targetReal, label) {
+function assertInsideRoot(rootReal: string, targetReal: string, label: string) {
   const rel = relative(rootReal, targetReal);
   if (
     rel === "" ||
@@ -123,7 +127,7 @@ function assertInsideRoot(rootReal, targetReal, label) {
   }
 }
 
-function resolveManifestDirectory(manifestDir) {
+function resolveManifestDirectory(manifestDir: string) {
   const manifestSt = lstatSync(manifestDir, { throwIfNoEntry: false });
   if (!manifestSt || manifestSt.isSymbolicLink() || !manifestSt.isDirectory()) {
     throw new Error(
@@ -133,7 +137,7 @@ function resolveManifestDirectory(manifestDir) {
   return realpathSync(manifestDir);
 }
 
-function resolveBaseDirectory(manifestReal, configuredBaseDir) {
+function resolveBaseDirectory(manifestReal: string, configuredBaseDir: string) {
   if (configuredBaseDir === ".") return manifestReal;
   const segments = validateRelativeTarget(configuredBaseDir, "baseDir");
   let cur = manifestReal;
@@ -155,10 +159,10 @@ function resolveBaseDirectory(manifestReal, configuredBaseDir) {
   return baseReal;
 }
 
-function resolveContainedFile(baseReal, relPath, segments) {
+function resolveContainedFile(baseReal: string, relPath: string, segments: string[]) {
   let cur = baseReal;
-  for (let i = 0; i < segments.length; i++) {
-    cur = join(cur, segments[i]);
+  for (const [i, segment] of segments.entries()) {
+    cur = join(cur, segment);
     const st = lstatSync(cur, { throwIfNoEntry: false });
     if (!st) return null;
     if (st.isSymbolicLink())
@@ -173,7 +177,7 @@ function resolveContainedFile(baseReal, relPath, segments) {
   return realTarget;
 }
 
-function resolveRefBase(manifestReal, configuredBaseDir, refRoot) {
+function resolveRefBase(manifestReal: string, configuredBaseDir: string, refRoot: string) {
   const parent = relative(refRoot, manifestReal);
   if (parent !== "")
     assertInsideRoot(refRoot, manifestReal, "manifest directory");
@@ -184,7 +188,7 @@ function resolveRefBase(manifestReal, configuredBaseDir, refRoot) {
   return segments;
 }
 
-function checkTargetContents(relPath, text, spec, findings) {
+function checkTargetContents(relPath: string, text: string, spec: ManifestSpec, findings: Finding[]) {
   if (text.length === 0) {
     findings.push(
       makeFinding(
@@ -199,7 +203,7 @@ function checkTargetContents(relPath, text, spec, findings) {
     );
   }
   if (Object.hasOwn(spec.expectedSymbols, relPath)) {
-    for (const symbol of spec.expectedSymbols[relPath]) {
+    for (const symbol of spec.expectedSymbols[relPath] ?? []) {
       if (!text.includes(symbol)) {
         findings.push(
           makeFinding(
@@ -216,12 +220,12 @@ function checkTargetContents(relPath, text, spec, findings) {
     }
   }
   if (Object.hasOwn(spec.expectedJsonKeys, relPath)) {
-    checkJsonKeys(relPath, text, spec.expectedJsonKeys[relPath], findings);
+    checkJsonKeys(relPath, text, spec.expectedJsonKeys[relPath] ?? [], findings);
   }
 }
 
-function checkJsonKeys(relPath, text, keys, findings) {
-  let parsed;
+function checkJsonKeys(relPath: string, text: string, keys: string[], findings: Finding[]) {
+  let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
@@ -232,7 +236,7 @@ function checkJsonKeys(relPath, text, keys, findings) {
         relPath,
         1,
         1,
-        `Target JSON invalid: ${error.message}`,
+        `Target JSON invalid: ${errorMessage(error)}`,
         "",
       ),
     );
@@ -269,7 +273,7 @@ function checkJsonKeys(relPath, text, keys, findings) {
   }
 }
 
-function absentTarget(relPath, present) {
+function absentTarget(relPath: string, present: boolean) {
   return present
     ? makeFinding(
         "FAIL",
@@ -292,25 +296,25 @@ function absentTarget(relPath, present) {
 }
 
 function indexTargets(
-  relPaths,
-  manifestReal,
-  configuredBaseDir,
-  refRoot,
-  findings,
+  relPaths: Set<string>,
+  manifestReal: string,
+  configuredBaseDir: string,
+  refRoot: string | undefined,
+  findings: Finding[],
 ) {
   const inRef = refRoot !== undefined;
-  const refBase = inRef
-    ? resolveRefBase(manifestReal, configuredBaseDir, refRoot)
-    : null;
-  const baseReal = inRef
-    ? null
-    : resolveBaseDirectory(manifestReal, configuredBaseDir);
-  const pending = new Map();
+  let resolveTarget: (relPath: string, segments: string[]) => string | null;
+  if (inRef) {
+    const base = resolveRefBase(manifestReal, configuredBaseDir, refRoot);
+    resolveTarget = (_, segments) => [...base, ...segments].join("/");
+  } else {
+    const base = resolveBaseDirectory(manifestReal, configuredBaseDir);
+    resolveTarget = (relPath, segments) => resolveContainedFile(base, relPath, segments);
+  }
+  const pending = new Map<string, PendingTarget>();
   for (const relPath of relPaths) {
     const segments = validateRelativeTarget(relPath);
-    const path = inRef
-      ? [...refBase, ...segments].join("/")
-      : resolveContainedFile(baseReal, relPath, segments);
+    const path = resolveTarget(relPath, segments);
     if (path === null) {
       findings.push(absentTarget(relPath, false));
       continue;
@@ -322,7 +326,7 @@ function indexTargets(
   return pending;
 }
 
-export function prepareManifest(manifestPath, { refRoot, stdin }) {
+export function prepareManifest(manifestPath: string, { refRoot, stdin }: { refRoot?: string; stdin?: boolean }) {
   const spec = parseManifestSpec(
     readRegularUtf8(manifestPath, "manifest", MAX_MANIFEST_BYTES),
   );
@@ -340,7 +344,7 @@ export function prepareManifest(manifestPath, { refRoot, stdin }) {
   }
 
   const manifestReal = resolveManifestDirectory(dirname(manifestPath));
-  const findings = [];
+  const findings: Finding[] = [];
   const pending = indexTargets(
     relPaths,
     manifestReal,
@@ -349,11 +353,11 @@ export function prepareManifest(manifestPath, { refRoot, stdin }) {
     findings,
   );
   return {
-    markPresent(path) {
+    markPresent(path: string) {
       const target = pending.get(path);
       if (target) target.present = true;
     },
-    checkFile(path, text) {
+    checkFile(path: string, text: string) {
       const target = pending.get(path);
       if (!target) return;
       for (const relPath of target.relPaths)

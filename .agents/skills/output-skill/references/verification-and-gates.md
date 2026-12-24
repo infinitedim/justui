@@ -1,12 +1,12 @@
 # Verification and Gates
 
 Output completeness is proven with deterministic checks and compiler or test
-runs, not by eyeballing a response. Run `scripts/check_output.mjs` alongside
+runs, not by eyeballing a response. Run `scripts/check_output.mts` alongside
 the target ecosystem's native toolchain before reporting completion.
 
-## Deterministic checker (`scripts/check_output.mjs`)
+## Deterministic checker (`scripts/check_output.mts`)
 
-Requires Node.js >= 20 LTS and uses Node standard library modules only (zero
+Requires Bun >= 1.5 or Node.js >= 24 and uses Node standard library modules only (zero
 third-party dependencies). Resolve `<skill_dir>` from the directory holding
 `SKILL.md`.
 
@@ -33,9 +33,9 @@ third-party dependencies). Resolve `<skill_dir>` from the directory holding
 ### Common invocations
 
 ```sh
-node .agents/skills/output-skill/scripts/check_output.mjs --changed --ascii --json
-node .agents/skills/output-skill/scripts/check_output.mjs --file src/a.ts --file src/b.ts --manifest deliverables.json
-printf '%s\n' "$RESPONSE" | node .agents/skills/output-skill/scripts/check_output.mjs --stdin --ext .md --strict
+bun .agents/skills/output-skill/scripts/check_output.mts --changed --ascii --json
+bun .agents/skills/output-skill/scripts/check_output.mts --file src/a.ts --file src/b.ts --manifest deliverables.json
+printf '%s\n' "$RESPONSE" | bun .agents/skills/output-skill/scripts/check_output.mts --stdin --ext .md --strict
 ```
 
 ### Exit codes and JSON schema
@@ -93,7 +93,7 @@ exits `2`.
 
 ## Reconciling with native toolchain checks
 
-`check_output.mjs` verifies textual, structural, and manifest completeness, not
+`check_output.mts` verifies textual, structural, and manifest completeness, not
 type safety or runtime correctness. Always pair it with:
 
 1. Compiler and static analyzer checks (`cargo clippy`, `dart analyze`, `tsc`).

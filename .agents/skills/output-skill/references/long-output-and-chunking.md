@@ -73,5 +73,5 @@ Contract rules:
    immediately at the named target without repeating prior files, restating
    introductions, or re-explaining finished sections.
 4. **Idempotent final check**: after chunk `Y of Y` finishes, cross-check all
-   `Y` deliverables against the initial ledger and run `check_output.mjs` on the
+   `Y` deliverables against the initial ledger and run `check_output.mts` on the
    assembled output.

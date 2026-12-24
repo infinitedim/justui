@@ -8,10 +8,10 @@ import {
   runChecker,
   runJson,
   SKILL_DIR,
-} from "./helpers.mjs";
+} from "./helpers.mts";
 
 test("detects placeholder comments and runtime stubs across languages", () => {
-  const cases = [
+  const cases: [string, string, string][] = [
     [".ts", "// ...\nexport const x = 1;\n", "placeholder-comment"],
     [".dart", "/* ... */\nvoid f() {}\n", "placeholder-comment"],
     [".py", "# rest of code\nx = 1\n", "placeholder-comment"],
@@ -83,8 +83,8 @@ test("enforces ticketed WARN vs unticketed FAIL for deferred markers", () => {
     1,
     "// TODO: add retry\n",
   );
-  assert.equal(unticketed.findings[0].rule, "untracked-deferred-marker");
-  assert.equal(unticketed.findings[0].severity, "FAIL");
+  assert.equal(unticketed.findings[0]?.rule, "untracked-deferred-marker");
+  assert.equal(unticketed.findings[0]?.severity, "FAIL");
 
   const ticketed =
     "// TODO(#123): remove after v2 sunset\n// FIXME(CORE-42): handle edge\n";
@@ -104,8 +104,8 @@ test("enforces ticketed WARN vs unticketed FAIL for deferred markers", () => {
 test("scans markdown fences with accurate line offsets, JSON, and pause checkpoints", () => {
   const fencedStub = "# Doc\n\n```rust\nfn x() {\n    todo!();\n}\n```\n";
   const fencedReport = runJson(["--stdin", "--ext", ".md"], 1, fencedStub);
-  assert.equal(fencedReport.findings[0].rule, "runtime-stub");
-  assert.equal(fencedReport.findings[0].line, 5);
+  assert.equal(fencedReport.findings[0]?.rule, "runtime-stub");
+  assert.equal(fencedReport.findings[0]?.line, 5);
 
   const nestedFence = "````markdown\n```ts\nexport const ok = 1;\n```\n````\n";
   assert.equal(
@@ -424,7 +424,7 @@ test("supports --dir, --changed, and --ref including deletions and binary skips"
   fx.write("src/new.rs", "fn stub() {\n    todo!();\n}\n");
   const changed = runJson(["--changed", "--root", fx.dir], 1);
   assert.equal(changed.summary.filesScanned, 1);
-  assert.equal(changed.findings[0].rule, "runtime-stub");
+  assert.equal(changed.findings[0]?.rule, "runtime-stub");
 
   const mdOut = runChecker(["--file", kept]);
   assert.equal(mdOut.status, 0);
@@ -436,7 +436,7 @@ test("handles unborn git repo --changed, TOML triple quotes, YAML apostrophes, a
   gitRun(fx.dir, "init");
   fx.write("draft.ts", "// TODO: implement\n");
   const unborn = runJson(["--changed", "--root", fx.dir], 1);
-  assert.equal(unborn.findings[0].rule, "untracked-deferred-marker");
+  assert.equal(unborn.findings[0]?.rule, "untracked-deferred-marker");
 
   const toml =
     'desc = """\n// TODO: inside toml string\n# ... inside string\n"""\nkey = "ok"\n';
@@ -444,7 +444,7 @@ test("handles unborn git repo --changed, TOML triple quotes, YAML apostrophes, a
 
   const yaml = "note: don't break\n# TODO: fix yaml key\n";
   assert.equal(
-    runJson(["--stdin", "--ext", ".yaml"], 1, yaml).findings[0].rule,
+    runJson(["--stdin", "--ext", ".yaml"], 1, yaml).findings[0]?.rule,
     "untracked-deferred-marker",
   );
 

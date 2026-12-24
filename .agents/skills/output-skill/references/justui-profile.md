@@ -22,7 +22,7 @@ always take precedence over this profile.
   `apps/docs/content`, and `apps/docs/test` permit zero bytes > `0x7F` (except
   intentional UTF-8 Han characters in `content/docs/cn/`,
   `src/lib/[a-z-]+-translations.ts`, and `src/lib/layout.shared.tsx`).
-- Use `--ascii` with `scripts/check_output.mjs` whenever checking code, CLI
+- Use `--ascii` with `scripts/check_output.mts` whenever checking code, CLI
   sources, English/Indonesian docs, or `.agents/` files; omit `--ascii` when
   scanning `cn` translation dictionaries (hidden Unicode checks still run).
 
@@ -65,8 +65,8 @@ always take precedence over this profile.
 ## 4. Repo verification commands
 
 ```sh
-node .agents/skills/output-skill/scripts/check_output.mjs --changed --ascii --json
-node .agents/skills/output-skill/scripts/check_output.mjs --dir .agents/skills/output-skill --ascii --strict --json
+bun .agents/skills/output-skill/scripts/check_output.mts --changed --ascii --json
+bun .agents/skills/output-skill/scripts/check_output.mts --dir .agents/skills/output-skill --ascii --strict --json
 dart run tools/check_hidden_unicode.dart
 git diff --check
 ```

@@ -14,8 +14,11 @@ import {
   realpathSync,
 } from "node:fs";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
-import { scanContent } from "./scanner.mjs";
-import { safeText } from "./unicode.mjs";
+import type { Manifest } from "./manifest.mts";
+import { scanContent } from "./scanner.mts";
+import { errorMessage, safeText } from "./unicode.mts";
+
+export type ScanResult = { scanned: number; findings: ReturnType<typeof scanContent> };
 
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 export const MAX_MANIFEST_BYTES = 1024 * 1024;
@@ -69,8 +72,8 @@ const GIT_FILTER_REGEXP =
   "^(filter\\..*\\.(clean|smudge|process|required)|diff\\..*\\.(textconv|command))$";
 
 export function readBoundedRegularBytes(
-  filePath,
-  flag,
+  filePath: string,
+  flag: string,
   maxBytes = MAX_TEXT_BYTES,
 ) {
   let fd = -1;
@@ -104,7 +107,7 @@ export function readBoundedRegularBytes(
       throw new Error("file grew while reading");
     return buf;
   } catch (error) {
-    throw new Error(`--${flag}: ${error.code ?? error.message}`, {
+    throw new Error(`--${flag}: ${error instanceof Error && "code" in error ? error.code ?? error.message : errorMessage(error)}`, {
       cause: error,
     });
   } finally {
@@ -112,7 +115,7 @@ export function readBoundedRegularBytes(
   }
 }
 
-export function decodeUtf8Strict(buf, label, { ignoreBOM = false } = {}) {
+export function decodeUtf8Strict(buf: Buffer, label: string, { ignoreBOM = false } = {}) {
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM });
   try {
     return decoder.decode(buf);
@@ -121,7 +124,7 @@ export function decodeUtf8Strict(buf, label, { ignoreBOM = false } = {}) {
   }
 }
 
-export function readRegularUtf8(filePath, flag, maxBytes = MAX_TEXT_BYTES) {
+export function readRegularUtf8(filePath: string, flag: string, maxBytes = MAX_TEXT_BYTES) {
   return decodeUtf8Strict(
     readBoundedRegularBytes(filePath, flag, maxBytes),
     `--${flag}`,
@@ -131,7 +134,7 @@ export function readRegularUtf8(filePath, flag, maxBytes = MAX_TEXT_BYTES) {
 export async function readBoundedStdin() {
   const chunks = [];
   let total = 0;
-  for await (const chunk of process.stdin) {
+  for await (const chunk of process.stdin as AsyncIterable<Buffer | string>) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.length;
     if (total > MAX_TEXT_BYTES) {
@@ -143,14 +146,14 @@ export async function readBoundedStdin() {
   return decodeUtf8Strict(Buffer.concat(chunks), "--stdin");
 }
 
-export function collectDirectoryFiles(dirPath) {
+export function collectDirectoryFiles(dirPath: string) {
   const rootStat = lstatSync(dirPath, { throwIfNoEntry: false });
   if (!rootStat || rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
     throw new Error("--dir: expected a regular non-symlink directory");
   }
   const rootReal = realpathSync(dirPath);
-  const files = [];
-  const walk = (cur, depth) => {
+  const files: { display: string; path: string }[] = [];
+  const walk = (cur: string, depth: number) => {
     if (depth > MAX_DIR_DEPTH)
       throw new Error(`--dir: exceeds ${MAX_DIR_DEPTH} directory depth limit`);
     const entries = readdirSync(cur, { withFileTypes: true }).sort((a, b) =>
@@ -179,7 +182,19 @@ export function collectDirectoryFiles(dirPath) {
   return files;
 }
 
-function readDisabledGitOverrides(root) {
+function isGitStatusOne(error: unknown) {
+  return error instanceof Error && "status" in error && error.status === 1;
+}
+
+function gitErrorDetail(error: unknown) {
+  if (error instanceof Error && "stderr" in error && Buffer.isBuffer(error.stderr)) {
+    const detail = error.stderr.toString("utf8").trim();
+    if (detail) return detail;
+  }
+  return errorMessage(error);
+}
+
+function readDisabledGitOverrides(root: string) {
   let raw;
   try {
     raw = execFileSync(
@@ -189,20 +204,20 @@ function readDisabledGitOverrides(root) {
     ).toString("utf8");
   } catch (error) {
     // `git config --get-regexp` exits 1 when zero matching keys exist.
-    if (error.status === 1) return [];
-    const detail = error.stderr?.toString("utf8").trim() || error.message;
+    if (isGitStatusOne(error)) return [];
+    const detail = gitErrorDetail(error);
     throw new Error(`git config failed: ${detail}`, { cause: error });
   }
   const args = [];
   for (const entry of raw.split("\0")) {
     if (!entry) continue;
-    const key = entry.split("\n")[0];
+    const [key = ""] = entry.split("\n");
     args.push("-c", key.endsWith(".required") ? `${key}=false` : `${key}=`);
   }
   return args;
 }
 
-function runGit(root, args, extraOverrides = []) {
+function runGit(root: string, args: string[], extraOverrides: string[] = []) {
   try {
     return execFileSync("git", [...GIT_BASE_OPTS, ...extraOverrides, ...args], {
       cwd: root,
@@ -211,12 +226,12 @@ function runGit(root, args, extraOverrides = []) {
       stdio: ["ignore", "pipe", "pipe"],
     });
   } catch (error) {
-    const detail = error.stderr?.toString("utf8").trim() || error.message;
+    const detail = gitErrorDetail(error);
     throw new Error(`git failed: ${detail}`, { cause: error });
   }
 }
 
-export function resolveGitRoot(rootArg) {
+export function resolveGitRoot(rootArg?: string) {
   const candidate = resolve(rootArg ?? process.cwd());
   const st = lstatSync(candidate, { throwIfNoEntry: false });
   if (!st || st.isSymbolicLink() || !st.isDirectory()) {
@@ -238,13 +253,13 @@ export function resolveGitRoot(rootArg) {
   return topReal;
 }
 
-function resolveGitWorktreeFile(root, rel) {
+function resolveGitWorktreeFile(root: string, rel: string) {
   const segments = rel.split("/").filter(Boolean);
   let cur = root;
-  for (let i = 0; i < segments.length; i++) {
-    if (segments[i] === "." || segments[i] === "..")
+  for (const [i, segment] of segments.entries()) {
+    if (segment === "." || segment === "..")
       throw new Error(`--changed: invalid worktree path ${safeText(rel)}`);
-    cur = join(cur, segments[i]);
+    cur = join(cur, segment);
     const st = lstatSync(cur, { throwIfNoEntry: false });
     if (!st) return null;
     if (st.isSymbolicLink())
@@ -265,7 +280,7 @@ function resolveGitWorktreeFile(root, rel) {
   return realTarget;
 }
 
-function hasGitHead(root, overrides) {
+function hasGitHead(root: string, overrides: string[]) {
   try {
     execFileSync(
       "git",
@@ -286,12 +301,12 @@ function hasGitHead(root, overrides) {
     return true;
   } catch (error) {
     // Exit 1 means an unborn repository without HEAD; anything else is fatal.
-    if (error.status === 1) return false;
-    throw new Error(`git rev-parse failed: ${error.message}`, { cause: error });
+    if (isGitStatusOne(error)) return false;
+    throw new Error(`git rev-parse failed: ${errorMessage(error)}`, { cause: error });
   }
 }
 
-function parseGitList(bytes, flag, strictPaths) {
+function parseGitList(bytes: Buffer, flag: string, strictPaths: boolean) {
   // Preserve a leading BOM when it is part of a filename.
   const text = strictPaths
     ? decodeUtf8Strict(bytes, `--${flag} path list`, { ignoreBOM: true })
@@ -299,9 +314,9 @@ function parseGitList(bytes, flag, strictPaths) {
   return text.split("\0").filter(Boolean);
 }
 
-export function scanGitChanged(root, ascii, manifest) {
+export function scanGitChanged(root: string, ascii: boolean, manifest: Manifest | null): ScanResult {
   const overrides = readDisabledGitOverrides(root);
-  const nulList = (args) =>
+  const nulList = (args: string[]) =>
     parseGitList(runGit(root, args, overrides), "changed", Boolean(manifest));
   const trackedArgs = hasGitHead(root, overrides)
     ? [
@@ -338,7 +353,7 @@ export function scanGitChanged(root, ascii, manifest) {
   return { scanned, findings };
 }
 
-export function scanGitRef(root, ref, ascii, manifest) {
+export function scanGitRef(root: string, ref: string, ascii: boolean, manifest: Manifest | null): ScanResult {
   if (ref.startsWith("-")) throw new Error("--ref cannot start with '-'");
   const overrides = readDisabledGitOverrides(root);
   const entries = runGit(root, ["ls-tree", "-r", "-z", ref, "--"], overrides);
@@ -347,7 +362,7 @@ export function scanGitRef(root, ref, ascii, manifest) {
   for (const entry of parseGitList(entries, "ref", Boolean(manifest))) {
     const tab = entry.indexOf("\t");
     if (tab === -1) continue;
-    const [mode, type, oid] = entry.slice(0, tab).split(" ");
+    const [mode, type, oid = ""] = entry.slice(0, tab).split(" ");
     const rel = entry.slice(tab + 1);
     if (type !== "blob" || (mode !== "100644" && mode !== "100755")) continue;
     if (!/^[0-9a-f]{40,64}$/i.test(oid)) continue;

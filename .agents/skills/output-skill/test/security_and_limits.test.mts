@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitRun, makeFixture, runChecker, runJson } from "./helpers.mjs";
+import { gitRun, makeFixture, runChecker, runJson } from "./helpers.mts";
 
 test("rejects symlinked dir/root/changed, malformed UTF-8, exact size caps, and prototype manifest keys", (t) => {
   const fx = makeFixture(t);

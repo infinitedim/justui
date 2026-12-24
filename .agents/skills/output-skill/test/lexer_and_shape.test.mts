@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { runChecker, runJson, SKILL_DIR } from "./helpers.mjs";
+import { runChecker, runJson, SKILL_DIR } from "./helpers.mts";
 
-function listMjsFiles(dir) {
+function listMtsFiles(dir: string): string[] {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...listMjsFiles(full));
-    else if (entry.isFile() && entry.name.endsWith(".mjs")) out.push(full);
+    if (entry.isDirectory()) out.push(...listMtsFiles(full));
+    else if (entry.isFile() && entry.name.endsWith(".mts")) out.push(full);
   }
   return out.sort();
 }
@@ -109,7 +109,7 @@ test("JS/TS regex literal after return keyword or comment preserves downstream s
 });
 
 test("all checker scripts stay under 400 lines per file and 60 lines per top-level function", () => {
-  const files = listMjsFiles(join(SKILL_DIR, "scripts"));
+  const files = listMtsFiles(join(SKILL_DIR, "scripts"));
   assert.ok(files.length >= 8);
   const oversizedFiles = [];
   const oversizedFns = [];
@@ -122,13 +122,13 @@ test("all checker scripts stay under 400 lines per file and 60 lines per top-lev
 
     let fnName = null;
     let fnStart = 0;
-    for (let i = 0; i < lines.length; i++) {
-      const m = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/.exec(lines[i]);
+    for (const [i, line] of lines.entries()) {
+      const m = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/.exec(line);
       if (fnName === null && m) {
-        fnName = m[1];
+        fnName = m[1] ?? null;
         fnStart = i + 1;
-        if (/^\S.*\}\s*$/.test(lines[i])) fnName = null;
-      } else if (fnName !== null && lines[i] === "}") {
+        if (/^\S.*\}\s*$/.test(line)) fnName = null;
+      } else if (fnName !== null && line === "}") {
         const len = i + 1 - fnStart + 1;
         if (len >= 60) oversizedFns.push(`${rel}:${fnStart}-${i + 1} ${fnName} (${len} lines)`);
         fnName = null;

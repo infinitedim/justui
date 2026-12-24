@@ -2,11 +2,14 @@
  * Unified content scanning entry point routing extensions to specialized scanners.
  */
 
-import { scanCode } from "./code_scanner.mjs";
-import { scanJson, scanMarkdown, scanProseLines } from "./markdown_scanner.mjs";
-import { scanUnicode } from "./unicode.mjs";
+import { scanCode } from "./code_scanner.mts";
+import type { CodeFamily } from "./code_scanner.mts";
+import { scanJson, scanMarkdown, scanProseLines } from "./markdown_scanner.mts";
+import { scanUnicode } from "./unicode.mts";
 
-const FAMILY_BY_EXT = {
+export type Family = CodeFamily | "json" | "jsonl";
+
+const FAMILY_BY_EXT: Partial<Record<string, Family>> = {
   ".rs": "rust", ".dart": "dart", ".ts": "c", ".tsx": "c", ".mts": "c",
   ".cts": "c", ".js": "c", ".jsx": "c", ".mjs": "c", ".cjs": "c",
   ".java": "c", ".go": "c", ".c": "c", ".cpp": "c", ".h": "c", ".hpp": "c",
@@ -18,12 +21,12 @@ const FAMILY_BY_EXT = {
   ".ndjson": "jsonl", ".diff": "diff", ".patch": "diff",
 };
 
-export function extFamily(ext) {
+export function extFamily(ext: string) {
   const normalized = ext.startsWith(".") ? ext.toLowerCase() : `.${ext.toLowerCase()}`;
   return FAMILY_BY_EXT[normalized] ?? null;
 }
 
-export function scanContent(text, ext, file, options = {}) {
+export function scanContent(text: string, ext: string, file: string, options: { ascii?: boolean } = {}) {
   const findings = scanUnicode(text, file, Boolean(options.ascii));
   const family = extFamily(ext);
   if (family === "json" || family === "jsonl") {

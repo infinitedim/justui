@@ -25,7 +25,7 @@ broken output.
 3. **Load only the references needed**: Open the routing table entries for the
    surfaces and failure modes involved. Never weaken checks or invent values to
    appear finished; report blockers or unrun checks honestly.
-4. **Verify deterministically before closing**: Run `scripts/check_output.mjs`
+4. **Verify deterministically before closing**: Run `scripts/check_output.mts`
    on changed or generated targets alongside native compilers, linters, and
    tests. Reconcile actual delivered counts against the locked ledger.
 
@@ -46,14 +46,14 @@ Review worked cases in [code and data](examples/code-and-data-before-after.md),
 
 ## Deterministic checker
 
-Run [check_output.mjs](scripts/check_output.mjs) (Node.js >= 20 LTS, zero
+Run [check_output.mts](scripts/check_output.mts) (Bun >= 1.5 or Node.js >= 24, zero
 third-party dependencies; exit `0` pass, `1` violations, `2` invalid input).
 Resolve `<skill_dir>` from the directory containing this `SKILL.md`:
 
 ```sh
-node .agents/skills/output-skill/scripts/check_output.mjs --changed --ascii --json
-node .agents/skills/output-skill/scripts/check_output.mjs --file src/a.ts --file src/b.ts --manifest deliverables.json
-printf '%s\n' "$RESPONSE" | node .agents/skills/output-skill/scripts/check_output.mjs --stdin --ext .md --strict
+bun .agents/skills/output-skill/scripts/check_output.mts --changed --ascii --json
+bun .agents/skills/output-skill/scripts/check_output.mts --file src/a.ts --file src/b.ts --manifest deliverables.json
+printf '%s\n' "$RESPONSE" | bun .agents/skills/output-skill/scripts/check_output.mts --stdin --ext .md --strict
 ```
 
 Include every manifest target in the selected content scan, including files

@@ -23,7 +23,7 @@ fields, error paths, lifecycle hooks, and balanced structures).
 - **Never emit JSON with comments or ellipsis**: `// ...`, `/* ... */`, and
   trailing `, ...` invalidate strict JSON parsers.
 - **Avoid truncated payloads**: verify opening and closing braces/brackets
-  match and parse the final artifact with `JSON.parse` or `scripts/check_output.mjs`.
+  match and parse the final artifact with `JSON.parse` or `scripts/check_output.mts`.
 - **Keep schema fields explicit**: when a field has no value, emit explicit
   `null` or the schema-defined status enum (`"UNAVAILABLE"`, `"SKIP"`) rather
   than dropping required keys.

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Deterministic completeness, placeholder, and encoding checker for output-skill.
  */
@@ -15,10 +15,13 @@ import {
   resolveGitRoot,
   scanGitChanged,
   scanGitRef,
-} from "./lib/io.mjs";
-import { prepareManifest } from "./lib/manifest.mjs";
-import { scanContent } from "./lib/scanner.mjs";
-import { safeText } from "./lib/unicode.mjs";
+} from "./lib/io.mts";
+import type { ScanResult } from "./lib/io.mts";
+import { prepareManifest } from "./lib/manifest.mts";
+import type { Manifest } from "./lib/manifest.mts";
+import { scanContent } from "./lib/scanner.mts";
+import { errorMessage, safeText } from "./lib/unicode.mts";
+import type { Finding } from "./lib/unicode.mts";
 
 const SCHEMA_VERSION = 1;
 const REPEATABLE_FLAGS = new Set(["file"]);
@@ -36,9 +39,12 @@ const OPTIONS = {
   ascii: { type: "boolean" },
   json: { type: "boolean" },
   help: { type: "boolean" },
-};
+} as const;
 
-const USAGE = `Usage: node check_output.mjs <mode> [options]
+type CliValues = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>["values"];
+export type OutputReport = Awaited<ReturnType<typeof evaluateRun>>;
+
+const USAGE = `Usage: bun check_output.mts <mode> [options]
 
 Modes (select exactly one):
   --file <path>          Inspect an explicit regular file (repeatable)
@@ -59,7 +65,7 @@ Options:
 Exit codes: 0 passed, 1 violations or missing manifest item, 2 input or I/O error.
 `;
 
-function validateOptionValues(values) {
+function validateOptionValues(values: CliValues) {
   const modes = [
     values.file?.length ? "file" : null,
     values.dir !== undefined ? "dir" : null,
@@ -70,8 +76,8 @@ function validateOptionValues(values) {
   if (modes.length !== 1) {
     throw new Error("select exactly one mode: --file, --dir, --stdin, --changed, or --ref");
   }
-  for (const name of ["dir", "ref", "root", "manifest", "ext"]) {
-    if (values[name] !== undefined && values[name].trim() === "") {
+  for (const name of ["dir", "ref", "root", "manifest", "ext"] as const) {
+    if (values[name]?.trim() === "") {
       throw new Error(`--${name} requires a nonempty value`);
     }
   }
@@ -88,7 +94,7 @@ function validateOptionValues(values) {
   return values;
 }
 
-function parseCli(argv) {
+function parseCli(argv: string[]) {
   let parsed;
   try {
     parsed = parseArgs({ args: argv, options: OPTIONS, tokens: true, allowPositionals: false });
@@ -107,7 +113,9 @@ function parseCli(argv) {
   return validateOptionValues(parsed.values);
 }
 
-async function scanTargets(values, ascii, gitRoot, manifest) {
+async function scanTargets(
+  values: CliValues, ascii: boolean, gitRoot: string | undefined, manifest: Manifest | null,
+): Promise<ScanResult> {
   if (values.file) {
     const findings = [];
     for (const fileArg of values.file) {
@@ -136,11 +144,14 @@ async function scanTargets(values, ascii, gitRoot, manifest) {
     const ext = values.ext ? (values.ext.startsWith(".") ? values.ext : `.${values.ext}`) : ".md";
     return { scanned: 1, findings: scanContent(await readBoundedStdin(), ext, "<stdin>", { ascii }) };
   }
-  if (values.changed) return scanGitChanged(gitRoot, ascii, manifest);
-  return scanGitRef(gitRoot, values.ref, ascii, manifest);
+  if (gitRoot !== undefined) {
+    if (values.changed) return scanGitChanged(gitRoot, ascii, manifest);
+    if (values.ref !== undefined) return scanGitRef(gitRoot, values.ref, ascii, manifest);
+  }
+  throw new Error("missing scan target");
 }
 
-async function evaluateRun(values) {
+async function evaluateRun(values: CliValues) {
   const ascii = Boolean(values.ascii);
   const strict = Boolean(values.strict);
   const gitRoot = values.changed || values.ref !== undefined ? resolveGitRoot(values.root) : undefined;
@@ -152,14 +163,14 @@ async function evaluateRun(values) {
   const manifestReport = manifest?.report() ?? null;
   if (manifestReport) findings.push(...manifestReport.findings);
 
-  const normalized = findings.map((item) =>
+  const normalized = findings.map((item): Finding =>
     strict && item.severity === "WARN" ? { ...item, severity: "FAIL" } : item,
   );
   const errors = normalized.filter((f) => f.severity === "FAIL").length;
   const warnings = normalized.filter((f) => f.severity === "WARN").length;
   return {
     schemaVersion: SCHEMA_VERSION,
-    status: errors > 0 ? "FAIL" : warnings > 0 ? "WARN" : "PASS",
+    status: errors > 0 ? ("FAIL" as const) : warnings > 0 ? ("WARN" as const) : ("PASS" as const),
     strict,
     ascii,
     summary: { filesScanned: scanned, errors, warnings },
@@ -168,7 +179,7 @@ async function evaluateRun(values) {
   };
 }
 
-function renderMarkdown(report) {
+function renderMarkdown(report: OutputReport) {
   const lines = [
     "# Output completeness report",
     "",
@@ -197,6 +208,6 @@ try {
     process.exitCode = report.status === "FAIL" ? 1 : 0;
   }
 } catch (error) {
-  process.stderr.write(`check_output: ${safeText(error.message)}\n`);
+  process.stderr.write(`check_output: ${safeText(errorMessage(error))}\n`);
   process.exitCode = 2;
 }

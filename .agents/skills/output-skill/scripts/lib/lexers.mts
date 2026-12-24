@@ -9,14 +9,23 @@ const REGEX_PREV_KEYWORDS = new Set([
   "else", "do", "in", "of", "new",
 ]);
 
-function isIdentChar(ch) {
+export type LexicalComment = { offset: number; body: string };
+export type CStyle = "c" | "rust" | "dart";
+type RegexCache = { out: Set<number>; inside: Set<number> };
+type Extraction = {
+  comments: LexicalComment[];
+  code: string;
+  rawThrows: { offset: number; excerpt: string }[];
+};
+
+function isIdentChar(ch: string) {
   return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || (ch >= "0" && ch <= "9") || ch === "_" || ch === "$";
 }
 
-function readQuoted(text, start, quote, allowMultiline) {
+function readQuoted(text: string, start: number, quote: string, allowMultiline: boolean) {
   let i = start + 1;
   while (i < text.length) {
-    const ch = text[i];
+    const ch = text.charAt(i);
     if (ch === "\\") {
       i = Math.min(i + 2, text.length);
       continue;
@@ -28,7 +37,7 @@ function readQuoted(text, start, quote, allowMultiline) {
   return i;
 }
 
-function readTripleQuoted(text, start, delim, raw) {
+function readTripleQuoted(text: string, start: number, delim: string, raw: boolean) {
   let i = start + delim.length;
   while (i < text.length) {
     if (!raw && text[i] === "\\") {
@@ -41,7 +50,7 @@ function readTripleQuoted(text, start, delim, raw) {
   return text.length;
 }
 
-function readRawSingleQuoted(text, start, quote) {
+function readRawSingleQuoted(text: string, start: number, quote: string) {
   let i = start;
   while (i < text.length) {
     if (text[i] === quote) return i + 1;
@@ -51,7 +60,7 @@ function readRawSingleQuoted(text, start, quote) {
   return i;
 }
 
-function readRustRawString(text, start) {
+function readRustRawString(text: string, start: number) {
   const match = /^r(#*)"/.exec(text.slice(start, start + 64));
   if (!match) return 0;
   const close = `"${match[1]}`;
@@ -59,7 +68,7 @@ function readRustRawString(text, start) {
   return end === -1 ? text.length : end + close.length;
 }
 
-function isRustCharLiteral(text, start) {
+function isRustCharLiteral(text: string, start: number) {
   if (text[start + 1] === "\\") {
     const end = text.indexOf("'", start + 2);
     return end !== -1 && end - start <= 5 ? end + 1 : 0;
@@ -69,20 +78,20 @@ function isRustCharLiteral(text, start) {
     : 0;
 }
 
-function canStartRegex(prevSig, prevWord) {
+function canStartRegex(prevSig: string, prevWord: string) {
   return "(,=:[!&|?{};\n".includes(prevSig) || REGEX_PREV_KEYWORDS.has(prevWord);
 }
 
-function readRegexLiteral(text, start, prevSig, prevWord, deadCache) {
+function readRegexLiteral(text: string, start: number, prevSig: string, prevWord: string, deadCache: RegexCache) {
   if (!canStartRegex(prevSig, prevWord)) return 0;
   let i = start + 1;
   let inClass = false;
-  const visitedOut = [];
-  const visitedIn = [];
+  const visitedOut: number[] = [];
+  const visitedIn: number[] = [];
   while (i < text.length) {
     if ((inClass ? deadCache.inside : deadCache.out).has(i)) break;
     (inClass ? visitedIn : visitedOut).push(i);
-    const ch = text[i];
+    const ch = text.charAt(i);
     if (ch === "\\") {
       const next = text[i + 1];
       if (next === undefined || next === "\n" || next === "\r") break;
@@ -100,10 +109,10 @@ function readRegexLiteral(text, start, prevSig, prevWord, deadCache) {
   return 0;
 }
 
-function readDartString(text, i) {
-  const ch = text[i];
+function readDartString(text: string, i: number) {
+  const ch = text.charAt(i);
   if (ch === "r" && (text[i + 1] === "'" || text[i + 1] === '"')) {
-    const q = text[i + 1];
+    const q = text.charAt(i + 1);
     if (text.startsWith(q.repeat(3), i + 1)) return readTripleQuoted(text, i + 1, q.repeat(3), true);
     return readRawSingleQuoted(text, i + 2, q);
   }
@@ -114,7 +123,10 @@ function readDartString(text, i) {
   return 0;
 }
 
-function readSlashToken(text, i, mode, prevSig, prevWord, comments, deadCache) {
+function readSlashToken(
+  text: string, i: number, mode: CStyle, prevSig: string, prevWord: string,
+  comments: LexicalComment[], deadCache: RegexCache,
+) {
   const next = text[i + 1];
   if (next === "/") {
     const end = text.indexOf("\n", i + 2);
@@ -135,8 +147,8 @@ function readSlashToken(text, i, mode, prevSig, prevWord, comments, deadCache) {
   return null;
 }
 
-function readStringToken(text, i, mode) {
-  const ch = text[i];
+function readStringToken(text: string, i: number, mode: CStyle) {
+  const ch = text.charAt(i);
   const next = text[i + 1];
   if (mode === "dart") {
     const dartStop = readDartString(text, i);
@@ -159,10 +171,10 @@ function readStringToken(text, i, mode) {
   return null;
 }
 
-export function extractCStyle(text, mode) {
-  const comments = [];
+export function extractCStyle(text: string, mode: CStyle): Extraction {
+  const comments: LexicalComment[] = [];
   const rawThrows = [];
-  const deadCache = { out: new Set(), inside: new Set() };
+  const deadCache: RegexCache = { out: new Set(), inside: new Set() };
   let code = "";
   let prevSig = "\n";
   let prevWord = "";
@@ -177,7 +189,7 @@ export function extractCStyle(text, mode) {
       i = token.nextIndex;
       continue;
     }
-    const ch = text[i];
+    const ch = text.charAt(i);
     if (ch === "\n") {
       deadCache.out.clear();
       deadCache.inside.clear();
@@ -185,7 +197,7 @@ export function extractCStyle(text, mode) {
     if (mode !== "rust" && ch === "t" && text.startsWith("throw", i)) {
       NOT_IMPLEMENTED_THROW.lastIndex = i;
       const hit = NOT_IMPLEMENTED_THROW.exec(text);
-      if (hit && NOT_IMPLEMENTED_WORDS.test(hit[2])) rawThrows.push({ offset: i, excerpt: hit[0] });
+      if (hit && NOT_IMPLEMENTED_WORDS.test(hit[2] ?? "")) rawThrows.push({ offset: i, excerpt: hit[0] });
     }
     if (isIdentChar(ch)) {
       prevWord = isIdentChar(text[i - 1] ?? "") ? prevWord + ch : ch;
@@ -200,11 +212,11 @@ export function extractCStyle(text, mode) {
   return { comments, code, rawThrows };
 }
 
-export function extractHashStyle(text, allowTripleQuotes) {
-  const comments = [];
+export function extractHashStyle(text: string, allowTripleQuotes: boolean): Extraction {
+  const comments: LexicalComment[] = [];
   let code = "";
   for (let i = 0; i < text.length; ) {
-    const ch = text[i];
+    const ch = text.charAt(i);
     const triplePrefix = allowTripleQuotes && /^[rRbBfFuU]{0,2}(?:"""|''')/.exec(text.slice(i, i + 5));
     if (triplePrefix) {
       const delim = triplePrefix[0].slice(-3);
@@ -230,8 +242,8 @@ export function extractHashStyle(text, allowTripleQuotes) {
   return { comments, code, rawThrows: [] };
 }
 
-export function extractSqlStyle(text) {
-  const comments = [];
+export function extractSqlStyle(text: string): Extraction {
+  const comments: LexicalComment[] = [];
   let code = "";
   for (let i = 0; i < text.length; ) {
     if (text[i] === "-" && text[i + 1] === "-") {
@@ -258,8 +270,8 @@ export function extractSqlStyle(text) {
   return { comments, code, rawThrows: [] };
 }
 
-export function extractHtmlComments(text) {
-  const comments = [];
+export function extractHtmlComments(text: string): Extraction {
+  const comments: LexicalComment[] = [];
   let code = "";
   for (let i = 0; i < text.length; ) {
     if (text.startsWith("<!--", i)) {

@@ -7,8 +7,15 @@ import {
   extractHashStyle,
   extractHtmlComments,
   extractSqlStyle,
-} from "./lexers.mjs";
-import { lineIndexOffsets, makeFinding, offsetToLineCol } from "./unicode.mjs";
+} from "./lexers.mts";
+import type { CStyle, LexicalComment } from "./lexers.mts";
+import { lineIndexOffsets, makeFinding, offsetToLineCol } from "./unicode.mts";
+import type { Finding } from "./unicode.mts";
+
+export type CodeFamily =
+  | CStyle | "python" | "python-stub" | "toml" | "hash" | "sql"
+  | "html" | "markdown" | "text" | "diff";
+type PythonScope = { kind: "class" | "def"; indent: number; isAbstract: boolean };
 
 const PLACEHOLDER_COMMENT_PATTERNS = [
   /^\.{3,}(?:\s+(?:rest|more|remaining|existing|unchanged|etc|code|logic|implementation|handlers?|fields?|methods?|variants?|items?|lines?))?\.?$/i,
@@ -28,16 +35,19 @@ const DEFERRED_MARKER = /\b(TODO|FIXME|TBD|XXX)\b/g;
 
 export { extractHtmlComments };
 
-function trimCommentBody(body) {
+function trimCommentBody(body: string) {
   let start = 0;
   let end = body.length;
-  const isEdge = (ch) => ch === "*" || ch === "/" || ch === "!" || ch === "-" || ch.trim() === "";
-  while (start < end && isEdge(body[start])) start++;
-  while (end > start && isEdge(body[end - 1])) end--;
+  const isEdge = (ch: string) => ch === "*" || ch === "/" || ch === "!" || ch === "-" || ch.trim() === "";
+  while (start < end && isEdge(body.charAt(start))) start++;
+  while (end > start && isEdge(body.charAt(end - 1))) end--;
   return body.slice(start, end);
 }
 
-export function auditComments(comments, starts, file, baseLine, findings) {
+export function auditComments(
+  comments: LexicalComment[], starts: ReturnType<typeof lineIndexOffsets>,
+  file: string, baseLine: number, findings: Finding[],
+) {
   for (const comment of comments) {
     const cleaned = trimCommentBody(comment.body);
     const { line, column } = offsetToLineCol(starts, comment.offset);
@@ -67,30 +77,31 @@ export function auditComments(comments, starts, file, baseLine, findings) {
   }
 }
 
-function leadingSpaces(line) {
+function leadingSpaces(line: string) {
   let count = 0;
   while (count < line.length && (line[count] === " " || line[count] === "\t")) count++;
   return count;
 }
 
-function popScopesForLine(scopes, indent, trimmed) {
-  while (scopes.length > 0) {
-    const top = scopes[scopes.length - 1];
+function popScopesForLine(scopes: PythonScope[], indent: number, trimmed: string) {
+  while (true) {
+    const top = scopes.at(-1);
+    if (!top) break;
     const closesDefHeader = top.kind === "def" && indent === top.indent && /^[)\]]/.test(trimmed);
     if (indent > top.indent || closesDefHeader) break;
     scopes.pop();
   }
 }
 
-function computePythonAbstractMask(lines) {
+function computePythonAbstractMask(lines: readonly string[]) {
   const mask = new Uint8Array(lines.length);
-  const scopes = [];
+  const scopes: PythonScope[] = [];
   let decIndent = -1;
   let decAbstract = false;
-  for (let idx = 0; idx < lines.length; idx++) {
-    const trimmed = lines[idx].trim();
+  for (const [idx, line] of lines.entries()) {
+    const trimmed = line.trim();
     if (!trimmed) continue;
-    const indent = leadingSpaces(lines[idx]);
+    const indent = leadingSpaces(line);
     if (trimmed.startsWith("@")) {
       decAbstract = indent === decIndent ? decAbstract || /^@(?:overload|abstractmethod)\b/.test(trimmed) : /^@(?:overload|abstractmethod)\b/.test(trimmed);
       decIndent = indent;
@@ -120,7 +131,10 @@ function computePythonAbstractMask(lines) {
   return mask;
 }
 
-function auditCodeLine(lineText, isAbstractPy, family, file, lineNum, findings) {
+function auditCodeLine(
+  lineText: string, isAbstractPy: boolean, family: CodeFamily,
+  file: string, lineNum: number, findings: Finding[],
+) {
   if (/^\s*\.\.\.\s*$/.test(lineText)) {
     const allowStub = family === "python-stub" || (family === "python" && isAbstractPy);
     if (!allowStub) {
@@ -139,15 +153,15 @@ function auditCodeLine(lineText, isAbstractPy, family, file, lineNum, findings) 
   }
 }
 
-function auditCodeLines(code, family, file, baseLine, findings) {
+function auditCodeLines(code: string, family: CodeFamily, file: string, baseLine: number, findings: Finding[]) {
   const lines = code.split(/\r?\n/);
   const pyAbstract = family === "python" ? computePythonAbstractMask(lines) : null;
-  for (let idx = 0; idx < lines.length; idx++) {
-    auditCodeLine(lines[idx], Boolean(pyAbstract?.[idx]), family, file, baseLine + idx, findings);
+  for (const [idx, line] of lines.entries()) {
+    auditCodeLine(line, Boolean(pyAbstract?.[idx]), family, file, baseLine + idx, findings);
   }
 }
 
-export function scanCode(text, family, file, baseLine, findings) {
+export function scanCode(text: string, family: CodeFamily, file: string, baseLine: number, findings: Finding[]) {
   const starts = lineIndexOffsets(text);
   let extracted;
   if (family === "c" || family === "rust" || family === "dart") {
