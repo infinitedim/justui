@@ -23,31 +23,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           token: ${{ secrets.GITHUB_TOKEN }}
           # persist-credentials needed to push the release PR branch (never main)
           persist-credentials: true
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: "apps/docs/package.json"
-          # Release builds never restore a cache (cache poisoning).
-          no-cache: true
-
-      - name: Install root dependencies
-        run: bun ci
-
-      - name: Setup Flutter SDK
-        # Same installer as CI: the .fvmrc release, SHA-256 checked, no cache.
-        run: |
-          root="$(bash apps/docs/scripts/install-flutter.sh "$RUNNER_TEMP/flutter-sdk")"
-          echo "$root/bin" >> "$GITHUB_PATH"
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
-        with:
-          toolchain: "1.98.1"
 
       - name: Check for pending changesets
         id: check-changesets
@@ -55,10 +34,42 @@ jobs:
           NPM_COUNT=$(find .changeset -maxdepth 1 -name "*.md" ! -name "README.md" 2>/dev/null | wc -l | tr -d ' ')
           POLY_COUNT=$(find .changeset-polyglot -maxdepth 1 -name "*.md" ! -name "README.md" 2>/dev/null | wc -l | tr -d ' ')
           TOTAL_COUNT=$((NPM_COUNT + POLY_COUNT))
-          echo "npm_count=$NPM_COUNT" >> $GITHUB_OUTPUT
-          echo "poly_count=$POLY_COUNT" >> $GITHUB_OUTPUT
-          echo "total_count=$TOTAL_COUNT" >> $GITHUB_OUTPUT
-          echo "Pending changesets — npm: $NPM_COUNT, polyglot: $POLY_COUNT, total: $TOTAL_COUNT"
+          echo "npm_count=$NPM_COUNT" >> "$GITHUB_OUTPUT"
+          echo "poly_count=$POLY_COUNT" >> "$GITHUB_OUTPUT"
+          echo "total_count=$TOTAL_COUNT" >> "$GITHUB_OUTPUT"
+          echo "Pending changesets -- npm: $NPM_COUNT, polyglot: $POLY_COUNT, total: $TOTAL_COUNT"
+
+      - name: Fetch full git history
+        if: steps.check-changesets.outputs.total_count != '0'
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            git fetch --unshallow || true
+          fi
+
+      - name: Setup Bun
+        if: steps.check-changesets.outputs.total_count != '0'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: "apps/docs/package.json"
+          # Release builds never restore a cache (cache poisoning).
+          no-cache: true
+
+      - name: Install root dependencies
+        if: steps.check-changesets.outputs.total_count != '0'
+        run: bun ci
+
+      - name: Setup Flutter SDK
+        if: steps.check-changesets.outputs.total_count != '0'
+        # Same installer as CI: the .fvmrc release, SHA-256 checked, no cache.
+        run: |
+          root="$(bash apps/docs/scripts/install-flutter.sh "$RUNNER_TEMP/flutter-sdk")"
+          echo "$root/bin" >> "$GITHUB_PATH"
+
+      - name: Install Rust toolchain
+        if: steps.check-changesets.outputs.total_count != '0'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: "1.98.1"
 
       - name: Apply Dart package version bumps
         if: steps.check-changesets.outputs.poly_count != '0'

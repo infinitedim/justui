@@ -8,6 +8,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   # Job 1: Validasi dan testing Dart & Flutter Packages (Melos)
   dart-flutter-ci:
@@ -25,32 +29,76 @@ jobs:
         with:
           bun-version-file: "apps/docs/package.json"
 
+      - name: Resolve Flutter release
+        id: flutter-release
+        run: |
+          set -euo pipefail
+          release="$(bun apps/docs/scripts/flutter-release.ts)"
+          read -r version url sha256 <<<"$release"
+          if [ -z "$version" ] || [ -z "$url" ] || [ -z "$sha256" ]; then
+            echo "Failed to resolve Flutter release" >&2
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "url=$url"
+            echo "sha256=$sha256"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore Flutter SDK archive cache
+        id: flutter-sdk-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/flutter-archive-cache
+          key: ${{ runner.os }}-flutter-sdk-${{ steps.flutter-release.outputs.version }}-${{ steps.flutter-release.outputs.sha256 }}
+
       - name: Set up Flutter SDK
         # Third-party Flutter setup actions pull actions/cache by tag, which
         # the repo's full-SHA pinning policy rejects. This installs the
         # release .fvmrc names ("stable") and checks the archive SHA-256
         # against Flutter's official release index.
+        env:
+          FLUTTER_VERSION: ${{ steps.flutter-release.outputs.version }}
+          FLUTTER_URL: ${{ steps.flutter-release.outputs.url }}
+          FLUTTER_SHA: ${{ steps.flutter-release.outputs.sha256 }}
         run: |
-          root="$(bash apps/docs/scripts/install-flutter.sh "$RUNNER_TEMP/flutter-sdk")"
+          root="$(FLUTTER_ARCHIVE_CACHE_DIR="$RUNNER_TEMP/flutter-archive-cache" bash apps/docs/scripts/install-flutter.sh "$RUNNER_TEMP/flutter-sdk" "$FLUTTER_VERSION" "$FLUTTER_URL" "$FLUTTER_SHA")"
           echo "$root/bin" >> "$GITHUB_PATH"
           echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
 
-      - name: Install Dart & global tools
-        run: |
-          dart pub global activate melos
+      - name: Save Flutter SDK archive cache
+        if: github.event_name == 'push' && steps.flutter-sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/flutter-archive-cache
+          key: ${{ runner.os }}-flutter-sdk-${{ steps.flutter-release.outputs.version }}-${{ steps.flutter-release.outputs.sha256 }}
 
-      - name: Bootstrap Monorepo
+      - name: Restore Pub cache
+        id: pub-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ steps.flutter-release.outputs.version }}-${{ hashFiles('pubspec.lock') }}
+
+      - name: Install workspace dependencies
         run: |
-          melos bootstrap
+          dart pub get --enforce-lockfile
+
+      - name: Save Pub cache
+        if: github.event_name == 'push' && steps.pub-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ steps.flutter-release.outputs.version }}-${{ hashFiles('pubspec.lock') }}
 
       - name: Verify Formatting
         run: |
           dart format --output=none --set-exit-if-changed .
 
       - name: Static Analysis
+        # All 4 workspace packages declare flutter: sdk: flutter.
         run: |
-          melos exec --flutter -- "flutter analyze ."
-          melos exec --no-flutter -- "dart analyze ."
+          dart run melos exec --flutter -- "flutter analyze ."
 
       - name: Check Hidden Unicode
         run: |
@@ -74,9 +122,9 @@ jobs:
           bash -n tools/*.sh
 
       - name: Run Tests
+        # All 4 workspace packages declare flutter: sdk: flutter.
         run: |
-          melos exec --flutter --dir-exists="test" -- "flutter test --exclude-tags golden"
-          melos exec --no-flutter --dir-exists="test" -- "dart test"
+          dart run melos exec --flutter --dir-exists="test" -- "flutter test --no-pub --exclude-tags golden"
 
   # Job 1b: the Flutter bridge bundle (apps/showcase, Wasm) for the docs
   showcase-web:
@@ -94,28 +142,108 @@ jobs:
         with:
           bun-version-file: "apps/docs/package.json"
 
+      - name: Resolve Flutter release
+        id: flutter-release
+        run: |
+          set -euo pipefail
+          release="$(bun apps/docs/scripts/flutter-release.ts)"
+          read -r version url sha256 <<<"$release"
+          if [ -z "$version" ] || [ -z "$url" ] || [ -z "$sha256" ]; then
+            echo "Failed to resolve Flutter release" >&2
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "url=$url"
+            echo "sha256=$sha256"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore Flutter SDK archive cache
+        id: flutter-sdk-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/flutter-archive-cache
+          key: ${{ runner.os }}-flutter-sdk-${{ steps.flutter-release.outputs.version }}-${{ steps.flutter-release.outputs.sha256 }}
+
       - name: Set up Flutter SDK
         # Third-party Flutter setup actions pull actions/cache by tag, which
         # the repo's full-SHA pinning policy rejects. This installs the
         # release .fvmrc names ("stable") and checks the archive SHA-256
         # against Flutter's official release index.
+        env:
+          FLUTTER_VERSION: ${{ steps.flutter-release.outputs.version }}
+          FLUTTER_URL: ${{ steps.flutter-release.outputs.url }}
+          FLUTTER_SHA: ${{ steps.flutter-release.outputs.sha256 }}
         run: |
-          root="$(bash apps/docs/scripts/install-flutter.sh "$RUNNER_TEMP/flutter-sdk")"
+          root="$(FLUTTER_ARCHIVE_CACHE_DIR="$RUNNER_TEMP/flutter-archive-cache" bash apps/docs/scripts/install-flutter.sh "$RUNNER_TEMP/flutter-sdk" "$FLUTTER_VERSION" "$FLUTTER_URL" "$FLUTTER_SHA")"
           echo "$root/bin" >> "$GITHUB_PATH"
           echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: Save Flutter SDK archive cache
+        if: github.event_name == 'push' && steps.flutter-sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/flutter-archive-cache
+          key: ${{ runner.os }}-flutter-sdk-${{ steps.flutter-release.outputs.version }}-${{ steps.flutter-release.outputs.sha256 }}
+
+      - name: Restore Pub cache
+        id: pub-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ steps.flutter-release.outputs.version }}-${{ hashFiles('pubspec.lock') }}
+
+      - name: Install showcase dependencies
+        run: |
+          cd apps/showcase
+          flutter pub get --enforce-lockfile
+
+      - name: Save Pub cache
+        if: github.event_name == 'push' && steps.pub-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ steps.flutter-release.outputs.version }}-${{ hashFiles('pubspec.lock') }}
 
       - name: Showcase golden tests
         run: |
           cd apps/showcase
-          flutter pub get --enforce-lockfile
-          flutter test --tags golden
+          flutter test --tags golden --no-pub
+
+      - name: Compute Flutter bundle cache key
+        id: bundle-key
+        env:
+          FLUTTER_VERSION: ${{ steps.flutter-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          key="$(bun apps/docs/scripts/flutter-cache-key.ts "$FLUTTER_VERSION")"
+          if [ -z "$key" ]; then
+            echo "Failed to compute Flutter bundle cache key" >&2
+            exit 1
+          fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Flutter bundle cache
+        id: flutter-bundle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/docs/public/flutter
+          key: ${{ runner.os }}-flutter-bundle-${{ steps.bundle-key.outputs.key }}
 
       - name: Build the bridge bundle
+        if: steps.flutter-bundle-cache.outputs.cache-hit != 'true'
         run: |
           cd apps/docs
           FLUTTER_BIN="$(command -v flutter)" bun scripts/build-flutter.ts
 
-      - name: Verify the bundle budget
+      - name: Verify the bundle budget (fresh build)
+        if: steps.flutter-bundle-cache.outputs.cache-hit != 'true'
+        run: |
+          cd apps/docs
+          bun scripts/check-flutter-budget.ts --verify-only
+
+      - name: Verify the bundle budget (cached bundle)
+        if: steps.flutter-bundle-cache.outputs.cache-hit == 'true'
         run: |
           cd apps/docs
           bun scripts/check-flutter-budget.ts
@@ -123,6 +251,13 @@ jobs:
       - name: Audit Mobile Web bundle
         run: |
           bun .agents/skills/flutter-expert/scripts/analyze_web_bundle.mts apps/docs/public/flutter --fail-on fail
+
+      - name: Save Flutter bundle cache
+        if: github.event_name == 'push' && steps.flutter-bundle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/docs/public/flutter
+          key: ${{ runner.os }}-flutter-bundle-${{ steps.bundle-key.outputs.key }}
 
       - name: Upload the bridge bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -132,11 +267,9 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # Job 2: Validasi dan testing Next.js Documentation Portal (Bun)
-  nextjs-ci:
+  # Job 2a: Next.js checks, unit tests, build, and bundle budget (no Flutter wait)
+  docs-check-build:
     runs-on: ubuntu-latest
-    # The e2e suite mounts the live Flutter parts from this bundle.
-    needs: showcase-web
     permissions:
       contents: read
     steps:
@@ -162,18 +295,6 @@ jobs:
             ./english-writing/scripts/test ./indonesian-writing/scripts/test \
             ./mandarin-writing/scripts/test ./i18n/test ./output-skill/test \
             ./flutter-expert/test ./rust-expert/test
-
-      - name: Download the bridge bundle
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: flutter-bundle
-          path: apps/docs/public/flutter
-
-      - name: Verify the bridge bundle
-        run: |
-          test -f apps/docs/public/flutter/flutter_bootstrap.js
-          cd apps/docs
-          bun scripts/check-flutter-budget.ts
 
       - name: Verify Formatting & Linting
         run: |
@@ -206,20 +327,266 @@ jobs:
           cd apps/docs
           bun run budget:check
 
-      - name: Install Playwright Browsers
-        run: |
-          cd apps/docs
-          bunx playwright install --with-deps chromium
+      - name: Upload Next.js build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-next-build
+          path: |
+            apps/docs/.next
+            !apps/docs/.next/cache
+            !apps/docs/.next/cache/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
-      - name: Run E2E Tests
+  # Job 2b: Web-only E2E tests (sharded, React fallback without Flutter bundle)
+  e2e-web:
+    runs-on: ubuntu-latest
+    needs: [docs-check-build]
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun Runtime
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: "apps/docs/package.json"
+
+      - name: Install Dependencies
         run: |
           cd apps/docs
-          bun run test:e2e
+          bun ci
+
+      - name: Download Next.js build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-next-build
+          path: apps/docs/.next
+
+      - name: Verify no Flutter bundle is present
+        run: |
+          test ! -f apps/docs/public/flutter/flutter_bootstrap.js
+
+      - name: Resolve Playwright version
+        id: pw-version
+        run: |
+          set -euo pipefail
+          version="$(bun -e 'const p = await Bun.file("apps/docs/node_modules/@playwright/test/package.json").json(); console.log(p.version);')"
+          if [ -z "$version" ]; then
+            echo "Failed to resolve @playwright/test version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers cache
+        id: pw-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.pw-version.outputs.version }}
+
+      - name: Install Playwright OS dependencies
+        run: |
+          cd apps/docs
+          bunx playwright install-deps chromium
+
+      - name: Install Playwright Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: |
+          cd apps/docs
+          bunx playwright install chromium
+
+      - name: Save Playwright browsers cache
+        if: github.event_name == 'push' && steps.pw-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.pw-version.outputs.version }}
+
+      - name: Run E2E Web Tests
+        env:
+          PW_WORKERS: "2"
+          SHARD: ${{ matrix.shard }}
+        run: |
+          cd apps/docs
+          bunx playwright test --project=web --shard="${SHARD}/4"
+
+  # Job 2c: Live Flutter E2E tests (sharded)
+  e2e-flutter:
+    runs-on: ubuntu-latest
+    needs: [docs-check-build, showcase-web]
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun Runtime
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: "apps/docs/package.json"
+
+      - name: Install Dependencies
+        run: |
+          cd apps/docs
+          bun ci
+
+      - name: Download Next.js build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-next-build
+          path: apps/docs/.next
+
+      - name: Download the bridge bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flutter-bundle
+          path: apps/docs/public/flutter
+
+      - name: Verify the bridge bundle
+        run: |
+          test -f apps/docs/public/flutter/flutter_bootstrap.js
+          cd apps/docs
+          bun scripts/check-flutter-budget.ts --verify-only
+
+      - name: Resolve Playwright version
+        id: pw-version
+        run: |
+          set -euo pipefail
+          version="$(bun -e 'const p = await Bun.file("apps/docs/node_modules/@playwright/test/package.json").json(); console.log(p.version);')"
+          if [ -z "$version" ]; then
+            echo "Failed to resolve @playwright/test version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers cache
+        id: pw-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.pw-version.outputs.version }}
+
+      - name: Install Playwright OS dependencies
+        run: |
+          cd apps/docs
+          bunx playwright install-deps chromium
+
+      - name: Install Playwright Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: |
+          cd apps/docs
+          bunx playwright install chromium
+
+      - name: Save Playwright browsers cache
+        if: github.event_name == 'push' && steps.pw-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.pw-version.outputs.version }}
+
+      - name: Run E2E Flutter Tests
+        env:
+          PW_WORKERS: "1"
+          SHARD: ${{ matrix.shard }}
+        run: |
+          cd apps/docs
+          bunx playwright test --project=flutter --shard="${SHARD}/2"
+
+  # Job 2d: Mobile Web Wasm telemetry (runs in parallel with e2e-flutter)
+  mobile-web-telemetry:
+    runs-on: ubuntu-latest
+    needs: [docs-check-build, showcase-web]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun Runtime
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: "apps/docs/package.json"
+
+      - name: Install Dependencies
+        run: |
+          cd apps/docs
+          bun ci
+
+      - name: Download Next.js build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-next-build
+          path: apps/docs/.next
+
+      - name: Download the bridge bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flutter-bundle
+          path: apps/docs/public/flutter
+
+      - name: Verify the bridge bundle
+        run: |
+          test -f apps/docs/public/flutter/flutter_bootstrap.js
+          cd apps/docs
+          bun scripts/check-flutter-budget.ts --verify-only
+
+      - name: Resolve Playwright version
+        id: pw-version
+        run: |
+          set -euo pipefail
+          version="$(bun -e 'const p = await Bun.file("apps/docs/node_modules/@playwright/test/package.json").json(); console.log(p.version);')"
+          if [ -z "$version" ]; then
+            echo "Failed to resolve @playwright/test version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers cache
+        id: pw-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.pw-version.outputs.version }}
+
+      - name: Install Playwright OS dependencies
+        run: |
+          cd apps/docs
+          bunx playwright install-deps chromium
+
+      - name: Install Playwright Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: |
+          cd apps/docs
+          bunx playwright install chromium
+
+      - name: Save Playwright browsers cache
+        if: github.event_name == 'push' && steps.pw-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.pw-version.outputs.version }}
 
       - name: Mobile Web Wasm telemetry (Blink)
         run: |
           cd apps/docs
-          bun run flutter:telemetry
+          bun run flutter:telemetry -- --skip-bundle-audit
 
       - name: Upload Mobile Web telemetry
         if: ${{ !cancelled() }}
@@ -231,11 +598,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # Job 2: Summary gate for Next.js documentation portal checks
+  nextjs-ci:
+    runs-on: ubuntu-latest
+    needs: [docs-check-build, e2e-web, e2e-flutter, mobile-web-telemetry]
+    if: always()
+    permissions: {}
+    steps:
+      - name: Verify docs and E2E jobs succeeded
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          echo "$NEEDS_JSON" | jq -e '
+            to_entries
+            | if length == 0 then error("no upstream jobs") else . end
+            | all(.value.result == "success")
+          ' >/dev/null || {
+            echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"' >&2
+            exit 1
+          }
+          echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+
   cli-check:
     name: "CLI \u2014 Check"
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
     defaults:
       run:
         working-directory: packages/cli
@@ -250,19 +641,18 @@ jobs:
         with:
           toolchain: "1.98.1"
 
-      - name: Cache Cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-check-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Install OpenSSL dev dependencies
-        run: sudo apt-get install -y pkg-config libssl-dev
+            ${{ runner.os }}-cargo-check-
 
       - name: Verify Rust formatting
         run: cargo fmt --all --check
@@ -270,11 +660,24 @@ jobs:
       - name: Run cargo check
         run: cargo check --all-targets
 
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-check-${{ hashFiles('Cargo.lock') }}
+
   cli-clippy:
     name: "CLI \u2014 Clippy"
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
     needs: cli-check
     defaults:
       run:
@@ -291,22 +694,32 @@ jobs:
           toolchain: "1.98.1"
           components: clippy
 
-      - name: Cache Cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Install OpenSSL dev dependencies
-        run: sudo apt-get install -y pkg-config libssl-dev
+            ${{ runner.os }}-cargo-clippy-
 
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('Cargo.lock') }}
 
   cli-deny:
     name: "CLI - Cargo Deny"
@@ -376,29 +789,40 @@ jobs:
         with:
           toolchain: "1.98.1"
 
-      - name: Cache Cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-build-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Install OpenSSL dev dependencies
-        if: runner.os == 'Linux'
-        run: sudo apt-get install -y pkg-config libssl-dev
+            ${{ runner.os }}-cargo-build-
 
       - name: Build release binary
         run: cargo build --release
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-build-${{ hashFiles('Cargo.lock') }}
 
   cli-test:
     name: "CLI - Test (${{ matrix.os }})"
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -422,29 +846,40 @@ jobs:
         with:
           toolchain: "1.98.1"
 
-      - name: Cache Cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Install OpenSSL dev dependencies
-        if: runner.os == 'Linux'
-        run: sudo apt-get install -y pkg-config libssl-dev
+            ${{ runner.os }}-cargo-test-
 
       - name: Run tests
         run: cargo test --all-targets
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('Cargo.lock') }}
 
   cli-coverage:
     name: "CLI - Coverage"
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
     defaults:
       run:
         working-directory: packages/cli
@@ -465,19 +900,18 @@ jobs:
           toolchain: "1.98.1"
           components: llvm-tools-preview
 
-      - name: Cache Cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
             target
           key: ${{ runner.os }}-cargo-coverage-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-coverage-
-
-      - name: Install OpenSSL dev dependencies
-        run: sudo apt-get install -y pkg-config libssl-dev
 
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
@@ -489,6 +923,17 @@ jobs:
 
       - name: Print coverage summary
         run: cargo llvm-cov report --summary-only
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-coverage-${{ hashFiles('Cargo.lock') }}
 
   zizmor:
     name: "Security - zizmor"
