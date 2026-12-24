@@ -198,6 +198,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
   }
   if (
     !Number.isSafeInteger(opts.waitMs) ||
+    Object.is(opts.waitMs, -0) ||
     opts.waitMs < 0 ||
     opts.waitMs > MAX_WAIT_MS
   ) {
@@ -548,6 +549,7 @@ export async function runTelemetry(
   }
   if (
     !Number.isSafeInteger(opts.waitMs) ||
+    Object.is(opts.waitMs, -0) ||
     opts.waitMs < 0 ||
     opts.waitMs > MAX_WAIT_MS
   ) {

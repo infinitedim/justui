@@ -263,7 +263,7 @@ export function validateBudget(
 /**
  * Validates integrity and budgets without re-running Brotli compression.
  * Trusts a manifest entry's `brotli` value only after `path`, `bytes`, and
- * `sha256` match disk and `brotli` is a finite non-negative number.
+ * `sha256` match disk and `brotli` is a positive integer (`>= 1`).
  */
 export function verifyBundleFiles(
   manifest: unknown,

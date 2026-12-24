@@ -306,6 +306,17 @@ describe('mobile-web-telemetry runner integration', () => {
       waitMs: -5,
     };
     await expect(
+      runTelemetry(
+        { ...parseCliArgs(['--skip-bundle-audit']), waitMs: -0 },
+        {
+          runBundleAudit: () => makeBundleReport(),
+          runProfile: async () => makeMobileReport(),
+          ensureDir: () => undefined,
+          writeFile: () => undefined,
+        }
+      )
+    ).rejects.toThrow(/Invalid waitMs value "0"/);
+    await expect(
       runTelemetry(badOpts, {
         runBundleAudit: () => makeBundleReport(),
         runProfile: async () => makeMobileReport(),
