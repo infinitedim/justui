@@ -20,12 +20,14 @@ Mobile web browsers amplify bottlenecks that desktop and native Impeller hide: *
    - **Deferred Loading Flag (Flutter 3.50):** Dart `deferred as` splits JS (`*.part.js`) automatically, **but `main.dart.wasm` remains monolithic unless `--enable-wasm-deferred-loading` is passed** (`flutter build web --wasm --release --enable-wasm-deferred-loading`). Note `--enable-wasm-deferred-loading` cannot be combined with `--web-content-hash`.
    - **CDN vs Self-Hosted Runtime (`--web-resources-cdn`):** By default, Flutter fetches `skwasm.wasm` (~3.5 MB raw), `skwasm_heavy.wasm` (~5.1 MB raw), and `canvaskit.wasm` (~7.3 MB raw) from `gstatic.com`. Use `--no-web-resources-cdn` behind strict CSP, offline-first caches, or restrictive `COOP/COEP`.
 2. **Measure mobile bundle & asset budgets:**
-   Run [analyze_web_bundle.mjs](../scripts/analyze_web_bundle.mjs) (zero npm dependencies). It separates **Initial App Core Payload** from **Initial Startup Payload (Core + Fonts + Manifests)** and **Bundled Renderer Runtime**, inspects `flutter_bootstrap.js` even when `index.html` is pruned (multi-view embed bundles), strips HTML comments, flags JS-only deferred chunks missing `--enable-wasm-deferred-loading`, recommends `.woff2` for large TTF/OTF fonts, and ignores Flutter's lazy `assets/NOTICES`:
+   Run [analyze_web_bundle.mts](../scripts/analyze_web_bundle.mts) (zero npm dependencies). It separates **Initial App Core Payload** from **Initial Startup Payload (Core + Fonts + Manifests)** and **Bundled Renderer Runtime**, inspects `flutter_bootstrap.js` even when `index.html` is pruned (multi-view embed bundles), strips HTML comments, flags JS-only deferred chunks missing `--enable-wasm-deferred-loading`, recommends `.woff2` for large TTF/OTF fonts, and ignores Flutter's lazy `assets/NOTICES`:
    ```bash
-   node <skill_dir>/scripts/analyze_web_bundle.mjs <project_dir>/build/web
+   bun <skill_dir>/scripts/analyze_web_bundle.mts <project_dir>/build/web
    # CI / strict gate example:
-   node <skill_dir>/scripts/analyze_web_bundle.mjs <project_dir>/build/web --fail-on fail --json
+   bun <skill_dir>/scripts/analyze_web_bundle.mts <project_dir>/build/web --fail-on fail --json
    ```
+
+   Both scripts also run directly with Node.js 24 or newer (replace `bun` with `node`).
    Pass `--max-initial-kb 1500 --max-asset-kb 250` for custom budgets, and `--fail-on <none|fail|warn>` (default `none`) to control non-zero exit codes.
 3. **Audit mobile-web source & shell hotspots:**
    - **Active Viewport & Fast App Shell (`web/index.html` + `web/flutter_bootstrap.js`):**
@@ -43,25 +45,25 @@ Mobile web browsers amplify bottlenecks that desktop and native Impeller hide: *
 1. **(Recommended for Build vs Raster & First-Frame Attribution):**
    Copy [web_perf_probe.dart](../examples/web_perf_probe.dart) into your app's `lib/` directory and wire `installMobileWebPerfProbe()` conditionally in `main()` under `--profile` or `--dart-define=PERF_PROBE=true`. This exposes `FrameTiming` (`buildUs`, `rasterUs`, `totalUs`) on `window.__flutterFrameTimings` and `window.__flutterFirstFrameMs` via `dart:js_interop`.
 2. **Run automated mobile CDP profiling:**
-   Use [profile_mobile_web.mjs](../scripts/profile_mobile_web.mjs) (headless Chrome via CDP with touch, DPR, 4x CPU throttle, 4G shaping, alternating touch scroll sweeps, and zero npm deps):
+   Use [profile_mobile_web.mts](../scripts/profile_mobile_web.mts) (headless Chrome via CDP with touch, DPR, 4x CPU throttle, 4G shaping, alternating touch scroll sweeps, and zero npm deps):
 
    ```bash
    # 1. Mid-tier Android Skwasm baseline (390x844 @3x DPR, 4x CPU throttle, 4G)
-   node <skill_dir>/scripts/profile_mobile_web.mjs --serve <project_dir>/build/web --screenshot <out>/mobile_mid.png
+   bun <skill_dir>/scripts/profile_mobile_web.mts --serve <project_dir>/build/web --screenshot <out>/mobile_mid.png
 
    # 2. Compact Android + Slow 4G + multi-threaded Skwasm (COOP/COEP)
-   node <skill_dir>/scripts/profile_mobile_web.mjs --serve <project_dir>/build/web --device compact-android --network slow-4g --cpu 4 --coop-coep --coep-mode credentialless --screenshot <out>/mobile_compact.png
+   bun <skill_dir>/scripts/profile_mobile_web.mts --serve <project_dir>/build/web --device compact-android --network slow-4g --cpu 4 --coop-coep --coep-mode credentialless --screenshot <out>/mobile_compact.png
 
    # 3. Simulated iOS WebKit fallback (exercises Flutter 3.50 dart2js + CanvasKit fallback path)
-   node <skill_dir>/scripts/profile_mobile_web.mjs --serve <project_dir>/build/web --device ios-safari --simulate-webkit-fallback --cpu 4 --network 4g --fail-on fail
+   bun <skill_dir>/scripts/profile_mobile_web.mts --serve <project_dir>/build/web --device ios-safari --simulate-webkit-fallback --cpu 4 --network 4g --fail-on fail
    ```
 
    > **iOS Safari Emulation Caveat:** Running `--device ios-safari` _without_ `--simulate-webkit-fallback` still executes Chromium Blink (`Skwasm`). Always pass `--simulate-webkit-fallback` to exercise the `dart2js` + `CanvasKit` path, and test real iOS hardware/WebKit for JSC/Metal GPU and tab RAM limits.
 
 3. **Antigravity Interactive Browser Verification (`playwright` vs `chrome-devtools`):**
    - Inspect `--screenshot` PNGs for clipping, horizontal overflow, soft-keyboard crowding, or small touch targets (`< 44x44` on primary touch controls).
-   - **Follow project MCP rules first:** When **`playwright`** MCP is active/mandated (as in JustUI), use `playwright` (`browser_resize`, `browser_emulate_media`, `browser_snapshot`, `browser_take_screenshot`, `browser_console_messages`, `browser_network_requests`) for UI, dark/light, and a11y checks, and pair it with `profile_mobile_web.mjs` for CDP mobile frame/network telemetry.
-   - Only use **`chrome-devtools`** MCP (`emulate`, `performance_start_trace`, `performance_analyze_insight`) when that server is enabled and allowed (`lighthouse_audit` covers accessibility/SEO/best-practices and **excludes performance**). Note also `chrome-devtools` `drag` requires DOM UIDs while Flutter paints to `<canvas>`, so prefer `profile_mobile_web.mjs` touch sweeps for scroll FPS.
+   - **Follow project MCP rules first:** When **`playwright`** MCP is active/mandated (as in JustUI), use `playwright` (`browser_resize`, `browser_emulate_media`, `browser_snapshot`, `browser_take_screenshot`, `browser_console_messages`, `browser_network_requests`) for UI, dark/light, and a11y checks, and pair it with `profile_mobile_web.mts` for CDP mobile frame/network telemetry.
+   - Only use **`chrome-devtools`** MCP (`emulate`, `performance_start_trace`, `performance_analyze_insight`) when that server is enabled and allowed (`lighthouse_audit` covers accessibility/SEO/best-practices and **excludes performance**). Note also `chrome-devtools` `drag` requires DOM UIDs while Flutter paints to `<canvas>`, so prefer `profile_mobile_web.mts` touch sweeps for scroll FPS.
    - If `chromedriver` + `integration_test` exist, `watchPerformance` also runs via:
      `flutter drive --driver=test_driver/perf_driver.dart --target=integration_test/perf_test.dart -d chrome --profile --wasm --browser-dimension=390x844@3`
 

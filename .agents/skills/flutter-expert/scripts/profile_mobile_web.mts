@@ -1,12 +1,12 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Profiles a running (or locally built) Flutter Web application under realistic
  * mobile browser emulation (viewport, touch, DPR, CPU throttling, network shaping)
  * via Chrome DevTools Protocol (CDP), using zero external npm dependencies.
  *
  * Usage:
- *   node profile_mobile_web.mjs --serve ./build/web [options]
- *   node profile_mobile_web.mjs --url http://127.0.0.1:8080 [options]
+ *   bun profile_mobile_web.mts --serve ./build/web [options]
+ *   bun profile_mobile_web.mts --url http://127.0.0.1:8080 [options]
  */
 
 import fs from "node:fs";
@@ -15,9 +15,111 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import type {
+  EvaluationSnapshot,
+  FailOn,
+  FailedRequest,
+  Finding,
+  FlutterTiming,
+  ProbeSnapshot,
+  Status,
+} from "./profile_mobile_web.types.mts";
 
-const DEVICE_PRESETS = {
+interface DeviceConfig {
+  width: number;
+  height: number;
+  dpr: number;
+  userAgent: string;
+}
+
+interface NetworkPreset {
+  offline: boolean;
+  latency: number;
+  downloadThroughput: number;
+  uploadThroughput: number;
+}
+
+type CoepMode = "require-corp" | "credentialless";
+
+interface ProfileOptions {
+  url: string | null;
+  serveDir: string | null;
+  device: string;
+  viewport: string | null;
+  cpu: number;
+  network: string;
+  scrollSweeps: number;
+  waitMs: number;
+  loadTimeoutMs: number;
+  coopCoep: boolean;
+  coepMode: CoepMode;
+  simulateWebkitFallback: boolean;
+  uncompressed: boolean;
+  cdnRuntime: boolean;
+  screenshot: string | null;
+  chromePath: string | null;
+  headful: boolean;
+  failOn: FailOn;
+  json: boolean;
+}
+
+type EvaluationOptions = Pick<
+  ProfileOptions,
+  "cpu" | "device" | "network" | "scrollSweeps" | "simulateWebkitFallback"
+> & { expectedViewportWidth: number };
+
+interface StaticServer {
+  server: http.Server;
+  url: string;
+  baseHref: string;
+}
+
+interface StaticResponseOptions {
+  req: http.IncomingMessage;
+  res: http.ServerResponse;
+  targetFile: string;
+  headers: Record<string, string>;
+  uncompressed: boolean;
+  injectLocalRuntime: boolean;
+  compressedCache: Map<string, Buffer>;
+}
+
+interface ChromeHandle {
+  proc: ChildProcess;
+  userDataDir: string;
+  httpBase: string;
+}
+
+interface DevToolsTarget {
+  type: string;
+  webSocketDebuggerUrl?: string;
+}
+
+interface CdpEvaluateResult<T> {
+  result?: { value?: T };
+  exceptionDetails?: { text?: string };
+}
+
+interface NetworkRequest {
+  url: string;
+  type?: string;
+  status: number | null;
+  bytes: number;
+}
+
+interface EvaluationInput {
+  consoleErrors: string[];
+  failedRequests: FailedRequest[];
+  snapshot: EvaluationSnapshot;
+  totalTransferBytes: number;
+  transferBreakdown: Pick<
+    ReturnType<typeof categorizeTransfer>,
+    "runtimeBytes" | "fallbackFontRequests"
+  >;
+}
+
+const DEVICE_PRESETS: Record<string, DeviceConfig> = {
   "mid-android": {
     width: 390,
     height: 844,
@@ -41,7 +143,7 @@ const DEVICE_PRESETS = {
   },
 };
 
-const NETWORK_PRESETS = {
+const NETWORK_PRESETS: Record<string, NetworkPreset | null> = {
   none: null,
   "4g": {
     offline: false,
@@ -57,7 +159,7 @@ const NETWORK_PRESETS = {
   },
 };
 
-const MIME_TYPES = {
+const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
@@ -96,9 +198,13 @@ const COMPRESSIBLE_EXTS = new Set([
   ".frag",
   ".map",
 ]);
-const FAIL_ON_MODES = new Set(["none", "fail", "warn"]);
+const FAIL_ON_MODES = new Set<string>(["none", "fail", "warn"]);
 
-function readFlagValue(argv, index, flagName) {
+function readFlagValue(
+  argv: readonly string[],
+  index: number,
+  flagName: string,
+) {
   const val = argv[index + 1];
   if (val === undefined || val.startsWith("--")) {
     throw new Error(`${flagName} requires a value.`);
@@ -107,9 +213,9 @@ function readFlagValue(argv, index, flagName) {
 }
 
 function readNumberFlag(
-  argv,
-  index,
-  flagName,
+  argv: readonly string[],
+  index: number,
+  flagName: string,
   { min = -Infinity, exclusiveMin = false, integer = false } = {},
 ) {
   const raw = readFlagValue(argv, index, flagName);
@@ -130,12 +236,15 @@ function readNumberFlag(
 
 function printUsage() {
   console.log(
-    "Usage: node profile_mobile_web.mjs (--serve <dir> | --url <url>) [--device mid-android] [--viewport WxH@DPR] [--cpu 4] [--network 4g] [--scroll-sweeps 3] [--wait-ms 2500] [--load-timeout-ms 30000] [--coop-coep] [--coep-mode require-corp|credentialless] [--simulate-webkit-fallback] [--uncompressed] [--cdn-runtime] [--screenshot out.png] [--chrome-path <path>] [--headful] [--fail-on none|fail|warn] [--json]",
+    "Usage: bun profile_mobile_web.mts (--serve <dir> | --url <url>) [--device mid-android] [--viewport WxH@DPR] [--cpu 4] [--network 4g] [--scroll-sweeps 3] [--wait-ms 2500] [--load-timeout-ms 30000] [--coop-coep] [--coep-mode require-corp|credentialless] [--simulate-webkit-fallback] [--uncompressed] [--cdn-runtime] [--screenshot out.png] [--chrome-path <path>] [--headful] [--fail-on none|fail|warn] [--json]",
   );
 }
 
-export function parseArgs(argv) {
-  const opts = {
+export function parseArgs(argv: readonly string[]): ProfileOptions {
+  const opts: Omit<ProfileOptions, "failOn" | "coepMode"> & {
+    failOn: string;
+    coepMode: string;
+  } = {
     url: null,
     serveDir: null,
     device: "mid-android",
@@ -219,7 +328,12 @@ export function parseArgs(argv) {
   return opts;
 }
 
-function validateArgs(opts) {
+function validateArgs(
+  opts: Omit<ProfileOptions, "failOn" | "coepMode"> & {
+    failOn: string;
+    coepMode: string;
+  },
+): asserts opts is ProfileOptions {
   if (!opts.url && !opts.serveDir) {
     throw new Error(
       "Provide either --serve <buildWebDir> or --url <http://...>.",
@@ -247,14 +361,16 @@ function validateArgs(opts) {
   }
 }
 
-export function resolveExitCode(status, failOn = "none") {
+export function resolveExitCode(status: Status, failOn: FailOn = "none") {
   if (failOn === "fail") return status === "FAIL" ? 1 : 0;
   if (failOn === "warn") return status === "FAIL" || status === "WARN" ? 1 : 0;
   return 0;
 }
 
-function resolveDeviceConfig(opts) {
-  const base = { ...DEVICE_PRESETS[opts.device] };
+function resolveDeviceConfig(opts: ProfileOptions) {
+  const preset = DEVICE_PRESETS[opts.device];
+  if (!preset) throw new Error(`Unknown --device "${opts.device}".`);
+  const base = { ...preset };
   if (opts.viewport) {
     const match = opts.viewport.match(/^(\d+)x(\d+)(?:@([\d.]+))?$/i);
     if (!match)
@@ -268,7 +384,7 @@ function resolveDeviceConfig(opts) {
   return base;
 }
 
-function findChromeBinary(explicitPath) {
+function findChromeBinary(explicitPath: string | null) {
   if (explicitPath) {
     if (!fs.existsSync(explicitPath))
       throw new Error(`Chrome binary not found: ${explicitPath}`);
@@ -332,7 +448,7 @@ function findChromeBinary(explicitPath) {
   );
 }
 
-export function patchLocalCanvasKit(rawText) {
+export function patchLocalCanvasKit(rawText: string) {
   if (!/_flutter\.buildConfig\s*=\s*\{/.test(rawText)) return null;
   if (/["']?useLocalCanvasKit["']?\s*:\s*true\b/.test(rawText)) return null;
   if (/["']?useLocalCanvasKit["']?\s*:\s*false\b/.test(rawText)) {
@@ -347,14 +463,14 @@ export function patchLocalCanvasKit(rawText) {
   );
 }
 
-export function detectBaseHrefPrefix(resolvedRoot) {
+export function detectBaseHrefPrefix(resolvedRoot: string) {
   const indexPath = path.join(resolvedRoot, "index.html");
   if (!fs.existsSync(indexPath)) return "/";
   const rawHtml = fs
     .readFileSync(indexPath, "utf8")
     .replace(/<!--[\s\S]*?-->/g, "");
   const match = rawHtml.match(/<base\s+[^>]*href=["']([^"']+)["'][^>]*>/i);
-  if (!match) return "/";
+  if (!match?.[1]) return "/";
   const href = match[1].trim();
   if (
     !href ||
@@ -369,11 +485,17 @@ export function detectBaseHrefPrefix(resolvedRoot) {
   return normalized.endsWith("/") ? normalized : `${normalized}/`;
 }
 
-function resolveStaticTarget(resolvedRoot, rawUrl, baseHrefPrefix = "/") {
+function resolveStaticTarget(
+  resolvedRoot: string,
+  rawUrl: string | undefined,
+  baseHrefPrefix = "/",
+):
+  | { status: 200; targetFile: string }
+  | { status: 400 | 403 | 404; message: string } {
   const cleanUrl = (rawUrl || "/").split("?")[0];
   let relPath;
   try {
-    relPath = decodeURIComponent(cleanUrl);
+    relPath = decodeURIComponent(cleanUrl ?? "");
   } catch {
     return { status: 400, message: "Bad Request" };
   }
@@ -415,7 +537,7 @@ function writeStaticResponse({
   uncompressed,
   injectLocalRuntime,
   compressedCache,
-}) {
+}: StaticResponseOptions) {
   const ext = path.extname(targetFile).toLowerCase();
   const acceptEncoding = String(
     req.headers["accept-encoding"] || "",
@@ -427,7 +549,7 @@ function writeStaticResponse({
   }
 
   const baseName = path.basename(targetFile).toLowerCase();
-  let fileBuffer = null;
+  let fileBuffer: Buffer | null = null;
   if (
     injectLocalRuntime &&
     (baseName === "flutter_bootstrap.js" || baseName === "index.html")
@@ -471,12 +593,12 @@ function writeStaticResponse({
 }
 
 export function startStaticServer(
-  rootDir,
-  coopCoep,
-  coepMode = "require-corp",
+  rootDir: string,
+  coopCoep: boolean,
+  coepMode: CoepMode = "require-corp",
   uncompressed = false,
   cdnRuntime = false,
-) {
+): Promise<StaticServer> {
   if (!fs.existsSync(rootDir)) {
     throw new Error(`Serve directory not found: ${rootDir}`);
   }
@@ -484,7 +606,7 @@ export function startStaticServer(
   const baseHrefPrefix = detectBaseHrefPrefix(resolvedRoot);
   const injectLocalRuntime =
     !cdnRuntime && fs.existsSync(path.join(resolvedRoot, "canvaskit"));
-  const compressedCache = new Map();
+  const compressedCache = new Map<string, Buffer>();
 
   const server = http.createServer((req, res) => {
     const resolution = resolveStaticTarget(
@@ -499,7 +621,7 @@ export function startStaticServer(
     }
 
     const ext = path.extname(resolution.targetFile).toLowerCase();
-    const headers = {
+    const headers: Record<string, string> = {
       "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
       "Cache-Control": "no-cache",
     };
@@ -523,6 +645,10 @@ export function startStaticServer(
     server.on("error", reject);
     server.listen(0, "127.0.0.1", () => {
       const addr = server.address();
+      if (!addr || typeof addr === "string") {
+        reject(new Error("Static server did not bind a TCP port."));
+        return;
+      }
       resolve({
         server,
         url: `http://127.0.0.1:${addr.port}${baseHrefPrefix}`,
@@ -532,7 +658,7 @@ export function startStaticServer(
   });
 }
 
-function safeReadText(filePath) {
+function safeReadText(filePath: string) {
   try {
     return fs.readFileSync(filePath, "utf8");
   } catch {
@@ -541,7 +667,7 @@ function safeReadText(filePath) {
   }
 }
 
-function killBrowserProcess(proc) {
+function killBrowserProcess(proc: ChildProcess | undefined) {
   if (!proc || proc.exitCode !== null || !proc.pid) return;
   if (process.platform === "win32") {
     try {
@@ -560,7 +686,7 @@ function killBrowserProcess(proc) {
   }
 }
 
-function removeDirQuiet(dirPath) {
+function removeDirQuiet(dirPath: string | undefined) {
   if (!dirPath) return;
   try {
     fs.rmSync(dirPath, { recursive: true, force: true });
@@ -569,7 +695,10 @@ function removeDirQuiet(dirPath) {
   }
 }
 
-function launchChrome(chromeBin, headful) {
+function launchChrome(
+  chromeBin: string,
+  headful: boolean,
+): Promise<ChromeHandle> {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-mobile-web-"));
   const args = [
     "--remote-debugging-port=0",
@@ -598,7 +727,7 @@ function launchChrome(chromeBin, headful) {
     let settled = false;
     const activePortPath = path.join(userDataDir, "DevToolsActivePort");
 
-    const fail = (err) => {
+    const fail = (err: unknown) => {
       if (settled) return;
       settled = true;
       clearInterval(poller);
@@ -634,7 +763,7 @@ function launchChrome(chromeBin, headful) {
       }
       const logText = safeReadText(logPath);
       const match = logText?.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (match) {
+      if (match?.[1]) {
         settled = true;
         clearInterval(poller);
         clearTimeout(timer);
@@ -649,16 +778,56 @@ function launchChrome(chromeBin, headful) {
   });
 }
 
+interface CdpEvents {
+  "Network.requestWillBeSent": {
+    requestId: string;
+    request: { url: string };
+    type?: string;
+  };
+  "Network.responseReceived": {
+    requestId: string;
+    response: { status: number; url: string };
+  };
+  "Network.loadingFinished": { requestId: string; encodedDataLength: number };
+  "Network.loadingFailed": {
+    requestId: string;
+    canceled?: boolean;
+    errorText?: string;
+  };
+  "Runtime.exceptionThrown": {
+    exceptionDetails?: { exception?: { description?: string }; text?: string };
+  };
+  "Runtime.consoleAPICalled": {
+    type: string;
+    args: { value?: unknown; description?: string }[];
+  };
+  "Log.entryAdded": { entry?: { level: string; text: string } };
+  "Page.loadEventFired": { timestamp: number };
+}
+
+interface CdpMessage {
+  id?: number;
+  error?: { message: string; code: number };
+  result?: unknown;
+  method?: string;
+  params?: unknown;
+}
+
 export class CdpClient {
-  constructor(wsUrl) {
+  readonly ws: WebSocket;
+  private nextId = 1;
+  private readonly pending = new Map<
+    number,
+    { resolve: (result: unknown) => void; reject: (error: Error) => void }
+  >();
+  private readonly listeners = new Map<string, ((params: unknown) => void)[]>();
+  private closed = false;
+
+  constructor(wsUrl: string) {
     this.ws = new WebSocket(wsUrl);
-    this.nextId = 1;
-    this.pending = new Map();
-    this.listeners = new Map();
-    this.closed = false;
   }
 
-  rejectAllPending(reason) {
+  rejectAllPending(reason: unknown) {
     this.closed = true;
     const err = reason instanceof Error ? reason : new Error(String(reason));
     for (const { reject } of this.pending.values()) {
@@ -667,7 +836,7 @@ export class CdpClient {
     this.pending.clear();
   }
 
-  connect() {
+  connect(): Promise<void> {
     return new Promise((resolve, reject) => {
       let opened = false;
       this.ws.addEventListener("open", () => {
@@ -675,7 +844,9 @@ export class CdpClient {
         resolve();
       });
       this.ws.addEventListener("error", (e) => {
-        const err = new Error(`CDP WebSocket error: ${e.message || "unknown"}`);
+        const message =
+          "message" in e && typeof e.message === "string" && e.message;
+        const err = new Error(`CDP WebSocket error: ${message || "unknown"}`);
         this.rejectAllPending(err);
         if (!opened) reject(err);
       });
@@ -685,9 +856,10 @@ export class CdpClient {
         if (!opened) reject(err);
       });
       this.ws.addEventListener("message", (event) => {
-        const msg = JSON.parse(event.data);
-        if (msg.id && this.pending.has(msg.id)) {
-          const { resolve: res, reject: rej } = this.pending.get(msg.id);
+        const msg = JSON.parse(event.data) as CdpMessage;
+        const pending = msg.id ? this.pending.get(msg.id) : undefined;
+        if (msg.id && pending) {
+          const { resolve: res, reject: rej } = pending;
           this.pending.delete(msg.id);
           if (msg.error)
             rej(new Error(`CDP ${msg.error.message} (${msg.error.code})`));
@@ -700,12 +872,16 @@ export class CdpClient {
     });
   }
 
-  on(method, handler) {
-    if (!this.listeners.has(method)) this.listeners.set(method, []);
-    this.listeners.get(method).push(handler);
+  on<Method extends keyof CdpEvents>(
+    method: Method,
+    handler: (params: CdpEvents[Method]) => void,
+  ) {
+    const handlers = this.listeners.get(method) ?? [];
+    handlers.push((params) => handler(params as CdpEvents[Method]));
+    this.listeners.set(method, handlers);
   }
 
-  send(method, params = {}) {
+  send<Result = unknown>(method: string, params: object = {}): Promise<Result> {
     if (this.closed) {
       return Promise.reject(
         new Error(`CDP WebSocket is closed before calling ${method}.`),
@@ -713,7 +889,10 @@ export class CdpClient {
     }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, {
+        resolve: (result) => resolve(result as Result),
+        reject,
+      });
       try {
         this.ws.send(JSON.stringify({ id, method, params }));
       } catch (err) {
@@ -733,7 +912,7 @@ export class CdpClient {
   }
 }
 
-export function buildInjectedProbeScript(simulateWebkitFallback) {
+export function buildInjectedProbeScript(simulateWebkitFallback: boolean) {
   const vendorPatch = simulateWebkitFallback
     ? `try { Object.defineProperty(navigator, 'vendor', { get: () => 'Apple Computer, Inc.', configurable: true }); } catch { /* Ignore non-configurable navigator.vendor */ }`
     : "";
@@ -946,9 +1125,15 @@ export function buildInjectedProbeScript(simulateWebkitFallback) {
 })();`;
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-async function performTouchScrollSweep(cdp, width, height, sweepIndex = 0) {
+async function performTouchScrollSweep(
+  cdp: CdpClient,
+  width: number,
+  height: number,
+  sweepIndex = 0,
+) {
   const x = Math.round(width * 0.5);
   const swipeUpFinger = sweepIndex % 2 === 0;
   const startY = Math.round(height * (swipeUpFinger ? 0.74 : 0.28));
@@ -976,9 +1161,9 @@ async function performTouchScrollSweep(cdp, width, height, sweepIndex = 0) {
   await sleep(450);
 }
 
-export function summarizeFlutterTimings(timings) {
+export function summarizeFlutterTimings(timings: FlutterTiming[] | null) {
   if (!Array.isArray(timings) || timings.length === 0) return null;
-  const statsFor = (key) => {
+  const statsFor = (key: keyof FlutterTiming) => {
     const vals = timings
       .map((t) => Number(t[key]) / 1000)
       .sort((a, b) => a - b);
@@ -987,8 +1172,8 @@ export function summarizeFlutterTimings(timings) {
       vals[Math.min(vals.length - 1, Math.floor((vals.length - 1) * 0.95))];
     return {
       avgMs: Number((sum / vals.length).toFixed(2)),
-      p95Ms: Number(p95.toFixed(2)),
-      maxMs: Number(vals[vals.length - 1].toFixed(2)),
+      p95Ms: Number((p95 ?? 0).toFixed(2)),
+      maxMs: Number((vals.at(-1) ?? 0).toFixed(2)),
     };
   };
   return {
@@ -999,7 +1184,9 @@ export function summarizeFlutterTimings(timings) {
   };
 }
 
-export function categorizeTransfer(requests) {
+export function categorizeTransfer(
+  requests: ReadonlyMap<string, NetworkRequest>,
+) {
   const breakdown = {
     appBytes: 0,
     runtimeBytes: 0,
@@ -1011,7 +1198,7 @@ export function categorizeTransfer(requests) {
   for (const r of requests.values()) {
     const bytes = r.bytes || 0;
     const url = r.url || "";
-    const pathname = url.split("?")[0];
+    const pathname = url.split("?")[0] ?? "";
     if (/fonts\.gstatic\.com/i.test(url)) breakdown.fallbackFontRequests += 1;
     if (
       /(?:^|\/)(?:skwasm(?:_heavy|_st)?|canvaskit|wimp)(?:\.[a-f0-9]+)?\.(?:wasm|js|mjs)$/i.test(
@@ -1039,10 +1226,10 @@ export function categorizeTransfer(requests) {
 }
 
 function appendEngineTimingFindings(
-  findings,
-  flutterEngineSummary,
-  snapshot,
-  opts,
+  findings: Finding[],
+  flutterEngineSummary: ReturnType<typeof summarizeFlutterTimings>,
+  snapshot: EvaluationSnapshot,
+  opts: EvaluationOptions,
 ) {
   if (flutterEngineSummary) {
     if (flutterEngineSummary.build.p95Ms > 16.7) {
@@ -1085,11 +1272,11 @@ function appendEngineTimingFindings(
 }
 
 function appendTransferFindings(
-  findings,
-  totalTransferBytes,
-  transferBreakdown,
-  snapshot,
-  opts,
+  findings: Finding[],
+  totalTransferBytes: number,
+  transferBreakdown: EvaluationInput["transferBreakdown"],
+  snapshot: EvaluationSnapshot,
+  opts: EvaluationOptions,
 ) {
   const transferKb = Number((totalTransferBytes / 1024).toFixed(1));
   const runtimeKb = Number(
@@ -1131,7 +1318,11 @@ function appendTransferFindings(
   }
 }
 
-function appendRendererAndViewportFindings(findings, snapshot, opts) {
+function appendRendererAndViewportFindings(
+  findings: Finding[],
+  snapshot: EvaluationSnapshot,
+  opts: EvaluationOptions,
+) {
   if (snapshot.horizontalOverflowPx > 0) {
     findings.push({
       severity: "WARN",
@@ -1166,7 +1357,7 @@ function appendRendererAndViewportFindings(findings, snapshot, opts) {
   }
 }
 
-function resolveBootLongTasks(snapshot) {
+function resolveBootLongTasks(snapshot: EvaluationSnapshot) {
   if (Array.isArray(snapshot.bootLongTasks)) return snapshot.bootLongTasks;
   const interactive = Array.isArray(snapshot.interactiveLongTasks)
     ? snapshot.interactiveLongTasks
@@ -1179,8 +1370,12 @@ function resolveBootLongTasks(snapshot) {
   return snapshot.longTasks.filter((t) => t.startMs < minInteractiveStart);
 }
 
-export function evaluateReport(data, flutterEngineSummary, opts) {
-  const findings = [];
+export function evaluateReport(
+  data: EvaluationInput,
+  flutterEngineSummary: ReturnType<typeof summarizeFlutterTimings>,
+  opts: EvaluationOptions,
+) {
+  const findings: Finding[] = [];
   const {
     consoleErrors,
     failedRequests,
@@ -1285,7 +1480,7 @@ export function evaluateReport(data, flutterEngineSummary, opts) {
   );
   appendRendererAndViewportFindings(findings, snapshot, opts);
 
-  const status = findings.some((f) => f.severity === "FAIL")
+  const status: Status = findings.some((f) => f.severity === "FAIL")
     ? "FAIL"
     : findings.some((f) => f.severity === "WARN")
       ? "WARN"
@@ -1294,14 +1489,14 @@ export function evaluateReport(data, flutterEngineSummary, opts) {
   return { status, findings };
 }
 
-export function formatMarkdown(report) {
+export function formatMarkdown(report: Awaited<ReturnType<typeof runProfile>>) {
   const s = report.snapshot;
   const tb = report.transferBreakdown;
   const transferKb = (report.totalTransferBytes / 1024).toFixed(1);
   const heapMb = report.cdpMetrics.JSHeapUsedSize
     ? (report.cdpMetrics.JSHeapUsedSize / (1024 * 1024)).toFixed(1)
     : "n/a";
-  const kbStr = (b) => `${(b / 1024).toFixed(1)} KB`;
+  const kbStr = (b: number) => `${(b / 1024).toFixed(1)} KB`;
 
   const lines = [
     `# Mobile Web Runtime Evaluation (${report.evaluation.status})`,
@@ -1357,17 +1552,17 @@ export function formatMarkdown(report) {
   return lines.join("\n");
 }
 
-async function runProfile(opts) {
+async function runProfile(opts: ProfileOptions) {
   if (typeof WebSocket !== "function") {
     throw new Error(
-      `Global WebSocket is unavailable in Node ${process.versions.node}. Use Node 22+ (or pass --experimental-websocket on Node 20/21).`,
+      "Global WebSocket is unavailable. Use Bun or Node.js 24 or newer.",
     );
   }
   const device = resolveDeviceConfig(opts);
   const chromeBin = findChromeBinary(opts.chromePath);
-  let serverHandle = null;
-  let browser = null;
-  let cdp = null;
+  let serverHandle: StaticServer | null = null;
+  let browser: ChromeHandle | null = null;
+  let cdp: CdpClient | null = null;
 
   try {
     serverHandle = opts.serveDir
@@ -1380,9 +1575,10 @@ async function runProfile(opts) {
         )
       : null;
     const targetUrl = serverHandle ? serverHandle.url : opts.url;
+    if (!targetUrl) throw new Error("Target URL is unavailable.");
     browser = await launchChrome(chromeBin, opts.headful);
     const targetsRes = await fetch(`${browser.httpBase}/json/list`);
-    const targets = await targetsRes.json();
+    const targets = (await targetsRes.json()) as DevToolsTarget[];
     const pageTarget = targets.find((t) => t.type === "page") || targets[0];
     if (!pageTarget?.webSocketDebuggerUrl) {
       throw new Error("Failed to locate Chrome page target WebSocket URL.");
@@ -1415,19 +1611,17 @@ async function runProfile(opts) {
     if (opts.cpu > 1) {
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: opts.cpu });
     }
-    if (NETWORK_PRESETS[opts.network]) {
-      await cdp.send(
-        "Network.emulateNetworkConditions",
-        NETWORK_PRESETS[opts.network],
-      );
+    const network = NETWORK_PRESETS[opts.network];
+    if (network) {
+      await cdp.send("Network.emulateNetworkConditions", network);
     }
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
       source: buildInjectedProbeScript(opts.simulateWebkitFallback),
     });
 
-    const requests = new Map();
-    const failedRequests = [];
-    const consoleErrors = [];
+    const requests = new Map<string, NetworkRequest>();
+    const failedRequests: FailedRequest[] = [];
+    const consoleErrors: string[] = [];
     let totalTransferBytes = 0;
 
     cdp.on("Network.requestWillBeSent", (p) => {
@@ -1467,7 +1661,7 @@ async function runProfile(opts) {
         p.exceptionDetails?.exception?.description ||
         p.exceptionDetails?.text ||
         "Uncaught exception";
-      consoleErrors.push(text.split("\n")[0]);
+      consoleErrors.push(text.split("\n")[0] ?? "");
     });
     cdp.on("Runtime.consoleAPICalled", (p) => {
       if (p.type === "error") {
@@ -1483,13 +1677,16 @@ async function runProfile(opts) {
       if (p.entry?.level === "error") consoleErrors.push(p.entry.text);
     });
 
-    const loadDone = new Promise((resolve) =>
-      cdp.on("Page.loadEventFired", resolve),
+    const connectedCdp = cdp;
+    const loadDone = new Promise<void>((resolve) =>
+      connectedCdp.on("Page.loadEventFired", () => resolve()),
     );
     await cdp.send("Page.navigate", { url: targetUrl });
     await Promise.race([loadDone, sleep(opts.loadTimeoutMs)]);
 
-    const { result: hasFlutterScripts } = await cdp.send("Runtime.evaluate", {
+    const { result: hasFlutterScripts } = await cdp.send<
+      CdpEvaluateResult<boolean>
+    >("Runtime.evaluate", {
       expression:
         'Boolean(document.querySelector("script[src*=flutter], script[src*=\\"main.dart\\"], flutter-view, flt-glass-pane") || window._flutter?.buildConfig || window._flutter?.loader || typeof window.__flutterFirstFrameMs === "number")',
       returnByValue: true,
@@ -1499,10 +1696,13 @@ async function runProfile(opts) {
       : Math.min(opts.loadTimeoutMs, 1500);
     const deadline = Date.now() + waitLimit;
     while (Date.now() < deadline) {
-      const { result } = await cdp.send("Runtime.evaluate", {
-        expression: "window.__mobilePerfProbe?.isFirstSceneReady() ?? false",
-        returnByValue: true,
-      });
+      const { result } = await cdp.send<CdpEvaluateResult<boolean>>(
+        "Runtime.evaluate",
+        {
+          expression: "window.__mobilePerfProbe?.isFirstSceneReady() ?? false",
+          returnByValue: true,
+        },
+      );
       if (result?.value) break;
       await sleep(100);
     }
@@ -1522,11 +1722,13 @@ async function runProfile(opts) {
     });
 
     const [evalReply, { metrics: rawMetrics }] = await Promise.all([
-      cdp.send("Runtime.evaluate", {
+      cdp.send<CdpEvaluateResult<ProbeSnapshot | null>>("Runtime.evaluate", {
         expression: "window.__mobilePerfProbe?.snapshot() ?? null",
         returnByValue: true,
       }),
-      cdp.send("Performance.getMetrics"),
+      cdp.send<{ metrics: { name: string; value: number }[] }>(
+        "Performance.getMetrics",
+      ),
     ]);
     if (evalReply?.exceptionDetails || !evalReply?.result?.value) {
       const detail =
@@ -1534,13 +1736,15 @@ async function runProfile(opts) {
       throw new Error(`Failed to collect mobile perf snapshot: ${detail}`);
     }
 
-    const cdpMetrics = {};
+    const cdpMetrics: Record<string, number> = {};
     for (const m of rawMetrics) cdpMetrics[m.name] = m.value;
 
     let screenshotPath = null;
     if (opts.screenshot) {
       fs.mkdirSync(path.dirname(opts.screenshot), { recursive: true });
-      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      const shot = await cdp.send<{ data: string }>("Page.captureScreenshot", {
+        format: "png",
+      });
       fs.writeFileSync(opts.screenshot, Buffer.from(shot.data, "base64"));
       screenshotPath = opts.screenshot;
     }
@@ -1589,13 +1793,16 @@ async function runProfile(opts) {
       ]);
       cdp.close();
     }
+    const browserProcess = browser?.proc;
     if (
-      browser?.proc &&
-      browser.proc.exitCode === null &&
-      !browser.proc.killed
+      browserProcess &&
+      browserProcess.exitCode === null &&
+      !browserProcess.killed
     ) {
       await Promise.race([
-        new Promise((resolve) => browser.proc.once("exit", resolve)),
+        new Promise<void>((resolve) =>
+          browserProcess.once("exit", () => resolve()),
+        ),
         sleep(600),
       ]);
     }
@@ -1609,11 +1816,11 @@ async function runProfile(opts) {
 }
 
 function isMainModule() {
-  if (!process.argv[1]) return false;
+  const entry = process.argv[1];
+  if (!entry) return false;
   try {
     return (
-      fs.realpathSync(process.argv[1]) ===
-      fs.realpathSync(fileURLToPath(import.meta.url))
+      fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(import.meta.url))
     );
   } catch {
     // Missing or virtual argv[1] during non-CLI execution
@@ -1630,7 +1837,7 @@ if (isMainModule()) {
     );
     process.exit(resolveExitCode(report.evaluation.status, opts.failOn));
   } catch (err) {
-    console.error(`Error: ${err.message}`);
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   }
 }

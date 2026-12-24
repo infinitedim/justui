@@ -6,11 +6,13 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import * as mod from "../scripts/profile_mobile_web.mts";
+import type { ProbeSnapshot } from "../scripts/profile_mobile_web.types.mts";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
-const SCRIPT_PATH = path.resolve(TEST_DIR, "../scripts/profile_mobile_web.mjs");
+const SCRIPT_PATH = path.resolve(TEST_DIR, "../scripts/profile_mobile_web.mts");
 
-function makeTempDir(files) {
+function makeTempDir(files: Record<string, string | Buffer>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fe-profile-test-"));
   for (const [rel, content] of Object.entries(files)) {
     const full = path.join(dir, rel);
@@ -21,7 +23,6 @@ function makeTempDir(files) {
 }
 
 test("static server handles malformed URI (400), traversal (403), missing asset (404), and useLocalCanvasKit:false patch", async (t) => {
-  const mod = await import(SCRIPT_PATH);
   const dir = makeTempDir({
     "index.html": "<html><body>ok</body></html>",
     "flutter_bootstrap.js":
@@ -60,16 +61,24 @@ test("static server handles malformed URI (400), traversal (403), missing asset 
   const bootstrapRes = await fetch(`${handle.url}flutter_bootstrap.js`);
   assert.equal(bootstrapRes.status, 200);
   const bootstrapJs = await bootstrapRes.text();
-  const sandbox = { _flutter: {} };
+  const sandbox: {
+    _flutter: { buildConfig?: { useLocalCanvasKit: boolean } };
+  } = { _flutter: {} };
   vm.runInNewContext(bootstrapJs, sandbox);
-  assert.equal(sandbox._flutter.buildConfig.useLocalCanvasKit, true);
+  assert.equal(sandbox._flutter.buildConfig?.useLocalCanvasKit, true);
 });
 
-test("injected probe avoids URL false positives and distinguishes canvaskit-wasm vs canvaskit-js", async () => {
-  const mod = await import(SCRIPT_PATH);
-  const runProbe = (resourceUrls) => {
+test("injected probe avoids URL false positives and distinguishes canvaskit-wasm vs canvaskit-js", () => {
+  const runProbe = (resourceUrls: readonly string[]) => {
     let bufferLimit = 0;
-    const windowObj = {
+    const windowObj: {
+      innerWidth: number;
+      innerHeight: number;
+      devicePixelRatio: number;
+      crossOriginIsolated: boolean;
+      scrollY: number;
+      __mobilePerfProbe?: { snapshot(): ProbeSnapshot };
+    } = {
       innerWidth: 390,
       innerHeight: 844,
       devicePixelRatio: 3,
@@ -86,10 +95,10 @@ test("injected probe avoids URL false positives and distinguishes canvaskit-wasm
       },
       performance: {
         now: () => 10,
-        setResourceTimingBufferSize: (n) => {
+        setResourceTimingBufferSize: (n: number) => {
           bufferLimit = n;
         },
-        getEntriesByType: (kind) =>
+        getEntriesByType: (kind: string) =>
           kind === "resource" ? resourceUrls.map((name) => ({ name })) : [],
       },
       requestAnimationFrame: () => 1,
@@ -102,6 +111,7 @@ test("injected probe avoids URL false positives and distinguishes canvaskit-wasm
       },
     };
     vm.runInNewContext(mod.buildInjectedProbeScript(false), sandbox);
+    assert.ok(windowObj.__mobilePerfProbe);
     return {
       snapshot: windowObj.__mobilePerfProbe.snapshot(),
       bufferLimit,
@@ -123,8 +133,7 @@ test("injected probe avoids URL false positives and distinguishes canvaskit-wasm
   assert.ok(Array.isArray(wasmCanvasRun.snapshot.bootLongTasks));
 });
 
-test("evaluateReport emits both interactive and boot long-task warnings independently", async () => {
-  const mod = await import(SCRIPT_PATH);
+test("evaluateReport emits both interactive and boot long-task warnings independently", () => {
   const result = mod.evaluateReport(
     {
       consoleErrors: [],
@@ -214,18 +223,23 @@ test("evaluateReport emits both interactive and boot long-task warnings independ
 });
 
 test("CdpClient rejects pending send() promises on close and error", async () => {
-  const mod = await import(SCRIPT_PATH);
-  const listeners = new Map();
+  type Listener = (event?: { code: number; reason: string }) => void;
+  const listeners = new Map<string, Listener[]>();
   class FakeWebSocket {
-    addEventListener(type, fn) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push(fn);
+    addEventListener(type: string, fn: Listener) {
+      const handlers = listeners.get(type) ?? [];
+      handlers.push(fn);
+      listeners.set(type, handlers);
     }
     send() {}
     close() {}
   }
   const origWs = globalThis.WebSocket;
-  globalThis.WebSocket = FakeWebSocket;
+  Object.defineProperty(globalThis, "WebSocket", {
+    value: FakeWebSocket,
+    writable: true,
+    configurable: true,
+  });
   try {
     const client = new mod.CdpClient("ws://127.0.0.1:1/test");
     const connectPromise = client.connect();
@@ -241,8 +255,7 @@ test("CdpClient rejects pending send() promises on close and error", async () =>
   }
 });
 
-test("supports --fail-on parsing and exit code resolution", async () => {
-  const mod = await import(SCRIPT_PATH);
+test("supports --fail-on parsing and exit code resolution", () => {
   const parsedDefault = mod.parseArgs(["--url", "http://127.0.0.1:8080"]);
   assert.equal(parsedDefault.failOn, "none");
 
@@ -264,7 +277,6 @@ test("supports --fail-on parsing and exit code resolution", async () => {
 });
 
 test('static server mounts <base href="/subpath/"> builds and keeps 403 traversal + 404 asset guards', async (t) => {
-  const mod = await import(SCRIPT_PATH);
   const dir = makeTempDir({
     "index.html":
       '<!doctype html><html><head><base href="/flutter/"></head><body>sub</body></html>',

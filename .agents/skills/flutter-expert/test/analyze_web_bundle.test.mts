@@ -6,12 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { evaluateBundle } from "../scripts/analyze_web_bundle.mts";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
-const SCRIPT_PATH = path.resolve(TEST_DIR, "../scripts/analyze_web_bundle.mjs");
-const REPO_ROOT = path.resolve(TEST_DIR, "../..");
+const SCRIPT_PATH = path.resolve(TEST_DIR, "../scripts/analyze_web_bundle.mts");
+const REPO_ROOT = path.resolve(TEST_DIR, "../../../..");
 
-function makeTempBuild(files) {
+function makeTempBuild(files: Record<string, string | Buffer>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fe-bundle-test-"));
   for (const [rel, content] of Object.entries(files)) {
     const full = path.join(dir, rel);
@@ -21,14 +22,13 @@ function makeTempBuild(files) {
   return dir;
 }
 
-function runCli(args) {
+function runCli(args: readonly string[]) {
   return spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
     encoding: "utf8",
   });
 }
 
-test("detects local runtime from flutter_bootstrap.js even without index.html", async (t) => {
-  const mod = await import(SCRIPT_PATH);
+test("detects local runtime from flutter_bootstrap.js even without index.html", (t) => {
   const dir = makeTempBuild({
     "flutter_bootstrap.js":
       '_flutter.buildConfig = {"engineRevision":"abc","builds":[{"compileTarget":"dart2wasm","renderer":"skwasm"}],"useLocalCanvasKit":true};',
@@ -38,7 +38,7 @@ test("detects local runtime from flutter_bootstrap.js even without index.html", 
   });
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  const report = mod.evaluateBundle(dir, {
+  const report = evaluateBundle(dir, {
     maxInitialKb: 1500,
     maxAssetKb: 250,
   });
@@ -47,8 +47,7 @@ test("detects local runtime from flutter_bootstrap.js even without index.html", 
   assert.equal(report.hasContentHash, true);
 });
 
-test("parses _flutter.buildConfig without trailing semicolon and nested objects", async (t) => {
-  const mod = await import(SCRIPT_PATH);
+test("parses _flutter.buildConfig without trailing semicolon and nested objects", (t) => {
   const dir = makeTempBuild({
     "index.html":
       '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body></body></html>',
@@ -59,15 +58,14 @@ test("parses _flutter.buildConfig without trailing semicolon and nested objects"
   });
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  const report = mod.evaluateBundle(dir, {
+  const report = evaluateBundle(dir, {
     maxInitialKb: 1500,
     maxAssetKb: 250,
   });
   assert.equal(report.usesLocalRuntime, true);
 });
 
-test("counts startup fonts and manifests (including AssetManifest.bin.<hash>.json) and does not mask startup FAIL behind core WARN", async (t) => {
-  const mod = await import(SCRIPT_PATH);
+test("counts startup fonts and manifests (including AssetManifest.bin.<hash>.json) and does not mask startup FAIL behind core WARN", (t) => {
   const bigFontA = crypto.randomBytes(180 * 1024);
   const bigFontB = crypto.randomBytes(180 * 1024);
   const coreBlob = crypto.randomBytes(140 * 1024);
@@ -85,7 +83,7 @@ test("counts startup fonts and manifests (including AssetManifest.bin.<hash>.jso
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   // Core ~140 KB (> 120 KB WARN, <= 240 KB FAIL); core+fonts+manifest ~500 KB (> 240 KB FAIL)
-  const report = mod.evaluateBundle(dir, {
+  const report = evaluateBundle(dir, {
     maxInitialKb: 120,
     maxAssetKb: 250,
   });
@@ -103,8 +101,7 @@ test("counts startup fonts and manifests (including AssetManifest.bin.<hash>.jso
   );
 });
 
-test("does not treat remote https:// canvasKitBaseUrl as self-hosted local runtime", async (t) => {
-  const mod = await import(SCRIPT_PATH);
+test("does not treat remote https:// canvasKitBaseUrl as self-hosted local runtime", (t) => {
   const dir = makeTempBuild({
     "index.html":
       '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body></body></html>',
@@ -114,15 +111,14 @@ test("does not treat remote https:// canvasKitBaseUrl as self-hosted local runti
   });
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  const report = mod.evaluateBundle(dir, {
+  const report = evaluateBundle(dir, {
     maxInitialKb: 1500,
     maxAssetKb: 250,
   });
   assert.equal(report.usesLocalRuntime, false);
 });
 
-test("detects main.dart.<hash>.mjs as content-hashed build", async (t) => {
-  const mod = await import(SCRIPT_PATH);
+test("detects main.dart.<hash>.mjs as content-hashed build", (t) => {
   const dir = makeTempBuild({
     "index.html":
       '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body></body></html>',
@@ -131,7 +127,7 @@ test("detects main.dart.<hash>.mjs as content-hashed build", async (t) => {
   });
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  const report = mod.evaluateBundle(dir, {
+  const report = evaluateBundle(dir, {
     maxInitialKb: 1500,
     maxAssetKb: 250,
   });
@@ -167,6 +163,6 @@ test("reports self-hosted runtime on repo apps/docs/public/flutter when present"
   if (!fs.existsSync(docsFlutterDir)) return;
   const res = runCli([docsFlutterDir, "--json"]);
   assert.equal(res.status, 0);
-  const report = JSON.parse(res.stdout);
+  const report: ReturnType<typeof evaluateBundle> = JSON.parse(res.stdout);
   assert.equal(report.usesLocalRuntime, true);
 });

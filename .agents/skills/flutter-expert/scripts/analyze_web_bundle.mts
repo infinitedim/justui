@@ -1,11 +1,11 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Analyzes a compiled Flutter Web directory (`build/web`) for mobile browser
  * bundle budgets, Wasm readiness, deferred loading, font formats, oversized
  * assets, and HTML viewport hygiene.
  *
  * Usage:
- *   node analyze_web_bundle.mjs [buildWebDir] [--json] [--max-initial-kb 1500] [--max-asset-kb 250] [--fail-on none|fail|warn]
+ *   bun analyze_web_bundle.mts [buildWebDir] [--json] [--max-initial-kb 1500] [--max-asset-kb 250] [--fail-on none|fail|warn]
  */
 
 import fs from "node:fs";
@@ -13,9 +13,78 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
-const FAIL_ON_MODES = new Set(["none", "fail", "warn"]);
+type FailOn = "none" | "fail" | "warn";
+type Status = "PASS" | "WARN" | "FAIL";
 
-export function parsePositiveNumberFlag(argv, index, flagName) {
+interface BundleOptions {
+  dir: string;
+  json: boolean;
+  maxInitialKb: number;
+  maxAssetKb: number;
+  failOn: FailOn;
+}
+
+interface BundleFile {
+  fullPath: string;
+  relPath: string;
+}
+
+interface ByteTotals {
+  rawBytes: number;
+  gzipBytes: number;
+  brotliBytes: number;
+}
+
+type Category = ReturnType<typeof classifyFile>;
+
+interface MeasuredFile extends ByteTotals {
+  relPath: string;
+  category: Category;
+  isDeferred: boolean;
+}
+
+interface CategoryTotals extends ByteTotals {
+  count: number;
+}
+
+type CategoryMap = Partial<Record<Category, CategoryTotals>>;
+
+interface Finding {
+  severity: "INFO" | "WARN" | "FAIL";
+  message: string;
+}
+
+interface PayloadContext {
+  opts: Pick<BundleOptions, "maxInitialKb">;
+  appCoreTotals: ByteTotals;
+  startupFontsTotals: ByteTotals;
+  initialStartupTotals: ByteTotals;
+  usesLocalRuntime: boolean;
+  runtimeVariants: readonly MeasuredFile[];
+}
+
+interface BudgetContext extends PayloadContext {
+  opts: Pick<BundleOptions, "maxInitialKb" | "maxAssetKb">;
+  hasWasmApp: boolean;
+  jsDeferredChunks: readonly MeasuredFile[];
+  wasmDeferredChunks: readonly MeasuredFile[];
+  oversizedAssets: readonly MeasuredFile[];
+  uncompressedLargeFonts: readonly MeasuredFile[];
+  lazyLicenseAssets: readonly MeasuredFile[];
+  sourceMaps: readonly MeasuredFile[];
+  byCategory: CategoryMap;
+  hasContentHash: boolean;
+  deferredFiles: readonly MeasuredFile[];
+  htmlAudit: ReturnType<typeof auditHtml>;
+}
+
+const FAIL_ON_MODES = new Set<string>(["none", "fail", "warn"]);
+
+export function parsePositiveNumberFlag(
+  argv: readonly string[],
+  index: number,
+  flagName: string,
+) {
   const raw = argv[index + 1];
   if (raw === undefined || raw.startsWith("-")) {
     throw new Error(`${flagName} requires a positive number.`);
@@ -27,8 +96,8 @@ export function parsePositiveNumberFlag(argv, index, flagName) {
   return value;
 }
 
-export function parseArgs(argv) {
-  const opts = {
+export function parseArgs(argv: readonly string[]): BundleOptions {
+  const opts: BundleOptions = {
     dir: path.resolve(process.cwd(), "build", "web"),
     json: false,
     maxInitialKb: 1500,
@@ -38,6 +107,7 @@ export function parseArgs(argv) {
   let positionalSet = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    if (arg === undefined) continue;
     if (arg === "--json") {
       opts.json = true;
     } else if (arg === "--max-initial-kb") {
@@ -53,7 +123,7 @@ export function parseArgs(argv) {
           `--fail-on must be one of: ${[...FAIL_ON_MODES].join(", ")}.`,
         );
       }
-      opts.failOn = mode;
+      opts.failOn = mode as FailOn;
       i += 1;
     } else if (arg === "--help" || arg === "-h") {
       printUsage();
@@ -70,7 +140,7 @@ export function parseArgs(argv) {
   return opts;
 }
 
-export function resolveExitCode(status, failOn = "none") {
+export function resolveExitCode(status: Status, failOn: FailOn = "none") {
   if (failOn === "fail") return status === "FAIL" ? 1 : 0;
   if (failOn === "warn") return status === "FAIL" || status === "WARN" ? 1 : 0;
   return 0;
@@ -78,11 +148,15 @@ export function resolveExitCode(status, failOn = "none") {
 
 function printUsage() {
   console.log(
-    "Usage: node analyze_web_bundle.mjs [buildWebDir] [--json] [--max-initial-kb 1500] [--max-asset-kb 250] [--fail-on none|fail|warn]",
+    "Usage: bun analyze_web_bundle.mts [buildWebDir] [--json] [--max-initial-kb 1500] [--max-asset-kb 250] [--fail-on none|fail|warn]",
   );
 }
 
-function walkFiles(rootDir, currentDir = rootDir, out = []) {
+function walkFiles(
+  rootDir: string,
+  currentDir = rootDir,
+  out: BundleFile[] = [],
+) {
   for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
     const fullPath = path.join(currentDir, entry.name);
     if (entry.isDirectory()) {
@@ -95,7 +169,7 @@ function walkFiles(rootDir, currentDir = rootDir, out = []) {
   return out;
 }
 
-function isRuntimeArtifact(relPath) {
+function isRuntimeArtifact(relPath: string) {
   const lower = relPath.toLowerCase();
   const base = path.basename(lower);
   if (lower.startsWith("canvaskit/")) return true;
@@ -104,7 +178,7 @@ function isRuntimeArtifact(relPath) {
   );
 }
 
-function classifyFile(relPath) {
+function classifyFile(relPath: string) {
   const lower = relPath.toLowerCase();
   if (lower.endsWith(".map")) return "sourcemaps";
   if (isRuntimeArtifact(lower)) return "runtime";
@@ -117,7 +191,7 @@ function classifyFile(relPath) {
   return "other";
 }
 
-function isInitialAppCore(relPath, hasWasmApp) {
+function isInitialAppCore(relPath: string, hasWasmApp: boolean) {
   const base = path.basename(relPath).toLowerCase();
   if (base === "index.html" || base === "flutter_bootstrap.js") return true;
   if (/^main\.dart(?:\.[a-f0-9]+)?\.(wasm|mjs)$/.test(base)) return true;
@@ -125,14 +199,14 @@ function isInitialAppCore(relPath, hasWasmApp) {
   return false;
 }
 
-function isStartupFont(item) {
+function isStartupFont(item: MeasuredFile) {
   return (
     item.category === "fonts" &&
     !item.relPath.toLowerCase().startsWith("assets/fonts/fallback/")
   );
 }
 
-function isStartupManifest(item) {
+function isStartupManifest(item: MeasuredFile) {
   const base = path.basename(item.relPath).toLowerCase();
   return (
     /^assetmanifest(?:\.bin)?(?:\.[a-f0-9]+)?\.(?:bin|json)$/.test(base) ||
@@ -140,7 +214,7 @@ function isStartupManifest(item) {
   );
 }
 
-function isDeferredPart(relPath) {
+function isDeferredPart(relPath: string) {
   const base = path.basename(relPath).toLowerCase();
   return (
     /\.part\.(js|wasm|mjs)$/.test(base) ||
@@ -149,22 +223,22 @@ function isDeferredPart(relPath) {
   );
 }
 
-function isWasmDeferredChunk(relPath) {
+function isWasmDeferredChunk(relPath: string) {
   const base = path.basename(relPath).toLowerCase();
   return /^main\.dart_module\d+(?:\.[a-f0-9]+)?\.wasm$/.test(base);
 }
 
-function isJsDeferredChunk(relPath) {
+function isJsDeferredChunk(relPath: string) {
   const base = path.basename(relPath).toLowerCase();
   return /\.part\.js$/.test(base) || /_\d+\.part\.js$/.test(base);
 }
 
-function isLazyFlutterLicenseAsset(relPath) {
+function isLazyFlutterLicenseAsset(relPath: string) {
   const lower = relPath.toLowerCase();
   return lower === "assets/notices" || lower.startsWith("assets/notices.");
 }
 
-function measureFile(file) {
+function measureFile(file: BundleFile): MeasuredFile {
   const buf = fs.readFileSync(file.fullPath);
   const gzipBytes = zlib.gzipSync(buf, { level: 9 }).length;
   const brotliBytes = zlib.brotliCompressSync(buf, {
@@ -180,14 +254,14 @@ function measureFile(file) {
   };
 }
 
-export function extractBalancedObject(source, prefixPattern) {
+export function extractBalancedObject(source: string, prefixPattern: RegExp) {
   const match = prefixPattern.exec(source);
   if (!match) return null;
   const openIdx = source.indexOf("{", match.index);
   if (openIdx === -1) return null;
 
   let depth = 0;
-  let quote = null;
+  let quote: string | null = null;
   let escaped = false;
   for (let i = openIdx; i < source.length; i += 1) {
     const ch = source[i];
@@ -207,16 +281,16 @@ export function extractBalancedObject(source, prefixPattern) {
   return null;
 }
 
-function isLocalCanvasKitBaseUrl(rawUrl) {
+function isLocalCanvasKitBaseUrl(rawUrl: unknown) {
   if (typeof rawUrl !== "string") return false;
   const trimmed = rawUrl.trim();
   if (!trimmed) return false;
   return !/^(?:https?:)?\/\//i.test(trimmed);
 }
 
-function stripJsComments(source) {
+function stripJsComments(source: string) {
   let out = "";
-  let quote = null;
+  let quote: string | null = null;
   let escaped = false;
   for (let i = 0; i < source.length; i += 1) {
     const ch = source[i];
@@ -246,7 +320,7 @@ function stripJsComments(source) {
   return out;
 }
 
-function hasLocalCanvasKitSetting(sourceText) {
+function hasLocalCanvasKitSetting(sourceText: string | null) {
   if (!sourceText) return false;
   const clean = stripJsComments(sourceText);
   if (/["']?useLocalCanvasKit["']?\s*:\s*true\b/.test(clean)) return true;
@@ -257,7 +331,7 @@ function hasLocalCanvasKitSetting(sourceText) {
   return false;
 }
 
-export function inspectBootstrapConfig(dir, strippedHtml = "") {
+export function inspectBootstrapConfig(dir: string, strippedHtml = "") {
   const inlineScripts = [
     ...strippedHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi),
   ]
@@ -274,10 +348,14 @@ export function inspectBootstrapConfig(dir, strippedHtml = "") {
   );
   if (buildConfigText) {
     try {
-      const parsed = JSON.parse(buildConfigText);
+      const parsed: unknown = JSON.parse(buildConfigText);
+      const config =
+        typeof parsed === "object" && parsed !== null ? parsed : null;
       if (
-        parsed?.useLocalCanvasKit === true ||
-        isLocalCanvasKitBaseUrl(parsed?.canvasKitBaseUrl)
+        config &&
+        (("useLocalCanvasKit" in config && config.useLocalCanvasKit === true) ||
+          ("canvasKitBaseUrl" in config &&
+            isLocalCanvasKitBaseUrl(config.canvasKitBaseUrl)))
       ) {
         return true;
       }
@@ -294,7 +372,7 @@ export function inspectBootstrapConfig(dir, strippedHtml = "") {
   return hasLocalCanvasKitSetting(loaderArgs);
 }
 
-function auditHtml(dir) {
+function auditHtml(dir: string) {
   const indexPath = path.join(dir, "index.html");
   if (!fs.existsSync(indexPath)) {
     return {
@@ -352,11 +430,11 @@ function auditHtml(dir) {
   };
 }
 
-function kb(bytes) {
+function kb(bytes: number) {
   return Number((bytes / 1024).toFixed(1));
 }
 
-function sumTotals(files) {
+function sumTotals(files: readonly ByteTotals[]): ByteTotals {
   return files.reduce(
     (acc, f) => ({
       rawBytes: acc.rawBytes + f.rawBytes,
@@ -367,26 +445,27 @@ function sumTotals(files) {
   );
 }
 
-function buildCategoryMap(measured) {
-  const byCategory = {};
+function buildCategoryMap(measured: readonly MeasuredFile[]): CategoryMap {
+  const byCategory: CategoryMap = {};
   for (const item of measured) {
-    if (!byCategory[item.category]) {
-      byCategory[item.category] = {
-        count: 0,
-        rawBytes: 0,
-        gzipBytes: 0,
-        brotliBytes: 0,
-      };
-    }
-    byCategory[item.category].count += 1;
-    byCategory[item.category].rawBytes += item.rawBytes;
-    byCategory[item.category].gzipBytes += item.gzipBytes;
-    byCategory[item.category].brotliBytes += item.brotliBytes;
+    const totals = (byCategory[item.category] ??= {
+      count: 0,
+      rawBytes: 0,
+      gzipBytes: 0,
+      brotliBytes: 0,
+    });
+    totals.count += 1;
+    totals.rawBytes += item.rawBytes;
+    totals.gzipBytes += item.gzipBytes;
+    totals.brotliBytes += item.brotliBytes;
   }
   return byCategory;
 }
 
-function collectPayloadAndRuntimeFindings(findings, ctx) {
+function collectPayloadAndRuntimeFindings(
+  findings: Finding[],
+  ctx: PayloadContext,
+) {
   const {
     opts,
     appCoreTotals,
@@ -448,7 +527,7 @@ function collectPayloadAndRuntimeFindings(findings, ctx) {
   });
 }
 
-function collectBudgetFindings(ctx) {
+function collectBudgetFindings(ctx: BudgetContext) {
   const {
     opts,
     hasWasmApp,
@@ -463,7 +542,7 @@ function collectBudgetFindings(ctx) {
     deferredFiles,
     htmlAudit,
   } = ctx;
-  const findings = [];
+  const findings: Finding[] = [];
 
   if (!hasWasmApp) {
     findings.push({
@@ -506,7 +585,7 @@ function collectBudgetFindings(ctx) {
       });
     }
   }
-  if (sourceMaps.length > 0) {
+  if (sourceMaps.length > 0 && byCategory.sourcemaps) {
     findings.push({
       severity: "INFO",
       message: `Found ${sourceMaps.length} sourcemap file(s) (${kb(byCategory.sourcemaps.rawBytes)} KB raw); verify they are excluded from public prod CDN if unwanted.`,
@@ -528,7 +607,10 @@ function collectBudgetFindings(ctx) {
   return findings;
 }
 
-export function evaluateBundle(dir, opts) {
+export function evaluateBundle(
+  dir: string,
+  opts: Pick<BundleOptions, "maxInitialKb" | "maxAssetKb">,
+) {
   if (!fs.existsSync(dir)) {
     throw new Error(`Build directory not found: ${dir}`);
   }
@@ -633,7 +715,7 @@ export function evaluateBundle(dir, opts) {
     htmlAudit,
   });
 
-  const status = findings.some((f) => f.severity === "FAIL")
+  const status: Status = findings.some((f) => f.severity === "FAIL")
     ? "FAIL"
     : findings.some((f) => f.severity === "WARN")
       ? "WARN"
@@ -663,7 +745,7 @@ export function evaluateBundle(dir, opts) {
   };
 }
 
-export function formatMarkdown(report) {
+export function formatMarkdown(report: ReturnType<typeof evaluateBundle>) {
   const lines = [
     `# Mobile Web Bundle Analysis (${report.status})`,
     "",
@@ -709,11 +791,11 @@ export function formatMarkdown(report) {
 }
 
 function isMainModule() {
-  if (!process.argv[1]) return false;
+  const entry = process.argv[1];
+  if (!entry) return false;
   try {
     return (
-      fs.realpathSync(process.argv[1]) ===
-      fs.realpathSync(fileURLToPath(import.meta.url))
+      fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(import.meta.url))
     );
   } catch {
     // Missing or virtual argv[1] during non-CLI execution
@@ -730,7 +812,7 @@ if (isMainModule()) {
     );
     process.exit(resolveExitCode(report.status, opts.failOn));
   } catch (err) {
-    console.error(`Error: ${err.message}`);
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   }
 }

@@ -1,5 +1,5 @@
 // Optional Flutter Web (--wasm / dart2js) frame-timing and first-frame bridge
-// for `scripts/profile_mobile_web.mjs`. Copy into your target app's `lib/`
+// for `scripts/profile_mobile_web.mts`. Copy into your target app's `lib/`
 // directory (do not import directly across packages).
 //
 // In cross-platform apps, import conditionally so native targets stay clean:
@@ -56,7 +56,7 @@ bool _installed = false;
 /// `window.__flutterFrameTimings` and records `window.__flutterFirstFrameMs`
 /// after the first post-frame callback for mobile web CDP profiling.
 ///
-/// Note: `scripts/profile_mobile_web.mjs` clears
+/// Note: `scripts/profile_mobile_web.mts` clears
 /// `window.__flutterFrameTimings.length = 0` in place before active scroll
 /// sampling so cold startup warmup frames do not skew p95 build/raster timings.
 void installMobileWebPerfProbe({int maxSamples = 600}) {

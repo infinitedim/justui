@@ -1,7 +1,7 @@
 // Mobile Web Wasm telemetry runner for apps/docs.
 //
-// Combines the flutter-expert bundle audit (`analyze_web_bundle.mjs`) and
-// Mobile Blink CDP profiler (`profile_mobile_web.mjs`) with argument-array
+// Combines the flutter-expert bundle audit (`analyze_web_bundle.mts`) and
+// Mobile Blink CDP profiler (`profile_mobile_web.mts`) with argument-array
 // execution (no shell), zod validation, and non-blocking frame-timing output
 // so shared CI runners do not flake on CPU throttling jitter.
 import { spawn, spawnSync } from 'node:child_process';
@@ -173,7 +173,7 @@ export function evaluateBundleReport(report: BundleReport): Verdict {
     errors.push('Flutter bundle does not use local self-hosted runtime.');
   }
   if (report.status === 'FAIL') {
-    errors.push('analyze_web_bundle.mjs reported FAIL status.');
+    errors.push('analyze_web_bundle.mts reported FAIL status.');
   }
   for (const finding of report.findings) {
     if (finding.severity === 'FAIL') errors.push(finding.message);
@@ -280,7 +280,7 @@ function runBundleAudit(): BundleReport {
       'public/flutter/flutter_bootstrap.js not found; run "bun run flutter:build" first.'
     );
   }
-  const scriptPath = path.join(skillScriptsDir, 'analyze_web_bundle.mjs');
+  const scriptPath = path.join(skillScriptsDir, 'analyze_web_bundle.mts');
   const res = spawnSync(
     process.execPath,
     [scriptPath, bundleDir, '--fail-on', 'fail', '--json'],
@@ -288,7 +288,7 @@ function runBundleAudit(): BundleReport {
   );
   if (res.error) throw res.error;
   if (res.status !== 0 && !res.stdout.trim()) {
-    throw new Error(`analyze_web_bundle.mjs failed: ${res.stderr}`);
+    throw new Error(`analyze_web_bundle.mts failed: ${res.stderr}`);
   }
   const parsed: unknown = JSON.parse(res.stdout);
   return BundleReportSchema.parse(parsed);
@@ -344,7 +344,7 @@ async function resolveChromePath(): Promise<string | null> {
     const candidate = pw.chromium.executablePath();
     if (candidate && existsSync(candidate)) return candidate;
   } catch {
-    // Fall back to profile_mobile_web.mjs default Chrome discovery.
+    // Fall back to profile_mobile_web.mts default Chrome discovery.
   }
   return null;
 }
@@ -403,7 +403,7 @@ function runProfiler(args: string[], chromePath: string | null) {
 async function runMobileProfiler(
   targetUrl: string
 ): Promise<MobileProfileReport> {
-  const scriptPath = path.join(skillScriptsDir, 'profile_mobile_web.mjs');
+  const scriptPath = path.join(skillScriptsDir, 'profile_mobile_web.mts');
   const args = [
     scriptPath,
     '--url',
@@ -425,7 +425,7 @@ async function runMobileProfiler(
   const res = runProfiler(args, await resolveChromePath());
   if (res.error) throw res.error;
   if (res.status !== 0 && !res.stdout.trim()) {
-    throw new Error(`profile_mobile_web.mjs failed: ${res.stderr}`);
+    throw new Error(`profile_mobile_web.mts failed: ${res.stderr}`);
   }
   const parsed: unknown = JSON.parse(res.stdout);
   return MobileProfileReportSchema.parse(parsed);
