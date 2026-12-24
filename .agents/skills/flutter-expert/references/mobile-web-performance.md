@@ -4,7 +4,7 @@ Read this reference whenever analyzing, building, profiling, or evaluating a Flu
 
 Mobile web browsers amplify bottlenecks that desktop and native Impeller hide: **4x-6x slower single-core CPUs**, **2x-3x DPR** multiplying fill rate (`390x844 @3x` = `1170x2532` physical pixels), strict tab RAM/WebGL VRAM limits, **Skia-over-WebGL2** shader compilation, iOS WebKit defaulting to `dart2js` + `CanvasKit`, and cellular download latency.
 
-> **Resolving `<skill_dir>`:** Run the Node scripts below using the directory containing the active `SKILL.md` (for example `.agents/skills/flutter-expert` or `~/.gemini/config/skills/flutter-expert`), not relative to the target app's working directory.
+> **Resolving `<skill_dir>`:** Use the directory containing the active `SKILL.md` (for example `.agents/skills/flutter-expert` or `~/.gemini/config/skills/flutter-expert`) when running the TypeScript scripts below.
 
 ---
 

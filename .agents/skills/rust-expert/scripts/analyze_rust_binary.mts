@@ -1,11 +1,8 @@
 #!/usr/bin/env bun
 
 import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
-import { open, stat } from 'node:fs/promises';
-import type { FileHandle } from 'node:fs/promises';
-import type { BigIntStats } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { errorMessage, readChunks, readRegularFile } from './artifact-files.mts';
 
 const schemaVersion = 1;
 const artifactNames = ['binary', 'archive'] as const;
@@ -16,14 +13,7 @@ const budgetKeys = [
   'warnGrowthPercent',
   'failGrowthPercent',
 ] as const;
-const statusOrder = [
-  'FAIL',
-  'WARN',
-  'INCONCLUSIVE',
-  'UNAVAILABLE',
-  'PASS',
-  'SKIP',
-] as const;
+const statusOrder = ['FAIL', 'WARN', 'INCONCLUSIVE', 'UNAVAILABLE', 'PASS', 'SKIP'] as const;
 const options = {
   binary: { type: 'string' },
   archive: { type: 'string' },
@@ -38,10 +28,7 @@ const options = {
 type ArtifactName = (typeof artifactNames)[number];
 type Budget = Partial<Record<(typeof budgetKeys)[number], number>>;
 type CheckStatus = (typeof statusOrder)[number];
-type MissingStatus = Extract<
-  CheckStatus,
-  'SKIP' | 'UNAVAILABLE' | 'INCONCLUSIVE'
->;
+type MissingStatus = Extract<CheckStatus, 'SKIP' | 'UNAVAILABLE' | 'INCONCLUSIVE'>;
 interface Baseline {
   context: string | null;
   bytes: Record<ArtifactName, number | null>;
@@ -71,8 +58,7 @@ function readOptions(args: string[]) {
   const seen = new Set<string>();
   for (const token of parsed.tokens) {
     if (token.kind !== 'option') continue;
-    if (seen.has(token.name))
-      throw new Error(`--${token.name} was supplied more than once`);
+    if (seen.has(token.name)) throw new Error(`--${token.name} was supplied more than once`);
     seen.add(token.name);
   }
 
@@ -91,78 +77,6 @@ function readOptions(args: string[]) {
   return values;
 }
 
-function sameSnapshot(first: BigIntStats, second: BigIntStats) {
-  return (
-    first.dev === second.dev &&
-    first.ino === second.ino &&
-    first.size === second.size &&
-    first.mtimeNs === second.mtimeNs &&
-    first.ctimeNs === second.ctimeNs
-  );
-}
-
-async function readChunks(
-  file: FileHandle,
-  size: number,
-  consume: (chunk: Buffer) => void,
-) {
-  const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, Math.max(size, 1)));
-  let remaining = size;
-  while (remaining > 0) {
-    const { bytesRead } = await file.read(
-      buffer,
-      0,
-      Math.min(remaining, buffer.length),
-    );
-    if (bytesRead === 0) throw new Error('file changed while reading');
-    consume(buffer.subarray(0, bytesRead));
-    remaining -= bytesRead;
-  }
-  const { bytesRead } = await file.read(buffer, 0, 1);
-  if (bytesRead !== 0) throw new Error('file changed while reading');
-}
-
-function errorMessage(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  if ('code' in error && error.code != null) return String(error.code);
-  return error.message;
-}
-
-async function readRegularFile<T>(
-  path: string,
-  flag: string,
-  inspect: (file: FileHandle, size: number) => Promise<T>,
-): Promise<T> {
-  try {
-    const found = await stat(path, { bigint: true });
-    if (!found.isFile()) throw new Error('expected a regular file');
-
-    // A replacement FIFO must not block open on hosts that support this flag.
-    const file = await open(
-      path,
-      constants.O_RDONLY | (constants.O_NONBLOCK ?? 0),
-    );
-    try {
-      const before = await file.stat({ bigint: true });
-      if (!before.isFile() || !sameSnapshot(found, before)) {
-        throw new Error('file changed before reading');
-      }
-      const size = Number(before.size);
-      if (!Number.isSafeInteger(size))
-        throw new Error('file size exceeds the supported integer range');
-      const result = await inspect(file, size);
-      if (!sameSnapshot(before, await file.stat({ bigint: true }))) {
-        throw new Error('file changed while reading');
-      }
-      return result;
-    } finally {
-      await file.close();
-    }
-  } catch (error) {
-    throw new Error(`--${flag}: ${errorMessage(error)}`, { cause: error });
-  }
-}
-
 async function measureArtifact(path: string | undefined, flag: ArtifactName) {
   if (path === undefined) return { bytes: null, sha256: null };
   return readRegularFile(path, flag, async (file, size) => {
@@ -172,10 +86,7 @@ async function measureArtifact(path: string | undefined, flag: ArtifactName) {
   });
 }
 
-async function readJson(
-  path: string,
-  flag: 'baseline' | 'budgets',
-): Promise<unknown> {
+async function readJson(path: string, flag: 'baseline' | 'budgets'): Promise<unknown> {
   return readRegularFile(path, flag, async (file, size) => {
     if (size > maxConfigBytes) throw new Error('JSON exceeds 1 MiB');
     const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -203,9 +114,7 @@ function isByteCount(value: unknown): value is number {
 function readBudgetEntry(value: unknown, name: string): Budget {
   if (
     !isObject(value) ||
-    Object.keys(value).some(
-      (key) => !budgetKeys.some((allowed) => key === allowed),
-    )
+    Object.keys(value).some((key) => !budgetKeys.some((allowed) => key === allowed))
   ) {
     throw new Error(`--budgets: invalid ${name} policy object`);
   }
@@ -215,9 +124,7 @@ function readBudgetEntry(value: unknown, name: string): Budget {
     const limit = value[key];
     if (
       typeof limit !== 'number' ||
-      !(key.endsWith('Bytes')
-        ? isByteCount(limit)
-        : Number.isFinite(limit) && limit >= 0)
+      !(key.endsWith('Bytes') ? isByteCount(limit) : Number.isFinite(limit) && limit >= 0)
     ) {
       throw new Error(`--budgets: invalid ${name}.${key} limit`);
     }
@@ -225,16 +132,12 @@ function readBudgetEntry(value: unknown, name: string): Budget {
   }
   const { failBytes, warnBytes, failGrowthPercent, warnGrowthPercent } = budget;
   if (
-    (failBytes !== undefined &&
-      warnBytes !== undefined &&
-      failBytes < warnBytes) ||
+    (failBytes !== undefined && warnBytes !== undefined && failBytes < warnBytes) ||
     (failGrowthPercent !== undefined &&
       warnGrowthPercent !== undefined &&
       failGrowthPercent < warnGrowthPercent)
   ) {
-    throw new Error(
-      `--budgets: ${name} fail limit must be at least its warn limit`,
-    );
+    throw new Error(`--budgets: ${name} fail limit must be at least its warn limit`);
   }
   return budget;
 }
@@ -246,30 +149,18 @@ async function readBudgets(
   const value = await readJson(path, 'budgets');
   if (
     !isObject(value) ||
-    Object.keys(value).some(
-      (name) => !artifactNames.some((allowed) => name === allowed),
-    )
+    Object.keys(value).some((name) => !artifactNames.some((allowed) => name === allowed))
   ) {
-    throw new Error(
-      '--budgets: expected an object with binary or archive policies',
-    );
+    throw new Error('--budgets: expected an object with binary or archive policies');
   }
   return Object.fromEntries(
-    Object.entries(value).map(([name, budget]) => [
-      name,
-      readBudgetEntry(budget, name),
-    ]),
+    Object.entries(value).map(([name, budget]) => [name, readBudgetEntry(budget, name)]),
   );
 }
 
 function readBaselineBytes(artifact: unknown, name: ArtifactName) {
   if (isObject(artifact)) {
-    if (
-      name === 'archive' &&
-      artifact.bytes === null &&
-      artifact.sha256 === null
-    )
-      return null;
+    if (name === 'archive' && artifact.bytes === null && artifact.sha256 === null) return null;
     if (
       isByteCount(artifact.bytes) &&
       typeof artifact.sha256 === 'string' &&
@@ -281,22 +172,16 @@ function readBaselineBytes(artifact: unknown, name: ArtifactName) {
   throw new Error(`--baseline: invalid ${name} measurement`);
 }
 
-async function readBaseline(
-  path: string | undefined,
-): Promise<Baseline | null> {
+async function readBaseline(path: string | undefined): Promise<Baseline | null> {
   if (path === undefined) return null;
   const value = await readJson(path, 'baseline');
   if (!isObject(value) || value.schemaVersion !== schemaVersion) {
     throw new Error('--baseline: expected a schemaVersion 1 JSON report');
   }
-  if (
-    value.context !== null &&
-    !(typeof value.context === 'string' && value.context.trim())
-  ) {
+  if (value.context !== null && !(typeof value.context === 'string' && value.context.trim())) {
     throw new Error('--baseline: invalid context');
   }
-  if (!isObject(value.artifacts))
-    throw new Error('--baseline: missing artifact measurements');
+  if (!isObject(value.artifacts)) throw new Error('--baseline: missing artifact measurements');
   const bytes = {
     binary: readBaselineBytes(value.artifacts.binary, 'binary'),
     archive: readBaselineBytes(value.artifacts.archive, 'archive'),
@@ -320,10 +205,8 @@ function compare(
   context: string | null,
   baseline: Baseline | null,
 ) {
-  if (bytes === null)
-    return unavailableComparison('UNAVAILABLE', 'artifact-unavailable');
-  if (baseline === null)
-    return unavailableComparison('SKIP', 'baseline-not-provided');
+  if (bytes === null) return unavailableComparison('UNAVAILABLE', 'artifact-unavailable');
+  if (baseline === null) return unavailableComparison('SKIP', 'baseline-not-provided');
   if (context === null || baseline.context === null) {
     return unavailableComparison('INCONCLUSIVE', 'context-unavailable');
   }
@@ -331,10 +214,7 @@ function compare(
     return unavailableComparison('INCONCLUSIVE', 'context-mismatch');
   const baselineBytes = baseline.bytes[name];
   if (baselineBytes === null)
-    return unavailableComparison(
-      'UNAVAILABLE',
-      'baseline-artifact-unavailable',
-    );
+    return unavailableComparison('UNAVAILABLE', 'baseline-artifact-unavailable');
   const deltaBytes = bytes - baselineBytes;
   if (baselineBytes === 0) {
     return {
@@ -413,13 +293,7 @@ async function analyze(values: ReturnType<typeof readOptions>) {
   const baseline = await readBaseline(values.baseline);
   const context = values.context ?? null;
   const artifacts = {
-    binary: await analyzeArtifact(
-      'binary',
-      values.binary,
-      context,
-      baseline,
-      budget.binary,
-    ),
+    binary: await analyzeArtifact('binary', values.binary, context, baseline, budget.binary),
     archive: await analyzeArtifact(
       'archive',
       values.archive,
@@ -456,8 +330,7 @@ function renderMarkdown(report: ArtifactReport) {
   ];
   for (const [name, item] of Object.entries(report.artifacts)) {
     const { comparison } = item;
-    const growth =
-      comparison.growthPercent === null ? '-' : `${comparison.growthPercent}%`;
+    const growth = comparison.growthPercent === null ? '-' : `${comparison.growthPercent}%`;
     lines.push(
       `| ${name} | ${item.bytes ?? '-'} | ${item.sha256 ?? '-'} | ${comparison.deltaBytes ?? '-'} | ${growth} | ${comparison.state} (${comparison.reason}) |`,
     );
