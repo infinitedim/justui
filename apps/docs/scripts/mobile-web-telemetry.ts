@@ -107,12 +107,16 @@ export interface Verdict {
 
 export interface CliOptions {
   bundleOnly: boolean;
+  skipBundleAudit: boolean;
+  waitMs: number;
   baseUrl: string | null;
   route: string;
   outDir: string;
 }
 
 const DEFAULT_ROUTE = '/en/docs/components';
+const DEFAULT_WAIT_MS = 4000;
+const MAX_WAIT_MS = 120_000;
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const docsDir = path.resolve(import.meta.dirname, '..');
 const skillScriptsDir = path.join(
@@ -132,10 +136,31 @@ function readOptionValue(
   return next;
 }
 
+function parseWaitMs(argv: readonly string[], index: number): number {
+  const raw = argv[index + 1];
+  if (raw === undefined || raw.length === 0 || raw.startsWith('--')) {
+    throw new Error('Option --wait-ms requires a non-negative integer value.');
+  }
+  if (!/^-?\d+$/.test(raw)) {
+    throw new Error(
+      `Invalid --wait-ms value "${raw}": expected an integer between 0 and ${MAX_WAIT_MS}.`
+    );
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0 || value > MAX_WAIT_MS) {
+    throw new Error(
+      `Invalid --wait-ms value "${raw}": expected an integer between 0 and ${MAX_WAIT_MS}.`
+    );
+  }
+  return value;
+}
+
 /** Parses script CLI flags with explicit validation. */
 export function parseCliArgs(argv: readonly string[]): CliOptions {
   const opts: CliOptions = {
     bundleOnly: false,
+    skipBundleAudit: false,
+    waitMs: DEFAULT_WAIT_MS,
     baseUrl: process.env.MOBILE_TELEMETRY_URL ?? null,
     route: DEFAULT_ROUTE,
     outDir: path.join(repoRoot, '.agents/tmp/mobile-web-telemetry'),
@@ -144,6 +169,11 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
     const arg = argv[i];
     if (arg === '--bundle-only') {
       opts.bundleOnly = true;
+    } else if (arg === '--skip-bundle-audit') {
+      opts.skipBundleAudit = true;
+    } else if (arg === '--wait-ms') {
+      opts.waitMs = parseWaitMs(argv, i);
+      i += 1;
     } else if (arg === '--url') {
       opts.baseUrl = readOptionValue(argv, i, '--url');
       i += 1;
@@ -157,9 +187,14 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
         readOptionValue(argv, i, '--out-dir')
       );
       i += 1;
-    } else if (arg) {
+    } else if (arg !== undefined) {
       throw new Error(`Unknown or unexpected argument: ${arg}`);
     }
+  }
+  if (opts.bundleOnly && opts.skipBundleAudit) {
+    throw new Error(
+      'Cannot combine --bundle-only and --skip-bundle-audit (nothing to run).'
+    );
   }
   return opts;
 }
@@ -247,19 +282,22 @@ function toKb(bytes: number): string {
 
 /** Formats a Markdown telemetry summary for stdout and GITHUB_STEP_SUMMARY. */
 export function formatTelemetryMarkdown(input: {
-  bundle: BundleReport;
-  bundleVerdict: Verdict;
+  bundle?: BundleReport;
+  bundleVerdict?: Verdict;
   profile?: MobileProfileReport;
   profileVerdict?: Verdict;
 }): string {
   const { bundle, bundleVerdict, profile, profileVerdict } = input;
-  const lines: string[] = [
-    '## Mobile Web Wasm Telemetry',
-    '',
-    `- **Bundle audit:** \`${bundle.status}\` (startup br: ${toKb(bundle.initialStartupTotals.brotliBytes)}, app core br: ${toKb(bundle.appCoreTotals.brotliBytes)}, runtime br: ${toKb(bundle.bundledRuntimeTotals.brotliBytes)})`,
-  ];
-  for (const warn of bundleVerdict.warnings) lines.push(`  - Note: ${warn}`);
-  for (const err of bundleVerdict.errors) lines.push(`  - Error: ${err}`);
+  const lines: string[] = ['## Mobile Web Wasm Telemetry', ''];
+  if (bundle && bundleVerdict) {
+    lines.push(
+      `- **Bundle audit:** \`${bundle.status}\` (startup br: ${toKb(bundle.initialStartupTotals.brotliBytes)}, app core br: ${toKb(bundle.appCoreTotals.brotliBytes)}, runtime br: ${toKb(bundle.bundledRuntimeTotals.brotliBytes)})`
+    );
+    for (const warn of bundleVerdict.warnings) lines.push(`  - Note: ${warn}`);
+    for (const err of bundleVerdict.errors) lines.push(`  - Error: ${err}`);
+  } else {
+    lines.push('- **Bundle audit:** skipped (`--skip-bundle-audit`)');
+  }
 
   if (profile && profileVerdict) {
     const s = profile.snapshot;
@@ -400,11 +438,13 @@ function runProfiler(args: string[], chromePath: string | null) {
   }
 }
 
-async function runMobileProfiler(
-  targetUrl: string
-): Promise<MobileProfileReport> {
-  const scriptPath = path.join(skillScriptsDir, 'profile_mobile_web.mts');
-  const args = [
+/** Builds CLI arguments for `profile_mobile_web.mts`. */
+export function buildMobileProfilerArgs(
+  scriptPath: string,
+  targetUrl: string,
+  waitMs: number
+): string[] {
+  return [
     scriptPath,
     '--url',
     targetUrl,
@@ -417,11 +457,19 @@ async function runMobileProfiler(
     '--scroll-sweeps',
     '3',
     '--wait-ms',
-    '15000',
+    String(waitMs),
     '--fail-on',
     'none',
     '--json',
   ];
+}
+
+async function runMobileProfiler(
+  targetUrl: string,
+  waitMs: number
+): Promise<MobileProfileReport> {
+  const scriptPath = path.join(skillScriptsDir, 'profile_mobile_web.mts');
+  const args = buildMobileProfilerArgs(scriptPath, targetUrl, waitMs);
   const res = runProfiler(args, await resolveChromePath());
   if (res.error) throw res.error;
   if (res.status !== 0 && !res.stdout.trim()) {
@@ -471,23 +519,53 @@ async function withDocsServer<T>(
   }
 }
 
-async function main(): Promise<void> {
-  const opts = parseCliArgs(process.argv.slice(2));
-  mkdirSync(opts.outDir, { recursive: true });
+/** Injectable stage runners for `runTelemetry`. */
+export interface TelemetryRunners {
+  runBundleAudit: () => BundleReport;
+  runProfile: (waitMs: number) => Promise<MobileProfileReport>;
+  ensureDir?: (dirPath: string) => void;
+  writeFile?: (filePath: string, content: string) => void;
+}
 
-  const bundle = runBundleAudit();
-  const bundleVerdict = evaluateBundleReport(bundle);
-  writeFileSync(
-    path.join(opts.outDir, 'bundle-report.json'),
-    JSON.stringify(bundle, null, 2)
-  );
+/** Runs configured telemetry stages and returns the summary and verdict. */
+export async function runTelemetry(
+  opts: CliOptions,
+  runners: TelemetryRunners
+): Promise<{ ok: boolean; summary: string }> {
+  if (opts.bundleOnly && opts.skipBundleAudit) {
+    throw new Error(
+      'Cannot combine --bundle-only and --skip-bundle-audit (nothing to run).'
+    );
+  }
+  const ensureDir =
+    runners.ensureDir ??
+    ((dirPath: string) => {
+      mkdirSync(dirPath, { recursive: true });
+    });
+  const writeFile =
+    runners.writeFile ??
+    ((filePath: string, content: string) => {
+      writeFileSync(filePath, content);
+    });
+  ensureDir(opts.outDir);
+
+  let bundle: BundleReport | undefined;
+  let bundleVerdict: Verdict | undefined;
+  if (!opts.skipBundleAudit) {
+    bundle = runners.runBundleAudit();
+    bundleVerdict = evaluateBundleReport(bundle);
+    writeFile(
+      path.join(opts.outDir, 'bundle-report.json'),
+      JSON.stringify(bundle, null, 2)
+    );
+  }
 
   let profile: MobileProfileReport | undefined;
   let profileVerdict: Verdict | undefined;
   if (!opts.bundleOnly) {
-    profile = await withDocsServer(opts.baseUrl, opts.route, runMobileProfiler);
+    profile = await runners.runProfile(opts.waitMs);
     profileVerdict = evaluateMobileProfileReport(profile);
-    writeFileSync(
+    writeFile(
       path.join(opts.outDir, 'mobile-profile.json'),
       JSON.stringify(profile, null, 2)
     );
@@ -499,12 +577,25 @@ async function main(): Promise<void> {
     profile,
     profileVerdict,
   });
+  const ok =
+    (bundleVerdict ? bundleVerdict.ok : true) &&
+    (profileVerdict ? profileVerdict.ok : true);
+  return { ok, summary };
+}
+
+async function main(): Promise<void> {
+  const opts = parseCliArgs(process.argv.slice(2));
+  const { ok, summary } = await runTelemetry(opts, {
+    runBundleAudit,
+    runProfile: (waitMs) =>
+      withDocsServer(opts.baseUrl, opts.route, (targetUrl) =>
+        runMobileProfiler(targetUrl, waitMs)
+      ),
+  });
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   }
-
-  const ok = bundleVerdict.ok && (profileVerdict ? profileVerdict.ok : true);
   if (!ok) process.exit(1);
 }
 

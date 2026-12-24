@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BundleReportSchema,
   MobileProfileReportSchema,
+  buildMobileProfilerArgs,
   chromeWrapperSource,
   evaluateBundleReport,
   evaluateMobileProfileReport,
   formatTelemetryMarkdown,
   parseCliArgs,
+  runTelemetry,
   type BundleReport,
   type MobileProfileReport,
 } from '../scripts/mobile-web-telemetry';
@@ -116,6 +118,8 @@ describe('mobile-web-telemetry schemas and CLI flags', () => {
       'id/docs/components',
     ]);
     expect(parsed.bundleOnly).toBe(true);
+    expect(parsed.skipBundleAudit).toBe(false);
+    expect(parsed.waitMs).toBe(4000);
     expect(parsed.baseUrl).toBe('http://127.0.0.1:4100');
     expect(parsed.route).toBe('/id/docs/components');
     expect(() => parseCliArgs(['--unknown'])).toThrow(/Unknown or unexpected/);
@@ -133,6 +137,55 @@ describe('mobile-web-telemetry schemas and CLI flags', () => {
       MobileProfileReportSchema.parse(makeMobileReport())
     ).not.toThrow();
     expect(() => BundleReportSchema.parse({ status: 'PASS' })).toThrow();
+  });
+});
+
+describe('mobile-web-telemetry skip-bundle-audit and wait-ms flags', () => {
+  it('parses --skip-bundle-audit and --wait-ms and rejects invalid values', () => {
+    const skipped = parseCliArgs(['--skip-bundle-audit', '--wait-ms', '8000']);
+    expect(skipped.skipBundleAudit).toBe(true);
+    expect(skipped.waitMs).toBe(8000);
+    expect(parseCliArgs(['--wait-ms', '0']).waitMs).toBe(0);
+    expect(parseCliArgs(['--wait-ms', '120000']).waitMs).toBe(120000);
+
+    expect(() => parseCliArgs(['--wait-ms'])).toThrow(
+      /requires a non-negative integer/
+    );
+    expect(() => parseCliArgs(['--wait-ms', ''])).toThrow(
+      /requires a non-negative integer/
+    );
+    expect(() => parseCliArgs(['--wait-ms', '--skip-bundle-audit'])).toThrow(
+      /requires a non-negative integer/
+    );
+    expect(() => parseCliArgs(['--wait-ms', '-1'])).toThrow(
+      /Invalid --wait-ms value "-1"/
+    );
+    expect(() => parseCliArgs(['--wait-ms', '1.5'])).toThrow(
+      /Invalid --wait-ms value "1.5"/
+    );
+    expect(() => parseCliArgs(['--wait-ms', 'NaN'])).toThrow(
+      /Invalid --wait-ms value "NaN"/
+    );
+    expect(() => parseCliArgs(['--wait-ms', 'abc'])).toThrow(
+      /Invalid --wait-ms value "abc"/
+    );
+    expect(() => parseCliArgs(['--wait-ms', '120001'])).toThrow(
+      /Invalid --wait-ms value "120001"/
+    );
+    expect(() =>
+      parseCliArgs(['--bundle-only', '--skip-bundle-audit'])
+    ).toThrow(/Cannot combine --bundle-only and --skip-bundle-audit/);
+  });
+
+  it('passes waitMs to mobile profiler arguments', () => {
+    const args = buildMobileProfilerArgs(
+      '/scripts/profile_mobile_web.mts',
+      'http://127.0.0.1:3000/en/docs/components',
+      4000
+    );
+    const waitIndex = args.indexOf('--wait-ms');
+    expect(waitIndex).toBeGreaterThan(-1);
+    expect(args[waitIndex + 1]).toBe('4000');
   });
 });
 
@@ -199,5 +252,47 @@ describe('mobile-web-telemetry verdicts and formatting', () => {
     expect(md).toContain('## Mobile Web Wasm Telemetry');
     expect(md).toContain('skwasm-wasm');
     expect(md).toContain('p95 frame 28.4 ms');
+
+    const skippedMd = formatTelemetryMarkdown({
+      profile,
+      profileVerdict: evaluateMobileProfileReport(profile),
+    });
+    expect(skippedMd).toContain('skipped (`--skip-bundle-audit`)');
+    expect(skippedMd).toContain('skwasm-wasm');
+  });
+});
+
+describe('mobile-web-telemetry runner integration', () => {
+  it('skips runBundleAudit and forwards waitMs when --skip-bundle-audit is enabled', async () => {
+    const bundleAudit = vi.fn(() => makeBundleReport());
+    const profiler = vi.fn(async (_waitMs: number) => makeMobileReport());
+    const written = new Map<string, string>();
+    const opts = parseCliArgs([
+      '--skip-bundle-audit',
+      '--wait-ms',
+      '6500',
+      '--out-dir',
+      '/tmp/justui-telemetry-test',
+    ]);
+
+    const result = await runTelemetry(opts, {
+      runBundleAudit: bundleAudit,
+      runProfile: profiler,
+      ensureDir: () => undefined,
+      writeFile: (filePath, content) => {
+        written.set(filePath, content);
+      },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(bundleAudit).not.toHaveBeenCalled();
+    expect(profiler).toHaveBeenCalledWith(6500);
+    expect(result.summary).toContain('skipped (`--skip-bundle-audit`)');
+    expect(
+      [...written.keys()].some((key) => key.endsWith('bundle-report.json'))
+    ).toBe(false);
+    expect(
+      [...written.keys()].some((key) => key.endsWith('mobile-profile.json'))
+    ).toBe(true);
   });
 });

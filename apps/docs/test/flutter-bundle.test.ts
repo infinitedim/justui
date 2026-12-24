@@ -1,4 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type * as NodeZlib from 'node:zlib';
+import { describe, expect, it, vi } from 'vitest';
+
+const zlibMocks = vi.hoisted(() => ({
+  brotliCompressSync: vi.fn<(...args: Array<unknown>) => Buffer>(() =>
+    Buffer.from('mock-br')
+  ),
+}));
+
+vi.mock('node:zlib', async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeZlib>();
+  return {
+    ...actual,
+    brotliCompressSync: (...args: Array<unknown>) =>
+      zlibMocks.brotliCompressSync(...args),
+  };
+});
+
 import {
   BUNDLE_KEEP,
   BUNDLE_REQUIRED,
@@ -8,7 +29,13 @@ import {
   missingRequiredFiles,
   startupBrotli,
 } from '../scripts/flutter-bundle';
-import { validateBudget } from '../scripts/check-flutter-budget';
+import {
+  checkBundleDirectory,
+  inspectFileIntegrity,
+  parseBudgetArgs,
+  validateBudget,
+  verifyBundleFiles,
+} from '../scripts/check-flutter-budget';
 
 // A file list as `flutter build web --wasm` (3.47.5) writes it.
 const BUILD_OUTPUT = [
@@ -289,5 +316,251 @@ describe('flutter budget canonical uniqueness', () => {
     ).toContain(
       'assets/FontManifest.json: multiple matching files (assets/FontManifest.a5521d6c.json, assets/FontManifest.deadbeef.json)'
     );
+  });
+});
+
+function sha256Of(data: string): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+function writeTempBundle(
+  contents: Readonly<Record<string, string>>,
+  manifestFiles?: ReadonlyArray<Record<string, unknown>>
+): {
+  dir: string;
+  files: Array<{ path: string; bytes: number; brotli: number; sha256: string }>;
+} {
+  const dir = mkdtempSync(path.join(tmpdir(), 'justui-bundle-test-'));
+  const files: Array<{
+    path: string;
+    bytes: number;
+    brotli: number;
+    sha256: string;
+  }> = [];
+  for (const [relPath, body] of Object.entries(contents)) {
+    const full = path.join(dir, relPath);
+    mkdirSync(path.dirname(full), { recursive: true });
+    writeFileSync(full, body, 'utf-8');
+    files.push({
+      path: relPath,
+      bytes: Buffer.byteLength(body),
+      brotli: Buffer.byteLength(body),
+      sha256: sha256Of(body),
+    });
+  }
+  writeFileSync(
+    path.join(dir, 'bundle.json'),
+    JSON.stringify({ files: manifestFiles ?? files }, null, 2),
+    'utf-8'
+  );
+  return { dir, files };
+}
+
+const MINIMAL_VALID_BUNDLE_FILES: Record<string, string> = {
+  'flutter_bootstrap.js': 'bootstrap',
+  'canvaskit/skwasm.js': 'skwasm-js',
+  'canvaskit/skwasm.wasm': 'skwasm-wasm',
+  'main.dart.2c5cde3a.mjs': 'main-mjs',
+  'main.dart.19a4ccc8.wasm': 'main-wasm',
+  'assets/FontManifest.a5521d6c.json': '[]',
+  'assets/NOTICES.5872c81f': 'notices',
+};
+
+describe('flutter budget CLI flags and verify-only mode', () => {
+  it('parses --verify-only and rejects unknown flags or positional arguments', () => {
+    expect(parseBudgetArgs([])).toEqual({ verifyOnly: false });
+    expect(parseBudgetArgs(['--verify-only'])).toEqual({ verifyOnly: true });
+    expect(() => parseBudgetArgs(['--unknown'])).toThrow(
+      /Unknown or unexpected argument: --unknown/
+    );
+    expect(() => parseBudgetArgs(['extra'])).toThrow(
+      /Unknown or unexpected argument: extra/
+    );
+  });
+
+  it('passes verify-only on a valid bundle without calling brotliCompressSync', () => {
+    const { dir } = writeTempBundle(MINIMAL_VALID_BUNDLE_FILES);
+    try {
+      zlibMocks.brotliCompressSync.mockClear();
+      const result = checkBundleDirectory(dir, SAMPLE_BUDGET, {
+        verifyOnly: true,
+      });
+      expect(result.errors).toEqual([]);
+      expect(zlibMocks.brotliCompressSync).not.toHaveBeenCalled();
+
+      const fullResult = checkBundleDirectory(dir, SAMPLE_BUDGET);
+      expect(fullResult.errors).toEqual([]);
+      expect(zlibMocks.brotliCompressSync).toHaveBeenCalledTimes(
+        Object.keys(MINIMAL_VALID_BUNDLE_FILES).length
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('flutter budget verify-only integrity checks', () => {
+  it('fails verify-only on sha256 mismatch, bytes mismatch, or invalid brotli', () => {
+    const { dir, files } = writeTempBundle(MINIMAL_VALID_BUNDLE_FILES);
+    try {
+      const diskFiles = files.map((file) =>
+        inspectFileIntegrity(dir, file.path)
+      );
+      const badSha = files.map((file) =>
+        file.path === 'main.dart.19a4ccc8.wasm'
+          ? { ...file, sha256: 'deadbeef' }
+          : file
+      );
+      expect(
+        verifyBundleFiles({ files: badSha }, SAMPLE_BUDGET, diskFiles).errors
+      ).toContain('main.dart.19a4ccc8.wasm does not match bundle.json');
+
+      const badBytes = files.map((file) =>
+        file.path === 'main.dart.19a4ccc8.wasm'
+          ? { ...file, bytes: file.bytes + 1 }
+          : file
+      );
+      expect(
+        verifyBundleFiles(
+          { files: badBytes },
+          SAMPLE_BUDGET,
+          diskFiles
+        ).errors.join('\n')
+      ).toContain('main.dart.19a4ccc8.wasm bytes mismatch');
+
+      for (const badBrotli of [
+        undefined,
+        -1,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        '10',
+      ]) {
+        const badManifest = files.map((file) =>
+          file.path === 'main.dart.19a4ccc8.wasm'
+            ? { ...file, brotli: badBrotli }
+            : file
+        );
+        expect(
+          verifyBundleFiles({ files: badManifest }, SAMPLE_BUDGET, diskFiles)
+            .errors
+        ).toContain(
+          'main.dart.19a4ccc8.wasm has invalid brotli size in bundle.json'
+        );
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+function withTempDiskFiles(
+  run: (
+    files: Array<{
+      path: string;
+      bytes: number;
+      brotli: number;
+      sha256: string;
+    }>,
+    diskFiles: Array<{ path: string; bytes: number; sha256: string }>
+  ) => void
+): void {
+  const { dir, files } = writeTempBundle(MINIMAL_VALID_BUNDLE_FILES);
+  try {
+    const diskFiles = files.map((file) => inspectFileIntegrity(dir, file.path));
+    run(files, diskFiles);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('flutter budget verify-only structure checks', () => {
+  it('fails verify-only on missing required or unexpected files', () => {
+    withTempDiskFiles((files, diskFiles) => {
+      const withoutMain = diskFiles.filter(
+        (file) => file.path !== 'main.dart.19a4ccc8.wasm'
+      );
+      const missingErrors = verifyBundleFiles(
+        { files },
+        SAMPLE_BUDGET,
+        withoutMain
+      ).errors;
+      expect(missingErrors).toContain(
+        'main.dart.19a4ccc8.wasm listed in bundle.json but missing on disk'
+      );
+      expect(missingErrors).toContain('missing required file main.dart.wasm');
+
+      const extra = {
+        path: 'index.html',
+        bytes: 10,
+        brotli: 10,
+        sha256: sha256Of('<html></html>'),
+      };
+      expect(
+        verifyBundleFiles({ files: [...files, extra] }, SAMPLE_BUDGET, [
+          ...diskFiles,
+          { path: extra.path, bytes: extra.bytes, sha256: extra.sha256 },
+        ]).errors
+      ).toContain('unexpected file index.html (not in BUNDLE_KEEP)');
+    });
+  });
+
+  it('fails verify-only on duplicate canonical paths and duplicate manifest entries', () => {
+    withTempDiskFiles((files, diskFiles) => {
+      const dup = {
+        path: 'assets/FontManifest.deadbeef.json',
+        bytes: 2,
+        brotli: 2,
+        sha256: sha256Of('[]'),
+      };
+      expect(
+        verifyBundleFiles({ files: [...files, dup] }, SAMPLE_BUDGET, [
+          ...diskFiles,
+          { path: dup.path, bytes: dup.bytes, sha256: dup.sha256 },
+        ]).errors
+      ).toContain(
+        'assets/FontManifest.json: multiple matching files (assets/FontManifest.a5521d6c.json, assets/FontManifest.deadbeef.json)'
+      );
+      const firstFile = files[0];
+      expect(firstFile).toBeDefined();
+      if (firstFile) {
+        expect(
+          verifyBundleFiles(
+            { files: [...files, firstFile] },
+            SAMPLE_BUDGET,
+            diskFiles
+          ).errors
+        ).toContain(`${firstFile.path}: duplicate entry in bundle.json`);
+      }
+    });
+  });
+});
+
+describe('flutter budget verify-only budgets', () => {
+  it('fails verify-only on oversized files, startup budget, and invalid budget shape', () => {
+    withTempDiskFiles((files, diskFiles) => {
+      const oversized = files.map((file) =>
+        file.path === 'main.dart.19a4ccc8.wasm'
+          ? { ...file, brotli: 60 * 1024 }
+          : file
+      );
+      expect(
+        verifyBundleFiles({ files: oversized }, SAMPLE_BUDGET, diskFiles).errors
+      ).toContain('main.dart.wasm: 60.0 KB > 50 KB');
+      expect(
+        verifyBundleFiles(
+          { files: oversized },
+          { startupKb: 10, filesKb: SAMPLE_BUDGET.filesKb },
+          diskFiles
+        ).errors
+      ).toContain('startup budget exceeded');
+      expect(
+        verifyBundleFiles({ files }, { startupKb: -1, filesKb: {} }, diskFiles)
+          .errors
+      ).toEqual(['flutter-budget.json has an invalid shape']);
+      expect(
+        verifyBundleFiles({ files }, { startupKb: 100, filesKb: [] }, diskFiles)
+          .errors
+      ).toEqual(['flutter-budget.json has an invalid shape']);
+    });
   });
 });
