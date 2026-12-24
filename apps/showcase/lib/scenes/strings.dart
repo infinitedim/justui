@@ -1,6 +1,6 @@
 /// Copy shown inside the scenes.
 ///
-/// The docs page sends its `KitDictionary` (`apps/docs/src/lib/kit-translations.ts`)
+/// The docs page sends its `KitDictionary` (`apps/docs/src/lib/constants/kit-translations.ts`)
 /// in each view's `initialData`, so EN, ID and later locales come from one
 /// source. These EN defaults only cover standalone runs (the harness, tests)
 /// and keys a page did not send.

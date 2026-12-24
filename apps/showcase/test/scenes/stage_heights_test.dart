@@ -32,7 +32,8 @@ const String _docs = '../docs/src';
 
 /// Slugs of `WIDE_PARTS` in the docs part groups.
 Set<String> wideParts() {
-  final String source = File('$_docs/lib/part-groups.ts').readAsStringSync();
+  final String source = File('$_docs/lib/helpers/part-groups.ts')
+      .readAsStringSync();
   final String set = source.substring(
     source.indexOf('const WIDE_PARTS'),
     source.indexOf(']);', source.indexOf('const WIDE_PARTS')),
@@ -46,7 +47,7 @@ Set<String> wideParts() {
 /// The [lang] block of the docs `kitTranslations`, one `key: value,` per
 /// line (the same parse as `strings_drift_test.dart`).
 Map<String, Object> kitCopy(String lang) {
-  final String source = File('$_docs/lib/kit-translations.ts')
+  final String source = File('$_docs/lib/constants/kit-translations.ts')
       .readAsStringSync();
   final int start = source.indexOf('  $lang: {');
   final int nextLocale = source.indexOf(

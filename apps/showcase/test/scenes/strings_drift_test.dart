@@ -8,7 +8,7 @@ import 'package:showcase/scenes/strings.dart';
 /// Every entry there is one line, `key: 'text',` or `key: ['a', 'b'],`, so a
 /// line match is enough and keeps the test free of a TS parser.
 Map<String, Object> docsEnglish() {
-  final String source = File('../docs/src/lib/kit-translations.ts')
+  final String source = File('../docs/src/lib/constants/kit-translations.ts')
       .readAsStringSync();
   final String en = source.substring(
     source.indexOf('  en: {'),
