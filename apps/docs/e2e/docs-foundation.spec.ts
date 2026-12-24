@@ -134,6 +134,11 @@ async function isActiveFocusUnobscured(page: Page): Promise<boolean> {
   });
 }
 
+const PRESET_NAMES = {
+  default: 'Default',
+  neobrutalism: 'Neobrutalism',
+} as const;
+
 test.describe('V-11 Docs keyboard focus stays clear of sticky chrome', () => {
   for (const preset of PRESETS) {
     for (const theme of THEMES) {
@@ -167,7 +172,7 @@ test.describe('V-11 Docs keyboard focus stays clear of sticky chrome', () => {
 
         await page.goto('/en/docs/components/button');
         await page
-          .getByRole('radio', { name: preset, exact: true })
+          .getByRole('radio', { name: PRESET_NAMES[preset], exact: true })
           .first()
           .focus();
         await page.keyboard.press('Tab');
@@ -306,7 +311,7 @@ test.describe('AC-6.6 Forced colors mode', () => {
     await page.goto('/en/docs/components/button');
 
     const selectedPreset = page
-      .getByRole('radio', { name: 'default', exact: true, checked: true })
+      .getByRole('radio', { name: 'Default', exact: true, checked: true })
       .first();
     await expectForcedColorsSelectedState(selectedPreset);
     await selectedPreset.focus();

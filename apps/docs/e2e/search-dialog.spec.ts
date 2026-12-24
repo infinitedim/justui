@@ -53,6 +53,10 @@ test.describe('Search dialog', () => {
 
   test('focus moves into the dialog input when opened', async ({ page }) => {
     await page.goto('/en');
+    // Wait until client hydration finishes attaching the global Ctrl+K handler.
+    await expect(
+      page.getByRole('button', { name: 'Cut another part' })
+    ).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.keyboard.press('Control+k');
 
