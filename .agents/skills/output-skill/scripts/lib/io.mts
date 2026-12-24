@@ -18,10 +18,7 @@ import type { Manifest } from "./manifest.mts";
 import { scanContent } from "./scanner.mts";
 import { errorMessage, safeText } from "./unicode.mts";
 
-export type ScanResult = {
-  scanned: number;
-  findings: ReturnType<typeof scanContent>;
-};
+export type ScanResult = { scanned: number; findings: ReturnType<typeof scanContent> };
 
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 export const MAX_MANIFEST_BYTES = 1024 * 1024;
@@ -110,22 +107,15 @@ export function readBoundedRegularBytes(
       throw new Error("file grew while reading");
     return buf;
   } catch (error) {
-    throw new Error(
-      `--${flag}: ${error instanceof Error && "code" in error ? (error.code ?? error.message) : errorMessage(error)}`,
-      {
-        cause: error,
-      },
-    );
+    throw new Error(`--${flag}: ${error instanceof Error && "code" in error ? error.code ?? error.message : errorMessage(error)}`, {
+      cause: error,
+    });
   } finally {
     if (fd !== -1) closeSync(fd);
   }
 }
 
-export function decodeUtf8Strict(
-  buf: Buffer,
-  label: string,
-  { ignoreBOM = false } = {},
-) {
+export function decodeUtf8Strict(buf: Buffer, label: string, { ignoreBOM = false } = {}) {
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM });
   try {
     return decoder.decode(buf);
@@ -134,11 +124,7 @@ export function decodeUtf8Strict(
   }
 }
 
-export function readRegularUtf8(
-  filePath: string,
-  flag: string,
-  maxBytes = MAX_TEXT_BYTES,
-) {
+export function readRegularUtf8(filePath: string, flag: string, maxBytes = MAX_TEXT_BYTES) {
   return decodeUtf8Strict(
     readBoundedRegularBytes(filePath, flag, maxBytes),
     `--${flag}`,
@@ -201,11 +187,7 @@ function isGitStatusOne(error: unknown) {
 }
 
 function gitErrorDetail(error: unknown) {
-  if (
-    error instanceof Error &&
-    "stderr" in error &&
-    Buffer.isBuffer(error.stderr)
-  ) {
+  if (error instanceof Error && "stderr" in error && Buffer.isBuffer(error.stderr)) {
     const detail = error.stderr.toString("utf8").trim();
     if (detail) return detail;
   }
@@ -320,9 +302,7 @@ function hasGitHead(root: string, overrides: string[]) {
   } catch (error) {
     // Exit 1 means an unborn repository without HEAD; anything else is fatal.
     if (isGitStatusOne(error)) return false;
-    throw new Error(`git rev-parse failed: ${errorMessage(error)}`, {
-      cause: error,
-    });
+    throw new Error(`git rev-parse failed: ${errorMessage(error)}`, { cause: error });
   }
 }
 
@@ -334,11 +314,7 @@ function parseGitList(bytes: Buffer, flag: string, strictPaths: boolean) {
   return text.split("\0").filter(Boolean);
 }
 
-export function scanGitChanged(
-  root: string,
-  ascii: boolean,
-  manifest: Manifest | null,
-): ScanResult {
+export function scanGitChanged(root: string, ascii: boolean, manifest: Manifest | null): ScanResult {
   const overrides = readDisabledGitOverrides(root);
   const nulList = (args: string[]) =>
     parseGitList(runGit(root, args, overrides), "changed", Boolean(manifest));
@@ -377,12 +353,7 @@ export function scanGitChanged(
   return { scanned, findings };
 }
 
-export function scanGitRef(
-  root: string,
-  ref: string,
-  ascii: boolean,
-  manifest: Manifest | null,
-): ScanResult {
+export function scanGitRef(root: string, ref: string, ascii: boolean, manifest: Manifest | null): ScanResult {
   if (ref.startsWith("-")) throw new Error("--ref cannot start with '-'");
   const overrides = readDisabledGitOverrides(root);
   const entries = runGit(root, ["ls-tree", "-r", "-z", ref, "--"], overrides);

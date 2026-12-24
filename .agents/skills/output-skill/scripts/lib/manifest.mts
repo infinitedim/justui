@@ -27,9 +27,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function validateStringArray(value: unknown, label: string): string[] {
   if (
     !Array.isArray(value) ||
-    !value.every(
-      (item): item is string => typeof item === "string" && item.trim() !== "",
-    )
+    !value.every((item): item is string => typeof item === "string" && item.trim() !== "")
   ) {
     throw new Error(
       `--manifest: ${label} must be an array of nonempty strings`,
@@ -38,22 +36,17 @@ function validateStringArray(value: unknown, label: string): string[] {
   return value;
 }
 
-function validateStringListMap(
-  value: unknown,
-  label: string,
-): Record<string, string[]> {
+function validateStringListMap(value: unknown, label: string): Record<string, string[]> {
   if (!isPlainObject(value)) {
     throw new Error(
       `--manifest: ${label} must be an object mapping file paths to string arrays`,
     );
   }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, list]) => {
-      if (key.trim() === "")
-        throw new Error(`--manifest: ${label} contains an empty path`);
-      return [key, validateStringArray(list, `${label}.${safeText(key)}`)];
-    }),
-  );
+  return Object.fromEntries(Object.entries(value).map(([key, list]) => {
+    if (key.trim() === "")
+      throw new Error(`--manifest: ${label} contains an empty path`);
+    return [key, validateStringArray(list, `${label}.${safeText(key)}`)];
+  }));
 }
 
 function parseManifestSpec(rawJson: string) {
@@ -166,11 +159,7 @@ function resolveBaseDirectory(manifestReal: string, configuredBaseDir: string) {
   return baseReal;
 }
 
-function resolveContainedFile(
-  baseReal: string,
-  relPath: string,
-  segments: string[],
-) {
+function resolveContainedFile(baseReal: string, relPath: string, segments: string[]) {
   let cur = baseReal;
   for (const [i, segment] of segments.entries()) {
     cur = join(cur, segment);
@@ -188,11 +177,7 @@ function resolveContainedFile(
   return realTarget;
 }
 
-function resolveRefBase(
-  manifestReal: string,
-  configuredBaseDir: string,
-  refRoot: string,
-) {
+function resolveRefBase(manifestReal: string, configuredBaseDir: string, refRoot: string) {
   const parent = relative(refRoot, manifestReal);
   if (parent !== "")
     assertInsideRoot(refRoot, manifestReal, "manifest directory");
@@ -203,12 +188,7 @@ function resolveRefBase(
   return segments;
 }
 
-function checkTargetContents(
-  relPath: string,
-  text: string,
-  spec: ManifestSpec,
-  findings: Finding[],
-) {
+function checkTargetContents(relPath: string, text: string, spec: ManifestSpec, findings: Finding[]) {
   if (text.length === 0) {
     findings.push(
       makeFinding(
@@ -240,21 +220,11 @@ function checkTargetContents(
     }
   }
   if (Object.hasOwn(spec.expectedJsonKeys, relPath)) {
-    checkJsonKeys(
-      relPath,
-      text,
-      spec.expectedJsonKeys[relPath] ?? [],
-      findings,
-    );
+    checkJsonKeys(relPath, text, spec.expectedJsonKeys[relPath] ?? [], findings);
   }
 }
 
-function checkJsonKeys(
-  relPath: string,
-  text: string,
-  keys: string[],
-  findings: Finding[],
-) {
+function checkJsonKeys(relPath: string, text: string, keys: string[], findings: Finding[]) {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -339,8 +309,7 @@ function indexTargets(
     resolveTarget = (_, segments) => [...base, ...segments].join("/");
   } else {
     const base = resolveBaseDirectory(manifestReal, configuredBaseDir);
-    resolveTarget = (relPath, segments) =>
-      resolveContainedFile(base, relPath, segments);
+    resolveTarget = (relPath, segments) => resolveContainedFile(base, relPath, segments);
   }
   const pending = new Map<string, PendingTarget>();
   for (const relPath of relPaths) {
@@ -357,10 +326,7 @@ function indexTargets(
   return pending;
 }
 
-export function prepareManifest(
-  manifestPath: string,
-  { refRoot, stdin }: { refRoot?: string; stdin?: boolean },
-) {
+export function prepareManifest(manifestPath: string, { refRoot, stdin }: { refRoot?: string; stdin?: boolean }) {
   const spec = parseManifestSpec(
     readRegularUtf8(manifestPath, "manifest", MAX_MANIFEST_BYTES),
   );
