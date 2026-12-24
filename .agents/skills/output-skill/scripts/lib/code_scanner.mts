@@ -175,6 +175,32 @@ function computePythonAbstractMask(lines: readonly string[]) {
   return mask;
 }
 
+const LINE_STUB_RULES: ReadonlyArray<{
+  match: (line: string, family: CodeFamily, isAbstractPy: boolean) => boolean;
+  rule: string;
+  message: string;
+}> = [
+  {
+    match: (line, family) =>
+      family === "rust" && /\b(?:todo|unimplemented)!\s*\(/.test(line),
+    rule: "runtime-stub",
+    message: "Unimplemented Rust stub macro",
+  },
+  {
+    match: (line) => /\bUnimplementedError\s*\(/.test(line),
+    rule: "runtime-stub",
+    message: "Dart UnimplementedError stub",
+  },
+  {
+    match: (line, family, isAbstractPy) =>
+      family === "python" &&
+      /\braise\s+NotImplementedError\b/.test(line) &&
+      !isAbstractPy,
+    rule: "runtime-stub",
+    message: "Python NotImplementedError stub",
+  },
+];
+
 function auditCodeLine(
   lineText: string,
   isAbstractPy: boolean,
@@ -201,48 +227,20 @@ function auditCodeLine(
     }
     return;
   }
-  if (family === "rust" && /\b(?:todo|unimplemented)!\s*\(/.test(lineText)) {
-    findings.push(
-      makeFinding(
-        "FAIL",
-        "runtime-stub",
-        file,
-        lineNum,
-        1,
-        "Unimplemented Rust stub macro",
-        lineText,
-      ),
-    );
-  }
-  if (/\bUnimplementedError\s*\(/.test(lineText)) {
-    findings.push(
-      makeFinding(
-        "FAIL",
-        "runtime-stub",
-        file,
-        lineNum,
-        1,
-        "Dart UnimplementedError stub",
-        lineText,
-      ),
-    );
-  }
-  if (
-    family === "python" &&
-    /\braise\s+NotImplementedError\b/.test(lineText) &&
-    !isAbstractPy
-  ) {
-    findings.push(
-      makeFinding(
-        "FAIL",
-        "runtime-stub",
-        file,
-        lineNum,
-        1,
-        "Python NotImplementedError stub",
-        lineText,
-      ),
-    );
+  for (const check of LINE_STUB_RULES) {
+    if (check.match(lineText, family, isAbstractPy)) {
+      findings.push(
+        makeFinding(
+          "FAIL",
+          check.rule,
+          file,
+          lineNum,
+          1,
+          check.message,
+          lineText,
+        ),
+      );
+    }
   }
 }
 
