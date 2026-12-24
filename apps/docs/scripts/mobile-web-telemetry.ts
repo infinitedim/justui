@@ -141,7 +141,7 @@ function parseWaitMs(argv: readonly string[], index: number): number {
   if (raw === undefined || raw.length === 0 || raw.startsWith('--')) {
     throw new Error('Option --wait-ms requires a non-negative integer value.');
   }
-  if (!/^-?\d+$/.test(raw)) {
+  if (!/^\d+$/.test(raw)) {
     throw new Error(
       `Invalid --wait-ms value "${raw}": expected an integer between 0 and ${MAX_WAIT_MS}.`
     );
@@ -194,6 +194,15 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
   if (opts.bundleOnly && opts.skipBundleAudit) {
     throw new Error(
       'Cannot combine --bundle-only and --skip-bundle-audit (nothing to run).'
+    );
+  }
+  if (
+    !Number.isSafeInteger(opts.waitMs) ||
+    opts.waitMs < 0 ||
+    opts.waitMs > MAX_WAIT_MS
+  ) {
+    throw new Error(
+      `Invalid waitMs value "${String(opts.waitMs)}": expected an integer between 0 and ${MAX_WAIT_MS}.`
     );
   }
   return opts;
@@ -296,7 +305,7 @@ export function formatTelemetryMarkdown(input: {
     for (const warn of bundleVerdict.warnings) lines.push(`  - Note: ${warn}`);
     for (const err of bundleVerdict.errors) lines.push(`  - Error: ${err}`);
   } else {
-    lines.push('- **Bundle audit:** skipped (`--skip-bundle-audit`)');
+    lines.push('- **Bundle audit:** skipped');
   }
 
   if (profile && profileVerdict) {
@@ -535,6 +544,15 @@ export async function runTelemetry(
   if (opts.bundleOnly && opts.skipBundleAudit) {
     throw new Error(
       'Cannot combine --bundle-only and --skip-bundle-audit (nothing to run).'
+    );
+  }
+  if (
+    !Number.isSafeInteger(opts.waitMs) ||
+    opts.waitMs < 0 ||
+    opts.waitMs > MAX_WAIT_MS
+  ) {
+    throw new Error(
+      `Invalid waitMs value "${String(opts.waitMs)}": expected an integer between 0 and ${MAX_WAIT_MS}.`
     );
   }
   const ensureDir =

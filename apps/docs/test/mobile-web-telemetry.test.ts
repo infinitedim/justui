@@ -257,7 +257,8 @@ describe('mobile-web-telemetry verdicts and formatting', () => {
       profile,
       profileVerdict: evaluateMobileProfileReport(profile),
     });
-    expect(skippedMd).toContain('skipped (`--skip-bundle-audit`)');
+    expect(skippedMd).toContain('- **Bundle audit:** skipped');
+    expect(skippedMd).not.toContain('--skip-bundle-audit');
     expect(skippedMd).toContain('skwasm-wasm');
   });
 });
@@ -287,12 +288,30 @@ describe('mobile-web-telemetry runner integration', () => {
     expect(result.ok).toBe(true);
     expect(bundleAudit).not.toHaveBeenCalled();
     expect(profiler).toHaveBeenCalledWith(6500);
-    expect(result.summary).toContain('skipped (`--skip-bundle-audit`)');
+    expect(result.summary).toContain('- **Bundle audit:** skipped');
     expect(
       [...written.keys()].some((key) => key.endsWith('bundle-report.json'))
     ).toBe(false);
     expect(
       [...written.keys()].some((key) => key.endsWith('mobile-profile.json'))
     ).toBe(true);
+  });
+
+  it('rejects -0 and invalid programmatic waitMs values', async () => {
+    expect(() => parseCliArgs(['--wait-ms', '-0'])).toThrow(
+      /Invalid --wait-ms value "-0"/
+    );
+    const badOpts = {
+      ...parseCliArgs(['--skip-bundle-audit']),
+      waitMs: -5,
+    };
+    await expect(
+      runTelemetry(badOpts, {
+        runBundleAudit: () => makeBundleReport(),
+        runProfile: async () => makeMobileReport(),
+        ensureDir: () => undefined,
+        writeFile: () => undefined,
+      })
+    ).rejects.toThrow(/Invalid waitMs value "-5"/);
   });
 });

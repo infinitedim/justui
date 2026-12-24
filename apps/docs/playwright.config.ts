@@ -9,7 +9,10 @@ function resolveWorkers(): number {
   return process.env.CI ? 1 : 2;
 }
 
-const ciReporter = process.env.PW_BLOB ? 'blob' : 'github';
+const ciReporter =
+  process.env.PW_BLOB === '1' || process.env.PW_BLOB === 'true'
+    ? 'blob'
+    : 'github';
 
 export default defineConfig({
   testDir: './e2e',

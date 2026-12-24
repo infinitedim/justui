@@ -95,8 +95,8 @@ function isBundleFileList(value: unknown): value is RawManifestEntry[] {
   );
 }
 
-function isFiniteNonNegativeNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1;
 }
 
 function isNonNegativeInteger(value: unknown): value is number {
@@ -211,10 +211,10 @@ function resolveVerifiedEntry(
   if (entry.sha256 !== file.sha256) {
     errors.push(`${file.path} does not match bundle.json`);
   }
-  if (!isFiniteNonNegativeNumber(entry.brotli)) {
+  if (!isPositiveInteger(entry.brotli)) {
     errors.push(`${file.path} has invalid brotli size in bundle.json`);
   }
-  if (errors.length > 0 || !isFiniteNonNegativeNumber(entry.brotli)) {
+  if (errors.length > 0 || !isPositiveInteger(entry.brotli)) {
     return { errors };
   }
   return {

@@ -431,6 +431,9 @@ describe('flutter budget verify-only integrity checks', () => {
       for (const badBrotli of [
         undefined,
         -1,
+        0,
+        -0,
+        0.5,
         Number.NaN,
         Number.POSITIVE_INFINITY,
         '10',
