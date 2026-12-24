@@ -11,13 +11,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import type { ArtifactReport } from "../scripts/analyze_rust_binary.mts";
 
 const script = fileURLToPath(
-  new URL("../scripts/analyze_rust_binary.mjs", import.meta.url),
+  new URL("../scripts/analyze_rust_binary.mts", import.meta.url),
 );
 
-function run(...args) {
+function run(...args: string[]) {
   const result = spawnSync(process.execPath, [script, ...args], {
     encoding: "utf8",
     timeout: 10_000,
@@ -27,31 +29,36 @@ function run(...args) {
   return result;
 }
 
-function fixture(t) {
+function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "rust-expert-"));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
-  const file = (name, contents) => {
+  const file = (name: string, contents: string | Buffer) => {
     const path = join(dir, name);
     writeFileSync(path, contents);
     return path;
   };
-  const json = (name, contents) => file(name, JSON.stringify(contents));
+  const json = (name: string, contents: unknown) =>
+    file(name, JSON.stringify(contents));
   return { dir, file, json };
 }
 
-function report(result, code = 0) {
+function report(result: ReturnType<typeof run>, code = 0): ArtifactReport {
   assert.equal(result.status, code, result.stderr);
   assert.equal(result.stderr, "");
   return JSON.parse(result.stdout);
 }
 
-function assertError(result, message) {
+function assertError(result: ReturnType<typeof run>, message: RegExp) {
   assert.equal(result.status, 2);
   assert.equal(result.stdout, "");
   assert.match(result.stderr, message);
 }
 
-function baselineReport(files, contents, context = "release-target-v1") {
+function baselineReport(
+  files: ReturnType<typeof fixture>,
+  contents: string | Buffer,
+  context: string | null = "release-target-v1",
+) {
   const binary = files.file("baseline binary", contents);
   const contextArgs = context === null ? [] : ["--context", context];
   const baseline = report(run("--binary", binary, ...contextArgs, "--json"));
@@ -210,7 +217,7 @@ test("treats absent or incompatible relative evidence as required when growth is
     binary: { failBytes: 15, warnGrowthPercent: 5 },
   });
   const args = ["--binary", binary, "--budgets", budgets, "--json"];
-  const cases = [
+  const cases: [string[], string, string][] = [
     [[], "UNAVAILABLE", "baseline-not-provided"],
     [["--baseline", baseline], "INCONCLUSIVE", "context-unavailable"],
     [
@@ -295,7 +302,7 @@ test("uses independent comparisons for binary and archive", (t) => {
 test("rejects malformed, oversized, or unrecognized budget input", (t) => {
   const files = fixture(t);
   const binary = files.file("candidate", "abc");
-  const invalid = [
+  const invalid: [string | Buffer, RegExp][] = [
     ["{", /invalid JSON/],
     ['{"private-path":2}', /expected an object/],
     ['{"binary":{"unexpected":2}}', /invalid binary policy object/],
@@ -333,7 +340,7 @@ test("rejects unsupported or malformed baseline reports", (t) => {
   const files = fixture(t);
   const binary = files.file("candidate", "abc");
   const valid = report(run("--binary", binary, "--json"));
-  const invalid = [
+  const invalid: [unknown, RegExp][] = [
     [{ ...valid, schemaVersion: 2 }, /schemaVersion 1/],
     [{ ...valid, context: 3 }, /invalid context/],
     [{ ...valid, artifacts: [] }, /missing artifact measurements/],

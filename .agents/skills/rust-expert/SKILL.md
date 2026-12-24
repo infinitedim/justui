@@ -48,7 +48,7 @@ when available. Repository rules set approval, dependency, and review policy.
 
 For performance, characterize the build, measure the actual release artifact
 or command, diagnose with a relevant profiler, and repeat the same workload.
-Use the [artifact analyzer](scripts/analyze_rust_binary.mjs) when size,
+Use the [artifact analyzer](scripts/analyze_rust_binary.mts) when size,
 identity, and budget reporting are needed. Resolve bundled resources from
 the installed skill directory.
 

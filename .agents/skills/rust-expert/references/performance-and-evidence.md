@@ -73,8 +73,8 @@ Iai-Callgrind repository. Use the project's approved tool versions.
 
 ## Static artifact analyzer
 
-The [analyzer](../scripts/analyze_rust_binary.mjs) uses Node.js standard
-library APIs. Supply explicit paths to the built binary and optional archive
+The [analyzer](../scripts/analyze_rust_binary.mts) runs with Bun or Node.js 24
+and uses Node.js standard library APIs. Supply explicit paths to the built binary and optional archive
 from a completed build. The analyzer reports bytes and SHA-256 digests in
 versioned JSON or Markdown. Treat digests as artifact identifiers, and use
 the distribution trust process for publisher verification.
@@ -88,11 +88,11 @@ a trusted build and policy from a trusted source. The context ID declares
 comparable conditions.
 
 ```bash
-node "$skill_dir/scripts/analyze_rust_binary.mjs" \
+bun "$skill_dir/scripts/analyze_rust_binary.mts" \
   --binary "$baseline_binary" --archive "$baseline_archive" \
   --context "$build_context" --json > baseline.json
 
-node "$skill_dir/scripts/analyze_rust_binary.mjs" \
+bun "$skill_dir/scripts/analyze_rust_binary.mts" \
   --binary "$candidate_binary" --archive "$candidate_archive" \
   --context "$build_context" --baseline baseline.json \
   --budgets budgets.json --fail-on warn --json
