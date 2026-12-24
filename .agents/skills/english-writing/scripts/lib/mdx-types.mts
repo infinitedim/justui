@@ -1,4 +1,4 @@
-export type Status = 'FAIL' | 'WARN' | 'UNAVAILABLE';
+export type Status = "FAIL" | "WARN" | "UNAVAILABLE";
 
 export interface Diagnostic {
   status: Status;
@@ -31,7 +31,13 @@ export interface JsxNode extends MdxNode {
 export interface MdxAttribute {
   type: string;
   name?: string;
-  value: string | null | { value: string; data?: { estree?: { body: { expression?: MdxExpression }[] } } };
+  value:
+    | string
+    | null
+    | {
+        value: string;
+        data?: { estree?: { body: { expression?: MdxExpression }[] } };
+      };
 }
 
 export interface MdxExpression {
@@ -77,19 +83,29 @@ export function attribute(node: JsxNode, name: string) {
   return node.attributes.find((item) => item.name === name)?.value;
 }
 
-export function attributeExpression(value: MdxAttribute['value'] | undefined) {
-  return value && typeof value === 'object' ? value.data?.estree?.body[0]?.expression : undefined;
+export function attributeExpression(value: MdxAttribute["value"] | undefined) {
+  return value && typeof value === "object"
+    ? value.data?.estree?.body[0]?.expression
+    : undefined;
 }
 
 export function isJsx(node: MdxNode): node is JsxNode {
-  return (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && Array.isArray(node.attributes);
+  return (
+    (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
+    Array.isArray(node.attributes)
+  );
 }
 
-export function isFrontmatter(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+export function isFrontmatter(
+  value: unknown,
+): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function diagnosticLine(error: unknown) {
-  if (typeof error !== 'object' || error === null || !('line' in error)) return '';
-  return typeof error.line === 'number' && Number.isInteger(error.line) ? ` at line ${error.line}` : '';
+  if (typeof error !== "object" || error === null || !("line" in error))
+    return "";
+  return typeof error.line === "number" && Number.isInteger(error.line)
+    ? ` at line ${error.line}`
+    : "";
 }

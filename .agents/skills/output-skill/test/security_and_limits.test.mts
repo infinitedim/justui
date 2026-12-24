@@ -18,25 +18,55 @@ test("rejects symlinked dir/root/changed, malformed UTF-8, exact size caps, and 
   assert.equal(runChecker(["--dir", symRoot]).status, 2);
   assert.equal(runJson(["--dir", targetDir], 0).summary.filesScanned, 1);
 
-  const exact2Mib = fx.write("exact-2mib.txt", Buffer.alloc(2 * 1024 * 1024, 0x61));
+  const exact2Mib = fx.write(
+    "exact-2mib.txt",
+    Buffer.alloc(2 * 1024 * 1024, 0x61),
+  );
   assert.equal(runJson(["--file", exact2Mib], 0).status, "PASS");
-  const exactManifest = fx.write("exact-1mib.json", `{"schemaVersion":1}${" ".repeat(1024 * 1024 - 23)}`);
-  assert.equal(runJson(["--file", exact2Mib, "--manifest", exactManifest], 0).status, "PASS");
-  const overManifest = fx.write("over-1mib.json", Buffer.alloc(1024 * 1024 + 1, 0x20));
-  assert.equal(runChecker(["--file", exact2Mib, "--manifest", overManifest]).status, 2);
+  const exactManifest = fx.write(
+    "exact-1mib.json",
+    `{"schemaVersion":1}${" ".repeat(1024 * 1024 - 23)}`,
+  );
+  assert.equal(
+    runJson(["--file", exact2Mib, "--manifest", exactManifest], 0).status,
+    "PASS",
+  );
+  const overManifest = fx.write(
+    "over-1mib.json",
+    Buffer.alloc(1024 * 1024 + 1, 0x20),
+  );
+  assert.equal(
+    runChecker(["--file", exact2Mib, "--manifest", overManifest]).status,
+    2,
+  );
 
   const badUtf8 = fx.write("bad.txt", Buffer.from([0x61, 0xff, 0xfe, 0x0a]));
   assert.equal(runChecker(["--file", badUtf8]).status, 2);
-  assert.equal(runChecker(["--stdin", "--ext", ".txt"], Buffer.from([0x61, 0xff, 0x0a])).status, 2);
-  assert.equal(runChecker(["--stdin", "--ext", ".txt"], "a".repeat(2 * 1024 * 1024 + 1)).status, 2);
+  assert.equal(
+    runChecker(["--stdin", "--ext", ".txt"], Buffer.from([0x61, 0xff, 0x0a]))
+      .status,
+    2,
+  );
+  assert.equal(
+    runChecker(["--stdin", "--ext", ".txt"], "a".repeat(2 * 1024 * 1024 + 1))
+      .status,
+    2,
+  );
 
   const protoManifest = fx.writeJson("proto-manifest.json", {
     schemaVersion: 1,
     expectedJsonKeys: { "proto.json": ["toString", "constructor"] },
   });
   const protoFile = fx.writeJson("proto.json", { ok: 1 });
-  const protoReport = runJson(["--file", protoFile, "--manifest", protoManifest], 1);
-  assert.equal(protoReport.findings.filter((f) => f.rule === "manifest-missing-json-key").length, 2);
+  const protoReport = runJson(
+    ["--file", protoFile, "--manifest", protoManifest],
+    1,
+  );
+  assert.equal(
+    protoReport.findings.filter((f) => f.rule === "manifest-missing-json-key")
+      .length,
+    2,
+  );
 });
 
 test("rejects malformed UTF-8 in git modes, --ref shell/dash args, and POSIX FIFOs", (t) => {
@@ -55,7 +85,10 @@ test("rejects malformed UTF-8 in git modes, --ref shell/dash args, and POSIX FIF
   assert.equal(runChecker(["--changed", "--root", repo]).status, 2);
 
   const marker = join(fx.dir, "pwned");
-  assert.equal(runChecker(["--ref", `HEAD; touch ${marker}`, "--root", repo]).status, 2);
+  assert.equal(
+    runChecker(["--ref", `HEAD; touch ${marker}`, "--root", repo]).status,
+    2,
+  );
   assert.equal(runChecker(["--file", marker]).status, 2);
   assert.equal(runChecker(["--ref", "-n", "--root", repo]).status, 2);
   assert.equal(runChecker(["--ref", "--help", "--root", repo]).status, 2);
@@ -81,8 +114,14 @@ test("rejects manifest baseDir traversal, absolute paths, and symlinks while all
   const workDir = join(fx.dir, "work");
   mkdirSync(join(outsideDir, "sub"), { recursive: true });
   mkdirSync(join(workDir, "sub"), { recursive: true });
-  writeFileSync(join(outsideDir, "secret.txt"), "TOKEN=synthetic_secret_value\n");
-  writeFileSync(join(outsideDir, "sub", "secret.txt"), "TOKEN=synthetic_nested\n");
+  writeFileSync(
+    join(outsideDir, "secret.txt"),
+    "TOKEN=synthetic_secret_value\n",
+  );
+  writeFileSync(
+    join(outsideDir, "sub", "secret.txt"),
+    "TOKEN=synthetic_nested\n",
+  );
   const subFile = fx.write("work/sub/ok.ts", "export const subOk = 1;\n");
   const okFile = join(workDir, "ok.ts");
   writeFileSync(okFile, "export const ok = 1;\n");
@@ -90,8 +129,18 @@ test("rejects manifest baseDir traversal, absolute paths, and symlinks while all
 
   await t.test("valid-subdir", () => {
     const validPath = join(workDir, "valid-sub.json");
-    writeFileSync(validPath, JSON.stringify({ schemaVersion: 1, baseDir: "sub", expectedFiles: ["ok.ts"] }));
-    assert.equal(runJson(["--file", subFile, "--manifest", validPath], 0).status, "PASS");
+    writeFileSync(
+      validPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        baseDir: "sub",
+        expectedFiles: ["ok.ts"],
+      }),
+    );
+    assert.equal(
+      runJson(["--file", subFile, "--manifest", validPath], 0).status,
+      "PASS",
+    );
   });
 
   for (const [name, baseDir] of [
@@ -103,13 +152,20 @@ test("rejects manifest baseDir traversal, absolute paths, and symlinks while all
   ]) {
     await t.test(name, () => {
       const manifestPath = join(workDir, `${name}.json`);
-      writeFileSync(manifestPath, JSON.stringify({
-        schemaVersion: 1,
-        baseDir,
-        expectedFiles: ["secret.txt"],
-        expectedJsonKeys: { "secret.txt": ["x"] },
-      }));
-      assert.equal(runChecker(["--file", okFile, "--manifest", manifestPath, "--json"]).status, 2);
+      writeFileSync(
+        manifestPath,
+        JSON.stringify({
+          schemaVersion: 1,
+          baseDir,
+          expectedFiles: ["secret.txt"],
+          expectedJsonKeys: { "secret.txt": ["x"] },
+        }),
+      );
+      assert.equal(
+        runChecker(["--file", okFile, "--manifest", manifestPath, "--json"])
+          .status,
+        2,
+      );
     });
   }
 });
@@ -117,26 +173,48 @@ test("rejects manifest baseDir traversal, absolute paths, and symlinks while all
 test("scans bounded comment, regex, throw, and indented Python inputs in linear time", async (t) => {
   await t.test("comment-asterisk-run", () => {
     const t0 = performance.now();
-    assert.equal(runJson(["--stdin", "--ext", ".ts"], 0, `/* a${"*".repeat(80_000)}b */\nexport const ok = 1;\n`).status, "PASS");
+    assert.equal(
+      runJson(
+        ["--stdin", "--ext", ".ts"],
+        0,
+        `/* a${"*".repeat(80_000)}b */\nexport const ok = 1;\n`,
+      ).status,
+      "PASS",
+    );
     assert.ok(performance.now() - t0 < 500);
   });
   await t.test("regex-single-line", () => {
     const t0 = performance.now();
-    assert.equal(runJson(["--stdin", "--ext", ".ts"], 0, `(/[${"([/".repeat(40_000)}\n`).status, "PASS");
+    assert.equal(
+      runJson(["--stdin", "--ext", ".ts"], 0, `(/[${"([/".repeat(40_000)}\n`)
+        .status,
+      "PASS",
+    );
     assert.ok(performance.now() - t0 < 500);
   });
   await t.test("regex-backslash-newline", () => {
     const t0 = performance.now();
-    assert.equal(runJson(["--stdin", "--ext", ".ts"], 0, "(/[\\\n".repeat(5_000)).status, "PASS");
+    assert.equal(
+      runJson(["--stdin", "--ext", ".ts"], 0, "(/[\\\n".repeat(5_000)).status,
+      "PASS",
+    );
     assert.ok(performance.now() - t0 < 500);
   });
   await t.test("throw-not-implemented", () => {
     const t0 = performance.now();
-    assert.equal(runJson(["--stdin", "--ext", ".ts"], 0, `throw new Error("${"not implemented ".repeat(12_000)}\n`).status, "PASS");
+    assert.equal(
+      runJson(
+        ["--stdin", "--ext", ".ts"],
+        0,
+        `throw new Error("${"not implemented ".repeat(12_000)}\n`,
+      ).status,
+      "PASS",
+    );
     assert.ok(performance.now() - t0 < 500);
   });
   await t.test("python-indented-ellipsis", () => {
-    const payload = "  x = 1\n" + "    pass\n".repeat(40_000) + "    ...\n".repeat(2_000);
+    const payload =
+      "  x = 1\n" + "    pass\n".repeat(40_000) + "    ...\n".repeat(2_000);
     const t0 = performance.now();
     const report = runJson(["--stdin", "--ext", ".py"], 1, payload);
     assert.equal(report.summary.errors, 2_000);
@@ -177,5 +255,11 @@ test("blocks git filter.clean execution and core.worktree symlink redirects in -
 });
 
 test("rejects ASCII C0 and DEL control bytes including ESC under --ascii", () => {
-  assert.equal(runChecker(["--stdin", "--ext", ".txt", "--ascii", "--json"], "safe\x1b[31mred\x7f\n").status, 1);
+  assert.equal(
+    runChecker(
+      ["--stdin", "--ext", ".txt", "--ascii", "--json"],
+      "safe\x1b[31mred\x7f\n",
+    ).status,
+    1,
+  );
 });

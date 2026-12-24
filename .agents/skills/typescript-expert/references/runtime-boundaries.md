@@ -27,8 +27,7 @@ worker messages, native interop, and similar input or serialization boundaries.
 ```ts
 type RouteMode = "preview" | "live";
 type DecodeResult =
-  | { ok: true; mode: RouteMode }
-  | { ok: false; reason: "invalid-mode" };
+  { ok: true; mode: RouteMode } | { ok: false; reason: "invalid-mode" };
 
 function decodeMode(input: unknown): DecodeResult {
   if (input === "preview" || input === "live") {

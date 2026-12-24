@@ -1,34 +1,48 @@
 #!/usr/bin/env bun
 
-import { createHash } from 'node:crypto';
-import { parseArgs } from 'node:util';
-import { errorMessage, readChunks, readRegularFile } from './artifact-files.mts';
+import { createHash } from "node:crypto";
+import { parseArgs } from "node:util";
+import {
+  errorMessage,
+  readChunks,
+  readRegularFile,
+} from "./artifact-files.mts";
 
 const schemaVersion = 1;
-const artifactNames = ['binary', 'archive'] as const;
+const artifactNames = ["binary", "archive"] as const;
 const maxConfigBytes = 1024 * 1024;
 const budgetKeys = [
-  'warnBytes',
-  'failBytes',
-  'warnGrowthPercent',
-  'failGrowthPercent',
+  "warnBytes",
+  "failBytes",
+  "warnGrowthPercent",
+  "failGrowthPercent",
 ] as const;
-const statusOrder = ['FAIL', 'WARN', 'INCONCLUSIVE', 'UNAVAILABLE', 'PASS', 'SKIP'] as const;
+const statusOrder = [
+  "FAIL",
+  "WARN",
+  "INCONCLUSIVE",
+  "UNAVAILABLE",
+  "PASS",
+  "SKIP",
+] as const;
 const options = {
-  binary: { type: 'string' },
-  archive: { type: 'string' },
-  context: { type: 'string' },
-  baseline: { type: 'string' },
-  budgets: { type: 'string' },
-  'fail-on': { type: 'string', default: 'none' },
-  json: { type: 'boolean' },
-  help: { type: 'boolean' },
+  binary: { type: "string" },
+  archive: { type: "string" },
+  context: { type: "string" },
+  baseline: { type: "string" },
+  budgets: { type: "string" },
+  "fail-on": { type: "string", default: "none" },
+  json: { type: "boolean" },
+  help: { type: "boolean" },
 } as const;
 
 type ArtifactName = (typeof artifactNames)[number];
 type Budget = Partial<Record<(typeof budgetKeys)[number], number>>;
 type CheckStatus = (typeof statusOrder)[number];
-type MissingStatus = Extract<CheckStatus, 'SKIP' | 'UNAVAILABLE' | 'INCONCLUSIVE'>;
+type MissingStatus = Extract<
+  CheckStatus,
+  "SKIP" | "UNAVAILABLE" | "INCONCLUSIVE"
+>;
 interface Baseline {
   context: string | null;
   bytes: Record<ArtifactName, number | null>;
@@ -53,26 +67,27 @@ function readOptions(args: string[]) {
   try {
     parsed = parseArgs({ args, options, tokens: true });
   } catch {
-    throw new Error('invalid arguments, see --help');
+    throw new Error("invalid arguments, see --help");
   }
   const seen = new Set<string>();
   for (const token of parsed.tokens) {
-    if (token.kind !== 'option') continue;
-    if (seen.has(token.name)) throw new Error(`--${token.name} was supplied more than once`);
+    if (token.kind !== "option") continue;
+    if (seen.has(token.name))
+      throw new Error(`--${token.name} was supplied more than once`);
     seen.add(token.name);
   }
 
   const values = parsed.values;
   if (values.help) return values;
-  if (!values.binary) throw new Error('--binary requires a file');
-  for (const name of ['archive', 'baseline', 'budgets'] as const) {
-    if (values[name] === '') throw new Error(`--${name} requires a file`);
+  if (!values.binary) throw new Error("--binary requires a file");
+  for (const name of ["archive", "baseline", "budgets"] as const) {
+    if (values[name] === "") throw new Error(`--${name} requires a file`);
   }
-  if (values.context !== undefined && values.context.trim() === '') {
-    throw new Error('--context requires a nonempty ID');
+  if (values.context !== undefined && values.context.trim() === "") {
+    throw new Error("--context requires a nonempty ID");
   }
-  if (!['none', 'fail', 'warn'].includes(values['fail-on'])) {
-    throw new Error('--fail-on must be none, fail, or warn');
+  if (!["none", "fail", "warn"].includes(values["fail-on"])) {
+    throw new Error("--fail-on must be none, fail, or warn");
   }
   return values;
 }
@@ -80,17 +95,20 @@ function readOptions(args: string[]) {
 async function measureArtifact(path: string | undefined, flag: ArtifactName) {
   if (path === undefined) return { bytes: null, sha256: null };
   return readRegularFile(path, flag, async (file, size) => {
-    const digest = createHash('sha256');
+    const digest = createHash("sha256");
     await readChunks(file, size, (chunk) => digest.update(chunk));
-    return { bytes: size, sha256: digest.digest('hex') };
+    return { bytes: size, sha256: digest.digest("hex") };
   });
 }
 
-async function readJson(path: string, flag: 'baseline' | 'budgets'): Promise<unknown> {
+async function readJson(
+  path: string,
+  flag: "baseline" | "budgets",
+): Promise<unknown> {
   return readRegularFile(path, flag, async (file, size) => {
-    if (size > maxConfigBytes) throw new Error('JSON exceeds 1 MiB');
-    const decoder = new TextDecoder('utf-8', { fatal: true });
-    let contents = '';
+    if (size > maxConfigBytes) throw new Error("JSON exceeds 1 MiB");
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let contents = "";
     await readChunks(file, size, (chunk) => {
       contents += decoder.decode(chunk, { stream: true });
     });
@@ -98,23 +116,25 @@ async function readJson(path: string, flag: 'baseline' | 'budgets'): Promise<unk
     try {
       return JSON.parse(contents);
     } catch (error) {
-      throw new Error('invalid JSON', { cause: error });
+      throw new Error("invalid JSON", { cause: error });
     }
   });
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isByteCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
 function readBudgetEntry(value: unknown, name: string): Budget {
   if (
     !isObject(value) ||
-    Object.keys(value).some((key) => !budgetKeys.some((allowed) => key === allowed))
+    Object.keys(value).some(
+      (key) => !budgetKeys.some((allowed) => key === allowed),
+    )
   ) {
     throw new Error(`--budgets: invalid ${name} policy object`);
   }
@@ -123,8 +143,10 @@ function readBudgetEntry(value: unknown, name: string): Budget {
     if (!Object.hasOwn(value, key)) continue;
     const limit = value[key];
     if (
-      typeof limit !== 'number' ||
-      !(key.endsWith('Bytes') ? isByteCount(limit) : Number.isFinite(limit) && limit >= 0)
+      typeof limit !== "number" ||
+      !(key.endsWith("Bytes")
+        ? isByteCount(limit)
+        : Number.isFinite(limit) && limit >= 0)
     ) {
       throw new Error(`--budgets: invalid ${name}.${key} limit`);
     }
@@ -132,12 +154,16 @@ function readBudgetEntry(value: unknown, name: string): Budget {
   }
   const { failBytes, warnBytes, failGrowthPercent, warnGrowthPercent } = budget;
   if (
-    (failBytes !== undefined && warnBytes !== undefined && failBytes < warnBytes) ||
+    (failBytes !== undefined &&
+      warnBytes !== undefined &&
+      failBytes < warnBytes) ||
     (failGrowthPercent !== undefined &&
       warnGrowthPercent !== undefined &&
       failGrowthPercent < warnGrowthPercent)
   ) {
-    throw new Error(`--budgets: ${name} fail limit must be at least its warn limit`);
+    throw new Error(
+      `--budgets: ${name} fail limit must be at least its warn limit`,
+    );
   }
   return budget;
 }
@@ -146,24 +172,36 @@ async function readBudgets(
   path: string | undefined,
 ): Promise<Partial<Record<ArtifactName, Budget>>> {
   if (path === undefined) return {};
-  const value = await readJson(path, 'budgets');
+  const value = await readJson(path, "budgets");
   if (
     !isObject(value) ||
-    Object.keys(value).some((name) => !artifactNames.some((allowed) => name === allowed))
+    Object.keys(value).some(
+      (name) => !artifactNames.some((allowed) => name === allowed),
+    )
   ) {
-    throw new Error('--budgets: expected an object with binary or archive policies');
+    throw new Error(
+      "--budgets: expected an object with binary or archive policies",
+    );
   }
   return Object.fromEntries(
-    Object.entries(value).map(([name, budget]) => [name, readBudgetEntry(budget, name)]),
+    Object.entries(value).map(([name, budget]) => [
+      name,
+      readBudgetEntry(budget, name),
+    ]),
   );
 }
 
 function readBaselineBytes(artifact: unknown, name: ArtifactName) {
   if (isObject(artifact)) {
-    if (name === 'archive' && artifact.bytes === null && artifact.sha256 === null) return null;
+    if (
+      name === "archive" &&
+      artifact.bytes === null &&
+      artifact.sha256 === null
+    )
+      return null;
     if (
       isByteCount(artifact.bytes) &&
-      typeof artifact.sha256 === 'string' &&
+      typeof artifact.sha256 === "string" &&
       artifact.sha256.length === 64 &&
       /^[a-f0-9]{64}$/.test(artifact.sha256)
     )
@@ -172,19 +210,25 @@ function readBaselineBytes(artifact: unknown, name: ArtifactName) {
   throw new Error(`--baseline: invalid ${name} measurement`);
 }
 
-async function readBaseline(path: string | undefined): Promise<Baseline | null> {
+async function readBaseline(
+  path: string | undefined,
+): Promise<Baseline | null> {
   if (path === undefined) return null;
-  const value = await readJson(path, 'baseline');
+  const value = await readJson(path, "baseline");
   if (!isObject(value) || value.schemaVersion !== schemaVersion) {
-    throw new Error('--baseline: expected a schemaVersion 1 JSON report');
+    throw new Error("--baseline: expected a schemaVersion 1 JSON report");
   }
-  if (value.context !== null && !(typeof value.context === 'string' && value.context.trim())) {
-    throw new Error('--baseline: invalid context');
+  if (
+    value.context !== null &&
+    !(typeof value.context === "string" && value.context.trim())
+  ) {
+    throw new Error("--baseline: invalid context");
   }
-  if (!isObject(value.artifacts)) throw new Error('--baseline: missing artifact measurements');
+  if (!isObject(value.artifacts))
+    throw new Error("--baseline: missing artifact measurements");
   const bytes = {
-    binary: readBaselineBytes(value.artifacts.binary, 'binary'),
-    archive: readBaselineBytes(value.artifacts.archive, 'archive'),
+    binary: readBaselineBytes(value.artifacts.binary, "binary"),
+    archive: readBaselineBytes(value.artifacts.archive, "archive"),
   };
   return { context: value.context, bytes };
 }
@@ -205,27 +249,32 @@ function compare(
   context: string | null,
   baseline: Baseline | null,
 ) {
-  if (bytes === null) return unavailableComparison('UNAVAILABLE', 'artifact-unavailable');
-  if (baseline === null) return unavailableComparison('SKIP', 'baseline-not-provided');
+  if (bytes === null)
+    return unavailableComparison("UNAVAILABLE", "artifact-unavailable");
+  if (baseline === null)
+    return unavailableComparison("SKIP", "baseline-not-provided");
   if (context === null || baseline.context === null) {
-    return unavailableComparison('INCONCLUSIVE', 'context-unavailable');
+    return unavailableComparison("INCONCLUSIVE", "context-unavailable");
   }
   if (context !== baseline.context)
-    return unavailableComparison('INCONCLUSIVE', 'context-mismatch');
+    return unavailableComparison("INCONCLUSIVE", "context-mismatch");
   const baselineBytes = baseline.bytes[name];
   if (baselineBytes === null)
-    return unavailableComparison('UNAVAILABLE', 'baseline-artifact-unavailable');
+    return unavailableComparison(
+      "UNAVAILABLE",
+      "baseline-artifact-unavailable",
+    );
   const deltaBytes = bytes - baselineBytes;
   if (baselineBytes === 0) {
     return {
-      ...unavailableComparison('INCONCLUSIVE', 'baseline-zero-bytes'),
+      ...unavailableComparison("INCONCLUSIVE", "baseline-zero-bytes"),
       baselineBytes,
       deltaBytes,
     };
   }
   return {
-    state: 'COMPARABLE',
-    reason: 'matching-context',
+    state: "COMPARABLE",
+    reason: "matching-context",
     baselineBytes,
     deltaBytes,
     growthPercent: (deltaBytes * 100) / baselineBytes,
@@ -246,17 +295,17 @@ function evaluateLimit(
 } {
   const limits = { warn: warn ?? null, fail: fail ?? null };
   if (warn === undefined && fail === undefined) {
-    return { status: 'SKIP', reason: 'budget-not-configured', ...limits };
+    return { status: "SKIP", reason: "budget-not-configured", ...limits };
   }
   if (value === null)
     return { status: unavailableStatus, reason: unavailableReason, ...limits };
   if (fail !== undefined && value > fail) {
-    return { status: 'FAIL', reason: 'failure-limit-exceeded', ...limits };
+    return { status: "FAIL", reason: "failure-limit-exceeded", ...limits };
   }
   if (warn !== undefined && value > warn) {
-    return { status: 'WARN', reason: 'warning-limit-exceeded', ...limits };
+    return { status: "WARN", reason: "warning-limit-exceeded", ...limits };
   }
-  return { status: 'PASS', reason: 'within-limit', ...limits };
+  return { status: "PASS", reason: "within-limit", ...limits };
 }
 
 async function analyzeArtifact(
@@ -274,14 +323,14 @@ async function analyzeArtifact(
       measurement.bytes,
       warnBytes,
       failBytes,
-      'UNAVAILABLE',
-      'artifact-unavailable',
+      "UNAVAILABLE",
+      "artifact-unavailable",
     ),
     growth: evaluateLimit(
       comparison.growthPercent,
       warnGrowthPercent,
       failGrowthPercent,
-      comparison.state === 'INCONCLUSIVE' ? 'INCONCLUSIVE' : 'UNAVAILABLE',
+      comparison.state === "INCONCLUSIVE" ? "INCONCLUSIVE" : "UNAVAILABLE",
       comparison.reason,
     ),
   };
@@ -293,9 +342,15 @@ async function analyze(values: ReturnType<typeof readOptions>) {
   const baseline = await readBaseline(values.baseline);
   const context = values.context ?? null;
   const artifacts = {
-    binary: await analyzeArtifact('binary', values.binary, context, baseline, budget.binary),
+    binary: await analyzeArtifact(
+      "binary",
+      values.binary,
+      context,
+      baseline,
+      budget.binary,
+    ),
     archive: await analyzeArtifact(
-      'archive',
+      "archive",
       values.archive,
       context,
       baseline,
@@ -311,7 +366,7 @@ async function analyze(values: ReturnType<typeof readOptions>) {
     context,
     status: statusOrder.find((status) => statuses.includes(status)),
     missingRequiredEvidence:
-      statuses.includes('UNAVAILABLE') || statuses.includes('INCONCLUSIVE'),
+      statuses.includes("UNAVAILABLE") || statuses.includes("INCONCLUSIVE"),
     artifacts,
   };
 }
@@ -320,52 +375,53 @@ export type ArtifactReport = Awaited<ReturnType<typeof analyze>>;
 
 function renderMarkdown(report: ArtifactReport) {
   const lines = [
-    '# Rust artifact report',
-    '',
+    "# Rust artifact report",
+    "",
     `Overall status **${report.status}**`,
-    `Required evidence missing **${report.missingRequiredEvidence ? 'yes' : 'no'}**`,
-    '',
-    '| Artifact | Bytes | SHA-256 | Delta bytes | Growth | Comparison |',
-    '| --- | ---: | --- | ---: | ---: | --- |',
+    `Required evidence missing **${report.missingRequiredEvidence ? "yes" : "no"}**`,
+    "",
+    "| Artifact | Bytes | SHA-256 | Delta bytes | Growth | Comparison |",
+    "| --- | ---: | --- | ---: | ---: | --- |",
   ];
   for (const [name, item] of Object.entries(report.artifacts)) {
     const { comparison } = item;
-    const growth = comparison.growthPercent === null ? '-' : `${comparison.growthPercent}%`;
+    const growth =
+      comparison.growthPercent === null ? "-" : `${comparison.growthPercent}%`;
     lines.push(
-      `| ${name} | ${item.bytes ?? '-'} | ${item.sha256 ?? '-'} | ${comparison.deltaBytes ?? '-'} | ${growth} | ${comparison.state} (${comparison.reason}) |`,
+      `| ${name} | ${item.bytes ?? "-"} | ${item.sha256 ?? "-"} | ${comparison.deltaBytes ?? "-"} | ${growth} | ${comparison.state} (${comparison.reason}) |`,
     );
   }
   lines.push(
-    '',
-    '| Artifact | Budget | Status | Warn limit | Fail limit | Reason |',
-    '| --- | --- | --- | ---: | ---: | --- |',
+    "",
+    "| Artifact | Budget | Status | Warn limit | Fail limit | Reason |",
+    "| --- | --- | --- | ---: | ---: | --- |",
   );
   for (const [name, { checks }] of Object.entries(report.artifacts)) {
     for (const [policy, check] of Object.entries(checks)) {
-      const unit = policy === 'absolute' ? 'bytes' : '%';
+      const unit = policy === "absolute" ? "bytes" : "%";
       lines.push(
-        `| ${name} | ${policy} (${unit}) | ${check.status} | ${check.warn ?? '-'} | ${check.fail ?? '-'} | ${check.reason} |`,
+        `| ${name} | ${policy} (${unit}) | ${check.status} | ${check.warn ?? "-"} | ${check.fail ?? "-"} | ${check.reason} |`,
       );
     }
   }
-  return lines.join('\n') + '\n';
+  return lines.join("\n") + "\n";
 }
 
 function reportExitCode(report: ArtifactReport, failOn: string) {
   if (report.missingRequiredEvidence) return 3;
-  if (report.status === 'FAIL' && failOn !== 'none') return 1;
-  if (report.status === 'WARN' && failOn === 'warn') return 1;
+  if (report.status === "FAIL" && failOn !== "none") return 1;
+  if (report.status === "WARN" && failOn === "warn") return 1;
   return 0;
 }
 
 function writeStdout(text: string) {
   return new Promise<void>((resolve, reject) => {
-    process.stdout.once('error', reject);
+    process.stdout.once("error", reject);
     process.stdout.write(text, (error) => {
       if (error) {
         reject(error);
       } else {
-        process.stdout.removeListener('error', reject);
+        process.stdout.removeListener("error", reject);
         resolve();
       }
     });
@@ -382,7 +438,7 @@ try {
       ? `${JSON.stringify(report, null, 2)}\n`
       : renderMarkdown(report);
     await writeStdout(output);
-    process.exitCode = reportExitCode(report, values['fail-on']);
+    process.exitCode = reportExitCode(report, values["fail-on"]);
   }
 } catch (error) {
   process.stderr.write(`analyze_rust_binary: ${errorMessage(error)}\n`);

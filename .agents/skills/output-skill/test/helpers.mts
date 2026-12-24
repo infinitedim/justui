@@ -21,7 +21,11 @@ export function runChecker(args: string[], input?: string | Buffer) {
   return result;
 }
 
-export function runJson(args: string[], expectedCode = 0, input?: string | Buffer): OutputReport {
+export function runJson(
+  args: string[],
+  expectedCode = 0,
+  input?: string | Buffer,
+): OutputReport {
   const result = runChecker([...args, "--json"], input);
   assert.equal(result.status, expectedCode, result.stderr || result.stdout);
   assert.equal(result.stderr, "");
@@ -37,7 +41,8 @@ export function makeFixture(t: TestContext) {
     writeFileSync(full, contents);
     return full;
   };
-  const writeJson = (relPath: string, data: unknown) => write(relPath, JSON.stringify(data, null, 2));
+  const writeJson = (relPath: string, data: unknown) =>
+    write(relPath, JSON.stringify(data, null, 2));
   return { dir, write, writeJson };
 }
 
@@ -45,10 +50,14 @@ export function gitRun(cwd: string, ...args: string[]) {
   return execFileSync(
     "git",
     [
-      "-c", "init.defaultBranch=main",
-      "-c", "core.hooksPath=/dev/null",
-      "-c", "user.name=Test Runner",
-      "-c", "user.email=test@example.com",
+      "-c",
+      "init.defaultBranch=main",
+      "-c",
+      "core.hooksPath=/dev/null",
+      "-c",
+      "user.name=Test Runner",
+      "-c",
+      "user.email=test@example.com",
       ...args,
     ],
     { cwd, encoding: "utf8" },

@@ -2,7 +2,11 @@
  * JSON, JSONL, Markdown, and prose completeness scanner helpers.
  */
 
-import { auditComments, extractHtmlComments, scanCode } from "./code_scanner.mts";
+import {
+  auditComments,
+  extractHtmlComments,
+  scanCode,
+} from "./code_scanner.mts";
 import type { Family } from "./scanner.mts";
 import { errorMessage, lineIndexOffsets, makeFinding } from "./unicode.mts";
 import type { Finding } from "./unicode.mts";
@@ -11,13 +15,38 @@ type ProseLine = { line: number; text: string };
 type Fence = { char: string; len: number; lang: string; startLine: number };
 
 const FENCE_LANG_EXT: Partial<Record<string, string>> = {
-  rust: ".rs", rs: ".rs", dart: ".dart", typescript: ".ts", ts: ".ts",
-  tsx: ".tsx", javascript: ".js", js: ".js", jsx: ".jsx", mjs: ".mjs",
-  python: ".py", py: ".py", sh: ".sh", bash: ".sh", zsh: ".sh",
-  shell: ".sh", yaml: ".yaml", yml: ".yaml", toml: ".toml", sql: ".sql",
-  json: ".json", jsonl: ".jsonl", ndjson: ".ndjson", html: ".html",
-  xml: ".xml", css: ".css", diff: ".diff", patch: ".patch",
-  text: ".txt", txt: ".txt", md: ".md", markdown: ".md",
+  rust: ".rs",
+  rs: ".rs",
+  dart: ".dart",
+  typescript: ".ts",
+  ts: ".ts",
+  tsx: ".tsx",
+  javascript: ".js",
+  js: ".js",
+  jsx: ".jsx",
+  mjs: ".mjs",
+  python: ".py",
+  py: ".py",
+  sh: ".sh",
+  bash: ".sh",
+  zsh: ".sh",
+  shell: ".sh",
+  yaml: ".yaml",
+  yml: ".yaml",
+  toml: ".toml",
+  sql: ".sql",
+  json: ".json",
+  jsonl: ".jsonl",
+  ndjson: ".ndjson",
+  html: ".html",
+  xml: ".xml",
+  css: ".css",
+  diff: ".diff",
+  patch: ".patch",
+  text: ".txt",
+  txt: ".txt",
+  md: ".md",
+  markdown: ".md",
 };
 
 const PROSE_TRUNCATION_PATTERNS = [
@@ -33,12 +62,28 @@ const PROSE_TRUNCATION_PATTERNS = [
 const PAUSE_MARKER =
   /^\[PAUSED - (\d+) of (\d+) complete\. Send "continue" to resume from: (.+)\]$/;
 
-export function scanJson(text: string, isLines: boolean, file: string, baseLine: number, findings: Finding[]) {
+export function scanJson(
+  text: string,
+  isLines: boolean,
+  file: string,
+  baseLine: number,
+  findings: Finding[],
+) {
   if (!isLines) {
     try {
       JSON.parse(text);
     } catch (error) {
-      findings.push(makeFinding("FAIL", "invalid-json", file, baseLine, 1, `Invalid JSON: ${errorMessage(error)}`, ""));
+      findings.push(
+        makeFinding(
+          "FAIL",
+          "invalid-json",
+          file,
+          baseLine,
+          1,
+          `Invalid JSON: ${errorMessage(error)}`,
+          "",
+        ),
+      );
     }
     return;
   }
@@ -49,7 +94,17 @@ export function scanJson(text: string, isLines: boolean, file: string, baseLine:
     try {
       JSON.parse(trimmed);
     } catch (error) {
-      findings.push(makeFinding("FAIL", "invalid-jsonl", file, baseLine + i, 1, `Invalid JSONL record: ${errorMessage(error)}`, trimmed));
+      findings.push(
+        makeFinding(
+          "FAIL",
+          "invalid-jsonl",
+          file,
+          baseLine + i,
+          1,
+          `Invalid JSONL record: ${errorMessage(error)}`,
+          trimmed,
+        ),
+      );
     }
   }
 }
@@ -61,25 +116,71 @@ function stripInlineCodeAndQuotes(line: string) {
     .replace(/(^|[\s(>])'[^'\n]{2,}'/g, "$1 ");
 }
 
-function checkPauseLine(trimmed: string, lineNum: number, isLastNonEmpty: boolean, file: string, findings: Finding[]) {
+function checkPauseLine(
+  trimmed: string,
+  lineNum: number,
+  isLastNonEmpty: boolean,
+  file: string,
+  findings: Finding[],
+) {
   const match = PAUSE_MARKER.exec(trimmed);
   if (!match) {
-    findings.push(makeFinding("FAIL", "pause-marker-invalid", file, lineNum, 1, "Malformed PAUSED checkpoint marker", trimmed));
+    findings.push(
+      makeFinding(
+        "FAIL",
+        "pause-marker-invalid",
+        file,
+        lineNum,
+        1,
+        "Malformed PAUSED checkpoint marker",
+        trimmed,
+      ),
+    );
     return;
   }
   const done = Number(match[1]);
   const total = Number(match[2]);
   const target = match[3]?.trim();
-  if (!Number.isSafeInteger(done) || !Number.isSafeInteger(total) || done < 1 || done >= total || !target) {
-    findings.push(makeFinding("FAIL", "pause-marker-invalid", file, lineNum, 1, "PAUSED counts must satisfy 1 <= X < Y with a resume target", trimmed));
+  if (
+    !Number.isSafeInteger(done) ||
+    !Number.isSafeInteger(total) ||
+    done < 1 ||
+    done >= total ||
+    !target
+  ) {
+    findings.push(
+      makeFinding(
+        "FAIL",
+        "pause-marker-invalid",
+        file,
+        lineNum,
+        1,
+        "PAUSED counts must satisfy 1 <= X < Y with a resume target",
+        trimmed,
+      ),
+    );
     return;
   }
   if (!isLastNonEmpty) {
-    findings.push(makeFinding("FAIL", "pause-marker-not-at-end", file, lineNum, 1, "PAUSED marker must be the final non-empty line", trimmed));
+    findings.push(
+      makeFinding(
+        "FAIL",
+        "pause-marker-not-at-end",
+        file,
+        lineNum,
+        1,
+        "PAUSED marker must be the final non-empty line",
+        trimmed,
+      ),
+    );
   }
 }
 
-function validatePauseMarkers(proseLines: ProseLine[], file: string, findings: Finding[]) {
+function validatePauseMarkers(
+  proseLines: ProseLine[],
+  file: string,
+  findings: Finding[],
+) {
   let lastNonEmptyIndex = -1;
   for (let i = proseLines.length - 1; i >= 0; i--) {
     if (proseLines[i]?.text.trim()) {
@@ -95,22 +196,56 @@ function validatePauseMarkers(proseLines: ProseLine[], file: string, findings: F
   }
 }
 
-export function scanProseLines(proseLines: ProseLine[], file: string, findings: Finding[]) {
+export function scanProseLines(
+  proseLines: ProseLine[],
+  file: string,
+  findings: Finding[],
+) {
   validatePauseMarkers(proseLines, file, findings);
   for (const { line, text } of proseLines) {
     const stripped = stripInlineCodeAndQuotes(text);
     if (/^\s*\|(?:\s*\.\.\.\s*\|)+\s*$/.test(stripped)) {
-      findings.push(makeFinding("FAIL", "table-ellipsis-row", file, line, 1, "Placeholder ellipsis row in table", text));
+      findings.push(
+        makeFinding(
+          "FAIL",
+          "table-ellipsis-row",
+          file,
+          line,
+          1,
+          "Placeholder ellipsis row in table",
+          text,
+        ),
+      );
       continue;
     }
     if (/^\s*(?:[-*+]|\d+\.)\s+\.\.\.\s*$/.test(stripped)) {
-      findings.push(makeFinding("FAIL", "list-ellipsis-item", file, line, 1, "Placeholder ellipsis item in list", text));
+      findings.push(
+        makeFinding(
+          "FAIL",
+          "list-ellipsis-item",
+          file,
+          line,
+          1,
+          "Placeholder ellipsis item in list",
+          text,
+        ),
+      );
       continue;
     }
     for (const pattern of PROSE_TRUNCATION_PATTERNS) {
       const match = pattern.exec(stripped);
       if (match) {
-        findings.push(makeFinding("FAIL", "prose-truncation-phrase", file, line, match.index + 1, `Truncation phrase "${match[0]}"`, text));
+        findings.push(
+          makeFinding(
+            "FAIL",
+            "prose-truncation-phrase",
+            file,
+            line,
+            match.index + 1,
+            `Truncation phrase "${match[0]}"`,
+            text,
+          ),
+        );
       }
     }
   }
@@ -122,11 +257,21 @@ function matchFenceOpen(rawLine: string) {
   if (!opening) return null;
   const suffix = match[2] ?? "";
   if (opening.startsWith("`") && suffix.includes("`")) return null;
-  const lang = suffix.trim().split(/[\s,{]+/)[0]?.toLowerCase() ?? "";
+  const lang =
+    suffix
+      .trim()
+      .split(/[\s,{]+/)[0]
+      ?.toLowerCase() ?? "";
   return { char: opening.charAt(0), len: opening.length, lang };
 }
 
-function scanFencedBlock(fence: Fence, blockLines: string[], file: string, extFamily: (extension: string) => Family | null, findings: Finding[]) {
+function scanFencedBlock(
+  fence: Fence,
+  blockLines: string[],
+  file: string,
+  extFamily: (extension: string) => Family | null,
+  findings: Finding[],
+) {
   const mappedExt = FENCE_LANG_EXT[fence.lang];
   if (!mappedExt || mappedExt === ".md" || mappedExt === ".txt") return;
   const family = extFamily(mappedExt);
@@ -138,7 +283,12 @@ function scanFencedBlock(fence: Fence, blockLines: string[], file: string, extFa
   }
 }
 
-export function scanMarkdown(text: string, file: string, extFamily: (extension: string) => Family | null, findings: Finding[]) {
+export function scanMarkdown(
+  text: string,
+  file: string,
+  extFamily: (extension: string) => Family | null,
+  findings: Finding[],
+) {
   const lines = text.split(/\r?\n/);
   const proseLines = [];
   const proseMask = [];
@@ -147,7 +297,9 @@ export function scanMarkdown(text: string, file: string, extFamily: (extension: 
 
   for (const [i, rawLine] of lines.entries()) {
     const lineNum = i + 1;
-    const opened: ReturnType<typeof matchFenceOpen> = fence ? null : matchFenceOpen(rawLine);
+    const opened: ReturnType<typeof matchFenceOpen> = fence
+      ? null
+      : matchFenceOpen(rawLine);
     if (opened) {
       fence = { ...opened, startLine: lineNum };
       blockLines = [];
@@ -166,11 +318,23 @@ export function scanMarkdown(text: string, file: string, extFamily: (extension: 
       continue;
     }
     proseLines.push({ line: lineNum, text: rawLine });
-    proseMask.push(rawLine.replace(/`[^`\n]*`/g, (span) => " ".repeat(span.length)));
+    proseMask.push(
+      rawLine.replace(/`[^`\n]*`/g, (span) => " ".repeat(span.length)),
+    );
   }
 
   if (fence) {
-    findings.push(makeFinding("FAIL", "unclosed-code-fence", file, fence.startLine, 1, "Unclosed fenced code block reaches EOF", ""));
+    findings.push(
+      makeFinding(
+        "FAIL",
+        "unclosed-code-fence",
+        file,
+        fence.startLine,
+        1,
+        "Unclosed fenced code block reaches EOF",
+        "",
+      ),
+    );
   }
   scanProseLines(proseLines, file, findings);
   const maskedText = proseMask.join("\n");

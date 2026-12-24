@@ -41,7 +41,9 @@ const OPTIONS = {
   help: { type: "boolean" },
 } as const;
 
-type CliValues = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>["values"];
+type CliValues = ReturnType<
+  typeof parseArgs<{ options: typeof OPTIONS }>
+>["values"];
 export type OutputReport = Awaited<ReturnType<typeof evaluateRun>>;
 
 const USAGE = `Usage: bun check_output.mts <mode> [options]
@@ -74,7 +76,9 @@ function validateOptionValues(values: CliValues) {
     values.ref !== undefined ? "ref" : null,
   ].filter(Boolean);
   if (modes.length !== 1) {
-    throw new Error("select exactly one mode: --file, --dir, --stdin, --changed, or --ref");
+    throw new Error(
+      "select exactly one mode: --file, --dir, --stdin, --changed, or --ref",
+    );
   }
   for (const name of ["dir", "ref", "root", "manifest", "ext"] as const) {
     if (values[name]?.trim() === "") {
@@ -84,11 +88,16 @@ function validateOptionValues(values: CliValues) {
   if (values.file?.some((item) => item.trim() === "")) {
     throw new Error("--file requires a nonempty path");
   }
-  if (values.ext !== undefined && !values.stdin) throw new Error("--ext is only valid with --stdin");
+  if (values.ext !== undefined && !values.stdin)
+    throw new Error("--ext is only valid with --stdin");
   if (values.ext !== undefined && !/^\.?[a-z0-9]{1,12}$/i.test(values.ext)) {
     throw new Error("--ext must be a simple file extension");
   }
-  if (values.root !== undefined && !values.changed && values.ref === undefined) {
+  if (
+    values.root !== undefined &&
+    !values.changed &&
+    values.ref === undefined
+  ) {
     throw new Error("--root is only valid with --changed or --ref");
   }
   return values;
@@ -97,7 +106,12 @@ function validateOptionValues(values: CliValues) {
 function parseCli(argv: string[]) {
   let parsed;
   try {
-    parsed = parseArgs({ args: argv, options: OPTIONS, tokens: true, allowPositionals: false });
+    parsed = parseArgs({
+      args: argv,
+      options: OPTIONS,
+      tokens: true,
+      allowPositionals: false,
+    });
   } catch (error) {
     throw new Error("invalid arguments, see --help", { cause: error });
   }
@@ -114,7 +128,10 @@ function parseCli(argv: string[]) {
 }
 
 async function scanTargets(
-  values: CliValues, ascii: boolean, gitRoot: string | undefined, manifest: Manifest | null,
+  values: CliValues,
+  ascii: boolean,
+  gitRoot: string | undefined,
+  manifest: Manifest | null,
 ): Promise<ScanResult> {
   if (values.file) {
     const findings = [];
@@ -135,18 +152,30 @@ async function scanTargets(
       if (bytes.includes(0)) continue;
       scanned++;
       const text = decodeUtf8Strict(bytes, item.display);
-      findings.push(...scanContent(text, extname(item.path), item.display, { ascii }));
+      findings.push(
+        ...scanContent(text, extname(item.path), item.display, { ascii }),
+      );
       manifest?.checkFile(item.path, text);
     }
     return { scanned, findings };
   }
   if (values.stdin) {
-    const ext = values.ext ? (values.ext.startsWith(".") ? values.ext : `.${values.ext}`) : ".md";
-    return { scanned: 1, findings: scanContent(await readBoundedStdin(), ext, "<stdin>", { ascii }) };
+    const ext = values.ext
+      ? values.ext.startsWith(".")
+        ? values.ext
+        : `.${values.ext}`
+      : ".md";
+    return {
+      scanned: 1,
+      findings: scanContent(await readBoundedStdin(), ext, "<stdin>", {
+        ascii,
+      }),
+    };
   }
   if (gitRoot !== undefined) {
     if (values.changed) return scanGitChanged(gitRoot, ascii, manifest);
-    if (values.ref !== undefined) return scanGitRef(gitRoot, values.ref, ascii, manifest);
+    if (values.ref !== undefined)
+      return scanGitRef(gitRoot, values.ref, ascii, manifest);
   }
   throw new Error("missing scan target");
 }
@@ -154,12 +183,23 @@ async function scanTargets(
 async function evaluateRun(values: CliValues) {
   const ascii = Boolean(values.ascii);
   const strict = Boolean(values.strict);
-  const gitRoot = values.changed || values.ref !== undefined ? resolveGitRoot(values.root) : undefined;
-  const manifest = values.manifest === undefined ? null : prepareManifest(resolve(values.manifest), {
-    refRoot: values.ref === undefined ? undefined : gitRoot,
-    stdin: values.stdin,
-  });
-  const { scanned, findings } = await scanTargets(values, ascii, gitRoot, manifest);
+  const gitRoot =
+    values.changed || values.ref !== undefined
+      ? resolveGitRoot(values.root)
+      : undefined;
+  const manifest =
+    values.manifest === undefined
+      ? null
+      : prepareManifest(resolve(values.manifest), {
+          refRoot: values.ref === undefined ? undefined : gitRoot,
+          stdin: values.stdin,
+        });
+  const { scanned, findings } = await scanTargets(
+    values,
+    ascii,
+    gitRoot,
+    manifest,
+  );
   const manifestReport = manifest?.report() ?? null;
   if (manifestReport) findings.push(...manifestReport.findings);
 
@@ -170,12 +210,19 @@ async function evaluateRun(values: CliValues) {
   const warnings = normalized.filter((f) => f.severity === "WARN").length;
   return {
     schemaVersion: SCHEMA_VERSION,
-    status: errors > 0 ? ("FAIL" as const) : warnings > 0 ? ("WARN" as const) : ("PASS" as const),
+    status:
+      errors > 0
+        ? ("FAIL" as const)
+        : warnings > 0
+          ? ("WARN" as const)
+          : ("PASS" as const),
     strict,
     ascii,
     summary: { filesScanned: scanned, errors, warnings },
     findings: normalized,
-    manifest: manifestReport ? { ...manifestReport, findings: undefined } : null,
+    manifest: manifestReport
+      ? { ...manifestReport, findings: undefined }
+      : null,
   };
 }
 
@@ -189,9 +236,15 @@ function renderMarkdown(report: OutputReport) {
     `Warnings: ${report.summary.warnings}`,
   ];
   if (report.findings.length > 0) {
-    lines.push("", "| Severity | Rule | Location | Message |", "| --- | --- | --- | --- |");
+    lines.push(
+      "",
+      "| Severity | Rule | Location | Message |",
+      "| --- | --- | --- | --- |",
+    );
     for (const f of report.findings) {
-      lines.push(`| ${f.severity} | ${f.rule} | ${f.file}:${f.line}:${f.column} | ${f.message} |`);
+      lines.push(
+        `| ${f.severity} | ${f.rule} | ${f.file}:${f.line}:${f.column} | ${f.message} |`,
+      );
     }
   }
   return `${lines.join("\n")}\n`;
@@ -203,7 +256,9 @@ try {
     process.stdout.write(USAGE);
   } else {
     const report = await evaluateRun(values);
-    const out = values.json ? `${JSON.stringify(report, null, 2)}\n` : renderMarkdown(report);
+    const out = values.json
+      ? `${JSON.stringify(report, null, 2)}\n`
+      : renderMarkdown(report);
     process.stdout.write(out);
     process.exitCode = report.status === "FAIL" ? 1 : 0;
   }

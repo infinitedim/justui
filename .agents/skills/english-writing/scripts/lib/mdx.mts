@@ -9,7 +9,14 @@ import {
   isFrontmatter,
   isJsx,
 } from "./mdx-types.mts";
-import type { JsxNode, MdxParser, MdxNode, Prose, ReadFile, Report } from "./mdx-types.mts";
+import type {
+  JsxNode,
+  MdxParser,
+  MdxNode,
+  Prose,
+  ReadFile,
+  Report,
+} from "./mdx-types.mts";
 
 const docsRoot = "apps/docs/content/docs/en";
 export const catalogPage = "apps/docs/src/app/[lang]/docs/components/page.tsx";
@@ -33,7 +40,9 @@ const skippedInlineTypes = new Set([
   "html",
 ]);
 
-export async function loadMdxParser(packageRequire: NodeJS.Require): Promise<MdxParser> {
+export async function loadMdxParser(
+  packageRequire: NodeJS.Require,
+): Promise<MdxParser> {
   const fumadocsRequire = createRequire(packageRequire.resolve("fumadocs-mdx"));
   const load = (name: string) =>
     import(pathToFileURL(fumadocsRequire.resolve(name)).href);
@@ -46,7 +55,11 @@ export async function loadMdxParser(packageRequire: NodeJS.Require): Promise<Mdx
     { parseDocument },
     { pageSchema },
   ]: [
-    { createProcessor(options: { remarkPlugins: unknown[] }): Pick<MdxParser, "parse"> },
+    {
+      createProcessor(options: {
+        remarkPlugins: unknown[];
+      }): Pick<MdxParser, "parse">;
+    },
     { default: unknown },
     Pick<MdxParser, "parseDocument">,
     { pageSchema: MdxParser["frontmatterSchema"] },
@@ -64,15 +77,17 @@ export async function loadMdxParser(packageRequire: NodeJS.Require): Promise<Mdx
   };
 }
 
-function frontmatter(parseDocument: MdxParser["parseDocument"], source: string) {
+function frontmatter(
+  parseDocument: MdxParser["parseDocument"],
+  source: string,
+) {
   if (!/^---[ \t]*\r?\n/.test(source)) return { data: {}, body: source };
   const match = /^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(source);
   if (!match || match.index !== 0) throw new Error("Unclosed MDX frontmatter");
   const parsed = parseDocument(match[1] ?? "");
   if (parsed.errors.length) throw new Error("Invalid MDX frontmatter");
   const data = parsed.toJS({ maxAliasCount: 0 }) ?? {};
-  if (!isFrontmatter(data))
-    throw new Error("Expected frontmatter mapping");
+  if (!isFrontmatter(data)) throw new Error("Expected frontmatter mapping");
   const body = match[0].replace(/[^\r\n]/g, "") + source.slice(match[0].length);
   return { data, body };
 }
@@ -99,7 +114,11 @@ function tabsMatch(node: JsxNode) {
   );
 }
 
-function walk(rootNode: MdxNode, callback: (node: MdxNode) => void, onDepthExceeded: () => void) {
+function walk(
+  rootNode: MdxNode,
+  callback: (node: MdxNode) => void,
+  onDepthExceeded: () => void,
+) {
   const stack = [{ node: rootNode, depth: 0 }];
   while (stack.length > 0) {
     const current = stack.pop();
@@ -119,7 +138,14 @@ function walk(rootNode: MdxNode, callback: (node: MdxNode) => void, onDepthExcee
   return true;
 }
 
-function checkRelativeTarget(file: string, url: string | undefined, line: number, isAsset: boolean, read: ReadFile, report: Report) {
+function checkRelativeTarget(
+  file: string,
+  url: string | undefined,
+  line: number,
+  isAsset: boolean,
+  read: ReadFile,
+  report: Report,
+) {
   if (!url || url.startsWith("#") || url.startsWith("?") || url.startsWith("/"))
     return;
   if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url)) return;
@@ -151,7 +177,12 @@ function checkRelativeTarget(file: string, url: string | undefined, line: number
     report("FAIL", file, `Broken local relative link "${url}" at line ${line}`);
 }
 
-function inspectStructure(ast: MdxNode, file: string, read: ReadFile, report: Report) {
+function inspectStructure(
+  ast: MdxNode,
+  file: string,
+  read: ReadFile,
+  report: Report,
+) {
   const definitions = new Map<string, string>();
   let exceeded = false;
   const onExceed = () => {
@@ -160,7 +191,12 @@ function inspectStructure(ast: MdxNode, file: string, read: ReadFile, report: Re
   walk(
     ast,
     (node) => {
-      if (node.type === "definition" && node.identifier && node.url !== undefined && !definitions.has(node.identifier)) {
+      if (
+        node.type === "definition" &&
+        node.identifier &&
+        node.url !== undefined &&
+        !definitions.has(node.identifier)
+      ) {
         definitions.set(node.identifier, node.url);
       }
     },
@@ -193,7 +229,10 @@ function inspectStructure(ast: MdxNode, file: string, read: ReadFile, report: Re
         node.type === "linkReference" ||
         node.type === "imageReference"
       ) {
-        const url = node.identifier === undefined ? undefined : definitions.get(node.identifier);
+        const url =
+          node.identifier === undefined
+            ? undefined
+            : definitions.get(node.identifier);
         if (url !== undefined)
           checkRelativeTarget(
             file,
@@ -303,7 +342,13 @@ function extractBlocks(rootAst: MdxNode, result: Prose) {
   }
 }
 
-export function auditMdx(parser: MdxParser, file: string, source: string, read: ReadFile, report: Report) {
+export function auditMdx(
+  parser: MdxParser,
+  file: string,
+  source: string,
+  read: ReadFile,
+  report: Report,
+) {
   let parsed;
   let ast;
   try {

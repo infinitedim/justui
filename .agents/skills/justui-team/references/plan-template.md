@@ -37,8 +37,9 @@ them.>
 ## 5. Acceptance criteria
 
 Each one is checkable. Say how it will be checked.
-| ID | Criterion | Checked by |
-| -- | --------- | ---------- |
+
+| ID  | Criterion           | Checked by                         |
+| --- | ------------------- | ---------------------------------- |
 | AC1 | <observable result> | <test name, command, or file:line> |
 
 ## 6. Research questions

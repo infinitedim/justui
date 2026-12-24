@@ -122,7 +122,7 @@ jobs:
 
       - name: Audit Mobile Web bundle
         run: |
-          bun .agents/skills/flutter-expert/scripts/analyze_web_bundle.mjs apps/docs/public/flutter --fail-on fail
+          bun .agents/skills/flutter-expert/scripts/analyze_web_bundle.mts apps/docs/public/flutter --fail-on fail
 
       - name: Upload the bridge bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -154,6 +154,14 @@ jobs:
         run: |
           cd apps/docs
           bun ci
+
+      - name: Check TypeScript skill scripts
+        run: |
+          bun check --no-script -p .agents/skills/tsconfig.json
+          bun --cwd=.agents/skills test --environment=node --timeout=30000 \
+            ./english-writing/scripts/test ./indonesian-writing/scripts/test \
+            ./mandarin-writing/scripts/test ./i18n/test ./output-skill/test \
+            ./flutter-expert/test ./rust-expert/test
 
       - name: Download the bridge bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

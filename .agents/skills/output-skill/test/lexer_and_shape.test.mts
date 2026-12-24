@@ -16,9 +16,13 @@ function listMtsFiles(dir: string): string[] {
 
 test("SKILL.md satisfies length, frontmatter name, reference files, and example files", () => {
   const content = readFileSync(join(SKILL_DIR, "SKILL.md"), "utf8");
-  const lineCount = content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
+  const lineCount =
+    content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
   assert.ok(lineCount <= 90, `Expected <= 90 lines, got ${lineCount}`);
-  assert.match(content, /^---\r?\n[\s\S]*?\bname:\s*output-skill\b[\s\S]*?\r?\n---/);
+  assert.match(
+    content,
+    /^---\r?\n[\s\S]*?\bname:\s*output-skill\b[\s\S]*?\r?\n---/,
+  );
 
   const refs = [
     "completeness-and-placeholders.md",
@@ -28,14 +32,16 @@ test("SKILL.md satisfies length, frontmatter name, reference files, and example 
     "verification-and-gates.md",
     "justui-profile.md",
   ];
-  for (const name of refs) assert.equal(existsSync(join(SKILL_DIR, "references", name)), true);
+  for (const name of refs)
+    assert.equal(existsSync(join(SKILL_DIR, "references", name)), true);
 
   const examples = [
     "code-and-data-before-after.md",
     "docs-and-chunking-before-after.md",
     "edge-cases.md",
   ];
-  for (const name of examples) assert.equal(existsSync(join(SKILL_DIR, "examples", name)), true);
+  for (const name of examples)
+    assert.equal(existsSync(join(SKILL_DIR, "examples", name)), true);
 });
 
 test("Dart multiline and raw string literals do not trigger false positive stubs or markers", () => {
@@ -85,8 +91,14 @@ test("Markdown inline triple backticks at line start do not open a phantom fence
     "",
   ].join("\n");
   const report = runJson(["--stdin", "--ext", ".md"], 1, md);
-  assert.equal(report.findings.some((f) => f.rule === "unclosed-code-fence"), false);
-  assert.equal(report.findings.some((f) => f.rule === "prose-truncation-phrase"), true);
+  assert.equal(
+    report.findings.some((f) => f.rule === "unclosed-code-fence"),
+    false,
+  );
+  assert.equal(
+    report.findings.some((f) => f.rule === "prose-truncation-phrase"),
+    true,
+  );
 });
 
 test("JS/TS regex literal after return keyword or comment preserves downstream scanning", () => {
@@ -105,7 +117,9 @@ test("JS/TS regex literal after return keyword or comment preserves downstream s
     "",
   ].join("\n");
   const report = runJson(["--stdin", "--ext", ".ts"], 1, ts);
-  assert.ok(report.findings.some((f) => f.rule === "untracked-deferred-marker"));
+  assert.ok(
+    report.findings.some((f) => f.rule === "untracked-deferred-marker"),
+  );
 });
 
 test("all checker scripts stay under 400 lines per file and 60 lines per top-level function", () => {
@@ -123,18 +137,28 @@ test("all checker scripts stay under 400 lines per file and 60 lines per top-lev
     let fnName = null;
     let fnStart = 0;
     for (const [i, line] of lines.entries()) {
-      const m = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/.exec(line);
+      const m =
+        /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/.exec(
+          line,
+        );
       if (fnName === null && m) {
         fnName = m[1] ?? null;
         fnStart = i + 1;
         if (/^\S.*\}\s*$/.test(line)) fnName = null;
       } else if (fnName !== null && line === "}") {
         const len = i + 1 - fnStart + 1;
-        if (len >= 60) oversizedFns.push(`${rel}:${fnStart}-${i + 1} ${fnName} (${len} lines)`);
+        if (len >= 60)
+          oversizedFns.push(
+            `${rel}:${fnStart}-${i + 1} ${fnName} (${len} lines)`,
+          );
         fnName = null;
       }
     }
-    assert.equal(fnName, null, `Unclosed top-level function ${fnName} in ${rel}`);
+    assert.equal(
+      fnName,
+      null,
+      `Unclosed top-level function ${fnName} in ${rel}`,
+    );
   }
 
   assert.deepEqual(oversizedFiles, []);

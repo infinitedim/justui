@@ -148,16 +148,17 @@ justui info --json
 
 `info <component> --json` returns `version: 1` and a `component` object
 with the same fields as a search result. A missing component exits with code
+
 1. Network and integrity errors use codes 3 and 4.
 
 `info --json` returns `version: 1` and these fields:
 
-| Field | Shape |
-| --- | --- |
-| `cli_version` | Installed CLI version. |
-| `config` | `file`, `status`, `components_dir`, `tokens_dir`, `shared_dir`. |
-| `project` | `file`, `status`, `name`. |
-| `registry` | `status` (`ok` or `unreachable`), `index_version`, `component_count`. |
+| Field         | Shape                                                                 |
+| ------------- | --------------------------------------------------------------------- |
+| `cli_version` | Installed CLI version.                                                |
+| `config`      | `file`, `status`, `components_dir`, `tokens_dir`, `shared_dir`.       |
+| `project`     | `file`, `status`, `name`.                                             |
+| `registry`    | `status` (`ok` or `unreachable`), `index_version`, `component_count`. |
 
 File statuses are `found`, `not_found`, and `read_error`. Unavailable
 values are `null`. An unreachable registry still returns a diagnostics

@@ -55,8 +55,7 @@ runtime tests should exercise each meaningful outcome.
 
 ```ts
 type Lookup =
-  | { status: "found"; label: string }
-  | { status: "missing"; key: string };
+  { status: "found"; label: string } | { status: "missing"; key: string };
 
 function display(result: Lookup): string {
   switch (result.status) {

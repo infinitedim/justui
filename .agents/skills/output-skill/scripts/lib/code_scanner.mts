@@ -13,9 +13,21 @@ import { lineIndexOffsets, makeFinding, offsetToLineCol } from "./unicode.mts";
 import type { Finding } from "./unicode.mts";
 
 export type CodeFamily =
-  | CStyle | "python" | "python-stub" | "toml" | "hash" | "sql"
-  | "html" | "markdown" | "text" | "diff";
-type PythonScope = { kind: "class" | "def"; indent: number; isAbstract: boolean };
+  | CStyle
+  | "python"
+  | "python-stub"
+  | "toml"
+  | "hash"
+  | "sql"
+  | "html"
+  | "markdown"
+  | "text"
+  | "diff";
+type PythonScope = {
+  kind: "class" | "def";
+  indent: number;
+  isAbstract: boolean;
+};
 
 const PLACEHOLDER_COMMENT_PATTERNS = [
   /^\.{3,}(?:\s+(?:rest|more|remaining|existing|unchanged|etc|code|logic|implementation|handlers?|fields?|methods?|variants?|items?|lines?))?\.?$/i,
@@ -30,7 +42,8 @@ const PLACEHOLDER_COMMENT_PATTERNS = [
   /\b(?:placeholder|stub) implementation\b/i,
 ];
 
-const TICKET_REF = /^(?:\s*\(\s*(?:#\d+|[A-Z][A-Z0-9_-]{1,15}-\d+)\s*\)|\s*#\d+)/;
+const TICKET_REF =
+  /^(?:\s*\(\s*(?:#\d+|[A-Z][A-Z0-9_-]{1,15}-\d+)\s*\)|\s*#\d+)/;
 const DEFERRED_MARKER = /\b(TODO|FIXME|TBD|XXX)\b/g;
 
 export { extractHtmlComments };
@@ -38,22 +51,34 @@ export { extractHtmlComments };
 function trimCommentBody(body: string) {
   let start = 0;
   let end = body.length;
-  const isEdge = (ch: string) => ch === "*" || ch === "/" || ch === "!" || ch === "-" || ch.trim() === "";
+  const isEdge = (ch: string) =>
+    ch === "*" || ch === "/" || ch === "!" || ch === "-" || ch.trim() === "";
   while (start < end && isEdge(body.charAt(start))) start++;
   while (end > start && isEdge(body.charAt(end - 1))) end--;
   return body.slice(start, end);
 }
 
 export function auditComments(
-  comments: LexicalComment[], starts: ReturnType<typeof lineIndexOffsets>,
-  file: string, baseLine: number, findings: Finding[],
+  comments: LexicalComment[],
+  starts: ReturnType<typeof lineIndexOffsets>,
+  file: string,
+  baseLine: number,
+  findings: Finding[],
 ) {
   for (const comment of comments) {
     const cleaned = trimCommentBody(comment.body);
     const { line, column } = offsetToLineCol(starts, comment.offset);
     if (PLACEHOLDER_COMMENT_PATTERNS.some((re) => re.test(cleaned))) {
       findings.push(
-        makeFinding("FAIL", "placeholder-comment", file, baseLine + line - 1, column, "Placeholder or omission comment found", cleaned),
+        makeFinding(
+          "FAIL",
+          "placeholder-comment",
+          file,
+          baseLine + line - 1,
+          column,
+          "Placeholder or omission comment found",
+          cleaned,
+        ),
       );
     }
     DEFERRED_MARKER.lastIndex = 0;
@@ -69,7 +94,9 @@ export function auditComments(
           file,
           baseLine + pos.line - 1,
           pos.column,
-          ticketed ? `Ticketed deferred marker ${match[1]}` : `Unticketed deferred marker ${match[1]} without issue reference`,
+          ticketed
+            ? `Ticketed deferred marker ${match[1]}`
+            : `Unticketed deferred marker ${match[1]} without issue reference`,
           cleaned,
         ),
       );
@@ -79,15 +106,21 @@ export function auditComments(
 
 function leadingSpaces(line: string) {
   let count = 0;
-  while (count < line.length && (line[count] === " " || line[count] === "\t")) count++;
+  while (count < line.length && (line[count] === " " || line[count] === "\t"))
+    count++;
   return count;
 }
 
-function popScopesForLine(scopes: PythonScope[], indent: number, trimmed: string) {
+function popScopesForLine(
+  scopes: PythonScope[],
+  indent: number,
+  trimmed: string,
+) {
   while (true) {
     const top = scopes.at(-1);
     if (!top) break;
-    const closesDefHeader = top.kind === "def" && indent === top.indent && /^[)\]]/.test(trimmed);
+    const closesDefHeader =
+      top.kind === "def" && indent === top.indent && /^[)\]]/.test(trimmed);
     if (indent > top.indent || closesDefHeader) break;
     scopes.pop();
   }
@@ -103,13 +136,20 @@ function computePythonAbstractMask(lines: readonly string[]) {
     if (!trimmed) continue;
     const indent = leadingSpaces(line);
     if (trimmed.startsWith("@")) {
-      decAbstract = indent === decIndent ? decAbstract || /^@(?:overload|abstractmethod)\b/.test(trimmed) : /^@(?:overload|abstractmethod)\b/.test(trimmed);
+      decAbstract =
+        indent === decIndent
+          ? decAbstract || /^@(?:overload|abstractmethod)\b/.test(trimmed)
+          : /^@(?:overload|abstractmethod)\b/.test(trimmed);
       decIndent = indent;
       continue;
     }
     popScopesForLine(scopes, indent, trimmed);
     if (/^class\s+\w+/.test(trimmed)) {
-      scopes.push({ kind: "class", indent, isAbstract: /^class\s+\w+\([^)]*\b(?:Protocol|ABC)\b/.test(trimmed) });
+      scopes.push({
+        kind: "class",
+        indent,
+        isAbstract: /^class\s+\w+\([^)]*\b(?:Protocol|ABC)\b/.test(trimmed),
+      });
       decIndent = -1;
       decAbstract = false;
       continue;
@@ -117,7 +157,11 @@ function computePythonAbstractMask(lines: readonly string[]) {
     if (/^(?:async\s+)?def\s+\w+/.test(trimmed)) {
       const parent = scopes[scopes.length - 1];
       const classAbstract = parent?.kind === "class" && parent.isAbstract;
-      scopes.push({ kind: "def", indent, isAbstract: (decAbstract && decIndent === indent) || classAbstract });
+      scopes.push({
+        kind: "def",
+        indent,
+        isAbstract: (decAbstract && decIndent === indent) || classAbstract,
+      });
       decIndent = -1;
       decAbstract = false;
       continue;
@@ -132,41 +176,115 @@ function computePythonAbstractMask(lines: readonly string[]) {
 }
 
 function auditCodeLine(
-  lineText: string, isAbstractPy: boolean, family: CodeFamily,
-  file: string, lineNum: number, findings: Finding[],
+  lineText: string,
+  isAbstractPy: boolean,
+  family: CodeFamily,
+  file: string,
+  lineNum: number,
+  findings: Finding[],
 ) {
   if (/^\s*\.\.\.\s*$/.test(lineText)) {
-    const allowStub = family === "python-stub" || (family === "python" && isAbstractPy);
+    const allowStub =
+      family === "python-stub" || (family === "python" && isAbstractPy);
     if (!allowStub) {
-      findings.push(makeFinding("FAIL", "bare-ellipsis-line", file, lineNum, 1, "Bare ellipsis placeholder in code", lineText));
+      findings.push(
+        makeFinding(
+          "FAIL",
+          "bare-ellipsis-line",
+          file,
+          lineNum,
+          1,
+          "Bare ellipsis placeholder in code",
+          lineText,
+        ),
+      );
     }
     return;
   }
   if (family === "rust" && /\b(?:todo|unimplemented)!\s*\(/.test(lineText)) {
-    findings.push(makeFinding("FAIL", "runtime-stub", file, lineNum, 1, "Unimplemented Rust stub macro", lineText));
+    findings.push(
+      makeFinding(
+        "FAIL",
+        "runtime-stub",
+        file,
+        lineNum,
+        1,
+        "Unimplemented Rust stub macro",
+        lineText,
+      ),
+    );
   }
   if (/\bUnimplementedError\s*\(/.test(lineText)) {
-    findings.push(makeFinding("FAIL", "runtime-stub", file, lineNum, 1, "Dart UnimplementedError stub", lineText));
+    findings.push(
+      makeFinding(
+        "FAIL",
+        "runtime-stub",
+        file,
+        lineNum,
+        1,
+        "Dart UnimplementedError stub",
+        lineText,
+      ),
+    );
   }
-  if (family === "python" && /\braise\s+NotImplementedError\b/.test(lineText) && !isAbstractPy) {
-    findings.push(makeFinding("FAIL", "runtime-stub", file, lineNum, 1, "Python NotImplementedError stub", lineText));
+  if (
+    family === "python" &&
+    /\braise\s+NotImplementedError\b/.test(lineText) &&
+    !isAbstractPy
+  ) {
+    findings.push(
+      makeFinding(
+        "FAIL",
+        "runtime-stub",
+        file,
+        lineNum,
+        1,
+        "Python NotImplementedError stub",
+        lineText,
+      ),
+    );
   }
 }
 
-function auditCodeLines(code: string, family: CodeFamily, file: string, baseLine: number, findings: Finding[]) {
+function auditCodeLines(
+  code: string,
+  family: CodeFamily,
+  file: string,
+  baseLine: number,
+  findings: Finding[],
+) {
   const lines = code.split(/\r?\n/);
-  const pyAbstract = family === "python" ? computePythonAbstractMask(lines) : null;
+  const pyAbstract =
+    family === "python" ? computePythonAbstractMask(lines) : null;
   for (const [idx, line] of lines.entries()) {
-    auditCodeLine(line, Boolean(pyAbstract?.[idx]), family, file, baseLine + idx, findings);
+    auditCodeLine(
+      line,
+      Boolean(pyAbstract?.[idx]),
+      family,
+      file,
+      baseLine + idx,
+      findings,
+    );
   }
 }
 
-export function scanCode(text: string, family: CodeFamily, file: string, baseLine: number, findings: Finding[]) {
+export function scanCode(
+  text: string,
+  family: CodeFamily,
+  file: string,
+  baseLine: number,
+  findings: Finding[],
+) {
   const starts = lineIndexOffsets(text);
   let extracted;
   if (family === "c" || family === "rust" || family === "dart") {
     extracted = extractCStyle(text, family);
-  } else if (family === "python" || family === "python-stub" || family === "toml" || family === "hash") {
+  } else if (
+    family === "python" ||
+    family === "python-stub" ||
+    family === "toml" ||
+    family === "hash"
+  ) {
     extracted = extractHashStyle(text, family !== "hash");
   } else if (family === "sql") {
     extracted = extractSqlStyle(text);
@@ -175,7 +293,17 @@ export function scanCode(text: string, family: CodeFamily, file: string, baseLin
   }
   for (const hit of extracted.rawThrows) {
     const { line, column } = offsetToLineCol(starts, hit.offset);
-    findings.push(makeFinding("FAIL", "runtime-stub", file, baseLine + line - 1, column, "JS/TS not-implemented Error stub", hit.excerpt));
+    findings.push(
+      makeFinding(
+        "FAIL",
+        "runtime-stub",
+        file,
+        baseLine + line - 1,
+        column,
+        "JS/TS not-implemented Error stub",
+        hit.excerpt,
+      ),
+    );
   }
   auditComments(extracted.comments, starts, file, baseLine, findings);
   auditCodeLines(extracted.code, family, file, baseLine, findings);

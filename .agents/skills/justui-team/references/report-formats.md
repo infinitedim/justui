@@ -87,9 +87,10 @@ Diff reviewed: git diff <before>..<unit commit>
 Each finding needs evidence. No evidence, no finding.
 IDs: `<unit>-<code|sec|design>-<n>`, for example `U1-sec-2`, so findings from
 different reviewers never collide.
-| ID | Severity | AC or rule | Location | Claim | Evidence | Suggested fix |
-| -- | -------- | ---------- | -------- | ----- | -------- | ------------- |
-| U1-code-1 | critical/high/medium/low | <AC id or rule file + section> | <file:line> | <what is wrong> | <failing test name + output, command + output, or quoted code + the rule text> | <one line> |
+
+| ID        | Severity                 | AC or rule                     | Location    | Claim           | Evidence                                                                       | Suggested fix |
+| --------- | ------------------------ | ------------------------------ | ----------- | --------------- | ------------------------------------------------------------------------------ | ------------- |
+| U1-code-1 | critical/high/medium/low | <AC id or rule file + section> | <file:line> | <what is wrong> | <failing test name + output, command + output, or quoted code + the rule text> | <one line>    |
 
 ## Suspicions (not findings)
 

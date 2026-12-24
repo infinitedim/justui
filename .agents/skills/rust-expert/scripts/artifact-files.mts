@@ -1,7 +1,7 @@
-import { constants } from 'node:fs';
-import { open, stat } from 'node:fs/promises';
-import type { FileHandle } from 'node:fs/promises';
-import type { BigIntStats } from 'node:fs';
+import { constants } from "node:fs";
+import { open, stat } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
+import type { BigIntStats } from "node:fs";
 
 function sameSnapshot(first: BigIntStats, second: BigIntStats) {
   return (
@@ -21,18 +21,22 @@ export async function readChunks(
   const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, Math.max(size, 1)));
   let remaining = size;
   while (remaining > 0) {
-    const { bytesRead } = await file.read(buffer, 0, Math.min(remaining, buffer.length));
-    if (bytesRead === 0) throw new Error('file changed while reading');
+    const { bytesRead } = await file.read(
+      buffer,
+      0,
+      Math.min(remaining, buffer.length),
+    );
+    if (bytesRead === 0) throw new Error("file changed while reading");
     consume(buffer.subarray(0, bytesRead));
     remaining -= bytesRead;
   }
   const { bytesRead } = await file.read(buffer, 0, 1);
-  if (bytesRead !== 0) throw new Error('file changed while reading');
+  if (bytesRead !== 0) throw new Error("file changed while reading");
 }
 
 export function errorMessage(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
-  if ('code' in error && error.code != null) return String(error.code);
+  if ("code" in error && error.code != null) return String(error.code);
   return error.message;
 }
 
@@ -43,21 +47,24 @@ export async function readRegularFile<T>(
 ): Promise<T> {
   try {
     const found = await stat(path, { bigint: true });
-    if (!found.isFile()) throw new Error('expected a regular file');
+    if (!found.isFile()) throw new Error("expected a regular file");
 
     // A replacement FIFO must not block open on hosts that support this flag.
-    const file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    const file = await open(
+      path,
+      constants.O_RDONLY | (constants.O_NONBLOCK ?? 0),
+    );
     try {
       const before = await file.stat({ bigint: true });
       if (!before.isFile() || !sameSnapshot(found, before)) {
-        throw new Error('file changed before reading');
+        throw new Error("file changed before reading");
       }
       const size = Number(before.size);
       if (!Number.isSafeInteger(size))
-        throw new Error('file size exceeds the supported integer range');
+        throw new Error("file size exceeds the supported integer range");
       const result = await inspect(file, size);
       if (!sameSnapshot(before, await file.stat({ bigint: true }))) {
-        throw new Error('file changed while reading');
+        throw new Error("file changed while reading");
       }
       return result;
     } finally {

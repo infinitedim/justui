@@ -21,6 +21,7 @@ Mobile web browsers amplify bottlenecks that desktop and native Impeller hide: *
    - **CDN vs Self-Hosted Runtime (`--web-resources-cdn`):** By default, Flutter fetches `skwasm.wasm` (~3.5 MB raw), `skwasm_heavy.wasm` (~5.1 MB raw), and `canvaskit.wasm` (~7.3 MB raw) from `gstatic.com`. Use `--no-web-resources-cdn` behind strict CSP, offline-first caches, or restrictive `COOP/COEP`.
 2. **Measure mobile bundle & asset budgets:**
    Run [analyze_web_bundle.mts](../scripts/analyze_web_bundle.mts) (zero npm dependencies). It separates **Initial App Core Payload** from **Initial Startup Payload (Core + Fonts + Manifests)** and **Bundled Renderer Runtime**, inspects `flutter_bootstrap.js` even when `index.html` is pruned (multi-view embed bundles), strips HTML comments, flags JS-only deferred chunks missing `--enable-wasm-deferred-loading`, recommends `.woff2` for large TTF/OTF fonts, and ignores Flutter's lazy `assets/NOTICES`:
+
    ```bash
    bun <skill_dir>/scripts/analyze_web_bundle.mts <project_dir>/build/web
    # CI / strict gate example:
@@ -29,6 +30,7 @@ Mobile web browsers amplify bottlenecks that desktop and native Impeller hide: *
 
    Both scripts also run directly with Node.js 24 or newer (replace `bun` with `node`).
    Pass `--max-initial-kb 1500 --max-asset-kb 250` for custom budgets, and `--fail-on <none|fail|warn>` (default `none`) to control non-zero exit codes.
+
 3. **Audit mobile-web source & shell hotspots:**
    - **Active Viewport & Fast App Shell (`web/index.html` + `web/flutter_bootstrap.js`):**
      - Check whether `<meta name="viewport">` is commented out in `index.html` and keep it active: `<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">`.

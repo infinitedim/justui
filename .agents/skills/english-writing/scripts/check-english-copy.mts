@@ -13,17 +13,25 @@ import { auditDictionaryProse, auditMdxProse } from "./lib/prose.mts";
 
 const docs = "apps/docs";
 const content = `${docs}/content/docs`;
-const layouts = [`${docs}/src/lib/constants/layout-translations.ts`, `${docs}/src/lib/layout.shared.tsx`];
+const layouts = [
+  `${docs}/src/lib/constants/layout-translations.ts`,
+  `${docs}/src/lib/layout.shared.tsx`,
+];
 const charsetTest = `${docs}/test/ascii-purity.test.ts`;
-const formatters = [`${docs}/src/lib/helpers/format-message.ts`, `${docs}/src/lib/format-message.ts`];
+const formatters = [
+  `${docs}/src/lib/helpers/format-message.ts`,
+  `${docs}/src/lib/format-message.ts`,
+];
 const scope = [`${content}/en`, `${docs}/src/lib`, charsetTest];
 const usage =
   "Usage: bun check-english-copy.mts --changed | --ref <commit> [--strict]";
 const isDictionary = (file: string) =>
   layouts.includes(file) ||
   /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file);
-const isPage = (file: string) => /^apps\/docs\/content\/docs\/en\/.+\.mdx$/s.test(file);
-const nulPaths = (value: Buffer) => value.toString("utf8").split("\0").filter(Boolean);
+const isPage = (file: string) =>
+  /^apps\/docs\/content\/docs\/en\/.+\.mdx$/s.test(file);
+const nulPaths = (value: Buffer) =>
+  value.toString("utf8").split("\0").filter(Boolean);
 const diagnosticText = (value: unknown) =>
   JSON.stringify(String(value ?? "")).replace(
     /[^\x20-\x7e]/g,
@@ -76,8 +84,9 @@ function worktreeReader(root: string): ReadFile {
       return readFileSync(fullPath);
     } catch (error) {
       if (
-        (error instanceof Error && "code" in error &&
-          (error.code === "ENOENT" || error.code === "ENOTDIR")) &&
+        error instanceof Error &&
+        "code" in error &&
+        (error.code === "ENOENT" || error.code === "ENOTDIR") &&
         verifyWorktreeSegments(root, file) !== "ok"
       ) {
         return null;
@@ -90,12 +99,20 @@ function worktreeReader(root: string): ReadFile {
 function selectInputs(root: string, ref?: string) {
   if (ref) {
     const paths = new Map(
-      nulPaths(git(root, ["ls-tree", "-r", "-z", ref, "--", ...scope, ":(literal)" + catalogPage])).map(
-        (entry) => {
-          const tab = entry.indexOf("\t");
-          return [entry.slice(tab + 1), entry.slice(0, tab).split(" ")];
-        },
-      ),
+      nulPaths(
+        git(root, [
+          "ls-tree",
+          "-r",
+          "-z",
+          ref,
+          "--",
+          ...scope,
+          ":(literal)" + catalogPage,
+        ]),
+      ).map((entry) => {
+        const tab = entry.indexOf("\t");
+        return [entry.slice(tab + 1), entry.slice(0, tab).split(" ")];
+      }),
     );
     const read = (file: string) => {
       const [mode, type, object] = paths.get(file) ?? [];
@@ -132,7 +149,10 @@ function selectInputs(root: string, ref?: string) {
     ]),
   );
   const files = new Set([...changed, ...untracked]);
-  if (files.has(charsetTest) || formatters.some((file: string) => files.has(file))) {
+  if (
+    files.has(charsetTest) ||
+    formatters.some((file: string) => files.has(file))
+  ) {
     for (const file of nulPaths(
       git(root, ["ls-files", "--cached", "-z", "--", ...scope]),
     )) {
@@ -142,11 +162,19 @@ function selectInputs(root: string, ref?: string) {
   return { files: [...files], read };
 }
 
-async function tryCheck(report: Report, file: string, check: () => void | Promise<void>) {
+async function tryCheck(
+  report: Report,
+  file: string,
+  check: () => void | Promise<void>,
+) {
   try {
     await check();
   } catch (error) {
-    report("UNAVAILABLE", file, error instanceof Error ? error.message : String(error));
+    report(
+      "UNAVAILABLE",
+      file,
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }
 
@@ -176,7 +204,13 @@ function parseArgs(args: string[]) {
   return mode ? { help: false, mode, refArg, strict } : null;
 }
 
-async function inspect(files: string[], read: ReadFile, contracts: WritingContracts, parser: MdxParser | undefined, report: Report) {
+async function inspect(
+  files: string[],
+  read: ReadFile,
+  contracts: WritingContracts,
+  parser: MdxParser | undefined,
+  report: Report,
+) {
   const pages = files.filter(isPage);
   const dictionaries = files.filter(isDictionary);
   for (const file of dictionaries) {
@@ -225,7 +259,11 @@ async function inspect(files: string[], read: ReadFile, contracts: WritingContra
   return { pages: pages.length, dictionaries: dictionaries.length };
 }
 
-function emitSummary(diagnostics: Diagnostic[], pages: number, dictionaries: number) {
+function emitSummary(
+  diagnostics: Diagnostic[],
+  pages: number,
+  dictionaries: number,
+) {
   const totals = { FAIL: 0, WARN: 0, UNAVAILABLE: 0 };
   for (const { status, file, message } of diagnostics) {
     totals[status]++;
@@ -284,9 +322,9 @@ async function main(args: string[]) {
   const required = (...paths: string[]) => {
     for (const file of paths) {
       const bytes = read(file);
-      if (bytes) return bytes.toString('utf8');
+      if (bytes) return bytes.toString("utf8");
     }
-    throw new Error(`Missing ${paths.join(' or ')}`);
+    throw new Error(`Missing ${paths.join(" or ")}`);
   };
   const diagnostics: Diagnostic[] = [];
   const report: Report = (status, file, message) =>
@@ -298,7 +336,12 @@ async function main(args: string[]) {
   const packageRequire = createRequire(join(root, docs, "package.json"));
   const { api, ast } = await loadTypeScriptParser(packageRequire);
   try {
-    const contracts = await readContracts(api, ast, required(charsetTest), required(...formatters));
+    const contracts = await readContracts(
+      api,
+      ast,
+      required(charsetTest),
+      required(...formatters),
+    );
     let parser;
     if (files.some(isPage)) {
       try {
@@ -328,6 +371,8 @@ async function main(args: string[]) {
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-  console.error(`UNAVAILABLE ${diagnosticText(error instanceof Error ? error.message : String(error))}`);
+  console.error(
+    `UNAVAILABLE ${diagnosticText(error instanceof Error ? error.message : String(error))}`,
+  );
   process.exitCode = 1;
 }

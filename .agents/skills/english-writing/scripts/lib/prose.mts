@@ -75,7 +75,12 @@ function entryLabel(entry: ProseEntry, index: number) {
   return `entry ${index + 1}`;
 }
 
-export function auditHeadings(file: string, title: string, headings: Heading[], report: Report) {
+export function auditHeadings(
+  file: string,
+  title: string,
+  headings: Heading[],
+  report: Report,
+) {
   const normalizedTitle = title.trim().toLowerCase();
   for (const { depth, text, line } of headings) {
     const trimmed = text.trim();
@@ -188,7 +193,11 @@ export function auditMdxProse(file: string, extracted: Prose, report: Report) {
   }
 }
 
-export function auditDictionaryProse(file: string, entries: DictionaryEntry[], report: Report) {
+export function auditDictionaryProse(
+  file: string,
+  entries: DictionaryEntry[],
+  report: Report,
+) {
   auditContractionConsistency(file, entries, report);
   for (const { field, text } of entries) {
     auditProseSegment(file, text, field, report);

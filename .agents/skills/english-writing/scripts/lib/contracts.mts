@@ -1,7 +1,12 @@
 import type { Report } from "./mdx-types.mts";
 import type { TypeScriptAst } from "../../../mandarin-writing/scripts/lib/contracts.mts";
 import type { API } from "typescript/async";
-import type { Node, Expression, SourceFile, ObjectLiteralExpression } from "typescript/ast";
+import type {
+  Node,
+  Expression,
+  SourceFile,
+  ObjectLiteralExpression,
+} from "typescript/ast";
 import { isDeepStrictEqual } from "node:util";
 
 import { withSourceFile } from "../../../mandarin-writing/scripts/lib/contracts.mts";
@@ -12,7 +17,8 @@ type Field = string | typeof objectField | typeof arrayField;
 type Fields = Map<string, Field>;
 
 const MAX_AST_DEPTH = 256;
-const ALLOWED_AUTONYM_FILE = /^apps\/docs\/src\/lib\/(?:constants\/)?site-translations\.ts$/;
+const ALLOWED_AUTONYM_FILE =
+  /^apps\/docs\/src\/lib\/(?:constants\/)?site-translations\.ts$/;
 const ALLOWED_AUTONYM_FIELD = '["localeNames","cn"]';
 
 function visit(rootNode: Node, fn: (node: Node) => void) {
@@ -31,14 +37,20 @@ function visit(rootNode: Node, fn: (node: Node) => void) {
 
 function property(ts: TypeScriptAst, member: Node | undefined) {
   if (
-    member && ts.isPropertyAssignment(member) &&
+    member &&
+    ts.isPropertyAssignment(member) &&
     (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))
   ) {
     return member.name.text;
   }
 }
 
-function regex(node: Node | undefined, source: SourceFile, shape: RegExp, flags = "") {
+function regex(
+  node: Node | undefined,
+  source: SourceFile,
+  shape: RegExp,
+  flags = "",
+) {
   const literal = node?.getText(source) ?? "";
   const end = literal.lastIndexOf("/");
   const pattern = literal.slice(1, end);
@@ -52,7 +64,13 @@ function regex(node: Node | undefined, source: SourceFile, shape: RegExp, flags 
   return new RegExp(pattern, flags);
 }
 
-function pathMatcher(ts: TypeScriptAst, source: SourceFile, node: Node, pathName: string, depth = 0): (path: string) => boolean {
+function pathMatcher(
+  ts: TypeScriptAst,
+  source: SourceFile,
+  node: Node,
+  pathName: string,
+  depth = 0,
+): (path: string) => boolean {
   if (depth > MAX_AST_DEPTH) {
     throw new Error(
       "Unsupported allowsChineseUtf8 expression depth in canonical test",
@@ -90,14 +108,16 @@ function pathMatcher(ts: TypeScriptAst, source: SourceFile, node: Node, pathName
       name.text === "startsWith" &&
       ts.isIdentifier(target) &&
       target.text === pathName &&
-      argument && ts.isStringLiteral(argument)
+      argument &&
+      ts.isStringLiteral(argument)
     ) {
       return (path) => path.startsWith(argument.text);
     }
     if (
       name.text === "test" &&
       ts.isRegularExpressionLiteral(target) &&
-      argument && ts.isIdentifier(argument) &&
+      argument &&
+      ts.isIdentifier(argument) &&
       argument.text === pathName
     ) {
       const pattern = regex(
@@ -114,13 +134,14 @@ function pathMatcher(ts: TypeScriptAst, source: SourceFile, node: Node, pathName
 }
 
 function charsetRules(ts: TypeScriptAst, source: SourceFile) {
-  const allow = source.statements.filter(ts.isFunctionDeclaration).find(
-    (node) => node.name?.text === "allowsChineseUtf8",
-  );
+  const allow = source.statements
+    .filter(ts.isFunctionDeclaration)
+    .find((node) => node.name?.text === "allowsChineseUtf8");
   const name = allow?.parameters[0]?.name;
   const statement = allow?.body?.statements[0];
   if (
-    !allow?.body || !name ||
+    !allow?.body ||
+    !name ||
     !ts.isIdentifier(name) ||
     !statement ||
     allow.body.statements.length !== 1 ||
@@ -176,14 +197,30 @@ function placeholderPattern(ts: TypeScriptAst, source: SourceFile) {
   );
 }
 
-export async function readContracts(api: API, ts: TypeScriptAst, charsetText: string, formatterText: string) {
+export async function readContracts(
+  api: API,
+  ts: TypeScriptAst,
+  charsetText: string,
+  formatterText: string,
+) {
   const { allows, excludes } = await withSourceFile(
-    api, "ascii-purity.test.ts", charsetText, (source) => charsetRules(ts, source),
+    api,
+    "ascii-purity.test.ts",
+    charsetText,
+    (source) => charsetRules(ts, source),
   );
   const placeholders = await withSourceFile(
-    api, "format-message.ts", formatterText, (source) => placeholderPattern(ts, source),
+    api,
+    "format-message.ts",
+    formatterText,
+    (source) => placeholderPattern(ts, source),
   );
-  const checkEncoding = (file: string, bytes: Buffer, report: Report, path: string) => {
+  const checkEncoding = (
+    file: string,
+    bytes: Buffer,
+    report: Report,
+    path: string,
+  ) => {
     if (!allows(file)) {
       if (bytes.some((byte) => byte > 127))
         report("FAIL", path, "Contains non-ASCII bytes");
@@ -220,7 +257,8 @@ function unwrap(ts: TypeScriptAst, node: Expression) {
       ts.isSatisfiesExpression(node) ||
       ts.isParenthesizedExpression(node))
   ) {
-    if (++depth > MAX_AST_DEPTH) throw new RangeError("Dictionary nesting depth exceeded");
+    if (++depth > MAX_AST_DEPTH)
+      throw new RangeError("Dictionary nesting depth exceeded");
     node = node.expression;
   }
   return node;
@@ -234,7 +272,8 @@ function localeTables(ts: TypeScriptAst, source: SourceFile) {
     for (const member of node.properties) {
       if (!ts.isPropertyAssignment(member)) continue;
       const value = unwrap(ts, member.initializer);
-      if (ts.isObjectLiteralExpression(value)) objects.set(property(ts, member), value);
+      if (ts.isObjectLiteralExpression(value))
+        objects.set(property(ts, member), value);
     }
     if (objects.has("en") && (objects.has("id") || objects.has("cn"))) {
       const keys = node.properties.map((member) => property(ts, member));
@@ -247,8 +286,18 @@ function localeTables(ts: TypeScriptAst, source: SourceFile) {
   return tables;
 }
 
-function flatten(ts: TypeScriptAst, rootNode: Expression, target: Fields, file: string, report: Report) {
-  const stack: { node: Expression; path: (string | number)[]; depth: number }[] = [{ node: rootNode, path: [], depth: 0 }];
+function flatten(
+  ts: TypeScriptAst,
+  rootNode: Expression,
+  target: Fields,
+  file: string,
+  report: Report,
+) {
+  const stack: {
+    node: Expression;
+    path: (string | number)[];
+    depth: number;
+  }[] = [{ node: rootNode, path: [], depth: 0 }];
   while (stack.length > 0) {
     const current = stack.pop();
     if (!current) break;
@@ -288,7 +337,8 @@ function flatten(ts: TypeScriptAst, rootNode: Expression, target: Fields, file: 
     const used = new Set();
     for (let i = value.properties.length - 1; i >= 0; i--) {
       const member = value.properties[i];
-      if (!member || !ts.isPropertyAssignment(member)) throw new Error("Unsupported or duplicate dictionary property");
+      if (!member || !ts.isPropertyAssignment(member))
+        throw new Error("Unsupported or duplicate dictionary property");
       const key = property(ts, member);
       if (key === undefined || used.has(key))
         throw new Error("Unsupported or duplicate dictionary property");
@@ -349,13 +399,24 @@ export async function auditDictionary(
   report: Report,
 ) {
   try {
-    const { diagnostics } = await api.transpileModule(text, { fileName: file, reportDiagnostics: true });
+    const { diagnostics } = await api.transpileModule(text, {
+      fileName: file,
+      reportDiagnostics: true,
+    });
     if (diagnostics?.length) {
       report("FAIL", file, "Invalid TypeScript in dictionary");
       return [];
     }
     return await withSourceFile(api, file, text, (source) =>
-      auditDictionarySource(ts, source, placeholders, file, partialEnglish, report));
+      auditDictionarySource(
+        ts,
+        source,
+        placeholders,
+        file,
+        partialEnglish,
+        report,
+      ),
+    );
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     report("FAIL", file, "Dictionary nesting depth exceeded");
@@ -363,7 +424,14 @@ export async function auditDictionary(
   }
 }
 
-function auditDictionarySource(ts: TypeScriptAst, source: SourceFile, placeholders: RegExp, file: string, partialEnglish: boolean, report: Report) {
+function auditDictionarySource(
+  ts: TypeScriptAst,
+  source: SourceFile,
+  placeholders: RegExp,
+  file: string,
+  partialEnglish: boolean,
+  report: Report,
+) {
   const tables = localeTables(ts, source);
   if (tables.length !== 1 || !tables[0])
     throw new Error("Expected one supported locale dictionary");

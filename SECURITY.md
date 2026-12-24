@@ -19,6 +19,7 @@ Instead, report vulnerabilities privately through GitHub Private Vulnerability R
 https://github.com/infinitedim/justui/security/advisories/new
 
 When reporting, please include:
+
 - A description of the vulnerability and its potential impact.
 - Steps to reproduce, including any sample code, manifests, or environment details.
 - Any suggested remediations or mitigations if available.

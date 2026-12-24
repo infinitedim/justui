@@ -102,6 +102,7 @@ field shapes, placeholder counts, encoding, and supported editorial signals
 to the selected dictionary. It uses TypeScript from the installed docs
 dependencies and accepts regular files up to 8 MiB, including the two
 contract files. Contract failures and unavailable inputs exit with status
+
 1. Warnings preserve status 0 and invalid arguments exit with status 2.
 
 See [worked cases in all six directions](../examples/round-trip-review.md).

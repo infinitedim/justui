@@ -30,7 +30,10 @@ export function lineIndexOffsets(text: string) {
   return starts;
 }
 
-export function offsetToLineCol(starts: readonly [number, ...number[]], offset: number) {
+export function offsetToLineCol(
+  starts: readonly [number, ...number[]],
+  offset: number,
+) {
   let low = 0;
   let high = starts.length - 1;
   while (low <= high) {
@@ -76,7 +79,7 @@ function isAllowedAscii(code: number) {
 export function scanUnicode(text: string, file: string, asciiOnly: boolean) {
   const findings = [];
   const starts = lineIndexOffsets(text);
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0; i < text.length;) {
     const code = text.codePointAt(i) ?? 0;
     const step = code > 0xffff ? 2 : 1;
     const isBidi =

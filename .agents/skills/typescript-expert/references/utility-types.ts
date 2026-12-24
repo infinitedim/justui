@@ -7,25 +7,27 @@ type Callable = (...args: never[]) => unknown;
 
 // A brand represents a checked invariant. It neither validates nor transforms a value.
 export type Brand<K, T> = K & { readonly __brand: T };
-export type UserId = Brand<string, 'UserId'>;
-export type Email = Brand<string, 'Email'>;
-export type UUID = Brand<string, 'UUID'>;
-export type Timestamp = Brand<number, 'Timestamp'>;
-export type PositiveNumber = Brand<number, 'PositiveNumber'>;
+export type UserId = Brand<string, "UserId">;
+export type Email = Brand<string, "Email">;
+export type UUID = Brand<string, "UUID">;
+export type Timestamp = Brand<number, "Timestamp">;
+export type PositiveNumber = Brand<number, "PositiveNumber">;
 
 // Match the project's established result discriminant at each boundary.
 export type Result<T, E = Error> =
-  | { success: true; data: T }
-  | { success: false; error: E };
+  { success: true; data: T } | { success: false; error: E };
 
 export const ok = <T>(data: T): Result<T, never> => ({ success: true, data });
-export const err = <E>(error: E): Result<never, E> => ({ success: false, error });
+export const err = <E>(error: E): Result<never, E> => ({
+  success: false,
+  error,
+});
 
 export type Option<T> = Some<T> | None;
-export type Some<T> = { type: 'some'; value: T };
-export type None = { type: 'none' };
-export const some = <T>(value: T): Some<T> => ({ type: 'some', value });
-export const none: None = { type: 'none' };
+export type Some<T> = { type: "some"; value: T };
+export type None = { type: "none" };
+export const some = <T>(value: T): Some<T> => ({ type: "some", value });
+export const none: None = { type: "none" };
 
 // Plain data shapes and arrays are the intended inputs. Leave call signatures intact.
 export type DeepReadonly<T> = T extends Callable
@@ -60,8 +62,10 @@ export type KeysOfType<T, V> = {
 export type PickByType<T, V> = Pick<T, KeysOfType<T, V>>;
 export type OmitByType<T, V> = Omit<T, KeysOfType<T, V>>;
 export type PartialBy<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
-export type RequiredBy<T, K extends keyof T> = Omit<T, K> & Required<Pick<T, K>>;
-export type ReadonlyBy<T, K extends keyof T> = Omit<T, K> & Readonly<Pick<T, K>>;
+export type RequiredBy<T, K extends keyof T> = Omit<T, K> &
+  Required<Pick<T, K>>;
+export type ReadonlyBy<T, K extends keyof T> = Omit<T, K> &
+  Readonly<Pick<T, K>>;
 export type Merge<T, U> = Omit<T, keyof U> & U;
 
 export type ElementOf<T> = T extends readonly (infer E)[] ? E : never;
@@ -77,7 +81,7 @@ export type Tuple<T, N extends number> = N extends number
         : never
   : never;
 
-type TupleOf<T, N extends number, R extends unknown[]> = R['length'] extends N
+type TupleOf<T, N extends number, R extends unknown[]> = R["length"] extends N
   ? R
   : TupleOf<T, N, [T, ...R]>;
 
@@ -101,7 +105,7 @@ export type Promisify<T> = T extends (...args: infer A) => infer R
 // These transforms are for literal strings and tuples.
 export type Split<S extends string, D extends string> = string extends S
   ? string[]
-  : D extends ''
+  : D extends ""
     ? S extends `${infer Head}${infer Rest}`
       ? [Head, ...Split<Rest, D>]
       : []
@@ -109,31 +113,42 @@ export type Split<S extends string, D extends string> = string extends S
       ? [Head, ...Split<Rest, D>]
       : [S];
 
-export type Join<T extends readonly string[], D extends string> =
-  T extends readonly []
-    ? ''
-    : T extends readonly [infer Head extends string]
-      ? Head
-      : T extends readonly [infer Head extends string, ...infer Rest extends string[]]
-        ? `${Head}${D}${Join<Rest, D>}`
-        : string;
+export type Join<
+  T extends readonly string[],
+  D extends string,
+> = T extends readonly []
+  ? ""
+  : T extends readonly [infer Head extends string]
+    ? Head
+    : T extends readonly [
+          infer Head extends string,
+          ...infer Rest extends string[],
+        ]
+      ? `${Head}${D}${Join<Rest, D>}`
+      : string;
 
 // Dot paths for plain records, with arrays and callables treated as leaves.
 // Five segments keep traversal bounded for recursive input types.
 type PathDepth = 0 | 1 | 2 | 3 | 4 | 5;
 type PreviousDepth = [0, 0, 1, 2, 3, 4];
 
-export type PathOf<T, K extends keyof T = keyof T, D extends PathDepth = 5> =
-  D extends 0
+export type PathOf<
+  T,
+  K extends keyof T = keyof T,
+  D extends PathDepth = 5,
+> = D extends 0
+  ? never
+  : T extends readonly unknown[] | Callable
     ? never
-    : T extends readonly unknown[] | Callable
-      ? never
-      : K extends string
-        ? K | NestedPath<NonNullable<T[K]>, K, PreviousDepth[D]>
-        : never;
+    : K extends string
+      ? K | NestedPath<NonNullable<T[K]>, K, PreviousDepth[D]>
+      : never;
 
-type NestedPath<T, Prefix extends string, D extends PathDepth> =
-  T extends object ? `${Prefix}.${PathOf<T, keyof T, D>}` : never;
+type NestedPath<
+  T,
+  Prefix extends string,
+  D extends PathDepth,
+> = T extends object ? `${Prefix}.${PathOf<T, keyof T, D>}` : never;
 
 // Union ordering is a checker detail. Use an explicit tuple for meaningful order.
 export type UnionLast<T> =
@@ -168,33 +183,43 @@ export type JsonValue = JsonPrimitive | JsonArray | JsonObject;
 type JsonOmitted = undefined | symbol | Callable;
 type JsonKey = string | number;
 type SimplifyObject<T> = { [K in keyof T]: T[K] } & {};
-type UnwrapToJson<T> = T extends Date ? T : T extends { toJSON(): infer R } ? UnwrapToJson<R> : T;
+type UnwrapToJson<T> = T extends Date
+  ? T
+  : T extends { toJSON(): infer R }
+    ? UnwrapToJson<R>
+    : T;
 
-type JsonObjectProjection<T> = SimplifyObject<{
-  [K in keyof T as K extends JsonKey
-    ? [Exclude<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
-      ? never
-      : string extends K
-        ? K
-        : number extends K
-          ? K
-          : [Extract<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
-            ? K
-            : never
-    : never]: Jsonify<Exclude<UnwrapToJson<T[K]>, JsonOmitted>>;
-} & {
-  [K in keyof T as K extends JsonKey
-    ? string extends K
-      ? never
-      : number extends K
-        ? never
-        : [Exclude<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
+type JsonObjectProjection<T> = SimplifyObject<
+  {
+    [
+      K in keyof T as K extends JsonKey
+        ? [Exclude<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
           ? never
-          : [Extract<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
+          : string extends K
+            ? K
+            : number extends K
+              ? K
+              : [Extract<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
+                ? K
+                : never
+        : never
+    ]: Jsonify<Exclude<UnwrapToJson<T[K]>, JsonOmitted>>;
+  } & {
+    [
+      K in keyof T as K extends JsonKey
+        ? string extends K
+          ? never
+          : number extends K
             ? never
-            : K
-    : never]?: Jsonify<Exclude<UnwrapToJson<T[K]>, JsonOmitted>>;
-}>;
+            : [Exclude<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
+              ? never
+              : [Extract<UnwrapToJson<T[K]>, JsonOmitted>] extends [never]
+                ? never
+                : K
+        : never
+    ]?: Jsonify<Exclude<UnwrapToJson<T[K]>, JsonOmitted>>;
+  }
+>;
 
 type JsonArrayUnwrapped<U> = U extends JsonOmitted ? null : Jsonify<U>;
 type JsonArrayItem<T> = JsonArrayUnwrapped<UnwrapToJson<T>>;

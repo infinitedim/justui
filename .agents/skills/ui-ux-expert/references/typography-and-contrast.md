@@ -8,12 +8,12 @@ normative WCAG 2.2 AA contrast math, polarity safeguards, and CVD legibility.
 Evaluate continuous prose by actual characters or glyphs per line. CSS `ch`
 uses the width of the font's zero glyph and is an estimate for layout.
 
-| Regime              | Target / Threshold                | Evidence & Standard                             | Boundary Condition                                                                                                                                                          |
-| ------------------- | --------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Latin body measure  | `50-75` characters                | Scott / Baymard (2022)                          | Suggested range for continuous Latin prose.                                                                                                                               |
-| Visual presentation | `<= 80` characters or glyphs (`<= 40` CJK) | [WCAG 2.2 SC 1.4.8 (AAA)](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html) | One of the settings the user must be able to achieve for blocks of text at AAA.                                                                                              |
-| Narrow or zoomed    | About `13` characters (`8` for low vision in the study) | Atilgan, Xiong, & Legge (2020, `N = 30` + `10`) | Reading-speed heuristic. For `320` CSS px reflow, check access to content and functionality with the scrolling required by SC 1.4.10. |
-| Non-Latin boundary  | Script-specific validation        | Ganayim & Ibrahim (2013)                        | Arabic single-column reading shows distinct line-length behavior; do not extrapolate Latin caps blindly to RTL/non-Latin scripts.                                           |
+| Regime              | Target / Threshold                                      | Evidence & Standard                                                                             | Boundary Condition                                                                                                                    |
+| ------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Latin body measure  | `50-75` characters                                      | Scott / Baymard (2022)                                                                          | Suggested range for continuous Latin prose.                                                                                           |
+| Visual presentation | `<= 80` characters or glyphs (`<= 40` CJK)              | [WCAG 2.2 SC 1.4.8 (AAA)](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html) | One of the settings the user must be able to achieve for blocks of text at AAA.                                                       |
+| Narrow or zoomed    | About `13` characters (`8` for low vision in the study) | Atilgan, Xiong, & Legge (2020, `N = 30` + `10`)                                                 | Reading-speed heuristic. For `320` CSS px reflow, check access to content and functionality with the scrolling required by SC 1.4.10. |
+| Non-Latin boundary  | Script-specific validation                              | Ganayim & Ibrahim (2013)                                                                        | Arabic single-column reading shows distinct line-length behavior; do not extrapolate Latin caps blindly to RTL/non-Latin scripts.     |
 
 ## 2. Line Height, Text Spacing, and Crowding
 
@@ -30,6 +30,7 @@ uses the width of the font's zero glyph and is an estimate for layout.
   - Word spacing `>= 0.16x` font size
 
   Authored spacing can use different values. See [WCAG 2.2 SC 1.4.12](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html).
+
 - **When spacing helps most**: Blackmore-Wright, Georgeson, & Anderson (2013)
   showed double line + word spacing increased reading speed `+26%` (high
   contrast) and `+46%` (low contrast) and halved errors in macular disease;
@@ -56,12 +57,12 @@ uses the width of the font's zero glyph and is an estimate for layout.
 Evaluate color pairs where they render. Apply the AA contrast thresholds to
 text, required control or state cues, and meaningful graphics.
 
-| Target                 | WCAG 2.2 AA (Normative Floor) | WCAG 2.2 AAA (Enhanced) | Size / Scope Definition                                                                                           |
-| ---------------------- | ----------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Normal text            | `>= 4.5:1`                    | `>= 7.0:1`              | `< 18 pt` (`24 CSS px`) regular or `< 14 pt` (`56/3 CSS px`) bold.                                                 |
-| Large text             | `>= 3.0:1`                    | `>= 4.5:1`              | `>= 18 pt` (`24 CSS px`) regular or `>= 14 pt` (`56/3 CSS px`) bold.                                                |
+| Target                 | WCAG 2.2 AA (Normative Floor) | WCAG 2.2 AAA (Enhanced) | Size / Scope Definition                                                                                                                                                                                        |
+| ---------------------- | ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Normal text            | `>= 4.5:1`                    | `>= 7.0:1`              | `< 18 pt` (`24 CSS px`) regular or `< 14 pt` (`56/3 CSS px`) bold.                                                                                                                                             |
+| Large text             | `>= 3.0:1`                    | `>= 4.5:1`              | `>= 18 pt` (`24 CSS px`) regular or `>= 14 pt` (`56/3 CSS px`) bold.                                                                                                                                           |
 | Non-text UI & graphics | `>= 3.0:1`                    | --                      | Measure adjacent colors for cues required to identify controls or states and for graphics required to understand content. See [SC 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). |
-| Disabled / decorative  | Exempt                        | Exempt                  | Inactive controls (`disabled`) and purely decorative artwork carrying no meaning.                                 |
+| Disabled / decorative  | Exempt                        | Exempt                  | Inactive controls (`disabled`) and purely decorative artwork carrying no meaning.                                                                                                                              |
 
 ### Exact WCAG 2.2 Relative Luminance Math (Piecewise sRGB `0.04045`)
 

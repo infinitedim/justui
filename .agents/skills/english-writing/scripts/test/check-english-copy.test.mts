@@ -438,23 +438,48 @@ test("CLI truncates warnings past 8 and checks the current docs inventory on rep
   assert.match(truncated, /0 FAIL, 10 WARN, 0 UNAVAILABLE/);
   assert.match(truncated, /\.\.\. 2 more WARN diagnostic\(s\) omitted/);
 
-  const files = git(repoRoot, "ls-tree", "-r", "--name-only", "-z", "HEAD", "--",
-    "apps/docs/content/docs/en", "apps/docs/src/lib").toString("utf8").split("\0");
-  const pages = files.filter((file) =>
-    file.startsWith("apps/docs/content/docs/en/") && file.endsWith(".mdx"),
+  const files = git(
+    repoRoot,
+    "ls-tree",
+    "-r",
+    "--name-only",
+    "-z",
+    "HEAD",
+    "--",
+    "apps/docs/content/docs/en",
+    "apps/docs/src/lib",
+  )
+    .toString("utf8")
+    .split("\0");
+  const pages = files.filter(
+    (file) =>
+      file.startsWith("apps/docs/content/docs/en/") && file.endsWith(".mdx"),
   ).length;
-  const dictionaries = files.filter((file) =>
-    /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file) ||
-    file === "apps/docs/src/lib/layout.shared.tsx",
+  const dictionaries = files.filter(
+    (file) =>
+      /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(
+        file,
+      ) || file === "apps/docs/src/lib/layout.shared.tsx",
   ).length;
   assert.ok(pages > 0 && dictionaries > 0);
   const summary = `Checked ${pages} English MDX page(s), ${dictionaries} dictionary candidate(s): `;
   const realWarn = check(repoRoot, 0, "--ref", "HEAD");
-  const totals = realWarn.split(summary)[1]?.match(/^0 FAIL, (\d+) WARN, 0 UNAVAILABLE/m);
+  const totals = realWarn
+    .split(summary)[1]
+    ?.match(/^0 FAIL, (\d+) WARN, 0 UNAVAILABLE/m);
   assert.ok(totals, realWarn);
   const warnings = Number(totals[1]);
-  const realStrict = check(repoRoot, warnings > 0 ? 1 : 0, "--ref", "HEAD", "--strict");
-  assert.ok(realStrict.includes(`${summary}${warnings} FAIL, 0 WARN, 0 UNAVAILABLE`), realStrict);
+  const realStrict = check(
+    repoRoot,
+    warnings > 0 ? 1 : 0,
+    "--ref",
+    "HEAD",
+    "--strict",
+  );
+  assert.ok(
+    realStrict.includes(`${summary}${warnings} FAIL, 0 WARN, 0 UNAVAILABLE`),
+    realStrict,
+  );
 });
 
 test("CLI escapes control bytes, rejects broken symlinks, re-checks on contract edit, and allows partial layout en", (t) => {

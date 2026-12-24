@@ -1,14 +1,7 @@
 [test]
 environment = "jsdom"
-preload = [
-  "./tests/bun-preload.ts",
-  "./apps/docs/test/setup.ts"
-]
-pathIgnorePatterns = [
-  "**/e2e/**",
-  "**/node_modules/**",
-  "**/.next/**"
-]
+preload = ["./tests/bun-preload.ts", "./apps/docs/test/setup.ts"]
+pathIgnorePatterns = ["**/e2e/**", "**/node_modules/**", "**/.next/**"]
 
 [lint]
 ignorePatterns = [
@@ -21,7 +14,7 @@ ignorePatterns = [
   "/apps/sandbox/.dart_tool/",
   "/apps/sandbox/build/",
   "/apps/sandbox/web/flutter_bootstrap.js",
-  "/apps/docs/public/flutter/"
+  "/apps/docs/public/flutter/",
 ]
 
 # The Flutter bootstrap provides this global to the standalone web harness.
@@ -42,6 +35,6 @@ minimumReleaseAgeExcludes = [
   "@typescript/typescript-win32-x64",
   "@typescript/typescript-win32-arm64",
   "@types/bun",
-  "bun-types"
+  "bun-types",
 ]
 

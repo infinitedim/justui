@@ -44,10 +44,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "icon-button",
@@ -71,10 +68,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "input",
@@ -82,9 +76,7 @@
       "description": "Interactive text field component with dynamic label animations and form state bindings.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -112,10 +104,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "badge",
@@ -146,10 +135,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "avatar",
@@ -157,10 +143,7 @@
       "description": "Image avatar with fallback initials generator and presence status indicators.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -188,10 +171,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "avatar-group",
@@ -199,9 +179,7 @@
       "description": "Avatar stack container displaying overlapping avatars with remainder counts. Requires base avatar component.",
       "category": "composite",
       "hidden": false,
-      "registryDependencies": [
-        "avatar"
-      ],
+      "registryDependencies": ["avatar"],
       "pubDependencies": {},
       "files": {
         "default": [
@@ -212,10 +190,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "checkbox",
@@ -223,10 +198,7 @@
       "description": "High-performance checkbox selection primitive supporting checked, unchecked, and mixed states.",
       "category": "selection",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -249,10 +221,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "radio",
@@ -260,10 +229,7 @@
       "description": "High-performance radio button selection primitive with custom paint animations.",
       "category": "selection",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -291,10 +257,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "radio-group",
@@ -302,9 +265,7 @@
       "description": "Radio button container laying out radio options in horizontal or vertical lists. Requires base radio component.",
       "category": "composite",
       "hidden": false,
-      "registryDependencies": [
-        "radio"
-      ],
+      "registryDependencies": ["radio"],
       "pubDependencies": {},
       "files": {
         "default": [
@@ -315,10 +276,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "switch",
@@ -326,10 +284,7 @@
       "description": "Premium animated toggle switch component with tap and horizontal drag gestures.",
       "category": "selection",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -352,10 +307,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "card",
@@ -363,10 +315,7 @@
       "description": "Customizable content card supporting elevated, outlined, and filled states.",
       "category": "layout",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -389,10 +338,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "separator",
@@ -423,10 +369,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "scroll-area",
@@ -434,10 +377,7 @@
       "description": "Performance-optimized scroll viewport with custom scrollbars, fade edges, and scroll-to-top overlays.",
       "category": "layout",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -460,10 +400,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "resizable",
@@ -471,9 +408,7 @@
       "description": "Flexible resizable panel layout with isolated fraction drag math, keyboard navigation, and splitter handles.",
       "category": "layout",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -501,10 +436,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "carousel",
@@ -512,10 +444,7 @@
       "description": "Accessible and performant carousel with infinite looping, auto-scroll, interactive indicators, and smooth transitions.",
       "category": "layout",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -543,10 +472,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "_shared_pressable",
@@ -566,9 +492,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default"
-      ]
+      "supportedPresets": ["default"]
     },
     {
       "name": "_shared_focus_indicator",
@@ -588,9 +512,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default"
-      ]
+      "supportedPresets": ["default"]
     },
     {
       "name": "skeleton",
@@ -628,10 +550,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "slider",
@@ -639,9 +558,7 @@
       "description": "Accessible and performant slider component for single value and range selection.",
       "category": "form",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -664,10 +581,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "_shared_progress_spinner",
@@ -687,9 +601,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default"
-      ]
+      "supportedPresets": ["default"]
     },
     {
       "name": "breadcrumb",
@@ -697,10 +609,7 @@
       "description": "Premium text link layout breadcrumbs with collapsible middle items and custom overlay dropdown.",
       "category": "navigation",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -728,10 +637,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "tabs",
@@ -739,10 +645,7 @@
       "description": "Tabs component supporting line, enclosed, pill, and vertical variants with lazy loading and keyboard navigation.",
       "category": "navigation",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -775,10 +678,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "bottom-nav",
@@ -786,10 +686,7 @@
       "description": "Navigation bar component supporting fixed, shifting, and floating layout structures.",
       "category": "navigation",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -817,10 +714,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "_shared_overlay_transition",
@@ -840,9 +734,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default"
-      ]
+      "supportedPresets": ["default"]
     },
     {
       "name": "_shared_tooltip_overlay",
@@ -851,9 +743,7 @@
       "category": "internal",
       "internal": true,
       "hidden": true,
-      "registryDependencies": [
-        "tooltip"
-      ],
+      "registryDependencies": ["tooltip"],
       "pubDependencies": {},
       "files": {
         "default": [
@@ -864,9 +754,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default"
-      ]
+      "supportedPresets": ["default"]
     },
     {
       "name": "sidebar",
@@ -906,10 +794,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "toast",
@@ -917,9 +802,7 @@
       "description": "Stacked/queued notification toasts with auto-dismiss, swipe-to-dismiss, and variant icons.",
       "category": "overlay",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -947,10 +830,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "dialog",
@@ -986,10 +866,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "sheet",
@@ -1025,10 +902,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "tooltip",
@@ -1064,10 +938,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "select",
@@ -1075,10 +946,7 @@
       "description": "Dropdown select component with customizable overlay positioning and optional search filter.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -1106,10 +974,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "progress",
@@ -1145,10 +1010,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "accordion",
@@ -1156,10 +1018,7 @@
       "description": "Expandable panel accordion with single-expand or multi-expand modes.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -1187,10 +1046,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "toggle",
@@ -1198,10 +1054,7 @@
       "description": "Single toggle button and toggle groups for radio or checkbox behaviors.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -1234,10 +1087,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "table",
@@ -1245,10 +1095,7 @@
       "description": "Data table supporting sorting, selection, and sticky header.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [
-        "_shared_pressable",
-        "_shared_focus_indicator"
-      ],
+      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -1276,10 +1123,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "date-picker",
@@ -1326,10 +1170,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "date-range-picker",
@@ -1337,10 +1178,7 @@
       "description": "Date range selection picker with quick presets (Today, Last 7 Days, etc.).",
       "category": "composite",
       "hidden": false,
-      "registryDependencies": [
-        "date-picker",
-        "_shared_pressable"
-      ],
+      "registryDependencies": ["date-picker", "_shared_pressable"],
       "pubDependencies": {},
       "files": {
         "default": [
@@ -1351,10 +1189,7 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     },
     {
       "name": "time-picker",
@@ -1362,10 +1197,7 @@
       "description": "Full-featured clock time picker with dial, spinner, and direct numeric input modes.",
       "category": "composite",
       "hidden": false,
-      "dependencies": [
-        "button",
-        "input"
-      ],
+      "dependencies": ["button", "input"],
       "registryDependencies": [
         "button",
         "input",
@@ -1417,14 +1249,8 @@
           }
         ]
       },
-      "supportedPresets": [
-        "default",
-        "neobrutalism"
-      ]
+      "supportedPresets": ["default", "neobrutalism"]
     }
   ],
-  "presets": [
-    "default",
-    "neobrutalism"
-  ]
+  "presets": ["default", "neobrutalism"]
 }

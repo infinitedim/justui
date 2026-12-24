@@ -31,14 +31,14 @@ broken output.
 
 ## Reference routing
 
-| Task or failure mode                                        | Load                                                                             |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Placeholders, stubs, `TODO` policy, or valid syntax edge cases | [Completeness and placeholders](references/completeness-and-placeholders.md)    |
-| Multi-file ledgers, partial edits, scope, or blocked checks | [Deliverable accounting and scope](references/deliverable-accounting-and-scope.md) |
-| Long outputs, panic compression, and `[PAUSED]` checkpoints | [Long output and chunking](references/long-output-and-chunking.md)               |
-| JSON/JSONL, Markdown/MDX, diffs, language invariants, ASCII | [Structured and text formats](references/structured-and-text-formats.md)         |
-| Deterministic CLI checks, `--manifest`, and native gates    | [Verification and gates](references/verification-and-gates.md)                   |
-| JustUI ASCII, generated outputs, and team verification      | [JustUI profile](references/justui-profile.md)                                   |
+| Task or failure mode                                           | Load                                                                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Placeholders, stubs, `TODO` policy, or valid syntax edge cases | [Completeness and placeholders](references/completeness-and-placeholders.md)       |
+| Multi-file ledgers, partial edits, scope, or blocked checks    | [Deliverable accounting and scope](references/deliverable-accounting-and-scope.md) |
+| Long outputs, panic compression, and `[PAUSED]` checkpoints    | [Long output and chunking](references/long-output-and-chunking.md)                 |
+| JSON/JSONL, Markdown/MDX, diffs, language invariants, ASCII    | [Structured and text formats](references/structured-and-text-formats.md)           |
+| Deterministic CLI checks, `--manifest`, and native gates       | [Verification and gates](references/verification-and-gates.md)                     |
+| JustUI ASCII, generated outputs, and team verification         | [JustUI profile](references/justui-profile.md)                                     |
 
 Review worked cases in [code and data](examples/code-and-data-before-after.md),
 [docs and chunking](examples/docs-and-chunking-before-after.md), and
