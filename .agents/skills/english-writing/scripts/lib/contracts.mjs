@@ -1,22 +1,21 @@
 import { isDeepStrictEqual } from "node:util";
 
-const readAst = (ts, file, text) =>
-  ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+import { withSourceFile } from "../../../mandarin-writing/scripts/lib/contracts.mjs";
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const objectField = Symbol("object");
 const arrayField = Symbol("array");
 
 const MAX_AST_DEPTH = 256;
-const ALLOWED_AUTONYM_FILE = "apps/docs/src/lib/site-translations.ts";
+const ALLOWED_AUTONYM_FILE = /^apps\/docs\/src\/lib\/(?:constants\/)?site-translations\.ts$/;
 const ALLOWED_AUTONYM_FIELD = '["localeNames","cn"]';
 
-function visit(ts, rootNode, fn) {
+function visit(rootNode, fn) {
   const stack = [rootNode];
   while (stack.length > 0) {
     const node = stack.pop();
     fn(node);
     const children = [];
-    ts.forEachChild(node, (child) => {
+    node.forEachChild((child) => {
       children.push(child);
     });
     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
@@ -106,8 +105,7 @@ function pathMatcher(ts, source, node, pathName, depth = 0) {
   );
 }
 
-function charsetRules(ts, text) {
-  const source = readAst(ts, "ascii-purity.test.ts", text);
+function charsetRules(ts, source) {
   const allow = source.statements.find(
     (node) =>
       ts.isFunctionDeclaration(node) && node.name?.text === "allowsChineseUtf8",
@@ -142,15 +140,14 @@ function charsetRules(ts, text) {
   };
 }
 
-function placeholderPattern(ts, text) {
-  const source = readAst(ts, "format-message.ts", text);
+function placeholderPattern(ts, source) {
   const declaration = source.statements.find(
     (node) =>
       ts.isFunctionDeclaration(node) && node.name?.text === "formatMessage",
   );
   const matches = [];
   if (declaration) {
-    visit(ts, declaration, (node) => {
+    visit(declaration, (node) => {
       if (
         ts.isCallExpression(node) &&
         ts.isPropertyAccessExpression(node.expression) &&
@@ -171,9 +168,13 @@ function placeholderPattern(ts, text) {
   );
 }
 
-export function readContracts(ts, charsetText, formatterText) {
-  const { allows, excludes } = charsetRules(ts, charsetText);
-  const placeholders = placeholderPattern(ts, formatterText);
+export async function readContracts(api, ts, charsetText, formatterText) {
+  const { allows, excludes } = await withSourceFile(
+    api, "ascii-purity.test.ts", charsetText, (source) => charsetRules(ts, source),
+  );
+  const placeholders = await withSourceFile(
+    api, "format-message.ts", formatterText, (source) => placeholderPattern(ts, source),
+  );
   const checkEncoding = (file, bytes, report, path) => {
     if (!allows(file)) {
       if (bytes.some((byte) => byte > 127))
@@ -201,16 +202,18 @@ export function readContracts(ts, charsetText, formatterText) {
       );
     }
   };
-  return { ts, placeholders, checkEncoding };
+  return { api, ts, placeholders, checkEncoding };
 }
 
 function unwrap(ts, node) {
+  let depth = 0;
   while (
     node &&
     (ts.isAsExpression(node) ||
       ts.isSatisfiesExpression(node) ||
       ts.isParenthesizedExpression(node))
   ) {
+    if (++depth > MAX_AST_DEPTH) throw new RangeError("Dictionary nesting depth exceeded");
     node = node.expression;
   }
   return node;
@@ -218,7 +221,7 @@ function unwrap(ts, node) {
 
 function localeTables(ts, source) {
   const tables = [];
-  visit(ts, source, (node) => {
+  visit(source, (node) => {
     if (!ts.isObjectLiteralExpression(node)) return;
     const objects = new Map(
       node.properties
@@ -327,27 +330,29 @@ function comparePeer(
   }
 }
 
-export function auditDictionary(
-  { ts, placeholders },
+export async function auditDictionary(
+  { api, ts, placeholders },
   file,
   text,
   partialEnglish,
   report,
 ) {
-  let source;
   try {
-    source = readAst(ts, file, text);
-  } catch (error) {
-    if (error instanceof RangeError) {
-      report("FAIL", file, "Dictionary nesting depth exceeded");
+    const { diagnostics } = await api.transpileModule(text, { fileName: file, reportDiagnostics: true });
+    if (diagnostics?.length) {
+      report("FAIL", file, "Invalid TypeScript in dictionary");
       return [];
     }
-    throw error;
-  }
-  if (source.parseDiagnostics.length) {
-    report("FAIL", file, "Invalid TypeScript in dictionary");
+    return await withSourceFile(api, file, text, (source) =>
+      auditDictionarySource(ts, source, placeholders, file, partialEnglish, report));
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    report("FAIL", file, "Dictionary nesting depth exceeded");
     return [];
   }
+}
+
+function auditDictionarySource(ts, source, placeholders, file, partialEnglish, report) {
   const tables = localeTables(ts, source);
   if (tables.length !== 1)
     throw new Error("Expected one supported locale dictionary");
@@ -373,7 +378,7 @@ export function auditDictionary(
     if (typeof value !== "string") continue;
     if (
       /\P{ASCII}/u.test(value) &&
-      !(file === ALLOWED_AUTONYM_FILE && field === ALLOWED_AUTONYM_FIELD)
+      !(ALLOWED_AUTONYM_FILE.test(file) && field === ALLOWED_AUTONYM_FIELD)
     ) {
       report(
         "FAIL",

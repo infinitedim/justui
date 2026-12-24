@@ -3,9 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { auditMdx, loadMdxParser } from './lib/mdx.mjs';
-import { auditDictionary, readContracts } from './lib/contracts.mjs';
+import { auditDictionary, loadTypeScriptParser, readContracts } from './lib/contracts.mjs';
 
 const docs = 'apps/docs';
 const content = `${docs}/content/docs`;
@@ -78,29 +77,29 @@ function selectInputs(root, ref) {
   return { files: [...files], read };
 }
 
-function tryCheck(report, file, check) {
+async function tryCheck(report, file, check) {
   try {
-    check();
+    await check();
   } catch (error) {
     report('UNAVAILABLE', file, error.message);
   }
 }
 
-function inspect(files, read, contracts, parser, report) {
+async function inspect(files, read, contracts, parser, report) {
   const pairs = new Set(files.filter(isPage).map((file) => file.slice(content.length + 4)));
   const dictionaries = files.filter(isDictionary);
   for (const file of dictionaries) {
-    tryCheck(report, file, () => {
+    await tryCheck(report, file, async () => {
       const bytes = read(file);
       if (!bytes) return;
       contracts.checkEncoding(file.slice(docs.length + 1), bytes, report, file);
-      auditDictionary(contracts, file, bytes.toString('utf8'), layouts.includes(file), report);
+      await auditDictionary(contracts, file, bytes.toString('utf8'), layouts.includes(file), report);
     });
   }
   for (const page of pairs) {
     const enPath = `${content}/en/${page}`;
     const cnPath = `${content}/cn/${page}`;
-    tryCheck(report, cnPath, () => {
+    await tryCheck(report, cnPath, () => {
       const en = read(enPath);
       const cn = read(cnPath);
       if (!en && !cn) return;
@@ -148,12 +147,10 @@ async function main(args) {
   const diagnostics = [];
   const report = (status, file, message) => diagnostics.push({ status, file, message });
   const packageRequire = createRequire(join(root, docs, 'package.json'));
-  const { API } = await import(pathToFileURL(packageRequire.resolve('typescript/sync')).href);
-  const ast = await import(pathToFileURL(packageRequire.resolve('typescript/ast')).href);
-  const api = new API();
+  const { api, ast } = await loadTypeScriptParser(packageRequire);
   let inspected;
   try {
-    const contracts = readContracts(api, ast, required(charsetTest), required(...formatters));
+    const contracts = await readContracts(api, ast, required(charsetTest), required(...formatters));
     let parser;
     if (files.some(isPage)) {
       try {
@@ -162,9 +159,9 @@ async function main(args) {
         report('UNAVAILABLE', 'MDX parser', 'Install the repository docs dependencies to check MDX structure.');
       }
     }
-    inspected = inspect(files, read, contracts, parser, report);
+    inspected = await inspect(files, read, contracts, parser, report);
   } finally {
-    api[Symbol.dispose]();
+    await api[Symbol.asyncDispose]();
   }
 
   const { pairs, dictionaries } = inspected;

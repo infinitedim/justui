@@ -29,7 +29,7 @@ const docs = fileURLToPath(
   new URL("../../../../../apps/docs/", import.meta.url),
 );
 const repoRoot = fileURLToPath(new URL("../../../../../", import.meta.url));
-const dictionary = "apps/docs/src/lib/fixture-translations.ts";
+const dictionary = "apps/docs/src/lib/constants/fixture-translations.ts";
 const componentPage = "apps/docs/content/docs/en/components/button.mdx";
 const guidePage = "apps/docs/content/docs/en/guides/setup.mdx";
 
@@ -119,7 +119,7 @@ function fixture(t) {
   );
   for (const file of [
     "test/ascii-purity.test.ts",
-    "src/lib/format-message.ts",
+    "src/lib/helpers/format-message.ts",
   ]) {
     const target = join(root, "apps/docs", file);
     mkdirSync(dirname(target), { recursive: true });
@@ -416,7 +416,7 @@ test("CLI blocks symlinks, escapes non-ASCII diagnostics, preserves git index, a
 
   write(
     root,
-    "apps/docs/src/lib/format-message.ts",
+    "apps/docs/src/lib/helpers/format-message.ts",
     "export function formatMessage() {}",
   );
   assert.match(
@@ -441,12 +441,12 @@ test("CLI truncates warnings past 8 and detects real editorial findings on repo 
   const realWarn = check(repoRoot, 0, "--ref", "HEAD");
   assert.match(
     realWarn,
-    /Checked 47 English MDX page\(s\), 6 dictionary candidate\(s\): 0 FAIL, [1-9]\d* WARN, 0 UNAVAILABLE/,
+    /Checked 57 English MDX page\(s\), 7 dictionary candidate\(s\): 0 FAIL, [1-9]\d* WARN, 0 UNAVAILABLE/,
   );
   const realStrict = check(repoRoot, 1, "--ref", "HEAD", "--strict");
   assert.match(
     realStrict,
-    /Checked 47 English MDX page\(s\), 6 dictionary candidate\(s\): [1-9]\d* FAIL, 0 WARN, 0 UNAVAILABLE/,
+    /Checked 57 English MDX page\(s\), 7 dictionary candidate\(s\): [1-9]\d* FAIL, 0 WARN, 0 UNAVAILABLE/,
   );
 });
 
@@ -454,7 +454,7 @@ test("CLI escapes control bytes, rejects broken symlinks, re-checks on contract 
   const root = fixture(t);
   write(
     root,
-    "apps/docs/src/lib/layout.shared.tsx",
+    "apps/docs/src/lib/constants/layout-translations.ts",
     [
       "export const translations = {",
       '  en: { displayName: "English" },',
@@ -497,7 +497,7 @@ test("CLI blocks en dictionary non-ASCII, sibling en.mdx root escape, ENOTDIR le
   const root = fixture(t);
   write(
     root,
-    "apps/docs/src/lib/site-translations.ts",
+    "apps/docs/src/lib/constants/site-translations.ts",
     [
       "export const siteTranslations = {",
       '  en: { label: "Home", localeNames: { cn: "\\u7b80\\u4f53\\u4e2d\\u6587" } },',

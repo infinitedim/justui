@@ -1,19 +1,20 @@
 import { isDeepStrictEqual } from 'node:util';
+import { withSourceFile } from '../../../mandarin-writing/scripts/lib/contracts.mjs';
 import { auditProse } from './prose.mjs';
 
 const objectField = Symbol('object');
 const arrayField = Symbol('array');
 const MAX_AST_DEPTH = 256;
-const autonymFile = 'apps/docs/src/lib/site-translations.ts';
+const autonymFile = /^apps\/docs\/src\/lib\/(?:constants\/)?site-translations\.ts$/;
 const autonymField = '["localeNames","cn"]';
 
-function visit(ts, rootNode, fn) {
+function visit(rootNode, fn) {
   const stack = [rootNode];
   while (stack.length > 0) {
     const node = stack.pop();
     fn(node);
     const children = [];
-    ts.forEachChild(node, (child) => { children.push(child); });
+    node.forEachChild((child) => { children.push(child); });
     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
   }
 }
@@ -37,7 +38,7 @@ function unwrap(ts, node) {
 
 function localeTables(ts, source) {
   const tables = [];
-  visit(ts, source, (node) => {
+  visit(source, (node) => {
     if (!ts.isObjectLiteralExpression(node)) return;
     const objects = new Map(node.properties
       .filter((member) => ts.isPropertyAssignment(member))
@@ -101,20 +102,22 @@ function compareFields(source, target, { sourceLocale, partial = false, placehol
   }
 }
 
-function parseDictionary(ts, file, text, report) {
+export async function auditDictionary({ api, ts, placeholders }, file, text, partialEnglish, report) {
   try {
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-    if (!source.parseDiagnostics.length) return source;
-    report('FAIL', file, 'Invalid TypeScript in dictionary');
+    const { diagnostics } = await api.transpileModule(text, { fileName: file, reportDiagnostics: true });
+    if (diagnostics?.length) {
+      report('FAIL', file, 'Invalid TypeScript in dictionary');
+      return;
+    }
+    await withSourceFile(api, file, text, (source) =>
+      auditDictionarySource(ts, source, placeholders, file, partialEnglish, report));
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     report('FAIL', file, 'Dictionary nesting depth exceeded');
   }
 }
 
-export function auditDictionary({ ts, placeholders }, file, text, partialEnglish, report) {
-  const source = parseDictionary(ts, file, text, report);
-  if (!source) return;
+function auditDictionarySource(ts, source, placeholders, file, partialEnglish, report) {
   const tables = localeTables(ts, source);
   if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
   const table = tables[0];
@@ -135,7 +138,7 @@ export function auditDictionary({ ts, placeholders }, file, text, partialEnglish
   }
   for (const [field, value] of idFields) {
     if (typeof value !== 'string') continue;
-    const isAutonym = file === autonymFile && field === autonymField;
+    const isAutonym = autonymFile.test(file) && field === autonymField;
     if (isAutonym) continue;
     if (/\P{ASCII}/u.test(value)) report('FAIL', file, `Non-ASCII character in id dictionary field ${field}`);
     auditProse(file, value, field, report);

@@ -1,15 +1,22 @@
+import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const objectField = Symbol('object');
 const arrayField = Symbol('array');
 
-function withSourceFile(api, file, text, read) {
-  const lease = api.createSourceFile(file, text);
+export async function loadTypeScriptParser(packageRequire) {
+  const { API } = await import(pathToFileURL(packageRequire.resolve('typescript/async')).href);
+  const ast = await import(pathToFileURL(packageRequire.resolve('typescript/ast')).href);
+  return { api: new API(), ast };
+}
+
+export async function withSourceFile(api, file, text, read) {
+  const lease = await api.createSourceFile(file, text);
   try {
     return read(lease.sourceFile);
   } finally {
-    lease.dispose();
+    await lease.dispose();
   }
 }
 
@@ -102,9 +109,9 @@ function placeholderPattern(api, ts, text) {
   });
 }
 
-export function readContracts(api, ts, charsetText, formatterText) {
-  const { allows, excludes } = charsetRules(api, ts, charsetText);
-  const placeholders = placeholderPattern(api, ts, formatterText);
+export async function readContracts(api, ts, charsetText, formatterText) {
+  const { allows, excludes } = await charsetRules(api, ts, charsetText);
+  const placeholders = await placeholderPattern(api, ts, formatterText);
   const checkEncoding = (file, bytes, report, path) => {
     if (!allows(file)) {
       if (bytes.some((byte) => byte > 127)) report('FAIL', path, 'Contains non-ASCII bytes');
@@ -178,13 +185,13 @@ function flatten(ts, node, target, path = []) {
   }
 }
 
-export function auditDictionary({ api, ts, placeholders }, file, text, partialEnglish, report) {
-  const { diagnostics } = api.transpileModule(text, { fileName: file, reportDiagnostics: true });
+export async function auditDictionary({ api, ts, placeholders }, file, text, partialEnglish, report) {
+  const { diagnostics } = await api.transpileModule(text, { fileName: file, reportDiagnostics: true });
   if (diagnostics?.length) {
     report('FAIL', file, 'Invalid TypeScript in dictionary');
     return;
   }
-  const [from, to] = withSourceFile(api, file, text, (source) => {
+  const [from, to] = await withSourceFile(api, file, text, (source) => {
     const tables = localeTables(ts, source, partialEnglish ? 'id' : 'en');
     if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
     return tables[0].map((node) => {

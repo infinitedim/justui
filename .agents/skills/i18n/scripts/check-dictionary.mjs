@@ -6,12 +6,13 @@ import { join } from 'node:path';
 import { auditDictionary as auditEnglish, readContracts } from '../../english-writing/scripts/lib/contracts.mjs';
 import { auditDictionaryProse } from '../../english-writing/scripts/lib/prose.mjs';
 import { auditDictionary as auditIndonesian } from '../../indonesian-writing/scripts/lib/dictionary.mjs';
-import { auditDictionary as auditMandarin } from '../../mandarin-writing/scripts/lib/contracts.mjs';
+import { auditDictionary as auditMandarin, loadTypeScriptParser } from '../../mandarin-writing/scripts/lib/contracts.mjs';
 
 const docs = 'apps/docs';
 const charsetTest = `${docs}/test/ascii-purity.test.ts`;
-const formatter = `${docs}/src/lib/format-message.ts`;
-const layout = `${docs}/src/lib/layout.shared.tsx`;
+const formatter = `${docs}/src/lib/helpers/format-message.ts`;
+const legacyFormatter = `${docs}/src/lib/format-message.ts`;
+const layouts = [`${docs}/src/lib/constants/layout-translations.ts`, `${docs}/src/lib/layout.shared.tsx`];
 const inputLimit = 8 * 1024 * 1024;
 const usage = 'Usage: node check-dictionary.mjs --file <repository-relative dictionary> [--ref <commit>]';
 
@@ -30,7 +31,7 @@ function checkSize(size) {
   if (size > inputLimit) throw new Error('File exceeds the 8 MiB input limit');
 }
 
-function readWorktree(root, file) {
+function readWorktree(root, file, allowMissing = false) {
   const path = join(root, file);
   try {
     if (realpathSync(path) !== path) {
@@ -56,15 +57,19 @@ function readWorktree(root, file) {
     }
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      if (allowMissing) return null;
       throw new Error(`Missing ${file}`, { cause: error });
     }
     throw error;
   }
 }
 
-function readSnapshot(root, ref, file) {
+function readSnapshot(root, ref, file, allowMissing = false) {
   const entry = git(root, ['ls-tree', '-z', ref, '--', file]).toString('utf8');
-  if (!entry) throw new Error(`Missing ${file} in the snapshot`);
+  if (!entry) {
+    if (allowMissing) return null;
+    throw new Error(`Missing ${file} in the snapshot`);
+  }
   const [mode, type, object] = entry.split('\t', 1)[0].split(' ');
   if (type !== 'blob' || !['100644', '100755'].includes(mode)) {
     throw new Error(`Expected a regular file in the snapshot: ${file}`);
@@ -78,25 +83,33 @@ function diagnosticText(value) {
     `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
-function audit(root, file, ref) {
+async function audit(root, file, ref) {
   const totals = { FAIL: 0, WARN: 0, UNAVAILABLE: 0 };
   const report = (status, path, message) => {
     totals[status]++;
     if (totals[status] <= 8) console.log(`${status} ${diagnosticText(path)} ${diagnosticText(message)}`);
   };
   try {
-    const read = (path) => ref ? readSnapshot(root, ref, path) : readWorktree(root, path);
+    const read = (path, allowMissing = false) => ref
+      ? readSnapshot(root, ref, path, allowMissing)
+      : readWorktree(root, path, allowMissing);
     const bytes = read(file);
     const packageRequire = createRequire(join(root, docs, 'package.json'));
-    const contracts = readContracts(packageRequire('typescript'),
-      read(charsetTest).toString('utf8'), read(formatter).toString('utf8'));
-    contracts.checkEncoding(file.slice(docs.length + 1), bytes, report, file);
-    const source = bytes.toString('utf8');
-    const partialEnglish = file === layout;
-    const english = auditEnglish(contracts, file, source, partialEnglish, report);
-    auditDictionaryProse(file, english, report);
-    auditIndonesian(contracts, file, source, partialEnglish, report);
-    auditMandarin(contracts, file, source, partialEnglish, report);
+    const formatterBytes = read(formatter, Boolean(ref)) ?? read(legacyFormatter);
+    const { api, ast } = await loadTypeScriptParser(packageRequire);
+    try {
+      const contracts = await readContracts(api, ast,
+        read(charsetTest).toString('utf8'), formatterBytes.toString('utf8'));
+      contracts.checkEncoding(file.slice(docs.length + 1), bytes, report, file);
+      const source = bytes.toString('utf8');
+      const partialEnglish = layouts.includes(file);
+      const english = await auditEnglish(contracts, file, source, partialEnglish, report);
+      auditDictionaryProse(file, english, report);
+      await auditIndonesian(contracts, file, source, partialEnglish, report);
+      await auditMandarin(contracts, file, source, partialEnglish, report);
+    } finally {
+      await api[Symbol.asyncDispose]();
+    }
   } catch (error) {
     report('UNAVAILABLE', file, error.message);
   }
@@ -110,7 +123,7 @@ function main(args) {
     return 0;
   }
   const [option, file, refOption, refArg] = args;
-  const validFile = file === layout || /^apps\/docs\/src\/lib\/[a-z-]+-translations\.ts$/.test(file ?? '');
+  const validFile = layouts.includes(file) || /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file ?? '');
   const validRef = args.length === 4 && refOption === '--ref' && refArg && !refArg.startsWith('-');
   if (option !== '--file' || !validFile || /[^\x20-\x7e]/.test(file) || (args.length !== 2 && !validRef)) {
     console.error(usage);
@@ -131,7 +144,7 @@ function main(args) {
 }
 
 try {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   console.error(`UNAVAILABLE ${diagnosticText(error.message)}`);
   process.exitCode = 1;

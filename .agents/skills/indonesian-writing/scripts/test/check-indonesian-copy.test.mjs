@@ -10,10 +10,10 @@ const checker = fileURLToPath(new URL('../check-indonesian-copy.mjs', import.met
 const docs = fileURLToPath(new URL('../../../../../apps/docs/', import.meta.url));
 const enPage = 'apps/docs/content/docs/en/button.mdx';
 const idPage = 'apps/docs/content/docs/id/button.mdx';
-const dictionary = 'apps/docs/src/lib/site-translations.ts';
-const layout = 'apps/docs/src/lib/layout.shared.tsx';
+const dictionary = 'apps/docs/src/lib/constants/site-translations.ts';
+const layout = 'apps/docs/src/lib/constants/layout-translations.ts';
 const charset = 'test/ascii-purity.test.ts';
-const formatter = 'src/lib/format-message.ts';
+const formatter = 'src/lib/helpers/format-message.ts';
 
 function page(title, description, body) {
   return `---\ntitle: ${title}\ndescription: ${description}\n---\n\n${body}\n`;

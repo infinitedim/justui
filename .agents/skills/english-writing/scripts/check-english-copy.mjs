@@ -1,23 +1,24 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { loadTypeScriptParser } from "../../mandarin-writing/scripts/lib/contracts.mjs";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import { auditDictionary, readContracts } from "./lib/contracts.mjs";
-import { auditMdx, loadMdxParser } from "./lib/mdx.mjs";
+import { auditMdx, catalogPage, loadMdxParser } from "./lib/mdx.mjs";
 import { auditDictionaryProse, auditMdxProse } from "./lib/prose.mjs";
 
 const docs = "apps/docs";
 const content = `${docs}/content/docs`;
-const layout = `${docs}/src/lib/layout.shared.tsx`;
+const layouts = [`${docs}/src/lib/constants/layout-translations.ts`, `${docs}/src/lib/layout.shared.tsx`];
 const charsetTest = `${docs}/test/ascii-purity.test.ts`;
-const formatter = `${docs}/src/lib/format-message.ts`;
+const formatters = [`${docs}/src/lib/helpers/format-message.ts`, `${docs}/src/lib/format-message.ts`];
 const scope = [`${content}/en`, `${docs}/src/lib`, charsetTest];
 const usage =
   "Usage: node check-english-copy.mjs --changed | --ref <commit> [--strict]";
 const isDictionary = (file) =>
-  file === layout ||
-  /^apps\/docs\/src\/lib\/[a-z-]+-translations\.ts$/.test(file);
+  layouts.includes(file) ||
+  /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file);
 const isPage = (file) => /^apps\/docs\/content\/docs\/en\/.+\.mdx$/s.test(file);
 const nulPaths = (value) => value.toString("utf8").split("\0").filter(Boolean);
 const diagnosticText = (value) =>
@@ -85,7 +86,7 @@ function worktreeReader(root) {
 function selectInputs(root, ref) {
   if (ref) {
     const paths = new Map(
-      nulPaths(git(root, ["ls-tree", "-r", "-z", ref, "--", ...scope])).map(
+      nulPaths(git(root, ["ls-tree", "-r", "-z", ref, "--", ...scope, ":(literal)" + catalogPage])).map(
         (entry) => {
           const tab = entry.indexOf("\t");
           return [entry.slice(tab + 1), entry.slice(0, tab).split(" ")];
@@ -127,7 +128,7 @@ function selectInputs(root, ref) {
     ]),
   );
   const files = new Set([...changed, ...untracked]);
-  if (files.has(charsetTest) || files.has(formatter)) {
+  if (files.has(charsetTest) || formatters.some((file) => files.has(file))) {
     for (const file of nulPaths(
       git(root, ["ls-files", "--cached", "-z", "--", ...scope]),
     )) {
@@ -137,9 +138,9 @@ function selectInputs(root, ref) {
   return { files: [...files], read };
 }
 
-function tryCheck(report, file, check) {
+async function tryCheck(report, file, check) {
   try {
-    check();
+    await check();
   } catch (error) {
     report("UNAVAILABLE", file, error.message);
   }
@@ -171,11 +172,11 @@ function parseArgs(args) {
   return mode ? { help: false, mode, refArg, strict } : null;
 }
 
-function inspect(files, read, contracts, parser, report) {
+async function inspect(files, read, contracts, parser, report) {
   const pages = files.filter(isPage);
   const dictionaries = files.filter(isDictionary);
   for (const file of dictionaries) {
-    tryCheck(report, file, () => {
+    await tryCheck(report, file, async () => {
       if (/[^\x20-\x7e]/.test(file))
         report(
           "FAIL",
@@ -185,18 +186,18 @@ function inspect(files, read, contracts, parser, report) {
       const bytes = read(file);
       if (!bytes) return;
       contracts.checkEncoding(file.slice(docs.length + 1), bytes, report, file);
-      const enEntries = auditDictionary(
+      const enEntries = await auditDictionary(
         contracts,
         file,
         bytes.toString("utf8"),
-        file === layout,
+        layouts.includes(file),
         report,
       );
       auditDictionaryProse(file, enEntries, report);
     });
   }
   for (const file of pages) {
-    tryCheck(report, file, () => {
+    await tryCheck(report, file, () => {
       if (/[^\x20-\x7e]/.test(file))
         report(
           "FAIL",
@@ -276,10 +277,12 @@ async function main(args) {
     }
   }
   const { files, read } = selectInputs(root, ref);
-  const required = (file) => {
-    const bytes = read(file);
-    if (!bytes) throw new Error(`Missing ${file}`);
-    return bytes.toString("utf8");
+  const required = (...paths) => {
+    for (const file of paths) {
+      const bytes = read(file);
+      if (bytes) return bytes.toString('utf8');
+    }
+    throw new Error(`Missing ${paths.join(' or ')}`);
   };
   const diagnostics = [];
   const report = (status, file, message) =>
@@ -289,32 +292,33 @@ async function main(args) {
       message,
     });
   const packageRequire = createRequire(join(root, docs, "package.json"));
-  const contracts = readContracts(
-    packageRequire("typescript"),
-    required(charsetTest),
-    required(formatter),
-  );
-  let parser;
-  if (files.some(isPage)) {
-    try {
-      parser = await loadMdxParser(packageRequire);
-    } catch {
-      // Missing docs MDX dependencies surface as an UNAVAILABLE diagnostic instead of crashing.
-      report(
-        "UNAVAILABLE",
-        "MDX parser",
-        "Install the repository docs dependencies to check MDX structure.",
-      );
+  const { api, ast } = await loadTypeScriptParser(packageRequire);
+  try {
+    const contracts = await readContracts(api, ast, required(charsetTest), required(...formatters));
+    let parser;
+    if (files.some(isPage)) {
+      try {
+        parser = await loadMdxParser(packageRequire);
+      } catch {
+        // Missing docs MDX dependencies surface as an UNAVAILABLE diagnostic instead of crashing.
+        report(
+          "UNAVAILABLE",
+          "MDX parser",
+          "Install the repository docs dependencies to check MDX structure.",
+        );
+      }
     }
+    const { pages, dictionaries } = await inspect(
+      files,
+      read,
+      contracts,
+      parser,
+      report,
+    );
+    return emitSummary(diagnostics, pages, dictionaries);
+  } finally {
+    await api[Symbol.asyncDispose]();
   }
-  const { pages, dictionaries } = inspect(
-    files,
-    read,
-    contracts,
-    parser,
-    report,
-  );
-  return emitSummary(diagnostics, pages, dictionaries);
 }
 
 try {

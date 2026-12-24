@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
 const docsRoot = "apps/docs/content/docs/en";
+export const catalogPage = "apps/docs/src/app/[lang]/docs/components/page.tsx";
 const MAX_MDX_DEPTH = 256;
 const isJsx = ({ type }) =>
   type === "mdxJsxFlowElement" || type === "mdxJsxTextElement";
@@ -33,13 +34,13 @@ export async function loadMdxParser(packageRequire) {
   const load = (name) =>
     import(pathToFileURL(fumadocsRequire.resolve(name)).href);
   const config = pathToFileURL(
-    packageRequire.resolve("fumadocs-mdx/config"),
+    packageRequire.resolve("fumadocs-core/source/schema"),
   ).href;
   const [
     { createProcessor },
     { default: remarkGfm },
     { parseDocument },
-    { frontmatterSchema },
+    { pageSchema },
   ] = await Promise.all([
     load("@mdx-js/mdx"),
     load("remark-gfm"),
@@ -50,7 +51,7 @@ export async function loadMdxParser(packageRequire) {
   return {
     parse: (source) => parser.parse(source),
     parseDocument,
-    frontmatterSchema,
+    frontmatterSchema: pageSchema,
   };
 }
 
@@ -131,7 +132,8 @@ function checkRelativeTarget(file, url, line, isAsset, read, report) {
   } else {
     found =
       read(`${normalized}.mdx`) !== null ||
-      read(`${normalized}/index.mdx`) !== null;
+      read(`${normalized}/index.mdx`) !== null ||
+      (normalized === `${docsRoot}/components` && read(catalogPage) !== null);
   }
   if (!found)
     report("FAIL", file, `Broken local relative link "${url}" at line ${line}`);

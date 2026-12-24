@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
+import { loadTypeScriptParser } from '../../mandarin-writing/scripts/lib/contracts.mjs';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { readContracts } from '../../english-writing/scripts/lib/contracts.mjs';
@@ -10,15 +11,15 @@ import { auditMdx, catalogPage } from './lib/mdx.mjs';
 
 const docs = 'apps/docs';
 const content = `${docs}/content/docs`;
-const layout = `${docs}/src/lib/layout.shared.tsx`;
+const layouts = [`${docs}/src/lib/constants/layout-translations.ts`, `${docs}/src/lib/layout.shared.tsx`];
 const charsetTest = `${docs}/test/ascii-purity.test.ts`;
-const formatter = `${docs}/src/lib/format-message.ts`;
+const formatters = [`${docs}/src/lib/helpers/format-message.ts`, `${docs}/src/lib/format-message.ts`];
 const inputLimitMiB = 8;
 const inputLimit = inputLimitMiB * 1024 * 1024;
 const scope = [`${content}/en`, `${content}/id`, `${docs}/src/lib`, charsetTest];
 const usage = 'Usage: node check-indonesian-copy.mjs --changed | --ref <commit> [--strict]';
 const isDictionary = (file) =>
-  file === layout || /^apps\/docs\/src\/lib\/[a-z-]+-translations\.ts$/.test(file);
+  layouts.includes(file) || /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file);
 const isPage = (file) => /^apps\/docs\/content\/docs\/(?:en|id)\/.+\.mdx$/s.test(file);
 const nulPaths = (value) => value.toString('utf8').split('\0').filter(Boolean);
 const diagnosticText = (value) => JSON.stringify(String(value ?? '')).replace(
@@ -143,7 +144,7 @@ function selectInputs(root, ref) {
   const unstaged = nulPaths(git(root, [...diff, '--', ...scope]));
   const untracked = nulPaths(git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...scope]));
   const files = new Set([...staged, ...unstaged, ...untracked]);
-  if (files.has(charsetTest) || files.has(formatter)) {
+  if (files.has(charsetTest) || formatters.some((file) => files.has(file))) {
     for (const file of nulPaths(git(root, ['ls-files', '--cached', '-z', '--', ...scope]))) {
       files.add(file);
     }
@@ -151,13 +152,13 @@ function selectInputs(root, ref) {
   return { files: [...files], ...worktreeReaders(root) };
 }
 
-function tryCheck(report, file, check) {
+async function tryCheck(report, file, check) {
   if (/[^\x20-\x7e]/.test(file)) {
     report('FAIL', file, 'File path contains non-ASCII or control characters');
     return;
   }
   try {
-    check();
+    await check();
   } catch (error) {
     report('UNAVAILABLE', file, error.message);
   }
@@ -189,11 +190,11 @@ function parseArgs(args) {
   return mode ? { help: false, mode, refArg, strict } : null;
 }
 
-function inspectDictionary(file, read, contracts, report) {
+async function inspectDictionary(file, read, contracts, report) {
   const bytes = read(file);
   if (!bytes) return;
   contracts.checkEncoding(file.slice(docs.length + 1), bytes, report, file);
-  auditDictionary(contracts, file, bytes.toString('utf8'), file === layout, report);
+  await auditDictionary(contracts, file, bytes.toString('utf8'), layouts.includes(file), report);
 }
 
 function inspectPair(page, { read, exists }, contracts, parser, report) {
@@ -208,15 +209,15 @@ function inspectPair(page, { read, exists }, contracts, parser, report) {
   if (en && id && parser) auditMdx(parser, enFile, idFile, en.toString('utf8'), id.toString('utf8'), exists, report);
 }
 
-function inspect(inputs, contracts, parser, report) {
+async function inspect(inputs, contracts, parser, report) {
   const { files, read } = inputs;
   const pairs = new Set(files.filter(isPage).map((file) => file.slice(content.length + 4)));
   const dictionaries = files.filter(isDictionary);
   for (const file of dictionaries) {
-    tryCheck(report, file, () => inspectDictionary(file, read, contracts, report));
+    await tryCheck(report, file, () => inspectDictionary(file, read, contracts, report));
   }
   for (const page of pairs) {
-    tryCheck(report, `${content}/id/${page}`, () => inspectPair(page, inputs, contracts, parser, report));
+    await tryCheck(report, `${content}/id/${page}`, () => inspectPair(page, inputs, contracts, parser, report));
   }
   return { pairs: pairs.size, dictionaries: dictionaries.length };
 }
@@ -259,27 +260,34 @@ async function main(args) {
     }
   }
   const inputs = selectInputs(root, ref);
-  const required = (file) => {
-    const bytes = inputs.read(file);
-    if (!bytes) throw new Error(`Missing ${file}`);
-    return bytes.toString('utf8');
+  const required = (...paths) => {
+    for (const file of paths) {
+      const bytes = inputs.read(file);
+      if (bytes) return bytes.toString('utf8');
+    }
+    throw new Error(`Missing ${paths.join(' or ')}`);
   };
   const diagnostics = [];
   const report = (status, file, message) =>
     diagnostics.push({ status: parsed.strict && status === 'WARN' ? 'FAIL' : status, file, message });
   const packageRequire = createRequire(join(root, docs, 'package.json'));
-  const contracts = readContracts(packageRequire('typescript'), required(charsetTest), required(formatter));
-  let parser;
-  if (inputs.files.some(isPage)) {
-    try {
-      parser = await loadMdxParser(packageRequire);
-    } catch {
-      // Missing docs MDX dependencies surface as an UNAVAILABLE diagnostic instead of crashing.
-      report('UNAVAILABLE', 'MDX parser', 'Install the repository docs dependencies to check MDX structure.');
+  const { api, ast } = await loadTypeScriptParser(packageRequire);
+  try {
+    const contracts = await readContracts(api, ast, required(charsetTest), required(...formatters));
+    let parser;
+    if (inputs.files.some(isPage)) {
+      try {
+        parser = await loadMdxParser(packageRequire);
+      } catch {
+        // Missing docs MDX dependencies surface as an UNAVAILABLE diagnostic instead of crashing.
+        report('UNAVAILABLE', 'MDX parser', 'Install the repository docs dependencies to check MDX structure.');
+      }
     }
+    const { pairs, dictionaries } = await inspect(inputs, contracts, parser, report);
+    return emitSummary(diagnostics, pairs, dictionaries);
+  } finally {
+    await api[Symbol.asyncDispose]();
   }
-  const { pairs, dictionaries } = inspect(inputs, contracts, parser, report);
-  return emitSummary(diagnostics, pairs, dictionaries);
 }
 
 try {

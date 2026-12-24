@@ -8,9 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('../scripts/check-dictionary.mjs', import.meta.url));
 const docs = fileURLToPath(new URL('../../../../apps/docs/', import.meta.url));
-const dictionary = 'apps/docs/src/lib/not-found-translations.ts';
+const dictionary = 'apps/docs/src/lib/constants/not-found-translations.ts';
 const charset = 'test/ascii-purity.test.ts';
-const formatter = 'src/lib/format-message.ts';
+const formatter = 'src/lib/helpers/format-message.ts';
 const validDictionary = `export const translations = {
   en: { title: 'Page not found', runnerNote: 'Parts {first} to {last}.' },
   id: { title: 'Halaman tidak ditemukan', runnerNote: 'Part {first} sampai {last}.' },
@@ -67,6 +67,19 @@ test('checks one unchanged dictionary in the worktree and in a tracked snapshot'
   }
 });
 
+test('reads the historical formatter from the selected snapshot', (t) => {
+  const root = fixture(t);
+  const modernFormatter = `apps/docs/${formatter}`;
+  const legacyFormatter = 'apps/docs/src/lib/format-message.ts';
+  write(root, legacyFormatter, readFileSync(join(root, modernFormatter)));
+  rmSync(join(root, modernFormatter));
+  git(root, 'add', '-A');
+  git(root, 'commit', '-qm', 'legacy formatter');
+  write(root, modernFormatter, 'export function formatMessage() {}');
+  assert.match(check(root, 0, '--file', dictionary, '--ref', 'HEAD'), /0 FAIL/);
+  assert.match(check(root, 1, '--file', dictionary), /UNAVAILABLE.*formatMessage/);
+});
+
 test('reports a worktree key removed from ID and reads the original from HEAD', (t) => {
   const root = fixture(t);
   write(root, dictionary, validDictionary.replace(", runnerNote: 'Part {first} sampai {last}.'", ''));
@@ -94,7 +107,7 @@ test('rejects inputs outside dictionary scope and missing files', (t) => {
 
 test('rejects symlink dictionaries in the worktree and in tracked snapshots', (t) => {
   const root = fixture(t);
-  const link = 'apps/docs/src/lib/link-translations.ts';
+  const link = 'apps/docs/src/lib/constants/link-translations.ts';
   symlinkSync('not-found-translations.ts', join(root, link));
   git(root, 'add', '--', link);
   git(root, 'commit', '-qm', 'symlink fixture');
