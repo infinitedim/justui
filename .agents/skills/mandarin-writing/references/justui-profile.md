@@ -1,6 +1,6 @@
 # JustUI Simplified Chinese
 
-Start in the repo root. `apps/docs/src/lib/i18n.ts` defines `cn` as the route
+Start in the repo root. `apps/docs/src/lib/constants/i18n.ts` defines `cn` as the route
 and content slug and `zh-Hans` as the HTML language tag. Read the English
 counterpart in `apps/docs/content/docs/en/` and the target in `cn/`. Source UI
 copy lives in the existing translation dictionaries and layout translation
@@ -14,7 +14,7 @@ overrides.
   that has runtime meaning. Keep frontmatter keys and verify page and link
   routes. For MDX tabs, the localized labels in `Tabs.items` must match the
   corresponding `Tab.value` within their own group. Check literal template
-  fields against `apps/docs/src/lib/format-message.ts`.
+  fields against `apps/docs/src/lib/helpers/format-message.ts`.
 - Use genuine docs or product wording as evidence for shared terms. Preserve
   user-visible names such as `Part 404` when they identify the same thing.
 
@@ -23,8 +23,8 @@ overrides.
 From the repository root, run the mode appropriate to the task.
 
 ```sh
-node .agents/skills/mandarin-writing/scripts/check-justui-copy.mjs --changed
-node .agents/skills/mandarin-writing/scripts/check-justui-copy.mjs --ref HEAD
+bun .agents/skills/mandarin-writing/scripts/check-justui-copy.mts --changed
+bun .agents/skills/mandarin-writing/scripts/check-justui-copy.mts --ref HEAD
 ```
 
 `--changed` reviews relevant staged, unstaged, deleted, and untracked copy

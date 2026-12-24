@@ -3,10 +3,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const checker = fileURLToPath(new URL('../check-indonesian-copy.mjs', import.meta.url));
+const checker = fileURLToPath(new URL('../check-indonesian-copy.mts', import.meta.url));
 const docs = fileURLToPath(new URL('../../../../../apps/docs/', import.meta.url));
 const enPage = 'apps/docs/content/docs/en/button.mdx';
 const idPage = 'apps/docs/content/docs/id/button.mdx';
@@ -15,11 +15,11 @@ const layout = 'apps/docs/src/lib/constants/layout-translations.ts';
 const charset = 'test/ascii-purity.test.ts';
 const formatter = 'src/lib/helpers/format-message.ts';
 
-function page(title, description, body) {
+function page(title: string, description: string, body: string) {
   return `---\ntitle: ${title}\ndescription: ${description}\n---\n\n${body}\n`;
 }
 
-function button(locale) {
+function button(locale: string) {
   const id = locale === 'id';
   const title = id ? 'Tombol' : 'Button';
   const tab = id ? 'Kode' : 'Code';
@@ -57,7 +57,7 @@ const overrides = `export const translations = {
   cn: { displayName: "\u7b80\u4f53\u4e2d\u6587", search: "\u641c\u7d22 {name}" },
 };\n`;
 
-function git(root, ...args) {
+function git(root: string, ...args: string[]) {
   return execFileSync('git', [
     '-c', 'core.hooksPath=/dev/null',
     '-c', 'user.name=Validator Fixture',
@@ -67,13 +67,13 @@ function git(root, ...args) {
   ], { cwd: root, stdio: 'pipe' });
 }
 
-function write(root, file, data) {
+function write(root: string, file: string, data: string | Buffer) {
   const path = join(root, file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, data);
 }
 
-function fixture(t, withDeps = true) {
+function fixture(t: TestContext, withDeps = true) {
   const root = mkdtempSync(join(tmpdir(), 'justui-indonesian-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   git(root, 'init', '-q');
@@ -94,7 +94,7 @@ function fixture(t, withDeps = true) {
   return root;
 }
 
-function check(root, expected, ...args) {
+function check(root: string, expected: number, ...args: string[]) {
   const result = spawnSync(process.execPath, [checker, ...args], {
     cwd: root, encoding: 'utf8', timeout: 20_000,
   });
@@ -272,7 +272,8 @@ test('snapshot audit leaves missing partial-clone blobs unavailable', (t) => {
 test('checker detects moved code fences and changed inline JustUI commands', (t) => {
   const root = fixture(t);
   const source = button('id');
-  const fence = source.match(/~~~sh[\s\S]*?~~~/)[0];
+  const fence = source.match(/~~~sh[\s\S]*?~~~/)?.[0];
+  assert.ok(fence);
   write(root, idPage, source.replace(fence, '').replace('</Tabs>', `</Tabs>\n\n${fence}`));
   assert.match(check(root, 1, '--changed'), /Changed MDX fences/);
 
@@ -292,18 +293,18 @@ test('layout retains the en contract on shared fields and id MDX uses the JustUI
 
 test('absolute docs links must reach a page or the component catalog', (t) => {
   const root = fixture(t);
-  for (const [locale, path] of [['en', enPage], ['id', idPage]]) {
+  for (const [locale, path] of [['en', enPage], ['id', idPage]] as const) {
     write(root, path, button(locale).replace(`/${locale}/docs/guide`, `/${locale}/docs/absent`));
   }
   assert.match(check(root, 1, '--changed'), /Broken locale docs link/);
   write(root, enPage, button('en').replace('/en/docs/guide', '/docs/guide'));
   write(root, idPage, button('id').replace('/id/docs/guide', '/docs/guide'));
   check(root, 0, '--changed');
-  for (const [locale, path] of [['en', enPage], ['id', idPage]]) {
+  for (const [locale, path] of [['en', enPage], ['id', idPage]] as const) {
     write(root, path, button(locale).replace(`/${locale}/docs/guide`, '/docs/absent'));
   }
   assert.match(check(root, 1, '--changed'), /Broken locale docs link/);
-  for (const [locale, path] of [['en', enPage], ['id', idPage]]) {
+  for (const [locale, path] of [['en', enPage], ['id', idPage]] as const) {
     write(root, path, button(locale).replace(`/${locale}/docs/guide`, `/${locale}/docs/components`));
   }
   write(root, 'apps/docs/src/app/[lang]/docs/components/page.tsx', 'export default function Page() { return null; }\n');

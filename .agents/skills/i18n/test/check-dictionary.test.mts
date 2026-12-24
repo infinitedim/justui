@@ -3,10 +3,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const checker = fileURLToPath(new URL('../scripts/check-dictionary.mjs', import.meta.url));
+const checker = fileURLToPath(new URL('../scripts/check-dictionary.mts', import.meta.url));
 const docs = fileURLToPath(new URL('../../../../apps/docs/', import.meta.url));
 const dictionary = 'apps/docs/src/lib/constants/not-found-translations.ts';
 const charset = 'test/ascii-purity.test.ts';
@@ -17,7 +17,7 @@ const validDictionary = `export const translations = {
   cn: { title: '\u9875\u9762\u4e0d\u5b58\u5728', runnerNote: '{first} - {last}' },
 };`;
 
-function git(root, ...args) {
+function git(root: string, ...args: string[]) {
   return execFileSync('git', [
     '-c', 'core.hooksPath=/dev/null',
     '-c', 'user.name=Validator Fixture',
@@ -27,13 +27,13 @@ function git(root, ...args) {
   ], { cwd: root, stdio: 'pipe' });
 }
 
-function write(root, file, data) {
+function write(root: string, file: string, data: string | Buffer) {
   const path = join(root, file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, data);
 }
 
-function fixture(t, source = validDictionary) {
+function fixture(t: TestContext, source = validDictionary) {
   const root = mkdtempSync(join(tmpdir(), 'justui-dictionary-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   git(root, 'init', '-q');
@@ -51,7 +51,7 @@ function fixture(t, source = validDictionary) {
   return root;
 }
 
-function check(root, expected, ...args) {
+function check(root: string, expected: number, ...args: string[]) {
   const result = spawnSync(process.execPath, [checker, ...args], {
     cwd: root, encoding: 'utf8', timeout: 20_000,
   });

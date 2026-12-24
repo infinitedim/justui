@@ -1,13 +1,16 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
+import type { Diagnostic, ReadFile, Report } from "../../english-writing/scripts/lib/mdx-types.mts";
+import type { WritingContracts } from "../../english-writing/scripts/lib/contracts.mts";
+import type { MdxParser } from "../../english-writing/scripts/lib/mdx-types.mts";
 import { execFileSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
-import { loadTypeScriptParser } from '../../mandarin-writing/scripts/lib/contracts.mjs';
+import { loadTypeScriptParser } from '../../mandarin-writing/scripts/lib/contracts.mts';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
-import { readContracts } from '../../english-writing/scripts/lib/contracts.mjs';
-import { loadMdxParser } from '../../english-writing/scripts/lib/mdx.mjs';
-import { auditDictionary } from './lib/dictionary.mjs';
-import { auditMdx, catalogPage } from './lib/mdx.mjs';
+import { readContracts } from '../../english-writing/scripts/lib/contracts.mts';
+import { loadMdxParser } from '../../english-writing/scripts/lib/mdx.mts';
+import { auditDictionary } from './lib/dictionary.mts';
+import { auditMdx, catalogPage } from './lib/mdx.mts';
 
 const docs = 'apps/docs';
 const content = `${docs}/content/docs`;
@@ -17,17 +20,17 @@ const formatters = [`${docs}/src/lib/helpers/format-message.ts`, `${docs}/src/li
 const inputLimitMiB = 8;
 const inputLimit = inputLimitMiB * 1024 * 1024;
 const scope = [`${content}/en`, `${content}/id`, `${docs}/src/lib`, charsetTest];
-const usage = 'Usage: node check-indonesian-copy.mjs --changed | --ref <commit> [--strict]';
-const isDictionary = (file) =>
+const usage = 'Usage: bun check-indonesian-copy.mts --changed | --ref <commit> [--strict]';
+const isDictionary = (file: string) =>
   layouts.includes(file) || /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file);
-const isPage = (file) => /^apps\/docs\/content\/docs\/(?:en|id)\/.+\.mdx$/s.test(file);
-const nulPaths = (value) => value.toString('utf8').split('\0').filter(Boolean);
-const diagnosticText = (value) => JSON.stringify(String(value ?? '')).replace(
+const isPage = (file: string) => /^apps\/docs\/content\/docs\/(?:en|id)\/.+\.mdx$/s.test(file);
+const nulPaths = (value: Buffer) => value.toString('utf8').split('\0').filter(Boolean);
+const diagnosticText = (value: unknown) => JSON.stringify(String(value ?? '')).replace(
   /[^\x20-\x7e]/g,
   (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
 );
 
-function git(cwd, args) {
+function git(cwd: string, args: string[]) {
   const options = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'diff.autoRefreshIndex=false'];
   return execFileSync('git', [...options, ...args], {
     cwd,
@@ -37,14 +40,14 @@ function git(cwd, args) {
   });
 }
 
-function verifyWorktreeSegments(root, file) {
+function verifyWorktreeSegments(root: string, file: string) {
   const parts = file.split('/');
   if (parts.some((part) => !part || part === '.' || part === '..')) {
     throw new Error('Expected a path inside the repository');
   }
   let cur = root;
-  for (let i = 0; i < parts.length; i++) {
-    cur = join(cur, parts[i]);
+  for (const [i, part] of parts.entries()) {
+    cur = join(cur, part);
     const st = lstatSync(cur, { throwIfNoEntry: false });
     if (!st) return 'missing';
     if (st.isSymbolicLink()) throw new Error('Expected a regular file without symlinks');
@@ -53,12 +56,12 @@ function verifyWorktreeSegments(root, file) {
   return 'ok';
 }
 
-function checkInputSize(size) {
+function checkInputSize(size: number) {
   if (!Number.isSafeInteger(size) || size < 0) throw new Error('Invalid input size');
   if (size > inputLimit) throw new Error(`File exceeds the ${inputLimitMiB} MiB input limit`);
 }
 
-function readWorktreeFile(path) {
+function readWorktreeFile(path: string) {
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
   const fd = openSync(path, flags);
   try {
@@ -80,8 +83,8 @@ function readWorktreeFile(path) {
   }
 }
 
-function worktreeReaders(root) {
-  const regularPath = (file) => {
+function worktreeReaders(root: string) {
+  const regularPath = (file: string) => {
     const status = verifyWorktreeSegments(root, file);
     if (status === 'missing' || status === 'notdir') return null;
     const fullPath = join(root, file);
@@ -95,39 +98,40 @@ function worktreeReaders(root) {
       }
       return fullPath;
     } catch (error) {
-      if ((error.code === 'ENOENT' || error.code === 'ENOTDIR') && verifyWorktreeSegments(root, file) !== 'ok') {
+      if ((error instanceof Error && 'code' in error &&
+          (error.code === 'ENOENT' || error.code === 'ENOTDIR')) && verifyWorktreeSegments(root, file) !== 'ok') {
         return null;
       }
       throw error;
     }
   };
   return {
-    exists: (file) => regularPath(file) !== null,
-    read: (file) => {
+    exists: (file: string) => regularPath(file) !== null,
+    read: (file: string) => {
       const path = regularPath(file);
       return path === null ? null : readWorktreeFile(path);
     },
   };
 }
 
-function snapshotReaders(root, ref) {
+function snapshotReaders(root: string, ref: string) {
   const paths = new Map(nulPaths(git(root, ['ls-tree', '-r', '-z', ref, '--', ...scope, catalogPage]))
     .map((entry) => {
       const tab = entry.indexOf('\t');
       return [entry.slice(tab + 1), entry.slice(0, tab).split(' ')];
     }));
-  const regularBlob = (file) => {
+  const regularBlob = (file: string) => {
     const [mode, type, object] = paths.get(file) ?? [];
     if (!mode) return null;
-    if (type !== 'blob' || !['100644', '100755'].includes(mode)) {
+    if (!object || type !== 'blob' || !['100644', '100755'].includes(mode)) {
       throw new Error('Expected a regular file in the snapshot');
     }
     return object;
   };
   return {
     files: [...paths.keys()],
-    exists: (file) => regularBlob(file) !== null,
-    read: (file) => {
+    exists: (file: string) => regularBlob(file) !== null,
+    read: (file: string) => {
       const object = regularBlob(file);
       if (object === null) return null;
       const size = git(root, ['cat-file', '-s', object]).toString('ascii').trim();
@@ -137,14 +141,14 @@ function snapshotReaders(root, ref) {
   };
 }
 
-function selectInputs(root, ref) {
+function selectInputs(root: string, ref?: string) {
   if (ref) return snapshotReaders(root, ref);
   const diff = ['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv'];
   const staged = nulPaths(git(root, [...diff, '--cached', 'HEAD', '--', ...scope]));
   const unstaged = nulPaths(git(root, [...diff, '--', ...scope]));
   const untracked = nulPaths(git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...scope]));
   const files = new Set([...staged, ...unstaged, ...untracked]);
-  if (files.has(charsetTest) || formatters.some((file) => files.has(file))) {
+  if (files.has(charsetTest) || formatters.some((file: string) => files.has(file))) {
     for (const file of nulPaths(git(root, ['ls-files', '--cached', '-z', '--', ...scope]))) {
       files.add(file);
     }
@@ -152,7 +156,7 @@ function selectInputs(root, ref) {
   return { files: [...files], ...worktreeReaders(root) };
 }
 
-async function tryCheck(report, file, check) {
+async function tryCheck(report: Report, file: string, check: () => void | Promise<void>) {
   if (/[^\x20-\x7e]/.test(file)) {
     report('FAIL', file, 'File path contains non-ASCII or control characters');
     return;
@@ -160,14 +164,14 @@ async function tryCheck(report, file, check) {
   try {
     await check();
   } catch (error) {
-    report('UNAVAILABLE', file, error.message);
+    report('UNAVAILABLE', file, error instanceof Error ? error.message : String(error));
   }
 }
 
-function parseArgs(args) {
+function parseArgs(args: string[]) {
   if (args.length === 1 && args[0] === '--help') return { help: true };
-  let mode = null;
-  let refArg = null;
+  let mode: "changed" | "ref" | null = null;
+  let refArg: string | null = null;
   let strict = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -190,14 +194,14 @@ function parseArgs(args) {
   return mode ? { help: false, mode, refArg, strict } : null;
 }
 
-async function inspectDictionary(file, read, contracts, report) {
+async function inspectDictionary(file: string, read: ReadFile, contracts: WritingContracts, report: Report) {
   const bytes = read(file);
   if (!bytes) return;
   contracts.checkEncoding(file.slice(docs.length + 1), bytes, report, file);
   await auditDictionary(contracts, file, bytes.toString('utf8'), layouts.includes(file), report);
 }
 
-function inspectPair(page, { read, exists }, contracts, parser, report) {
+function inspectPair(page: string, { read, exists }: Pick<ReturnType<typeof selectInputs>, "read" | "exists">, contracts: WritingContracts, parser: MdxParser | undefined, report: Report) {
   const enFile = `${content}/en/${page}`;
   const idFile = `${content}/id/${page}`;
   const en = read(enFile);
@@ -209,9 +213,9 @@ function inspectPair(page, { read, exists }, contracts, parser, report) {
   if (en && id && parser) auditMdx(parser, enFile, idFile, en.toString('utf8'), id.toString('utf8'), exists, report);
 }
 
-async function inspect(inputs, contracts, parser, report) {
+async function inspect(inputs: ReturnType<typeof selectInputs>, contracts: WritingContracts, parser: MdxParser | undefined, report: Report) {
   const { files, read } = inputs;
-  const pairs = new Set(files.filter(isPage).map((file) => file.slice(content.length + 4)));
+  const pairs = new Set(files.filter(isPage).map((file: string) => file.slice(content.length + 4)));
   const dictionaries = files.filter(isDictionary);
   for (const file of dictionaries) {
     await tryCheck(report, file, () => inspectDictionary(file, read, contracts, report));
@@ -222,13 +226,13 @@ async function inspect(inputs, contracts, parser, report) {
   return { pairs: pairs.size, dictionaries: dictionaries.length };
 }
 
-function emitSummary(diagnostics, pairs, dictionaries) {
+function emitSummary(diagnostics: Diagnostic[], pairs: number, dictionaries: number) {
   const totals = { FAIL: 0, WARN: 0, UNAVAILABLE: 0 };
   for (const { status, file, message } of diagnostics) {
     totals[status]++;
     if (totals[status] <= 8) console.log(`${status} ${diagnosticText(file)} ${diagnosticText(message)}`);
   }
-  for (const status of ['FAIL', 'WARN', 'UNAVAILABLE']) {
+  for (const status of ['FAIL', 'WARN', 'UNAVAILABLE'] as const) {
     if (totals[status] > 8) console.log(`... ${totals[status] - 8} more ${status} diagnostic(s) omitted`);
   }
   console.log(`Checked ${pairs} en/id MDX pair(s), ${dictionaries} dictionary candidate(s): ` +
@@ -236,7 +240,7 @@ function emitSummary(diagnostics, pairs, dictionaries) {
   return totals.FAIL || totals.UNAVAILABLE ? 1 : 0;
 }
 
-async function main(args) {
+async function main(args: string[]) {
   const parsed = parseArgs(args);
   if (!parsed) {
     console.error(usage);
@@ -260,15 +264,15 @@ async function main(args) {
     }
   }
   const inputs = selectInputs(root, ref);
-  const required = (...paths) => {
+  const required = (...paths: string[]) => {
     for (const file of paths) {
       const bytes = inputs.read(file);
       if (bytes) return bytes.toString('utf8');
     }
     throw new Error(`Missing ${paths.join(' or ')}`);
   };
-  const diagnostics = [];
-  const report = (status, file, message) =>
+  const diagnostics: Diagnostic[] = [];
+  const report: Report = (status, file, message) =>
     diagnostics.push({ status: parsed.strict && status === 'WARN' ? 'FAIL' : status, file, message });
   const packageRequire = createRequire(join(root, docs, 'package.json'));
   const { api, ast } = await loadTypeScriptParser(packageRequire);
@@ -293,6 +297,6 @@ async function main(args) {
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-  console.error(`UNAVAILABLE ${diagnosticText(error.message)}`);
+  console.error(`UNAVAILABLE ${diagnosticText(error instanceof Error ? error.message : String(error))}`);
   process.exitCode = 1;
 }

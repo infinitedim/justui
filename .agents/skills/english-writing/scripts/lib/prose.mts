@@ -1,4 +1,13 @@
-const PROSE_RULES = [
+import type { Heading, Prose, Report } from "./mdx-types.mts";
+
+interface DictionaryEntry {
+  text: string;
+  field: string;
+}
+
+type ProseEntry = string | { text: string; line?: number; field?: string };
+
+const PROSE_RULES: [RegExp, (match: string, location: string) => string][] = [
   [
     /\b(simply|easily|seamlessly|effortlessly|please note(?:\s+that)?|allows you to|in order to|premium aesthetics|maximum performance|very easy)\b/i,
     (match, loc) => `Avoid filler or hype phrasing ("${match}")${loc}`,
@@ -36,37 +45,37 @@ const CONTRACTION_PAIRS = [
   ["cannot", "can't", /\bcan(?:\s+not|not)\b/i, /\bcan't\b/i],
   ["will not", "won't", /\bwill\s+not\b/i, /\bwon't\b/i],
   ["are not", "aren't", /\bare\s+not\b/i, /\baren't\b/i],
-];
+] as const;
 
 const STEP_HEADING = /^Step\s+\d+\s*:/i;
 const BAD_STEP_START =
   /^Step\s+\d+\s*:\s*(?:Setup|Installation|Configuration|Initialization|(?!(?:bring|ring|sing|swing|cling|fling|sling|spring|sting|string|wring)\b)[A-Za-z]+ing)\b/i;
 
-export function stripCodeAndUrls(text) {
+export function stripCodeAndUrls(text: string) {
   return text
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`[^`\n]*`/g, " ")
     .replace(/https?:\/\/\S+/gi, " ");
 }
 
-function stripQuotedSpans(text) {
+function stripQuotedSpans(text: string) {
   return text.replace(/"[^"\n]*"/g, " ").replace(/(^|[\s(])'[^'\n]*'/g, "$1 ");
 }
 
-function formatLocation(where) {
+function formatLocation(where: string | number | undefined) {
   if (typeof where === "number") return ` at line ${where}`;
   if (typeof where === "string" && where.length > 0) return ` in ${where}`;
   return "";
 }
 
-function entryLabel(entry, index) {
+function entryLabel(entry: ProseEntry, index: number) {
   if (typeof entry === "string") return `entry ${index + 1}`;
   if (typeof entry.line === "number") return `line ${entry.line}`;
   if (typeof entry.field === "string") return entry.field;
   return `entry ${index + 1}`;
 }
 
-export function auditHeadings(file, title, headings, report) {
+export function auditHeadings(file: string, title: string, headings: Heading[], report: Report) {
   const normalizedTitle = title.trim().toLowerCase();
   for (const { depth, text, line } of headings) {
     const trimmed = text.trim();
@@ -101,7 +110,12 @@ export function auditHeadings(file, title, headings, report) {
   }
 }
 
-export function auditProseSegment(file, text, where, report) {
+export function auditProseSegment(
+  file: string,
+  text: string,
+  where: string | number | undefined,
+  report: Report,
+) {
   const cleaned = stripCodeAndUrls(text);
   const loc = formatLocation(where);
   for (const [pattern, message] of PROSE_RULES) {
@@ -128,19 +142,23 @@ export function auditProseSegment(file, text, where, report) {
   }
 }
 
-function findFirstMatch(entries, rxIndex) {
-  for (let i = 0; i < entries.length; i++) {
-    const text = typeof entries[i] === "string" ? entries[i] : entries[i].text;
+function findFirstMatch(entries: ProseEntry[], rxIndex: 2 | 3) {
+  for (const [index, entry] of entries.entries()) {
+    const text = typeof entry === "string" ? entry : entry.text;
     const cleaned = stripQuotedSpans(stripCodeAndUrls(text));
     for (const pair of CONTRACTION_PAIRS) {
       const match = pair[rxIndex].exec(cleaned);
-      if (match) return { label: match[0], where: entryLabel(entries[i], i) };
+      if (match) return { label: match[0], where: entryLabel(entry, index) };
     }
   }
   return null;
 }
 
-export function auditContractionConsistency(file, entries, report) {
+export function auditContractionConsistency(
+  file: string,
+  entries: ProseEntry | ProseEntry[],
+  report: Report,
+) {
   const items = Array.isArray(entries) ? entries : [entries];
   const fullHit = findFirstMatch(items, 2);
   const shortHit = findFirstMatch(items, 3);
@@ -153,7 +171,7 @@ export function auditContractionConsistency(file, entries, report) {
   }
 }
 
-export function auditMdxProse(file, extracted, report) {
+export function auditMdxProse(file: string, extracted: Prose, report: Report) {
   auditHeadings(file, extracted.title, extracted.headings, report);
   for (const { line, text } of extracted.segments) {
     auditProseSegment(file, text, line, report);
@@ -170,7 +188,7 @@ export function auditMdxProse(file, extracted, report) {
   }
 }
 
-export function auditDictionaryProse(file, entries, report) {
+export function auditDictionaryProse(file: string, entries: DictionaryEntry[], report: Report) {
   auditContractionConsistency(file, entries, report);
   for (const { field, text } of entries) {
     auditProseSegment(file, text, field, report);

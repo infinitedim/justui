@@ -1,17 +1,24 @@
+import type { Report } from "../../../english-writing/scripts/lib/mdx-types.mts";
+import type { API } from "typescript/async";
+import type { Node, Expression, SourceFile, ObjectLiteralExpression } from "typescript/ast";
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+
+export type TypeScriptAst = typeof import("typescript/ast");
 
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const objectField = Symbol('object');
 const arrayField = Symbol('array');
+type Field = string | typeof objectField | typeof arrayField;
+type Fields = Map<string, Field>;
 
-export async function loadTypeScriptParser(packageRequire) {
-  const { API } = await import(pathToFileURL(packageRequire.resolve('typescript/async')).href);
-  const ast = await import(pathToFileURL(packageRequire.resolve('typescript/ast')).href);
+export async function loadTypeScriptParser(packageRequire: NodeJS.Require) {
+  const { API }: typeof import("typescript/async") = await import(pathToFileURL(packageRequire.resolve('typescript/async')).href);
+  const ast: TypeScriptAst = await import(pathToFileURL(packageRequire.resolve('typescript/ast')).href);
   return { api: new API(), ast };
 }
 
-export async function withSourceFile(api, file, text, read) {
+export async function withSourceFile<T>(api: API, file: string, text: string, read: (source: SourceFile) => T) {
   const lease = await api.createSourceFile(file, text);
   try {
     return read(lease.sourceFile);
@@ -20,19 +27,19 @@ export async function withSourceFile(api, file, text, read) {
   }
 }
 
-function visit(node, fn) {
+function visit(node: Node, fn: (node: Node) => void) {
   fn(node);
   node.forEachChild((child) => visit(child, fn));
 }
 
-function property(ts, member) {
-  if (ts.isPropertyAssignment(member) &&
+function property(ts: TypeScriptAst, member: Node | undefined) {
+  if (member && ts.isPropertyAssignment(member) &&
       (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))) {
     return member.name.text;
   }
 }
 
-function regex(node, source, shape, flags = '') {
+function regex(node: Node | undefined, source: SourceFile, shape: RegExp, flags = '') {
   const literal = node?.getText(source) ?? '';
   const end = literal.lastIndexOf('/');
   const pattern = literal.slice(1, end);
@@ -42,7 +49,7 @@ function regex(node, source, shape, flags = '') {
   return new RegExp(pattern, flags);
 }
 
-function pathMatcher(ts, source, node, pathName) {
+function pathMatcher(ts: TypeScriptAst, source: SourceFile, node: Node, pathName: string): (path: string) => boolean {
   if (ts.isParenthesizedExpression(node)) {
     return pathMatcher(ts, source, node.expression, pathName);
   }
@@ -59,11 +66,11 @@ function pathMatcher(ts, source, node, pathName) {
   if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.arguments.length === 1) {
     const { name, expression: target } = node.expression;
     const [argument] = node.arguments;
-    if (name.text === 'startsWith' && ts.isIdentifier(target) && target.text === pathName && ts.isStringLiteral(argument)) {
+    if (name.text === 'startsWith' && ts.isIdentifier(target) && target.text === pathName && argument && ts.isStringLiteral(argument)) {
       const { text } = argument;
       return (path) => path.startsWith(text);
     }
-    if (name.text === 'test' && ts.isRegularExpressionLiteral(target) && ts.isIdentifier(argument) && argument.text === pathName) {
+    if (name.text === 'test' && ts.isRegularExpressionLiteral(target) && argument && ts.isIdentifier(argument) && argument.text === pathName) {
       const pattern = regex(target, source, /^\^(?:[a-z0-9_-]|\\[/.])+(?:\[[a-z-]+\]\+(?:[a-z0-9_-]|\\[/.])*)?\$$/);
       return (path) => pattern.test(path);
     }
@@ -71,13 +78,13 @@ function pathMatcher(ts, source, node, pathName) {
   throw new Error('Unsupported allowsChineseUtf8 expression in the canonical test');
 }
 
-function charsetRules(api, ts, text) {
+function charsetRules(api: API, ts: TypeScriptAst, text: string) {
   return withSourceFile(api, 'ascii-purity.test.ts', text, (source) => {
-    const allow = source.statements.find((node) =>
-      ts.isFunctionDeclaration(node) && node.name?.text === 'allowsChineseUtf8');
+    const allow = source.statements.filter(ts.isFunctionDeclaration).find((node) =>
+      node.name?.text === 'allowsChineseUtf8');
     const name = allow?.parameters[0]?.name;
     const statement = allow?.body?.statements[0];
-    if (!name || !ts.isIdentifier(name) || !statement || allow.body.statements.length !== 1 ||
+    if (!allow?.body || !name || !ts.isIdentifier(name) || !statement || allow.body.statements.length !== 1 ||
         !ts.isReturnStatement(statement) || !statement.expression) {
       throw new Error('Missing or unsupported allowsChineseUtf8 in the canonical test');
     }
@@ -91,16 +98,17 @@ function charsetRules(api, ts, text) {
   });
 }
 
-function placeholderPattern(api, ts, text) {
+function placeholderPattern(api: API, ts: TypeScriptAst, text: string) {
   return withSourceFile(api, 'format-message.ts', text, (source) => {
     const declaration = source.statements.find((node) =>
       ts.isFunctionDeclaration(node) && node.name?.text === 'formatMessage');
-    const matches = [];
+    const matches: Node[] = [];
     if (declaration) {
       visit(declaration, (node) => {
         if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
             node.expression.name.text === 'replace' && node.arguments.length) {
-          matches.push(node.arguments[0]);
+          const [argument] = node.arguments;
+        if (argument) matches.push(argument);
         }
       });
     }
@@ -109,10 +117,10 @@ function placeholderPattern(api, ts, text) {
   });
 }
 
-export async function readContracts(api, ts, charsetText, formatterText) {
+export async function readContracts(api: API, ts: TypeScriptAst, charsetText: string, formatterText: string) {
   const { allows, excludes } = await charsetRules(api, ts, charsetText);
   const placeholders = await placeholderPattern(api, ts, formatterText);
-  const checkEncoding = (file, bytes, report, path) => {
+  const checkEncoding = (file: string, bytes: Buffer, report: Report, path: string) => {
     if (!allows(file)) {
       if (bytes.some((byte) => byte > 127)) report('FAIL', path, 'Contains non-ASCII bytes');
       return;
@@ -126,14 +134,14 @@ export async function readContracts(api, ts, charsetText, formatterText) {
     }
     const bad = excludes.exec(decoded);
     if (bad) {
-      const point = bad[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+      const point = (bad[0].codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0');
       report('FAIL', path, `Disallowed Unicode U+${point} at offset ${bad.index}`);
     }
   };
   return { api, ts, placeholders, checkEncoding };
 }
 
-function unwrap(ts, node) {
+function unwrap(ts: TypeScriptAst, node: Expression) {
   while (
     node &&
     (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node))
@@ -143,26 +151,28 @@ function unwrap(ts, node) {
   return node;
 }
 
-function localeTables(ts, source, primary) {
-  const tables = [];
+function localeTables(ts: TypeScriptAst, source: SourceFile, primary: string) {
+  const tables: Map<string | undefined, ObjectLiteralExpression>[] = [];
   visit(source, (node) => {
     if (!ts.isObjectLiteralExpression(node)) return;
-    const objects = new Map(node.properties
-      .filter((member) => ts.isPropertyAssignment(member))
-      .map((member) => [property(ts, member), unwrap(ts, member.initializer)])
-      .filter(([, initializer]) => ts.isObjectLiteralExpression(initializer)));
+    const objects = new Map<string | undefined, ObjectLiteralExpression>();
+    for (const member of node.properties) {
+      if (!ts.isPropertyAssignment(member)) continue;
+      const value = unwrap(ts, member.initializer);
+      if (ts.isObjectLiteralExpression(value)) objects.set(property(ts, member), value);
+    }
     if (objects.has(primary) && objects.has('cn')) {
       const keys = node.properties.map((member) => property(ts, member));
       if (keys.includes(undefined) || new Set(keys).size !== keys.length) {
         throw new Error('Unsupported or duplicate locale property');
       }
-      tables.push([objects.get(primary), objects.get('cn')]);
+      tables.push(objects);
     }
   });
   return tables;
 }
 
-function flatten(ts, node, target, path = []) {
+function flatten(ts: TypeScriptAst, node: Expression, target: Fields, path: (string | number)[] = []) {
   const value = unwrap(ts, node);
   const field = JSON.stringify(path);
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
@@ -178,6 +188,7 @@ function flatten(ts, node, target, path = []) {
   target.set(field, objectField);
   const used = new Set();
   for (const member of value.properties) {
+    if (!ts.isPropertyAssignment(member)) throw new Error("Unsupported or duplicate dictionary property");
     const key = property(ts, member);
     if (key === undefined || used.has(key)) throw new Error('Unsupported or duplicate dictionary property');
     used.add(key);
@@ -185,7 +196,7 @@ function flatten(ts, node, target, path = []) {
   }
 }
 
-export async function auditDictionary({ api, ts, placeholders }, file, text, partialEnglish, report) {
+export async function auditDictionary({ api, ts, placeholders }: WritingContracts, file: string, text: string, partialEnglish: boolean, report: Report) {
   const { diagnostics } = await api.transpileModule(text, { fileName: file, reportDiagnostics: true });
   if (diagnostics?.length) {
     report('FAIL', file, 'Invalid TypeScript in dictionary');
@@ -193,15 +204,22 @@ export async function auditDictionary({ api, ts, placeholders }, file, text, par
   }
   const [from, to] = await withSourceFile(api, file, text, (source) => {
     const tables = localeTables(ts, source, partialEnglish ? 'id' : 'en');
-    if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
-    return tables[0].map((node) => {
-      const fields = new Map();
+    if (tables.length !== 1 || !tables[0]) throw new Error('Expected one supported locale dictionary');
+    const table = tables[0];
+    const primary = table?.get(partialEnglish ? 'id' : 'en');
+    const chinese = table?.get('cn');
+    if (!primary || !chinese) throw new Error('Expected one supported locale dictionary');
+    const fieldMaps = [primary, chinese].map((node) => {
+      const fields: Fields = new Map();
       flatten(ts, node, fields);
       return fields;
     });
+    const [from, to] = fieldMaps;
+    if (!from || !to) throw new Error("Expected two dictionary field maps");
+    return [from, to] as const;
   });
 
-  const tokens = (value) => typeof value === 'string' ? (value.match(placeholders) ?? []).sort() : value;
+  const tokens = (value: Field | undefined) => typeof value === 'string' ? (value.match(placeholders) ?? []).sort() : value;
   for (const field of new Set([...from.keys(), ...to.keys()])) {
     if (!from.has(field) || !to.has(field)) {
       report('FAIL', file, `Missing dictionary field ${field} in ${to.has(field) ? 'source' : 'cn'}`);
@@ -210,3 +228,5 @@ export async function auditDictionary({ api, ts, placeholders }, file, text, par
     }
   }
 }
+
+export type WritingContracts = Awaited<ReturnType<typeof readContracts>>;

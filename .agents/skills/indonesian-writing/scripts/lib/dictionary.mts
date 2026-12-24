@@ -1,32 +1,39 @@
+import type { Report } from "../../../english-writing/scripts/lib/mdx-types.mts";
+import type { TypeScriptAst } from "../../../mandarin-writing/scripts/lib/contracts.mts";
+import type { WritingContracts } from "../../../english-writing/scripts/lib/contracts.mts";
+import type { Node, Expression, SourceFile, ObjectLiteralExpression } from "typescript/ast";
 import { isDeepStrictEqual } from 'node:util';
-import { withSourceFile } from '../../../mandarin-writing/scripts/lib/contracts.mjs';
-import { auditProse } from './prose.mjs';
+import { withSourceFile } from '../../../mandarin-writing/scripts/lib/contracts.mts';
+import { auditProse } from './prose.mts';
 
 const objectField = Symbol('object');
 const arrayField = Symbol('array');
+type Field = string | typeof objectField | typeof arrayField;
+type Fields = Map<string, Field>;
 const MAX_AST_DEPTH = 256;
 const autonymFile = /^apps\/docs\/src\/lib\/(?:constants\/)?site-translations\.ts$/;
 const autonymField = '["localeNames","cn"]';
 
-function visit(rootNode, fn) {
-  const stack = [rootNode];
+function visit(rootNode: Node, fn: (node: Node) => void) {
+  const stack: Node[] = [rootNode];
   while (stack.length > 0) {
     const node = stack.pop();
+    if (!node) break;
     fn(node);
-    const children = [];
+    const children: Node[] = [];
     node.forEachChild((child) => { children.push(child); });
-    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    for (const child of children.reverse()) stack.push(child);
   }
 }
 
-function property(ts, member) {
-  if (ts.isPropertyAssignment(member) &&
+function property(ts: TypeScriptAst, member: Node | undefined) {
+  if (member && ts.isPropertyAssignment(member) &&
       (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))) {
     return member.name.text;
   }
 }
 
-function unwrap(ts, node) {
+function unwrap(ts: TypeScriptAst, node: Expression) {
   while (
     node &&
     (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node))
@@ -36,14 +43,16 @@ function unwrap(ts, node) {
   return node;
 }
 
-function localeTables(ts, source) {
-  const tables = [];
+function localeTables(ts: TypeScriptAst, source: SourceFile) {
+  const tables: Map<string | undefined, ObjectLiteralExpression>[] = [];
   visit(source, (node) => {
     if (!ts.isObjectLiteralExpression(node)) return;
-    const objects = new Map(node.properties
-      .filter((member) => ts.isPropertyAssignment(member))
-      .map((member) => [property(ts, member), unwrap(ts, member.initializer)])
-      .filter(([, initializer]) => ts.isObjectLiteralExpression(initializer)));
+    const objects = new Map<string | undefined, ObjectLiteralExpression>();
+    for (const member of node.properties) {
+      if (!ts.isPropertyAssignment(member)) continue;
+      const value = unwrap(ts, member.initializer);
+      if (ts.isObjectLiteralExpression(value)) objects.set(property(ts, member), value);
+    }
     if (['en', 'id', 'cn'].filter((locale) => objects.has(locale)).length >= 2) {
       const keys = node.properties.map((member) => property(ts, member));
       if (keys.includes(undefined) || new Set(keys).size !== keys.length) {
@@ -55,10 +64,11 @@ function localeTables(ts, source) {
   return tables;
 }
 
-function flatten(ts, rootNode, target, file, report) {
-  const stack = [{ node: rootNode, path: [], depth: 0 }];
+function flatten(ts: TypeScriptAst, rootNode: Expression, target: Fields, file: string, report: Report) {
+  const stack: { node: Expression; path: (string | number)[]; depth: number }[] = [{ node: rootNode, path: [], depth: 0 }];
   while (stack.length > 0) {
     const current = stack.pop();
+    if (!current) break;
     if (current.depth > MAX_AST_DEPTH) {
       report('FAIL', file, `Dictionary AST nesting depth exceeds ${MAX_AST_DEPTH}`);
       return false;
@@ -72,7 +82,9 @@ function flatten(ts, rootNode, target, file, report) {
     if (ts.isArrayLiteralExpression(value)) {
       target.set(field, arrayField);
       for (let i = value.elements.length - 1; i >= 0; i--) {
-        stack.push({ node: value.elements[i], path: [...current.path, i], depth: current.depth + 1 });
+        const element = value.elements[i];
+        if (!element) continue;
+        stack.push({ node: element, path: [...current.path, i], depth: current.depth + 1 });
       }
       continue;
     }
@@ -81,6 +93,7 @@ function flatten(ts, rootNode, target, file, report) {
     const used = new Set();
     for (let i = value.properties.length - 1; i >= 0; i--) {
       const member = value.properties[i];
+      if (!member || !ts.isPropertyAssignment(member)) throw new Error("Unsupported or duplicate dictionary property");
       const key = property(ts, member);
       if (key === undefined || used.has(key)) throw new Error('Unsupported or duplicate dictionary property');
       used.add(key);
@@ -90,8 +103,8 @@ function flatten(ts, rootNode, target, file, report) {
   return true;
 }
 
-function compareFields(source, target, { sourceLocale, partial = false, placeholders, file, report }) {
-  const tokens = (value) => typeof value === 'string' ? (value.match(placeholders) ?? []).sort() : value;
+function compareFields(source: Fields, target: Fields, { sourceLocale, partial = false, placeholders, file, report }: { sourceLocale: string; partial?: boolean; placeholders: RegExp; file: string; report: Report }) {
+  const tokens = (value: Field | undefined) => typeof value === 'string' ? (value.match(placeholders) ?? []).sort() : value;
   const fields = partial ? source.keys() : new Set([...source.keys(), ...target.keys()]);
   for (const field of fields) {
     if (!source.has(field) || !target.has(field)) {
@@ -102,7 +115,7 @@ function compareFields(source, target, { sourceLocale, partial = false, placehol
   }
 }
 
-export async function auditDictionary({ api, ts, placeholders }, file, text, partialEnglish, report) {
+export async function auditDictionary({ api, ts, placeholders }: WritingContracts, file: string, text: string, partialEnglish: boolean, report: Report) {
   try {
     const { diagnostics } = await api.transpileModule(text, { fileName: file, reportDiagnostics: true });
     if (diagnostics?.length) {
@@ -117,23 +130,26 @@ export async function auditDictionary({ api, ts, placeholders }, file, text, par
   }
 }
 
-function auditDictionarySource(ts, source, placeholders, file, partialEnglish, report) {
+function auditDictionarySource(ts: TypeScriptAst, source: SourceFile, placeholders: RegExp, file: string, partialEnglish: boolean, report: Report) {
   const tables = localeTables(ts, source);
-  if (tables.length !== 1) throw new Error('Expected one supported locale dictionary');
-  const table = tables[0];
+  if (tables.length !== 1 || !tables[0]) throw new Error('Expected one supported locale dictionary');
+  const [table] = tables;
   const sourceLocale = partialEnglish ? 'cn' : 'en';
-  if (!table.has('en') || !table.has(sourceLocale) || !table.has('id')) {
+  const en = table?.get('en');
+  const sourceTable = table?.get(sourceLocale);
+  const id = table?.get('id');
+  if (!en || !sourceTable || !id) {
     report('FAIL', file, `Expected dictionary entries for ${partialEnglish ? 'en, cn, and id' : 'en and id'}`);
     return;
   }
-  const sourceFields = new Map();
-  const idFields = new Map();
-  if (!flatten(ts, table.get(sourceLocale), sourceFields, file, report) ||
-      !flatten(ts, table.get('id'), idFields, file, report)) return;
+  const sourceFields: Fields = new Map();
+  const idFields: Fields = new Map();
+  if (!flatten(ts, sourceTable, sourceFields, file, report) ||
+      !flatten(ts, id, idFields, file, report)) return;
   compareFields(sourceFields, idFields, { sourceLocale, placeholders, file, report });
   if (partialEnglish) {
-    const enFields = new Map();
-    if (!flatten(ts, table.get('en'), enFields, file, report)) return;
+    const enFields: Fields = new Map();
+    if (!flatten(ts, en, enFields, file, report)) return;
     compareFields(enFields, idFields, { sourceLocale: 'en', partial: true, placeholders, file, report });
   }
   for (const [field, value] of idFields) {

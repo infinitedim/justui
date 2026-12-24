@@ -35,6 +35,6 @@ plain prose or copy in a UTF-8 locale. Use the appropriate encoding at the
 destination.
 
 For JustUI file changes or snapshot audits, use the
-[read-only checker](scripts/check-justui-copy.mjs) as described in the
+[read-only checker](scripts/check-justui-copy.mts) as described in the
 [JustUI profile](references/justui-profile.md). Use editorial judgment for
 style findings and the canonical tests for repo-wide verification.

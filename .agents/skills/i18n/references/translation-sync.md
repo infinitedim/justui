@@ -74,9 +74,9 @@ Use `--ref HEAD` in any checker to inspect the tracked snapshot, or choose
 `--changed` for the working changes.
 
 ```sh
-node .agents/skills/english-writing/scripts/check-english-copy.mjs --changed
-node .agents/skills/indonesian-writing/scripts/check-indonesian-copy.mjs --changed
-node .agents/skills/mandarin-writing/scripts/check-justui-copy.mjs --changed
+bun .agents/skills/english-writing/scripts/check-english-copy.mts --changed
+bun .agents/skills/indonesian-writing/scripts/check-indonesian-copy.mts --changed
+bun .agents/skills/mandarin-writing/scripts/check-justui-copy.mts --changed
 ```
 
 These checkers cover structural signals such as encoding, dictionary keys,
@@ -90,13 +90,14 @@ the worktree, including an unchanged or untracked dictionary. Add `--ref` to
 read the tracked dictionary and contract files from a Git commit.
 
 ```sh
-node .agents/skills/i18n/scripts/check-dictionary.mjs --file apps/docs/src/lib/not-found-translations.ts
-node .agents/skills/i18n/scripts/check-dictionary.mjs --file apps/docs/src/lib/not-found-translations.ts --ref HEAD
+bun .agents/skills/i18n/scripts/check-dictionary.mts --file apps/docs/src/lib/constants/not-found-translations.ts
+bun .agents/skills/i18n/scripts/check-dictionary.mts --file apps/docs/src/lib/constants/not-found-translations.ts --ref HEAD
 ```
 
-The focused check accepts `apps/docs/src/lib/*-translations.ts` dictionary
-paths using lowercase letters and hyphens, and `layout.shared.tsx` in the
-same directory. It applies the three child dictionary checks for keys,
+The focused check accepts `apps/docs/src/lib/constants/*-translations.ts` dictionary
+paths using lowercase letters and hyphens, including the layout overrides in
+`layout-translations.ts`. It can also read the legacy dictionary locations in
+Git snapshots. It applies the three child dictionary checks for keys,
 field shapes, placeholder counts, encoding, and supported editorial signals
 to the selected dictionary. It uses TypeScript from the installed docs
 dependencies and accepts regular files up to 8 MiB, including the two

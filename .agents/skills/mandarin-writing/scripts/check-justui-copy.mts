@@ -1,10 +1,13 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
+import type { Diagnostic, ReadFile, Report } from "../../english-writing/scripts/lib/mdx-types.mts";
+import type { WritingContracts } from "./lib/contracts.mts";
+import type { MdxParser } from "../../english-writing/scripts/lib/mdx-types.mts";
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { auditMdx, loadMdxParser } from './lib/mdx.mjs';
-import { auditDictionary, loadTypeScriptParser, readContracts } from './lib/contracts.mjs';
+import { auditMdx, loadMdxParser } from './lib/mdx.mts';
+import { auditDictionary, loadTypeScriptParser, readContracts } from './lib/contracts.mts';
 
 const docs = 'apps/docs';
 const content = `${docs}/content/docs`;
@@ -12,16 +15,16 @@ const layouts = [`${docs}/src/lib/constants/layout-translations.ts`, `${docs}/sr
 const charsetTest = `${docs}/test/ascii-purity.test.ts`;
 const formatters = [`${docs}/src/lib/helpers/format-message.ts`, `${docs}/src/lib/format-message.ts`];
 const scope = [`${content}/en`, `${content}/cn`, `${docs}/src/lib`, charsetTest];
-const isDictionary = (file) =>
+const isDictionary = (file: string) =>
   layouts.includes(file) || /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file);
-const isPage = (file) => /^apps\/docs\/content\/docs\/(?:en|cn)\/.+\.mdx$/s.test(file);
-const nulPaths = (value) => value.toString('utf8').split('\0').filter(Boolean);
-const diagnosticText = (value) => JSON.stringify(value).replace(
+const isPage = (file: string) => /^apps\/docs\/content\/docs\/(?:en|cn)\/.+\.mdx$/s.test(file);
+const nulPaths = (value: Buffer) => value.toString('utf8').split('\0').filter(Boolean);
+const diagnosticText = (value: unknown) => JSON.stringify(String(value ?? "")).replace(
   /[^\x20-\x7e]/g,
   (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
 );
 
-function git(cwd, args) {
+function git(cwd: string, args: string[]) {
   const options = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'diff.autoRefreshIndex=false'];
   return execFileSync('git', [...options, ...args], {
     cwd,
@@ -30,8 +33,8 @@ function git(cwd, args) {
   });
 }
 
-function worktreeReader(root) {
-  return (file) => {
+function worktreeReader(root: string): ReadFile {
+  return (file: string) => {
     const fullPath = join(root, file);
     try {
       const resolved = realpathSync(fullPath);
@@ -40,23 +43,23 @@ function worktreeReader(root) {
       }
       return readFileSync(fullPath);
     } catch (error) {
-      if (error.code === 'ENOENT' && !lstatSync(fullPath, { throwIfNoEntry: false })) return null;
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT' && !lstatSync(fullPath, { throwIfNoEntry: false })) return null;
       throw error;
     }
   };
 }
 
-function selectInputs(root, ref) {
+function selectInputs(root: string, ref?: string) {
   if (ref) {
     const paths = new Map(nulPaths(git(root, ['ls-tree', '-r', '-z', ref, '--', ...scope]))
       .map((entry) => {
         const tab = entry.indexOf('\t');
         return [entry.slice(tab + 1), entry.slice(0, tab).split(' ')];
       }));
-    const read = (file) => {
+    const read = (file: string) => {
       const [mode, type, object] = paths.get(file) ?? [];
       if (!mode) return null;
-      if (type !== 'blob' || !['100644', '100755'].includes(mode)) {
+      if (!object || type !== 'blob' || !['100644', '100755'].includes(mode)) {
         throw new Error('Expected a regular file in the snapshot');
       }
       return git(root, ['cat-file', 'blob', object]);
@@ -69,7 +72,7 @@ function selectInputs(root, ref) {
   ]));
   const untracked = nulPaths(git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...scope]));
   const files = new Set([...changed, ...untracked]);
-  if (files.has(charsetTest) || formatters.some((file) => files.has(file))) {
+  if (files.has(charsetTest) || formatters.some((file: string) => files.has(file))) {
     for (const file of nulPaths(git(root, ['ls-files', '--cached', '-z', '--', ...scope]))) {
       files.add(file);
     }
@@ -77,16 +80,16 @@ function selectInputs(root, ref) {
   return { files: [...files], read };
 }
 
-async function tryCheck(report, file, check) {
+async function tryCheck(report: Report, file: string, check: () => void | Promise<void>) {
   try {
     await check();
   } catch (error) {
-    report('UNAVAILABLE', file, error.message);
+    report('UNAVAILABLE', file, error instanceof Error ? error.message : String(error));
   }
 }
 
-async function inspect(files, read, contracts, parser, report) {
-  const pairs = new Set(files.filter(isPage).map((file) => file.slice(content.length + 4)));
+async function inspect(files: string[], read: ReadFile, contracts: WritingContracts, parser: MdxParser | undefined, report: Report) {
+  const pairs = new Set(files.filter(isPage).map((file: string) => file.slice(content.length + 4)));
   const dictionaries = files.filter(isDictionary);
   for (const file of dictionaries) {
     await tryCheck(report, file, async () => {
@@ -112,14 +115,14 @@ async function inspect(files, read, contracts, parser, report) {
   return { pairs: pairs.size, dictionaries: dictionaries.length };
 }
 
-async function main(args) {
-  const usage = 'Usage: node check-justui-copy.mjs --changed | --ref <commit>';
+async function main(args: string[]) {
+  const usage = 'Usage: bun check-justui-copy.mts --changed | --ref <commit>';
   if (args.length === 1 && args[0] === '--help') {
     console.log(usage);
     return 0;
   }
   const changed = args.length === 1 && args[0] === '--changed';
-  const snapshot = args.length === 2 && args[0] === '--ref' && !args[1].startsWith('-');
+  const snapshot = args.length === 2 && args[0] === '--ref' && args[1] !== undefined && !args[1].startsWith('-');
   if (!changed && !snapshot) {
     console.error(usage);
     return 2;
@@ -137,15 +140,15 @@ async function main(args) {
   }
 
   const { files, read } = selectInputs(root, ref);
-  const required = (...paths) => {
+  const required = (...paths: string[]) => {
     for (const file of paths) {
       const bytes = read(file);
       if (bytes) return bytes.toString('utf8');
     }
     throw new Error(`Missing ${paths.join(' or ')}`);
   };
-  const diagnostics = [];
-  const report = (status, file, message) => diagnostics.push({ status, file, message });
+  const diagnostics: Diagnostic[] = [];
+  const report: Report = (status, file, message) => diagnostics.push({ status, file, message });
   const packageRequire = createRequire(join(root, docs, 'package.json'));
   const { api, ast } = await loadTypeScriptParser(packageRequire);
   let inspected;
@@ -170,7 +173,7 @@ async function main(args) {
     totals[status]++;
     if (totals[status] <= 8) console.log(`${status} ${diagnosticText(file)} ${diagnosticText(message)}`);
   }
-  for (const status of ['FAIL', 'WARN', 'UNAVAILABLE']) {
+  for (const status of ['FAIL', 'WARN', 'UNAVAILABLE'] as const) {
     if (totals[status] > 8) console.log(`... ${totals[status] - 8} more ${status} diagnostic(s) omitted`);
   }
   console.log(`Checked ${pairs} MDX pair(s), ${dictionaries} dictionary candidate(s): ` +
@@ -181,6 +184,6 @@ async function main(args) {
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-  console.error(`UNAVAILABLE ${diagnosticText(error.message)}`);
+  console.error(`UNAVAILABLE ${diagnosticText(error instanceof Error ? error.message : String(error))}`);
   process.exitCode = 1;
 }

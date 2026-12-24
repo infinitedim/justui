@@ -1,12 +1,15 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
+import type { Diagnostic, ReadFile, Report } from "./lib/mdx-types.mts";
+import type { WritingContracts } from "./lib/contracts.mts";
+import type { MdxParser } from "./lib/mdx-types.mts";
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { loadTypeScriptParser } from "../../mandarin-writing/scripts/lib/contracts.mjs";
+import { loadTypeScriptParser } from "../../mandarin-writing/scripts/lib/contracts.mts";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
-import { auditDictionary, readContracts } from "./lib/contracts.mjs";
-import { auditMdx, catalogPage, loadMdxParser } from "./lib/mdx.mjs";
-import { auditDictionaryProse, auditMdxProse } from "./lib/prose.mjs";
+import { auditDictionary, readContracts } from "./lib/contracts.mts";
+import { auditMdx, catalogPage, loadMdxParser } from "./lib/mdx.mts";
+import { auditDictionaryProse, auditMdxProse } from "./lib/prose.mts";
 
 const docs = "apps/docs";
 const content = `${docs}/content/docs`;
@@ -15,19 +18,19 @@ const charsetTest = `${docs}/test/ascii-purity.test.ts`;
 const formatters = [`${docs}/src/lib/helpers/format-message.ts`, `${docs}/src/lib/format-message.ts`];
 const scope = [`${content}/en`, `${docs}/src/lib`, charsetTest];
 const usage =
-  "Usage: node check-english-copy.mjs --changed | --ref <commit> [--strict]";
-const isDictionary = (file) =>
+  "Usage: bun check-english-copy.mts --changed | --ref <commit> [--strict]";
+const isDictionary = (file: string) =>
   layouts.includes(file) ||
   /^apps\/docs\/src\/lib\/(?:constants\/)?[a-z-]+-translations\.ts$/.test(file);
-const isPage = (file) => /^apps\/docs\/content\/docs\/en\/.+\.mdx$/s.test(file);
-const nulPaths = (value) => value.toString("utf8").split("\0").filter(Boolean);
-const diagnosticText = (value) =>
+const isPage = (file: string) => /^apps\/docs\/content\/docs\/en\/.+\.mdx$/s.test(file);
+const nulPaths = (value: Buffer) => value.toString("utf8").split("\0").filter(Boolean);
+const diagnosticText = (value: unknown) =>
   JSON.stringify(String(value ?? "")).replace(
     /[^\x20-\x7e]/g,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 
-function git(cwd, args) {
+function git(cwd: string, args: string[]) {
   const options = [
     "--no-optional-locks",
     "-c",
@@ -42,11 +45,11 @@ function git(cwd, args) {
   });
 }
 
-function verifyWorktreeSegments(root, file) {
+function verifyWorktreeSegments(root: string, file: string) {
   const parts = file.split("/").filter(Boolean);
   let cur = root;
-  for (let i = 0; i < parts.length; i++) {
-    cur = join(cur, parts[i]);
+  for (const [i, part] of parts.entries()) {
+    cur = join(cur, part);
     const st = lstatSync(cur, { throwIfNoEntry: false });
     if (!st) return "missing";
     if (st.isSymbolicLink())
@@ -56,8 +59,8 @@ function verifyWorktreeSegments(root, file) {
   return "ok";
 }
 
-function worktreeReader(root) {
-  return (file) => {
+function worktreeReader(root: string): ReadFile {
+  return (file: string) => {
     const status = verifyWorktreeSegments(root, file);
     if (status === "missing" || status === "notdir") return null;
     const fullPath = join(root, file);
@@ -73,7 +76,8 @@ function worktreeReader(root) {
       return readFileSync(fullPath);
     } catch (error) {
       if (
-        (error.code === "ENOENT" || error.code === "ENOTDIR") &&
+        (error instanceof Error && "code" in error &&
+          (error.code === "ENOENT" || error.code === "ENOTDIR")) &&
         verifyWorktreeSegments(root, file) !== "ok"
       ) {
         return null;
@@ -83,7 +87,7 @@ function worktreeReader(root) {
   };
 }
 
-function selectInputs(root, ref) {
+function selectInputs(root: string, ref?: string) {
   if (ref) {
     const paths = new Map(
       nulPaths(git(root, ["ls-tree", "-r", "-z", ref, "--", ...scope, ":(literal)" + catalogPage])).map(
@@ -93,10 +97,10 @@ function selectInputs(root, ref) {
         },
       ),
     );
-    const read = (file) => {
+    const read = (file: string) => {
       const [mode, type, object] = paths.get(file) ?? [];
       if (!mode) return null;
-      if (type !== "blob" || !["100644", "100755"].includes(mode)) {
+      if (!object || type !== "blob" || !["100644", "100755"].includes(mode)) {
         throw new Error("Expected a regular file in the snapshot");
       }
       return git(root, ["cat-file", "blob", object]);
@@ -128,7 +132,7 @@ function selectInputs(root, ref) {
     ]),
   );
   const files = new Set([...changed, ...untracked]);
-  if (files.has(charsetTest) || formatters.some((file) => files.has(file))) {
+  if (files.has(charsetTest) || formatters.some((file: string) => files.has(file))) {
     for (const file of nulPaths(
       git(root, ["ls-files", "--cached", "-z", "--", ...scope]),
     )) {
@@ -138,18 +142,18 @@ function selectInputs(root, ref) {
   return { files: [...files], read };
 }
 
-async function tryCheck(report, file, check) {
+async function tryCheck(report: Report, file: string, check: () => void | Promise<void>) {
   try {
     await check();
   } catch (error) {
-    report("UNAVAILABLE", file, error.message);
+    report("UNAVAILABLE", file, error instanceof Error ? error.message : String(error));
   }
 }
 
-function parseArgs(args) {
+function parseArgs(args: string[]) {
   if (args.length === 1 && args[0] === "--help") return { help: true };
-  let mode = null;
-  let refArg = null;
+  let mode: "changed" | "ref" | null = null;
+  let refArg: string | null = null;
   let strict = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -172,7 +176,7 @@ function parseArgs(args) {
   return mode ? { help: false, mode, refArg, strict } : null;
 }
 
-async function inspect(files, read, contracts, parser, report) {
+async function inspect(files: string[], read: ReadFile, contracts: WritingContracts, parser: MdxParser | undefined, report: Report) {
   const pages = files.filter(isPage);
   const dictionaries = files.filter(isDictionary);
   for (const file of dictionaries) {
@@ -221,7 +225,7 @@ async function inspect(files, read, contracts, parser, report) {
   return { pages: pages.length, dictionaries: dictionaries.length };
 }
 
-function emitSummary(diagnostics, pages, dictionaries) {
+function emitSummary(diagnostics: Diagnostic[], pages: number, dictionaries: number) {
   const totals = { FAIL: 0, WARN: 0, UNAVAILABLE: 0 };
   for (const { status, file, message } of diagnostics) {
     totals[status]++;
@@ -230,7 +234,7 @@ function emitSummary(diagnostics, pages, dictionaries) {
         `${status} ${diagnosticText(file)} ${diagnosticText(message)}`,
       );
   }
-  for (const status of ["FAIL", "WARN", "UNAVAILABLE"]) {
+  for (const status of ["FAIL", "WARN", "UNAVAILABLE"] as const) {
     if (totals[status] > 8)
       console.log(
         `... ${totals[status] - 8} more ${status} diagnostic(s) omitted`,
@@ -243,7 +247,7 @@ function emitSummary(diagnostics, pages, dictionaries) {
   return totals.FAIL || totals.UNAVAILABLE ? 1 : 0;
 }
 
-async function main(args) {
+async function main(args: string[]) {
   const parsed = parseArgs(args);
   if (!parsed) {
     console.error(usage);
@@ -277,15 +281,15 @@ async function main(args) {
     }
   }
   const { files, read } = selectInputs(root, ref);
-  const required = (...paths) => {
+  const required = (...paths: string[]) => {
     for (const file of paths) {
       const bytes = read(file);
       if (bytes) return bytes.toString('utf8');
     }
     throw new Error(`Missing ${paths.join(' or ')}`);
   };
-  const diagnostics = [];
-  const report = (status, file, message) =>
+  const diagnostics: Diagnostic[] = [];
+  const report: Report = (status, file, message) =>
     diagnostics.push({
       status: parsed.strict && status === "WARN" ? "FAIL" : status,
       file,
@@ -324,6 +328,6 @@ async function main(args) {
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-  console.error(`UNAVAILABLE ${diagnosticText(error.message)}`);
+  console.error(`UNAVAILABLE ${diagnosticText(error instanceof Error ? error.message : String(error))}`);
   process.exitCode = 1;
 }

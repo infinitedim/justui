@@ -32,7 +32,7 @@ examples. Keep markdown and UI copy strictly plain ASCII where repo contracts
 require it.
 
 For JustUI file changes or snapshot audits, run the
-[read-only checker](scripts/check-english-copy.mjs) as described in the
+[read-only checker](scripts/check-english-copy.mts) as described in the
 [JustUI profile](references/justui-profile.md) (`--changed`, `--ref HEAD`,
 and optional `--strict`). Use editorial judgment for warning-level findings and
 `bun run test` in `apps/docs` for canonical verification.

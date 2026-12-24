@@ -10,5 +10,5 @@
 | Nama aksesibel pemilih bahasa             | `{name}`                    | `Bahasa {name}`               |
 
 Sebagian label mengacu pada pemakaian di `site-translations.ts` dan
-`layout.shared.tsx`. Pada contoh terakhir, nama bahasa masih
+`layout-translations.ts`. Pada contoh terakhir, nama bahasa masih
 ditampilkan dari satu kemunculan placeholder `{name}`.

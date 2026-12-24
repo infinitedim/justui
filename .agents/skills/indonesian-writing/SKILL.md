@@ -30,7 +30,7 @@ For worked revisions, read the [docs](examples/docs-before-after.md),
 [UI](examples/ui-before-after.md), or [review](examples/review-edge-cases.md)
 examples.
 
-For JustUI copy changes, use the [read-only checker](scripts/check-indonesian-copy.mjs)
+For JustUI copy changes, use the [read-only checker](scripts/check-indonesian-copy.mts)
 in `--changed` mode. Use `--ref HEAD` for a snapshot audit or `--strict` to
 promote warnings. The [JustUI profile](references/justui-profile.md) explains
 the checker and the canonical docs tests.

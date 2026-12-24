@@ -1,17 +1,17 @@
 # JustUI English
 
-Start in the repository root. `apps/docs/src/lib/i18n.ts` defines `en` as the
+Start in the repository root. `apps/docs/src/lib/constants/i18n.ts` defines `en` as the
 default locale and HTML language tag. Developer docs live under
 `apps/docs/content/docs/en/`. Product UI copy lives in
-`apps/docs/src/lib/*-translations.ts` (`site-translations.ts`,
+`apps/docs/src/lib/constants/*-translations.ts` (`site-translations.ts`,
 `landing-translations.ts`, `not-found-translations.ts`,
 `components-page-translations.ts`, `kit-translations.ts`), with `{name}`
-placeholders interpolated by `apps/docs/src/lib/format-message.ts`.
+placeholders interpolated by `apps/docs/src/lib/helpers/format-message.ts`.
 
 - **ASCII contract (`apps/docs/test/ascii-purity.test.ts`)**: All files under
   `content/docs/en/**/*.mdx`, `src/**/*.ts`, `src/**/*.tsx`, `src/**/*.css`,
   and `test/**/*.ts(x)` must contain zero bytes above `0x7F` (127). The paths
-  `src/lib/[a-z-]+-translations.ts` and `src/lib/layout.shared.tsx` allow
+  `src/lib/constants/[a-z-]+-translations.ts` allow
   UTF-8 for `cn`, yet still ban `DISALLOWED_UNICODE` (`U+2013`, `U+2014`,
   `U+2018`-`U+201F`, `U+2026`, zero-width chars, bidi controls, `U+FEFF`).
   Write all English copy in plain ASCII using `-` or `to` for ranges, straight
@@ -19,7 +19,7 @@ placeholders interpolated by `apps/docs/src/lib/format-message.ts`.
 - **House voice and dialect**: Use US English (`en-US`) in prose (`color`,
   `gray`, `behavior`, `customize`, `initialize`). Follow the concise, present-
   tense benchmark in `apps/docs/content/docs/en/components/button.mdx` and
-  `apps/docs/src/lib/landing-translations.ts`. Cut marketing filler (`premium`,
+  `apps/docs/src/lib/constants/landing-translations.ts`. Cut marketing filler (`premium`,
   `seamlessly`, `simply`, `easily`, `please note`), `Let's`, `is designed to`,
   and timeless `will` or hypothetical `would`.
 - **Headings and MDX contracts**: Omit duplicate `# Title` H1 headings right
@@ -31,7 +31,7 @@ placeholders interpolated by `apps/docs/src/lib/format-message.ts`.
 - **Contractions and interaction verbs**: Use uncontracted prose (`does not`,
   `cannot`) in docs and API specifications. Common two-word contractions
   (`don't`, `isn't`) are allowed in UI, landing, and 404 copy
-  (`apps/docs/src/lib/not-found-translations.ts`) if consistent across the
+  (`apps/docs/src/lib/constants/not-found-translations.ts`) if consistent across the
   same screen dictionary; never mix `is not` and `isn't` in one screen. Use
   input-neutral verbs (`Select`, `Choose`, `Open`, `Clear`) across Flutter and
   web docs; reserve `Tap` for touch-specific gestures and avoid `Click` for
@@ -46,9 +46,9 @@ placeholders interpolated by `apps/docs/src/lib/format-message.ts`.
 From the repository root, run the checker mode suited to the task:
 
 ```sh
-node .agents/skills/english-writing/scripts/check-english-copy.mjs --changed
-node .agents/skills/english-writing/scripts/check-english-copy.mjs --ref HEAD
-node .agents/skills/english-writing/scripts/check-english-copy.mjs --changed --strict
+bun .agents/skills/english-writing/scripts/check-english-copy.mts --changed
+bun .agents/skills/english-writing/scripts/check-english-copy.mts --ref HEAD
+bun .agents/skills/english-writing/scripts/check-english-copy.mts --changed --strict
 ```
 
 `--changed` checks staged, unstaged, deleted, and untracked files against the

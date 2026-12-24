@@ -2,14 +2,18 @@ import { createRequire } from "node:module";
 import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import {
+  attribute,
+  attributeExpression,
+  diagnosticLine,
+  isFrontmatter,
+  isJsx,
+} from "./mdx-types.mts";
+import type { JsxNode, MdxParser, MdxNode, Prose, ReadFile, Report } from "./mdx-types.mts";
 
 const docsRoot = "apps/docs/content/docs/en";
 export const catalogPage = "apps/docs/src/app/[lang]/docs/components/page.tsx";
 const MAX_MDX_DEPTH = 256;
-const isJsx = ({ type }) =>
-  type === "mdxJsxFlowElement" || type === "mdxJsxTextElement";
-const attribute = (node, name) =>
-  node.attributes.find((item) => item.name === name)?.value;
 const skippedBlockTypes = new Set([
   "code",
   "mdxjsEsm",
@@ -29,9 +33,9 @@ const skippedInlineTypes = new Set([
   "html",
 ]);
 
-export async function loadMdxParser(packageRequire) {
+export async function loadMdxParser(packageRequire: NodeJS.Require): Promise<MdxParser> {
   const fumadocsRequire = createRequire(packageRequire.resolve("fumadocs-mdx"));
-  const load = (name) =>
+  const load = (name: string) =>
     import(pathToFileURL(fumadocsRequire.resolve(name)).href);
   const config = pathToFileURL(
     packageRequire.resolve("fumadocs-core/source/schema"),
@@ -41,6 +45,11 @@ export async function loadMdxParser(packageRequire) {
     { default: remarkGfm },
     { parseDocument },
     { pageSchema },
+  ]: [
+    { createProcessor(options: { remarkPlugins: unknown[] }): Pick<MdxParser, "parse"> },
+    { default: unknown },
+    Pick<MdxParser, "parseDocument">,
+    { pageSchema: MdxParser["frontmatterSchema"] },
   ] = await Promise.all([
     load("@mdx-js/mdx"),
     load("remark-gfm"),
@@ -49,39 +58,39 @@ export async function loadMdxParser(packageRequire) {
   ]);
   const parser = createProcessor({ remarkPlugins: [remarkGfm] });
   return {
-    parse: (source) => parser.parse(source),
+    parse: (source: string) => parser.parse(source),
     parseDocument,
     frontmatterSchema: pageSchema,
   };
 }
 
-function frontmatter(parseDocument, source) {
+function frontmatter(parseDocument: MdxParser["parseDocument"], source: string) {
   if (!/^---[ \t]*\r?\n/.test(source)) return { data: {}, body: source };
   const match = /^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(source);
   if (!match || match.index !== 0) throw new Error("Unclosed MDX frontmatter");
-  const parsed = parseDocument(match[1]);
+  const parsed = parseDocument(match[1] ?? "");
   if (parsed.errors.length) throw new Error("Invalid MDX frontmatter");
   const data = parsed.toJS({ maxAliasCount: 0 }) ?? {};
-  if (typeof data !== "object" || Array.isArray(data))
+  if (!isFrontmatter(data))
     throw new Error("Expected frontmatter mapping");
   const body = match[0].replace(/[^\r\n]/g, "") + source.slice(match[0].length);
   return { data, body };
 }
 
-function tabsMatch(node) {
-  const items = attribute(node, "items")?.data?.estree?.body[0]?.expression;
+function tabsMatch(node: JsxNode) {
+  const items = attributeExpression(attribute(node, "items"));
   if (
     items?.type !== "ArrayExpression" ||
-    !items.elements.every(
+    !items.elements?.every(
       (element) =>
         element?.type === "Literal" && typeof element.value === "string",
     )
   ) {
     return false;
   }
-  const labels = items.elements.map(({ value }) => value);
-  const values = node.children
-    .filter((child) => isJsx(child) && child.name === "Tab")
+  const labels = items.elements.map((element) => element?.value);
+  const values = (node.children ?? [])
+    .filter((child): child is JsxNode => isJsx(child) && child.name === "Tab")
     .map((child) => attribute(child, "value"));
   return (
     labels.length > 0 &&
@@ -90,10 +99,12 @@ function tabsMatch(node) {
   );
 }
 
-function walk(rootNode, callback, onDepthExceeded) {
+function walk(rootNode: MdxNode, callback: (node: MdxNode) => void, onDepthExceeded: () => void) {
   const stack = [{ node: rootNode, depth: 0 }];
   while (stack.length > 0) {
-    const { node, depth } = stack.pop();
+    const current = stack.pop();
+    if (!current) break;
+    const { node, depth } = current;
     if (depth > MAX_MDX_DEPTH) {
       onDepthExceeded?.();
       return false;
@@ -101,13 +112,14 @@ function walk(rootNode, callback, onDepthExceeded) {
     callback(node);
     const children = node.children ?? [];
     for (let i = children.length - 1; i >= 0; i--) {
-      stack.push({ node: children[i], depth: depth + 1 });
+      const child = children[i];
+      if (child) stack.push({ node: child, depth: depth + 1 });
     }
   }
   return true;
 }
 
-function checkRelativeTarget(file, url, line, isAsset, read, report) {
+function checkRelativeTarget(file: string, url: string | undefined, line: number, isAsset: boolean, read: ReadFile, report: Report) {
   if (!url || url.startsWith("#") || url.startsWith("?") || url.startsWith("/"))
     return;
   if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url)) return;
@@ -139,8 +151,8 @@ function checkRelativeTarget(file, url, line, isAsset, read, report) {
     report("FAIL", file, `Broken local relative link "${url}" at line ${line}`);
 }
 
-function inspectStructure(ast, file, read, report) {
-  const definitions = new Map();
+function inspectStructure(ast: MdxNode, file: string, read: ReadFile, report: Report) {
+  const definitions = new Map<string, string>();
   let exceeded = false;
   const onExceed = () => {
     exceeded = true;
@@ -148,7 +160,7 @@ function inspectStructure(ast, file, read, report) {
   walk(
     ast,
     (node) => {
-      if (node.type === "definition" && !definitions.has(node.identifier)) {
+      if (node.type === "definition" && node.identifier && node.url !== undefined && !definitions.has(node.identifier)) {
         definitions.set(node.identifier, node.url);
       }
     },
@@ -158,7 +170,7 @@ function inspectStructure(ast, file, read, report) {
     report("FAIL", file, `MDX nesting depth exceeds ${MAX_MDX_DEPTH}`);
     return;
   }
-  const invalidTabs = [];
+  const invalidTabs: number[] = [];
   walk(
     ast,
     (node) => {
@@ -181,7 +193,7 @@ function inspectStructure(ast, file, read, report) {
         node.type === "linkReference" ||
         node.type === "imageReference"
       ) {
-        const url = definitions.get(node.identifier);
+        const url = node.identifier === undefined ? undefined : definitions.get(node.identifier);
         if (url !== undefined)
           checkRelativeTarget(
             file,
@@ -206,7 +218,7 @@ function inspectStructure(ast, file, read, report) {
   }
 }
 
-function collectText(rootNode, includeInlineCode) {
+function collectText(rootNode: MdxNode, includeInlineCode: boolean) {
   const parts = [];
   const stack = [rootNode];
   while (stack.length > 0) {
@@ -229,19 +241,22 @@ function collectText(rootNode, includeInlineCode) {
       !includeInlineCode &&
       node.type === "link" &&
       node.children?.length === 1 &&
-      node.children[0].type === "text" &&
+      node.children[0]?.type === "text" &&
       node.children[0].value === node.url
     ) {
       parts.push(" ");
       continue;
     }
     const children = node.children ?? [];
-    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    for (let i = children.length - 1; i >= 0; i--) {
+      const child = children[i];
+      if (child) stack.push(child);
+    }
   }
   return parts.join("");
 }
 
-function extractBlocks(rootAst, result) {
+function extractBlocks(rootAst: MdxNode, result: Prose) {
   const stack = [rootAst];
   while (stack.length > 0) {
     const node = stack.pop();
@@ -249,7 +264,7 @@ function extractBlocks(rootAst, result) {
     const line = node.position?.start?.line ?? 1;
     if (node.type === "heading") {
       result.headings.push({
-        depth: node.depth,
+        depth: node.depth ?? 1,
         text: collectText(node, true).trim(),
         line,
       });
@@ -281,11 +296,14 @@ function extractBlocks(rootAst, result) {
       if (text) result.segments.push({ line, text });
     }
     const children = node.children ?? [];
-    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    for (let i = children.length - 1; i >= 0; i--) {
+      const child = children[i];
+      if (child) stack.push(child);
+    }
   }
 }
 
-export function auditMdx(parser, file, source, read, report) {
+export function auditMdx(parser: MdxParser, file: string, source: string, read: ReadFile, report: Report) {
   let parsed;
   let ast;
   try {
@@ -300,8 +318,7 @@ export function auditMdx(parser, file, source, read, report) {
       report("FAIL", file, "MDX nesting depth exceeded");
       return null;
     }
-    const line = Number.isInteger(error.line) ? ` at line ${error.line}` : "";
-    report("FAIL", file, `Invalid MDX or frontmatter${line}`);
+    report("FAIL", file, `Invalid MDX or frontmatter${diagnosticLine(error)}`);
     return null;
   }
   const title =
@@ -313,7 +330,7 @@ export function auditMdx(parser, file, source, read, report) {
   if (!title) report("FAIL", file, "Empty MDX frontmatter title");
   if (!description) report("FAIL", file, "Empty MDX frontmatter description");
   inspectStructure(ast, file, read, report);
-  const extracted = { title, headings: [], segments: [] };
+  const extracted: Prose = { title, headings: [], segments: [] };
   extractBlocks(ast, extracted);
   return extracted;
 }

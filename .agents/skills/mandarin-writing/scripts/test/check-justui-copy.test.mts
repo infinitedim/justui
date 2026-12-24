@@ -3,14 +3,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const checker = fileURLToPath(new URL('../check-justui-copy.mjs', import.meta.url));
+const checker = fileURLToPath(new URL('../check-justui-copy.mts', import.meta.url));
 const docs = fileURLToPath(new URL('../../../../../apps/docs/', import.meta.url));
 const dictionary = 'apps/docs/src/lib/constants/fixture-translations.ts';
 const formatter = 'apps/docs/src/lib/helpers/format-message.ts';
-const page = (locale) => `apps/docs/content/docs/${locale}/page.mdx`;
+const page = (locale: string) => `apps/docs/content/docs/${locale}/page.mdx`;
 const fixtures = {
   en: ['---', 'title: Page', 'description: Example', '---', '', '## Heading', '',
     '[Open](/docs/components/button#setup)', '', '<Tabs items={["Code"]}>',
@@ -22,13 +22,13 @@ const fixtures = {
     '| \u53c2\u6570 | \u7c7b\u578b |', '| -- | -- |', '| `loading` | `bool` |', ''].join('\n'),
 };
 
-function write(root, file, data) {
+function write(root: string, file: string, data: string | Buffer) {
   const path = join(root, file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, data);
 }
 
-function git(root, ...args) {
+function git(root: string, ...args: string[]) {
   return execFileSync('git', [
     '-c', 'core.hooksPath=/dev/null',
     '-c', 'user.name=Validator Fixture',
@@ -38,7 +38,7 @@ function git(root, ...args) {
   ], { cwd: root, stdio: 'pipe' });
 }
 
-function fixture(t) {
+function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'justui-mandarin-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   git(root, 'init', '-q');
@@ -50,14 +50,14 @@ function fixture(t) {
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(join(docs, file), target);
   }
-  for (const locale of ['en', 'cn']) write(root, page(locale), fixtures[locale]);
+  for (const locale of ['en', 'cn'] as const) write(root, page(locale), fixtures[locale]);
   write(root, dictionary, 'export const dict = { en: { tabs: ["{name} {count} {name}"] }, cn: { tabs: ["{count} {name} {name}"] } };');
   git(root, 'add', '.');
   git(root, 'commit', '-qm', 'fixture');
   return root;
 }
 
-function check(root, expected, ...args) {
+function check(root: string, expected: number, ...args: string[]) {
   const result = spawnSync(process.execPath, [checker, ...args], {
     cwd: root, encoding: 'utf8', timeout: 15_000,
   });

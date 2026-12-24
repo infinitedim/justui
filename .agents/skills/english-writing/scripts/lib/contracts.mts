@@ -1,37 +1,44 @@
+import type { Report } from "./mdx-types.mts";
+import type { TypeScriptAst } from "../../../mandarin-writing/scripts/lib/contracts.mts";
+import type { API } from "typescript/async";
+import type { Node, Expression, SourceFile, ObjectLiteralExpression } from "typescript/ast";
 import { isDeepStrictEqual } from "node:util";
 
-import { withSourceFile } from "../../../mandarin-writing/scripts/lib/contracts.mjs";
+import { withSourceFile } from "../../../mandarin-writing/scripts/lib/contracts.mts";
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const objectField = Symbol("object");
 const arrayField = Symbol("array");
+type Field = string | typeof objectField | typeof arrayField;
+type Fields = Map<string, Field>;
 
 const MAX_AST_DEPTH = 256;
 const ALLOWED_AUTONYM_FILE = /^apps\/docs\/src\/lib\/(?:constants\/)?site-translations\.ts$/;
 const ALLOWED_AUTONYM_FIELD = '["localeNames","cn"]';
 
-function visit(rootNode, fn) {
-  const stack = [rootNode];
+function visit(rootNode: Node, fn: (node: Node) => void) {
+  const stack: Node[] = [rootNode];
   while (stack.length > 0) {
     const node = stack.pop();
+    if (!node) break;
     fn(node);
-    const children = [];
+    const children: Node[] = [];
     node.forEachChild((child) => {
       children.push(child);
     });
-    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    for (const child of children.reverse()) stack.push(child);
   }
 }
 
-function property(ts, member) {
+function property(ts: TypeScriptAst, member: Node | undefined) {
   if (
-    ts.isPropertyAssignment(member) &&
+    member && ts.isPropertyAssignment(member) &&
     (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))
   ) {
     return member.name.text;
   }
 }
 
-function regex(node, source, shape, flags = "") {
+function regex(node: Node | undefined, source: SourceFile, shape: RegExp, flags = "") {
   const literal = node?.getText(source) ?? "";
   const end = literal.lastIndexOf("/");
   const pattern = literal.slice(1, end);
@@ -45,7 +52,7 @@ function regex(node, source, shape, flags = "") {
   return new RegExp(pattern, flags);
 }
 
-function pathMatcher(ts, source, node, pathName, depth = 0) {
+function pathMatcher(ts: TypeScriptAst, source: SourceFile, node: Node, pathName: string, depth = 0): (path: string) => boolean {
   if (depth > MAX_AST_DEPTH) {
     throw new Error(
       "Unsupported allowsChineseUtf8 expression depth in canonical test",
@@ -69,7 +76,8 @@ function pathMatcher(ts, source, node, pathName, depth = 0) {
     node.left.text === pathName &&
     ts.isStringLiteral(node.right)
   ) {
-    return (path) => path === node.right.text;
+    const { text } = node.right;
+    return (path) => path === text;
   }
   if (
     ts.isCallExpression(node) &&
@@ -82,14 +90,14 @@ function pathMatcher(ts, source, node, pathName, depth = 0) {
       name.text === "startsWith" &&
       ts.isIdentifier(target) &&
       target.text === pathName &&
-      ts.isStringLiteral(argument)
+      argument && ts.isStringLiteral(argument)
     ) {
       return (path) => path.startsWith(argument.text);
     }
     if (
       name.text === "test" &&
       ts.isRegularExpressionLiteral(target) &&
-      ts.isIdentifier(argument) &&
+      argument && ts.isIdentifier(argument) &&
       argument.text === pathName
     ) {
       const pattern = regex(
@@ -105,15 +113,14 @@ function pathMatcher(ts, source, node, pathName, depth = 0) {
   );
 }
 
-function charsetRules(ts, source) {
-  const allow = source.statements.find(
-    (node) =>
-      ts.isFunctionDeclaration(node) && node.name?.text === "allowsChineseUtf8",
+function charsetRules(ts: TypeScriptAst, source: SourceFile) {
+  const allow = source.statements.filter(ts.isFunctionDeclaration).find(
+    (node) => node.name?.text === "allowsChineseUtf8",
   );
   const name = allow?.parameters[0]?.name;
   const statement = allow?.body?.statements[0];
   if (
-    !name ||
+    !allow?.body || !name ||
     !ts.isIdentifier(name) ||
     !statement ||
     allow.body.statements.length !== 1 ||
@@ -140,12 +147,12 @@ function charsetRules(ts, source) {
   };
 }
 
-function placeholderPattern(ts, source) {
+function placeholderPattern(ts: TypeScriptAst, source: SourceFile) {
   const declaration = source.statements.find(
     (node) =>
       ts.isFunctionDeclaration(node) && node.name?.text === "formatMessage",
   );
-  const matches = [];
+  const matches: Node[] = [];
   if (declaration) {
     visit(declaration, (node) => {
       if (
@@ -154,7 +161,8 @@ function placeholderPattern(ts, source) {
         node.expression.name.text === "replace" &&
         node.arguments.length
       ) {
-        matches.push(node.arguments[0]);
+        const [argument] = node.arguments;
+        if (argument) matches.push(argument);
       }
     });
   }
@@ -168,14 +176,14 @@ function placeholderPattern(ts, source) {
   );
 }
 
-export async function readContracts(api, ts, charsetText, formatterText) {
+export async function readContracts(api: API, ts: TypeScriptAst, charsetText: string, formatterText: string) {
   const { allows, excludes } = await withSourceFile(
     api, "ascii-purity.test.ts", charsetText, (source) => charsetRules(ts, source),
   );
   const placeholders = await withSourceFile(
     api, "format-message.ts", formatterText, (source) => placeholderPattern(ts, source),
   );
-  const checkEncoding = (file, bytes, report, path) => {
+  const checkEncoding = (file: string, bytes: Buffer, report: Report, path: string) => {
     if (!allows(file)) {
       if (bytes.some((byte) => byte > 127))
         report("FAIL", path, "Contains non-ASCII bytes");
@@ -190,8 +198,7 @@ export async function readContracts(api, ts, charsetText, formatterText) {
     }
     const bad = excludes.exec(decoded);
     if (bad) {
-      const point = bad[0]
-        .codePointAt(0)
+      const point = (bad[0].codePointAt(0) ?? 0)
         .toString(16)
         .toUpperCase()
         .padStart(4, "0");
@@ -205,7 +212,7 @@ export async function readContracts(api, ts, charsetText, formatterText) {
   return { api, ts, placeholders, checkEncoding };
 }
 
-function unwrap(ts, node) {
+function unwrap(ts: TypeScriptAst, node: Expression) {
   let depth = 0;
   while (
     node &&
@@ -219,16 +226,16 @@ function unwrap(ts, node) {
   return node;
 }
 
-function localeTables(ts, source) {
-  const tables = [];
+function localeTables(ts: TypeScriptAst, source: SourceFile) {
+  const tables: Map<string | undefined, ObjectLiteralExpression>[] = [];
   visit(source, (node) => {
     if (!ts.isObjectLiteralExpression(node)) return;
-    const objects = new Map(
-      node.properties
-        .filter((member) => ts.isPropertyAssignment(member))
-        .map((member) => [property(ts, member), unwrap(ts, member.initializer)])
-        .filter(([, initializer]) => ts.isObjectLiteralExpression(initializer)),
-    );
+    const objects = new Map<string | undefined, ObjectLiteralExpression>();
+    for (const member of node.properties) {
+      if (!ts.isPropertyAssignment(member)) continue;
+      const value = unwrap(ts, member.initializer);
+      if (ts.isObjectLiteralExpression(value)) objects.set(property(ts, member), value);
+    }
     if (objects.has("en") && (objects.has("id") || objects.has("cn"))) {
       const keys = node.properties.map((member) => property(ts, member));
       if (keys.includes(undefined) || new Set(keys).size !== keys.length) {
@@ -240,10 +247,11 @@ function localeTables(ts, source) {
   return tables;
 }
 
-function flatten(ts, rootNode, target, file, report) {
-  const stack = [{ node: rootNode, path: [], depth: 0 }];
+function flatten(ts: TypeScriptAst, rootNode: Expression, target: Fields, file: string, report: Report) {
+  const stack: { node: Expression; path: (string | number)[]; depth: number }[] = [{ node: rootNode, path: [], depth: 0 }];
   while (stack.length > 0) {
     const current = stack.pop();
+    if (!current) break;
     if (current.depth > MAX_AST_DEPTH) {
       report(
         "FAIL",
@@ -264,8 +272,10 @@ function flatten(ts, rootNode, target, file, report) {
     if (ts.isArrayLiteralExpression(value)) {
       target.set(field, arrayField);
       for (let i = value.elements.length - 1; i >= 0; i--) {
+        const element = value.elements[i];
+        if (!element) continue;
         stack.push({
-          node: value.elements[i],
+          node: element,
           path: [...current.path, i],
           depth: current.depth + 1,
         });
@@ -278,6 +288,7 @@ function flatten(ts, rootNode, target, file, report) {
     const used = new Set();
     for (let i = value.properties.length - 1; i >= 0; i--) {
       const member = value.properties[i];
+      if (!member || !ts.isPropertyAssignment(member)) throw new Error("Unsupported or duplicate dictionary property");
       const key = property(ts, member);
       if (key === undefined || used.has(key))
         throw new Error("Unsupported or duplicate dictionary property");
@@ -293,15 +304,15 @@ function flatten(ts, rootNode, target, file, report) {
 }
 
 function comparePeer(
-  enFields,
-  peerFields,
-  sibling,
-  placeholders,
-  partialEnglish,
-  file,
-  report,
+  enFields: Fields,
+  peerFields: Fields,
+  sibling: string,
+  placeholders: RegExp,
+  partialEnglish: boolean,
+  file: string,
+  report: Report,
 ) {
-  const tokens = (value) =>
+  const tokens = (value: Field | undefined) =>
     typeof value === "string"
       ? (value.match(placeholders) ?? []).sort()
       : value;
@@ -331,11 +342,11 @@ function comparePeer(
 }
 
 export async function auditDictionary(
-  { api, ts, placeholders },
-  file,
-  text,
-  partialEnglish,
-  report,
+  { api, ts, placeholders }: WritingContracts,
+  file: string,
+  text: string,
+  partialEnglish: boolean,
+  report: Report,
 ) {
   try {
     const { diagnostics } = await api.transpileModule(text, { fileName: file, reportDiagnostics: true });
@@ -352,17 +363,19 @@ export async function auditDictionary(
   }
 }
 
-function auditDictionarySource(ts, source, placeholders, file, partialEnglish, report) {
+function auditDictionarySource(ts: TypeScriptAst, source: SourceFile, placeholders: RegExp, file: string, partialEnglish: boolean, report: Report) {
   const tables = localeTables(ts, source);
-  if (tables.length !== 1)
+  if (tables.length !== 1 || !tables[0])
     throw new Error("Expected one supported locale dictionary");
-  const table = tables[0];
-  const enFields = new Map();
-  if (!flatten(ts, table.get("en"), enFields, file, report)) return [];
+  const [table] = tables;
+  const enFields: Fields = new Map();
+  const en = table?.get("en");
+  if (!en || !flatten(ts, en, enFields, file, report)) return [];
   for (const sibling of ["id", "cn"]) {
-    if (!table.has(sibling)) continue;
-    const peerFields = new Map();
-    if (!flatten(ts, table.get(sibling), peerFields, file, report)) return [];
+    const peer = table?.get(sibling);
+    if (!peer) continue;
+    const peerFields: Fields = new Map();
+    if (!flatten(ts, peer, peerFields, file, report)) return [];
     comparePeer(
       enFields,
       peerFields,
@@ -373,7 +386,7 @@ function auditDictionarySource(ts, source, placeholders, file, partialEnglish, r
       report,
     );
   }
-  const entries = [];
+  const entries: { field: string; text: string }[] = [];
   for (const [field, value] of enFields.entries()) {
     if (typeof value !== "string") continue;
     if (
@@ -390,3 +403,5 @@ function auditDictionarySource(ts, source, placeholders, file, partialEnglish, r
   }
   return entries;
 }
+
+export type WritingContracts = Awaited<ReturnType<typeof readContracts>>;

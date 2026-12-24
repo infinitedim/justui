@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   auditContractionConsistency,
@@ -20,10 +20,10 @@ import {
   auditHeadings,
   auditMdxProse,
   auditProseSegment,
-} from "../lib/prose.mjs";
+} from "../lib/prose.mts";
 
 const checker = fileURLToPath(
-  new URL("../check-english-copy.mjs", import.meta.url),
+  new URL("../check-english-copy.mts", import.meta.url),
 );
 const docs = fileURLToPath(
   new URL("../../../../../apps/docs/", import.meta.url),
@@ -76,19 +76,19 @@ const cleanGuide = [
 ].join("\n");
 
 function collectReports() {
-  const items = [];
-  const report = (status, file, message) =>
+  const items: { status: string; file: string; message: string }[] = [];
+  const report = (status: string, file: string, message: string) =>
     items.push({ status, file, message });
   return { items, report };
 }
 
-function write(root, file, data) {
+function write(root: string, file: string, data: string | Buffer) {
   const path = join(root, file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, data);
 }
 
-function git(root, ...args) {
+function git(root: string, ...args: string[]) {
   return execFileSync(
     "git",
     [
@@ -106,7 +106,7 @@ function git(root, ...args) {
   );
 }
 
-function fixture(t) {
+function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "justui-english-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   git(root, "init", "-q");
@@ -143,7 +143,7 @@ function fixture(t) {
   return root;
 }
 
-function check(root, expected, ...args) {
+function check(root: string, expected: number, ...args: string[]) {
   const result = spawnSync(process.execPath, [checker, ...args], {
     cwd: root,
     encoding: "utf8",
@@ -229,10 +229,10 @@ test("lib/prose flags duplicate H1, trailing heading punctuation, and non-parall
     report,
   );
   assert.equal(items.length, 4);
-  assert.match(items[0].message, /Duplicate H1 heading/);
-  assert.match(items[1].message, /Non-parallel Step heading/);
-  assert.match(items[2].message, /Non-parallel Step heading/);
-  assert.match(items[3].message, /Heading ends with ":" or "\."/);
+  assert.match(items[0]?.message ?? "", /Duplicate H1 heading/);
+  assert.match(items[1]?.message ?? "", /Non-parallel Step heading/);
+  assert.match(items[2]?.message ?? "", /Non-parallel Step heading/);
+  assert.match(items[3]?.message ?? "", /Heading ends with ":" or "\."/);
 });
 
 test("lib/prose flags contractions in MDX docs and cross-pair mixed contractions in dictionaries", () => {
@@ -247,7 +247,7 @@ test("lib/prose flags contractions in MDX docs and cross-pair mixed contractions
   );
   assert.equal(mixed.items.length, 1);
   assert.match(
-    mixed.items[0].message,
+    mixed.items[0]?.message ?? "",
     /Mixed contractions \("is not".*"doesn't"/,
   );
 
@@ -276,14 +276,14 @@ test("lib/prose flags contractions in MDX docs and cross-pair mixed contractions
   );
   assert.equal(mdxContracted.items.length, 1);
   assert.match(
-    mdxContracted.items[0].message,
+    mdxContracted.items[0]?.message ?? "",
     /Avoid contraction "doesn't" in technical docs/,
   );
 });
 
 test("CLI handles help, argument validation, --strict ordering, and clean snapshot", (t) => {
   const root = fixture(t);
-  assert.match(check(root, 0, "--help"), /Usage: node check-english-copy\.mjs/);
+  assert.match(check(root, 0, "--help"), /Usage: bun check-english-copy\.mts/);
   for (const bad of [
     [],
     ["--strict"],

@@ -1,13 +1,13 @@
 # Bahasa Indonesia di JustUI
 
-`apps/docs/src/lib/i18n.ts` menetapkan `id` untuk rute, folder konten,
+`apps/docs/src/lib/constants/i18n.ts` menetapkan `id` untuk rute, folder konten,
 dan tag bahasa HTML. Baca halaman `apps/docs/content/docs/id/` bersama
 padanan `en/` dengan path yang sama. `en` adalah locale bawaan.
 Gunakan `components/button.mdx` sebagai contoh cara menemukan padanan
 halaman dan konfirmasi detail dengan implementasi komponen.
 
-UI memakai `apps/docs/src/lib/*-translations.ts` dan override Fumadocs
-di `layout.shared.tsx`. Ambil istilah UI dari key yang benar-benar
+UI memakai `apps/docs/src/lib/constants/*-translations.ts` dan override Fumadocs
+di `layout-translations.ts`. Ambil istilah UI dari key yang benar-benar
 disejajarkan, misalnya `copy` dan `copied` di `site-translations.ts`.
 Override `en` untuk layout bersifat parsial. Pemeriksaan bentuk lengkap
 menggunakan pasangan `id` dan `cn`. Field yang tersedia di `en` juga
@@ -25,7 +25,7 @@ harus cocok bentuk dan jumlah placeholder-nya dengan `id`.
   ekspresi, dan penempatan contoh kode di tab. Cocokkan nilai `Tabs.items` dengan
   `Tab.value` dalam grup yang sama saat label tab diterjemahkan.
 - Pertahankan jumlah serta nama setiap placeholder dari
-  `apps/docs/src/lib/format-message.ts`. Pertahankan identitas produk
+  `apps/docs/src/lib/helpers/format-message.ts`. Pertahankan identitas produk
   dan identifier, seperti `Part 404`, `JustButton`, dan `justui add`.
 
 ## Pemeriksaan
@@ -33,9 +33,9 @@ harus cocok bentuk dan jumlah placeholder-nya dengan `id`.
 Jalankan dari root repo.
 
 ```sh
-node .agents/skills/indonesian-writing/scripts/check-indonesian-copy.mjs --changed
-node .agents/skills/indonesian-writing/scripts/check-indonesian-copy.mjs --ref HEAD
-node .agents/skills/indonesian-writing/scripts/check-indonesian-copy.mjs --changed --strict
+bun .agents/skills/indonesian-writing/scripts/check-indonesian-copy.mts --changed
+bun .agents/skills/indonesian-writing/scripts/check-indonesian-copy.mts --ref HEAD
+bun .agents/skills/indonesian-writing/scripts/check-indonesian-copy.mts --changed --strict
 ```
 
 `--changed` memilih pasangan berdasarkan file staged, unstaged, untracked,
