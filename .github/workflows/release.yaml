@@ -31,8 +31,14 @@ jobs:
       - name: Check for pending changesets
         id: check-changesets
         run: |
-          NPM_COUNT=$(find .changeset -maxdepth 1 -name "*.md" ! -name "README.md" 2>/dev/null | wc -l | tr -d ' ')
-          POLY_COUNT=$(find .changeset-polyglot -maxdepth 1 -name "*.md" ! -name "README.md" 2>/dev/null | wc -l | tr -d ' ')
+          NPM_COUNT=0
+          if [ -d .changeset ]; then
+            NPM_COUNT=$(find .changeset -maxdepth 1 -type f -name "*.md" ! -name "README.md" | wc -l | tr -d ' ')
+          fi
+          POLY_COUNT=0
+          if [ -d .changeset-polyglot ]; then
+            POLY_COUNT=$(find .changeset-polyglot -maxdepth 1 -type f -name "*.md" ! -name "README.md" | wc -l | tr -d ' ')
+          fi
           TOTAL_COUNT=$((NPM_COUNT + POLY_COUNT))
           echo "npm_count=$NPM_COUNT" >> "$GITHUB_OUTPUT"
           echo "poly_count=$POLY_COUNT" >> "$GITHUB_OUTPUT"
@@ -43,7 +49,7 @@ jobs:
         if: steps.check-changesets.outputs.total_count != '0'
         run: |
           if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-            git fetch --unshallow || true
+            git fetch --unshallow
           fi
 
       - name: Setup Bun
@@ -84,7 +90,9 @@ jobs:
       - name: Clean up polyglot changesets
         if: steps.check-changesets.outputs.poly_count != '0'
         run: |
-          find .changeset-polyglot -maxdepth 1 -name "*.md" ! -name "README.md" -delete
+          if [ -d .changeset-polyglot ]; then
+            find .changeset-polyglot -maxdepth 1 -type f -name "*.md" ! -name "README.md" -delete
+          fi
 
       - name: Build CLI for registry signing
         if: steps.check-changesets.outputs.poly_count != '0'
