@@ -19,8 +19,6 @@ vi.mock('next-themes', () => ({
 // Mock next/navigation
 const mockNotFound = vi.fn();
 const mockRedirect = vi.fn();
-(globalThis as any).mockNotFound = mockNotFound;
-(globalThis as any).mockRedirect = mockRedirect;
 vi.mock('next/navigation', () => ({
   usePathname: () => '/id',
   useRouter: () => ({
@@ -79,8 +77,6 @@ const mockGetPage = vi.fn();
 const mockGenerateParams = vi
   .fn()
   .mockReturnValue([{ lang: 'en', slug: ['intro'] }]);
-(globalThis as any).mockGetPage = mockGetPage;
-(globalThis as any).mockGenerateParams = mockGenerateParams;
 vi.mock('@/lib/constants/source', () => ({
   source: {
     pageTree: {

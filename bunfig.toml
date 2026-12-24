@@ -12,6 +12,7 @@ pathIgnorePatterns = [
 
 [lint]
 ignorePatterns = [
+  "**/*.umd.js",
   "/.github/",
   "/.agents/skills/impeccable/scripts/",
   "/apps/showcase/.dart_tool/",

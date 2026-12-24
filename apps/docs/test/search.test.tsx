@@ -4,14 +4,14 @@ import { CustomSearchDialog } from '@/components/search';
 
 // Mock fumadocs-core hooks
 const mockSetSearch = vi.fn();
-const mockQueryData = { data: 'empty' as any };
+const mockQueryData: { data: 'empty' | Array<{ title: string }> } = {
+  data: 'empty',
+};
 const mockUseDocsSearch = vi.fn(() => ({
   search: 'test query',
   setSearch: mockSetSearch,
   query: mockQueryData,
 }));
-(globalThis as any).mockSetSearch = mockSetSearch;
-(globalThis as any).mockQueryData = mockQueryData;
 
 vi.mock('fumadocs-core/search/client', () => ({
   useDocsSearch: (...args: Array<unknown>) =>
