@@ -23,4 +23,27 @@ class const PlaygroundProps(final Map<String, Object> values) {
     }
     return fallback;
   }
+
+  /// A finite number clamped to `[min, max]`, or [fallback] on invalid input.
+  double number(
+    String key,
+    double fallback, {
+    required double min,
+    required double max,
+  }) {
+    final Object? value = values[key];
+    if (value is! num) return fallback;
+    final double parsed = value.toDouble();
+    if (!parsed.isFinite) return fallback;
+    return parsed.clamp(min, max).toDouble();
+  }
+
+  /// An integer clamped to `[min, max]`, or [fallback] on invalid input.
+  int integer(String key, int fallback, {required int min, required int max}) {
+    final Object? value = values[key];
+    if (value is! num) return fallback;
+    final double parsed = value.toDouble();
+    if (!parsed.isFinite) return fallback;
+    return parsed.round().clamp(min, max);
+  }
 }

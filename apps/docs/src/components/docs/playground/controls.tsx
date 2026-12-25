@@ -8,6 +8,7 @@ import { cn } from '@/lib/helpers/cn';
 import { isPlaygroundText } from '@/lib/helpers/playground-code';
 
 export { ChoiceField, SelectField } from './choice-fields';
+export { NumberField } from './number-field';
 
 interface TextFieldProps {
   label: string;

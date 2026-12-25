@@ -17,9 +17,18 @@ void main() {
       'label': 'Bad\n',
       'disabled': 'true',
       'size': 'unknown',
+      'ratio': 9.0,
+      'nan': double.nan,
+      'badNum': '5',
+      'count': 2.6,
     });
     expect(props.text('label', 'Save'), 'Save');
     expect(props.flag('disabled'), isFalse);
+    expect(props.number('ratio', 0.5, min: 0.2, max: 0.8), 0.8);
+    expect(props.number('nan', 0.5, min: 0.0, max: 1.0), 0.5);
+    expect(props.number('badNum', 0.5, min: 0.0, max: 1.0), 0.5);
+    expect(props.integer('count', 1, min: 1, max: 5), 3);
+    expect(props.integer('nan', 2, min: 1, max: 5), 2);
   });
 
   for (final bool fullWidth in <bool>[false, true]) {
