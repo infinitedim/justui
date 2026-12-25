@@ -5,25 +5,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/helpers/cn';
 import { prefersReducedMotion } from '@/lib/helpers/prefers-reduced-motion';
-
-const DISCLOSURE_DURATION_MS = 200;
-const DISCLOSURE_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
-
-function readStartFrame(
-  details: HTMLDetailsElement,
-  content: HTMLDivElement
-): Keyframe {
-  if (!details.open) {
-    return { height: '0px', opacity: '0', transform: 'translateY(-4px)' };
-  }
-  const current = getComputedStyle(content);
-  return {
-    height: `${content.getBoundingClientRect().height}px`,
-    opacity: current.opacity,
-    transform:
-      current.transform !== 'none' ? current.transform : 'translateY(0)',
-  };
-}
+import { animateDisclosure } from './disclosure-motion';
 
 function useDisclosureAnimation() {
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -41,35 +23,25 @@ function useDisclosureAnimation() {
     }
     event.preventDefault();
     const isOpening = !details.open || closingRef.current;
-    const startFrame = readStartFrame(details, content);
-    animationRef.current?.cancel();
+    const isCurrentlyOpen = details.open;
     closingRef.current = !isOpening;
     if (isOpening) details.open = true;
     details.dataset.expanded = isOpening ? 'true' : 'false';
-
-    const endFrame: Keyframe = isOpening
-      ? {
-          height: `${content.scrollHeight}px`,
-          opacity: '1',
-          transform: 'translateY(0)',
+    const next = animateDisclosure({
+      content,
+      isOpening,
+      isCurrentlyOpen,
+      activeAnimation: animationRef.current,
+      onFinish: () => {
+        if (animationRef.current !== next) return;
+        if (!isOpening) {
+          details.open = false;
+          closingRef.current = false;
         }
-      : { height: '0px', opacity: '0', transform: 'translateY(-4px)' };
-
-    content.style.overflow = 'hidden';
-    const animation = content.animate([startFrame, endFrame], {
-      duration: DISCLOSURE_DURATION_MS,
-      easing: DISCLOSURE_EASING,
+        animationRef.current = null;
+      },
     });
-    animationRef.current = animation;
-    animation.onfinish = () => {
-      if (animationRef.current !== animation) return;
-      if (!isOpening) {
-        details.open = false;
-        closingRef.current = false;
-      }
-      content.style.overflow = '';
-      animationRef.current = null;
-    };
+    animationRef.current = next;
   }
 
   function onToggle(): void {

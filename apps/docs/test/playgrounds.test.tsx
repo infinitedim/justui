@@ -327,7 +327,9 @@ describe('Playground configuration controls', () => {
     expect(firstVariant).toHaveTextContent('secondary');
     expect(secondVariant).toHaveTextContent('primary');
     const medium = firstSize.getByRole('radio', { name: 'md' });
-    medium.focus();
+    act(() => {
+      medium.focus();
+    });
     fireEvent.keyDown(medium, { key: 'ArrowRight' });
     const large = firstSize.getByRole('radio', { name: 'lg' });
     expect(large).toHaveFocus();
@@ -427,6 +429,80 @@ describe('AdvancedControls disclosure animation', () => {
       fireEvent.click(summary);
       expect(animations).toHaveLength(4);
       expect(details).toHaveAttribute('open');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      if (originalAnimate) {
+        Object.defineProperty(HTMLElement.prototype, 'animate', {
+          configurable: true,
+          value: originalAnimate,
+        });
+      } else {
+        delete (HTMLElement.prototype as { animate?: unknown }).animate;
+      }
+    }
+  });
+});
+
+describe('CopyCode disclosure animation', () => {
+  it('animates View code open, close, and respects reduced motion', () => {
+    const animations: Array<{
+      options: KeyframeAnimationOptions | undefined;
+      cancel: ReturnType<typeof vi.fn>;
+      onfinish: ((ev: AnimationPlaybackEvent) => unknown) | null;
+    }> = [];
+    const animateSpy = vi.fn(
+      (_keyframes: Array<Keyframe>, options?: KeyframeAnimationOptions) => {
+        const entry = {
+          options,
+          cancel: vi.fn(),
+          onfinish: null as ((ev: AnimationPlaybackEvent) => unknown) | null,
+        };
+        animations.push(entry);
+        return entry as unknown as Animation;
+      }
+    );
+    const originalAnimate = HTMLElement.prototype.animate;
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value: animateSpy,
+    });
+    const originalMatchMedia = window.matchMedia;
+    let reduced = false;
+    window.matchMedia = vi.fn(
+      () =>
+        ({
+          matches: reduced,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
+    try {
+      render(<ButtonPlayground />);
+      const toggle = screen.getByRole('button', { name: 'View code' });
+      const panelId = toggle.getAttribute('aria-controls');
+      const panel = panelId ? document.getElementById(panelId) : null;
+      expect(panel).toHaveAttribute('hidden');
+
+      fireEvent.click(toggle);
+      expect(panel).not.toHaveAttribute('hidden');
+      expect(animations).toHaveLength(1);
+      expect(animations[0]?.options?.duration).toBe(200);
+      act(() => {
+        animations[0]?.onfinish?.({} as AnimationPlaybackEvent);
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hide code' }));
+      expect(panel).not.toHaveAttribute('hidden');
+      expect(animations).toHaveLength(2);
+      act(() => {
+        animations[1]?.onfinish?.({} as AnimationPlaybackEvent);
+      });
+      expect(panel).toHaveAttribute('hidden');
+
+      reduced = true;
+      fireEvent.click(screen.getByRole('button', { name: 'View code' }));
+      expect(animations).toHaveLength(2);
+      expect(panel).not.toHaveAttribute('hidden');
     } finally {
       window.matchMedia = originalMatchMedia;
       if (originalAnimate) {

@@ -8,6 +8,7 @@ import { StatusMessage } from '@/components/atoms/status-message';
 import { CodeLines } from '@/components/docs/highlight';
 import { playgroundTranslations } from '@/lib/constants/playground-translations';
 import type { PlaygroundDictionary } from '@/lib/interfaces';
+import { useCodeDisclosure } from './use-code-disclosure';
 
 interface CopyCodeProps {
   code: string;
@@ -62,7 +63,10 @@ function CodeToolbar({
           <ChevronDown
             size={15}
             aria-hidden="true"
-            className={cn(expanded && 'rotate-180')}
+            className={cn(
+              'transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+              expanded && 'rotate-180'
+            )}
           />
         </button>
         <button
@@ -78,20 +82,38 @@ function CodeToolbar({
   );
 }
 
+function CopyStatus({
+  status,
+  dictionary,
+}: {
+  status: 'idle' | 'copied' | 'failed';
+  dictionary: PlaygroundDictionary;
+}) {
+  return (
+    <div role="status" className={status === 'failed' ? 'px-4' : 'sr-only'}>
+      {status === 'copied' ? (
+        dictionary.copied
+      ) : status === 'failed' ? (
+        <StatusMessage tone="error">{dictionary.copyFailed}</StatusMessage>
+      ) : (
+        ''
+      )}
+    </div>
+  );
+}
+
 export function CopyCode({
   code,
   dictionary = playgroundTranslations.en,
   initiallyExpanded = true,
 }: CopyCodeProps) {
   const codeId = useId();
-  const [expanded, setExpanded] = useState(initiallyExpanded);
+  const { expanded, renderedOpen, panelRef, setOpenImmediate, toggleExpanded } =
+    useCodeDisclosure(initiallyExpanded);
   const [feedback, setFeedback] = useState<{
     code: string;
     status: 'idle' | 'copied' | 'failed';
-  }>({
-    code,
-    status: 'idle',
-  });
+  }>({ code, status: 'idle' });
   const attempt = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   if (feedback.code !== code) setFeedback({ code, status: 'idle' });
@@ -105,24 +127,23 @@ export function CopyCode({
   );
 
   async function copy() {
-    const latestAttempt = ++attempt.current;
+    const latest = ++attempt.current;
     window.clearTimeout(timer.current);
     setFeedback({ code, status: 'idle' });
     if (!navigator.clipboard) {
       setFeedback({ code, status: 'failed' });
-      setExpanded(true);
-      return;
+      return setOpenImmediate(true);
     }
     try {
       await navigator.clipboard.writeText(code);
     } catch {
-      if (attempt.current === latestAttempt) {
+      if (attempt.current === latest) {
         setFeedback({ code, status: 'failed' });
-        setExpanded(true);
+        setOpenImmediate(true);
       }
       return;
     }
-    if (attempt.current !== latestAttempt) return;
+    if (attempt.current !== latest) return;
     setFeedback({ code, status: 'copied' });
     timer.current = window.setTimeout(
       () => setFeedback({ code, status: 'idle' }),
@@ -130,32 +151,18 @@ export function CopyCode({
     );
   }
 
-  const copied = feedback.status === 'copied';
   return (
     <div className="bg-sunken border-border-subtle min-w-0 rounded-b-(--just-radius-xl) border-t">
       <CodeToolbar
         codeId={codeId}
         expanded={expanded}
-        copied={copied}
+        copied={feedback.status === 'copied'}
         dictionary={dictionary}
-        onToggle={() => setExpanded((value) => !value)}
-        onCopy={() => {
-          void copy();
-        }}
+        onToggle={toggleExpanded}
+        onCopy={() => void copy()}
       />
-      <div
-        role="status"
-        className={feedback.status === 'failed' ? 'px-4' : 'sr-only'}
-      >
-        {copied ? (
-          dictionary.copied
-        ) : feedback.status === 'failed' ? (
-          <StatusMessage tone="error">{dictionary.copyFailed}</StatusMessage>
-        ) : (
-          ''
-        )}
-      </div>
-      <div id={codeId} hidden={!expanded}>
+      <CopyStatus status={feedback.status} dictionary={dictionary} />
+      <div ref={panelRef} id={codeId} hidden={!renderedOpen}>
         <ScrollableCode code={code} />
       </div>
     </div>
