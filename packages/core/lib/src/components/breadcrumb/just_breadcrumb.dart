@@ -295,6 +295,18 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
           .zero,
         );
 
+        final double viewportWidth = MediaQuery.sizeOf(context).width;
+        final double horizontalMargin = spacing.sm;
+        final double maxMenuWidth = (viewportWidth - horizontalMargin * 2.0)
+            .clamp(0.0, 240.0);
+        final double minMenuWidth = maxMenuWidth < 160.0 ? maxMenuWidth : 160.0;
+        final double maxLeft = (viewportWidth - maxMenuWidth - horizontalMargin)
+            .clamp(horizontalMargin, viewportWidth);
+        final double clampedLeft = targetOffset.dx.clamp(
+          horizontalMargin,
+          maxLeft,
+        );
+
         return Stack(
           children: <Widget>[
             GestureDetector(
@@ -303,14 +315,14 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
               child: const SizedBox.expand(),
             ),
             Positioned(
-              left: targetOffset.dx,
+              left: clampedLeft,
               top: targetOffset.dy + info.childSize.height + spacing.xs,
               child: TapRegion(
                 onTapOutside: (_) => _controller.hide(),
                 child: Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 160,
-                    maxWidth: 240,
+                  constraints: BoxConstraints(
+                    minWidth: minMenuWidth,
+                    maxWidth: maxMenuWidth,
                   ),
                   decoration: BoxDecoration(
                     color: colors.raised,

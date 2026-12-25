@@ -466,6 +466,89 @@ void main() {
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustBreadcrumbTheme.defaults.style, isNull);
     });
+
+    testWidgets(
+      'Collapsed menu clamps inside narrow viewport with icon trail and neo shadow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 344);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          JustThemeProvider(
+            lightTheme: JustThemeData.inkAndPaper(
+              preset: .neobrutalism,
+              brightness: .dark,
+            ),
+            darkTheme: JustThemeData.inkAndPaper(
+              preset: .neobrutalism,
+              brightness: .dark,
+            ),
+            initialThemeMode: .dark,
+            child: Directionality(
+              textDirection: .ltr,
+              child: Overlay(
+                initialEntries: <OverlayEntry>[
+                  OverlayEntry(
+                    builder: (BuildContext context) => Align(
+                      alignment: .centerStart,
+                      child: Padding(
+                        padding: const .symmetric(horizontal: 6.0),
+                        child: JustBreadcrumb(
+                          maxItems: 3,
+                          separator: const Icon(Icons.chevron_right, size: 14),
+                          items: <JustBreadcrumbItem>[
+                            JustBreadcrumbItem(
+                              label: 'lib',
+                              icon: const Icon(Icons.folder_outlined, size: 16),
+                              onTap: () {},
+                            ),
+                            JustBreadcrumbItem(
+                              label: 'src',
+                              icon: const Icon(Icons.folder_outlined, size: 16),
+                              onTap: () {},
+                            ),
+                            JustBreadcrumbItem(
+                              label: 'components',
+                              icon: const Icon(Icons.folder_outlined, size: 16),
+                              onTap: () {},
+                            ),
+                            JustBreadcrumbItem(
+                              label: 'widgets',
+                              icon: const Icon(Icons.folder_outlined, size: 16),
+                              onTap: () {},
+                            ),
+                            const JustBreadcrumbItem(
+                              label: 'button',
+                              icon: Icon(Icons.code, size: 16),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('...'));
+        await tester.pumpAndSettle();
+
+        final Rect menuRect = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('components'),
+                matching: find.byType(Container),
+              )
+              .last,
+        );
+        // Neobrutalism md shadow extends 6px to the right of the container edge.
+        expect(menuRect.left, greaterThanOrEqualTo(8.0));
+        expect(menuRect.right + 6.0, lessThanOrEqualTo(320.0));
+      },
+    );
   });
 
   // =========================================================================
