@@ -2,7 +2,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/components/badge/just_badge.dart';
 import 'package:just_ui_core/src/components/badge/just_badge_style.dart';
+import 'package:just_ui_core/src/components/badge/just_badge_variants.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
+import '../playground_props.dart';
 import '../scene.dart';
 import 'display_look.dart';
 
@@ -14,13 +17,41 @@ import 'display_look.dart';
 /// theme extension, so the look comes in per instance.
 Widget badgeScene(BuildContext context, SceneContext scene) {
   final DisplayLook look = .of(context);
-  return Row(
-    mainAxisSize: .min,
-    children: <Widget>[
-      _pill(look, scene.strings.text('draft')),
-      const SizedBox(width: 8),
-      _pill(look, 'v2'),
-    ],
+  if (scene.props.isEmpty) {
+    return Row(
+      mainAxisSize: .min,
+      children: <Widget>[
+        _pill(look, scene.strings.text('draft')),
+        const SizedBox(width: 8),
+        _pill(look, 'v2'),
+      ],
+    );
+  }
+  return _playgroundBadge(scene);
+}
+
+Widget _playgroundBadge(SceneContext scene) {
+  final PlaygroundProps props = PlaygroundProps(scene.props);
+  final String label = props.text('label', scene.strings.text('draft'));
+  final JustBadgeVariant variant = props.choice(
+    'variant',
+    JustBadgeVariant.values,
+    .outline,
+  );
+  final JustBadgeSize size = props.choice('size', JustBadgeSize.values, .md);
+  final bool icon = props.flag('icon');
+  final bool dismissible = props.flag('dismissible');
+  final bool animated = props.flag('animated');
+  final bool isDot = variant == .dot;
+  return JustBadge(
+    label: isDot ? null : label,
+    color: .primary,
+    variant: variant,
+    size: size,
+    leading: !isDot && icon ? const Icon(Icons.label_outline) : null,
+    onDismiss: !isDot && dismissible ? () {} : null,
+    maxWidth: 200,
+    pulse: isDot && animated,
   );
 }
 
