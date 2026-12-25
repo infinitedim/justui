@@ -11,7 +11,7 @@ import 'display_look.dart';
 /// Part 02, avatar: an initials avatar next to a label, like `KitPart`
 /// `avatar`.
 Widget avatarScene(BuildContext context, SceneContext scene) {
-  final DisplayLook look = DisplayLook.of(context);
+  final DisplayLook look = .of(context);
   if (scene.props.isEmpty) {
     return Row(
       mainAxisSize: .min,
@@ -95,10 +95,15 @@ String _avatarNameArg(String raw) {
 /// the initials as written. Core has no avatar theme extension, so the Ink
 /// and Paper fill and outline come in as a per-instance style instead of
 /// core's name-hashed palette colors.
-JustAvatar initialsAvatar(DisplayLook look, String initials) {
+JustAvatar initialsAvatar(
+  DisplayLook look,
+  String initials, {
+  JustAvatarSize size = .md,
+}) {
   return JustAvatar(
     name: initials.split('').join(' '),
     semanticLabel: initials,
+    size: size,
     style: JustAvatarStyle(
       backgroundColor: look.roles.sunken,
       foregroundColor: look.roles.textPrimary,

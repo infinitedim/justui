@@ -110,7 +110,7 @@ class _PlaygroundDayPickerState extends State<_PlaygroundDayPicker> {
       );
     }
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 300, maxHeight: 336),
+      constraints: const BoxConstraints(maxWidth: 280, maxHeight: 328),
       child: FittedBox(
         fit: .scaleDown,
         alignment: .center,

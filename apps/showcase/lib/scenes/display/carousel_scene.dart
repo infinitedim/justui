@@ -15,7 +15,7 @@ const double _slideHeight = 72;
 const double _insideSlideHeight = 110;
 const double _indicatorHeight = 40;
 const double _playgroundIndicatorHeight = 52;
-const EdgeInsets _shadowRoom = EdgeInsets.fromLTRB(12, 4, 12, 14);
+const EdgeInsets _shadowRoom = .fromLTRB(12, 4, 12, 14);
 
 /// Part 09, carousel: one 200 x 72 slide on a surface and a row of dots
 /// below it, like `KitPart` `carousel`.
@@ -23,7 +23,7 @@ const EdgeInsets _shadowRoom = EdgeInsets.fromLTRB(12, 4, 12, 14);
 /// When `scene.props` is empty, renders the exact catalog demo (no autoplay,
 /// no loop, outside dots). Otherwise applies validated playground props.
 Widget carouselScene(BuildContext context, SceneContext scene) {
-  final DisplayLook look = DisplayLook.of(context);
+  final DisplayLook look = .of(context);
   final String template = scene.strings.text('slide');
   if (scene.props.isEmpty) {
     return _carouselFrame(
@@ -75,46 +75,52 @@ Widget _playgroundCarousel(
         .none,
       );
   final bool showArrows = props.flag('showArrows');
-  final bool loop = props.flag('loop');
-  final bool autoPlay = props.flag('autoPlay');
   final int count = props.integer('count', _total, min: 2, max: 5);
   final bool hasInside = position == .inside && indicator != .none;
   final bool hasOutside = position == .outside && indicator != .none;
   final double slideHeight = hasInside ? _insideSlideHeight : _slideHeight;
-  final double width = showArrows ? 260 : 200 + _shadowRoom.horizontal;
-  final double height =
-      slideHeight +
-      _shadowRoom.vertical +
-      (hasOutside ? _playgroundIndicatorHeight : 0);
   return _carouselFrame(
     label: scene.strings.text('slidesLabel'),
-    width: width,
-    height: height,
+    width: showArrows ? 260 : 200 + _shadowRoom.horizontal,
+    height:
+        slideHeight +
+        _shadowRoom.vertical +
+        (hasOutside ? _playgroundIndicatorHeight : 0),
     child: JustCarousel(
-      loop: loop,
+      loop: props.flag('loop'),
       indicator: indicator,
       indicatorPosition: position,
       indicatorSemanticsLabel: scene.strings.text('slideAria'),
       transition: transition,
       showArrows: showArrows,
-      autoScroll: autoPlay ? const JustCarouselAutoScroll() : null,
+      autoScroll: props.flag('autoPlay')
+          ? const JustCarouselAutoScroll()
+          : null,
       style: const JustCarouselStyle(
         indicatorSize: 10,
         activeIndicatorSize: 10,
         indicatorSpacing: 6,
       ),
-      children: <Widget>[
-        for (int index = 1; index <= count; index++)
-          _slide(
-            look,
-            slideLabel(template, index, count),
-            slideHeight,
-            hasInside ? 24 : 0,
-          ),
-      ],
+      children: _buildSlides(look, template, count, slideHeight, hasInside),
     ),
   );
 }
+
+List<Widget> _buildSlides(
+  DisplayLook look,
+  String template,
+  int count,
+  double slideHeight,
+  bool hasInside,
+) => <Widget>[
+  for (int index = 1; index <= count; index++)
+    _slide(
+      look,
+      slideLabel(template, index, count),
+      slideHeight,
+      hasInside ? 24 : 0,
+    ),
+];
 
 Widget _carouselFrame({
   required String label,
@@ -146,7 +152,7 @@ Widget _slide(
   return Padding(
     padding: _shadowRoom,
     child: JustCard(
-      style: const JustCardStyle(padding: EdgeInsets.zero),
+      style: const JustCardStyle(padding: .zero),
       child: SizedBox(
         height: slideHeight - 2 * look.line,
         child: Padding(

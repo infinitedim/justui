@@ -104,7 +104,7 @@ class _PlaygroundRangePickerState extends State<_PlaygroundRangePicker> {
       onChanged: (JustDateTimeRange range) => setState(() => _range = range),
     );
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 300, maxHeight: 336),
+      constraints: const BoxConstraints(maxWidth: 280, maxHeight: 328),
       child: FittedBox(
         fit: .scaleDown,
         alignment: .center,

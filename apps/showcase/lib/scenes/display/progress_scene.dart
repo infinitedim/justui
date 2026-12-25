@@ -15,7 +15,7 @@ const int _percent = 65;
 /// Preserves the exact catalog demo when `scene.props` is empty. Otherwise
 /// applies validated playground props.
 Widget progressScene(BuildContext context, SceneContext scene) {
-  final DisplayLook look = DisplayLook.of(context);
+  final DisplayLook look = .of(context);
   final String defaultLabel = scene.strings.text('uploading');
   final TextStyle labelStyle = TextStyle(
     fontSize: 13,

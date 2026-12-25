@@ -63,7 +63,6 @@ Widget _playgroundResizable(BuildContext context, SceneContext scene) {
     color: colors.textSecondary,
     fontWeight: .w600,
   );
-
   // JustResizable only re-initializes fractions when child count changes, so
   // key by configuration to apply updated ratio and axis values.
   final String keyName =
@@ -79,33 +78,39 @@ Widget _playgroundResizable(BuildContext context, SceneContext scene) {
       doubleTapBehavior: collapsible ? .toggle : .none,
       splitterSemanticsLabel: scene.strings.text('splitterLabel'),
       children: <JustResizablePanel>[
-        JustResizablePanel(
-          initialSize: ratio,
+        _resizablePanel(
+          ratio: ratio,
           collapsible: collapsible,
-          minSize: collapsible ? 32.0 : null,
-          child: _Pane(
-            color: colors.surface,
-            child: Text(
-              scene.strings.text('files'),
-              style: label,
-              maxLines: 1,
-              overflow: .ellipsis,
-            ),
-          ),
+          color: colors.surface,
+          text: scene.strings.text('files'),
+          label: label,
         ),
-        JustResizablePanel(
-          initialSize: 1.0 - ratio,
-          child: _Pane(
-            color: colors.sunken,
-            child: Text(
-              scene.strings.text('editor'),
-              style: label,
-              maxLines: 1,
-              overflow: .ellipsis,
-            ),
-          ),
+        _resizablePanel(
+          ratio: 1.0 - ratio,
+          collapsible: false,
+          color: colors.sunken,
+          text: scene.strings.text('editor'),
+          label: label,
         ),
       ],
+    ),
+  );
+}
+
+JustResizablePanel _resizablePanel({
+  required double ratio,
+  required bool collapsible,
+  required Color color,
+  required String text,
+  required TextStyle label,
+}) {
+  return JustResizablePanel(
+    initialSize: ratio,
+    collapsible: collapsible,
+    minSize: collapsible ? 32.0 : null,
+    child: _Pane(
+      color: color,
+      child: Text(text, style: label, maxLines: 1, overflow: .ellipsis),
     ),
   );
 }

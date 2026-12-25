@@ -97,6 +97,14 @@ class _PlaygroundTableState extends State<_PlaygroundTable> {
   int? _sortColumnIndex;
   bool _sortAscending = true;
 
+  @override
+  void didUpdateWidget(covariant _PlaygroundTable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.count < oldWidget.count) {
+      _selected = _selected.where((int i) => i < widget.count).toSet();
+    }
+  }
+
   void _handleSort(int columnIndex) {
     setState(() {
       if (_sortColumnIndex == columnIndex) {

@@ -144,7 +144,7 @@ class _PlaygroundTimePickerDemoState extends State<_PlaygroundTimePickerDemo> {
       );
     }
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 308, maxHeight: 336),
+      constraints: const BoxConstraints(maxWidth: 280, maxHeight: 328),
       child: FittedBox(
         fit: .scaleDown,
         alignment: .center,

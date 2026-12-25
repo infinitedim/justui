@@ -63,22 +63,8 @@ Widget _playgroundCard(SceneContext scene) {
   final bool showHeader = props.flag('showHeader');
   final bool showFooter = props.flag('showFooter');
   final bool interactive = props.flag('interactive');
-  final Widget titleWidget = JustCardTitle(
-    style: const TextStyle(
-      fontFamily: InkPaperTheme.fontFamily,
-      fontSize: 15,
-      fontWeight: .w700,
-    ),
-    child: Text(title),
-  );
-  final Widget descriptionWidget = JustCardDescription(
-    style: const TextStyle(
-      fontFamily: InkPaperTheme.fontFamily,
-      fontSize: 13,
-      height: 19 / 13,
-    ),
-    child: Text(description),
-  );
+  final Widget titleWidget = _cardTitle(title);
+  final Widget descriptionWidget = _cardDescription(description);
   return ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 260),
     child: JustCard(
@@ -109,3 +95,21 @@ Widget _playgroundCard(SceneContext scene) {
     ),
   );
 }
+
+Widget _cardTitle(String title) => JustCardTitle(
+  style: const TextStyle(
+    fontFamily: InkPaperTheme.fontFamily,
+    fontSize: 15,
+    fontWeight: .w700,
+  ),
+  child: Text(title),
+);
+
+Widget _cardDescription(String description) => JustCardDescription(
+  style: const TextStyle(
+    fontFamily: InkPaperTheme.fontFamily,
+    fontSize: 13,
+    height: 19 / 13,
+  ),
+  child: Text(description),
+);

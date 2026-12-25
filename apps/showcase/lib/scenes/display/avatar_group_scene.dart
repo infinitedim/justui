@@ -27,7 +27,7 @@ const List<JustAvatarSize> _groupSizes = <JustAvatarSize>[.xs, .sm, .md, .lg];
 /// overflow avatar would read `+` only (its initials keep the first letter
 /// of a one-word name), so the group shows all three and never overflows.
 Widget avatarGroupScene(BuildContext context, SceneContext scene) {
-  final DisplayLook look = DisplayLook.of(context);
+  final DisplayLook look = .of(context);
   if (scene.props.isEmpty) {
     return JustAvatarGroup(
       overlap: 10,
@@ -41,12 +41,17 @@ Widget avatarGroupScene(BuildContext context, SceneContext scene) {
   final int count = props.integer('count', 4, min: 2, max: 6);
   final int maxVisible = props.integer('maxVisible', 3, min: 1, max: 5);
   final JustAvatarSize size = props.choice('size', _groupSizes, .md);
+  final int remaining = count - maxVisible;
+  final List<JustAvatar> avatars = <JustAvatar>[
+    for (final String initials in _sampleInitials.take(
+      remaining > 0 ? maxVisible : count,
+    ))
+      initialsAvatar(look, initials, size: size),
+    if (remaining > 0) initialsAvatar(look, '+$remaining', size: size),
+  ];
   return JustAvatarGroup(
-    maxDisplay: maxVisible,
+    maxDisplay: avatars.length,
     size: size,
-    avatars: <JustAvatar>[
-      for (final String initials in _sampleInitials.take(count))
-        initialsAvatar(look, initials),
-    ],
+    avatars: avatars,
   );
 }

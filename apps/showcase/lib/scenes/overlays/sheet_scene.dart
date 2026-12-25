@@ -81,19 +81,21 @@ class _SheetPlaygroundState extends State<_SheetPlayground> {
       .bottom,
     );
     final bool isVertical = direction == .bottom || direction == .top;
-    final BorderRadius resolvedRadius = context.justPresetTokens
-        .resolveBorderRadius(context.justRadius);
+    final JustThemeData theme = context.readTheme();
+    final BorderRadius resolvedRadius = theme.presetTokens.resolveBorderRadius(
+      theme.radius,
+    );
     await _controller.show<void>(
       direction: direction,
       barrierDismissable: props.flag('barrierDismissable', fallback: true),
       draggable: true,
       maxSize: 0.85,
       style: JustSheetStyle(
-        borderWidth: context.justPresetTokens.containerBorderWidth,
-        borderColor: context.justPresetTokens.resolveContainerBorderColor(
-          context.justColors,
+        borderWidth: theme.presetTokens.containerBorderWidth,
+        borderColor: theme.presetTokens.resolveContainerBorderColor(
+          theme.colors,
         ),
-        borderRadius: resolvedRadius == BorderRadius.zero ? .zero : null,
+        borderRadius: resolvedRadius == .zero ? .zero : null,
       ),
       content: _buildContent(scene, props, isVertical),
     );

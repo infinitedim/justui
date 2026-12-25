@@ -142,9 +142,10 @@ void main() {
       final JustAvatarGroup group = tester.widget<JustAvatarGroup>(
         find.byType(JustAvatarGroup),
       );
-      expect(group.avatars, hasLength(5));
-      expect(group.maxDisplay, 2);
+      expect(group.avatars, hasLength(3));
+      expect(group.maxDisplay, 3);
       expect(group.size.name, 'lg');
+      expect(group.avatars.last.semanticLabel, '+3');
       expect(tester.takeException(), isNull);
     });
 

@@ -45,32 +45,51 @@ Widget _playgroundSeparator(BuildContext context, SceneContext scene) {
   final double gap = context.justSpacing.md;
   final Widget start = Text(tabs.isNotEmpty ? tabs[0] : '', style: tabStyle);
   final Widget end = Text(tabs.length > 1 ? tabs[1] : '', style: tabStyle);
-
   if (direction == .vertical) {
-    final double? width = centerLabel == null
-        ? null
-        : math.min(108.0, math.max(40.0, centerLabel.length * 8.5 + 16.0));
-    final double height = centerLabel == null
-        ? 20.0
-        : (centerLabel.length > 10 ? 180.0 : 96.0);
-    return Row(
-      mainAxisSize: .min,
-      children: <Widget>[
-        start,
-        SizedBox(width: gap),
-        JustSeparator(
-          direction: .vertical,
-          thickness: thickness,
-          label: centerLabel,
-          width: width,
-          height: height,
-        ),
-        SizedBox(width: gap),
-        end,
-      ],
-    );
+    return _verticalSeparator(start, end, gap, thickness, centerLabel);
   }
+  return _horizontalSeparator(context, start, end, gap, thickness, centerLabel);
+}
 
+Widget _verticalSeparator(
+  Widget start,
+  Widget end,
+  double gap,
+  double thickness,
+  String? centerLabel,
+) {
+  final double? width = centerLabel == null
+      ? null
+      : math.min(108.0, math.max(40.0, centerLabel.length * 8.5 + 16.0));
+  final double height = centerLabel == null
+      ? 20.0
+      : (centerLabel.length > 10 ? 180.0 : 96.0);
+  return Row(
+    mainAxisSize: .min,
+    children: <Widget>[
+      start,
+      SizedBox(width: gap),
+      JustSeparator(
+        direction: .vertical,
+        thickness: thickness,
+        label: centerLabel,
+        width: width,
+        height: height,
+      ),
+      SizedBox(width: gap),
+      end,
+    ],
+  );
+}
+
+Widget _horizontalSeparator(
+  BuildContext context,
+  Widget start,
+  Widget end,
+  double gap,
+  double thickness,
+  String? centerLabel,
+) {
   final double sepWidth = _measureHorizontalWidth(context, centerLabel);
   final Widget line = JustSeparator(
     direction: .horizontal,

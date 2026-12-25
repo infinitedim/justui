@@ -19,7 +19,7 @@ const String _secondBody = 'Switch Default and Neobrutalism.';
 /// Core's flush variant draws lines only between items and fills each
 /// item, so the scene adds the lines and clears the fills.
 Widget accordionScene(BuildContext context, SceneContext scene) {
-  final DisplayLook look = DisplayLook.of(context);
+  final DisplayLook look = .of(context);
   // `--ip-part-separator` and `--ip-separator-width`; core has no token
   // for the 2 px neobrutalism separator.
   final BorderSide line = BorderSide(

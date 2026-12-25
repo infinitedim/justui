@@ -97,7 +97,7 @@ Widget _playgroundSkeleton(BuildContext context, SceneContext scene) {
   if (!loading) {
     return _loadedSkeleton(
       context,
-      look: DisplayLook.of(context),
+      look: .of(context),
       shape: shape,
       circleSize: circleSize,
       rectHeight: rectHeight,
@@ -206,50 +206,8 @@ Widget _loadedSkeleton(
   required String title,
 }) {
   if (shape == .circle) return _loadedAvatar(look, circleSize);
-  if (shape == .rect) {
-    return Container(
-      width: 180,
-      height: rectHeight,
-      decoration: BoxDecoration(
-        color: look.roles.surface,
-        borderRadius: look.tokens.resolveBorderRadius(context.justRadius),
-        border: .all(color: look.containerBorder, width: look.line),
-      ),
-      alignment: .center,
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: .w600,
-          color: look.roles.textPrimary,
-        ),
-      ),
-    );
-  }
-  final Widget lines = Column(
-    mainAxisSize: .min,
-    crossAxisAlignment: .start,
-    children: <Widget>[
-      for (int i = 0; i < count; i++) ...<Widget>[
-        if (i > 0) const SizedBox(height: 4),
-        Text(
-          i == 0 ? title : 'lib/widgets/skeleton',
-          overflow: .ellipsis,
-          style: i == 0
-              ? TextStyle(
-                  fontSize: 14,
-                  fontWeight: .w600,
-                  color: look.roles.textPrimary,
-                )
-              : TextStyle(
-                  fontFamily: InkPaperTheme.monoFontFamily,
-                  fontSize: 12,
-                  color: look.roles.textSecondary,
-                ),
-        ),
-      ],
-    ],
-  );
+  if (shape == .rect) return _loadedRect(context, look, rectHeight, title);
+  final Widget lines = _loadedLines(look, count, title);
   if (shape == .text) return lines;
   return Row(
     mainAxisSize: .min,
@@ -260,3 +218,52 @@ Widget _loadedSkeleton(
     ],
   );
 }
+
+Widget _loadedRect(
+  BuildContext context,
+  DisplayLook look,
+  double rectHeight,
+  String title,
+) => Container(
+  width: 180,
+  height: rectHeight,
+  decoration: BoxDecoration(
+    color: look.roles.surface,
+    borderRadius: look.tokens.resolveBorderRadius(context.justRadius),
+    border: .all(color: look.containerBorder, width: look.line),
+  ),
+  alignment: .center,
+  child: Text(
+    title,
+    style: TextStyle(
+      fontSize: 14,
+      fontWeight: .w600,
+      color: look.roles.textPrimary,
+    ),
+  ),
+);
+
+Widget _loadedLines(DisplayLook look, int count, String title) => Column(
+  mainAxisSize: .min,
+  crossAxisAlignment: .start,
+  children: <Widget>[
+    for (int i = 0; i < count; i++) ...<Widget>[
+      if (i > 0) const SizedBox(height: 4),
+      Text(
+        i == 0 ? title : 'lib/widgets/skeleton',
+        overflow: .ellipsis,
+        style: i == 0
+            ? TextStyle(
+                fontSize: 14,
+                fontWeight: .w600,
+                color: look.roles.textPrimary,
+              )
+            : TextStyle(
+                fontFamily: InkPaperTheme.monoFontFamily,
+                fontSize: 12,
+                color: look.roles.textSecondary,
+              ),
+      ),
+    ],
+  ],
+);
