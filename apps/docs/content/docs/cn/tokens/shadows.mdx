@@ -5,18 +5,20 @@ description: InkShadowScheme 浅色与深色档位、NeobrutalismShadowScheme �
 
 JustUI 通过 `JustShadowScheme` 表示层级，并在 `JustThemeData.inkAndPaper` 中根据当前预设和明暗模式自动选择对应方案。
 
+<ShadowsPreview lang="cn" />
+
 ## 1. Default 预设（`InkShadowScheme`）
 
 `InkShadowScheme(colors, brightness)` 在浅色模式下基于 `colors.textPrimary`（`#11100f`）生成 **6% 不透明度** 的单层深墨阴影，在深色模式下基于 `JustBrandPalette.inkShadowDark`（`#11100f`）生成 **40% 不透明度** 的深墨阴影，与 CSS `--ip-ink-shadow`（`--just-opposite-ink`）保持一致。`xs` 和 `sm` 为平面无阴影（`const <BoxShadow>[]`）。`md` 至 `xxl` 的 `blurRadius` 为高程的两倍（`2x`），且 `spreadRadius: 0.0`。
 
-| 档位  | 高程      | 偏移 `(x, y)`         | 模糊半径  | 扩散半径 | 浅色不透明度 | 深色不透明度 |
-| :---- | :-------- | :-------------------- | :-------- | :------- | :----------- | :----------- |
-| `xs`  | 平面      | `const <BoxShadow>[]` | -         | -        | -            | -            |
-| `sm`  | 平面      | `const <BoxShadow>[]` | -         | -        | -            | -            |
-| `md`  | `4.0` dp  | `(0.0, 4.0)`          | `8.0` dp  | `0.0` dp | `6%`         | `40%`        |
-| `lg`  | `10.0` dp | `(0.0, 10.0)`         | `20.0` dp | `0.0` dp | `6%`         | `40%`        |
-| `xl`  | `20.0` dp | `(0.0, 20.0)`         | `40.0` dp | `0.0` dp | `6%`         | `40%`        |
-| `xxl` | `25.0` dp | `(0.0, 25.0)`         | `50.0` dp | `0.0` dp | `6%`         | `40%`        |
+| 档位  | 高程      | 偏移 `(x, y)` | 模糊半径  | 扩散半径 | 浅色 | 深色  |
+| :---- | :-------- | :------------ | :-------- | :------- | :--- | :---- |
+| `xs`  | 平面      | 无            | -         | -        | -    | -     |
+| `sm`  | 平面      | 无            | -         | -        | -    | -     |
+| `md`  | `4.0` dp  | `(0.0, 4.0)`  | `8.0` dp  | `0.0` dp | `6%` | `40%` |
+| `lg`  | `10.0` dp | `(0.0, 10.0)` | `20.0` dp | `0.0` dp | `6%` | `40%` |
+| `xl`  | `20.0` dp | `(0.0, 20.0)` | `40.0` dp | `0.0` dp | `6%` | `40%` |
+| `xxl` | `25.0` dp | `(0.0, 25.0)` | `50.0` dp | `0.0` dp | `6%` | `40%` |
 
 `JustShadows` 中也提供了对应的编译期常量（浅色 `xs`..`xxl` 使用 `JustBrandPalette.inkShadowLight`，深色 `xsDark`..`xxlDark` 使用 `JustBrandPalette.inkShadowDark`，二者均基于 `n174` `#11100f`）。
 

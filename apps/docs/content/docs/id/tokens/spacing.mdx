@@ -11,17 +11,19 @@ Sistem spasial JustUI didasarkan pada **kisi 4 piksel** (4px grid system). Pengg
 
 JustUI menyediakan konstanta numerik waktu kompilasi (`const double`) untuk sembilan tingkat ukuran spasial standar dari skala mikro (`2px`) hingga skala makro vertikal (`64px`).
 
-| Token Spasi | Nilai Piksel | Ilustrasi & Kegunaan Utama                                                             |
-| :---------- | :----------- | :------------------------------------------------------------------------------------- |
-| **xxs**     | 2.0 px       | Jarak mikro (seperti jarak antara ikon segaris dengan label teks pendek).              |
-| **xs**      | 4.0 px       | Jarak ketat (jarak antara input field dengan helper text di bawahnya).                 |
-| **sm**      | 8.0 px       | Jarak dasar (jarak antar elemen kecil di dalam list, tombol, atau tag).                |
-| **md**      | 12.0 px      | Padding bawaan (padding internal lencana status atau kartu kecil).                     |
-| **lg**      | 16.0 px      | Padding kontainer utama (margin sisi luar halaman seluler atau padding kartu standar). |
-| **xl**      | 24.0 px      | Padding kartu besar (padding dialog modal, header halaman, atau kartu dashboard).      |
-| **xxl**     | 32.0 px      | Jarak antar seksi (jarak pemisah vertikal antar blok grup konten utama).               |
-| **xxxl**    | 48.0 px      | Batas tata letak (jarak pemisah layout halaman berskala besar).                        |
-| **huge**    | 64.0 px      | Jarak masif (jarak vertikal atas-bawah pada tata letak landing page/hero section).     |
+<SpacingPreview lang="id" />
+
+| Token  | Nilai   | Kegunaan Utama                                                                         |
+| :----- | :------ | :------------------------------------------------------------------------------------- |
+| `xxs`  | 2.0 px  | Jarak mikro (seperti jarak antara ikon segaris dengan label teks pendek).              |
+| `xs`   | 4.0 px  | Jarak ketat (jarak antara input field dengan helper text di bawahnya).                 |
+| `sm`   | 8.0 px  | Jarak dasar (jarak antar elemen kecil di dalam list, tombol, atau tag).                |
+| `md`   | 12.0 px | Padding bawaan (padding internal lencana status atau kartu kecil).                     |
+| `lg`   | 16.0 px | Padding kontainer utama (margin sisi luar halaman seluler atau padding kartu standar). |
+| `xl`   | 24.0 px | Padding kartu besar (padding dialog modal, header halaman, atau kartu dashboard).      |
+| `xxl`  | 32.0 px | Jarak antar seksi (jarak pemisah vertikal antar blok grup konten utama).               |
+| `xxxl` | 48.0 px | Batas tata letak (jarak pemisah layout halaman berskala besar).                        |
+| `huge` | 64.0 px | Jarak masif (jarak vertikal atas-bawah pada tata letak landing page/hero section).     |
 
 ---
 
@@ -55,6 +57,8 @@ Column(
 ---
 
 ## 3. Utilitas Insets (`JustSpacing.insets()`)
+
+<SpacingInsetsDemo lang="id" />
 
 JustUI menyediakan metode utilitas `JustSpacing.insets()` untuk menyederhanakan pembuatan objek `EdgeInsets` berbasis token tanpa harus menulis konstruktor bawaan Flutter secara manual.
 
@@ -93,17 +97,19 @@ Padding(
 
 Untuk tata letak yang membutuhkan penyesuaian spasi secara otomatis di layar tablet atau desktop, JustUI menyediakan kelas `FluidSpacingScheme`. Properti ini menskalakan dimensi spasial secara linier berdasarkan lebar viewport saat ini.
 
-Penskalaan linier terjadi ketika lebar layar bergerak dari `640px` (minWidth) hingga `1024px` (maxWidth):
+Penskalaan linier terjadi ketika lebar layar bergerak dari `640px` (`minWidth`) hingga `1024px` (`maxWidth`):
 
-- **xxs**: diskalakan dari `1.5px` hingga `2.0px`.
-- **xs**: diskalakan dari `3.0px` hingga `4.0px`.
-- **sm**: diskalakan dari `6.0px` hingga `8.0px`.
-- **md**: diskalakan dari `9.0px` hingga `12.0px`.
-- **lg**: diskalakan dari `12.0px` hingga `16.0px`.
-- **xl**: diskalakan dari `18.0px` hingga `24.0px`.
-- **xxl**: diskalakan dari `24.0px` hingga `32.0px`.
-- **xxxl**: diskalakan dari `36.0px` hingga `48.0px`.
-- **huge**: diskalakan dari `48.0px` hingga `64.0px`.
+| Token  | Di 640.0 px | Di 1024.0 px |
+| :----- | :---------- | :----------- |
+| `xxs`  | `1.5` px    | `2.0` px     |
+| `xs`   | `3.0` px    | `4.0` px     |
+| `sm`   | `6.0` px    | `8.0` px     |
+| `md`   | `9.0` px    | `12.0` px    |
+| `lg`   | `12.0` px   | `16.0` px    |
+| `xl`   | `18.0` px   | `24.0` px    |
+| `xxl`  | `24.0` px   | `32.0` px    |
+| `xxxl` | `36.0` px   | `48.0` px    |
+| `huge` | `48.0` px   | `64.0` px    |
 
 ---
 
@@ -125,7 +131,7 @@ class SpacedContainer extends StatelessWidget {
       child: Container(
         padding: JustSpacing.insets(all: spacing.md),
         decoration: const BoxDecoration(
-          borderRadius: .all(.circular(8.0)),
+          borderRadius: .all(JustRadius.md),
         ),
         child: Row(
           children: [

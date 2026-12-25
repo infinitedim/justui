@@ -7,6 +7,8 @@ JustUI 在 `JustRadius` 和 `JustBorderRadius` 中以编译期常量定义圆角
 
 ## 1. 圆角档位（`JustRadius` 与 `JustBorderRadius`）
 
+<RadiusPreview lang="cn" />
+
 组件需要 `Radius` 时使用 `JustRadius`，需要 `BorderRadius` 时使用 `JustBorderRadius`，避免重复编写 `.all(...)`。
 
 | 令牌   | 数值        | 主要用途                                           |
@@ -44,11 +46,11 @@ JustUI 在 `JustRadius` 和 `JustBorderRadius` 中以编译期常量定义圆角
 
 预设通过 `JustPresetTokens.resolveBorderRadius` 解析容器圆角：
 
-| 形状                     | `default`（`JustThemePreset.default_`） | `neobrutalism`（`JustThemePreset.neobrutalism`） |
-| :----------------------- | :-------------------------------------- | :----------------------------------------------- |
-| 标准容器                 | `BorderRadius.all(radius.md)`           | `BorderRadius.zero`（直角）                      |
-| 胶囊（`isPill: true`）   | `BorderRadius.all(radius.full)`         | `BorderRadius.all(radius.full)`                  |
-| 圆形（`isCircle: true`） | `BorderRadius.all(radius.full)`         | `BorderRadius.all(radius.full)`                  |
+| 形状 | `default`           | `neobrutalism`      |
+| :--- | :------------------ | :------------------ |
+| 标准 | `.all(radius.md)`   | `.zero`（直角）     |
+| 胶囊 | `.all(radius.full)` | `.all(radius.full)` |
+| 圆形 | `.all(radius.full)` | `.all(radius.full)` |
 
 在两种预设中，头像、单选圆点、胶囊按钮和状态指示器都保持全圆角，而卡片、输入框和标准按钮在 `neobrutalism` 下会切换为直角。
 

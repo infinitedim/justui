@@ -17,6 +17,7 @@ Pada mode terang, Ink and Paper memakai warna kertas hangat (`#fbfaf8`) dan tint
 Setiap rasio menunjukkan kontras terendah dari pasangan warna depan dan latar yang melibatkan role tersebut. Target bawaan adalah 7:1 untuk teks yang perlu dibaca dan 3:1 untuk batas kontrol dan indikator fokus. Teks nonaktif, pemisah halus, dan scrim tidak punya pasangan wajib.
 
 <ColorRoleTable
+  lang="id"
   labels={{
     role: 'Role',
     light: 'Terang',
@@ -25,6 +26,39 @@ Setiap rasio menunjukkan kontras terendah dari pasangan warna depan dan latar ya
     noRule: 'Tanpa pasangan yang ditetapkan',
   }}
 />
+
+## Gunakan role di Flutter
+
+Baca role lewat `context.justColors` agar widget mengikuti tema terang atau gelap yang aktif tanpa menulis warna tetap:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class SurfaceBanner extends StatelessWidget {
+  const SurfaceBanner({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+
+    return Container(
+      padding: JustSpacing.insets(all: JustSpacing.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: .all(color: colors.borderSubtle),
+        borderRadius: .all(JustRadius.md),
+      ),
+      child: Text(
+        message,
+        style: context.justTypo.bodyMd.copyWith(color: colors.textPrimary),
+      ),
+    );
+  }
+}
+```
 
 ## Periksa kombinasi kustom
 

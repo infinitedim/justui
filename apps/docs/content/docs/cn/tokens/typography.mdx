@@ -7,6 +7,8 @@ Ink and Paper &#20351;&#29992; Plus Jakarta Sans &#26174;&#31034;&#30028;&#38754
 
 ## 1. &#23383;&#20307;&#23478;&#26063;
 
+<TypographyPreview lang="cn" />
+
 - **Plus Jakarta Sans**&#65288;`JustTypo.fontFamily`&#65292;Flutter &#23383;&#20307;&#23478;&#26063;&#21517;&#20026; `PlusJakartaSans`&#65289;&#29992;&#20110;&#26631;&#31614;&#12289;&#27491;&#25991;&#21644;&#25968;&#23383;&#12290;&#38656;&#35201;&#25353;&#21015;&#23545;&#40784;&#25968;&#23383;&#26102;&#65292;Flutter &#20013;&#21487;&#29992; `FontFeature.tabularFigures()`&#65292;&#32593;&#39029;&#20013;&#21487;&#29992; `tabular-nums`&#12290;
 - **IBM Plex Mono**&#65288;`JustTypo.monoFontFamily`&#65292;Flutter &#23383;&#20307;&#23478;&#26063;&#21517;&#20026; `IBMPlexMono`&#65289;&#29992;&#20110;&#20195;&#30721;&#12289;&#32456;&#31471;&#36755;&#20986;&#12289;&#21629;&#20196;&#12289;&#36335;&#24452;&#12289;&#20196;&#29260;&#21517;&#31216;&#21644;&#38190;&#30424;&#24555;&#25463;&#38190;&#12290;
 
@@ -132,7 +134,7 @@ class TextCardWidget extends StatelessWidget {
             color: context.justColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 8.0),
+        JustGap.sm,
         Text(
           'This is a clean supporting card paragraph body using Plus Jakarta Sans.',
           style: typo.bodyMd.copyWith(

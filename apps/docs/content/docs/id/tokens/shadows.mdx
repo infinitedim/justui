@@ -5,18 +5,20 @@ description: Tier InkShadowScheme light/dark, bayangan offset NeobrutalismShadow
 
 JustUI memodelkan elevasi lewat `JustShadowScheme` dan memilih skemanya secara otomatis di `JustThemeData.inkAndPaper` sesuai preset dan brightness aktif.
 
+<ShadowsPreview lang="id" />
+
 ## 1. Preset Default (`InkShadowScheme`)
 
 `InkShadowScheme(colors, brightness)` membentuk satu lapisan bayangan tinta gelap dari `colors.textPrimary` (`#11100f`) dengan **alpha 6% di mode terang** dan dari `JustBrandPalette.inkShadowDark` (`#11100f`) dengan **alpha 40% di mode gelap**, selaras dengan CSS `--ip-ink-shadow` (`--just-opposite-ink`). Level `xs` dan `sm` datar (`const <BoxShadow>[]`). Untuk `md` sampai `xxl`, `blurRadius` bernilai `2x` elevasi dengan `spreadRadius: 0.0`.
 
-| Tier  | Elevasi   | Offset `(x, y)`       | Blur      | Spread   | Alpha Terang | Alpha Gelap |
-| :---- | :-------- | :-------------------- | :-------- | :------- | :----------- | :---------- |
-| `xs`  | Datar     | `const <BoxShadow>[]` | -         | -        | -            | -           |
-| `sm`  | Datar     | `const <BoxShadow>[]` | -         | -        | -            | -           |
-| `md`  | `4.0` dp  | `(0.0, 4.0)`          | `8.0` dp  | `0.0` dp | `6%`         | `40%`       |
-| `lg`  | `10.0` dp | `(0.0, 10.0)`         | `20.0` dp | `0.0` dp | `6%`         | `40%`       |
-| `xl`  | `20.0` dp | `(0.0, 20.0)`         | `40.0` dp | `0.0` dp | `6%`         | `40%`       |
-| `xxl` | `25.0` dp | `(0.0, 25.0)`         | `50.0` dp | `0.0` dp | `6%`         | `40%`       |
+| Tier  | Elevasi   | Offset `(x, y)` | Blur      | Spread   | Terang | Gelap |
+| :---- | :-------- | :-------------- | :-------- | :------- | :----- | :---- |
+| `xs`  | Datar     | Tidak ada       | -         | -        | -      | -     |
+| `sm`  | Datar     | Tidak ada       | -         | -        | -      | -     |
+| `md`  | `4.0` dp  | `(0.0, 4.0)`    | `8.0` dp  | `0.0` dp | `6%`   | `40%` |
+| `lg`  | `10.0` dp | `(0.0, 10.0)`   | `20.0` dp | `0.0` dp | `6%`   | `40%` |
+| `xl`  | `20.0` dp | `(0.0, 20.0)`   | `40.0` dp | `0.0` dp | `6%`   | `40%` |
+| `xxl` | `25.0` dp | `(0.0, 25.0)`   | `50.0` dp | `0.0` dp | `6%`   | `40%` |
 
 Konstanta statis waktu kompilasi juga tersedia di `JustShadows` (`xs`..`xxl` memakai `JustBrandPalette.inkShadowLight` dan `xsDark`..`xxlDark` memakai `JustBrandPalette.inkShadowDark`, keduanya berbasis `n174` `#11100f`).
 

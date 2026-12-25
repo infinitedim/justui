@@ -7,6 +7,8 @@ JustUI mendefinisikan sudut membulat memakai konstanta waktu kompilasi di `JustR
 
 ## 1. Skala Radius (`JustRadius` dan `JustBorderRadius`)
 
+<RadiusPreview lang="id" />
+
 Gunakan `JustRadius` saat widget membutuhkan `Radius`, atau `JustBorderRadius` saat widget membutuhkan `BorderRadius` tanpa menulis `.all(...)` berulang kali.
 
 | Token  | Nilai       | Kegunaan Utama                                                      |
@@ -44,11 +46,11 @@ Gunakan `JustRadius` saat widget membutuhkan `Radius`, atau `JustBorderRadius` s
 
 Preset menentukan sudut kontainer melalui `JustPresetTokens.resolveBorderRadius`:
 
-| Bentuk                       | `default` (`JustThemePreset.default_`) | `neobrutalism` (`JustThemePreset.neobrutalism`) |
-| :--------------------------- | :------------------------------------- | :---------------------------------------------- |
-| Kontainer standar            | `BorderRadius.all(radius.md)`          | `BorderRadius.zero` (sudut tajam)               |
-| Pill (`isPill: true`)        | `BorderRadius.all(radius.full)`        | `BorderRadius.all(radius.full)`                 |
-| Lingkaran (`isCircle: true`) | `BorderRadius.all(radius.full)`        | `BorderRadius.all(radius.full)`                 |
+| Bentuk    | `default`           | `neobrutalism`        |
+| :-------- | :------------------ | :-------------------- |
+| Standar   | `.all(radius.md)`   | `.zero` (sudut tajam) |
+| Pill      | `.all(radius.full)` | `.all(radius.full)`   |
+| Lingkaran | `.all(radius.full)` | `.all(radius.full)`   |
 
 Avatar, titik radio, tombol pill, dan indikator status tetap bulat penuh di kedua preset, sementara card, input, dan tombol standar beralih ke sudut tajam pada `neobrutalism`.
 

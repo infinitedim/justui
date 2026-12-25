@@ -16,7 +16,40 @@ Ink and Paper starts with warm paper (`#fbfaf8`) and ink (`#11100f`) in light mo
 
 Each ratio is the lowest measured contrast among the declared foreground and background pairs that use that role. The defaults target 7:1 for readable text and 3:1 for control boundaries and focus rings. Disabled text, subtle dividers, and scrims have no required pairing.
 
-<ColorRoleTable />
+<ColorRoleTable lang="en" />
+
+## Use roles in Flutter
+
+Read roles through `context.justColors` so widgets follow the active light or dark theme without hard-coding colors:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class SurfaceBanner extends StatelessWidget {
+  const SurfaceBanner({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+
+    return Container(
+      padding: JustSpacing.insets(all: JustSpacing.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: .all(color: colors.borderSubtle),
+        borderRadius: .all(JustRadius.md),
+      ),
+      child: Text(
+        message,
+        style: context.justTypo.bodyMd.copyWith(color: colors.textPrimary),
+      ),
+    );
+  }
+}
+```
 
 ## Check custom combinations
 

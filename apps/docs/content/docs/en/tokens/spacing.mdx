@@ -11,17 +11,19 @@ The JustUI spatial system is based on a **4-pixel grid** (4px grid system). Usin
 
 JustUI provides compile-time numeric constants (`const double`) for nine standard spatial size levels ranging from micro scale (`2px`) to vertical macro scale (`64px`).
 
-| Spacing Token | Pixel Value | Illustration & Primary Use                                                           |
-| :------------ | :---------- | :----------------------------------------------------------------------------------- |
-| **xxs**       | 2.0 px      | Micro spacing (such as the distance between an inline icon and a short text label).  |
-| **xs**        | 4.0 px      | Tight spacing (distance between an input field and its helper text below).           |
-| **sm**        | 8.0 px      | Base spacing (distance between small elements inside a list, button, or tag).        |
-| **md**        | 12.0 px     | Default padding (internal padding of status badges or small cards).                  |
-| **lg**        | 16.0 px     | Main container padding (mobile page outer margin or standard card padding).          |
-| **xl**        | 24.0 px     | Large card padding (modal dialog padding, page header, or dashboard card).           |
-| **xxl**       | 32.0 px     | Section spacing (vertical separator distance between main content group blocks).     |
-| **xxxl**      | 48.0 px     | Layout boundary (separator distance for large-scale page layouts).                   |
-| **huge**      | 64.0 px     | Massive spacing (top-bottom vertical distance on landing page/hero section layouts). |
+<SpacingPreview lang="en" />
+
+| Token  | Value   | Primary Use                                                          |
+| :----- | :------ | :------------------------------------------------------------------- |
+| `xxs`  | 2.0 px  | Micro spacing (such as an inline icon next to a short text label).   |
+| `xs`   | 4.0 px  | Tight spacing (between an input field and its helper text below).    |
+| `sm`   | 8.0 px  | Base spacing (between small elements inside a list, button, or tag). |
+| `md`   | 12.0 px | Default padding (internal padding of status badges or small cards).  |
+| `lg`   | 16.0 px | Main container padding (mobile outer margin or standard card).       |
+| `xl`   | 24.0 px | Large card padding (modal dialog, page header, or dashboard card).   |
+| `xxl`  | 32.0 px | Section spacing (vertical gap between main content group blocks).    |
+| `xxxl` | 48.0 px | Layout boundary (separator distance for large-scale page layouts).   |
+| `huge` | 64.0 px | Massive spacing (top and bottom vertical rhythm in hero sections).   |
 
 ---
 
@@ -55,6 +57,8 @@ Column(
 ---
 
 ## 3. Insets Utility (`JustSpacing.insets()`)
+
+<SpacingInsetsDemo lang="en" />
 
 JustUI provides the `JustSpacing.insets()` utility method to simplify creating `EdgeInsets` objects based on tokens without having to manually write Flutter's default constructor.
 
@@ -93,17 +97,19 @@ Padding(
 
 For layouts that require automatic spacing adjustment on tablet or desktop screens, JustUI provides the `FluidSpacingScheme` class. This property scales spatial dimensions linearly based on the current viewport width.
 
-Linear scaling occurs when screen width moves from `640px` (minWidth) to `1024px` (maxWidth):
+Linear scaling occurs when screen width moves from `640px` (`minWidth`) to `1024px` (`maxWidth`):
 
-- **xxs**: scaled from `1.5px` to `2.0px`.
-- **xs**: scaled from `3.0px` to `4.0px`.
-- **sm**: scaled from `6.0px` to `8.0px`.
-- **md**: scaled from `9.0px` to `12.0px`.
-- **lg**: scaled from `12.0px` to `16.0px`.
-- **xl**: scaled from `18.0px` to `24.0px`.
-- **xxl**: scaled from `24.0px` to `32.0px`.
-- **xxxl**: scaled from `36.0px` to `48.0px`.
-- **huge**: scaled from `48.0px` to `64.0px`.
+| Token  | At 640.0 px | At 1024.0 px |
+| :----- | :---------- | :----------- |
+| `xxs`  | `1.5` px    | `2.0` px     |
+| `xs`   | `3.0` px    | `4.0` px     |
+| `sm`   | `6.0` px    | `8.0` px     |
+| `md`   | `9.0` px    | `12.0` px    |
+| `lg`   | `12.0` px   | `16.0` px    |
+| `xl`   | `18.0` px   | `24.0` px    |
+| `xxl`  | `24.0` px   | `32.0` px    |
+| `xxxl` | `36.0` px   | `48.0` px    |
+| `huge` | `48.0` px   | `64.0` px    |
 
 ---
 
@@ -125,7 +131,7 @@ class SpacedContainer extends StatelessWidget {
       child: Container(
         padding: JustSpacing.insets(all: spacing.md),
         decoration: const BoxDecoration(
-          borderRadius: .all(.circular(8.0)),
+          borderRadius: .all(JustRadius.md),
         ),
         child: Row(
           children: [

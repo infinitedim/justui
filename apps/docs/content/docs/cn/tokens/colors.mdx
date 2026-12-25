@@ -17,6 +17,7 @@ description: "\u67e5\u770b Ink and Paper \u7684\u989c\u8272\u89d2\u8272\u53ca\u5
 &#27599;&#20010;&#27604;&#20540;&#34920;&#31034;&#28041;&#21450;&#35813;&#35282;&#33394;&#30340;&#25152;&#26377;&#24050;&#23450;&#20041;&#21069;&#26223;&#21644;&#32972;&#26223;&#32452;&#21512;&#20013;&#30340;&#26368;&#20302;&#23545;&#27604;&#24230;&#12290;&#40664;&#35748;&#30446;&#26631;&#20026;&#25991;&#23383;&#33267;&#23569; 7:1&#65292;&#25511;&#20214;&#36793;&#30028;&#21644;&#28966;&#28857;&#25351;&#31034;&#33267;&#23569; 3:1&#12290;&#31105;&#29992;&#25991;&#23383;&#12289;&#27973;&#20998;&#38548;&#32447;&#21644;&#36974;&#32617;&#27809;&#26377;&#24517;&#39035;&#28385;&#36275;&#30340;&#37197;&#23545;&#35201;&#27714;&#12290;
 
 <ColorRoleTable
+  lang="cn"
   labels={{
     role: '\u89d2\u8272',
     light: '\u6d45\u8272',
@@ -25,6 +26,39 @@ description: "\u67e5\u770b Ink and Paper \u7684\u989c\u8272\u89d2\u8272\u53ca\u5
     noRule: '\u65e0\u5df2\u5b9a\u4e49\u914d\u5bf9',
   }}
 />
+
+## &#22312; Flutter &#20013;&#20351;&#29992;&#39068;&#33394;&#35282;&#33394;
+
+&#36890;&#36807; `context.justColors` &#35835;&#21462;&#39068;&#33394;&#35282;&#33394;&#65292;&#35753;&#32452;&#20214;&#33258;&#21160;&#36319;&#38543;&#24403;&#21069;&#27973;&#33394;&#25110;&#28145;&#33394;&#20027;&#39064;&#65306;
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class SurfaceBanner extends StatelessWidget {
+  const SurfaceBanner({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+
+    return Container(
+      padding: JustSpacing.insets(all: JustSpacing.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: .all(color: colors.borderSubtle),
+        borderRadius: .all(JustRadius.md),
+      ),
+      child: Text(
+        message,
+        style: context.justTypo.bodyMd.copyWith(color: colors.textPrimary),
+      ),
+    );
+  }
+}
+```
 
 ## &#26816;&#26597;&#33258;&#23450;&#20041;&#32452;&#21512;
 

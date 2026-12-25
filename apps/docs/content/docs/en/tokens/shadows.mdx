@@ -5,18 +5,20 @@ description: InkShadowScheme light and dark tiers, NeobrutalismShadowScheme offs
 
 JustUI models elevation through `JustShadowScheme` and picks the scheme automatically in `JustThemeData.inkAndPaper` based on the active preset and brightness.
 
+<ShadowsPreview lang="en" />
+
 ## 1. Default Preset (`InkShadowScheme`)
 
 `InkShadowScheme(colors, brightness)` derives a single dark-ink layer from `colors.textPrimary` (`#11100f`) at **6% alpha in light mode** and from `JustBrandPalette.inkShadowDark` (`#11100f`) at **40% alpha in dark mode**, matching CSS `--ip-ink-shadow` (`--just-opposite-ink`). Levels `xs` and `sm` are flat (`const <BoxShadow>[]`). For `md` through `xxl`, `blurRadius` equals `2x` elevation with `spreadRadius: 0.0`.
 
-| Tier  | Elevation | Offset `(x, y)`       | Blur      | Spread   | Light Alpha | Dark Alpha |
-| :---- | :-------- | :-------------------- | :-------- | :------- | :---------- | :--------- |
-| `xs`  | Flat      | `const <BoxShadow>[]` | -         | -        | -           | -          |
-| `sm`  | Flat      | `const <BoxShadow>[]` | -         | -        | -           | -          |
-| `md`  | `4.0` dp  | `(0.0, 4.0)`          | `8.0` dp  | `0.0` dp | `6%`        | `40%`      |
-| `lg`  | `10.0` dp | `(0.0, 10.0)`         | `20.0` dp | `0.0` dp | `6%`        | `40%`      |
-| `xl`  | `20.0` dp | `(0.0, 20.0)`         | `40.0` dp | `0.0` dp | `6%`        | `40%`      |
-| `xxl` | `25.0` dp | `(0.0, 25.0)`         | `50.0` dp | `0.0` dp | `6%`        | `40%`      |
+| Tier  | Elevation | Offset `(x, y)` | Blur      | Spread   | Light | Dark  |
+| :---- | :-------- | :-------------- | :-------- | :------- | :---- | :---- |
+| `xs`  | Flat      | None            | -         | -        | -     | -     |
+| `sm`  | Flat      | None            | -         | -        | -     | -     |
+| `md`  | `4.0` dp  | `(0.0, 4.0)`    | `8.0` dp  | `0.0` dp | `6%`  | `40%` |
+| `lg`  | `10.0` dp | `(0.0, 10.0)`   | `20.0` dp | `0.0` dp | `6%`  | `40%` |
+| `xl`  | `20.0` dp | `(0.0, 20.0)`   | `40.0` dp | `0.0` dp | `6%`  | `40%` |
+| `xxl` | `25.0` dp | `(0.0, 25.0)`   | `50.0` dp | `0.0` dp | `6%`  | `40%` |
 
 Static compile-time equivalents also exist in `JustShadows` (`xs`..`xxl` with `JustBrandPalette.inkShadowLight` and `xsDark`..`xxlDark` with `JustBrandPalette.inkShadowDark`, both based on `n174` `#11100f`).
 

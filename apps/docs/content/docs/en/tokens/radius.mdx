@@ -7,6 +7,8 @@ JustUI defines corner rounding with compile-time constants in `JustRadius` and `
 
 ## 1. Radius Scale (`JustRadius` and `JustBorderRadius`)
 
+<RadiusPreview lang="en" />
+
 Use `JustRadius` when a widget expects a `Radius`, or `JustBorderRadius` when it expects a `BorderRadius` without repeating `.all(...)`.
 
 | Token  | Value       | Primary Use                                                        |
@@ -44,11 +46,11 @@ Use `JustRadius` when a widget expects a `Radius`, or `JustBorderRadius` when it
 
 Presets resolve container corners through `JustPresetTokens.resolveBorderRadius`:
 
-| Shape                     | `default` (`JustThemePreset.default_`) | `neobrutalism` (`JustThemePreset.neobrutalism`) |
-| :------------------------ | :------------------------------------- | :---------------------------------------------- |
-| Standard container        | `BorderRadius.all(radius.md)`          | `BorderRadius.zero` (sharp corners)             |
-| Pill (`isPill: true`)     | `BorderRadius.all(radius.full)`        | `BorderRadius.all(radius.full)`                 |
-| Circle (`isCircle: true`) | `BorderRadius.all(radius.full)`        | `BorderRadius.all(radius.full)`                 |
+| Shape    | `default`           | `neobrutalism`          |
+| :------- | :------------------ | :---------------------- |
+| Standard | `.all(radius.md)`   | `.zero` (sharp corners) |
+| Pill     | `.all(radius.full)` | `.all(radius.full)`     |
+| Circle   | `.all(radius.full)` | `.all(radius.full)`     |
 
 Avatars, radio dots, pill buttons, and status indicators stay fully rounded in both presets while cards, inputs, and standard buttons switch to sharp corners under `neobrutalism`.
 
