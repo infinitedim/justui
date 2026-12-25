@@ -359,6 +359,88 @@ describe('Playground configuration controls', () => {
   });
 });
 
+describe('AdvancedControls disclosure animation', () => {
+  it('animates open, close, mid-close reversal, and respects reduced motion', () => {
+    const animations: Array<{
+      keyframes: Array<Keyframe>;
+      options: KeyframeAnimationOptions | undefined;
+      cancel: ReturnType<typeof vi.fn>;
+      onfinish: ((ev: AnimationPlaybackEvent) => unknown) | null;
+    }> = [];
+    const animateSpy = vi.fn(
+      (keyframes: Array<Keyframe>, options?: KeyframeAnimationOptions) => {
+        const entry = {
+          keyframes,
+          options,
+          cancel: vi.fn(),
+          onfinish: null as ((ev: AnimationPlaybackEvent) => unknown) | null,
+        };
+        animations.push(entry);
+        return entry as unknown as Animation;
+      }
+    );
+    const originalAnimate = HTMLElement.prototype.animate;
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value: animateSpy,
+    });
+    const originalMatchMedia = window.matchMedia;
+    let reduced = false;
+    window.matchMedia = vi.fn(
+      () =>
+        ({
+          matches: reduced,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
+    try {
+      render(<ButtonPlayground />);
+      const summary = screen.getByText('Advanced options');
+      const details = summary.closest('details');
+      expect(details).toHaveAttribute('data-expanded', 'false');
+
+      fireEvent.click(summary);
+      expect(details).toHaveAttribute('open');
+      expect(details).toHaveAttribute('data-expanded', 'true');
+      expect(animations).toHaveLength(1);
+      expect(animations[0]?.options?.duration).toBe(200);
+      animations[0]?.onfinish?.({} as AnimationPlaybackEvent);
+
+      fireEvent.click(summary);
+      expect(details).toHaveAttribute('data-expanded', 'false');
+      expect(details).toHaveAttribute('open');
+      expect(animations).toHaveLength(2);
+
+      // Re-opening mid-close cancels the close animation and keeps details open.
+      fireEvent.click(summary);
+      expect(animations[1]?.cancel).toHaveBeenCalledTimes(1);
+      expect(details).toHaveAttribute('data-expanded', 'true');
+      expect(details).toHaveAttribute('open');
+      animations[2]?.onfinish?.({} as AnimationPlaybackEvent);
+
+      fireEvent.click(summary);
+      animations[3]?.onfinish?.({} as AnimationPlaybackEvent);
+      expect(details).not.toHaveAttribute('open');
+
+      reduced = true;
+      fireEvent.click(summary);
+      expect(animations).toHaveLength(4);
+      expect(details).toHaveAttribute('open');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      if (originalAnimate) {
+        Object.defineProperty(HTMLElement.prototype, 'animate', {
+          configurable: true,
+          value: originalAnimate,
+        });
+      } else {
+        delete (HTMLElement.prototype as { animate?: unknown }).animate;
+      }
+    }
+  });
+});
+
 describe('Interactive and localized playgrounds', () => {
   it('exposes only the dialog actions while the example is open', async () => {
     render(<ComponentPlayground slug="dialog" lang="en" />);

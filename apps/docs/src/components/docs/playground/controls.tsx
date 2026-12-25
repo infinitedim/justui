@@ -2,11 +2,11 @@
 
 // Client leaf: controls edit the current configuration and keep invalid drafts.
 import { useId, useState, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { StatusMessage } from '@/components/atoms/status-message';
 import { cn } from '@/lib/helpers/cn';
 import { isPlaygroundText } from '@/lib/helpers/playground-code';
 
+export { AdvancedControls } from './advanced-controls';
 export { ChoiceField, SelectField } from './choice-fields';
 export { NumberField } from './number-field';
 
@@ -102,31 +102,5 @@ export function ControlGroup({
       </legend>
       {children}
     </fieldset>
-  );
-}
-
-export function AdvancedControls({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <details
-      className={cn('group border-border-subtle border-t pt-2', className)}
-    >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
-        {label}
-        <ChevronDown
-          aria-hidden="true"
-          size={16}
-          className="shrink-0 group-open:rotate-180"
-        />
-      </summary>
-      <div className="space-y-3 pb-1">{children}</div>
-    </details>
   );
 }
