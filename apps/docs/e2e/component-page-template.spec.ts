@@ -32,7 +32,7 @@ const cases = [
     width: 360,
     titleId: 'bottom-navigation',
     installId: 'add-to-your-project',
-    playgroundId: null,
+    playgroundId: 'playground',
   },
 ];
 

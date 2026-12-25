@@ -428,7 +428,6 @@ describe('Component MDX Widget Imports', () => {
 });
 
 const componentLocales = ['en', 'id', 'cn'] as const;
-const pilotSlugs = ['button', 'input', 'dialog'] as const;
 
 describe('Component documentation layout', () => {
   it.each(componentLocales)(
@@ -451,9 +450,9 @@ describe('Component documentation layout', () => {
   );
 
   it.each(componentLocales)(
-    'puts the %s pilot playground directly after installation',
+    'puts every %s component playground directly after installation',
     (locale) => {
-      for (const slug of pilotSlugs) {
+      for (const { slug } of GENERATED_COMPONENTS) {
         const file = path.join(mdxDir, locale, 'components', `${slug}.mdx`);
         const body = readFileSync(file, 'utf-8');
         const afterInstall = body.split(`justui add ${slug}\n\`\`\``)[1];

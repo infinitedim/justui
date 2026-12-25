@@ -27,12 +27,10 @@ describe('Reusable playground adapters', () => {
     expect(label).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
   });
-  it('installs each pilot in the public registry and in all locales', () => {
-    expect(Object.keys(PLAYGROUND_ADAPTERS).sort()).toEqual([
-      'button',
-      'dialog',
-      'input',
-    ]);
+  it('installs every public registry component playground in all locales', () => {
+    expect(Object.keys(PLAYGROUND_ADAPTERS).sort()).toEqual(
+      GENERATED_COMPONENTS.map((entry) => entry.slug).sort()
+    );
     for (const slug of Object.keys(PLAYGROUND_ADAPTERS)) {
       expect(GENERATED_COMPONENTS.some((entry) => entry.slug === slug)).toBe(
         true
@@ -362,14 +360,14 @@ describe('Playground configuration controls', () => {
 });
 
 describe('Interactive and localized playgrounds', () => {
-  it('exposes only the dialog actions while the example is open', () => {
+  it('exposes only the dialog actions while the example is open', async () => {
     render(<ComponentPlayground slug="dialog" lang="en" />);
-    const trigger = screen.getByRole('button', { name: 'Discard' });
+    const trigger = await screen.findByRole('button', { name: 'Discard' });
     fireEvent.click(trigger);
     expect(screen.getAllByRole('button', { name: 'Discard' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
   });
-  it('preserves fallback input and focus when the stage first fits the live host', () => {
+  it('preserves fallback input and focus when the stage first fits the live host', async () => {
     let resize: (() => void) | undefined;
     class ResizeObserverStub {
       constructor(callback: () => void) {
@@ -383,7 +381,9 @@ describe('Interactive and localized playgrounds', () => {
       const { container } = render(
         <ComponentPlayground slug="input" lang="en" />
       );
-      const input = screen.getByRole('textbox', { name: 'Project name' });
+      const input = await screen.findByRole('textbox', {
+        name: 'Project name',
+      });
       focusInAct(input);
       fireEvent.change(input, { target: { value: 'Bad name' } });
       const stage = container.querySelector<HTMLDivElement>('.ink-paper');
@@ -401,9 +401,11 @@ describe('Interactive and localized playgrounds', () => {
     }
   });
 
-  it('resets the interactive Input independently of its configuration', () => {
+  it('resets the interactive Input independently of its configuration', async () => {
     render(<ComponentPlayground slug="input" lang="en" />);
-    const preview = screen.getByRole('textbox', { name: 'Project name' });
+    const preview = await screen.findByRole('textbox', {
+      name: 'Project name',
+    });
     fireEvent.change(preview, { target: { value: 'Bad name' } });
     expect(preview).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('textbox', { name: 'Initial value' })).toHaveValue(
@@ -415,9 +417,9 @@ describe('Interactive and localized playgrounds', () => {
     );
   });
 
-  it('opens the Dialog, traps preview focus and restores its trigger', () => {
+  it('opens the Dialog, traps preview focus and restores its trigger', async () => {
     render(<ComponentPlayground slug="dialog" lang="en" />);
-    const trigger = screen.getByRole('button', { name: 'Discard' });
+    const trigger = await screen.findByRole('button', { name: 'Discard' });
     fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Discard changes?' });
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
@@ -432,17 +434,17 @@ describe('Interactive and localized playgrounds', () => {
 });
 
 describe('Playground localization and generated code', () => {
-  it('localizes shared labels', () => {
+  it('localizes shared labels', async () => {
     render(<ComponentPlayground slug="button" lang="id" />);
-    expect(screen.getByRole('button', { name: 'Salin' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Salin' })).toBeVisible();
     expect(
       screen.getByRole('radiogroup', { name: 'Preset pratinjau' })
     ).toBeVisible();
   });
 
-  it('keeps long Dart snippets collapsed with copy available and reveals the current code', () => {
+  it('keeps long Dart snippets collapsed with copy available and reveals the current code', async () => {
     render(<ComponentPlayground slug="input" lang="en" />);
-    const reveal = screen.getByRole('button', { name: 'View code' });
+    const reveal = await screen.findByRole('button', { name: 'View code' });
     expect(reveal).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: 'Copy' })).toBeVisible();
     expect(
