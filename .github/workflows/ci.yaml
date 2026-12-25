@@ -62,13 +62,13 @@ jobs:
                   ;;
               esac
               case "$file" in
-                apps/docs/*|registry/index.json|packages/core/*|packages/tokens/*|apps/showcase/*|pubspec.yaml|pubspec.lock|.fvmrc|.agents/skills/*|.github/workflows/ci.yaml)
+                apps/docs/*|packages/cli/*|registry/*|packages/core/*|packages/tokens/*|apps/showcase/*|pubspec.yaml|pubspec.lock|.fvmrc|.agents/skills/*|.github/workflows/ci.yaml)
                   docs=true
                   matched=true
                   ;;
               esac
               case "$file" in
-                packages/core/*|packages/tokens/*|apps/showcase/*|apps/sandbox/*|registry/*|tools/*|pubspec.yaml|pubspec.lock|.fvmrc|analysis_options.yaml|apps/docs/content/docs/*|apps/docs/src/app/tokens.generated.css|apps/docs/scripts/install-flutter.sh|apps/docs/scripts/flutter-release.ts|apps/docs/scripts/flutter-cache-key.ts|apps/docs/scripts/build-flutter.ts|apps/docs/scripts/flutter-bundle.ts|apps/docs/scripts/check-flutter-budget.ts|apps/docs/scripts/flutter-budget.json|.github/workflows/ci.yaml)
+                packages/core/*|packages/tokens/*|apps/showcase/*|apps/sandbox/*|registry/*|tools/*|pubspec.yaml|pubspec.lock|.fvmrc|analysis_options.yaml|apps/docs/content/docs/*|apps/docs/src/app/tokens.generated.css|apps/docs/src/lib/tokens.generated.ts|apps/docs/scripts/install-flutter.sh|apps/docs/scripts/flutter-release.ts|apps/docs/scripts/flutter-cache-key.ts|apps/docs/scripts/build-flutter.ts|apps/docs/scripts/flutter-bundle.ts|apps/docs/scripts/check-flutter-budget.ts|apps/docs/scripts/flutter-budget.json|.github/workflows/ci.yaml)
                   dart=true
                   matched=true
                   ;;
@@ -80,7 +80,7 @@ jobs:
                   ;;
               esac
               case "$file" in
-                packages/cli/*|Cargo.toml|Cargo.lock|deny.toml|rust-toolchain.toml|.github/workflows/ci.yaml)
+                packages/cli/*|packages/core/*|packages/tokens/*|registry/*|Cargo.toml|Cargo.lock|deny.toml|rust-toolchain.toml|.github/workflows/ci.yaml)
                   rust=true
                   matched=true
                   ;;
@@ -94,6 +94,13 @@ jobs:
               fi
             done < "$diff_file"
             echo "Classified $file_count changed file(s)."
+            if [ "$file_count" -eq 0 ]; then
+              echo "Empty diff; enabling all areas as fail-safe."
+              dart=true
+              showcase=true
+              docs=true
+              rust=true
+            fi
           }
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
@@ -111,7 +118,7 @@ jobs:
               BASE_SHA=""
             fi
 
-            if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            if [ "${#BASE_SHA}" -ne 40 ] || ! (LC_ALL=C; [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]) || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
               echo "Invalid or zero base SHA; enabling all areas."
               dart=true
               showcase=true
@@ -814,7 +821,7 @@ jobs:
               echo "Expected docs-check-build, e2e-web, e2e-flutter, and mobile-web-telemetry to succeed." >&2
               exit 1
             }
-          else
+          elif [ "$DOCS_CHANGED" = "false" ]; then
             echo "$NEEDS_JSON" | jq -e '
               . as $n
               | ["docs-check-build", "e2e-web", "e2e-flutter", "mobile-web-telemetry"]
@@ -824,6 +831,9 @@ jobs:
               exit 1
             }
             echo "Skipped docs and E2E checks (no docs changes)."
+          else
+            echo "Unexpected docs output value: $DOCS_CHANGED" >&2
+            exit 1
           fi
 
   cli-clippy:
