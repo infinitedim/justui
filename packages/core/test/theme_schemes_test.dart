@@ -179,10 +179,7 @@ void main() {
           expect(shadow.offset, equals(Offset(0.0, entry.value)));
           expect(shadow.blurRadius, equals(entry.value * 2.0));
           expect(shadow.spreadRadius, equals(0.0));
-          expect(
-            shadow.color,
-            equals(darkColors.textPrimary.withValues(alpha: 0.40)),
-          );
+          expect(shadow.color, equals(JustBrandPalette.inkShadowDark));
         }
 
         expect(light, equals(InkShadowScheme(lightColors, .light)));

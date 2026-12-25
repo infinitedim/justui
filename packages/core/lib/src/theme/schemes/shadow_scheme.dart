@@ -50,23 +50,27 @@ abstract final class JustShadowScheme {
   }
 }
 
-/// Ink and Paper shadow scheme derived from [colors.textPrimary].
+/// Ink and Paper shadow scheme using dark ink in both brightness modes.
 ///
 /// Levels `xs` and `sm` are flat (empty); `md` through `xxl` emit a single ink
-/// layer at 6% alpha in light mode or 40% alpha in dark mode with blur radius
-/// equal to twice the elevation and zero spread (`02-design-spec.md` section 7).
+/// layer at 6% alpha of [colors.textPrimary] in light mode or
+/// [JustBrandPalette.inkShadowDark] (40% `#11100f`) in dark mode, matching
+/// [JustShadows] and CSS `--ip-ink-shadow`, with blur radius equal to twice the
+/// elevation and zero spread (`02-design-spec.md` section 7).
 final class const InkShadowScheme(
-  /// Active semantic color scheme supplying [JustColorScheme.textPrimary].
+  /// Active semantic color scheme supplying [JustColorScheme.textPrimary] in light mode.
   final JustColorScheme colors,
 
-  /// Active brightness controlling shadow opacity (6% light, 40% dark).
+  /// Active brightness controlling shadow ink and opacity (6% light, 40% dark).
   final Brightness brightness,
 ) extends JustShadowScheme {
   List<BoxShadow> _layer(double elevation) => <BoxShadow>[
     BoxShadow(
-      color: colors.textPrimary.withValues(
-        alpha: brightness == .dark ? 0.40 : 0.06,
-      ),
+      // Dark mode uses fixed dark ink instead of inverted light textPrimary so
+      // elevated surfaces cast a drop shadow instead of a bright glow.
+      color: brightness == .dark
+          ? JustBrandPalette.inkShadowDark
+          : colors.textPrimary.withValues(alpha: 0.06),
       offset: Offset(0.0, elevation),
       blurRadius: elevation * 2.0,
       spreadRadius: 0.0,

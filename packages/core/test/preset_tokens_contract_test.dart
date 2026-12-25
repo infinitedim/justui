@@ -162,7 +162,7 @@ void _verifyInkShadows() {
     (dark.xl, 20.0),
     (dark.xxl, 25.0),
   ]) {
-    expect(list.single.color, c.textPrimary.withValues(alpha: 0.40));
+    expect(list.single.color, JustBrandPalette.inkShadowDark);
     expect(list.single.blurRadius, closeTo(elev * 2.0, 1e-6));
     expect(list.single.spreadRadius, 0.0);
   }
