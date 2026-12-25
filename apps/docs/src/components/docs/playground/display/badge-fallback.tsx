@@ -22,9 +22,9 @@ export interface BadgeConfig {
 }
 
 const BADGE_SIZE_CLASS = {
-  sm: 'h-[18px] px-1.5 text-[11px] rounded-(--ip-radius-control)',
-  md: 'h-[22px] px-2 text-xs rounded-(--ip-radius-control)',
-  lg: 'h-[26px] px-2.5 text-[13px] rounded-(--ip-radius-control)',
+  sm: 'h-[18px] px-1.5 text-[11px] rounded-(--just-radius-sm) neo:rounded-none',
+  md: 'h-[22px] px-2 text-xs rounded-(--just-radius-sm) neo:rounded-none',
+  lg: 'h-[26px] px-2.5 text-[13px] rounded-(--just-radius-md) neo:rounded-none',
 } as const satisfies Record<BadgeSize, string>;
 
 const DOT_SIZE_CLASS = {

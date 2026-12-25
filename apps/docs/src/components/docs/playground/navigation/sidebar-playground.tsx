@@ -143,8 +143,9 @@ export function SidebarPlayground({ lang = 'en' }: { lang?: Locale }) {
                   aria-current={
                     index === config.selectedIndex ? 'page' : undefined
                   }
+                  onClick={() => update({ selectedIndex: index })}
                   className={cn(
-                    'neo:rounded-none flex min-h-9 w-full items-center justify-center rounded-(--ip-radius-control) text-[13px]',
+                    'neo:rounded-none flex min-h-9 w-full cursor-pointer items-center justify-center rounded-(--ip-radius-control) text-[13px]',
                     index === config.selectedIndex
                       ? 'bg-(--ip-part-selected-item-bg) font-(--ip-strong-weight) text-(--ip-part-selected-item-fg)'
                       : 'text-ip-text-primary hover:bg-ip-hover font-medium'

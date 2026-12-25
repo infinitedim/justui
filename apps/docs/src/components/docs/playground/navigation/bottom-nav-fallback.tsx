@@ -1,6 +1,7 @@
 'use client';
 
 // Client leaf: renders BottomNav fallback with icons when labels are hidden.
+import { useState } from 'react';
 import { Folder, Home, Search, Settings, User } from 'lucide-react';
 import { KitBottomNav } from '@/components/runner-kit/kit-navigation';
 import { cn } from '@/lib/helpers/cn';
@@ -15,7 +16,7 @@ interface BottomNavFallbackProps {
   selectedIndex: number;
 }
 
-/** Keeps inactive destinations identifiable when labels are hidden or shifting. */
+/** Keeps inactive destinations identifiable and interactive when labels are hidden. */
 export function BottomNavFallback({
   label,
   items,
@@ -23,7 +24,11 @@ export function BottomNavFallback({
   showLabels,
   selectedIndex,
 }: BottomNavFallbackProps) {
+  const [current, setCurrent] = useState(selectedIndex);
   const needsIcons = variant === 'shifting' || !showLabels;
+  const floatingClass =
+    variant === 'floating' &&
+    'neo:rounded-none rounded-full border-(length:--ip-line) px-3 shadow-md';
   if (!needsIcons) {
     return (
       <KitBottomNav
@@ -31,26 +36,23 @@ export function BottomNavFallback({
         label={label}
         items={items}
         defaultIndex={selectedIndex}
-        className={cn(
-          'mx-auto max-w-70',
-          variant === 'floating' &&
-            'neo:rounded-none rounded-full border-(length:--ip-line) px-3 shadow-md'
-        )}
+        className={cn('mx-auto max-w-70', floatingClass)}
       />
     );
   }
-
+  const activeIndex = Math.min(current, Math.max(0, items.length - 1));
   return (
     <div
       role="group"
       aria-label={label}
       className={cn(
-        'bg-ip-surface mx-auto flex w-full max-w-70 justify-around border-t-(length:--ip-line) border-(--ip-part-container-border) pt-2 pb-1'
+        'bg-ip-surface mx-auto flex w-full max-w-70 justify-around border-t-(length:--ip-line) border-(--ip-part-container-border) pt-2 pb-1',
+        floatingClass
       )}
     >
       {items.map((item, index) => {
         const Icon = NAV_ICONS[index % NAV_ICONS.length] ?? Home;
-        const active = index === selectedIndex;
+        const active = index === activeIndex;
         const hideText =
           (variant === 'shifting' && !active) ||
           (variant !== 'shifting' && !showLabels);
@@ -60,6 +62,7 @@ export function BottomNavFallback({
             type="button"
             aria-label={hideText ? item : undefined}
             aria-current={active ? 'page' : undefined}
+            onClick={() => setCurrent(index)}
             className={cn(
               'flex min-h-11 min-w-11 cursor-pointer flex-col items-center justify-center gap-1 px-2 py-1 text-xs',
               active

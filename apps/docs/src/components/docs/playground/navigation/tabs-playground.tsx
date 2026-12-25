@@ -148,7 +148,7 @@ export function TabsPlayground({ lang = 'en' }: { lang?: Locale }) {
       onReset={() => setConfig(INITIAL)}
       preview={
         <TabsFallback
-          key={`${config.variant}-${config.initialIndex}-${config.disableLast}-${config.showContent}-${config.showIcons}`}
+          key={`${config.variant}-${config.initialIndex}`}
           config={config}
           label={kit.tabsLabel}
           tabs={kit.tabs}

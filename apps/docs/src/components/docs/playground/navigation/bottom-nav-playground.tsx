@@ -184,6 +184,7 @@ export function BottomNavPlayground({ lang = 'en' }: { lang?: Locale }) {
       preview={
         <div className="w-full max-w-full overflow-x-auto p-1">
           <BottomNavFallback
+            key={`${config.count}-${config.selectedIndex}`}
             label={kit.bottomNavLabel}
             items={labels}
             variant={config.variant}

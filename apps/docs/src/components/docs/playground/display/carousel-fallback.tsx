@@ -161,17 +161,19 @@ export function CarouselFallback(props: CarouselFallbackProps) {
         indicators={indicators}
         onStep={go}
       />
-      <div className="flex items-center gap-2">
-        {!inside ? indicators : null}
-        {config.autoPlay ? (
-          <AutoPlayToggle
-            paused={userPaused}
-            pauseLabel={props.pauseLabel}
-            playLabel={props.playLabel}
-            onToggle={() => setUserPaused((prev) => !prev)}
-          />
-        ) : null}
-      </div>
+      {(!inside && config.indicator !== 'none') || config.autoPlay ? (
+        <div className="flex items-center gap-2">
+          {!inside ? indicators : null}
+          {config.autoPlay ? (
+            <AutoPlayToggle
+              paused={userPaused}
+              pauseLabel={props.pauseLabel}
+              playLabel={props.playLabel}
+              onToggle={() => setUserPaused((prev) => !prev)}
+            />
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

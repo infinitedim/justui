@@ -1,7 +1,7 @@
 'use client';
 
 // Client leaf: interactive tabs fallback honoring initialIndex, icons, disabled, and panel ARIA.
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ReceiptText, User, Users } from 'lucide-react';
 import { KitTabs } from '@/components/runner-kit/kit-navigation';
 import { cn } from '@/lib/helpers/cn';
@@ -59,6 +59,7 @@ function TabBarButton({
   isSelected,
   isDisabled,
   panelId,
+  buttonRef,
   onSelect,
   onKeyDown,
 }: {
@@ -69,6 +70,7 @@ function TabBarButton({
   isSelected: boolean;
   isDisabled: boolean;
   panelId?: string;
+  buttonRef: (node: HTMLButtonElement | null) => void;
   onSelect: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
@@ -82,6 +84,7 @@ function TabBarButton({
         : 'text-ip-text-primary neo:shadow-[inset_0_-4px_0_var(--ip-inverse)] font-(--ip-strong-weight) shadow-[inset_0_-2px_0_var(--ip-inverse)]';
   return (
     <button
+      ref={buttonRef}
       id={id}
       type="button"
       role="tab"
@@ -107,7 +110,20 @@ function TabBarButton({
   );
 }
 
-/** Syncs tab selection, disabled state, icons, orientation, and tabpanel semantics. */
+function tablistClassName(variant: TabsVariant): string {
+  const vertical = variant === 'vertical';
+  return cn(
+    'flex border-(--ip-part-container-border)',
+    vertical
+      ? 'flex-col border-r-(length:--ip-line)'
+      : 'border-b-(length:--ip-line)',
+    variant === 'enclosed' &&
+      'bg-ip-surface rounded-(--ip-radius-control) border-(length:--ip-line) p-0.5',
+    variant === 'pill' && 'gap-1 border-b-0'
+  );
+}
+
+/** Syncs tab selection, roving focus, disabled state, icons, orientation, and tabpanel semantics. */
 export function TabsFallback({
   config,
   label,
@@ -119,6 +135,7 @@ export function TabsFallback({
 }) {
   const baseId = useId();
   const [selected, setSelected] = useState(config.initialIndex);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const isDefault =
     config.variant === 'line' &&
     !config.showContent &&
@@ -130,6 +147,10 @@ export function TabsFallback({
   const vertical = config.variant === 'vertical';
   const maxIndex = config.disableLast ? tabs.length - 2 : tabs.length - 1;
   const active = Math.min(selected, Math.max(0, maxIndex));
+  const moveTo = (index: number) => {
+    setSelected(index);
+    tabRefs.current[index]?.focus();
+  };
   return (
     <div
       className={cn(
@@ -141,15 +162,7 @@ export function TabsFallback({
         role="tablist"
         aria-label={label}
         aria-orientation={vertical ? 'vertical' : 'horizontal'}
-        className={cn(
-          'flex border-(--ip-part-container-border)',
-          vertical
-            ? 'flex-col border-r-(length:--ip-line)'
-            : 'border-b-(length:--ip-line)',
-          config.variant === 'enclosed' &&
-            'bg-ip-surface rounded-(--ip-radius-control) border-(length:--ip-line) p-0.5',
-          config.variant === 'pill' && 'gap-1 border-b-0'
-        )}
+        className={tablistClassName(config.variant)}
       >
         {tabs.map((tab, index) => (
           <TabBarButton
@@ -161,11 +174,16 @@ export function TabsFallback({
             isSelected={index === active}
             isDisabled={config.disableLast && index === tabs.length - 1}
             panelId={
-              config.showContent ? `${baseId}-panel-${index}` : undefined
+              config.showContent && index === active
+                ? `${baseId}-panel-${index}`
+                : undefined
             }
+            buttonRef={(node) => {
+              tabRefs.current[index] = node;
+            }}
             onSelect={() => setSelected(index)}
             onKeyDown={(e) =>
-              handleTabsKey(e, vertical, active, maxIndex, setSelected)
+              handleTabsKey(e, vertical, active, maxIndex, moveTo)
             }
           />
         ))}
