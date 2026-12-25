@@ -28,29 +28,38 @@ const rowHeight = 'h-11 lg:h-9';
 function SectionLinks() {
   const { root, full } = useTreeContext();
   const sections = getLayoutTabs(full);
-  const [hovered, setHovered] = useState<string | null>(null);
-  const [focused, setFocused] = useState<string | null>(null);
-  const current = sections.find((section) => section.$folder === root);
-  const highlightIndex = sections.findIndex(
-    (section) => section.url === (hovered ?? focused ?? current?.url)
-  );
+  const [highlight, setHighlight] = useState<{
+    index: number;
+    visible: boolean;
+    snap: boolean;
+  }>({ index: 0, visible: false, snap: true });
+
+  const show = (url: string): void => {
+    const index = sections.findIndex((section) => section.url === url);
+    if (index < 0) return;
+    setHighlight((prev) => ({ index, visible: true, snap: !prev.visible }));
+  };
+  const hide = (): void => {
+    setHighlight((prev) => ({ ...prev, visible: false }));
+  };
 
   return (
-    <div
-      className="relative isolate flex flex-col"
-      onPointerLeave={() => setHovered(null)}
-    >
-      {highlightIndex >= 0 && (
-        <span
-          aria-hidden="true"
-          data-section-highlight=""
-          className={cn(
-            'bg-hover pointer-events-none absolute inset-x-0 top-0 rounded-md transition-transform duration-180 ease-out motion-reduce:transition-none',
-            rowHeight
-          )}
-          style={{ transform: `translateY(${highlightIndex * 100}%)` }}
-        />
-      )}
+    <div className="relative isolate flex flex-col" onPointerLeave={hide}>
+      <span
+        aria-hidden="true"
+        data-section-highlight=""
+        className={cn(
+          'bg-hover pointer-events-none absolute inset-x-0 top-0 rounded-md duration-180 ease-out motion-reduce:transition-none',
+          highlight.snap
+            ? 'transition-opacity'
+            : 'transition-[transform,opacity]',
+          rowHeight
+        )}
+        style={{
+          opacity: highlight.visible ? 1 : 0,
+          transform: `translateY(${highlight.index * 100}%)`,
+        }}
+      />
       {sections.map((section) => {
         const active = section.$folder === root;
         const Icon = sectionIcons[section.url.split('/')[3] ?? ''] ?? BookOpen;
@@ -60,15 +69,22 @@ function SectionLinks() {
             href={section.url}
             aria-current={active ? 'location' : undefined}
             onPointerEnter={(event) => {
-              if (event.pointerType !== 'touch') setHovered(section.url);
+              if (event.pointerType !== 'touch') show(section.url);
             }}
             onFocus={(event) => {
               if (event.currentTarget.matches(':focus-visible')) {
-                setHovered(null);
-                setFocused(section.url);
+                show(section.url);
               }
             }}
-            onBlur={() => setFocused(null)}
+            onBlur={(event) => {
+              if (
+                event.relatedTarget instanceof Node &&
+                event.currentTarget.parentElement?.contains(event.relatedTarget)
+              ) {
+                return;
+              }
+              hide();
+            }}
             className={cn(
               'relative z-1 flex items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-150 motion-reduce:transition-none',
               rowHeight,

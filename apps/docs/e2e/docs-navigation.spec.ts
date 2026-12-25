@@ -32,30 +32,36 @@ test('stacks section links and moves a single highlight between them', async ({
       .poll(async () => (await highlight.boundingBox())?.y)
       .toBe(bounds?.y);
   };
-  await inspectHighlight('Get Started');
+  await expect(highlight).toHaveCSS('opacity', '0');
   await nav.getByRole('link', { name: 'Components', exact: true }).hover();
-  await expect(highlight).toHaveCSS('transition-duration', '0.18s');
+  await expect(highlight).toHaveCSS('opacity', '1');
   await inspectHighlight('Components');
   await nav.getByRole('link', { name: 'Guides' }).hover();
+  await expect(highlight).toHaveCSS('transition-duration', '0.18s');
   await inspectHighlight('Guides');
   const current = nav.getByRole('link', { name: 'Get Started' });
   await expect(current).toHaveAttribute('aria-current', 'location');
   await page.mouse.move(700, 200);
-  await inspectHighlight('Get Started');
+  await expect(highlight).toHaveCSS('opacity', '0');
 
   await current.focus();
+  await expect(highlight).toHaveCSS('opacity', '1');
+  await inspectHighlight('Get Started');
   await current.press('Tab');
   await expect(
     nav.getByRole('link', { name: 'Components', exact: true })
   ).toBeFocused();
+  await expect(highlight).toHaveCSS('opacity', '1');
   await inspectHighlight('Components');
   await page.keyboard.press('Shift+Tab');
   await expect(current).toBeFocused();
+  await expect(highlight).toHaveCSS('opacity', '1');
   await inspectHighlight('Get Started');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(highlight).toHaveCSS('transition-property', 'none');
   await nav.getByRole('link', { name: 'Tokens' }).hover();
+  await expect(highlight).toHaveCSS('opacity', '1');
   await inspectHighlight('Tokens');
 });
 
