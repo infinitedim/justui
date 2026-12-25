@@ -1,15 +1,8 @@
 import { isLocale } from '@/lib/helpers/i18n';
 import type { Locale } from '@/lib/types';
-import { ButtonPlayground } from '@/components/docs/button-playground';
-import { DialogPlayground } from './dialog-playground';
-import { InputPlayground } from './input-playground';
+import { PLAYGROUND_ADAPTERS } from './playground-adapters';
 
-/** The currently migrated playground adapters, kept separate from the catalog. */
-export const PLAYGROUND_ADAPTERS = {
-  button: ButtonPlayground,
-  input: InputPlayground,
-  dialog: DialogPlayground,
-};
+export { PLAYGROUND_ADAPTERS } from './playground-adapters';
 
 type PlaygroundSlug = keyof typeof PLAYGROUND_ADAPTERS;
 
