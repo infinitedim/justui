@@ -9,7 +9,10 @@ vi.mock('next-themes', () => ({
 }));
 
 class VisibleObserver {
-  constructor(private readonly callback: IntersectionObserverCallback) {}
+  private readonly callback: IntersectionObserverCallback;
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback;
+  }
   observe(target: Element): void {
     queueMicrotask(() =>
       this.callback(

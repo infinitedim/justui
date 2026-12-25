@@ -21,7 +21,10 @@ vi.mock('next-themes', () => ({
 
 /** IntersectionObserver that reports every target as visible at once. */
 class VisibleObserver {
-  constructor(private readonly callback: IntersectionObserverCallback) {}
+  private readonly callback: IntersectionObserverCallback;
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback;
+  }
   observe(target: Element): void {
     queueMicrotask(() => this.setVisible(target, true));
   }

@@ -11,7 +11,10 @@ import { ButtonPlayground } from '@/components/docs/button-playground';
 import { installFakeFlutter, removeFakeFlutter } from './support/fake-flutter';
 
 class VisibleObserver {
-  constructor(private readonly callback: IntersectionObserverCallback) {}
+  private readonly callback: IntersectionObserverCallback;
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback;
+  }
   observe(target: Element): void {
     queueMicrotask(() => {
       this.callback(
@@ -24,7 +27,10 @@ class VisibleObserver {
 }
 
 class WideStageObserver {
-  constructor(private readonly callback: ResizeObserverCallback) {}
+  private readonly callback: ResizeObserverCallback;
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+  }
   observe(target: Element): void {
     Object.defineProperty(target, 'clientWidth', { value: 320 });
     this.callback([], this as unknown as ResizeObserver);
