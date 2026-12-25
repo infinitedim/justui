@@ -7,7 +7,7 @@ JustUI models elevation through `JustShadowScheme` and picks the scheme automati
 
 ## 1. Default Preset (`InkShadowScheme`)
 
-`InkShadowScheme(colors, brightness)` derives a single ink layer from `colors.textPrimary` (`#11100f` in light mode, `#f1f0ee` in dark mode) at **6% alpha in light mode** and **40% alpha in dark mode**. Levels `xs` and `sm` are flat (`const <BoxShadow>[]`). For `md` through `xxl`, `blurRadius` equals `2x` elevation with `spreadRadius: 0.0`.
+`InkShadowScheme(colors, brightness)` derives a single dark-ink layer from `colors.textPrimary` (`#11100f`) at **6% alpha in light mode** and from `JustBrandPalette.inkShadowDark` (`#11100f`) at **40% alpha in dark mode**, matching CSS `--ip-ink-shadow` (`--just-opposite-ink`). Levels `xs` and `sm` are flat (`const <BoxShadow>[]`). For `md` through `xxl`, `blurRadius` equals `2x` elevation with `spreadRadius: 0.0`.
 
 | Tier  | Elevation | Offset `(x, y)`       | Blur      | Spread   | Light Alpha | Dark Alpha |
 | :---- | :-------- | :-------------------- | :-------- | :------- | :---------- | :--------- |

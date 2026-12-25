@@ -7,7 +7,7 @@ JustUI memodelkan elevasi lewat `JustShadowScheme` dan memilih skemanya secara o
 
 ## 1. Preset Default (`InkShadowScheme`)
 
-`InkShadowScheme(colors, brightness)` membentuk satu lapisan bayangan tinta dari `colors.textPrimary` (`#11100f` di mode terang, `#f1f0ee` di mode gelap) dengan **alpha 6% di mode terang** dan **alpha 40% di mode gelap**. Level `xs` dan `sm` datar (`const <BoxShadow>[]`). Untuk `md` sampai `xxl`, `blurRadius` bernilai `2x` elevasi dengan `spreadRadius: 0.0`.
+`InkShadowScheme(colors, brightness)` membentuk satu lapisan bayangan tinta gelap dari `colors.textPrimary` (`#11100f`) dengan **alpha 6% di mode terang** dan dari `JustBrandPalette.inkShadowDark` (`#11100f`) dengan **alpha 40% di mode gelap**, selaras dengan CSS `--ip-ink-shadow` (`--just-opposite-ink`). Level `xs` dan `sm` datar (`const <BoxShadow>[]`). Untuk `md` sampai `xxl`, `blurRadius` bernilai `2x` elevasi dengan `spreadRadius: 0.0`.
 
 | Tier  | Elevasi   | Offset `(x, y)`       | Blur      | Spread   | Alpha Terang | Alpha Gelap |
 | :---- | :-------- | :-------------------- | :-------- | :------- | :----------- | :---------- |

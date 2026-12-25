@@ -7,7 +7,7 @@ JustUI 通过 `JustShadowScheme` 表示层级，并在 `JustThemeData.inkAndPape
 
 ## 1. Default 预设（`InkShadowScheme`）
 
-`InkShadowScheme(colors, brightness)` 基于 `colors.textPrimary`（浅色 `#11100f`，深色 `#f1f0ee`）生成单层墨色阴影，**浅色模式下为 6% 不透明度**，**深色模式下为 40% 不透明度**。`xs` 和 `sm` 为平面无阴影（`const <BoxShadow>[]`）。`md` 至 `xxl` 的 `blurRadius` 为高程的两倍（`2x`），且 `spreadRadius: 0.0`。
+`InkShadowScheme(colors, brightness)` 在浅色模式下基于 `colors.textPrimary`（`#11100f`）生成 **6% 不透明度** 的单层深墨阴影，在深色模式下基于 `JustBrandPalette.inkShadowDark`（`#11100f`）生成 **40% 不透明度** 的深墨阴影，与 CSS `--ip-ink-shadow`（`--just-opposite-ink`）保持一致。`xs` 和 `sm` 为平面无阴影（`const <BoxShadow>[]`）。`md` 至 `xxl` 的 `blurRadius` 为高程的两倍（`2x`），且 `spreadRadius: 0.0`。
 
 | 档位  | 高程      | 偏移 `(x, y)`         | 模糊半径  | 扩散半径 | 浅色不透明度 | 深色不透明度 |
 | :---- | :-------- | :-------------------- | :-------- | :------- | :----------- | :----------- |
