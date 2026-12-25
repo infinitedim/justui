@@ -45,6 +45,8 @@ const COLOR_ALLOWANCES: Array<{
       'components/docs/just-button-preview.tsx': 2,
       // Invalid editable playground drafts use the documented error border.
       'components/docs/playground/controls.tsx': 1,
+      // Toast error variant uses the documented error status pair.
+      'components/docs/playground/overlays/toast-fallback.tsx': 2,
       'components/organisms/not-found-runner/part-lookup-field.tsx': 1,
       'components/runner-kit/kit-fields/kit-fields.tsx': 2,
       'components/runner-kit/kit-surfaces/kit-surfaces.tsx': 3,
@@ -80,6 +82,7 @@ const COLOR_ALLOWANCES: Array<{
 const MONO_ALLOWED: Record<string, number> = {
   'components/docs/checkout-demo-parts.tsx': 1,
   'components/docs/highlight.tsx': 1,
+  'components/docs/playground/layout/scroll-area-fallback.tsx': 1,
   'components/molecules/search-trigger/search-trigger.tsx': 1,
   'components/organisms/cut-sequence/cut-cli-panel.tsx': 4,
   'components/organisms/feature-rows/stage-details.tsx': 3,
