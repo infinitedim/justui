@@ -80,7 +80,7 @@ export function ScrollAreaFallback({ config, label }: ScrollAreaFallbackProps) {
             : undefined
         }
         className={cn(
-          'size-full -outline-offset-2 focus-visible:outline-(length:--ip-focus-width) focus-visible:outline-(--just-focus-ring)',
+          'size-full scrollbar-none -outline-offset-2 focus-visible:outline-(length:--ip-focus-width) focus-visible:outline-(--just-focus-ring) [&::-webkit-scrollbar]:hidden',
           isVertical
             ? 'overflow-x-hidden overflow-y-auto py-2 pl-3'
             : 'flex items-center gap-3 overflow-x-auto overflow-y-hidden px-3',

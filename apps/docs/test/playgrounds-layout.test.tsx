@@ -112,6 +112,10 @@ describe('ScrollAreaPlayground', () => {
     });
     expect(region).toBeVisible();
     expect(region).toHaveTextContent('lib/widgets/switch/');
+    expect(region).toHaveClass(
+      'scrollbar-none',
+      '[&::-webkit-scrollbar]:hidden'
+    );
 
     fireEvent.click(screen.getByRole('button', { name: t.viewCode }));
     const code = screen.getByRole('region', { name: 'Dart' });
