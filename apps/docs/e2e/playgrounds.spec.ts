@@ -61,6 +61,56 @@ test.describe('Playground fallback visuals', () => {
   }
 });
 
+test.describe('Playground control alignment and combobox', () => {
+  test('aligns Size, Variant, and Label heights at 44px', async ({ page }) => {
+    await blockFlutter(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en/docs/components/button');
+    const sandbox = page.locator('[data-playground="button"]');
+    const variantHeight = (
+      await sandbox.getByRole('combobox', { name: 'Variant' }).boundingBox()
+    )?.height;
+    const labelHeight = (
+      await sandbox.getByRole('textbox', { name: 'Label' }).boundingBox()
+    )?.height;
+    const sizeHeight = (
+      await sandbox.getByRole('radiogroup', { name: 'Size' }).boundingBox()
+    )?.height;
+    expect(variantHeight).toBe(44);
+    expect(labelHeight).toBe(44);
+    expect(sizeHeight).toBe(44);
+  });
+
+  test('opens Variant as a custom combobox with keyboard support', async ({
+    page,
+  }) => {
+    await blockFlutter(page);
+    await page.setViewportSize({ width: 360, height: 900 });
+    await page.goto('/en/docs/components/button');
+    const sandbox = page.locator('[data-playground="button"]');
+    expect(await sandbox.locator('select').count()).toBe(0);
+    const variant = sandbox.getByRole('combobox', { name: 'Variant' });
+    await variant.click();
+    const listbox = sandbox.getByRole('listbox', { name: 'Variant' });
+    await expect(listbox).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(variant).toHaveText('secondary');
+    await expect(listbox).toHaveCount(0);
+    await expect(variant).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(listbox).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(listbox).toHaveCount(0);
+    await expect(variant).toHaveText('secondary');
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+  });
+});
+
 test.describe('Playground controls and behavior', () => {
   test('edits the button, copies the current Dart, and resets locally', async ({
     page,
@@ -75,9 +125,13 @@ test.describe('Playground controls and behavior', () => {
     await expect(
       sandbox.getByRole('button', { name: "O'Brien" })
     ).toBeVisible();
+    const variant = sandbox.getByRole('combobox', { name: 'Variant' });
+    await variant.click();
     await sandbox
-      .getByRole('combobox', { name: 'Variant' })
-      .selectOption('destructive');
+      .getByRole('listbox', { name: 'Variant' })
+      .getByRole('option', { name: 'destructive' })
+      .click();
+    await expect(variant).toHaveText('destructive');
     await sandbox.getByRole('button', { name: 'Copy', exact: true }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
       "label: 'O\\'Brien'"
@@ -112,7 +166,9 @@ test.describe('Playground controls and behavior', () => {
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
   });
+});
 
+test.describe('Playground narrow layout', () => {
   test('keeps a narrow preview and long button contents within the page', async ({
     page,
   }) => {
@@ -264,9 +320,13 @@ test.describe('Live Flutter playground', { tag: '@flutter' }, () => {
       timeout: 30_000,
     });
     await playground.getByRole('textbox', { name: 'Label' }).fill('Send draft');
+    const variant = playground.getByRole('combobox', { name: 'Variant' });
+    await variant.click();
     await playground
-      .getByRole('combobox', { name: 'Variant' })
-      .selectOption('secondary');
+      .getByRole('listbox', { name: 'Variant' })
+      .getByRole('option', { name: 'secondary' })
+      .click();
+    await expect(variant).toHaveText('secondary');
     await expect(live).toHaveAttribute('data-state', 'live', {
       timeout: 30_000,
     });

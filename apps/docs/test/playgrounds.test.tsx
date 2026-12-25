@@ -65,6 +65,159 @@ describe('Reusable playground adapters', () => {
   });
 });
 
+describe('Playground control alignment, combobox, and sliding pill', () => {
+  it('uses equal 44px outer height classes on Size, Variant, and Label controls', () => {
+    render(<ButtonPlayground />);
+    const sizeGroup = screen.getByRole('radiogroup', { name: 'Size' });
+    const sizeButton = within(sizeGroup).getByRole('radio', { name: 'md' });
+    const variant = screen.getByRole('combobox', { name: 'Variant' });
+    const label = screen.getByRole('textbox', { name: 'Label' });
+    expect(sizeGroup).toHaveClass('min-h-11');
+    expect(sizeButton).toHaveClass('min-h-9.5');
+    expect(sizeButton).not.toHaveClass('min-h-11');
+    expect(variant).toHaveClass('min-h-11');
+    expect(label).toHaveClass('min-h-11');
+  });
+
+  it('renders a custom listbox combobox instead of a native select element', () => {
+    const { container } = render(<ButtonPlayground />);
+    expect(container.querySelector('select')).toBeNull();
+    const variant = screen.getByRole('combobox', { name: 'Variant' });
+    expect(variant.tagName).toBe('BUTTON');
+    expect(variant).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(variant).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(variant);
+    const listbox = screen.getByRole('listbox', { name: 'Variant' });
+    expect(variant).toHaveAttribute('aria-expanded', 'true');
+    expect(variant).toHaveAttribute('aria-controls', listbox.id);
+    fireEvent.keyDown(variant, { key: 'ArrowDown' });
+    fireEvent.keyDown(variant, { key: 'Enter' });
+    expect(variant).toHaveTextContent('secondary');
+    expect(variant).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox', { name: 'Variant' })).toBeNull();
+    expect(variant).toHaveFocus();
+  });
+});
+
+describe('Playground sliding pill and combobox keyboard', () => {
+  it('slides the ChoiceField pill after first paint and skips motion when reduced', async () => {
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value: animate,
+    });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })
+    );
+    try {
+      render(<ButtonPlayground />);
+      const group = screen.getByRole('radiogroup', { name: 'Size' });
+      expect(group).toHaveAttribute('data-ready', 'true');
+      const lg = within(group).getByRole('radio', { name: 'lg' });
+      Object.defineProperty(lg, 'offsetLeft', {
+        configurable: true,
+        value: 120,
+      });
+      await act(
+        () =>
+          new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      );
+      fireEvent.click(lg);
+      expect(animate).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('skips sliding pill animation when prefers-reduced-motion is active', async () => {
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value: animate,
+    });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })
+    );
+    try {
+      render(<ButtonPlayground />);
+      const group = screen.getByRole('radiogroup', { name: 'Size' });
+      const lg = within(group).getByRole('radio', { name: 'lg' });
+      Object.defineProperty(lg, 'offsetLeft', {
+        configurable: true,
+        value: 120,
+      });
+      await act(
+        () =>
+          new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      );
+      fireEvent.click(lg);
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('SelectField keyboard and dismissal', () => {
+  it('handles keyboard, typeahead, Tab, Escape, modifier keys, and outside click in SelectField', () => {
+    render(<ButtonPlayground />);
+    const variant = screen.getByRole('combobox', { name: 'Variant' });
+    fireEvent.keyDown(variant, { key: 'r', ctrlKey: true });
+    expect(variant).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.keyDown(variant, { key: 'd' });
+    expect(variant).toHaveAttribute('aria-expanded', 'true');
+    const listbox = screen.getByRole('listbox', { name: 'Variant' });
+    const destructive = within(listbox).getByRole('option', {
+      name: 'destructive',
+    });
+    expect(variant).toHaveAttribute('aria-activedescendant', destructive.id);
+    fireEvent.keyDown(variant, { key: 'Escape' });
+    expect(variant).toHaveAttribute('aria-expanded', 'false');
+    expect(variant).toHaveTextContent('primary');
+    fireEvent.keyDown(variant, { key: 'End' });
+    const endListbox = screen.getByRole('listbox', { name: 'Variant' });
+    const linkOption = within(endListbox).getByRole('option', { name: 'link' });
+    expect(variant).toHaveAttribute('aria-activedescendant', linkOption.id);
+    fireEvent.keyDown(variant, { key: 'Home' });
+    const primaryOption = within(endListbox).getByRole('option', {
+      name: 'primary',
+    });
+    expect(variant).toHaveAttribute('aria-activedescendant', primaryOption.id);
+    fireEvent.keyDown(variant, { key: 'ArrowUp' });
+    expect(variant).toHaveAttribute('aria-activedescendant', linkOption.id);
+    fireEvent.keyDown(variant, { key: ' ' });
+    expect(variant).toHaveTextContent('link');
+    fireEvent.click(variant);
+    fireEvent.pointerDown(document.body);
+    expect(variant).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(variant);
+    fireEvent.keyDown(variant, { key: 'Tab' });
+    expect(variant).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(variant);
+    fireEvent.click(
+      within(screen.getByRole('listbox', { name: 'Variant' })).getByRole(
+        'option',
+        { name: 'ghost' }
+      )
+    );
+    expect(variant).toHaveTextContent('ghost');
+    expect(variant).toHaveAttribute('aria-expanded', 'false');
+    expect(variant).toHaveFocus();
+  });
+});
+
 describe('Playground configuration controls', () => {
   it('supports radio keyboard selection and isolates multiple instances', () => {
     const { container } = render(
@@ -87,9 +240,15 @@ describe('Playground configuration controls', () => {
     const secondSize = radioGroup(second, 'Size');
     const firstPreset = radioGroup(first, 'Preview preset');
     const secondPreset = radioGroup(second, 'Preview preset');
-    fireEvent.change(firstVariant, { target: { value: 'secondary' } });
-    expect(firstVariant).toHaveValue('secondary');
-    expect(secondVariant).toHaveValue('primary');
+    fireEvent.click(firstVariant);
+    fireEvent.click(
+      within(within(first).getByRole('listbox', { name: 'Variant' })).getByRole(
+        'option',
+        { name: 'secondary' }
+      )
+    );
+    expect(firstVariant).toHaveTextContent('secondary');
+    expect(secondVariant).toHaveTextContent('primary');
     const medium = firstSize.getByRole('radio', { name: 'md' });
     medium.focus();
     fireEvent.keyDown(medium, { key: 'ArrowRight' });

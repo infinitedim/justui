@@ -253,7 +253,7 @@ describe('Docs UI Ink and Paper font scope', () => {
     expect(screen.getByRole('button', { name: 'Copy' })).not.toHaveClass(
       'font-mono'
     );
-    expect(screen.getByRole('combobox', { name: 'Variant' })).toHaveValue(
+    expect(screen.getByRole('combobox', { name: 'Variant' })).toHaveTextContent(
       'primary'
     );
     expect(screen.getByRole('radio', { name: 'md' })).toHaveClass(
