@@ -177,24 +177,47 @@ async function expectSliderInHost(
   );
 }
 
-test(
-  'keeps all calendar and time controls in sight on the 404',
-  { tag: '@flutter' },
-  async ({ page }) => {
-    test.skip(
-      !hasFlutterBundle(),
-      'no Flutter bundle: run bun run flutter:build'
-    );
-    for (const preset of ['default', 'neobrutalism'] as const) {
+const PRESETS = ['default', 'neobrutalism'] as const;
+const VIEWPORT_WIDTHS = [360, 768, 1280, 1350, 1920] as const;
+const CALENDAR_CHECKS = [
+  ['date-picker', 336],
+  ['time-picker', 280],
+  ['date-range-picker', 336],
+] as const;
+const PART_240_CHECKS = [
+  [
+    '/en/toast',
+    [
+      ['toast', 248, 128],
+      ['tabs', 248, 112],
+      ['card', 248, 112],
+    ],
+  ],
+  [
+    '/en/select',
+    [
+      ['select', 248, 184],
+      ['sheet', 248, 120],
+    ],
+  ],
+  ['/en/input', [['input', 248, 120]]],
+  ['/en/switch', [['slider', 260, 88]]],
+] as const;
+
+for (const preset of PRESETS) {
+  test(
+    `keeps all calendar and time controls in sight on the 404 (${preset})`,
+    { tag: '@flutter' },
+    async ({ page }) => {
+      test.skip(
+        !hasFlutterBundle(),
+        'no Flutter bundle: run bun run flutter:build'
+      );
       await visitAs(page, preset, 'light');
-      for (const width of [360, 768, 1280, 1350, 1920]) {
+      await page.goto('/en/date-picker');
+      for (const width of VIEWPORT_WIDTHS) {
         await page.setViewportSize({ width, height: 965 });
-        await page.goto('/en/date-picker');
-        for (const [slug, minHeight] of [
-          ['date-picker', 336],
-          ['time-picker', 280],
-          ['date-range-picker', 336],
-        ] as const) {
+        for (const [slug, minHeight] of CALENDAR_CHECKS) {
           const part = page.locator(`[data-live-part="${slug}"]`);
           await part.scrollIntoViewIfNeeded();
           await expect(part).toHaveAttribute('data-state', 'live', {
@@ -210,42 +233,24 @@ test(
         }
       }
     }
-  }
-);
+  );
+}
 
-test(
-  'gives 240px parts enough room without clipping on the 404',
-  { tag: '@flutter' },
-  async ({ page }) => {
-    test.skip(
-      !hasFlutterBundle(),
-      'no Flutter bundle: run bun run flutter:build'
-    );
-    for (const preset of ['default', 'neobrutalism'] as const) {
-      await visitAs(page, preset, 'light');
-      for (const width of [360, 768, 1280, 1350, 1920]) {
-        await page.setViewportSize({ width, height: 965 });
-        for (const [path, checks] of [
-          [
-            '/en/toast',
-            [
-              ['toast', 248, 128],
-              ['tabs', 248, 112],
-              ['card', 248, 112],
-            ],
-          ],
-          [
-            '/en/select',
-            [
-              ['select', 248, 184],
-              ['sheet', 248, 120],
-            ],
-          ],
-          ['/en/input', [['input', 248, 120]]],
-          ['/en/switch', [['slider', 260, 88]]],
-        ] as const) {
-          await page.goto(path);
-          await flutterSettled(page);
+for (const preset of PRESETS) {
+  for (const [path, checks] of PART_240_CHECKS) {
+    test(
+      `gives 240px parts enough room without clipping on ${path} (${preset})`,
+      { tag: '@flutter' },
+      async ({ page }) => {
+        test.skip(
+          !hasFlutterBundle(),
+          'no Flutter bundle: run bun run flutter:build'
+        );
+        await visitAs(page, preset, 'light');
+        await page.goto(path);
+        await flutterSettled(page);
+        for (const width of VIEWPORT_WIDTHS) {
+          await page.setViewportSize({ width, height: 965 });
           for (const [slug, minWidth, minHeight] of checks) {
             const part = page.locator(`[data-live-part="${slug}"]`);
             await part.scrollIntoViewIfNeeded();
@@ -262,9 +267,9 @@ test(
           }
         }
       }
-    }
+    );
   }
-);
+}
 
 test.describe(
   'Flutter bridge on the 404: theme and layout',
