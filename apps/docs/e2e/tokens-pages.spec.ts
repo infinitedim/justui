@@ -104,3 +104,47 @@ test.describe('Tokens docs pages', () => {
     ).toHaveAttribute('aria-valuenow', '1280');
   });
 });
+
+test('motion duration copy buttons align and never overlap bars', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/en/docs/tokens/motion');
+  await fontsReady(page);
+
+  const metrics = await page.evaluate(() => {
+    const bars = Array.from(
+      document.querySelectorAll('[data-duration-track]')
+    ).filter(
+      (el) => !el.getAttribute('data-duration-track')?.startsWith('curve-')
+    );
+    return bars.map((bar) => {
+      const barWrap = bar.parentElement;
+      const row = barWrap?.parentElement;
+      const btn = row?.querySelector('button');
+      const icon = btn?.querySelector('svg');
+      const barRect = barWrap?.getBoundingClientRect();
+      const btnRect = btn?.getBoundingClientRect();
+      const iconRect = icon?.getBoundingClientRect();
+      return {
+        id: bar.getAttribute('data-duration-track'),
+        btnRight: btnRect?.right ?? 0,
+        iconRight: iconRect?.right ?? 0,
+        barLeft: barRect?.left ?? 0,
+      };
+    });
+  });
+
+  expect(metrics).toHaveLength(5);
+  const firstIconRight = metrics[0]?.iconRight ?? 0;
+  for (const row of metrics) {
+    expect(
+      row.btnRight,
+      `${row.id} copy button overlaps duration bar`
+    ).toBeLessThanOrEqual(row.barLeft);
+    expect(
+      Math.abs(row.iconRight - firstIconRight),
+      `${row.id} copy icon is not vertically aligned`
+    ).toBeLessThanOrEqual(1);
+  }
+});

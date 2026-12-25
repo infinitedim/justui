@@ -193,16 +193,16 @@ function DurationSection({
           return (
             <div
               key={tok.name}
-              className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[9.5rem_1fr_4.5rem]"
+              className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[11.5rem_minmax(0,1fr)_3.75rem]"
             >
               <TokenCopyButton
                 value={dart}
                 ariaLabel={`${t.copy}: ${dart}`}
                 copiedLabel={t.copied}
                 failedLabel={t.copyFailed}
-                className="-ml-1.5 w-fit"
+                className="-ml-1.5 w-full justify-between"
               >
-                <code className="text-foreground text-xs font-medium">
+                <code className="text-foreground text-xs font-medium whitespace-nowrap">
                   {dart}
                 </code>
               </TokenCopyButton>
@@ -300,7 +300,7 @@ function SpringPlot({ t }: { t: TokenDocsCopy }) {
         viewBox="0 0 240 148"
         role="img"
         aria-label={t.motion.springsLabel}
-        className="bg-sunken border-border-subtle w-full rounded-(--just-radius-md) border"
+        className="bg-sunken border-border-subtle max-h-56 w-full rounded-(--just-radius-md) border"
       >
         <path d="M24 128H216" stroke="var(--just-border-subtle)" />
         <path
@@ -384,7 +384,7 @@ export function MotionPreview({ lang = 'en' }: { lang?: Locale }) {
   }
 
   return (
-    <div className="border-border-subtle bg-card my-6 min-w-0 space-y-5 rounded-(--just-radius-lg) border p-4">
+    <div className="not-prose border-border-subtle bg-card my-6 min-w-0 space-y-5 rounded-(--just-radius-lg) border p-4">
       <DurationSection
         t={t}
         atEnd={atEnd}
