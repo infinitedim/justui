@@ -2,4 +2,4 @@
 "docs": patch
 ---
 
-Add the same sliding hover, focus, and active row highlight animation (`180ms ease-out`, respecting `prefers-reduced-motion`) to the sidebar page list items as the four top section navigation links.
+Add a sliding hover and focus-visible row highlight animation (`180ms ease-out`, respecting `prefers-reduced-motion`) to the sidebar page list items, hidden at rest.

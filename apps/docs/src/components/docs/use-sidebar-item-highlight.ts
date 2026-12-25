@@ -13,7 +13,7 @@ function findTarget(
 ): HTMLAnchorElement | null {
   if (hovered && root.contains(hovered)) return hovered;
   if (focused && root.contains(focused)) return focused;
-  return root.querySelector<HTMLAnchorElement>('a[data-active="true"]');
+  return null;
 }
 
 function positionHighlight(
@@ -32,11 +32,11 @@ function positionHighlight(
   pill.style.width = `${rect.width}px`;
   pill.style.height = `${rect.height}px`;
   pill.style.transform = `translate(${rect.left - rootRect.left}px, ${rect.top - rootRect.top}px)`;
-  pill.style.opacity = '1';
   if (instant) {
     void pill.offsetHeight;
     pill.style.transition = '';
   }
+  pill.style.opacity = '1';
 }
 
 function attachSidebarHighlight(root: HTMLElement): () => void {
@@ -47,12 +47,12 @@ function attachSidebarHighlight(root: HTMLElement): () => void {
 
   let hovered: HTMLAnchorElement | null = null;
   let focused: HTMLAnchorElement | null = null;
-  let positioned = false;
+  let shown = false;
 
   const sync = (instant = false): void => {
     const target = findTarget(root, hovered, focused);
-    positionHighlight(root, pill, target, instant || !positioned);
-    if (target) positioned = true;
+    positionHighlight(root, pill, target, instant || !shown);
+    shown = target !== null;
   };
 
   const linkFrom = (target: EventTarget | null): HTMLAnchorElement | null =>

@@ -82,19 +82,20 @@ test('moves a single sliding highlight across sidebar page links', async ({
       .toBe(Math.round(bounds?.height ?? -2));
   };
 
-  await check('Introduction');
+  await expect(highlight).toHaveCSS('opacity', '0');
   await list.getByRole('link', { name: 'Installation', exact: true }).hover();
   await expect(highlight).toHaveCSS(
     'transition-duration',
     '0.18s, 0.18s, 0.15s'
   );
+  await expect(highlight).toHaveCSS('opacity', '1');
   await check('Installation');
   await list
     .getByRole('link', { name: 'Theming System & Customization', exact: true })
     .hover();
   await check('Theming System & Customization');
   await page.mouse.move(700, 200);
-  await check('Introduction');
+  await expect(highlight).toHaveCSS('opacity', '0');
 
   const intro = list.getByRole('link', { name: 'Introduction', exact: true });
   await intro.focus();
@@ -102,11 +103,13 @@ test('moves a single sliding highlight across sidebar page links', async ({
   await expect(
     list.getByRole('link', { name: 'Installation', exact: true })
   ).toBeFocused();
+  await expect(highlight).toHaveCSS('opacity', '1');
   await check('Installation');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(highlight).toHaveCSS('transition-property', 'none');
   await list.getByRole('link', { name: 'Quick Start', exact: true }).hover();
+  await expect(highlight).toHaveCSS('opacity', '1');
   await check('Quick Start');
 });
 
