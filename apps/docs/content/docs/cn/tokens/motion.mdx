@@ -5,6 +5,8 @@ description: JustUI 的时长令牌（JustDuration）、缓动曲线（JustCurve
 
 JustUI 将动效时长、曲线和弹簧物理拆分为编译期令牌类，并打包到 `JustMotionProfile` 中，方便主题在预设和无障碍设置之间切换。
 
+<MotionPreview lang="cn" />
+
 ## 1. 时长（`JustDuration`）
 
 | 令牌      | 时长     | 主要用途             |
@@ -57,13 +59,7 @@ static Duration scaleForDistance(
 
 `JustMotionProfile` 包含 `instant`、`fast`、`normal`、`slow`、`slower`、`defaultCurve`、`enter`、`exit`、`spring`、`sharp` 和 `springPhysics`。
 
-| 配置           | `instant / fast / normal / slow / slower` | `defaultCurve`         | `enter / exit`                        | `springPhysics`                            |
-| :------------- | :---------------------------------------- | :--------------------- | :------------------------------------ | :----------------------------------------- |
-| `standard`     | `50 / 150 / 250 / 400 / 600` ms           | `JustCurves.default_`  | `JustCurves.enter` / `exit`           | `JustSpring.snappy`                        |
-| `expressive`   | `50 / 200 / 350 / 500 / 700` ms           | `Curves.easeInOutBack` | `Curves.easeOutBack` / `easeInBack`   | `JustSpring.expressive`                    |
-| `compact`      | `50 / 100 / 180 / 300 / 450` ms           | `Curves.easeOutQuad`   | `Curves.easeOutCubic` / `easeInCubic` | `JustSpring.snappy`                        |
-| `neobrutalism` | `40 / 100 / 150 / 250 / 400` ms           | `Curves.linear`        | `Curves.easeOutQuad` / `easeInQuad`   | `mass: 0.5, stiffness: 600, damping: 40`   |
-| `reduced`      | `0 / 0 / 0 / 0 / 0` ms                    | `Curves.linear`        | `Curves.linear` / `linear`            | `mass: 1.0, stiffness: 1000, damping: 100` |
+<MotionProfilesTable lang="cn" />
 
 `JustMotionProfile.resolve(context)` 会检查 `MediaQuery.disableAnimationsOf(context)`，在启用减弱动态效果时返回 `JustMotionProfile.reduced`。`JustMotionProfile.neobrutalism` 还会将 `sharp` 设为 `Curves.linear`、`spring` 设为 `Curves.easeOutBack`；`JustMotionProfile.compact` 将 `spring` 设为 `Curves.easeOutBack`；`JustMotionProfile.reduced` 将所有曲线设为 `Curves.linear`。
 

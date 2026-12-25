@@ -5,6 +5,8 @@ description: Duration tokens (JustDuration), easing curves (JustCurves), spring 
 
 JustUI separates motion timing, curves, and spring physics into compile-time token classes and bundles them into `JustMotionProfile` so themes can adapt cleanly between presets and accessibility settings.
 
+<MotionPreview lang="en" />
+
 ## 1. Durations (`JustDuration`)
 
 | Token     | Duration | Primary Use                                 |
@@ -57,13 +59,7 @@ Compatibility aliases point to the emphasized curves: `default_` (`emphasized`),
 
 `JustMotionProfile` packages `instant`, `fast`, `normal`, `slow`, `slower`, `defaultCurve`, `enter`, `exit`, `spring`, `sharp`, and `springPhysics`.
 
-| Profile        | `instant / fast / normal / slow / slower` | `defaultCurve`         | `enter / exit`                        | `springPhysics`                            |
-| :------------- | :---------------------------------------- | :--------------------- | :------------------------------------ | :----------------------------------------- |
-| `standard`     | `50 / 150 / 250 / 400 / 600` ms           | `JustCurves.default_`  | `JustCurves.enter` / `exit`           | `JustSpring.snappy`                        |
-| `expressive`   | `50 / 200 / 350 / 500 / 700` ms           | `Curves.easeInOutBack` | `Curves.easeOutBack` / `easeInBack`   | `JustSpring.expressive`                    |
-| `compact`      | `50 / 100 / 180 / 300 / 450` ms           | `Curves.easeOutQuad`   | `Curves.easeOutCubic` / `easeInCubic` | `JustSpring.snappy`                        |
-| `neobrutalism` | `40 / 100 / 150 / 250 / 400` ms           | `Curves.linear`        | `Curves.easeOutQuad` / `easeInQuad`   | `mass: 0.5, stiffness: 600, damping: 40`   |
-| `reduced`      | `0 / 0 / 0 / 0 / 0` ms                    | `Curves.linear`        | `Curves.linear` / `linear`            | `mass: 1.0, stiffness: 1000, damping: 100` |
+<MotionProfilesTable lang="en" />
 
 `JustMotionProfile.resolve(context)` checks `MediaQuery.disableAnimationsOf(context)` and returns `JustMotionProfile.reduced` when reduced motion is enabled. `JustMotionProfile.neobrutalism` also sets `sharp` to `Curves.linear` and `spring` to `Curves.easeOutBack`; `JustMotionProfile.compact` sets `spring` to `Curves.easeOutBack`; `JustMotionProfile.reduced` sets all curves to `Curves.linear`.
 

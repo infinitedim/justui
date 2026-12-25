@@ -112,6 +112,8 @@ export default defineConfig({
             'test/playgrounds-navigation.test.tsx',
             'test/playgrounds-overlays.test.tsx',
             'test/preset-provider.test.tsx',
+            'test/tokens-breakpoints.test.tsx',
+            'test/tokens-motion.test.tsx',
             'test/tokens-wave1-a.test.tsx',
             'test/two-runners.test.tsx',
             'test/use-sliding-pill.test.tsx',
