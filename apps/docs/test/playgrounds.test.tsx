@@ -86,14 +86,28 @@ describe('Playground control alignment, combobox, and sliding pill', () => {
     expect(variant.tagName).toBe('BUTTON');
     expect(variant).toHaveAttribute('aria-haspopup', 'listbox');
     expect(variant).toHaveAttribute('aria-expanded', 'false');
+    expect(variant).not.toHaveAttribute('aria-controls');
     fireEvent.click(variant);
     const listbox = screen.getByRole('listbox', { name: 'Variant' });
     expect(variant).toHaveAttribute('aria-expanded', 'true');
     expect(variant).toHaveAttribute('aria-controls', listbox.id);
+    const options = within(listbox).getAllByRole('option');
+    expect(
+      options.filter((item) => item.getAttribute('aria-selected') === 'true')
+    ).toHaveLength(1);
+    const primary = within(listbox).getByRole('option', { name: 'primary' });
+    const secondary = within(listbox).getByRole('option', {
+      name: 'secondary',
+    });
+    expect(primary).toHaveAttribute('aria-selected', 'true');
+    expect(primary.querySelector('svg')).not.toBeNull();
+    expect(secondary).toHaveAttribute('aria-selected', 'false');
+    expect(secondary.querySelector('svg')).toBeNull();
     fireEvent.keyDown(variant, { key: 'ArrowDown' });
     fireEvent.keyDown(variant, { key: 'Enter' });
     expect(variant).toHaveTextContent('secondary');
     expect(variant).toHaveAttribute('aria-expanded', 'false');
+    expect(variant).not.toHaveAttribute('aria-controls');
     expect(screen.queryByRole('listbox', { name: 'Variant' })).toBeNull();
     expect(variant).toHaveFocus();
   });
@@ -118,6 +132,7 @@ describe('Playground sliding pill and combobox keyboard', () => {
       render(<ButtonPlayground />);
       const group = screen.getByRole('radiogroup', { name: 'Size' });
       expect(group).toHaveAttribute('data-ready', 'true');
+      expect(group.querySelector('span[aria-hidden="true"]')).not.toBeNull();
       const lg = within(group).getByRole('radio', { name: 'lg' });
       Object.defineProperty(lg, 'offsetLeft', {
         configurable: true,
@@ -129,6 +144,9 @@ describe('Playground sliding pill and combobox keyboard', () => {
       );
       fireEvent.click(lg);
       expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.calls[0]?.[1]).toEqual(
+        expect.objectContaining({ duration: 200 })
+      );
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, 'animate');
       vi.unstubAllGlobals();
@@ -197,9 +215,28 @@ describe('SelectField keyboard and dismissal', () => {
     expect(variant).toHaveAttribute('aria-activedescendant', primaryOption.id);
     fireEvent.keyDown(variant, { key: 'ArrowUp' });
     expect(variant).toHaveAttribute('aria-activedescendant', linkOption.id);
+    fireEvent.keyDown(variant, { key: 'g' });
+    const ghostOption = within(endListbox).getByRole('option', {
+      name: 'ghost',
+    });
+    expect(variant).toHaveAttribute('aria-activedescendant', ghostOption.id);
     fireEvent.keyDown(variant, { key: ' ' });
-    expect(variant).toHaveTextContent('link');
-    fireEvent.click(variant);
+    expect(variant).toHaveTextContent('ghost');
+    expect(variant).toHaveFocus();
+    fireEvent.keyDown(variant, { key: 'Enter' });
+    expect(variant).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(variant, { key: 'Escape' });
+    fireEvent.keyDown(variant, { key: ' ' });
+    expect(variant).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(variant, { key: 'Escape' });
+    fireEvent.keyDown(variant, { key: 'Home' });
+    expect(variant).toHaveAttribute(
+      'aria-activedescendant',
+      within(screen.getByRole('listbox', { name: 'Variant' })).getByRole(
+        'option',
+        { name: 'primary' }
+      ).id
+    );
     fireEvent.pointerDown(document.body);
     expect(variant).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(variant);
@@ -209,12 +246,54 @@ describe('SelectField keyboard and dismissal', () => {
     fireEvent.click(
       within(screen.getByRole('listbox', { name: 'Variant' })).getByRole(
         'option',
-        { name: 'ghost' }
+        { name: 'link' }
       )
     );
-    expect(variant).toHaveTextContent('ghost');
+    expect(variant).toHaveTextContent('link');
     expect(variant).toHaveAttribute('aria-expanded', 'false');
     expect(variant).toHaveFocus();
+  });
+});
+
+describe('SelectField open motion preference', () => {
+  it('animates listbox reveal under 200ms and skips motion when reduced', () => {
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value: animate,
+    });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })
+    );
+    try {
+      const { unmount } = render(<ButtonPlayground />);
+      fireEvent.click(screen.getByRole('combobox', { name: 'Variant' }));
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.calls[0]?.[1]).toEqual(
+        expect.objectContaining({ duration: 150 })
+      );
+      unmount();
+      animate.mockClear();
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn().mockReturnValue({
+          matches: true,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })
+      );
+      render(<ButtonPlayground />);
+      fireEvent.click(screen.getByRole('combobox', { name: 'Variant' }));
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      vi.unstubAllGlobals();
+    }
   });
 });
 

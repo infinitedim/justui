@@ -62,26 +62,30 @@ test.describe('Playground fallback visuals', () => {
 });
 
 test.describe('Playground control alignment and combobox', () => {
-  test('aligns Size, Variant, and Label heights at 44px', async ({ page }) => {
+  test('aligns Size, Variant, and Label heights at 44px on desktop and mobile', async ({
+    page,
+  }) => {
     await blockFlutter(page);
-    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/en/docs/components/button');
     const sandbox = page.locator('[data-playground="button"]');
-    const variantHeight = (
-      await sandbox.getByRole('combobox', { name: 'Variant' }).boundingBox()
-    )?.height;
-    const labelHeight = (
-      await sandbox.getByRole('textbox', { name: 'Label' }).boundingBox()
-    )?.height;
-    const sizeHeight = (
-      await sandbox.getByRole('radiogroup', { name: 'Size' }).boundingBox()
-    )?.height;
-    expect(variantHeight).toBe(44);
-    expect(labelHeight).toBe(44);
-    expect(sizeHeight).toBe(44);
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      const variantHeight = (
+        await sandbox.getByRole('combobox', { name: 'Variant' }).boundingBox()
+      )?.height;
+      const labelHeight = (
+        await sandbox.getByRole('textbox', { name: 'Label' }).boundingBox()
+      )?.height;
+      const sizeHeight = (
+        await sandbox.getByRole('radiogroup', { name: 'Size' }).boundingBox()
+      )?.height;
+      expect(variantHeight).toBe(44);
+      expect(labelHeight).toBe(44);
+      expect(sizeHeight).toBe(44);
+    }
   });
 
-  test('opens Variant as a custom combobox with keyboard support', async ({
+  test('opens Variant as a custom combobox with keyboard and pointer dismissal', async ({
     page,
   }) => {
     await blockFlutter(page);
@@ -90,6 +94,7 @@ test.describe('Playground control alignment and combobox', () => {
     const sandbox = page.locator('[data-playground="button"]');
     expect(await sandbox.locator('select').count()).toBe(0);
     const variant = sandbox.getByRole('combobox', { name: 'Variant' });
+    await expect(variant).not.toHaveAttribute('aria-controls');
     await variant.click();
     const listbox = sandbox.getByRole('listbox', { name: 'Variant' });
     await expect(listbox).toBeVisible();
@@ -102,7 +107,15 @@ test.describe('Playground control alignment and combobox', () => {
     await expect(listbox).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(listbox).toHaveCount(0);
+    await expect(variant).toBeFocused();
     await expect(variant).toHaveText('secondary');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Tab');
+    await expect(listbox).toHaveCount(0);
+    await variant.click();
+    await expect(listbox).toBeVisible();
+    await sandbox.getByText('Preview', { exact: true }).click();
+    await expect(listbox).toHaveCount(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth

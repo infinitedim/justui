@@ -41,7 +41,7 @@ export function SelectTrigger<T extends string>({
       aria-labelledby={labelId}
       aria-haspopup="listbox"
       aria-expanded={open}
-      aria-controls={listboxId}
+      aria-controls={open ? listboxId : undefined}
       aria-activedescendant={open ? `${listboxId}-${activeIndex}` : undefined}
       onClick={onToggle}
       onKeyDown={onKeyDown}
@@ -116,7 +116,7 @@ export function SelectListbox<T extends string>({
             className={cn(
               'flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-(--just-radius-sm) px-2.5 text-sm transition-colors duration-100 motion-reduce:transition-none',
               isActive ? 'bg-inverse text-on-inverse' : 'text-foreground',
-              isSelected && 'font-semibold'
+              isSelected && 'font-medium'
             )}
           >
             <span className="truncate">{option}</span>
