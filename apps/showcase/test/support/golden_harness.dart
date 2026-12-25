@@ -59,10 +59,17 @@ Future<void> pumpScene(
 
 /// Pumps [scene] in the default preset, light mode, at its locked size
 /// (keyboard and behavior tests).
-Future<void> pumpDefault(WidgetTester tester, String scene) => pumpScene(
-  tester,
-  scene: scene,
-  preset: .default_,
-  mode: .light,
-  size: sceneSizes[scene]!,
-);
+Future<void> pumpDefault(WidgetTester tester, String scene) async {
+  await pumpScene(
+    tester,
+    scene: scene,
+    preset: .default_,
+    mode: .light,
+    size: sceneSizes[scene]!,
+  );
+  // ViewHost parks startup focus on rootScope so Tab on the host page is not
+  // swallowed. Focus the scene's Navigator scope so the keyboard tests start
+  // just before the scene's first Tab stop.
+  Focus.of(tester.element(find.byType(Overlay))).requestFocus();
+  await tester.pumpAndSettle();
+}

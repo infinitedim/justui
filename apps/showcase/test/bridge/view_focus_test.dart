@@ -165,4 +165,23 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'mounting views without user focus parks primary focus on rootScope',
+    (WidgetTester tester) async {
+      await pumpTwoViews(tester);
+      expect(
+        FocusManager.instance.primaryFocus,
+        same(FocusManager.instance.rootScope),
+        reason:
+            'startup focus leaked to: ${FocusManager.instance.primaryFocus}',
+      );
+      final bool handled = await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(
+        handled,
+        isFalse,
+        reason: 'Tab from the host page must not be intercepted by Flutter',
+      );
+    },
+  );
 }

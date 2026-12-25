@@ -101,14 +101,10 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
   }
 
   /// Restores [priorFocus] when Navigator's hardcoded startup autofocus
-  /// grabbed focus while this sibling view mounted without user interaction.
+  /// grabbed focus while this view mounted without user interaction, or parks
+  /// focus on [FocusManager.rootScope] so Tab on the host page is not caught.
   void _restoreFocusIfStolenOnMount(FocusNode? priorFocus) {
-    if (_receivedUserFocus ||
-        priorFocus == null ||
-        !priorFocus.canRequestFocus ||
-        priorFocus.context == null) {
-      return;
-    }
+    if (_receivedUserFocus) return;
     // Flush Navigator's pending startup autofocus before checking who holds
     // primary focus; it otherwise runs in a microtask after this callback.
     FocusManager.instance.applyFocusChangesIfNeeded();
@@ -118,8 +114,15 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
         active != null &&
         active.ancestors.contains(view) &&
         (active is FocusScopeNode || active.skipTraversal);
-    if (stolenByStartup) {
+    if (!stolenByStartup) return;
+    if (priorFocus != null &&
+        priorFocus.canRequestFocus &&
+        priorFocus.context != null) {
       priorFocus.requestFocus();
+    } else {
+      // Park focus the same way Flutter does on ViewFocusState.unfocused so
+      // NextFocusAction does not swallow Tab from host-page elements.
+      FocusManager.instance.rootScope.requestScopeFocus();
     }
   }
 
