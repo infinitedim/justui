@@ -99,13 +99,13 @@ export const MobileProfileReportSchema = z.object({
 
 export type MobileProfileReport = z.infer<typeof MobileProfileReportSchema>;
 
-export interface Verdict {
+interface Verdict {
   ok: boolean;
   errors: string[];
   warnings: string[];
 }
 
-export interface CliOptions {
+interface CliOptions {
   bundleOnly: boolean;
   skipBundleAudit: boolean;
   waitMs: number;
@@ -530,7 +530,7 @@ async function withDocsServer<T>(
 }
 
 /** Injectable stage runners for `runTelemetry`. */
-export interface TelemetryRunners {
+interface TelemetryRunners {
   runBundleAudit: () => BundleReport;
   runProfile: (waitMs: number) => Promise<MobileProfileReport>;
   ensureDir?: (dirPath: string) => void;

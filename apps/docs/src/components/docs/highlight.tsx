@@ -1,11 +1,11 @@
 import { cn } from '@/lib/helpers/cn';
 
-export interface CodeToken {
+interface CodeToken {
   text: string;
   className: string;
 }
 
-export interface CodeLine {
+interface CodeLine {
   tokens: CodeToken[];
 }
 
@@ -24,7 +24,7 @@ const CLASS_BY_GROUP = [
 ];
 
 /** Small Dart tokenizer for the interactive playground. Fenced code blocks use Shiki. */
-export function highlightDart(code: string): CodeLine[] {
+function highlightDart(code: string): CodeLine[] {
   return code.split('\n').map((line) => {
     const tokens: CodeToken[] = [];
     let last = 0;

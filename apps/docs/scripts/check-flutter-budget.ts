@@ -18,25 +18,25 @@ import {
 const outDir = path.resolve(import.meta.dirname, '../public/flutter');
 const KB = 1024;
 
-export interface Budget {
+interface Budget {
   startupKb: number;
   filesKb: Record<string, number>;
 }
 
 /** Result of validating a Flutter bundle against manifest and budgets. */
-export interface BudgetCheckResult {
+interface BudgetCheckResult {
   errors: string[];
   startup: number;
   budgetKb?: number;
 }
 
 /** CLI flags supported by `check-flutter-budget.ts`. */
-export interface BudgetCliOptions {
+interface BudgetCliOptions {
   verifyOnly: boolean;
 }
 
 /** File metadata read from disk without running Brotli compression. */
-export interface VerifiedDiskFile {
+interface VerifiedDiskFile {
   path: string;
   bytes: number;
   sha256: string;

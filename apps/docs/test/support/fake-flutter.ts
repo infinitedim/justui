@@ -1,13 +1,13 @@
 import { vi, type Mock } from 'vitest';
 
 /** Options passed to `FakeFlutter.app.addView`. */
-export interface AddViewOptions {
+interface AddViewOptions {
   hostElement?: HTMLElement;
   initialData: { onReady: (c: unknown) => void };
 }
 
 /** A stand-in for Flutter's loader, engine and multi-view app. */
-export interface FakeFlutter {
+interface FakeFlutter {
   app: {
     addView: Mock<(options: AddViewOptions) => number>;
     removeView: Mock<(viewId: number) => unknown>;
@@ -18,7 +18,7 @@ export interface FakeFlutter {
 }
 
 /** Options for [installFakeFlutter]. */
-export interface InstallFakeFlutterOptions {
+interface InstallFakeFlutterOptions {
   ready?: boolean;
   reuseEngine?: boolean;
 }

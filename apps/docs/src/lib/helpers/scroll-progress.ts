@@ -1,10 +1,5 @@
 /** Scroll-driven motion helpers shared by the landing sequences. */
 
-/** Exponential ease-out: fast start, long settle. */
-export function expoOut(t: number): number {
-  return t >= 1 ? 1 : 1 - 2 ** (-10 * t);
-}
-
 export function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }

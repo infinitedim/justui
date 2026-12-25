@@ -11,7 +11,7 @@ export const PLAYGROUND_ADAPTERS = {
   dialog: DialogPlayground,
 };
 
-export type PlaygroundSlug = keyof typeof PLAYGROUND_ADAPTERS;
+type PlaygroundSlug = keyof typeof PLAYGROUND_ADAPTERS;
 
 /** Server entry point for a single component's interactive documentation. */
 export function ComponentPlayground({

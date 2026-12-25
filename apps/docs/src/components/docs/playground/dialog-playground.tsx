@@ -23,7 +23,7 @@ const INITIAL: DialogConfig = {
 };
 
 /** The trigger lives under a JustDialogScope, as described in Usage. */
-export function dialogDartCode(config: DialogConfig, lang: Locale): string {
+function dialogDartCode(config: DialogConfig, lang: Locale): string {
   const t = getKitDictionary(lang);
   return [
     'JustButton(',

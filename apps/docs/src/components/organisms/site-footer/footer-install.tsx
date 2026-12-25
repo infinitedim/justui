@@ -7,7 +7,7 @@ import { useInstallOs } from '@/components/providers/install-os-provider';
 import { commandSegments } from '@/lib/helpers/install-commands';
 import { INSTALL_COMMANDS } from '@/lib/constants/install-commands';
 
-export interface FooterInstallProps {
+interface FooterInstallProps {
   label: string;
   copyText: string;
   copiedText: string;

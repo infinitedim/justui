@@ -36,7 +36,7 @@ const INITIAL: InputConfig = {
 };
 
 /** Complete stateful usage with an owned text controller. */
-export function inputDartCode(config: InputConfig, error: string): string {
+function inputDartCode(config: InputConfig, error: string): string {
   const argumentsList = [
     `      label: ${dartString(config.label)},`,
     `      hint: ${dartString(config.hint)},`,

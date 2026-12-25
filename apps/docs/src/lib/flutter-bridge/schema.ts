@@ -56,7 +56,7 @@ const Props = z
   .record(Key, z.union([z.boolean(), PropNumber, PropText]))
   .check(z.refine((value) => Object.keys(value).length <= MAX_ENTRIES));
 
-export const ViewTheme = z.enum(['light', 'dark']);
+const ViewTheme = z.enum(['light', 'dark']);
 
 /** The `config` part of a view's `initialData`. */
 export const ViewConfigSchema = z.object({

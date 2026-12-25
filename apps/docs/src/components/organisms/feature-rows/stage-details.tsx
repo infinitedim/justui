@@ -1,7 +1,7 @@
 /** Commands from packages/cli/src/main.rs (`add --dry-run`, `diff`). */
 const PREVIEW_COMMANDS = ['justui add button --dry-run', 'justui diff button'];
 
-export interface SourceCommandListProps {
+interface SourceCommandListProps {
   dryRunNote: string;
   diffNote: string;
 }
@@ -31,7 +31,7 @@ export function SourceCommandList({
   );
 }
 
-export interface SurfaceMappingTableProps {
+interface SurfaceMappingTableProps {
   surfaceColumn: string;
   textColumn: string;
 }

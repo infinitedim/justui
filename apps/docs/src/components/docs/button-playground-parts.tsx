@@ -17,8 +17,6 @@ import {
 } from './playground/controls';
 import type { JustButtonSize, JustButtonVariant } from './just-button-preview';
 
-export { CopyCode } from './playground/code-panel';
-
 const VARIANTS = [
   'primary',
   'secondary',

@@ -3,7 +3,7 @@ import type { Result } from '@/lib/types';
 import { canRunFlutter } from './support';
 
 /** Where `bun run flutter:build` puts the bridge bundle. */
-export const FLUTTER_BASE = '/flutter/';
+const FLUTTER_BASE = '/flutter/';
 
 const START_TIMEOUT_MS = 30_000;
 

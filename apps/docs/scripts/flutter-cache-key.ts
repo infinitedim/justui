@@ -12,7 +12,7 @@ const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const FONTS_INPUT = 'packages/tokens/assets/fonts';
 
 /** Files and folders (relative to the repo root) the bundle depends on. */
-export const CACHE_INPUTS: readonly string[] = [
+const CACHE_INPUTS: readonly string[] = [
   '.fvmrc',
   'analysis_options.yaml',
   'pubspec.yaml',

@@ -14,7 +14,7 @@ import {
   resolveMenuFocusIndex,
 } from './locale-switch-motion';
 
-export interface LocaleSwitchMenuProps {
+interface LocaleSwitchMenuProps {
   menuId: string;
   label: string;
   lang: Locale;

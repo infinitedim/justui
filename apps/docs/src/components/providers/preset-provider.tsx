@@ -6,9 +6,7 @@ import type { JustUIPreset } from '@/lib/types';
 import { DEFAULT_PRESET } from '@/lib/constants';
 import { isPreset } from '@/lib/helpers/presets';
 
-export type { JustUIPreset };
-
-export const PRESET_STORAGE_KEY = 'justui-preset';
+const PRESET_STORAGE_KEY = 'justui-preset';
 
 interface PresetContextValue {
   preset: JustUIPreset;
