@@ -280,6 +280,45 @@ body {
 }
 
 /* Match left sidebar items and active indicator with the right TOC ink rail. */
+.fumadocs-theme
+  :is(#nd-sidebar, #nd-sidebar-mobile)
+  [data-radix-scroll-area-viewport]
+  > div[role='presentation'] {
+  position: relative;
+  isolation: isolate;
+}
+
+.fumadocs-theme
+  :is(#nd-sidebar, #nd-sidebar-mobile)
+  [data-sidebar-item-highlight] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--just-radius-md);
+  background-color: var(--just-hover-fill);
+  opacity: 0;
+  transition:
+    transform 180ms ease-out,
+    height 180ms ease-out,
+    opacity 150ms ease-out;
+}
+
+.fumadocs-theme
+  :is(#nd-sidebar, #nd-sidebar-mobile)
+  [data-radix-scroll-area-viewport]
+  > div[role='presentation']
+  > a[data-active],
+.fumadocs-theme
+  :is(#nd-sidebar, #nd-sidebar-mobile)
+  [data-radix-scroll-area-viewport]
+  > div[role='presentation']
+  > p {
+  position: relative;
+  z-index: 1;
+}
+
 .fumadocs-theme :is(#nd-sidebar, #nd-sidebar-mobile) a[data-active],
 .fumadocs-theme :is(#nd-sidebar, #nd-sidebar-mobile) button[aria-expanded] {
   color: var(--just-text-tertiary);
@@ -356,6 +395,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fumadocs-theme
+    :is(#nd-sidebar, #nd-sidebar-mobile)
+    [data-sidebar-item-highlight],
   .fumadocs-theme :is(#nd-sidebar, #nd-sidebar-mobile) a[data-active],
   .fumadocs-theme :is(#nd-sidebar, #nd-sidebar-mobile) button[aria-expanded] {
     transition: none;

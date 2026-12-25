@@ -12,9 +12,10 @@ import {
   NotebookText,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/helpers/cn';
 import { getSiteDictionary } from '@/lib/helpers/site-translations';
+import { useSidebarItemHighlight } from './use-sidebar-item-highlight';
 
 const sectionIcons: Record<string, LucideIcon> = {
   components: Component,
@@ -87,7 +88,9 @@ function SectionLinks() {
 
 export function DocsSidebarNavigation({ lang }: { lang: string }) {
   const { setCollapsed } = useSidebar();
+  const navRef = useRef<HTMLElement | null>(null);
   const t = getSiteDictionary(lang);
+  useSidebarItemHighlight(navRef);
 
   useEffect(() => {
     const tablet = window.matchMedia('(768px <= width < 1024px)');
@@ -100,7 +103,7 @@ export function DocsSidebarNavigation({ lang }: { lang: string }) {
   }, [setCollapsed]);
 
   return (
-    <nav aria-label={t.docs} className="flex flex-col gap-2">
+    <nav ref={navRef} aria-label={t.docs} className="flex flex-col gap-2">
       <SectionLinks />
       <div className="border-border-subtle border-t pt-1">
         <Link

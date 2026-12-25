@@ -59,6 +59,57 @@ test('stacks section links and moves a single highlight between them', async ({
   await inspectHighlight('Tokens');
 });
 
+test('moves a single sliding highlight across sidebar page links', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/en/docs/introduction');
+  const list = page.locator(
+    `${sidebar} [data-radix-scroll-area-viewport] > div[role="presentation"]`
+  );
+  const highlight = list.locator('[data-sidebar-item-highlight]');
+  await expect(highlight).toHaveCount(1);
+  const check = async (name: string) => {
+    const link = list.getByRole('link', { name, exact: true });
+    const bounds = await link.boundingBox();
+    await expect
+      .poll(async () => Math.round((await highlight.boundingBox())?.y ?? -1))
+      .toBe(Math.round(bounds?.y ?? -2));
+    await expect
+      .poll(async () =>
+        Math.round((await highlight.boundingBox())?.height ?? -1)
+      )
+      .toBe(Math.round(bounds?.height ?? -2));
+  };
+
+  await check('Introduction');
+  await list.getByRole('link', { name: 'Installation', exact: true }).hover();
+  await expect(highlight).toHaveCSS(
+    'transition-duration',
+    '0.18s, 0.18s, 0.15s'
+  );
+  await check('Installation');
+  await list
+    .getByRole('link', { name: 'Theming System & Customization', exact: true })
+    .hover();
+  await check('Theming System & Customization');
+  await page.mouse.move(700, 200);
+  await check('Introduction');
+
+  const intro = list.getByRole('link', { name: 'Introduction', exact: true });
+  await intro.focus();
+  await intro.press('Tab');
+  await expect(
+    list.getByRole('link', { name: 'Installation', exact: true })
+  ).toBeFocused();
+  await check('Installation');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(highlight).toHaveCSS('transition-property', 'none');
+  await list.getByRole('link', { name: 'Quick Start', exact: true }).hover();
+  await check('Quick Start');
+});
+
 test('switches sections and keeps the catalog link outside the scrolling page list', async ({
   page,
 }) => {
