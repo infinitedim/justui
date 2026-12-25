@@ -81,6 +81,10 @@ jobs:
         if: steps.check-changesets.outputs.poly_count != '0'
         run: dart run tools/apply_changesets.dart
 
+      - name: Fetch locked Cargo dependencies
+        if: steps.check-changesets.outputs.poly_count != '0'
+        run: cargo fetch --locked --manifest-path packages/cli/Cargo.toml
+
       - name: Apply Rust CLI version bump
         if: steps.check-changesets.outputs.poly_count != '0'
         run: |

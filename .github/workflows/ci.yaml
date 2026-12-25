@@ -5,6 +5,7 @@ on:
     branches: [main, development]
   pull_request:
     branches: [main, development]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -13,8 +14,139 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Job 1: Validasi dan testing Dart & Flutter Packages (Melos)
-  dart-flutter-ci:
+  # Job 0a: Detect which areas changed to gate downstream jobs
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      dart: ${{ steps.filter.outputs.dart }}
+      showcase: ${{ steps.filter.outputs.showcase }}
+      docs: ${{ steps.filter.outputs.docs }}
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - name: Checkout repository
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Detect changed areas
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          dart=false
+          showcase=false
+          docs=false
+          rust=false
+          diff_file=""
+          cleanup() {
+            if [ -n "$diff_file" ] && [ -f "$diff_file" ]; then
+              rm -f "$diff_file"
+            fi
+          }
+          trap cleanup EXIT
+
+          classify_diff() {
+            local file matched file_count=0
+            while IFS= read -r -d '' file; do
+              file_count=$((file_count + 1))
+              matched=false
+              case "$file" in
+                README.md|CHANGELOG.md|CODE_OF_CONDUCT.md|CONTRIBUTING.md|LICENSE|SECURITY.md|AGENTS.md|GEMINI.md|.agents/rules/*|.agents/agents/*|.impeccable/*|.vscode/*)
+                  matched=true
+                  ;;
+              esac
+              case "$file" in
+                apps/docs/*|registry/index.json|packages/core/*|packages/tokens/*|apps/showcase/*|pubspec.yaml|pubspec.lock|.fvmrc|.agents/skills/*|.github/workflows/ci.yaml)
+                  docs=true
+                  matched=true
+                  ;;
+              esac
+              case "$file" in
+                packages/core/*|packages/tokens/*|apps/showcase/*|apps/sandbox/*|registry/*|tools/*|pubspec.yaml|pubspec.lock|.fvmrc|analysis_options.yaml|apps/docs/content/docs/*|apps/docs/src/app/tokens.generated.css|apps/docs/scripts/install-flutter.sh|apps/docs/scripts/flutter-release.ts|apps/docs/scripts/flutter-cache-key.ts|apps/docs/scripts/build-flutter.ts|apps/docs/scripts/flutter-bundle.ts|apps/docs/scripts/check-flutter-budget.ts|apps/docs/scripts/flutter-budget.json|.github/workflows/ci.yaml)
+                  dart=true
+                  matched=true
+                  ;;
+              esac
+              case "$file" in
+                packages/core/*|packages/tokens/*|apps/showcase/*|pubspec.yaml|pubspec.lock|.fvmrc|analysis_options.yaml|apps/docs/src/app/tokens.generated.css|apps/docs/scripts/install-flutter.sh|apps/docs/scripts/flutter-release.ts|apps/docs/scripts/flutter-cache-key.ts|apps/docs/scripts/build-flutter.ts|apps/docs/scripts/flutter-bundle.ts|apps/docs/scripts/check-flutter-budget.ts|apps/docs/scripts/flutter-budget.json|.github/workflows/ci.yaml)
+                  showcase=true
+                  matched=true
+                  ;;
+              esac
+              case "$file" in
+                packages/cli/*|Cargo.toml|Cargo.lock|deny.toml|rust-toolchain.toml|.github/workflows/ci.yaml)
+                  rust=true
+                  matched=true
+                  ;;
+              esac
+              if [ "$matched" = false ]; then
+                printf 'Unclassified file: %q; enabling all areas.\n' "$file"
+                dart=true
+                showcase=true
+                docs=true
+                rust=true
+              fi
+            done < "$diff_file"
+            echo "Classified $file_count changed file(s)."
+          }
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "workflow_dispatch event; enabling all areas."
+            dart=true
+            showcase=true
+            docs=true
+            rust=true
+          else
+            if [ "$EVENT_NAME" = "pull_request" ]; then
+              BASE_SHA="$PR_BASE_SHA"
+            elif [ "$EVENT_NAME" = "push" ]; then
+              BASE_SHA="$BEFORE_SHA"
+            else
+              BASE_SHA=""
+            fi
+
+            if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              echo "Invalid or zero base SHA; enabling all areas."
+              dart=true
+              showcase=true
+              docs=true
+              rust=true
+            elif ! git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+              echo "Failed to fetch base SHA; enabling all areas."
+              dart=true
+              showcase=true
+              docs=true
+              rust=true
+            else
+              diff_file="$(mktemp)"
+              if ! git -c core.quotePath=false diff --name-only --no-renames -z "$BASE_SHA" HEAD > "$diff_file"; then
+                echo "Failed to diff against base SHA; enabling all areas."
+                dart=true
+                showcase=true
+                docs=true
+                rust=true
+              else
+                classify_diff
+              fi
+            fi
+          fi
+
+          echo "Outputs: dart=$dart showcase=$showcase docs=$docs rust=$rust"
+          {
+            echo "dart=$dart"
+            echo "showcase=$showcase"
+            echo "docs=$docs"
+            echo "rust=$rust"
+          } >> "$GITHUB_OUTPUT"
+
+  # Job 0b: Always check for hidden/bidi Unicode across the repo
+  hidden-unicode:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -24,13 +156,36 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+        with:
+          sdk: stable
+
+      - name: Check Hidden Unicode
+        run: dart run tools/check_hidden_unicode.dart
+
+  # Job 1: Validasi dan testing Dart & Flutter Packages (Melos)
+  dart-flutter-ci:
+    runs-on: ubuntu-latest
+    needs: changes
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        if: needs.changes.outputs.dart == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Setup Bun Runtime
+        if: needs.changes.outputs.dart == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: "apps/docs/package.json"
 
       - name: Resolve Flutter release
         id: flutter-release
+        if: needs.changes.outputs.dart == 'true'
         run: |
           set -euo pipefail
           release="$(bun apps/docs/scripts/flutter-release.ts)"
@@ -47,12 +202,14 @@ jobs:
 
       - name: Restore Flutter SDK archive cache
         id: flutter-sdk-cache
+        if: needs.changes.outputs.dart == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/flutter-archive-cache
           key: ${{ runner.os }}-flutter-sdk-${{ steps.flutter-release.outputs.version }}-${{ steps.flutter-release.outputs.sha256 }}
 
       - name: Set up Flutter SDK
+        if: needs.changes.outputs.dart == 'true'
         # Third-party Flutter setup actions pull actions/cache by tag, which
         # the repo's full-SHA pinning policy rejects. This installs the
         # release .fvmrc names ("stable") and checks the archive SHA-256
@@ -67,7 +224,7 @@ jobs:
           echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
 
       - name: Save Flutter SDK archive cache
-        if: github.event_name == 'push' && steps.flutter-sdk-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && needs.changes.outputs.dart == 'true' && steps.flutter-sdk-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/flutter-archive-cache
@@ -75,75 +232,88 @@ jobs:
 
       - name: Restore Pub cache
         id: pub-cache
+        if: needs.changes.outputs.dart == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-pub-${{ steps.flutter-release.outputs.version }}-${{ hashFiles('pubspec.lock') }}
 
       - name: Install workspace dependencies
+        if: needs.changes.outputs.dart == 'true'
         run: |
           dart pub get --enforce-lockfile
 
       - name: Save Pub cache
-        if: github.event_name == 'push' && steps.pub-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && needs.changes.outputs.dart == 'true' && steps.pub-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-pub-${{ steps.flutter-release.outputs.version }}-${{ hashFiles('pubspec.lock') }}
 
       - name: Verify Formatting
+        if: needs.changes.outputs.dart == 'true'
         run: |
           dart format --output=none --set-exit-if-changed .
 
       - name: Static Analysis
+        if: needs.changes.outputs.dart == 'true'
         # All 4 workspace packages declare flutter: sdk: flutter.
         run: |
           dart run melos exec --flutter -- "flutter analyze ."
 
-      - name: Check Hidden Unicode
-        run: |
-          dart run tools/check_hidden_unicode.dart
-
       - name: Verify Generated Design Tokens
+        if: needs.changes.outputs.dart == 'true'
         run: |
           dart run tools/generate_tokens.dart --check
           dart run tools/test/generate_tokens_test.dart
 
       - name: Verify Registry Checksums
+        if: needs.changes.outputs.dart == 'true'
         run: |
           dart run tools/generate_checksums.dart --dry-run
 
       - name: Validate MDX Dart Snippets
+        if: needs.changes.outputs.dart == 'true'
         run: |
           dart run tools/validate_mdx_snippets.dart
 
       - name: Verify Tools Shell Scripts
+        if: needs.changes.outputs.dart == 'true'
         run: |
           bash -n tools/*.sh
 
       - name: Run Tests
+        if: needs.changes.outputs.dart == 'true'
         # All 4 workspace packages declare flutter: sdk: flutter.
         run: |
           dart run melos exec --flutter --dir-exists="test" -- "flutter test --no-pub --exclude-tags golden"
 
+      - name: Skip notice
+        if: needs.changes.outputs.dart != 'true'
+        run: echo "Skipped (no dart changes)"
+
   # Job 1b: the Flutter bridge bundle (apps/showcase, Wasm) for the docs
   showcase-web:
     runs-on: ubuntu-latest
+    needs: changes
     permissions:
       contents: read
     steps:
       - name: Checkout repository
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Bun Runtime
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: "apps/docs/package.json"
 
       - name: Resolve Flutter release
         id: flutter-release
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         run: |
           set -euo pipefail
           release="$(bun apps/docs/scripts/flutter-release.ts)"
@@ -160,12 +330,14 @@ jobs:
 
       - name: Restore Flutter SDK archive cache
         id: flutter-sdk-cache
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/flutter-archive-cache
           key: ${{ runner.os }}-flutter-sdk-${{ steps.flutter-release.outputs.version }}-${{ steps.flutter-release.outputs.sha256 }}
 
       - name: Set up Flutter SDK
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         # Third-party Flutter setup actions pull actions/cache by tag, which
         # the repo's full-SHA pinning policy rejects. This installs the
         # release .fvmrc names ("stable") and checks the archive SHA-256
@@ -180,7 +352,7 @@ jobs:
           echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
 
       - name: Save Flutter SDK archive cache
-        if: github.event_name == 'push' && steps.flutter-sdk-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && (needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true') && steps.flutter-sdk-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/flutter-archive-cache
@@ -188,30 +360,34 @@ jobs:
 
       - name: Restore Pub cache
         id: pub-cache
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-pub-${{ steps.flutter-release.outputs.version }}-${{ hashFiles('pubspec.lock') }}
 
       - name: Install showcase dependencies
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         run: |
           cd apps/showcase
           flutter pub get --enforce-lockfile
 
       - name: Save Pub cache
-        if: github.event_name == 'push' && steps.pub-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && (needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true') && steps.pub-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-pub-${{ steps.flutter-release.outputs.version }}-${{ hashFiles('pubspec.lock') }}
 
       - name: Showcase golden tests
+        if: needs.changes.outputs.showcase == 'true'
         run: |
           cd apps/showcase
           flutter test --tags golden --no-pub
 
       - name: Compute Flutter bundle cache key
         id: bundle-key
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         env:
           FLUTTER_VERSION: ${{ steps.flutter-release.outputs.version }}
         run: |
@@ -225,41 +401,44 @@ jobs:
 
       - name: Restore Flutter bundle cache
         id: flutter-bundle-cache
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/docs/public/flutter
           key: ${{ runner.os }}-flutter-bundle-${{ steps.bundle-key.outputs.key }}
 
       - name: Build the bridge bundle
-        if: steps.flutter-bundle-cache.outputs.cache-hit != 'true'
+        if: (needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true') && steps.flutter-bundle-cache.outputs.cache-hit != 'true'
         run: |
           cd apps/docs
           FLUTTER_BIN="$(command -v flutter)" bun scripts/build-flutter.ts
 
       - name: Verify the bundle budget (fresh build)
-        if: steps.flutter-bundle-cache.outputs.cache-hit != 'true'
+        if: (needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true') && steps.flutter-bundle-cache.outputs.cache-hit != 'true'
         run: |
           cd apps/docs
           bun scripts/check-flutter-budget.ts --verify-only
 
       - name: Verify the bundle budget (cached bundle)
-        if: steps.flutter-bundle-cache.outputs.cache-hit == 'true'
+        if: (needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true') && steps.flutter-bundle-cache.outputs.cache-hit == 'true'
         run: |
           cd apps/docs
           bun scripts/check-flutter-budget.ts
 
       - name: Audit Mobile Web bundle
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         run: |
           bun .agents/skills/flutter-expert/scripts/analyze_web_bundle.mts apps/docs/public/flutter --fail-on fail
 
       - name: Save Flutter bundle cache
-        if: github.event_name == 'push' && steps.flutter-bundle-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && (needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true') && steps.flutter-bundle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/docs/public/flutter
           key: ${{ runner.os }}-flutter-bundle-${{ steps.bundle-key.outputs.key }}
 
       - name: Upload the bridge bundle
+        if: needs.changes.outputs.showcase == 'true' || needs.changes.outputs.docs == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flutter-bundle
@@ -267,9 +446,15 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      - name: Skip notice
+        if: needs.changes.outputs.showcase != 'true' && needs.changes.outputs.docs != 'true'
+        run: echo "Skipped (no showcase or docs changes)"
+
   # Job 2a: Next.js checks, unit tests, build, and bundle budget (no Flutter wait)
   docs-check-build:
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     permissions:
       contents: read
     steps:
@@ -342,7 +527,8 @@ jobs:
   # Job 2b: Web-only E2E tests (sharded, React fallback without Flutter bundle)
   e2e-web:
     runs-on: ubuntu-latest
-    needs: [docs-check-build]
+    needs: [changes, docs-check-build]
+    if: needs.changes.outputs.docs == 'true'
     permissions:
       contents: read
     strategy:
@@ -422,7 +608,8 @@ jobs:
   # Job 2c: Live Flutter E2E tests (sharded)
   e2e-flutter:
     runs-on: ubuntu-latest
-    needs: [docs-check-build, showcase-web]
+    needs: [changes, docs-check-build, showcase-web]
+    if: needs.changes.outputs.docs == 'true'
     permissions:
       contents: read
     strategy:
@@ -510,7 +697,8 @@ jobs:
   # Job 2d: Mobile Web Wasm telemetry (runs in parallel with e2e-flutter)
   mobile-web-telemetry:
     runs-on: ubuntu-latest
-    needs: [docs-check-build, showcase-web]
+    needs: [changes, docs-check-build, showcase-web]
+    if: needs.changes.outputs.docs == 'true'
     permissions:
       contents: read
     steps:
@@ -601,75 +789,42 @@ jobs:
   # Job 2: Summary gate for Next.js documentation portal checks
   nextjs-ci:
     runs-on: ubuntu-latest
-    needs: [docs-check-build, e2e-web, e2e-flutter, mobile-web-telemetry]
+    needs: [changes, docs-check-build, e2e-web, e2e-flutter, mobile-web-telemetry]
     if: always()
     permissions: {}
     steps:
       - name: Verify docs and E2E jobs succeeded
         env:
+          DOCS_CHANGED: ${{ needs.changes.outputs.docs }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
           set -euo pipefail
-          echo "$NEEDS_JSON" | jq -e '
-            to_entries
-            | if length == 0 then error("no upstream jobs") else . end
-            | all(.value.result == "success")
-          ' >/dev/null || {
-            echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"' >&2
-            exit 1
-          }
           echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-
-  cli-check:
-    name: "CLI \u2014 Check"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      CARGO_PROFILE_DEV_DEBUG: "0"
-    defaults:
-      run:
-        working-directory: packages/cli
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
-        with:
-          toolchain: "1.98.1"
-
-      - name: Restore Cargo cache
-        id: cargo-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            target
-          key: ${{ runner.os }}-cargo-check-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-check-
-
-      - name: Verify Rust formatting
-        run: cargo fmt --all --check
-
-      - name: Run cargo check
-        run: cargo check --all-targets
-
-      - name: Save Cargo cache
-        if: github.event_name == 'push' && steps.cargo-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            target
-          key: ${{ runner.os }}-cargo-check-${{ hashFiles('Cargo.lock') }}
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "changes job did not succeed: $CHANGES_RESULT" >&2
+            exit 1
+          fi
+          if [ "$DOCS_CHANGED" = "true" ]; then
+            echo "$NEEDS_JSON" | jq -e '
+              . as $n
+              | ["docs-check-build", "e2e-web", "e2e-flutter", "mobile-web-telemetry"]
+              | all($n[.].result == "success")
+            ' >/dev/null || {
+              echo "Expected docs-check-build, e2e-web, e2e-flutter, and mobile-web-telemetry to succeed." >&2
+              exit 1
+            }
+          else
+            echo "$NEEDS_JSON" | jq -e '
+              . as $n
+              | ["docs-check-build", "e2e-web", "e2e-flutter", "mobile-web-telemetry"]
+              | all($n[.].result == "skipped" or $n[.].result == "success")
+            ' >/dev/null || {
+              echo "Unexpected failure or cancellation in docs/E2E jobs." >&2
+              exit 1
+            }
+            echo "Skipped docs and E2E checks (no docs changes)."
+          fi
 
   cli-clippy:
     name: "CLI \u2014 Clippy"
@@ -678,24 +833,27 @@ jobs:
       contents: read
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
-    needs: cli-check
+    needs: changes
     defaults:
       run:
         working-directory: packages/cli
     steps:
       - name: Checkout repository
+        if: needs.changes.outputs.rust == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install Rust toolchain with clippy
+        if: needs.changes.outputs.rust == 'true'
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: "1.98.1"
-          components: clippy
+          components: clippy, rustfmt
 
       - name: Restore Cargo cache
         id: cargo-cache
+        if: needs.changes.outputs.rust == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -707,11 +865,16 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-clippy-
 
+      - name: Verify Rust formatting
+        if: needs.changes.outputs.rust == 'true'
+        run: cargo fmt --all --check
+
       - name: Run Clippy
+        if: needs.changes.outputs.rust == 'true'
         run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Save Cargo cache
-        if: github.event_name == 'push' && steps.cargo-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && needs.changes.outputs.rust == 'true' && steps.cargo-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -721,60 +884,134 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('Cargo.lock') }}
 
+      - name: Skip notice
+        if: needs.changes.outputs.rust != 'true'
+        working-directory: .
+        run: echo "Skipped (no rust changes)"
+
   cli-deny:
     name: "CLI - Cargo Deny"
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    needs: cli-check
+    needs: changes
     steps:
       - name: Checkout repository
+        if: needs.changes.outputs.rust == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install Rust toolchain
+        if: needs.changes.outputs.rust == 'true'
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: "1.98.1"
 
       - name: Install cargo-deny
+        if: needs.changes.outputs.rust == 'true'
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-deny
 
       - name: Run cargo deny
+        if: needs.changes.outputs.rust == 'true'
         run: cargo deny check
+
+      - name: Skip notice
+        if: needs.changes.outputs.rust != 'true'
+        run: echo "Skipped (no rust changes)"
 
   cli-machete:
     name: "CLI \u2014 Unused Dependencies"
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    needs: cli-check
+    needs: changes
     steps:
       - name: Checkout repository
+        if: needs.changes.outputs.rust == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install cargo-machete
+        if: needs.changes.outputs.rust == 'true'
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-machete
 
       - name: Run cargo-machete
+        if: needs.changes.outputs.rust == 'true'
         run: cargo machete
 
+      - name: Skip notice
+        if: needs.changes.outputs.rust != 'true'
+        run: echo "Skipped (no rust changes)"
+
   cli-build:
-    name: "CLI - Build (${{ matrix.os }})"
-    runs-on: ${{ matrix.os }}
+    name: "CLI - Build (ubuntu-latest)"
+    runs-on: ubuntu-latest
     permissions:
       contents: read
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    needs: [cli-check, cli-clippy]
+    needs: changes
+    defaults:
+      run:
+        working-directory: packages/cli
+    steps:
+      - name: Checkout repository
+        if: needs.changes.outputs.rust == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        if: needs.changes.outputs.rust == 'true'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: "1.98.1"
+
+      - name: Restore Cargo cache
+        id: cargo-cache
+        if: needs.changes.outputs.rust == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-build-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-build-
+
+      - name: Build release binary
+        if: needs.changes.outputs.rust == 'true'
+        run: cargo build --release
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && needs.changes.outputs.rust == 'true' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-build-${{ hashFiles('Cargo.lock') }}
+
+      - name: Skip notice
+        if: needs.changes.outputs.rust != 'true'
+        working-directory: .
+        run: echo "Skipped (no rust changes)"
+
+  cli-build-macos:
+    name: "CLI - Build (macos-latest)"
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     defaults:
       run:
         working-directory: packages/cli
@@ -819,6 +1056,8 @@ jobs:
   cli-test:
     name: "CLI - Test (${{ matrix.os }})"
     runs-on: ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     permissions:
       contents: read
     env:
@@ -826,7 +1065,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [windows-latest]
     defaults:
       run:
         working-directory: packages/cli
@@ -876,6 +1115,8 @@ jobs:
   cli-coverage:
     name: "CLI - Coverage"
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     permissions:
       contents: read
     env:
