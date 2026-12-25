@@ -1273,5 +1273,42 @@ void main() {
         expect(ancestorScrollReceived, isFalse);
       },
     );
+
+    testWidgets(
+      'Disables default MaterialScrollBehavior scrollbar on desktop platforms',
+      (WidgetTester tester) async {
+        debugDefaultTargetPlatformOverride = .linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+        await tester.pumpWidget(
+          buildTestScrollArea(
+            showScrollbar: true,
+            thumbVisibility: true,
+            child: Column(
+              children: .generate(
+                20,
+                (int index) => SizedBox(height: 100, child: Text('Row $index')),
+              ),
+            ),
+          ),
+        );
+        expect(find.byType(Scrollbar), findsNothing);
+        expect(find.byType(RawScrollbar), findsOneWidget);
+
+        await tester.pumpWidget(
+          buildTestScrollArea(
+            showScrollbar: false,
+            child: Column(
+              children: .generate(
+                20,
+                (int index) => SizedBox(height: 100, child: Text('Row $index')),
+              ),
+            ),
+          ),
+        );
+        expect(find.byType(Scrollbar), findsNothing);
+        expect(find.byType(RawScrollbar), findsNothing);
+      },
+    );
   });
 }

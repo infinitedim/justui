@@ -702,14 +702,19 @@ class _JustScrollAreaState extends State<JustScrollArea>
     // Create the viewport layout.
     // When smooth scroll is active, use NeverScrollableScrollPhysics to prevent
     // Flutter's built-in scroll physics from fighting with our lerp engine.
-    Widget scrollView = SingleChildScrollView(
-      controller: _resolvedController,
-      scrollDirection: widget.direction,
-      physics: smoothEnabled
-          ? const NeverScrollableScrollPhysics()
-          : widget.physics,
-      padding: widget.padding,
-      child: widget.child,
+    // Suppress the inherited ScrollBehavior's default scrollbar so only
+    // JustScrollArea's RawScrollbar (when enabled) renders on desktop/web.
+    Widget scrollView = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        controller: _resolvedController,
+        scrollDirection: widget.direction,
+        physics: smoothEnabled
+            ? const NeverScrollableScrollPhysics()
+            : widget.physics,
+        padding: widget.padding,
+        child: widget.child,
+      ),
     );
 
     // Wrap with Listener to intercept pointer signal events (mouse wheel/trackpad)
