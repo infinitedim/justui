@@ -35,6 +35,28 @@ describe('Button playground code parity', () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
   });
+
+  it('renders non-selectable line numbers without including them in copied code', async () => {
+    const multiline = "JustButton(\n  label: 'Save',\n  onPressed: () {},\n)";
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    clipboardWith(writeText);
+    render(<CopyCode code={multiline} />);
+
+    const region = screen.getByRole('region', { name: 'Dart' });
+    const numbers = region.querySelectorAll('span[aria-hidden="true"]');
+    expect(Array.from(numbers).map((node) => node.textContent)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+    ]);
+    for (const node of numbers) {
+      expect(node).toHaveClass('select-none', 'tabular-nums', 'text-tertiary');
+    }
+
+    await clickCopy();
+    expect(writeText).toHaveBeenCalledWith(multiline);
+  });
 });
 
 function clipboardWith(writeText: (text: string) => Promise<void>) {

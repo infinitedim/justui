@@ -54,6 +54,7 @@ export function CodeLines({
   className?: string;
 }) {
   const lines = highlightDart(code);
+  const gutterWidth = `${Math.max(2, String(lines.length).length)}ch`;
   return (
     <div
       className={cn(
@@ -62,12 +63,21 @@ export function CodeLines({
       )}
     >
       {lines.map((line, i) => (
-        <div key={i} className="min-h-5.5 px-5 whitespace-pre">
-          {line.tokens.map((token, j) => (
-            <span key={j} className={token.className}>
-              {token.text}
-            </span>
-          ))}
+        <div key={i} className="flex min-h-5.5 px-4 whitespace-pre">
+          <span
+            aria-hidden="true"
+            style={{ minWidth: gutterWidth }}
+            className="text-tertiary mr-4 inline-block shrink-0 text-right tabular-nums select-none"
+          >
+            {i + 1}
+          </span>
+          <span className="pr-4">
+            {line.tokens.map((token, j) => (
+              <span key={j} className={token.className}>
+                {token.text}
+              </span>
+            ))}
+          </span>
         </div>
       ))}
     </div>
