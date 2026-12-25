@@ -1064,15 +1064,19 @@ class _JustCarouselState extends State<JustCarousel> {
             top: widget.orientation == .horizontal ? 0.0 : 8.0,
             bottom: widget.orientation == .horizontal ? 0.0 : null,
             child: Center(
+              heightFactor: 1.0,
               child: _buildArrowButton(isNext: false, theme: theme),
             ),
           ),
           Positioned(
             right: widget.orientation == .horizontal ? 8.0 : 0.0,
             left: widget.orientation == .horizontal ? null : 0.0,
+            top: widget.orientation == .horizontal ? 0.0 : null,
             bottom: widget.orientation == .horizontal ? 0.0 : 8.0,
-            top: widget.orientation == .horizontal ? null : 0.0,
-            child: Center(child: _buildArrowButton(isNext: true, theme: theme)),
+            child: Center(
+              heightFactor: 1.0,
+              child: _buildArrowButton(isNext: true, theme: theme),
+            ),
           ),
         ],
       ],

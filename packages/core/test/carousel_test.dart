@@ -1015,6 +1015,75 @@ void main() {
     );
 
     testWidgets(
+      'showArrows aligns previous and next buttons symmetrically in horizontal mode',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const Center(
+              child: SizedBox(
+                width: 300.0,
+                height: 160.0,
+                child: JustCarousel(
+                  showArrows: true,
+                  indicator: JustCarouselIndicator.line,
+                  indicatorPosition: JustCarouselIndicatorPosition.outside,
+                  children: <Widget>[Text('Slide 0'), Text('Slide 1')],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Rect carouselRect = tester.getRect(find.byType(JustCarousel));
+        final Rect prevRect = tester.getRect(
+          find.bySemanticsLabel('Previous slide'),
+        );
+        final Rect nextRect = tester.getRect(
+          find.bySemanticsLabel('Next slide'),
+        );
+
+        expect(nextRect.center.dy, closeTo(prevRect.center.dy, 0.01));
+        expect(prevRect.left - carouselRect.left, closeTo(8.0, 0.01));
+        expect(carouselRect.right - nextRect.right, closeTo(8.0, 0.01));
+      },
+    );
+
+    testWidgets(
+      'showArrows aligns previous and next buttons symmetrically in vertical mode',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const Center(
+              child: SizedBox(
+                width: 240.0,
+                height: 200.0,
+                child: JustCarousel(
+                  orientation: Axis.vertical,
+                  showArrows: true,
+                  indicator: JustCarouselIndicator.dots,
+                  indicatorPosition: JustCarouselIndicatorPosition.inside,
+                  children: <Widget>[Text('Slide 0'), Text('Slide 1')],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Rect carouselRect = tester.getRect(find.byType(JustCarousel));
+        final Rect prevRect = tester.getRect(
+          find.bySemanticsLabel('Previous slide'),
+        );
+        final Rect nextRect = tester.getRect(
+          find.bySemanticsLabel('Next slide'),
+        );
+
+        expect(nextRect.center.dx, closeTo(prevRect.center.dx, 0.01));
+        expect(prevRect.top - carouselRect.top, closeTo(8.0, 0.01));
+        expect(carouselRect.bottom - nextRect.bottom, closeTo(8.0, 0.01));
+      },
+    );
+
+    testWidgets(
       'Mouse tap does not show focus ring while keyboard focus does',
       (WidgetTester tester) async {
         final FocusHighlightStrategy prev =
