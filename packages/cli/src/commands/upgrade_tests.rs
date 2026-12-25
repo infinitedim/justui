@@ -628,6 +628,7 @@ fn test_verify_sha256() {
 }
 
 #[test]
+#[ignore = "hits live github.com/releases/latest"]
 fn test_run_command_execution() {
     let _lock = crate::utils::lock_test_mutex();
     assert!(run(true, false).is_ok());

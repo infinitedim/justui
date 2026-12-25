@@ -1184,8 +1184,12 @@ mod cli_integration {
             .assert()
             .success()
             .stderr(predicates::str::contains("All components are up-to-date!"));
+    }
 
-        // Test `upgrade --check`
+    #[test]
+    #[ignore = "hits live github.com/releases/latest"]
+    fn upgrade_check_live() {
+        let dir = tempfile::TempDir::new().unwrap();
         justui()
             .current_dir(dir.path())
             .args(["upgrade", "--check"])
