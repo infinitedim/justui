@@ -54,6 +54,10 @@ describe('BottomNavPlayground and BreadcrumbPlayground', () => {
     expect(screen.getByText('lib')).toBeVisible();
     expect(screen.getByText('widgets')).toBeVisible();
     expect(screen.getByText('button')).toBeVisible();
+    // Full 344px Flutter view height keeps the collapsed portal dropdown unclipped.
+    expect(document.querySelector('[data-live-part="breadcrumb"]')).toHaveClass(
+      'min-h-86'
+    );
 
     fireEvent.change(screen.getByRole('slider', { name: 'Count' }), {
       target: { value: '5' },

@@ -100,7 +100,7 @@ export function BreadcrumbPlayground({ lang = 'en' }: { lang?: Locale }) {
     <PlaygroundShell
       scene="breadcrumb"
       lang={lang}
-      layout="compact"
+      layout="interaction"
       props={{ ...config }}
       code={breadcrumbDartCode(config)}
       onReset={() => setConfig(INITIAL)}
