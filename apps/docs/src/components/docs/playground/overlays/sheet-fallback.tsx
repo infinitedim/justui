@@ -31,10 +31,10 @@ const ALIGNMENT = {
 
 const SURFACE_CLASSES = {
   bottom: 'w-full max-w-none pb-16',
-  top: 'w-full max-w-none rounded-t-none rounded-b-[12px] neo:rounded-none pt-3 pb-16',
-  left: 'h-full w-48 max-w-60 rounded-l-none rounded-r-[12px] neo:rounded-none pt-4 pb-16 [&>span]:hidden',
+  top: 'w-full max-w-none rounded-t-none rounded-b-(--ip-radius-card) pt-3 pb-16',
+  left: 'h-full w-48 max-w-60 rounded-l-none rounded-r-(--ip-radius-card) pt-4 pb-16 [&>span]:hidden',
   right:
-    'h-full w-48 max-w-60 rounded-r-none rounded-l-[12px] neo:rounded-none pt-4 pb-16 [&>span]:hidden',
+    'h-full w-48 max-w-60 rounded-r-none rounded-l-(--ip-radius-card) pt-4 pb-16 [&>span]:hidden',
 } as const satisfies Record<SheetDirection, string>;
 
 function SheetBarrier({
@@ -93,6 +93,7 @@ function SheetOverlay({
       />
       <div
         role="dialog"
+        aria-modal="true"
         aria-label={config.title}
         onBlur={(event) => {
           // Keep the demo local to the stage so docs controls remain usable.

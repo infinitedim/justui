@@ -88,15 +88,19 @@ function ResizableHandle({
         )
       }
       className={cn(
-        'relative shrink-0 outline-offset-2 focus-visible:outline-(length:--ip-focus-width) focus-visible:outline-(--just-focus-ring)',
-        isHoriz
-          ? 'w-(--ip-line) cursor-col-resize'
-          : 'h-(--ip-line) cursor-row-resize',
-        config.handleVariant === 'none'
-          ? 'bg-transparent'
-          : 'bg-(--ip-part-control-border)'
+        'relative z-1 flex shrink-0 items-center justify-center outline-offset-2 focus-visible:outline-(length:--ip-focus-width) focus-visible:outline-(--just-focus-ring)',
+        isHoriz ? '-mx-3 w-6 cursor-col-resize' : '-my-3 h-6 cursor-row-resize'
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          isHoriz ? 'h-full w-(--ip-line)' : 'h-(--ip-line) w-full',
+          config.handleVariant === 'none'
+            ? 'bg-transparent'
+            : 'bg-(--ip-part-control-border)'
+        )}
+      />
       {config.handleVariant === 'grip' ? (
         <span
           aria-hidden="true"

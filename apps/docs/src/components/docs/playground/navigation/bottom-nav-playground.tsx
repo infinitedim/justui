@@ -2,8 +2,6 @@
 
 // Client leaf: keeps bottom navigation playground props in local state.
 import { useState } from 'react';
-import { KitBottomNav } from '@/components/runner-kit/kit-navigation';
-import { cn } from '@/lib/helpers/cn';
 import { getKitDictionary } from '@/lib/helpers/kit-translations';
 import { dartString } from '@/lib/helpers/playground-code';
 import { playgroundTranslations } from '@/lib/constants/playground-translations';
@@ -15,6 +13,7 @@ import {
   NumberField,
 } from '@/components/docs/playground/controls';
 import { PlaygroundShell } from '@/components/docs/playground/playground-shell';
+import { BottomNavFallback } from './bottom-nav-fallback';
 
 const VARIANTS = ['fixed', 'shifting', 'floating'] as const;
 type BottomNavVariant = (typeof VARIANTS)[number];
@@ -113,13 +112,58 @@ function bottomNavDartCode(config: BottomNavConfig, lang: Locale): string {
   ].join('\n');
 }
 
+function BottomNavControls({
+  config,
+  dictionary: t,
+  onUpdate,
+}: {
+  config: BottomNavConfig;
+  dictionary: (typeof playgroundTranslations)[Locale];
+  onUpdate: (patch: Partial<BottomNavConfig>) => void;
+}) {
+  return (
+    <>
+      <ControlGroup label={t.appearance}>
+        <ChoiceField
+          label={t.variant}
+          options={VARIANTS}
+          value={config.variant}
+          onChange={(variant) => onUpdate({ variant })}
+        />
+        <BooleanField
+          label={t.showLabels}
+          checked={config.showLabels}
+          onChange={(showLabels) => onUpdate({ showLabels })}
+        />
+      </ControlGroup>
+      <ControlGroup label={t.content}>
+        <NumberField
+          label={t.count}
+          min={3}
+          max={5}
+          step={1}
+          value={config.count}
+          onChange={(count) => onUpdate({ count })}
+        />
+        <NumberField
+          label={t.selected}
+          min={0}
+          max={config.count - 1}
+          step={1}
+          value={config.selectedIndex}
+          onChange={(selectedIndex) => onUpdate({ selectedIndex })}
+        />
+      </ControlGroup>
+    </>
+  );
+}
+
 /** Interactive JustBottomNav playground with variant, label, and count controls. */
 export function BottomNavPlayground({ lang = 'en' }: { lang?: Locale }) {
   const [config, setConfig] = useState<BottomNavConfig>(INITIAL);
   const t = playgroundTranslations[lang];
   const kit = getKitDictionary(lang);
-  const items = buildItems(lang, config.count);
-  const labels = items.map((item) => item.label);
+  const labels = buildItems(lang, config.count).map((item) => item.label);
   const update = (patch: Partial<BottomNavConfig>) =>
     setConfig((old) => {
       const next = { ...old, ...patch };
@@ -139,58 +183,17 @@ export function BottomNavPlayground({ lang = 'en' }: { lang?: Locale }) {
       onReset={() => setConfig(INITIAL)}
       preview={
         <div className="w-full max-w-full overflow-x-auto p-1">
-          <KitBottomNav
-            key={`${config.count}-${config.selectedIndex}`}
+          <BottomNavFallback
             label={kit.bottomNavLabel}
             items={labels}
-            defaultIndex={config.selectedIndex}
-            className={cn(
-              'mx-auto max-w-70',
-              config.variant === 'floating' &&
-                'rounded-full border-(length:--ip-line) px-3 shadow-md',
-              config.variant === 'shifting' &&
-                '[&_button:not([aria-current])>span:first-child]:sr-only',
-              !config.showLabels &&
-                config.variant !== 'shifting' &&
-                '[&_button>span:first-child]:sr-only'
-            )}
+            variant={config.variant}
+            showLabels={config.showLabels}
+            selectedIndex={config.selectedIndex}
           />
         </div>
       }
       controls={
-        <>
-          <ControlGroup label={t.appearance}>
-            <ChoiceField
-              label={t.variant}
-              options={VARIANTS}
-              value={config.variant}
-              onChange={(variant) => update({ variant })}
-            />
-            <BooleanField
-              label={t.showLabels}
-              checked={config.showLabels}
-              onChange={(showLabels) => update({ showLabels })}
-            />
-          </ControlGroup>
-          <ControlGroup label={t.content}>
-            <NumberField
-              label={t.count}
-              min={3}
-              max={5}
-              step={1}
-              value={config.count}
-              onChange={(count) => update({ count })}
-            />
-            <NumberField
-              label={t.selected}
-              min={0}
-              max={config.count - 1}
-              step={1}
-              value={config.selectedIndex}
-              onChange={(selectedIndex) => update({ selectedIndex })}
-            />
-          </ControlGroup>
-        </>
+        <BottomNavControls config={config} dictionary={t} onUpdate={update} />
       }
     />
   );

@@ -65,8 +65,8 @@ export function BadgePlayground({ lang = 'en' }: { lang?: Locale }) {
         <BadgeFallback
           key={`${config.variant}-${config.dismissible}`}
           config={config}
-          dismissLabel={t.dismissible}
-          resetLabel={t.reset}
+          dismissLabel={t.dismiss}
+          resetLabel={t.restore}
         />
       }
       controls={

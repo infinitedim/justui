@@ -157,10 +157,10 @@ describe('SeparatorPlayground', () => {
         { name: 'horizontal' }
       )
     );
-    fireEvent.change(screen.getByRole('slider', { name: t.size }), {
+    fireEvent.change(screen.getByRole('slider', { name: t.thickness }), {
       target: { value: '2.5' },
     });
-    fireEvent.click(screen.getByRole('switch', { name: t.showLabels }));
+    fireEvent.click(screen.getByRole('switch', { name: t.showLabel }));
     const labelInput = screen.getByRole('textbox', { name: t.label });
     fireEvent.change(labelInput, { target: { value: "A'B" } });
     fireEvent.change(labelInput, { target: { value: '   ' } });

@@ -89,7 +89,7 @@ export function SeparatorPlayground({ lang = 'en' }: { lang?: Locale }) {
               onChange={(direction) => update({ direction })}
             />
             <NumberField
-              label={t.size}
+              label={t.thickness}
               value={config.thickness}
               min={1}
               max={4}
@@ -100,7 +100,7 @@ export function SeparatorPlayground({ lang = 'en' }: { lang?: Locale }) {
           </ControlGroup>
           <ControlGroup label={t.content}>
             <BooleanField
-              label={t.showLabels}
+              label={t.showLabel}
               checked={config.showLabel}
               onChange={(showLabel) => update({ showLabel })}
             />

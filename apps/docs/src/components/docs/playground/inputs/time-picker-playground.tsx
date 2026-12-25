@@ -131,7 +131,7 @@ function TimePickerControls({
         />
         <div className="grid grid-cols-2 gap-3">
           <BooleanField
-            label={t.showLabels}
+            label={t.modeSwitch}
             checked={config.allowModeSwitch}
             onChange={(allowModeSwitch) => onChange({ allowModeSwitch })}
           />

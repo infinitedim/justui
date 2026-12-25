@@ -22,9 +22,9 @@ export interface BadgeConfig {
 }
 
 const BADGE_SIZE_CLASS = {
-  sm: 'h-[18px] px-1.5 text-[11px] rounded-(--just-radius-sm)',
-  md: 'h-[22px] px-2 text-xs rounded-(--just-radius-sm)',
-  lg: 'h-[26px] px-2.5 text-[13px] rounded-(--just-radius-md)',
+  sm: 'h-[18px] px-1.5 text-[11px] rounded-(--ip-radius-control)',
+  md: 'h-[22px] px-2 text-xs rounded-(--ip-radius-control)',
+  lg: 'h-[26px] px-2.5 text-[13px] rounded-(--ip-radius-control)',
 } as const satisfies Record<BadgeSize, string>;
 
 const DOT_SIZE_CLASS = {
@@ -64,7 +64,7 @@ export function BadgeFallback({
       <button
         type="button"
         onClick={() => setDismissed(false)}
-        className="text-secondary hover:bg-hover min-h-11 rounded-(--just-radius-md) px-3 text-sm font-medium"
+        className="text-ip-text-secondary hover:bg-ip-hover min-h-11 rounded-(--ip-radius-control) px-3 text-sm font-medium"
       >
         {resetLabel}
       </button>
@@ -93,7 +93,7 @@ export function BadgeFallback({
           type="button"
           aria-label={dismissLabel}
           onClick={() => setDismissed(true)}
-          className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm"
+          className="-my-1 -mr-1.5 inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm"
         >
           <X size={10} aria-hidden="true" />
         </button>

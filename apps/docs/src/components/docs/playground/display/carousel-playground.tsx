@@ -105,6 +105,8 @@ export function CarouselPlayground({ lang = 'en' }: { lang?: Locale }) {
           dotTemplate={kit.slideAria}
           previousLabel={kit.previousValueLabel}
           nextLabel={kit.nextValueLabel}
+          pauseLabel={t.pause}
+          playLabel={t.play}
         />
       }
       controls={
@@ -144,7 +146,7 @@ export function CarouselPlayground({ lang = 'en' }: { lang?: Locale }) {
           </ControlGroup>
           <AdvancedControls label={t.advanced} className="@xl:col-span-2">
             <ChoiceField
-              label={t.variant}
+              label={t.transition}
               options={TRANSITIONS}
               value={config.transition}
               onChange={(transition) => update({ transition })}

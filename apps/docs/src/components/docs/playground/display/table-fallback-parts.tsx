@@ -88,13 +88,15 @@ export function TableHeaderRow({
               'bg-ip-sunken neo:bg-ip-surface w-9'
             )}
           >
-            <input
-              type="checkbox"
-              aria-label={selectAllLabel}
-              checked={allSelected}
-              onChange={onToggleAll}
-              className="accent-inverse size-4 cursor-pointer"
-            />
+            <label className="flex min-h-6 min-w-6 cursor-pointer items-center justify-center">
+              <input
+                type="checkbox"
+                aria-label={selectAllLabel}
+                checked={allSelected}
+                onChange={onToggleAll}
+                className="accent-inverse size-4 cursor-pointer"
+              />
+            </label>
           </th>
         ) : null}
         {columns.map((column, index) => (
@@ -147,13 +149,15 @@ export function TableBodyRows({
           >
             {selectable ? (
               <td className={cn(TABLE_CELL, rowRule, borderClass)}>
-                <input
-                  type="checkbox"
-                  aria-label={row[0]}
-                  checked={isSelected}
-                  onChange={() => onToggle(row[0])}
-                  className="accent-inverse size-4 cursor-pointer"
-                />
+                <label className="flex min-h-6 min-w-6 cursor-pointer items-center justify-center">
+                  <input
+                    type="checkbox"
+                    aria-label={row[0]}
+                    checked={isSelected}
+                    onChange={() => onToggle(row[0])}
+                    className="accent-inverse size-4 cursor-pointer"
+                  />
+                </label>
               </td>
             ) : null}
             {row.map((value) => (

@@ -40,10 +40,14 @@ const INITIAL: SkeletonConfig = {
 };
 
 function skeletonBodyDart(config: SkeletonConfig, title: string): string {
-  const styleArg = config.animated
+  const styleExpr = config.animated
     ? ''
     : 'style: const JustSkeletonStyle(duration: .zero)';
-  const optStyle = styleArg ? `, ${styleArg}` : '';
+  const constStyleExpr = config.animated
+    ? ''
+    : 'style: JustSkeletonStyle(duration: .zero)';
+  const optStyle = styleExpr ? `, ${styleExpr}` : '';
+  const optConstStyle = constStyleExpr ? `, ${constStyleExpr}` : '';
   if (config.shape === 'circle' && config.loading) {
     return `  return JustSkeleton.circle(size: ${CIRCLE_SIZES[config.size]}${optStyle});`;
   }
@@ -53,15 +57,37 @@ function skeletonBodyDart(config: SkeletonConfig, title: string): string {
   if (config.shape === 'text' && config.loading) {
     const bars = Array.from({ length: config.count }, (_, index) => {
       const width = index === config.count - 1 && index > 0 ? 100 : 150;
-      return `      JustSkeleton.text(width: ${width}, height: ${BAR_HEIGHTS[config.size]}${optStyle}),`;
+      return `      JustSkeleton.text(width: ${width}, height: ${BAR_HEIGHTS[config.size]}${optConstStyle}),`;
     }).join('\n      SizedBox(height: 8),\n');
     return `  return Column(\n    mainAxisSize: .min,\n    crossAxisAlignment: .start,\n    children: const <Widget>[\n${bars}\n    ],\n  );`;
+  }
+  if (config.shape === 'composite' && config.loading) {
+    const bars = Array.from({ length: config.count }, (_, index) => {
+      const width = index === config.count - 1 && index > 0 ? 100 : 150;
+      return `          JustSkeleton.rect(width: ${width}, height: ${BAR_HEIGHTS[config.size]}${optConstStyle}),`;
+    }).join('\n          SizedBox(height: 8),\n');
+    return [
+      '  return Row(',
+      '    mainAxisSize: .min,',
+      '    children: const <Widget>[',
+      `      JustSkeleton.circle(size: ${CIRCLE_SIZES[config.size]}${optConstStyle}),`,
+      '      SizedBox(width: 12),',
+      '      Column(',
+      '        mainAxisSize: .min,',
+      '        crossAxisAlignment: .start,',
+      '        children: <Widget>[',
+      bars,
+      '        ],',
+      '      ),',
+      '    ],',
+      '  );',
+    ].join('\n');
   }
   const lines = Array.from({ length: config.count }, (_, index) => {
     const text = index === 0 ? title : 'lib/widgets/skeleton';
     return `        Text(${dartString(text)}),`;
   }).join('\n');
-  const styleLine = styleArg ? `\n    ${styleArg},` : '';
+  const styleLine = styleExpr ? `\n    ${styleExpr},` : '';
   return [
     '  return JustSkeleton(',
     `    loading: ${config.loading},${styleLine}`,

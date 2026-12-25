@@ -118,7 +118,6 @@ function AccordionFallback({ config }: { config: AccordionConfig }) {
             className={cn(
               'max-w-full',
               contained && '[&_button]:border-t-0 [&_p]:border-b-0',
-              contained && index > 0 && 'border-t border-(--ip-part-separator)',
               !contained && index > 0 && '[&_button]:border-t-0'
             )}
           />
@@ -171,6 +170,9 @@ export function AccordionPlayground({ lang = 'en' }: { lang?: Locale }) {
                 options={VARIANTS}
                 value={config.variant}
                 onChange={(variant) => update({ variant })}
+                renderOption={(option) =>
+                  option === 'default_' ? 'default' : option
+                }
               />
             </ControlGroup>
             <ControlGroup label={t.behavior}>

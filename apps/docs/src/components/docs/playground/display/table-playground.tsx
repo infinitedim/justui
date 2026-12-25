@@ -108,7 +108,7 @@ export function TablePlayground({ lang = 'en' }: { lang?: Locale }) {
         <TableFallback
           config={config}
           columns={columns}
-          selectAllLabel={t.selected}
+          selectAllLabel={t.selectAll}
         />
       }
       controls={

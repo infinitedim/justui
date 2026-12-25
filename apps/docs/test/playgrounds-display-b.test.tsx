@@ -55,7 +55,7 @@ describe('CarouselPlayground', () => {
 
     fireEvent.click(screen.getByText(t.advanced));
     fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: t.variant })).getByRole(
+      within(screen.getByRole('radiogroup', { name: t.transition })).getByRole(
         'radio',
         { name: 'fade' }
       )

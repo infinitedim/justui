@@ -38,21 +38,19 @@ export function NumberField({
           {suffix}
         </span>
       </div>
-      <div className="flex min-h-11 items-center">
-        <input
-          id={id}
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={(event) => {
-            const next = Number(event.currentTarget.value);
-            if (Number.isFinite(next)) onChange(next);
-          }}
-          className="accent-inverse h-2 w-full cursor-pointer"
-        />
-      </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => {
+          const next = Number(event.currentTarget.value);
+          if (Number.isFinite(next)) onChange(next);
+        }}
+        className="accent-inverse block h-11 min-h-11 w-full cursor-pointer"
+      />
     </div>
   );
 }

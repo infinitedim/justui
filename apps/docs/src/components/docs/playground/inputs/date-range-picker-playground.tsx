@@ -125,7 +125,7 @@ function DateRangePickerControls({
       </ControlGroup>
       <AdvancedControls label={t.advanced} className="@xl:col-span-2">
         <ChoiceField
-          label={t.header}
+          label={t.firstDay}
           options={FIRST_DAYS}
           value={config.firstDay}
           onChange={(firstDay) => onChange({ firstDay })}

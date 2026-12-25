@@ -166,12 +166,9 @@ describe('BadgePlayground and CardPlayground', () => {
     fireEvent.click(screen.getByText('Advanced options'));
     fireEvent.click(screen.getByRole('switch', { name: 'Icon' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Dismissible' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Dismissible' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText('Beta')).not.toBeInTheDocument();
-    const restore = screen
-      .getAllByRole('button', { name: 'Reset props' })
-      .find((btn) => !btn.closest('.border-b'));
-    if (!restore) throw new Error('Expected restore button');
+    const restore = screen.getByRole('button', { name: 'Show again' });
     fireEvent.click(restore);
     expect(screen.getByText('Beta')).toBeVisible();
 

@@ -71,6 +71,8 @@ export function ScrollAreaFallback({ config, label }: ScrollAreaFallbackProps) {
     >
       <div
         role="region"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable region must be reachable by keyboard.
+        tabIndex={0}
         aria-label={label}
         style={
           maskValue

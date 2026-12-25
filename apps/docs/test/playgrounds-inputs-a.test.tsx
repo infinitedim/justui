@@ -246,7 +246,7 @@ describe('SelectPlayground', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Error' }));
 
     expect(screen.getByRole('combobox', { name: 'Frequency' })).toBeDisabled();
-    expect(screen.getAllByText('Error').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Select a frequency.')).toBeVisible();
     expect(code).toHaveTextContent('searchable: true,');
     expect(code).toHaveTextContent('enabled: false,');
     expect(code).toHaveTextContent("errorText: 'Select a frequency.',");

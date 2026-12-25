@@ -270,6 +270,17 @@ export interface PlaygroundDictionary {
   error: string;
   icon: string;
   showContent: string;
+  thickness: string;
+  showLabel: string;
+  restore: string;
+  pause: string;
+  play: string;
+  dismiss: string;
+  selectAll: string;
+  modeSwitch: string;
+  firstDay: string;
+  transition: string;
+  selectFrequencyError: string;
 }
 
 /** Chrome strings shared by the landing and the 404. */

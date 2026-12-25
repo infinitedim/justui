@@ -2,8 +2,6 @@
 
 // Client leaf: keeps tabs playground props in local state.
 import { useState } from 'react';
-import { KitTabs } from '@/components/runner-kit/kit-navigation';
-import { cn } from '@/lib/helpers/cn';
 import { getKitDictionary } from '@/lib/helpers/kit-translations';
 import { dartString } from '@/lib/helpers/playground-code';
 import { playgroundTranslations } from '@/lib/constants/playground-translations';
@@ -16,17 +14,18 @@ import {
   NumberField,
 } from '@/components/docs/playground/controls';
 import { PlaygroundShell } from '@/components/docs/playground/playground-shell';
+import {
+  TabsFallback,
+  type TabsConfig,
+  type TabsVariant,
+} from './tabs-fallback';
 
-const VARIANTS = ['line', 'enclosed', 'pill', 'vertical'] as const;
-type TabsVariant = (typeof VARIANTS)[number];
-
-interface TabsConfig {
-  variant: TabsVariant;
-  showContent: boolean;
-  showIcons: boolean;
-  disableLast: boolean;
-  initialIndex: number;
-}
+const VARIANTS: readonly TabsVariant[] = [
+  'line',
+  'enclosed',
+  'pill',
+  'vertical',
+];
 
 const INITIAL: TabsConfig = {
   variant: 'line',
@@ -148,31 +147,12 @@ export function TabsPlayground({ lang = 'en' }: { lang?: Locale }) {
       code={tabsDartCode(config, lang)}
       onReset={() => setConfig(INITIAL)}
       preview={
-        <div
-          className={cn(
-            'flex max-w-full justify-center overflow-x-auto p-1',
-            config.variant === 'vertical' ? 'flex-row gap-3' : 'flex-col gap-2'
-          )}
-        >
-          <KitTabs
-            key={config.variant}
-            label={kit.tabsLabel}
-            tabs={kit.tabs}
-            className={cn(
-              config.variant === 'vertical' &&
-                'flex-col border-r-(length:--ip-line) border-b-0 [&_button]:text-left',
-              config.variant === 'enclosed' &&
-                'bg-ip-surface rounded-(--just-radius-md) border-(length:--ip-line) border-(--ip-part-container-border) p-0.5',
-              config.variant === 'pill' &&
-                'gap-1 border-b-0 [&_button]:rounded-full [&_button[aria-selected=true]]:bg-(--ip-inverse) [&_button[aria-selected=true]]:text-(--ip-on-inverse) [&_button[aria-selected=true]]:shadow-none'
-            )}
-          />
-          {config.showContent ? (
-            <p className="text-secondary px-2 py-1 text-xs">
-              {kit.tabs[config.initialIndex]}
-            </p>
-          ) : null}
-        </div>
+        <TabsFallback
+          key={`${config.variant}-${config.initialIndex}-${config.disableLast}-${config.showContent}-${config.showIcons}`}
+          config={config}
+          label={kit.tabsLabel}
+          tabs={kit.tabs}
+        />
       }
       controls={
         <TabsControls config={config} dictionary={t} onUpdate={update} />

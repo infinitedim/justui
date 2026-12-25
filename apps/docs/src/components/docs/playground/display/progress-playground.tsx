@@ -41,7 +41,9 @@ function progressDartCode(config: ProgressConfig): string {
     args.push(`    value: ${fraction},`);
   }
   if (config.size !== 'md') args.push(`    size: .${config.size},`);
-  if (config.showLabel) args.push('    showLabel: true,');
+  if (config.showLabel && config.variant === 'circular') {
+    args.push('    showLabel: true,');
+  }
   const widget =
     args.length === 0 ? `${ctor}()` : `${ctor}(\n${args.join('\n')}\n  )`;
   const body = config.showLabel

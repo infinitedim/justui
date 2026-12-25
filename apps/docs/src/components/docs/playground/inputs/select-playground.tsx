@@ -37,7 +37,7 @@ function SelectFallback({
   const kit = getKitDictionary(lang);
   const options =
     config.value === 'none'
-      ? [config.placeholder, kit.weekly, kit.monthly]
+      ? Array.from(new Set([config.placeholder, kit.weekly, kit.monthly]))
       : [kit.weekly, kit.monthly];
   const selectedLabel =
     config.value === 'none'
@@ -70,7 +70,7 @@ function SelectFallback({
       </fieldset>
       {config.error ? (
         <StatusMessage tone="error">
-          {playgroundTranslations[lang].error}
+          {playgroundTranslations[lang].selectFrequencyError}
         </StatusMessage>
       ) : null}
     </div>

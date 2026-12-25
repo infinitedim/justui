@@ -103,9 +103,6 @@ export function SidebarPlayground({ lang = 'en' }: { lang?: Locale }) {
   const kit = getKitDictionary(lang);
   const update = (patch: Partial<SidebarConfig>) =>
     setConfig((old) => ({ ...old, ...patch }));
-  const fallbackItems = config.isCollapsed
-    ? kit.sidebar.map((label) => label.slice(0, 1))
-    : kit.sidebar;
 
   return (
     <PlaygroundShell
@@ -116,28 +113,58 @@ export function SidebarPlayground({ lang = 'en' }: { lang?: Locale }) {
       code={sidebarDartCode(config, lang)}
       onReset={() => setConfig(INITIAL_SIDEBAR)}
       preview={
-        <div className="flex flex-col items-start gap-2">
+        <div
+          className={cn(
+            'bg-ip-surface flex flex-col gap-1 border-(length:--ip-line) border-(--ip-part-container-border) p-1.5',
+            config.isCollapsed
+              ? 'w-17 items-center'
+              : (WIDTH_CLASS[config.width] ?? 'w-55'),
+            config.variant === 'default_'
+              ? 'rounded-none border-y-0 border-l-0'
+              : 'rounded-(--ip-radius-card) shadow-md'
+          )}
+        >
           {config.showHeader ? (
-            <span className="text-foreground px-1 text-xs font-semibold">
+            <span className="text-ip-text-primary px-2 py-1 text-xs font-semibold">
               {config.isCollapsed ? 'J' : 'JustUI'}
             </span>
           ) : null}
-          <KitSidebar
-            key={`${config.selectedIndex}-${config.isCollapsed}`}
-            label={kit.sidebarLabel}
-            items={fallbackItems}
-            defaultIndex={config.selectedIndex}
-            className={cn(
-              config.isCollapsed
-                ? 'w-17 items-center [&_button]:w-full [&_button]:text-center'
-                : (WIDTH_CLASS[config.width] ?? 'w-55'),
-              config.variant === 'default_' &&
-                'rounded-none border-y-0 border-l-0',
-              config.variant === 'floating' && 'shadow-md'
-            )}
-          />
+          {config.isCollapsed ? (
+            <div
+              role="group"
+              aria-label={kit.sidebarLabel}
+              className="w-full space-y-0.5"
+            >
+              {kit.sidebar.map((label, index) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-label={label}
+                  aria-current={
+                    index === config.selectedIndex ? 'page' : undefined
+                  }
+                  className={cn(
+                    'neo:rounded-none flex min-h-9 w-full items-center justify-center rounded-(--ip-radius-control) text-[13px]',
+                    index === config.selectedIndex
+                      ? 'bg-(--ip-part-selected-item-bg) font-(--ip-strong-weight) text-(--ip-part-selected-item-fg)'
+                      : 'text-ip-text-primary hover:bg-ip-hover font-medium'
+                  )}
+                >
+                  {label.slice(0, 1)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <KitSidebar
+              key={config.selectedIndex}
+              label={kit.sidebarLabel}
+              items={kit.sidebar}
+              defaultIndex={config.selectedIndex}
+              className="w-full border-0 bg-transparent p-0"
+            />
+          )}
           {config.showFooter ? (
-            <span className="text-secondary px-1 text-xs">
+            <span className="text-ip-text-secondary px-2 py-1 text-xs">
               {config.isCollapsed ? 'v0' : 'v0.1.0'}
             </span>
           ) : null}

@@ -83,7 +83,7 @@ describe('DateRangePickerPlayground', () => {
 
     fireEvent.click(screen.getByText('Advanced options'));
     fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: 'Header' })).getByRole(
+      within(screen.getByRole('radiogroup', { name: 'First day' })).getByRole(
         'radio',
         { name: 'mon' }
       )
