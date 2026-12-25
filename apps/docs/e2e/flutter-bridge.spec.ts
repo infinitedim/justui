@@ -155,6 +155,14 @@ async function expectSliderInHost(
   const sliderInput = host.locator('input[type="range"][role="slider"]');
   await expect(sliderInput).toBeVisible();
   await sliderInput.focus();
+  // On reused pages (e.g. width 1350 after 360), step back once so ArrowRight
+  // is still exercised at each tested viewport width.
+  if ((await sliderInput.getAttribute('aria-valuetext')) === '100%') {
+    await page.keyboard.press('ArrowLeft');
+    await expect(sliderInput).not.toHaveAttribute('aria-valuetext', '100%', {
+      timeout: 5_000,
+    });
+  }
   for (let step = 0; step < 10; step++) {
     const current = await sliderInput.getAttribute('aria-valuetext');
     if (current === '100%') break;
