@@ -3,9 +3,9 @@ title: Breakpoints
 description: Konstanta batas lebar layar di JustBreakpoints lengkap dengan contoh LayoutBuilder dan MediaQuery.
 ---
 
-`JustBreakpoints` mendefinisikan lima ambang lebar waktu kompilasi (`const double`) agar tata letak dan skema token fluid berpindah pada ukuran yang konsisten.
+`JustBreakpoints{:dart}` mendefinisikan lima ambang lebar waktu kompilasi (`const double{:dart}`) agar tata letak dan skema token fluid berpindah pada ukuran yang konsisten.
 
-## 1. Skala Breakpoint (`JustBreakpoints`)
+## 1. Skala Breakpoint (`JustBreakpoints{:dart}`)
 
 <BreakpointsPreview lang="id" />
 
@@ -17,11 +17,11 @@ description: Konstanta batas lebar layar di JustBreakpoints lengkap dengan conto
 | `xl`  | `1280.0` px | Monitor desktop lebar                       |
 | `xxl` | `1536.0` px | Layar besar atau resolusi tinggi            |
 
-Skema spacing fluid (`FluidSpacingScheme`), radius fluid (`FluidRadiusScheme`), dan fluid typography (`JustFluidTypo`) melakukan interpolasi linear antara `640.0` px (`sm`) dan `1024.0` px (`lg`).
+Skema spacing fluid (`FluidSpacingScheme{:dart}`), radius fluid (`FluidRadiusScheme{:dart}`), dan fluid typography (`JustFluidTypo{:dart}`) melakukan interpolasi linear antara `640.0` px (`sm`) dan `1024.0` px (`lg`).
 
-## 2. Penggunaan dengan `LayoutBuilder` dan `MediaQuery`
+## 2. Penggunaan dengan `LayoutBuilder{:dart}` dan `MediaQuery{:dart}`
 
-Gunakan `LayoutBuilder` saat widget perlu menyesuaikan lebar kontainer induknya, dan `MediaQuery.sizeOf(context).width` saat perlu mengikuti lebar penuh jendela:
+Gunakan `LayoutBuilder{:dart}` saat widget perlu menyesuaikan lebar kontainer induknya, dan `MediaQuery.sizeOf(context).width{:dart}` saat perlu mengikuti lebar penuh jendela:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -75,7 +75,7 @@ class AdaptivePane extends StatelessWidget {
 
 ## 3. Perilaku Bawaan Komponen
 
-- `JustSidebar` otomatis menciut saat lebar layar `<= JustBreakpoints.md` (`768.0` px).
-- `JustSeparator.responsive()` berpindah antara horizontal (`< 640.0` px) dan vertikal (`>= 640.0` px) dengan `breakpoint` default `640.0` px (setara dengan `JustBreakpoints.sm`).
+- `JustSidebar{:dart}` otomatis menciut saat lebar layar `<= JustBreakpoints.md{:dart}` (`768.0` px).
+- `JustSeparator.responsive(){:dart}` berpindah antara horizontal (`< 640.0` px) dan vertikal (`>= 640.0` px) dengan `breakpoint` default `640.0` px (setara dengan `JustBreakpoints.sm{:dart}`).
 
 Lihat [Responsive Design](../guides/responsive-design) untuk panduan tata letak lengkap, grid spacing, dan fluid typography.

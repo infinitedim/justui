@@ -3,13 +3,13 @@ title: Shadows
 description: InkShadowScheme light and dark tiers, NeobrutalismShadowScheme offset shadows, press-state helpers, and deprecated legacy schemes.
 ---
 
-JustUI models elevation through `JustShadowScheme` and picks the scheme automatically in `JustThemeData.inkAndPaper` based on the active preset and brightness.
+JustUI models elevation through `JustShadowScheme{:dart}` and picks the scheme automatically in `JustThemeData.inkAndPaper{:dart}` based on the active preset and brightness.
 
 <ShadowsPreview lang="en" />
 
-## 1. Default Preset (`InkShadowScheme`)
+## 1. Default Preset (`InkShadowScheme{:dart}`)
 
-`InkShadowScheme(colors, brightness)` derives a single dark-ink layer from `colors.textPrimary` (`#11100f`) at **6% alpha in light mode** and from `JustBrandPalette.inkShadowDark` (`#11100f`) at **40% alpha in dark mode**, matching CSS `--ip-ink-shadow` (`--just-opposite-ink`). Levels `xs` and `sm` are flat (`const <BoxShadow>[]`). For `md` through `xxl`, `blurRadius` equals `2x` elevation with `spreadRadius: 0.0`.
+`InkShadowScheme(colors, brightness){:dart}` derives a single dark-ink layer from `colors.textPrimary` (`#11100f`) at **6% alpha in light mode** and from `JustBrandPalette.inkShadowDark{:dart}` (`#11100f`) at **40% alpha in dark mode**, matching CSS `--ip-ink-shadow` (`--just-opposite-ink`). Levels `xs` and `sm` are flat (`const <BoxShadow>[]{:dart}`). For `md` through `xxl`, `blurRadius` equals `2x` elevation with `spreadRadius: 0.0`.
 
 | Tier  | Elevation | Offset `(x, y)` | Blur      | Spread   | Light | Dark  |
 | :---- | :-------- | :-------------- | :-------- | :------- | :---- | :---- |
@@ -20,11 +20,11 @@ JustUI models elevation through `JustShadowScheme` and picks the scheme automati
 | `xl`  | `20.0` dp | `(0.0, 20.0)`   | `40.0` dp | `0.0` dp | `6%`  | `40%` |
 | `xxl` | `25.0` dp | `(0.0, 25.0)`   | `50.0` dp | `0.0` dp | `6%`  | `40%` |
 
-Static compile-time equivalents also exist in `JustShadows` (`xs`..`xxl` with `JustBrandPalette.inkShadowLight` and `xsDark`..`xxlDark` with `JustBrandPalette.inkShadowDark`, both based on `n174` `#11100f`).
+Static compile-time equivalents also exist in `JustShadows{:dart}` (`xs`..`xxl` with `JustBrandPalette.inkShadowLight{:dart}` and `xsDark`..`xxlDark` with `JustBrandPalette.inkShadowDark{:dart}`, both based on `n174` `#11100f`).
 
 ## 2. Neobrutalism Preset
 
-`NeobrutalismShadowScheme` paints solid ink offset shadows with zero blur. When created by `NeobrutalismPresetTokens`, `shadowColor` comes from `colors.textPrimary`; direct construction defaults to `JustBrandPalette.n174`.
+`NeobrutalismShadowScheme{:dart}` paints solid ink offset shadows with zero blur. When created by `NeobrutalismPresetTokens{:dart}`, `shadowColor` comes from `colors.textPrimary`; direct construction defaults to `JustBrandPalette.n174{:dart}`.
 
 | Tier  | Offset `(x, y)`   | Blur     | Spread   | Role / Use                 |
 | :---- | :---------------- | :------- | :------- | :------------------------- |
@@ -35,11 +35,11 @@ Static compile-time equivalents also exist in `JustShadows` (`xs`..`xxl` with `J
 | `xl`  | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | Modals                     |
 | `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | Floating sheets and toasts |
 
-Under Neobrutalism, pressing a Rule A control translates it into the shadow offset as the shadow collapses. Calling `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed)` together with `theme.buildPressEffect(...)` keeps translation and shadow collapse aligned in both presets (in `default`, `buildPressEffect` scales to `0.97` and `resolveShadows` preserves the base shadow list).
+Under Neobrutalism, pressing a Rule A control translates it into the shadow offset as the shadow collapses. Calling `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed){:dart}` together with `theme.buildPressEffect(...){:dart}` keeps translation and shadow collapse aligned in both presets (in `default`, `buildPressEffect` scales to `0.97` and `resolveShadows` preserves the base shadow list).
 
 ## 3. Usage in Flutter
 
-Read `context.justShadows` when you only need to subscribe to `JustThemeAspect.shadows`, and use `theme.resolveShadows` plus `theme.buildPressEffect` for pressable controls:
+Read `context.justShadows` when you only need to subscribe to `JustThemeAspect.shadows{:dart}`, and use `theme.resolveShadows` plus `theme.buildPressEffect` for pressable controls:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -83,4 +83,4 @@ class PressableSurface extends StatelessWidget {
 
 ## 4. Deprecated Schemes
 
-`DefaultShadowSchemeLight`, `DefaultShadowSchemeDark`, and `TintedShadowScheme` are deprecated and marked for removal in the next minor release. Use `InkShadowScheme` directly, or build themes through `JustThemeData.inkAndPaper` so the shadow scheme matches the active preset and brightness.
+`DefaultShadowSchemeLight{:dart}`, `DefaultShadowSchemeDark{:dart}`, and `TintedShadowScheme{:dart}` are deprecated and marked for removal in the next minor release. Use `InkShadowScheme{:dart}` directly, or build themes through `JustThemeData.inkAndPaper{:dart}` so the shadow scheme matches the active preset and brightness.

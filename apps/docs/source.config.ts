@@ -7,6 +7,7 @@ import {
 export default defineConfig({
   mdxOptions: {
     rehypeCodeOptions: {
+      inline: 'tailing-curly-colon',
       themes: {
         light: justuiLight,
         dark: justuiDark,

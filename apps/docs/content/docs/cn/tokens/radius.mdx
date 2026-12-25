@@ -3,13 +3,13 @@ title: 圆角
 description: JustUI 的圆角令牌（JustRadius、JustBorderRadius）、响应式 JustRadiusScheme、context.justRadius 以及预设圆角行为。
 ---
 
-JustUI 在 `JustRadius` 和 `JustBorderRadius` 中以编译期常量定义圆角尺寸，并通过 `JustRadiusScheme` 向主题提供，确保组件在不同预设和视口宽度下保持一致。
+JustUI 在 `JustRadius{:dart}` 和 `JustBorderRadius{:dart}` 中以编译期常量定义圆角尺寸，并通过 `JustRadiusScheme{:dart}` 向主题提供，确保组件在不同预设和视口宽度下保持一致。
 
-## 1. 圆角档位（`JustRadius` 与 `JustBorderRadius`）
+## 1. 圆角档位（`JustRadius{:dart}` 与 `JustBorderRadius{:dart}`）
 
 <RadiusPreview lang="cn" />
 
-组件需要 `Radius` 时使用 `JustRadius`，需要 `BorderRadius` 时使用 `JustBorderRadius`，避免重复编写 `.all(...)`。
+组件需要 `Radius{:dart}` 时使用 `JustRadius{:dart}`，需要 `BorderRadius{:dart}` 时使用 `JustBorderRadius{:dart}`，避免重复编写 `.all(...)`。
 
 | 令牌   | 数值        | 主要用途                                           |
 | :----- | :---------- | :------------------------------------------------- |
@@ -22,12 +22,12 @@ JustUI 在 `JustRadius` 和 `JustBorderRadius` 中以编译期常量定义圆角
 | `xxl`  | `24.0` px   | 底部抽屉与大型模态框                               |
 | `full` | `9999.0` px | 头像、胶囊按钮与圆形指示器                         |
 
-## 2. 圆角方案（`JustRadiusScheme`）
+## 2. 圆角方案（`JustRadiusScheme{:dart}`）
 
-`JustThemeData` 持有 `JustRadiusScheme`，无需修改组件代码即可在固定圆角和随视口缩放的圆角之间切换。
+`JustThemeData{:dart}` 持有 `JustRadiusScheme{:dart}`，无需修改组件代码即可在固定圆角和随视口缩放的圆角之间切换。
 
-- `DefaultRadiusScheme`：返回上述固定 `JustRadius` 常量，是 `JustThemeData.inkAndPaper` 的默认方案。
-- `FluidRadiusScheme`：通过 `resolve(double width)` 在 `640.0` px（`JustBreakpoints.sm`）到 `1024.0` px（`JustBreakpoints.lg`）之间对圆角做线性插值。
+- `DefaultRadiusScheme{:dart}`：返回上述固定 `JustRadius{:dart}` 常量，是 `JustThemeData.inkAndPaper{:dart}` 的默认方案。
+- `FluidRadiusScheme{:dart}`：通过 `resolve(double width){:dart}` 在 `640.0` px（`JustBreakpoints.sm{:dart}`）到 `1024.0` px（`JustBreakpoints.lg{:dart}`）之间对圆角做线性插值。
 
 | 令牌   | 640.0 px 时 | 1024.0 px 时 |
 | :----- | :---------- | :----------- |
@@ -40,11 +40,11 @@ JustUI 在 `JustRadius` 和 `JustBorderRadius` 中以编译期常量定义圆角
 | `xxl`  | `16.0` px   | `24.0` px    |
 | `full` | `9999.0` px | `9999.0` px  |
 
-`JustThemeProvider` 会根据当前 `MediaQuery` 宽度调用 `resolvedTheme.radius.resolve(width)`（无法读取宽度时默认 `1024.0` px）。
+`JustThemeProvider{:dart}` 会根据当前 `MediaQuery{:dart}` 宽度调用 `resolvedTheme.radius.resolve(width){:dart}`（无法读取宽度时默认 `1024.0` px）。
 
 ## 3. 预设行为
 
-预设通过 `JustPresetTokens.resolveBorderRadius` 解析容器圆角：
+预设通过 `JustPresetTokens.resolveBorderRadius{:dart}` 解析容器圆角：
 
 | 形状 | `default`           | `neobrutalism`      |
 | :--- | :------------------ | :------------------ |
@@ -56,7 +56,7 @@ JustUI 在 `JustRadius` 和 `JustBorderRadius` 中以编译期常量定义圆角
 
 ## 4. 在 Flutter 中读取圆角
 
-使用 `context.justRadius` 仅订阅 `JustThemeAspect.radius`，再将其传入 `tokens.resolveBorderRadius(...)`，让自定义组件跟随当前预设：
+使用 `context.justRadius` 仅订阅 `JustThemeAspect.radius{:dart}`，再将其传入 `tokens.resolveBorderRadius(...){:dart}`，让自定义组件跟随当前预设：
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -88,4 +88,4 @@ class PresetCard extends StatelessWidget {
 }
 ```
 
-对于胶囊形状或固定圆角，可使用 `tokens.resolveBorderRadius(radius, isPill: true)` 或 `JustBorderRadius.lg` 等常量。全部预设几何规则见[预设](../guides/presets)。
+对于胶囊形状或固定圆角，可使用 `tokens.resolveBorderRadius(radius, isPill: true){:dart}` 或 `JustBorderRadius.lg{:dart}` 等常量。全部预设几何规则见[预设](../guides/presets)。

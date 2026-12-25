@@ -3,13 +3,13 @@ title: 阴影
 description: InkShadowScheme 浅色与深色档位、NeobrutalismShadowScheme 偏移阴影、按压辅助方法以及已弃用的旧方案。
 ---
 
-JustUI 通过 `JustShadowScheme` 表示层级，并在 `JustThemeData.inkAndPaper` 中根据当前预设和明暗模式自动选择对应方案。
+JustUI 通过 `JustShadowScheme{:dart}` 表示层级，并在 `JustThemeData.inkAndPaper{:dart}` 中根据当前预设和明暗模式自动选择对应方案。
 
 <ShadowsPreview lang="cn" />
 
-## 1. Default 预设（`InkShadowScheme`）
+## 1. Default 预设（`InkShadowScheme{:dart}`）
 
-`InkShadowScheme(colors, brightness)` 在浅色模式下基于 `colors.textPrimary`（`#11100f`）生成 **6% 不透明度** 的单层深墨阴影，在深色模式下基于 `JustBrandPalette.inkShadowDark`（`#11100f`）生成 **40% 不透明度** 的深墨阴影，与 CSS `--ip-ink-shadow`（`--just-opposite-ink`）保持一致。`xs` 和 `sm` 为平面无阴影（`const <BoxShadow>[]`）。`md` 至 `xxl` 的 `blurRadius` 为高程的两倍（`2x`），且 `spreadRadius: 0.0`。
+`InkShadowScheme(colors, brightness){:dart}` 在浅色模式下基于 `colors.textPrimary`（`#11100f`）生成 **6% 不透明度** 的单层深墨阴影，在深色模式下基于 `JustBrandPalette.inkShadowDark{:dart}`（`#11100f`）生成 **40% 不透明度** 的深墨阴影，与 CSS `--ip-ink-shadow`（`--just-opposite-ink`）保持一致。`xs` 和 `sm` 为平面无阴影（`const <BoxShadow>[]{:dart}`）。`md` 至 `xxl` 的 `blurRadius` 为高程的两倍（`2x`），且 `spreadRadius: 0.0`。
 
 | 档位  | 高程      | 偏移 `(x, y)` | 模糊半径  | 扩散半径 | 浅色 | 深色  |
 | :---- | :-------- | :------------ | :-------- | :------- | :--- | :---- |
@@ -20,11 +20,11 @@ JustUI 通过 `JustShadowScheme` 表示层级，并在 `JustThemeData.inkAndPape
 | `xl`  | `20.0` dp | `(0.0, 20.0)` | `40.0` dp | `0.0` dp | `6%` | `40%` |
 | `xxl` | `25.0` dp | `(0.0, 25.0)` | `50.0` dp | `0.0` dp | `6%` | `40%` |
 
-`JustShadows` 中也提供了对应的编译期常量（浅色 `xs`..`xxl` 使用 `JustBrandPalette.inkShadowLight`，深色 `xsDark`..`xxlDark` 使用 `JustBrandPalette.inkShadowDark`，二者均基于 `n174` `#11100f`）。
+`JustShadows{:dart}` 中也提供了对应的编译期常量（浅色 `xs`..`xxl` 使用 `JustBrandPalette.inkShadowLight{:dart}`，深色 `xsDark`..`xxlDark` 使用 `JustBrandPalette.inkShadowDark{:dart}`，二者均基于 `n174` `#11100f`）。
 
 ## 2. Neobrutalism 预设
 
-`NeobrutalismShadowScheme` 绘制无模糊的纯色墨色偏移阴影。由 `NeobrutalismPresetTokens` 构建时，`shadowColor` 取自 `colors.textPrimary`；直接实例化时默认使用 `JustBrandPalette.n174`。
+`NeobrutalismShadowScheme{:dart}` 绘制无模糊的纯色墨色偏移阴影。由 `NeobrutalismPresetTokens{:dart}` 构建时，`shadowColor` 取自 `colors.textPrimary`；直接实例化时默认使用 `JustBrandPalette.n174{:dart}`。
 
 | 档位  | 偏移 `(x, y)`     | 模糊半径 | 扩散半径 | 作用/用途        |
 | :---- | :---------------- | :------- | :------- | :--------------- |
@@ -35,11 +35,11 @@ JustUI 通过 `JustShadowScheme` 表示层级，并在 `JustThemeData.inkAndPape
 | `xl`  | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | 模态框           |
 | `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | 浮动抽屉与提示条 |
 
-在 Neobrutalism 预设下，按下 Rule A 控件时控件会平移到阴影偏移处，同时阴影归零。搭配调用 `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed)` 与 `theme.buildPressEffect(...)` 可在两种预设中保持位移和阴影变化一致（在 `default` 中，`buildPressEffect` 缩放至 `0.97`，`resolveShadows` 保留基础阴影列表）。
+在 Neobrutalism 预设下，按下 Rule A 控件时控件会平移到阴影偏移处，同时阴影归零。搭配调用 `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed){:dart}` 与 `theme.buildPressEffect(...){:dart}` 可在两种预设中保持位移和阴影变化一致（在 `default` 中，`buildPressEffect` 缩放至 `0.97`，`resolveShadows` 保留基础阴影列表）。
 
 ## 3. 在 Flutter 中使用
 
-仅需订阅 `JustThemeAspect.shadows` 时读取 `context.justShadows`，为可按压控件配合使用 `theme.resolveShadows` 和 `theme.buildPressEffect`：
+仅需订阅 `JustThemeAspect.shadows{:dart}` 时读取 `context.justShadows`，为可按压控件配合使用 `theme.resolveShadows` 和 `theme.buildPressEffect`：
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -83,4 +83,4 @@ class PressableSurface extends StatelessWidget {
 
 ## 4. 已弃用的方案
 
-`DefaultShadowSchemeLight`、`DefaultShadowSchemeDark` 和 `TintedShadowScheme` 已弃用，计划在下一个次版本中移除。请直接使用 `InkShadowScheme`，或通过 `JustThemeData.inkAndPaper` 构建主题以自动匹配当前预设和明暗模式。
+`DefaultShadowSchemeLight{:dart}`、`DefaultShadowSchemeDark{:dart}` 和 `TintedShadowScheme{:dart}` 已弃用，计划在下一个次版本中移除。请直接使用 `InkShadowScheme{:dart}`，或通过 `JustThemeData.inkAndPaper{:dart}` 构建主题以自动匹配当前预设和明暗模式。

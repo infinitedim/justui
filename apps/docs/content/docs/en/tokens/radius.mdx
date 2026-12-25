@@ -3,13 +3,13 @@ title: Radius
 description: Corner radius tokens (JustRadius, JustBorderRadius), responsive JustRadiusScheme, context.justRadius, and preset behavior in JustUI.
 ---
 
-JustUI defines corner rounding with compile-time constants in `JustRadius` and `JustBorderRadius`, exposed through `JustRadiusScheme` so widgets stay consistent across presets and viewport sizes.
+JustUI defines corner rounding with compile-time constants in `JustRadius{:dart}` and `JustBorderRadius{:dart}`, exposed through `JustRadiusScheme{:dart}` so widgets stay consistent across presets and viewport sizes.
 
-## 1. Radius Scale (`JustRadius` and `JustBorderRadius`)
+## 1. Radius Scale (`JustRadius{:dart}` and `JustBorderRadius{:dart}`)
 
 <RadiusPreview lang="en" />
 
-Use `JustRadius` when a widget expects a `Radius`, or `JustBorderRadius` when it expects a `BorderRadius` without repeating `.all(...)`.
+Use `JustRadius{:dart}` when a widget expects a `Radius{:dart}`, or `JustBorderRadius{:dart}` when it expects a `BorderRadius{:dart}` without repeating `.all(...)`.
 
 | Token  | Value       | Primary Use                                                        |
 | :----- | :---------- | :----------------------------------------------------------------- |
@@ -22,12 +22,12 @@ Use `JustRadius` when a widget expects a `Radius`, or `JustBorderRadius` when it
 | `xxl`  | `24.0` px   | Bottom sheets and large modals                                     |
 | `full` | `9999.0` px | Avatars, pills, and circular indicators                            |
 
-## 2. Radius Schemes (`JustRadiusScheme`)
+## 2. Radius Schemes (`JustRadiusScheme{:dart}`)
 
-`JustThemeData` stores a `JustRadiusScheme` so you can switch between fixed and viewport-scaled corners without changing widget code.
+`JustThemeData{:dart}` stores a `JustRadiusScheme{:dart}` so you can switch between fixed and viewport-scaled corners without changing widget code.
 
-- `DefaultRadiusScheme`: returns the fixed `JustRadius` constants above. This is the default scheme in `JustThemeData.inkAndPaper`.
-- `FluidRadiusScheme`: linearly interpolates corners between `640.0` px (`JustBreakpoints.sm`) and `1024.0` px (`JustBreakpoints.lg`) via `resolve(double width)`.
+- `DefaultRadiusScheme{:dart}`: returns the fixed `JustRadius{:dart}` constants above. This is the default scheme in `JustThemeData.inkAndPaper{:dart}`.
+- `FluidRadiusScheme{:dart}`: linearly interpolates corners between `640.0` px (`JustBreakpoints.sm{:dart}`) and `1024.0` px (`JustBreakpoints.lg{:dart}`) via `resolve(double width){:dart}`.
 
 | Token  | At 640.0 px | At 1024.0 px |
 | :----- | :---------- | :----------- |
@@ -40,11 +40,11 @@ Use `JustRadius` when a widget expects a `Radius`, or `JustBorderRadius` when it
 | `xxl`  | `16.0` px   | `24.0` px    |
 | `full` | `9999.0` px | `9999.0` px  |
 
-`JustThemeProvider` calls `resolvedTheme.radius.resolve(width)` using the current `MediaQuery` width (defaulting to `1024.0` px when unavailable).
+`JustThemeProvider{:dart}` calls `resolvedTheme.radius.resolve(width){:dart}` using the current `MediaQuery{:dart}` width (defaulting to `1024.0` px when unavailable).
 
 ## 3. Preset Behavior
 
-Presets resolve container corners through `JustPresetTokens.resolveBorderRadius`:
+Presets resolve container corners through `JustPresetTokens.resolveBorderRadius{:dart}`:
 
 | Shape    | `default`           | `neobrutalism`          |
 | :------- | :------------------ | :---------------------- |
@@ -56,7 +56,7 @@ Avatars, radio dots, pill buttons, and status indicators stay fully rounded in b
 
 ## 4. Reading Radius in Flutter
 
-Use `context.justRadius` to subscribe only to `JustThemeAspect.radius`, and pass it to `tokens.resolveBorderRadius(...)` so custom components follow the active preset:
+Use `context.justRadius` to subscribe only to `JustThemeAspect.radius{:dart}`, and pass it to `tokens.resolveBorderRadius(...){:dart}` so custom components follow the active preset:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -88,4 +88,4 @@ class PresetCard extends StatelessWidget {
 }
 ```
 
-For pill shapes or fixed tokens, use `tokens.resolveBorderRadius(radius, isPill: true)` or constants like `JustBorderRadius.lg`. See [Presets](../guides/presets) for all preset geometry rules.
+For pill shapes or fixed tokens, use `tokens.resolveBorderRadius(radius, isPill: true){:dart}` or constants like `JustBorderRadius.lg{:dart}`. See [Presets](../guides/presets) for all preset geometry rules.

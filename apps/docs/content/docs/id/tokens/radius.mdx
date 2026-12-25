@@ -3,13 +3,13 @@ title: Radius
 description: Token corner radius (JustRadius, JustBorderRadius), JustRadiusScheme responsif, context.justRadius, dan perilaku preset di JustUI.
 ---
 
-JustUI mendefinisikan sudut membulat memakai konstanta waktu kompilasi di `JustRadius` dan `JustBorderRadius`, lalu mengeksposnya lewat `JustRadiusScheme` supaya widget tetap konsisten di berbagai preset dan ukuran layar.
+JustUI mendefinisikan sudut membulat memakai konstanta waktu kompilasi di `JustRadius{:dart}` dan `JustBorderRadius{:dart}`, lalu mengeksposnya lewat `JustRadiusScheme{:dart}` supaya widget tetap konsisten di berbagai preset dan ukuran layar.
 
-## 1. Skala Radius (`JustRadius` dan `JustBorderRadius`)
+## 1. Skala Radius (`JustRadius{:dart}` dan `JustBorderRadius{:dart}`)
 
 <RadiusPreview lang="id" />
 
-Gunakan `JustRadius` saat widget membutuhkan `Radius`, atau `JustBorderRadius` saat widget membutuhkan `BorderRadius` tanpa menulis `.all(...)` berulang kali.
+Gunakan `JustRadius{:dart}` saat widget membutuhkan `Radius{:dart}`, atau `JustBorderRadius{:dart}` saat widget membutuhkan `BorderRadius{:dart}` tanpa menulis `.all(...)` berulang kali.
 
 | Token  | Nilai       | Kegunaan Utama                                                      |
 | :----- | :---------- | :------------------------------------------------------------------ |
@@ -22,12 +22,12 @@ Gunakan `JustRadius` saat widget membutuhkan `Radius`, atau `JustBorderRadius` s
 | `xxl`  | `24.0` px   | Bottom sheet dan modal besar                                        |
 | `full` | `9999.0` px | Avatar, pill, dan indikator bulat                                   |
 
-## 2. Skema Radius (`JustRadiusScheme`)
+## 2. Skema Radius (`JustRadiusScheme{:dart}`)
 
-`JustThemeData` menyimpan `JustRadiusScheme` agar kamu bisa beralih antara sudut tetap dan sudut yang mengikuti lebar viewport tanpa mengubah kode widget.
+`JustThemeData{:dart}` menyimpan `JustRadiusScheme{:dart}` agar kamu bisa beralih antara sudut tetap dan sudut yang mengikuti lebar viewport tanpa mengubah kode widget.
 
-- `DefaultRadiusScheme`: mengembalikan konstanta tetap `JustRadius` di atas. Ini adalah skema bawaan pada `JustThemeData.inkAndPaper`.
-- `FluidRadiusScheme`: menginterpolasi sudut secara linear antara `640.0` px (`JustBreakpoints.sm`) dan `1024.0` px (`JustBreakpoints.lg`) lewat `resolve(double width)`.
+- `DefaultRadiusScheme{:dart}`: mengembalikan konstanta tetap `JustRadius{:dart}` di atas. Ini adalah skema bawaan pada `JustThemeData.inkAndPaper{:dart}`.
+- `FluidRadiusScheme{:dart}`: menginterpolasi sudut secara linear antara `640.0` px (`JustBreakpoints.sm{:dart}`) dan `1024.0` px (`JustBreakpoints.lg{:dart}`) lewat `resolve(double width){:dart}`.
 
 | Token  | Di 640.0 px | Di 1024.0 px |
 | :----- | :---------- | :----------- |
@@ -40,11 +40,11 @@ Gunakan `JustRadius` saat widget membutuhkan `Radius`, atau `JustBorderRadius` s
 | `xxl`  | `16.0` px   | `24.0` px    |
 | `full` | `9999.0` px | `9999.0` px  |
 
-`JustThemeProvider` memanggil `resolvedTheme.radius.resolve(width)` memakai lebar `MediaQuery` aktif (default `1024.0` px jika tidak tersedia).
+`JustThemeProvider{:dart}` memanggil `resolvedTheme.radius.resolve(width){:dart}` memakai lebar `MediaQuery{:dart}` aktif (default `1024.0` px jika tidak tersedia).
 
 ## 3. Perilaku Preset
 
-Preset menentukan sudut kontainer melalui `JustPresetTokens.resolveBorderRadius`:
+Preset menentukan sudut kontainer melalui `JustPresetTokens.resolveBorderRadius{:dart}`:
 
 | Bentuk    | `default`           | `neobrutalism`        |
 | :-------- | :------------------ | :-------------------- |
@@ -56,7 +56,7 @@ Avatar, titik radio, tombol pill, dan indikator status tetap bulat penuh di kedu
 
 ## 4. Membaca Radius di Flutter
 
-Gunakan `context.justRadius` untuk subscribe hanya ke `JustThemeAspect.radius`, lalu teruskan ke `tokens.resolveBorderRadius(...)` supaya komponen kustom mengikuti preset aktif:
+Gunakan `context.justRadius` untuk subscribe hanya ke `JustThemeAspect.radius{:dart}`, lalu teruskan ke `tokens.resolveBorderRadius(...){:dart}` supaya komponen kustom mengikuti preset aktif:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -88,4 +88,4 @@ class PresetCard extends StatelessWidget {
 }
 ```
 
-Untuk bentuk pill atau token tetap, gunakan `tokens.resolveBorderRadius(radius, isPill: true)` atau konstanta seperti `JustBorderRadius.lg`. Lihat [Presets](../guides/presets) untuk seluruh aturan geometri preset.
+Untuk bentuk pill atau token tetap, gunakan `tokens.resolveBorderRadius(radius, isPill: true){:dart}` atau konstanta seperti `JustBorderRadius.lg{:dart}`. Lihat [Presets](../guides/presets) untuk seluruh aturan geometri preset.

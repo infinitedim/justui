@@ -7,9 +7,9 @@ The JustUI spatial system is based on a **4-pixel grid** (4px grid system). Usin
 
 ---
 
-## 1. Spacing Catalog (`JustSpacing`)
+## 1. Spacing Catalog (`JustSpacing{:dart}`)
 
-JustUI provides compile-time numeric constants (`const double`) for nine standard spatial size levels ranging from micro scale (`2px`) to vertical macro scale (`64px`).
+JustUI provides compile-time numeric constants (`const double{:dart}`) for nine standard spatial size levels ranging from micro scale (`2px`) to vertical macro scale (`64px`).
 
 <SpacingPreview lang="en" />
 
@@ -27,11 +27,11 @@ JustUI provides compile-time numeric constants (`const double`) for nine standar
 
 ---
 
-## 2. Spacer Helper Class (`JustGap`)
+## 2. Spacer Helper Class (`JustGap{:dart}`)
 
-To reduce boilerplate code from manually writing `SizedBox` inside Flutter widget structures (such as inside a `Row` or `Column`), JustUI provides the `JustGap` helper class.
+To reduce boilerplate code from manually writing `SizedBox{:dart}` inside Flutter widget structures (such as inside a `Row{:dart}` or `Column{:dart}`), JustUI provides the `JustGap{:dart}` helper class.
 
-Each getter inside `JustGap` returns a constant `SizedBox` instance with height and width dimensions equal to the corresponding `JustSpacing` token value.
+Each getter inside `JustGap{:dart}` returns a constant `SizedBox{:dart}` instance with height and width dimensions equal to the corresponding `JustSpacing{:dart}` token value.
 
 ```dart
 // Spacer writing comparison example:
@@ -56,17 +56,17 @@ Column(
 
 ---
 
-## 3. Insets Utility (`JustSpacing.insets()`)
+## 3. Insets Utility (`JustSpacing.insets(){:dart}`)
 
 <SpacingInsetsDemo lang="en" />
 
-JustUI provides the `JustSpacing.insets()` utility method to simplify creating `EdgeInsets` objects based on tokens without having to manually write Flutter's default constructor.
+JustUI provides the `JustSpacing.insets(){:dart}` utility method to simplify creating `EdgeInsets{:dart}` objects based on tokens without having to manually write Flutter's default constructor.
 
 This method evaluates parameters with the following priority rules:
 
-1. If the **`all`** parameter is provided, the method returns `EdgeInsets.all(...)`.
-2. If the horizontal **`h`** or vertical **`v`** parameter is provided, the method returns `EdgeInsets.symmetric(...)` with a default value of `0.0` for any omitted parameter.
-3. If no parameters are provided, returns `EdgeInsets.zero`.
+1. If the **`all`** parameter is provided, the method returns `EdgeInsets.all(...){:dart}`.
+2. If the horizontal **`h`** or vertical **`v`** parameter is provided, the method returns `EdgeInsets.symmetric(...){:dart}` with a default value of `0.0` for any omitted parameter.
+3. If no parameters are provided, returns `EdgeInsets.zero{:dart}`.
 
 ### Shorthand Writing Style (Dart Dot Shorthand)
 
@@ -93,9 +93,9 @@ Padding(
 
 ---
 
-## 4. Dynamic Spacing (`FluidSpacingScheme`)
+## 4. Dynamic Spacing (`FluidSpacingScheme{:dart}`)
 
-For layouts that require automatic spacing adjustment on tablet or desktop screens, JustUI provides the `FluidSpacingScheme` class. This property scales spatial dimensions linearly based on the current viewport width.
+For layouts that require automatic spacing adjustment on tablet or desktop screens, JustUI provides the `FluidSpacingScheme{:dart}` class. This property scales spatial dimensions linearly based on the current viewport width.
 
 Linear scaling occurs when screen width moves from `640px` (`minWidth`) to `1024px` (`maxWidth`):
 

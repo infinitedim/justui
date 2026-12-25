@@ -3,11 +3,11 @@ title: 动效
 description: JustUI 的时长令牌（JustDuration）、缓动曲线（JustCurves）、弹簧物理（JustSpring）、JustMotionProfile 预设以及减弱动态效果处理。
 ---
 
-JustUI 将动效时长、曲线和弹簧物理拆分为编译期令牌类，并打包到 `JustMotionProfile` 中，方便主题在预设和无障碍设置之间切换。
+JustUI 将动效时长、曲线和弹簧物理拆分为编译期令牌类，并打包到 `JustMotionProfile{:dart}` 中，方便主题在预设和无障碍设置之间切换。
 
 <MotionPreview lang="cn" />
 
-## 1. 时长（`JustDuration`）
+## 1. 时长（`JustDuration{:dart}`）
 
 | 令牌      | 时长     | 主要用途             |
 | :-------- | :------- | :------------------- |
@@ -19,7 +19,7 @@ JustUI 将动效时长、曲线和弹簧物理拆分为编译期令牌类，并�
 
 ### 按距离缩放
 
-元素移动距离不固定时，可使用 `JustDuration.scaleForDistance` 按速度计算并限制在上下界内的时长：
+元素移动距离不固定时，可使用 `JustDuration.scaleForDistance{:dart}` 按速度计算并限制在上下界内的时长：
 
 ```dart
 static Duration scaleForDistance(
@@ -32,22 +32,22 @@ static Duration scaleForDistance(
 
 距离 `<= 0` 时返回 `min`。正距离按 `(distancePixels / speedPixelsPerMs).round()` 计算毫秒数，并限制在 `min` 与 `max` 之间。
 
-## 2. 缓动曲线（`JustCurves`）
+## 2. 缓动曲线（`JustCurves{:dart}`）
 
-| 令牌                   | 定义                           | 作用                          |
-| :--------------------- | :----------------------------- | :---------------------------- |
-| `emphasized`           | `Cubic(0.2, 0.0, 0.0, 1.0)`    | 屏幕内移动                    |
-| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0)`   | 进入视口                      |
-| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15)`   | 离开视口                      |
-| `standard`             | `Cubic(0.2, 0.0, 0.0, 1.0)`    | 细微交互                      |
-| `standardDecelerate`   | `Cubic(0.0, 0.0, 0.2, 1.0)`    | 常用进入过渡                  |
-| `sharp`                | `Cubic(0.4, 0.0, 0.6, 1.0)`    | 快速关闭                      |
-| `spring`               | `Cubic(0.34, 1.56, 0.64, 1.0)` | 低过冲弹性缓动                |
-| `mechanical`           | `Curves.linear`                | `neobrutalism` 使用的线性曲线 |
+| 令牌                   | 定义                                  | 作用                          |
+| :--------------------- | :------------------------------------ | :---------------------------- |
+| `emphasized`           | `Cubic(0.2, 0.0, 0.0, 1.0){:dart}`    | 屏幕内移动                    |
+| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0){:dart}`   | 进入视口                      |
+| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15){:dart}`   | 离开视口                      |
+| `standard`             | `Cubic(0.2, 0.0, 0.0, 1.0){:dart}`    | 细微交互                      |
+| `standardDecelerate`   | `Cubic(0.0, 0.0, 0.2, 1.0){:dart}`    | 常用进入过渡                  |
+| `sharp`                | `Cubic(0.4, 0.0, 0.6, 1.0){:dart}`    | 快速关闭                      |
+| `spring`               | `Cubic(0.34, 1.56, 0.64, 1.0){:dart}` | 低过冲弹性缓动                |
+| `mechanical`           | `Curves.linear{:dart}`                | `neobrutalism` 使用的线性曲线 |
 
 兼容别名指向 emphasized 曲线：`default_`（`emphasized`）、`enter`（`emphasizedDecelerate`）和 `exit`（`emphasizedAccelerate`）。
 
-## 3. 弹簧物理（`JustSpring`）
+## 3. 弹簧物理（`JustSpring{:dart}`）
 
 | 令牌         | 质量  | 刚度    | 阻尼   | 主要用途               |
 | :----------- | :---- | :------ | :----- | :--------------------- |
@@ -55,20 +55,20 @@ static Duration scaleForDistance(
 | `smooth`     | `1.0` | `220.0` | `25.0` | 模态框、卡片与抽屉拖动 |
 | `expressive` | `1.0` | `180.0` | `14.0` | 带回弹的手势动画       |
 
-## 4. 动效配置（`JustMotionProfile`）
+## 4. 动效配置（`JustMotionProfile{:dart}`）
 
-`JustMotionProfile` 包含 `instant`、`fast`、`normal`、`slow`、`slower`、`defaultCurve`、`enter`、`exit`、`spring`、`sharp` 和 `springPhysics`。
+`JustMotionProfile{:dart}` 包含 `instant`、`fast`、`normal`、`slow`、`slower`、`defaultCurve`、`enter`、`exit`、`spring`、`sharp` 和 `springPhysics`。
 
 <MotionProfilesTable lang="cn" />
 
-`JustMotionProfile.resolve(context)` 会检查 `MediaQuery.disableAnimationsOf(context)`，在启用减弱动态效果时返回 `JustMotionProfile.reduced`。`JustMotionProfile.neobrutalism` 还会将 `sharp` 设为 `Curves.linear`、`spring` 设为 `Curves.easeOutBack`；`JustMotionProfile.compact` 将 `spring` 设为 `Curves.easeOutBack`；`JustMotionProfile.reduced` 将所有曲线设为 `Curves.linear`。
+`JustMotionProfile.resolve(context){:dart}` 会检查 `MediaQuery.disableAnimationsOf(context){:dart}`，在启用减弱动态效果时返回 `JustMotionProfile.reduced{:dart}`。`JustMotionProfile.neobrutalism{:dart}` 还会将 `sharp` 设为 `Curves.linear{:dart}`、`spring` 设为 `Curves.easeOutBack{:dart}`；`JustMotionProfile.compact{:dart}` 将 `spring` 设为 `Curves.easeOutBack{:dart}`；`JustMotionProfile.reduced{:dart}` 将所有曲线设为 `Curves.linear{:dart}`。
 
 ## 5. `context.justMotion` 与 `context.justAnimations`
 
-这两个 getter 都只订阅 `JustThemeAspect.animations`：
+这两个 getter 都只订阅 `JustThemeAspect.animations{:dart}`：
 
-- `context.justAnimations`：返回 `theme.animations`。`JustThemeProvider` 已在其自身 `BuildContext` 上执行过 `.resolve(context)`，因此顶层的减弱动态效果设置已生效。
-- `context.justMotion`：在调用方的 `BuildContext` 上执行 `justAnimations.resolve(this)`。在组件中优先使用 `context.justMotion`，这样即使在 `JustThemeProvider` 下方嵌套了 `disableAnimations: true` 的 `MediaQuery`，也能切换为 `JustMotionProfile.reduced`。
+- `context.justAnimations`：返回 `theme.animations`。`JustThemeProvider{:dart}` 已在其自身 `BuildContext{:dart}` 上执行过 `.resolve(context){:dart}`，因此顶层的减弱动态效果设置已生效。
+- `context.justMotion`：在调用方的 `BuildContext{:dart}` 上执行 `justAnimations.resolve(this){:dart}`。在组件中优先使用 `context.justMotion`，这样即使在 `JustThemeProvider{:dart}` 下方嵌套了 `disableAnimations: true{:dart}` 的 `MediaQuery{:dart}`，也能切换为 `JustMotionProfile.reduced{:dart}`。
 
 ```dart
 import 'package:flutter/widgets.dart';

@@ -9,7 +9,7 @@ Ink and Paper starts with warm paper (`#fbfaf8`) and ink (`#11100f`) in light mo
 
 - **Surfaces:** `canvas` for the page, `surface` for content, `raised` for floating UI, and `sunken` for recessed areas.
 - **Text and controls:** use `textPrimary`, `textSecondary`, or `textTertiary` for readable text. Use `borderControl` for control boundaries, `borderSubtle` for dividers, and `focusRing` for keyboard focus.
-- **Interaction:** use `inverse` with `onInverse` for filled emphasis and `selection` for selected content. Get preset-specific button and control colors from `theme.presetTokens.resolveParts(theme.colors)`.
+- **Interaction:** use `inverse` with `onInverse` for filled emphasis and `selection` for selected content. Get preset-specific button and control colors from `theme.presetTokens.resolveParts(theme.colors){:dart}`.
 - **Status:** pair `error`, `success`, or `warning` with a glyph and a label. Use the matching tint for the background. Informational content uses neutral roles.
 
 ## Warm tint reference
@@ -53,6 +53,6 @@ class SurfaceBanner extends StatelessWidget {
 
 ## Check custom combinations
 
-Use `foreground.isAccessibleAaaWith(background)` for the 7:1 normal text threshold, and `foreground.contrastRatioWith(background)` when you need the numeric ratio. Recheck both light and dark themes after customizing a role.
+Use `foreground.isAccessibleAaaWith(background){:dart}` for the 7:1 normal text threshold, and `foreground.contrastRatioWith(background){:dart}` when you need the numeric ratio. Recheck both light and dark themes after customizing a role.
 
-The old `JustColorPalette` and legacy role getters are deprecated. See [Migrate to Ink and Paper](../guides/migrate-ink-and-paper) for replacements.
+The old `JustColorPalette{:dart}` and legacy role getters are deprecated. See [Migrate to Ink and Paper](../guides/migrate-ink-and-paper) for replacements.

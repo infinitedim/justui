@@ -9,16 +9,16 @@ Ink and Paper menggunakan Plus Jakarta Sans untuk teks antarmuka. Skala tipograf
 
 <TypographyPreview lang="id" />
 
-- **Plus Jakarta Sans** (`JustTypo.fontFamily`, family Flutter `PlusJakartaSans`) digunakan untuk label, isi teks, dan angka. Gunakan `FontFeature.tabularFigures()` untuk meratakan angka di Flutter, atau `tabular-nums` untuk web.
-- **IBM Plex Mono** (`JustTypo.monoFontFamily`, family Flutter `IBMPlexMono`) khusus untuk kode, output terminal, perintah, path, nama token, dan shortcut keyboard.
+- **Plus Jakarta Sans** (`JustTypo.fontFamily{:dart}`, family Flutter `PlusJakartaSans`) digunakan untuk label, isi teks, dan angka. Gunakan `FontFeature.tabularFigures(){:dart}` untuk meratakan angka di Flutter, atau `tabular-nums` untuk web.
+- **IBM Plex Mono** (`JustTypo.monoFontFamily{:dart}`, family Flutter `IBMPlexMono`) khusus untuk kode, output terminal, perintah, path, nama token, dan shortcut keyboard.
 
 `justui init` menyalin kedua family ke `assets/fonts/` dan mendaftarkannya di `pubspec.yaml`. Gunakan `--no-font` kalau kamu akan mengatur aset dan pendaftaran font sendiri.
 
 ---
 
-## 2. Skala Tipografi Statis (`JustTypo`)
+## 2. Skala Tipografi Statis (`JustTypo{:dart}`)
 
-Skala tipografi statis menyediakan konstanta waktu kompilasi (`const TextStyle`) yang mengikat properti ukuran (`fontSize`), ketebalan (`fontWeight`), tinggi baris (`height`), dan spasi huruf (`letterSpacing`).
+Skala tipografi statis menyediakan konstanta waktu kompilasi (`const TextStyle{:dart}`) yang mengikat properti ukuran (`fontSize`), ketebalan (`fontWeight`), tinggi baris (`height`), dan spasi huruf (`letterSpacing`).
 
 Berikut adalah katalog lengkap skala tipografi statis JustUI:
 
@@ -38,9 +38,9 @@ Berikut adalah katalog lengkap skala tipografi statis JustUI:
 
 ---
 
-## 3. Fluid Typography (`JustFluidTypography`)
+## 3. Fluid Typography (`JustFluidTypography{:dart}`)
 
-Untuk mencegah teks berukuran besar mendominasi viewport perangkat seluler (mobile screen) atau tampak terlalu kecil di layar monitor desktop lebar, JustUI menyediakan sistem **Fluid Typography** melalui ekstensi `JustFluidTypography`.
+Untuk mencegah teks berukuran besar mendominasi viewport perangkat seluler (mobile screen) atau tampak terlalu kecil di layar monitor desktop lebar, JustUI menyediakan sistem **Fluid Typography** melalui ekstensi `JustFluidTypography{:dart}`.
 
 Sistem ini meregangkan ukuran teks secara linier (_linear interpolation_) antara lebar layar minimum (`minWidth`) dan lebar layar maksimum (`maxWidth`).
 
@@ -54,13 +54,13 @@ fontSize = minSize + ((maxSize - minSize) / (maxWidth - minWidth)) * (clampedWid
 
 Di mana:
 
-- `minWidth` secara default disetel ke `640.0` px (`JustBreakpoints.sm`).
-- `maxWidth` secara default disetel ke `1024.0` px (`JustBreakpoints.lg`).
+- `minWidth` secara default disetel ke `640.0` px (`JustBreakpoints.sm{:dart}`).
+- `maxWidth` secara default disetel ke `1024.0` px (`JustBreakpoints.lg{:dart}`).
 - `clampedWidth` adalah lebar viewport layar aktif saat ini yang dibatasi di antara rentang `minWidth` dan `maxWidth`.
 
-### Metode `fluid()`
+### Metode `fluid(){:dart}`
 
-Metode ekstensi pada `TextStyle` ini mengembalikan instans baru dengan ukuran font yang dihitung secara dinamis berdasarkan ukuran layar saat ini:
+Metode ekstensi pada `TextStyle{:dart}` ini mengembalikan instans baru dengan ukuran font yang dihitung secara dinamis berdasarkan ukuran layar saat ini:
 
 ```dart
 // Example of applying fluid to any TextStyle
@@ -80,10 +80,10 @@ Keterbacaan yang baik menuntut tinggi baris (_line-height_) yang proporsional te
 - **Teks Kecil**: Membutuhkan tinggi baris yang lebih renggang agar mata mudah membaca antar kata tanpa merasa lelah.
 - **Teks Besar**: Membutuhkan tinggi baris yang lebih rapat agar baris teks tidak terasa terpecah dan tetap tampak sebagai satu kesatuan visual yang solid.
 
-JustUI mengimplementasikan penyesuaian ini secara dinamis melalui method `.withAdaptiveHeight(context)`. Prosedur evaluasinya adalah:
+JustUI mengimplementasikan penyesuaian ini secara dinamis melalui method `.withAdaptiveHeight(context){:dart}`. Prosedur evaluasinya adalah:
 
 1. Mengambil ukuran font dasar (`fontSize`, default: `16.0`).
-2. Menerapkan skala teks aksesibilitas sistem operasi pengguna (`MediaQuery.textScalerOf(context).scale(baseSize)`).
+2. Menerapkan skala teks aksesibilitas sistem operasi pengguna (`MediaQuery.textScalerOf(context).scale(baseSize){:dart}`).
 3. Melakukan perhitungan tinggi baris baru:
    - Jika ukuran font yang terukur **12.0 px atau lebih kecil**, tinggi baris disetel renggang: **`1.6`**.
    - Jika ukuran font yang terukur **36.0 px atau lebih besar**, tinggi baris disetel rapat: **`1.15`**.
@@ -91,11 +91,11 @@ JustUI mengimplementasikan penyesuaian ini secara dinamis melalui method `.withA
 
 ---
 
-## 5. Presets Fluid Typography (`JustFluidTypo`)
+## 5. Presets Fluid Typography (`JustFluidTypo{:dart}`)
 
-Untuk kemudahan implementasi, JustUI menyediakan presets kelas helper `JustFluidTypo`. Kelas ini secara otomatis melacak lebar layar kontainer dan menerapkan kalkulasi fluid beserta penyesuaian tinggi baris adaptif secara instan.
+Untuk kemudahan implementasi, JustUI menyediakan presets kelas helper `JustFluidTypo{:dart}`. Kelas ini secara otomatis melacak lebar layar kontainer dan menerapkan kalkulasi fluid beserta penyesuaian tinggi baris adaptif secara instan.
 
-Kamu cukup memanggil fungsi instans dengan melewatkan `BuildContext`:
+Kamu cukup memanggil fungsi instans dengan melewatkan `BuildContext{:dart}`:
 
 ```dart
 // Available presets in JustFluidTypo:

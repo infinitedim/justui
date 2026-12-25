@@ -7,9 +7,9 @@ Sistem spasial JustUI didasarkan pada **kisi 4 piksel** (4px grid system). Pengg
 
 ---
 
-## 1. Katalog Spacing (`JustSpacing`)
+## 1. Katalog Spacing (`JustSpacing{:dart}`)
 
-JustUI menyediakan konstanta numerik waktu kompilasi (`const double`) untuk sembilan tingkat ukuran spasial standar dari skala mikro (`2px`) hingga skala makro vertikal (`64px`).
+JustUI menyediakan konstanta numerik waktu kompilasi (`const double{:dart}`) untuk sembilan tingkat ukuran spasial standar dari skala mikro (`2px`) hingga skala makro vertikal (`64px`).
 
 <SpacingPreview lang="id" />
 
@@ -27,11 +27,11 @@ JustUI menyediakan konstanta numerik waktu kompilasi (`const double`) untuk semb
 
 ---
 
-## 2. Kelas Pembantu Spacer (`JustGap`)
+## 2. Kelas Pembantu Spacer (`JustGap{:dart}`)
 
-Untuk mengurangi boilerplate kode penulisan `SizedBox` manual di dalam struktur widget Flutter (seperti di dalam baris `Row` atau kolom `Column`), JustUI menyediakan kelas pembantu `JustGap`.
+Untuk mengurangi boilerplate kode penulisan `SizedBox{:dart}` manual di dalam struktur widget Flutter (seperti di dalam baris `Row{:dart}` atau kolom `Column{:dart}`), JustUI menyediakan kelas pembantu `JustGap{:dart}`.
 
-Setiap getter di dalam `JustGap` mengembalikan instans `SizedBox` konstan dengan dimensi tinggi (`height`) dan lebar (`width`) yang sama dengan nilai token `JustSpacing` terkait.
+Setiap getter di dalam `JustGap{:dart}` mengembalikan instans `SizedBox{:dart}` konstan dengan dimensi tinggi (`height`) dan lebar (`width`) yang sama dengan nilai token `JustSpacing{:dart}` terkait.
 
 ```dart
 // Spacer writing comparison example:
@@ -56,17 +56,17 @@ Column(
 
 ---
 
-## 3. Utilitas Insets (`JustSpacing.insets()`)
+## 3. Utilitas Insets (`JustSpacing.insets(){:dart}`)
 
 <SpacingInsetsDemo lang="id" />
 
-JustUI menyediakan metode utilitas `JustSpacing.insets()` untuk menyederhanakan pembuatan objek `EdgeInsets` berbasis token tanpa harus menulis konstruktor bawaan Flutter secara manual.
+JustUI menyediakan metode utilitas `JustSpacing.insets(){:dart}` untuk menyederhanakan pembuatan objek `EdgeInsets{:dart}` berbasis token tanpa harus menulis konstruktor bawaan Flutter secara manual.
 
 Metode ini mengevaluasi parameter dengan aturan prioritas sebagai berikut:
 
-1. Jika parameter **`all`** disediakan, metode mengembalikan `EdgeInsets.all(...)`.
-2. Jika parameter horizontal **`h`** atau vertikal **`v`** disediakan, metode mengembalikan `EdgeInsets.symmetric(...)` dengan nilai default `0.0` untuk parameter yang dilewatkan kosong.
-3. Jika tidak ada parameter yang disediakan, mengembalikan `EdgeInsets.zero`.
+1. Jika parameter **`all`** disediakan, metode mengembalikan `EdgeInsets.all(...){:dart}`.
+2. Jika parameter horizontal **`h`** atau vertikal **`v`** disediakan, metode mengembalikan `EdgeInsets.symmetric(...){:dart}` dengan nilai default `0.0` untuk parameter yang dilewatkan kosong.
+3. Jika tidak ada parameter yang disediakan, mengembalikan `EdgeInsets.zero{:dart}`.
 
 ### Gaya Penulisan Shorthand (Dart Dot Shorthand)
 
@@ -93,9 +93,9 @@ Padding(
 
 ---
 
-## 4. Spacing Dinamis (`FluidSpacingScheme`)
+## 4. Spacing Dinamis (`FluidSpacingScheme{:dart}`)
 
-Untuk tata letak yang membutuhkan penyesuaian spasi secara otomatis di layar tablet atau desktop, JustUI menyediakan kelas `FluidSpacingScheme`. Properti ini menskalakan dimensi spasial secara linier berdasarkan lebar viewport saat ini.
+Untuk tata letak yang membutuhkan penyesuaian spasi secara otomatis di layar tablet atau desktop, JustUI menyediakan kelas `FluidSpacingScheme{:dart}`. Properti ini menskalakan dimensi spasial secara linier berdasarkan lebar viewport saat ini.
 
 Penskalaan linier terjadi ketika lebar layar bergerak dari `640px` (`minWidth`) hingga `1024px` (`maxWidth`):
 

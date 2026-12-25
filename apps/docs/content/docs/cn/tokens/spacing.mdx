@@ -7,9 +7,9 @@ JustUI 空间系统建立在 **4 像素网格**（4px grid system）基础之上
 
 ---
 
-## 1. 间距目录（`JustSpacing`）
+## 1. 间距目录（`JustSpacing{:dart}`）
 
-JustUI 为九个标准空间尺寸级别提供了编译期数值常量（`const double`），覆盖从微观尺度（`2px`）到宏观垂直尺度（`64px`）的完整范围。
+JustUI 为九个标准空间尺寸级别提供了编译期数值常量（`const double{:dart}`），覆盖从微观尺度（`2px`）到宏观垂直尺度（`64px`）的完整范围。
 
 <SpacingPreview lang="cn" />
 
@@ -27,11 +27,11 @@ JustUI 为九个标准空间尺寸级别提供了编译期数值常量（`const 
 
 ---
 
-## 2. 间隔辅助类（`JustGap`）
+## 2. 间隔辅助类（`JustGap{:dart}`）
 
-为了减少在 Flutter 组件结构（如 `Row` 或 `Column` 内部）中手写 `SizedBox` 带来的样板代码，JustUI 提供了 `JustGap` 辅助类。
+为了减少在 Flutter 组件结构（如 `Row{:dart}` 或 `Column{:dart}` 内部）中手写 `SizedBox{:dart}` 带来的样板代码，JustUI 提供了 `JustGap{:dart}` 辅助类。
 
-`JustGap` 中的每个 getter 都会返回一个常量 `SizedBox` 实例，其宽高尺寸等于对应的 `JustSpacing` Token 值。
+`JustGap{:dart}` 中的每个 getter 都会返回一个常量 `SizedBox{:dart}` 实例，其宽高尺寸等于对应的 `JustSpacing{:dart}` Token 值。
 
 ```dart
 // Spacer writing comparison example:
@@ -56,17 +56,17 @@ Column(
 
 ---
 
-## 3. 内边距工具方法（`JustSpacing.insets()`）
+## 3. 内边距工具方法（`JustSpacing.insets(){:dart}`）
 
 <SpacingInsetsDemo lang="cn" />
 
-JustUI 提供了 `JustSpacing.insets()` 工具方法，用于基于 Token 简化 `EdgeInsets` 对象的创建，无需手动编写 Flutter 默认构造函数。
+JustUI 提供了 `JustSpacing.insets(){:dart}` 工具方法，用于基于 Token 简化 `EdgeInsets{:dart}` 对象的创建，无需手动编写 Flutter 默认构造函数。
 
 该方法按以下优先级规则解析参数：
 
-1. 如果传入了 **`all`** 参数，方法返回 `EdgeInsets.all(...)`。
-2. 如果传入了水平 **`h`** 或垂直 **`v`** 参数，方法返回 `EdgeInsets.symmetric(...)`，未指定的参数默认为 `0.0`。
-3. 如果未传入任何参数，则返回 `EdgeInsets.zero`。
+1. 如果传入了 **`all`** 参数，方法返回 `EdgeInsets.all(...){:dart}`。
+2. 如果传入了水平 **`h`** 或垂直 **`v`** 参数，方法返回 `EdgeInsets.symmetric(...){:dart}`，未指定的参数默认为 `0.0`。
+3. 如果未传入任何参数，则返回 `EdgeInsets.zero{:dart}`。
 
 ### 简写风格（Dart Dot Shorthand）
 
@@ -93,9 +93,9 @@ Padding(
 
 ---
 
-## 4. 动态间距（`FluidSpacingScheme`）
+## 4. 动态间距（`FluidSpacingScheme{:dart}`）
 
-对于需要在平板或桌面屏幕上自动调整间距的布局，JustUI 提供了 `FluidSpacingScheme` 类。该属性会根据当前视口宽度对空间尺寸进行线性缩放。
+对于需要在平板或桌面屏幕上自动调整间距的布局，JustUI 提供了 `FluidSpacingScheme{:dart}` 类。该属性会根据当前视口宽度对空间尺寸进行线性缩放。
 
 当屏幕宽度从 `640px`（`minWidth`）变化到 `1024px`（`maxWidth`）时，各档位按以下范围线性缩放：
 

@@ -3,9 +3,9 @@ title: 断点
 description: JustBreakpoints 的屏幕宽度断点常量，以及 LayoutBuilder 与 MediaQuery 的响应式示例。
 ---
 
-`JustBreakpoints` 定义了五个编译期宽度阈值（`const double`），让布局和流式令牌方案在统一的尺寸下切换。
+`JustBreakpoints{:dart}` 定义了五个编译期宽度阈值（`const double{:dart}`），让布局和流式令牌方案在统一的尺寸下切换。
 
-## 1. 断点档位（`JustBreakpoints`）
+## 1. 断点档位（`JustBreakpoints{:dart}`）
 
 <BreakpointsPreview lang="cn" />
 
@@ -17,11 +17,11 @@ description: JustBreakpoints 的屏幕宽度断点常量，以及 LayoutBuilder 
 | `xl`  | `1280.0` px | 宽屏桌面显示器         |
 | `xxl` | `1536.0` px | 大屏或高分辨率显示器   |
 
-流式间距（`FluidSpacingScheme`）、流式圆角（`FluidRadiusScheme`）和流式排版（`JustFluidTypo`）均在 `640.0` px（`sm`）至 `1024.0` px（`lg`）之间线性插值。
+流式间距（`FluidSpacingScheme{:dart}`）、流式圆角（`FluidRadiusScheme{:dart}`）和流式排版（`JustFluidTypo{:dart}`）均在 `640.0` px（`sm`）至 `1024.0` px（`lg`）之间线性插值。
 
-## 2. 结合 `LayoutBuilder` 和 `MediaQuery` 使用
+## 2. 结合 `LayoutBuilder{:dart}` 和 `MediaQuery{:dart}` 使用
 
-需要响应父容器宽度时使用 `LayoutBuilder`，需要响应整个窗口宽度时使用 `MediaQuery.sizeOf(context).width`：
+需要响应父容器宽度时使用 `LayoutBuilder{:dart}`，需要响应整个窗口宽度时使用 `MediaQuery.sizeOf(context).width{:dart}`：
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -75,7 +75,7 @@ class AdaptivePane extends StatelessWidget {
 
 ## 3. 组件内置行为
 
-- `JustSidebar` 在屏幕宽度 `<= JustBreakpoints.md`（`768.0` px）时会自动折叠。
-- `JustSeparator.responsive()` 的默认 `breakpoint` 为 `640.0` px（与 `JustBreakpoints.sm` 相同），在 `< 640.0` px 时为水平方向，`>= 640.0` px 时为垂直方向。
+- `JustSidebar{:dart}` 在屏幕宽度 `<= JustBreakpoints.md{:dart}`（`768.0` px）时会自动折叠。
+- `JustSeparator.responsive(){:dart}` 的默认 `breakpoint` 为 `640.0` px（与 `JustBreakpoints.sm{:dart}` 相同），在 `< 640.0` px 时为水平方向，`>= 640.0` px 时为垂直方向。
 
 完整的布局指导、间距网格和流式排版请参阅[响应式设计](../guides/responsive-design)。

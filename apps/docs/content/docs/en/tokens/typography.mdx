@@ -9,16 +9,16 @@ Ink and Paper uses Plus Jakarta Sans for interface text. The built-in type scale
 
 <TypographyPreview lang="en" />
 
-- **Plus Jakarta Sans** (`JustTypo.fontFamily`, Flutter family `PlusJakartaSans`) is used for labels, prose, and numbers. Use `FontFeature.tabularFigures()` when numbers must line up in Flutter, or `tabular-nums` on the web.
-- **IBM Plex Mono** (`JustTypo.monoFontFamily`, Flutter family `IBMPlexMono`) is reserved for code, terminal output, commands, paths, token names, and shortcuts.
+- **Plus Jakarta Sans** (`JustTypo.fontFamily{:dart}`, Flutter family `PlusJakartaSans`) is used for labels, prose, and numbers. Use `FontFeature.tabularFigures(){:dart}` when numbers must line up in Flutter, or `tabular-nums` on the web.
+- **IBM Plex Mono** (`JustTypo.monoFontFamily{:dart}`, Flutter family `IBMPlexMono`) is reserved for code, terminal output, commands, paths, token names, and shortcuts.
 
 `justui init` bundles both families in `assets/fonts/` and registers them in `pubspec.yaml`. Pass `--no-font` to manage your own font assets and family registration.
 
 ---
 
-## 2. Static Typography Scale (`JustTypo`)
+## 2. Static Typography Scale (`JustTypo{:dart}`)
 
-The static typography scale provides compile-time constants (`const TextStyle`) that bind size (`fontSize`), weight (`fontWeight`), line height (`height`), and letter spacing (`letterSpacing`) properties.
+The static typography scale provides compile-time constants (`const TextStyle{:dart}`) that bind size (`fontSize`), weight (`fontWeight`), line height (`height`), and letter spacing (`letterSpacing`) properties.
 
 Below is the complete catalog of JustUI's static typography scale:
 
@@ -38,9 +38,9 @@ Below is the complete catalog of JustUI's static typography scale:
 
 ---
 
-## 3. Fluid Typography (`JustFluidTypography`)
+## 3. Fluid Typography (`JustFluidTypography{:dart}`)
 
-To prevent large-sized text from dominating the mobile device viewport or appearing too small on wide desktop monitors, JustUI provides a **Fluid Typography** system through the `JustFluidTypography` extension.
+To prevent large-sized text from dominating the mobile device viewport or appearing too small on wide desktop monitors, JustUI provides a **Fluid Typography** system through the `JustFluidTypography{:dart}` extension.
 
 This system stretches text size linearly (linear interpolation) between minimum screen width (`minWidth`) and maximum screen width (`maxWidth`).
 
@@ -54,13 +54,13 @@ fontSize = minSize + ((maxSize - minSize) / (maxWidth - minWidth)) * (clampedWid
 
 Where:
 
-- `minWidth` is set by default to `640.0` px (`JustBreakpoints.sm`).
-- `maxWidth` is set by default to `1024.0` px (`JustBreakpoints.lg`).
+- `minWidth` is set by default to `640.0` px (`JustBreakpoints.sm{:dart}`).
+- `maxWidth` is set by default to `1024.0` px (`JustBreakpoints.lg{:dart}`).
 - `clampedWidth` is the current active viewport screen width clamped within the `minWidth` and `maxWidth` range.
 
-### `fluid()` Method
+### `fluid(){:dart}` Method
 
-This extension method on `TextStyle` returns a new instance with a dynamically calculated font size based on the current screen size:
+This extension method on `TextStyle{:dart}` returns a new instance with a dynamically calculated font size based on the current screen size:
 
 ```dart
 // Example of applying fluid to any TextStyle
@@ -80,10 +80,10 @@ Good readability requires line height that is proportional to text size:
 - **Small Text**: Requires more generous line height so the eye can easily read between words without fatigue.
 - **Large Text**: Requires tighter line height so text lines don't feel fragmented and remain visually solid.
 
-JustUI implements this adjustment dynamically through the `.withAdaptiveHeight(context)` method. Its evaluation procedure is:
+JustUI implements this adjustment dynamically through the `.withAdaptiveHeight(context){:dart}` method. Its evaluation procedure is:
 
 1. Takes the base font size (`fontSize`, default: `16.0`).
-2. Applies the user's operating system accessibility text scale (`MediaQuery.textScalerOf(context).scale(baseSize)`).
+2. Applies the user's operating system accessibility text scale (`MediaQuery.textScalerOf(context).scale(baseSize){:dart}`).
 3. Performs the new line height calculation:
    - If the measured font size is **12.0 px or less**, line height is set generous: **`1.6`**.
    - If the measured font size is **36.0 px or greater**, line height is set tight: **`1.15`**.
@@ -91,11 +91,11 @@ JustUI implements this adjustment dynamically through the `.withAdaptiveHeight(c
 
 ---
 
-## 5. Fluid Typography Presets (`JustFluidTypo`)
+## 5. Fluid Typography Presets (`JustFluidTypo{:dart}`)
 
-For ease of implementation, JustUI provides the `JustFluidTypo` helper class presets. This class automatically tracks container screen width and applies fluid calculation along with adaptive line height adjustment instantly.
+For ease of implementation, JustUI provides the `JustFluidTypo{:dart}` helper class presets. This class automatically tracks container screen width and applies fluid calculation along with adaptive line height adjustment instantly.
 
-You simply call the instance function by passing `BuildContext`:
+You simply call the instance function by passing `BuildContext{:dart}`:
 
 ```dart
 // Available presets in JustFluidTypo:

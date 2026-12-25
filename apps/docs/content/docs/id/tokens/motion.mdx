@@ -3,11 +3,11 @@ title: Motion
 description: Token durasi (JustDuration), curve easing (JustCurves), fisika spring (JustSpring), preset JustMotionProfile, dan reduced motion di JustUI.
 ---
 
-JustUI memisahkan durasi gerak, curve, dan fisika spring ke dalam kelas token waktu kompilasi, lalu membungkusnya di `JustMotionProfile` supaya tema bisa menyesuaikan preset dan pengaturan aksesibilitas.
+JustUI memisahkan durasi gerak, curve, dan fisika spring ke dalam kelas token waktu kompilasi, lalu membungkusnya di `JustMotionProfile{:dart}` supaya tema bisa menyesuaikan preset dan pengaturan aksesibilitas.
 
 <MotionPreview lang="id" />
 
-## 1. Durasi (`JustDuration`)
+## 1. Durasi (`JustDuration{:dart}`)
 
 | Token     | Durasi   | Kegunaan Utama                             |
 | :-------- | :------- | :----------------------------------------- |
@@ -19,7 +19,7 @@ JustUI memisahkan durasi gerak, curve, dan fisika spring ke dalam kelas token wa
 
 ### Skala Jarak
 
-Saat elemen berpindah dengan jarak piksel yang berubah-ubah, gunakan `JustDuration.scaleForDistance` untuk menghitung durasi terbatasi berdasarkan kecepatan:
+Saat elemen berpindah dengan jarak piksel yang berubah-ubah, gunakan `JustDuration.scaleForDistance{:dart}` untuk menghitung durasi terbatasi berdasarkan kecepatan:
 
 ```dart
 static Duration scaleForDistance(
@@ -32,22 +32,22 @@ static Duration scaleForDistance(
 
 Nilai `<= 0` mengembalikan `min`. Jarak positif menghitung `(distancePixels / speedPixelsPerMs).round()` dalam milidetik lalu dibatasi antara `min` dan `max`.
 
-## 2. Curve Easing (`JustCurves`)
+## 2. Curve Easing (`JustCurves{:dart}`)
 
-| Token                  | Definisi                       | Peran                                |
-| :--------------------- | :----------------------------- | :----------------------------------- |
-| `emphasized`           | `Cubic(0.2, 0.0, 0.0, 1.0)`    | Gerakan di dalam layar               |
-| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0)`   | Masuk ke viewport                    |
-| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15)`   | Keluar dari viewport                 |
-| `standard`             | `Cubic(0.2, 0.0, 0.0, 1.0)`    | Mikro-interaksi halus                |
-| `standardDecelerate`   | `Cubic(0.0, 0.0, 0.2, 1.0)`    | Transisi masuk yang produktif        |
-| `sharp`                | `Cubic(0.4, 0.0, 0.6, 1.0)`    | Penutupan cepat                      |
-| `spring`               | `Cubic(0.34, 1.56, 0.64, 1.0)` | Easing pegas dengan overshoot rendah |
-| `mechanical`           | `Curves.linear`                | Curve linear untuk `neobrutalism`    |
+| Token                  | Definisi                              | Peran                                |
+| :--------------------- | :------------------------------------ | :----------------------------------- |
+| `emphasized`           | `Cubic(0.2, 0.0, 0.0, 1.0){:dart}`    | Gerakan di dalam layar               |
+| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0){:dart}`   | Masuk ke viewport                    |
+| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15){:dart}`   | Keluar dari viewport                 |
+| `standard`             | `Cubic(0.2, 0.0, 0.0, 1.0){:dart}`    | Mikro-interaksi halus                |
+| `standardDecelerate`   | `Cubic(0.0, 0.0, 0.2, 1.0){:dart}`    | Transisi masuk yang produktif        |
+| `sharp`                | `Cubic(0.4, 0.0, 0.6, 1.0){:dart}`    | Penutupan cepat                      |
+| `spring`               | `Cubic(0.34, 1.56, 0.64, 1.0){:dart}` | Easing pegas dengan overshoot rendah |
+| `mechanical`           | `Curves.linear{:dart}`                | Curve linear untuk `neobrutalism`    |
 
 Alias kompatibilitas mengarah ke curve emphasized: `default_` (`emphasized`), `enter` (`emphasizedDecelerate`), dan `exit` (`emphasizedAccelerate`).
 
-## 3. Fisika Spring (`JustSpring`)
+## 3. Fisika Spring (`JustSpring{:dart}`)
 
 | Token        | Mass  | Stiffness | Damping | Kegunaan Utama                     |
 | :----------- | :---- | :-------- | :------ | :--------------------------------- |
@@ -55,20 +55,20 @@ Alias kompatibilitas mengarah ke curve emphasized: `default_` (`emphasized`), `e
 | `smooth`     | `1.0` | `220.0`   | `25.0`  | Modal, card, dan drag bottom sheet |
 | `expressive` | `1.0` | `180.0`   | `14.0`  | Animasi gestur memantul            |
 
-## 4. Profil Gerak (`JustMotionProfile`)
+## 4. Profil Gerak (`JustMotionProfile{:dart}`)
 
-`JustMotionProfile` menggabungkan `instant`, `fast`, `normal`, `slow`, `slower`, `defaultCurve`, `enter`, `exit`, `spring`, `sharp`, dan `springPhysics`.
+`JustMotionProfile{:dart}` menggabungkan `instant`, `fast`, `normal`, `slow`, `slower`, `defaultCurve`, `enter`, `exit`, `spring`, `sharp`, dan `springPhysics`.
 
 <MotionProfilesTable lang="id" />
 
-`JustMotionProfile.resolve(context)` mengecek `MediaQuery.disableAnimationsOf(context)` dan mengembalikan `JustMotionProfile.reduced` ketika reduced motion aktif. `JustMotionProfile.neobrutalism` juga mengatur `sharp` ke `Curves.linear` dan `spring` ke `Curves.easeOutBack`; `JustMotionProfile.compact` mengatur `spring` ke `Curves.easeOutBack`; `JustMotionProfile.reduced` mengatur semua curve ke `Curves.linear`.
+`JustMotionProfile.resolve(context){:dart}` mengecek `MediaQuery.disableAnimationsOf(context){:dart}` dan mengembalikan `JustMotionProfile.reduced{:dart}` ketika reduced motion aktif. `JustMotionProfile.neobrutalism{:dart}` juga mengatur `sharp` ke `Curves.linear{:dart}` dan `spring` ke `Curves.easeOutBack{:dart}`; `JustMotionProfile.compact{:dart}` mengatur `spring` ke `Curves.easeOutBack{:dart}`; `JustMotionProfile.reduced{:dart}` mengatur semua curve ke `Curves.linear{:dart}`.
 
 ## 5. `context.justMotion` vs `context.justAnimations`
 
-Kedua getter hanya subscribe ke `JustThemeAspect.animations`:
+Kedua getter hanya subscribe ke `JustThemeAspect.animations{:dart}`:
 
-- `context.justAnimations`: mengembalikan `theme.animations`. `JustThemeProvider` sudah memanggil `.resolve(context)` memakai `BuildContext` milik provider, jadi pengaturan reduced motion level atas sudah tercermin di sini.
-- `context.justMotion`: memanggil `justAnimations.resolve(this)` pada `BuildContext` pemanggil. Utamakan `context.justMotion` di widget kamu agar `MediaQuery` lokal dengan `disableAnimations: true` di bawah `JustThemeProvider` tetap beralih ke `JustMotionProfile.reduced`.
+- `context.justAnimations`: mengembalikan `theme.animations`. `JustThemeProvider{:dart}` sudah memanggil `.resolve(context){:dart}` memakai `BuildContext{:dart}` milik provider, jadi pengaturan reduced motion level atas sudah tercermin di sini.
+- `context.justMotion`: memanggil `justAnimations.resolve(this){:dart}` pada `BuildContext{:dart}` pemanggil. Utamakan `context.justMotion` di widget kamu agar `MediaQuery{:dart}` lokal dengan `disableAnimations: true{:dart}` di bawah `JustThemeProvider{:dart}` tetap beralih ke `JustMotionProfile.reduced{:dart}`.
 
 ```dart
 import 'package:flutter/widgets.dart';

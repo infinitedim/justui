@@ -3,9 +3,9 @@ title: Breakpoints
 description: Screen width breakpoint constants in JustBreakpoints with LayoutBuilder and MediaQuery examples.
 ---
 
-`JustBreakpoints` defines five compile-time width thresholds (`const double`) so layouts and fluid token schemes switch at consistent sizes.
+`JustBreakpoints{:dart}` defines five compile-time width thresholds (`const double{:dart}`) so layouts and fluid token schemes switch at consistent sizes.
 
-## 1. Breakpoint Scale (`JustBreakpoints`)
+## 1. Breakpoint Scale (`JustBreakpoints{:dart}`)
 
 <BreakpointsPreview lang="en" />
 
@@ -17,11 +17,11 @@ description: Screen width breakpoint constants in JustBreakpoints with LayoutBui
 | `xl`  | `1280.0` px | Wide desktop monitors                         |
 | `xxl` | `1536.0` px | Large or high-resolution displays             |
 
-Fluid spacing (`FluidSpacingScheme`), fluid radius (`FluidRadiusScheme`), and fluid typography (`JustFluidTypo`) interpolate linearly between `640.0` px (`sm`) and `1024.0` px (`lg`).
+Fluid spacing (`FluidSpacingScheme{:dart}`), fluid radius (`FluidRadiusScheme{:dart}`), and fluid typography (`JustFluidTypo{:dart}`) interpolate linearly between `640.0` px (`sm`) and `1024.0` px (`lg`).
 
-## 2. Usage with `LayoutBuilder` and `MediaQuery`
+## 2. Usage with `LayoutBuilder{:dart}` and `MediaQuery{:dart}`
 
-Use `LayoutBuilder` when a widget should respond to its parent container width, and `MediaQuery.sizeOf(context).width` when it should respond to the full window width:
+Use `LayoutBuilder{:dart}` when a widget should respond to its parent container width, and `MediaQuery.sizeOf(context).width{:dart}` when it should respond to the full window width:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -75,7 +75,7 @@ class AdaptivePane extends StatelessWidget {
 
 ## 3. Built-in Component Behavior
 
-- `JustSidebar` automatically collapses when the screen width is `<= JustBreakpoints.md` (`768.0` px).
-- `JustSeparator.responsive()` switches between horizontal (`< 640.0` px) and vertical (`>= 640.0` px) using a default `breakpoint` of `640.0` px (matching `JustBreakpoints.sm`).
+- `JustSidebar{:dart}` automatically collapses when the screen width is `<= JustBreakpoints.md{:dart}` (`768.0` px).
+- `JustSeparator.responsive(){:dart}` switches between horizontal (`< 640.0` px) and vertical (`>= 640.0` px) using a default `breakpoint` of `640.0` px (matching `JustBreakpoints.sm{:dart}`).
 
 See [Responsive Design](../guides/responsive-design) for full layout guidance, spacing grids, and fluid typography.

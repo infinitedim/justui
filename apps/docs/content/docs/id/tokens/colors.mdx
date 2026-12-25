@@ -9,7 +9,7 @@ Pada mode terang, Ink and Paper memakai warna kertas hangat (`#fbfaf8`) dan tint
 
 - **Surface:** gunakan `canvas` untuk halaman, `surface` untuk konten, `raised` untuk UI mengambang, dan `sunken` untuk area yang menjorok.
 - **Teks dan kontrol:** gunakan `textPrimary`, `textSecondary`, atau `textTertiary` untuk teks. Gunakan `borderControl` untuk batas kontrol, `borderSubtle` untuk pemisah, dan `focusRing` untuk fokus keyboard.
-- **Interaksi:** padukan `inverse` dengan `onInverse` untuk penekanan dengan isian, dan gunakan `selection` untuk konten yang dipilih. Ambil warna tombol dan kontrol khusus preset dari `theme.presetTokens.resolveParts(theme.colors)`.
+- **Interaksi:** padukan `inverse` dengan `onInverse` untuk penekanan dengan isian, dan gunakan `selection` untuk konten yang dipilih. Ambil warna tombol dan kontrol khusus preset dari `theme.presetTokens.resolveParts(theme.colors){:dart}`.
 - **Status:** padukan `error`, `success`, atau `warning` dengan ikon dan label. Gunakan tint yang sesuai sebagai latar. Konten informasi memakai role netral.
 
 ## Referensi tint warm
@@ -62,6 +62,6 @@ class SurfaceBanner extends StatelessWidget {
 
 ## Periksa kombinasi kustom
 
-Gunakan `foreground.isAccessibleAaaWith(background)` untuk memeriksa ambang 7:1 pada teks biasa, dan `foreground.contrastRatioWith(background)` untuk mengukur rasionya. Periksa mode terang dan gelap setelah mengubah warna role.
+Gunakan `foreground.isAccessibleAaaWith(background){:dart}` untuk memeriksa ambang 7:1 pada teks biasa, dan `foreground.contrastRatioWith(background){:dart}` untuk mengukur rasionya. Periksa mode terang dan gelap setelah mengubah warna role.
 
-`JustColorPalette` dan getter role lama sudah deprecated. Lihat [Migrasi ke Ink and Paper](../guides/migrate-ink-and-paper) untuk penggantinya.
+`JustColorPalette{:dart}` dan getter role lama sudah deprecated. Lihat [Migrasi ke Ink and Paper](../guides/migrate-ink-and-paper) untuk penggantinya.
