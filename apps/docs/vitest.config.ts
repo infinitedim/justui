@@ -47,7 +47,6 @@ export default defineConfig({
             'test/assembly-geometry.test.ts',
             'test/docs-navigation.test.ts',
             'test/expect-type.test.ts',
-            'test/flutter-bundle.test.ts',
             'test/flutter-cache-key.test.ts',
             'test/flutter-release.test.ts',
             'test/flutter-scenes.test.ts',
@@ -77,6 +76,7 @@ export default defineConfig({
           setupFiles: [],
           include: [
             'test/env.test.ts',
+            'test/flutter-bundle.test.ts',
             'test/fonts-guard.test.ts',
             'test/robots-sitemap.test.ts',
             'test/security-headers.test.ts',

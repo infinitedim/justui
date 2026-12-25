@@ -127,20 +127,10 @@ store_bundle_cache() {
     log "cache entry ${key} created concurrently; keeping existing entry"
     touch -- "${target}" 2>/dev/null || true
     return 0
-  elif [ ! -e "${target}" ] && [ ! -L "${target}" ]; then
-    # Fallback for mv implementations that do not support -T.
-    if mv -- "${CACHE_STAGE_DIR}" "${target}"; then
-      CACHE_STAGE_DIR=""
-    else
-      rm -rf -- "${CACHE_STAGE_DIR}"
-      CACHE_STAGE_DIR=""
-      log "failed to move staged cache entry ${key}"
-      return 1
-    fi
   else
     rm -rf -- "${CACHE_STAGE_DIR}"
     CACHE_STAGE_DIR=""
-    log "failed to store cache entry ${key}"
+    log "failed to store cache entry ${key} (requires GNU mv -T)"
     return 1
   fi
   if [ -L "${target}" ] || [ ! -d "${target}" ] || [ ! -f "${target}/bundle.json" ]; then
@@ -166,7 +156,10 @@ prune_bundle_cache() {
     [ -e "${entry}" ] || [ -L "${entry}" ] || continue
     [ -L "${entry}" ] && continue
     [ -d "${entry}" ] || continue
-    name="$(basename -- "${entry}")"
+    [ -f "${entry}/bundle.json" ] || continue
+    # Strip prefix without basename command substitution so trailing newlines
+    # are preserved and rejected by is_valid_cache_key.
+    name="${entry#"${CACHE_ROOT}/"}"
     is_valid_cache_key "${name}" || continue
     mtime="$(stat -c '%Y' -- "${CACHE_ROOT}/${name}")"
     entries+=("${mtime} ${name}")
@@ -286,6 +279,10 @@ main() {
   key="$(bun scripts/flutter-cache-key.ts "${version}")"
   if ! is_valid_cache_key "${key}"; then
     log "invalid cache key: ${key}"
+    exit 1
+  fi
+  if [ -L "${CACHE_ROOT}" ]; then
+    log "cache root must not be a symlink: ${CACHE_ROOT}"
     exit 1
   fi
   local cached="${CACHE_ROOT}/${key}"
