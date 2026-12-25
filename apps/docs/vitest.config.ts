@@ -48,6 +48,7 @@ export default defineConfig({
             'test/docs-navigation.test.ts',
             'test/expect-type.test.ts',
             'test/flutter-bundle.test.ts',
+            'test/flutter-cache-key.test.ts',
             'test/flutter-release.test.ts',
             'test/flutter-scenes.test.ts',
             'test/globals-css.test.ts',

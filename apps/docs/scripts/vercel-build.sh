@@ -16,6 +16,7 @@ DOCS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE_DIR="${DOCS_DIR}/public/flutter"
 # Vercel restores .next/cache between builds of the same project.
 CACHE_ROOT="${DOCS_DIR}/.next/cache/flutter-bundle"
+MAX_BUNDLE_CACHE_ENTRIES=3
 SDK_PARENT="${TMPDIR:-/tmp}/justui-flutter-sdk"
 
 log() { printf 'vercel-build: %s\n' "$*"; }
@@ -57,16 +58,147 @@ BUN_SHA256_X64="a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e
 BUN_SHA256_AARCH64="24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159"
 BUN_TMP_DIR=""
 BUN_RUN_DIR=""
+CACHE_STAGE_DIR=""
 
 cleanup_bun_tmp() {
   if [ -n "${BUN_TMP_DIR}" ]; then
-    rm -rf "${BUN_TMP_DIR}"
+    rm -rf -- "${BUN_TMP_DIR}"
   fi
   if [ -n "${BUN_RUN_DIR}" ]; then
-    rm -rf "${BUN_RUN_DIR}"
+    rm -rf -- "${BUN_RUN_DIR}"
   fi
 }
-trap cleanup_bun_tmp EXIT
+
+cleanup_tmp() {
+  cleanup_bun_tmp
+  if [ -n "${CACHE_STAGE_DIR}" ]; then
+    rm -rf -- "${CACHE_STAGE_DIR}"
+  fi
+}
+trap cleanup_tmp EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+is_valid_cache_key() {
+  local key="$1"
+  local LC_ALL=C
+  [ "${#key}" -eq 64 ] && [[ "${key}" =~ ^[0-9a-f]{64}$ ]]
+}
+
+# store_bundle_cache <key>
+store_bundle_cache() {
+  local key="$1"
+  if ! is_valid_cache_key "${key}"; then
+    log "invalid cache key: ${key}"
+    return 1
+  fi
+  if [ -L "${CACHE_ROOT}" ]; then
+    log "cache root must not be a symlink: ${CACHE_ROOT}"
+    return 1
+  fi
+  if [ ! -f "${BUNDLE_DIR}/bundle.json" ]; then
+    log "cannot cache bundle: missing ${BUNDLE_DIR}/bundle.json"
+    return 1
+  fi
+  local target="${CACHE_ROOT}/${key}"
+  mkdir -p -- "${CACHE_ROOT}"
+  if [ -e "${target}" ] || [ -L "${target}" ]; then
+    if [ ! -L "${target}" ] && [ -d "${target}" ] && [ -f "${target}/bundle.json" ]; then
+      log "cache entry ${key} already exists; skipping overwrite"
+      touch -- "${target}" 2>/dev/null || true
+      return 0
+    fi
+    log "existing cache entry ${key} is invalid"
+    return 1
+  fi
+  CACHE_STAGE_DIR="$(mktemp -d "${CACHE_ROOT}/.staging.XXXXXX")"
+  if ! cp -R -- "${BUNDLE_DIR}/." "${CACHE_STAGE_DIR}/" || [ ! -f "${CACHE_STAGE_DIR}/bundle.json" ]; then
+    rm -rf -- "${CACHE_STAGE_DIR}"
+    CACHE_STAGE_DIR=""
+    log "failed to stage cache entry ${key}"
+    return 1
+  fi
+  touch -- "${CACHE_STAGE_DIR}"
+  if mv -T -- "${CACHE_STAGE_DIR}" "${target}" 2>/dev/null; then
+    CACHE_STAGE_DIR=""
+  elif [ ! -L "${target}" ] && [ -d "${target}" ] && [ -f "${target}/bundle.json" ]; then
+    rm -rf -- "${CACHE_STAGE_DIR}"
+    CACHE_STAGE_DIR=""
+    log "cache entry ${key} created concurrently; keeping existing entry"
+    touch -- "${target}" 2>/dev/null || true
+    return 0
+  elif [ ! -e "${target}" ] && [ ! -L "${target}" ]; then
+    # Fallback for mv implementations that do not support -T.
+    if mv -- "${CACHE_STAGE_DIR}" "${target}"; then
+      CACHE_STAGE_DIR=""
+    else
+      rm -rf -- "${CACHE_STAGE_DIR}"
+      CACHE_STAGE_DIR=""
+      log "failed to move staged cache entry ${key}"
+      return 1
+    fi
+  else
+    rm -rf -- "${CACHE_STAGE_DIR}"
+    CACHE_STAGE_DIR=""
+    log "failed to store cache entry ${key}"
+    return 1
+  fi
+  if [ -L "${target}" ] || [ ! -d "${target}" ] || [ ! -f "${target}/bundle.json" ]; then
+    log "stored cache entry ${key} is missing bundle.json"
+    return 1
+  fi
+}
+
+# prune_bundle_cache [keep_key]
+prune_bundle_cache() {
+  local keep_key="${1:-}"
+  if [ -n "${keep_key}" ] && ! is_valid_cache_key "${keep_key}"; then
+    log "invalid keep key for cache prune: ${keep_key}"
+    return 1
+  fi
+  if [ ! -d "${CACHE_ROOT}" ] || [ -L "${CACHE_ROOT}" ]; then
+    return 0
+  fi
+  local entries=()
+  local keep_present=0
+  local entry name mtime
+  for entry in "${CACHE_ROOT}"/*; do
+    [ -e "${entry}" ] || [ -L "${entry}" ] || continue
+    [ -L "${entry}" ] && continue
+    [ -d "${entry}" ] || continue
+    name="$(basename -- "${entry}")"
+    is_valid_cache_key "${name}" || continue
+    mtime="$(stat -c '%Y' -- "${CACHE_ROOT}/${name}")"
+    entries+=("${mtime} ${name}")
+    if [ -n "${keep_key}" ] && [ "${name}" = "${keep_key}" ]; then
+      keep_present=1
+    fi
+  done
+  if [ "${#entries[@]}" -eq 0 ]; then
+    return 0
+  fi
+  local max_others="${MAX_BUNDLE_CACHE_ENTRIES}"
+  if [ "${keep_present}" -eq 1 ]; then
+    max_others=$((MAX_BUNDLE_CACHE_ENTRIES - 1))
+  fi
+  if [ "${max_others}" -lt 0 ]; then
+    max_others=0
+  fi
+  local sorted kept_others=0 _mtime
+  sorted="$(printf '%s\n' "${entries[@]}" | LC_ALL=C sort -k1,1nr -k2,2)"
+  while read -r _mtime name; do
+    [ -n "${name}" ] || continue
+    is_valid_cache_key "${name}" || continue
+    if [ -n "${keep_key}" ] && [ "${name}" = "${keep_key}" ]; then
+      continue
+    fi
+    if [ "${kept_others}" -lt "${max_others}" ]; then
+      kept_others=$((kept_others + 1))
+      continue
+    fi
+    rm -rf -- "${CACHE_ROOT}/${name}"
+  done <<< "${sorted}"
+}
 
 # Vercel ignores packageManager for Bun and runs its container's Bun 1.x.
 # Cache the official zip, verify its pinned SHA-256 on both cache miss and
@@ -152,20 +284,24 @@ main() {
   fi
   log "Flutter ${version} (from .fvmrc via releases_linux.json)"
   key="$(bun scripts/flutter-cache-key.ts "${version}")"
+  if ! is_valid_cache_key "${key}"; then
+    log "invalid cache key: ${key}"
+    exit 1
+  fi
   local cached="${CACHE_ROOT}/${key}"
-  if [ -f "${cached}/bundle.json" ]; then
+  if [ ! -L "${cached}" ] && [ -d "${cached}" ] && [ -f "${cached}/bundle.json" ]; then
     log "cache hit ${key}"
-    rm -rf "${BUNDLE_DIR}"
-    mkdir -p "$(dirname "${BUNDLE_DIR}")"
-    cp -R "${cached}" "${BUNDLE_DIR}"
+    rm -rf -- "${BUNDLE_DIR}"
+    mkdir -p -- "$(dirname "${BUNDLE_DIR}")"
+    cp -R -- "${cached}" "${BUNDLE_DIR}"
+    touch -- "${cached}" 2>/dev/null || true
   else
     log "cache miss ${key}"
     ensure_tools
     install_sdk "${version}" "${url}" "${sha}"
     bun scripts/build-flutter.ts
-    rm -rf "${CACHE_ROOT}"
-    mkdir -p "${CACHE_ROOT}"
-    cp -R "${BUNDLE_DIR}" "${cached}"
+    store_bundle_cache "${key}"
+    prune_bundle_cache "${key}"
   fi
   # Checks the file list, every SHA-256 against bundle.json and the budget,
   # so a corrupted cache entry fails the build too.
@@ -173,4 +309,6 @@ main() {
   bun run build
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
