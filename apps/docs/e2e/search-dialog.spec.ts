@@ -22,7 +22,7 @@ test.describe('Search dialog', () => {
   test('Escape closes the dialog and returns focus, with no leftover dialog', async ({
     page,
   }) => {
-    await page.goto('/id');
+    await page.goto('/id', { waitUntil: 'networkidle' });
 
     await page.keyboard.press('Control+k');
     await expect(page.getByRole('dialog')).toHaveCount(1);

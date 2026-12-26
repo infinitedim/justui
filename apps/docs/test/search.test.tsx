@@ -7,8 +7,9 @@ const mockSetSearch = vi.fn();
 const mockQueryData: { data: 'empty' | Array<{ title: string }> } = {
   data: 'empty',
 };
+const mockSearchValue = { value: 'test query' };
 const mockUseDocsSearch = vi.fn(() => ({
-  search: 'test query',
+  search: mockSearchValue.value,
   setSearch: mockSetSearch,
   query: mockQueryData,
 }));
@@ -57,14 +58,24 @@ vi.mock('fumadocs-ui/components/dialog/search', () => ({
       onChange={(e) => mockSetSearch(e.target.value)}
     />
   ),
+  SearchDialogFooter: ({
+    children,
+    className,
+  }: React.PropsWithChildren<{ className?: string }>) => (
+    <div data-testid="search-footer" className={className}>
+      {children}
+    </div>
+  ),
   SearchDialogList: ({
     items,
   }: {
-    items?: Array<{ title: string }> | null;
+    items?: Array<{ title?: string; content?: string }> | null;
   }) => (
     <div data-testid="search-list">
       {items
-        ? items.map((item, idx) => <div key={idx}>{item.title}</div>)
+        ? items.map((item, idx) => (
+            <div key={idx}>{item.title ?? item.content}</div>
+          ))
         : 'No items'}
     </div>
   ),
@@ -131,5 +142,22 @@ describe('CustomSearchDialog Component', () => {
     );
     // Restore default
     mockQueryData.data = 'empty';
+  });
+
+  it('shows localized quick links and keyboard hints when query is empty', () => {
+    mockSearchValue.value = '';
+    mockQueryData.data = 'empty';
+    render(
+      <CustomSearchDialog open={true} onOpenChange={() => {}} lang="id" />
+    );
+    const list = screen.getByTestId('search-list');
+    expect(list).toHaveTextContent('Instalasi');
+    expect(list).toHaveTextContent('Mulai Cepat');
+    expect(list).toHaveTextContent('Preset');
+    const footer = screen.getByTestId('search-footer');
+    expect(footer).toHaveTextContent('Navigasi');
+    expect(footer).toHaveTextContent('Buka');
+    expect(footer).toHaveTextContent('Tutup');
+    mockSearchValue.value = 'test query';
   });
 });
