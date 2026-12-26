@@ -90,3 +90,44 @@ describe('Playground rapid configuration updates', () => {
     });
   });
 });
+
+describe('Playground rapid prop coalescing', () => {
+  it('keeps the live view visible and coalesces intermediate props while dragging rapidly', async () => {
+    vi.stubGlobal('IntersectionObserver', VisibleObserver);
+    vi.stubGlobal('ResizeObserver', WideStageObserver);
+    const fake = installFakeFlutter({ reuseEngine: true });
+    const { container } = render(<ButtonPlayground />);
+    const part = container.querySelector('[data-live-part]');
+    await waitFor(() => expect(part).toHaveAttribute('data-state', 'live'), {
+      interval: 5,
+    });
+    let finishFirst: () => void = () => {};
+    fake.controller.update.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishFirst = resolve;
+      })
+    );
+    const label = screen.getByRole('textbox', { name: 'Label' });
+    fireEvent.change(label, { target: { value: 'Step1' } });
+    await waitFor(() => expect(fake.controller.update).toHaveBeenCalledTimes(1), {
+      interval: 5,
+    });
+    expect(part).toHaveAttribute('data-state', 'live');
+
+    fireEvent.change(label, { target: { value: 'Step2' } });
+    fireEvent.change(label, { target: { value: 'Step3' } });
+    fireEvent.change(label, { target: { value: 'Step4' } });
+    expect(part).toHaveAttribute('data-state', 'live');
+
+    await act(async () => finishFirst());
+    await waitFor(() => expect(fake.controller.update).toHaveBeenCalledTimes(2), {
+      interval: 5,
+    });
+    expect(fake.controller.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        props: expect.objectContaining({ label: 'Step4' }),
+      })
+    );
+    expect(part).toHaveAttribute('data-state', 'live');
+  });
+});

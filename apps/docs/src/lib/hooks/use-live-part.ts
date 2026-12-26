@@ -13,7 +13,17 @@ const NEAR_MARGIN = '200px';
 /** Keep a view that left the viewport this long (scrolling back is common). */
 const REMOVE_DELAY_MS = 3000;
 
-/** What a view shows; the live view is shown only when it matches. */
+interface ViewCallbacks {
+  onMounted: (view: LiveView, mountedWith: ViewConfig) => void;
+  onUnmounted: () => void;
+  onApplied: (appliedKey: string, appliedAppearance: string) => void;
+  onFailed: () => void;
+}
+
+function appearanceKey(config: ViewConfig): string {
+  return JSON.stringify([config.preset, config.theme, config.locale]);
+}
+
 function configKey(config: ViewConfig): string {
   return JSON.stringify([
     config.preset,
@@ -34,68 +44,84 @@ function onIdle(run: () => void): () => void {
   return () => window.clearTimeout(id);
 }
 
-/** Serializes patches for each view, coalescing superseded configurations. */
+/** Keeps at most one patch in flight per view, coalescing rapid updates to the latest config. */
 function useViewUpdates(
   view: LiveView | null,
   key: string,
   shownKey: string | null,
   enabled: boolean,
   latest: RefObject<ViewConfig>,
-  acknowledge: (key: string) => void
+  callbacks: RefObject<ViewCallbacks>
 ): void {
-  const queue = useRef<{ view: LiveView; pending: Promise<void> } | null>(null);
-  useEffect(() => {
-    if (!enabled || !view || shownKey === key) return undefined;
-    let stale = false;
-    const { preset, theme, locale, strings, props } = latest.current;
-    const previous =
-      queue.current?.view === view ? queue.current.pending : Promise.resolve();
-    const pending = previous.then(async () => {
-      if (stale) return undefined;
-      try {
-        await view.update({ preset, theme, locale, strings, props });
-      } catch {
-        // A failed controller update keeps the matching React fallback shown.
-        return undefined;
-      }
-      if (!stale) acknowledge(key);
-      return undefined;
-    });
-    queue.current = { view, pending };
-    return () => {
-      stale = true;
-    };
-  }, [view, key, shownKey, enabled, latest, acknowledge]);
-}
-
-/**
- * Mounts a Flutter view into [host] while [wrapper] is near the viewport
- * and keeps it in sync with [config]. Returns true while the view is
- * mounted and shows the current config; callers show the fallback
- * otherwise. Browsers that cannot run the bundle never load it.
- */
-export function useLivePart(
-  wrapper: RefObject<HTMLElement | null>,
-  host: RefObject<HTMLElement | null>,
-  config: ViewConfig,
-  enabled = true
-): boolean {
-  const [view, setView] = useState<LiveView | null>(null);
-  const [shownKey, setShownKey] = useState<string | null>(null);
-  const latest = useRef(config);
-  const key = configKey(config);
-  const scene = config.scene;
-  const [desiredKey, setDesiredKey] = useState(key);
-  // Returning to a previous key does not acknowledge it while a patch is pending.
-  if (desiredKey !== key) {
-    setDesiredKey(key);
-    setShownKey(null);
-  }
-
-  useEffect(() => {
-    latest.current = config;
+  const state = useRef<{
+    view: LiveView | null;
+    inFlight: boolean;
+    dirty: boolean;
+    active: boolean;
+  }>({
+    view: null,
+    inFlight: false,
+    dirty: false,
+    active: false,
   });
 
+  useEffect(() => {
+    const slot = state.current;
+    slot.active = true;
+    return () => {
+      slot.active = false;
+    };
+  }, [view, enabled]);
+
+  useEffect(() => {
+    if (!enabled || !view || shownKey === key) return;
+    const slot = state.current;
+    if (slot.view !== view) {
+      slot.view = view;
+      slot.inFlight = false;
+      slot.dirty = false;
+    }
+    slot.dirty = true;
+    if (slot.inFlight) return;
+
+    const flush = async (): Promise<void> => {
+      slot.inFlight = true;
+      while (slot.dirty && slot.active && slot.view === view) {
+        slot.dirty = false;
+        const next = latest.current;
+        const nextKey = configKey(next);
+        const nextAppearance = appearanceKey(next);
+        try {
+          await view.update({
+            preset: next.preset,
+            theme: next.theme,
+            locale: next.locale,
+            strings: next.strings,
+            props: next.props,
+          });
+        } catch {
+          // A failed controller update drops back to the matching React fallback.
+          if (slot.active && slot.view === view) callbacks.current.onFailed();
+          break;
+        }
+        if (slot.active && slot.view === view && !slot.dirty) {
+          callbacks.current.onApplied(nextKey, nextAppearance);
+        }
+      }
+      slot.inFlight = false;
+    };
+    void flush();
+  }, [view, key, shownKey, enabled, latest, callbacks]);
+}
+
+function useViewMount(
+  wrapper: RefObject<HTMLElement | null>,
+  host: RefObject<HTMLElement | null>,
+  scene: string,
+  enabled: boolean,
+  latest: RefObject<ViewConfig>,
+  callbacks: RefObject<ViewCallbacks>
+): void {
   useEffect(() => {
     const box = wrapper.current;
     const target = host.current;
@@ -120,15 +146,13 @@ export function useLivePart(
           return;
         }
         current = result.value;
-        setView(current);
-        setShownKey(configKey(mountedWith));
+        callbacks.current.onMounted(current, mountedWith);
       })();
     };
     const unmount = () => {
       current?.remove();
       current = null;
-      setView(null);
-      setShownKey(null);
+      callbacks.current.onUnmounted();
     };
     const observer = new IntersectionObserver(
       (entries) => {
@@ -153,9 +177,62 @@ export function useLivePart(
       lifecycle.abort();
       unmount();
     };
-  }, [wrapper, host, scene, enabled]);
+  }, [wrapper, host, scene, enabled, latest, callbacks]);
+}
 
-  useViewUpdates(view, key, shownKey, enabled, latest, setShownKey);
+/**
+ * Mounts a Flutter view into [host] while [wrapper] is near the viewport
+ * and keeps it in sync with [config]. Keeps the live view visible across
+ * prop edits while coalescing rapid updates, and falls back to React for
+ * theme/preset/locale switches or failed updates.
+ */
+export function useLivePart(
+  wrapper: RefObject<HTMLElement | null>,
+  host: RefObject<HTMLElement | null>,
+  config: ViewConfig,
+  enabled = true
+): boolean {
+  const [view, setView] = useState<LiveView | null>(null);
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const [shownAppearance, setShownAppearance] = useState<string | null>(null);
+  const latest = useRef(config);
+  const key = configKey(config);
+  const appearance = appearanceKey(config);
+  const [desiredAppearance, setDesiredAppearance] = useState(appearance);
+  // Fall back until Flutter paints a new preset, theme, or locale.
+  if (desiredAppearance !== appearance) {
+    setDesiredAppearance(appearance);
+    setShownAppearance(null);
+    setShownKey(null);
+  }
 
-  return enabled && view !== null && shownKey === key;
+  const callbacks = useRef<ViewCallbacks>({
+    onMounted: (next, mountedWith) => {
+      setView(next);
+      setShownKey(configKey(mountedWith));
+      setShownAppearance(appearanceKey(mountedWith));
+    },
+    onUnmounted: () => {
+      setView(null);
+      setShownKey(null);
+      setShownAppearance(null);
+    },
+    onApplied: (nextKey, nextAppearance) => {
+      setShownKey(nextKey);
+      setShownAppearance(nextAppearance);
+    },
+    onFailed: () => {
+      setShownKey(null);
+      setShownAppearance(null);
+    },
+  });
+
+  useEffect(() => {
+    latest.current = config;
+  });
+
+  useViewMount(wrapper, host, config.scene, enabled, latest, callbacks);
+  useViewUpdates(view, key, shownKey, enabled, latest, callbacks);
+
+  return enabled && view !== null && shownAppearance === appearance;
 }
