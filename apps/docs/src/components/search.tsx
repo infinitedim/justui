@@ -80,7 +80,7 @@ function restoreOpener(
 const CONTENT_CLASS =
   'fumadocs-theme border-border-control bg-card text-foreground *:not-first:border-border-subtle max-w-2xl rounded-(--just-radius-lg) border shadow-none';
 const LIST_CLASS =
-  '[&_::highlight(fd-search)]:bg-inverse [&_::highlight(fd-search)]:text-on-inverse [&_::highlight(fd-search)]:no-underline [&_code]:text-xs [&_strong]:font-medium box-content [&>#fd-search-list]:max-h-100 [&>#fd-search-list]:scroll-py-3 [&>#fd-search-list]:p-3';
+  '[&_::highlight(fd-search)]:bg-(--just-selection) [&_::highlight(fd-search)]:text-foreground [&_::highlight(fd-search)]:no-underline [&_code]:text-xs [&_strong]:font-medium box-content [&>#fd-search-list]:max-h-100 [&>#fd-search-list]:scroll-py-3 [&>#fd-search-list]:p-3';
 
 function useRecentsOnOpen(open: boolean) {
   const [recents, setRecents] = useState<readonly RecentSearchItem[]>([]);
