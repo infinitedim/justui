@@ -2,6 +2,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
+import 'package:just_ui_core/src/components/card/just_card.dart';
 import 'package:just_ui_core/src/components/carousel/just_carousel.dart';
 import 'package:just_ui_core/src/components/progress/just_progress.dart';
 import 'package:just_ui_core/src/components/progress/just_progress_variants.dart';
@@ -71,6 +72,61 @@ void main() {
       expect(find.text('1 / 4'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'carousel inside dots keep clear spacing from card border ($combo)',
+      (WidgetTester tester) async {
+        await pumpScene(
+          tester,
+          scene: 'carousel',
+          preset: preset,
+          mode: mode,
+          size: const Size(352, 376),
+          props: const <String, Object>{
+            'indicator': 'dots',
+            'indicatorPosition': 'inside',
+            'count': 3,
+          },
+        );
+        final Rect cardRect = tester.getRect(find.byType(JustCard));
+        final Rect indicatorRect = tester.getRect(find.byType(Wrap));
+        expect(
+          cardRect.bottom - indicatorRect.bottom,
+          greaterThanOrEqualTo(12.0),
+        );
+      },
+    );
+
+    testWidgets(
+      'carousel inside fraction keeps clear spacing from card border ($combo)',
+      (WidgetTester tester) async {
+        await pumpScene(
+          tester,
+          scene: 'carousel',
+          preset: preset,
+          mode: mode,
+          size: const Size(352, 376),
+          props: const <String, Object>{
+            'indicator': 'fraction',
+            'indicatorPosition': 'inside',
+            'count': 3,
+          },
+        );
+        final Rect cardRect = tester.getRect(find.byType(JustCard));
+        final Rect indicatorRect = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('1 / 3'),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        expect(
+          cardRect.bottom - indicatorRect.bottom,
+          greaterThanOrEqualTo(12.0),
+        );
+      },
+    );
 
     testWidgets(
       'progress preserves catalog demo when props are empty ($combo)',

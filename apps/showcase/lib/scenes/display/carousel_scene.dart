@@ -1,5 +1,6 @@
 // ignore_for_file: implementation_imports
 import 'package:flutter/widgets.dart';
+import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/card/just_card.dart';
 import 'package:just_ui_core/src/components/card/just_card_style.dart';
 import 'package:just_ui_core/src/components/carousel/just_carousel.dart';
@@ -48,10 +49,11 @@ Widget carouselScene(BuildContext context, SceneContext scene) {
       ),
     );
   }
-  return _playgroundCarousel(look, scene, template);
+  return _playgroundCarousel(context, look, scene, template);
 }
 
 Widget _playgroundCarousel(
+  BuildContext context,
   DisplayLook look,
   SceneContext scene,
   String template,
@@ -79,6 +81,21 @@ Widget _playgroundCarousel(
   final bool hasInside = position == .inside && indicator != .none;
   final bool hasOutside = position == .outside && indicator != .none;
   final double slideHeight = hasInside ? _insideSlideHeight : _slideHeight;
+  final JustCarousel carousel = JustCarousel(
+    loop: props.flag('loop'),
+    indicator: indicator,
+    indicatorPosition: position,
+    indicatorSemanticsLabel: scene.strings.text('slideAria'),
+    transition: transition,
+    showArrows: showArrows,
+    autoScroll: props.flag('autoPlay') ? const JustCarouselAutoScroll() : null,
+    style: const JustCarouselStyle(
+      indicatorSize: 10,
+      activeIndicatorSize: 10,
+      indicatorSpacing: 6,
+    ),
+    children: _buildSlides(look, template, count, slideHeight, hasInside),
+  );
   return _carouselFrame(
     label: scene.strings.text('slidesLabel'),
     width: showArrows ? 260 : 200 + _shadowRoom.horizontal,
@@ -86,22 +103,29 @@ Widget _playgroundCarousel(
         slideHeight +
         _shadowRoom.vertical +
         (hasOutside ? _playgroundIndicatorHeight : 0),
-    child: JustCarousel(
-      loop: props.flag('loop'),
-      indicator: indicator,
-      indicatorPosition: position,
-      indicatorSemanticsLabel: scene.strings.text('slideAria'),
-      transition: transition,
-      showArrows: showArrows,
-      autoScroll: props.flag('autoPlay')
-          ? const JustCarouselAutoScroll()
-          : null,
-      style: const JustCarouselStyle(
-        indicatorSize: 10,
-        activeIndicatorSize: 10,
-        indicatorSpacing: 6,
+    child: hasInside
+        ? _framedCarousel(context, look, slideHeight, carousel)
+        : carousel,
+  );
+}
+
+Widget _framedCarousel(
+  BuildContext context,
+  DisplayLook look,
+  double slideHeight,
+  Widget carousel,
+) {
+  final BorderRadius radius = look.tokens.resolveBorderRadius(
+    context.justRadius,
+  );
+  return Padding(
+    padding: _shadowRoom,
+    child: JustCard(
+      style: const JustCardStyle(padding: .zero),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: SizedBox(height: slideHeight - 2 * look.line, child: carousel),
       ),
-      children: _buildSlides(look, template, count, slideHeight, hasInside),
     ),
   );
 }
@@ -114,13 +138,23 @@ List<Widget> _buildSlides(
   bool hasInside,
 ) => <Widget>[
   for (int index = 1; index <= count; index++)
-    _slide(
-      look,
-      slideLabel(template, index, count),
-      slideHeight,
-      hasInside ? 24 : 0,
-    ),
+    hasInside
+        ? _plainSlide(slideLabel(template, index, count))
+        : _slide(look, slideLabel(template, index, count), slideHeight, 0),
 ];
+
+Widget _plainSlide(String label) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 32),
+    child: Center(
+      child: Text(
+        label,
+        overflow: .ellipsis,
+        style: const TextStyle(fontSize: 14, fontWeight: .w600),
+      ),
+    ),
+  );
+}
 
 Widget _carouselFrame({
   required String label,

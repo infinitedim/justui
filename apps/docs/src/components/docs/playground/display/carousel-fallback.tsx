@@ -77,7 +77,7 @@ function CarouselSlideCard({
         kitSurface,
         'text-ip-text-primary relative flex items-center justify-center text-sm font-semibold shadow-(--ip-shadow-md)',
         config.showArrows ? 'w-64' : 'w-50',
-        inside && config.indicator !== 'none' ? 'h-28 pb-7' : 'h-18'
+        inside && config.indicator !== 'none' ? 'h-28 pb-9' : 'h-18'
       )}
     >
       {config.showArrows ? (
@@ -100,7 +100,7 @@ function CarouselSlideCard({
         {slideText}
       </span>
       {inside ? (
-        <div className="absolute inset-x-0 bottom-2 flex justify-center">
+        <div className="absolute inset-x-0 bottom-3 flex justify-center">
           {indicators}
         </div>
       ) : null}
