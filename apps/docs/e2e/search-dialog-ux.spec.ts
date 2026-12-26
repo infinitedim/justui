@@ -41,6 +41,22 @@ test.describe('Search dialog overlay, index purity, and clear', () => {
 
     await expect(dialog.getByText('Get started')).toBeVisible();
     await expect(dialog.getByText('Components').last()).toBeVisible();
+    await expect(dialog.locator('[data-search-item-highlight]')).toHaveCount(1);
+
+    const tableOption = dialog.getByRole('option', { name: 'Table' });
+    await tableOption.hover();
+    await expect(
+      dialog.getByRole('button', { name: /justui add table/ })
+    ).toBeVisible();
+    const withCopyHeight = (await dialog.boundingBox())?.height;
+    const formsOption = dialog.getByRole('option', { name: 'Forms' });
+    await formsOption.hover();
+    await expect(
+      dialog.getByRole('button', { name: /justui add/ })
+    ).toHaveCount(0);
+    const withoutCopyHeight = (await dialog.boundingBox())?.height;
+    expect(withoutCopyHeight).toBe(withCopyHeight);
+
     expect(await findRawJsxLeaks(page)).toEqual([]);
 
     const input = dialog.getByRole('combobox');

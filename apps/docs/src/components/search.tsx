@@ -27,6 +27,7 @@ import {
   SearchHeaderBar,
   SearchScopeBar,
 } from '@/components/docs/search/search-dialog-parts';
+import { useSearchItemHighlight } from '@/components/docs/search/use-search-item-highlight';
 import { isLocale } from '@/lib/helpers/i18n';
 import {
   pushRecentSearch,
@@ -88,6 +89,11 @@ function useRecentsOnOpen(open: boolean) {
     if (open) setRecents(readRecentSearches());
   }, [open]);
   return [recents, setRecents] as const;
+}
+
+function SearchHighlightMount({ contentRef }: { contentRef: React.RefObject<HTMLElement | null> }) {
+  useSearchItemHighlight(contentRef);
+  return null;
 }
 
 function SearchDialogBody(p: {
@@ -182,6 +188,7 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
         onCloseAutoFocus={(event) => restoreOpener(opener, event)}
         className={CONTENT_CLASS}
       >
+        <SearchHighlightMount contentRef={contentRef} />
         <SearchDialogBody
           activeLocale={activeLocale}
           copy={copy}

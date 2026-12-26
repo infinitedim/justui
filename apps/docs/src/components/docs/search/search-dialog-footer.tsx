@@ -188,7 +188,7 @@ export function SearchFooterBar({
         command === null && 'max-sm:hidden'
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
         {hasItems ? (
           <div className="items-center gap-3 max-sm:hidden sm:flex">
             <KeyHint keys={arrows} label={copy.hints.navigate} />

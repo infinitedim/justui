@@ -55,7 +55,7 @@ export function RecentSearchList({
                 void router.push(entry.url);
                 onOpenChange(false);
               }}
-              className="hover:bg-hover text-foreground flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-(--just-radius-md) px-2.5 py-1.5 text-sm font-medium"
+              className="hover:bg-hover text-foreground flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-(--just-radius-md) px-2.5 py-1.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none"
             >
               <Clock
                 className="text-tertiary size-4 shrink-0"

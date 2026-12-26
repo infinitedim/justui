@@ -100,7 +100,7 @@ function SearchTableRowContent({ item }: { item: SearchItemType }) {
 }
 
 const ACTIVE_ROW_CLASS =
-  'rounded-(--just-radius-md) aria-selected:bg-hover aria-selected:ring-1 aria-selected:ring-inset aria-selected:ring-border-control';
+  'rounded-(--just-radius-md) text-secondary aria-selected:bg-hover aria-selected:text-foreground transition-colors duration-150 motion-reduce:transition-none';
 
 function EmptySearchRow(p: {
   item: SearchItemType;
@@ -124,10 +124,8 @@ function EmptySearchRow(p: {
         onClick={p.onClick}
         className={`flex min-w-0 items-center gap-2 text-sm ${ACTIVE_ROW_CLASS}`}
       >
-        <Icon className="text-tertiary size-4 shrink-0" aria-hidden="true" />
-        <span className="text-foreground truncate font-medium">
-          {p.meta.label}
-        </span>
+        <Icon className="size-4 shrink-0" aria-hidden="true" />
+        <span className="truncate font-medium">{p.meta.label}</span>
       </SearchDialogListItem>
     </Fragment>
   );

@@ -305,6 +305,34 @@ body {
     opacity 150ms ease-out;
 }
 
+/* Reuse the same sliding bg-hover pill motion inside the docs search listbox. */
+.fumadocs-theme #fd-search-list[data-search-highlight-ready] {
+  position: relative;
+  isolation: isolate;
+}
+
+.fumadocs-theme #fd-search-list [data-search-item-highlight] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--just-radius-md);
+  background-color: var(--just-hover-fill);
+  opacity: 0;
+  transition:
+    transform 180ms ease-out,
+    height 180ms ease-out,
+    opacity 150ms ease-out;
+}
+
+.fumadocs-theme #fd-search-list[data-search-highlight-ready] [role='option'] {
+  position: relative;
+  z-index: 1;
+  background-color: transparent;
+  transition: color 150ms ease-out;
+}
+
 .fumadocs-theme
   :is(#nd-sidebar, #nd-sidebar-mobile)
   [data-radix-scroll-area-viewport]
@@ -398,6 +426,8 @@ body {
   .fumadocs-theme
     :is(#nd-sidebar, #nd-sidebar-mobile)
     [data-sidebar-item-highlight],
+  .fumadocs-theme #fd-search-list [data-search-item-highlight],
+  .fumadocs-theme #fd-search-list[data-search-highlight-ready] [role='option'],
   .fumadocs-theme :is(#nd-sidebar, #nd-sidebar-mobile) a[data-active],
   .fumadocs-theme :is(#nd-sidebar, #nd-sidebar-mobile) button[aria-expanded] {
     transition: none;
