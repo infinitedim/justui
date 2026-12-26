@@ -42,6 +42,8 @@ const COLOR_ALLOWANCES: Array<{
       /\b(?:bg|text|border)-(?:\(--ip-part-danger-[a-z-]+\)|(?:ip-)?(?:success|warning|error|info|destructive)(?:-[a-z-]+)?\b)/g,
     counts: {
       'components/atoms/status-message/status-message.tsx': 3,
+      // Form validation state demo pairs error/success tokens with icons and text.
+      'components/docs/guides/form-validation-demo.tsx': 5,
       'components/docs/just-button-preview.tsx': 2,
       // Invalid editable playground drafts use the documented error border.
       'components/docs/playground/controls.tsx': 1,
@@ -83,6 +85,9 @@ const COLOR_ALLOWANCES: Array<{
  */
 const MONO_ALLOWED: Record<string, number> = {
   'components/docs/checkout-demo-parts.tsx': 1,
+  'components/docs/guides/preset-compare.tsx': 3,
+  'components/docs/guides/tint-preview.tsx': 2,
+  'components/docs/guides/touch-target-overlay.tsx': 1,
   'components/docs/highlight.tsx': 1,
   'components/docs/playground/display/skeleton-fallback.tsx': 1,
   'components/docs/playground/layout/scroll-area-fallback.tsx': 1,

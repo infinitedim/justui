@@ -97,6 +97,7 @@ export default defineConfig({
             'test/color-role-table.test.tsx',
             'test/cut-deal.test.ts',
             'test/flutter-tab-stop.test.ts',
+            'test/guides-components.test.tsx',
             'test/html-lang.test.tsx',
             'test/kit-parts.test.tsx',
             'test/lib.test.tsx',

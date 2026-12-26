@@ -1,7 +1,15 @@
 import defaultMdxComponents from 'fumadocs-ui/mdx';
+import { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
+import { Step, Steps } from 'fumadocs-ui/components/steps';
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import { CheckoutDemo } from '@/components/docs/checkout-demo';
 import { ColorRoleTable } from '@/components/docs/color-role-table';
+import {
+  FormValidationDemo,
+  PresetCompare,
+  TintPreview,
+  TouchTargetOverlay,
+} from '@/components/docs/guides';
 import { ComponentPlayground } from '@/components/docs/playground/component-playground';
 import { BreakpointsPreview } from '@/components/docs/tokens/breakpoints-preview';
 import { MotionPreview } from '@/components/docs/tokens/motion-preview';
@@ -50,6 +58,14 @@ export const mdxComponents = {
   GetStartedLinks,
   Tabs,
   Tab,
+  Steps,
+  Step,
+  Accordions,
+  Accordion,
+  PresetCompare,
+  TintPreview,
+  TouchTargetOverlay,
+  FormValidationDemo,
   ComponentPlayground,
   CheckoutDemo,
   ColorRoleTable,

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 const DOCS_ROOT = path.resolve(import.meta.dirname, '../content/docs');
 
@@ -106,7 +107,7 @@ describe('non-component MDX content guards', () => {
     const andaMatches: Array<string> = [];
     const fillerMatches: Array<string> = [];
     const fillerPattern =
-      /\b(seamless|unlock|revolutionary|next-level|effortless)\b/i;
+      /\b(seamless\w*|unlock\w*|revolutionar\w*|next-level|effortless\w*|supercharg\w*|beautifully crafted)\b/i;
 
     for (const relPath of idFiles) {
       const content = readMdx('id', relPath);
@@ -174,5 +175,101 @@ describe('non-component MDX content guards', () => {
     expect(
       findInvalidCliCommands({ en: enFiles, id: idFiles, cn: cnFiles })
     ).toEqual([]);
+  });
+});
+
+function normalizeGuidesPages(pages: Array<string>): Array<string> {
+  return pages.map((entry) =>
+    /^---.+---$/.test(entry) ? '---SEPARATOR---' : entry
+  );
+}
+
+describe('guides MDX and metadata guards', () => {
+  const enFiles = collectNonComponentMdx('en');
+  const idFiles = collectNonComponentMdx('id');
+  const cnFiles = collectNonComponentMdx('cn');
+
+  it('contains zero raw LaTeX expressions in en/, id/, and cn/ non-component MDX', () => {
+    const latexMatches: Array<string> = [];
+    const latexPattern = /\$\\[a-z]+\$/;
+
+    for (const locale of ['en', 'id', 'cn'] as const) {
+      const files =
+        locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles;
+      for (const relPath of files) {
+        if (latexPattern.test(readMdx(locale, relPath))) {
+          latexMatches.push(`${locale}/${relPath}`);
+        }
+      }
+    }
+
+    expect(latexMatches).toEqual([]);
+  });
+
+  it('keeps guides/meta.json in sync with defaultOpen: true and 4 separators across locales', () => {
+    const guidesMetaSchema = z.object({
+      defaultOpen: z.boolean(),
+      pages: z.array(z.string()),
+    });
+    const metas = (['en', 'id', 'cn'] as const).map((locale) => ({
+      locale,
+      data: guidesMetaSchema.parse(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(DOCS_ROOT, locale, 'guides/meta.json'),
+            'utf8'
+          )
+        )
+      ),
+    }));
+
+    for (const { locale, data } of metas) {
+      expect(data.defaultOpen, `${locale}/guides/meta.json defaultOpen`).toBe(
+        true
+      );
+      expect(
+        data.pages.filter((entry) => /^---.+---$/.test(entry)).length,
+        `${locale}/guides/meta.json separator count`
+      ).toBe(4);
+    }
+
+    const [enMeta, idMeta, cnMeta] = metas;
+    const expected = enMeta ? normalizeGuidesPages(enMeta.data.pages) : [];
+    expect(idMeta ? normalizeGuidesPages(idMeta.data.pages) : []).toEqual(
+      expected
+    );
+    expect(cnMeta ? normalizeGuidesPages(cnMeta.data.pages) : []).toEqual(
+      expected
+    );
+    expect(expected[0]).toBe('---SEPARATOR---');
+    expect(expected[1]).toBe('copy-paste-workflow');
+  });
+
+  it('includes at least 2 relative internal links in every guide MDX across locales', () => {
+    const linkPattern =
+      /(?:\]\((\.\.?\/[^)#?\s]+)(?:#[^)\s]*)?\)|href="(\.\.?\/[^"#?\s]+)(?:#[^"\s]*)?")/g;
+    const underlinked: Array<string> = [];
+
+    for (const locale of ['en', 'id', 'cn'] as const) {
+      const files = (
+        locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles
+      ).filter((relPath) => relPath.startsWith('guides/'));
+      for (const relPath of files) {
+        const content = readMdx(locale, relPath);
+        const targets = new Set<string>();
+        let match = linkPattern.exec(content);
+        while (match !== null) {
+          const target = match[1] ?? match[2];
+          if (target !== undefined) targets.add(target);
+          match = linkPattern.exec(content);
+        }
+        linkPattern.lastIndex = 0;
+        if (targets.size < 2) {
+          underlinked.push(`${locale}/${relPath} (${targets.size})`);
+        }
+      }
+    }
+
+    expect(underlinked).toEqual([]);
   });
 });

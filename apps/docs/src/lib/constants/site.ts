@@ -15,7 +15,7 @@ export const GITHUB_URL = 'https://github.com/infinitedim/justui';
 export const DOCS_FOOTER_LINKS: readonly DocsFooterItem[] = [
   { key: 'gettingStarted', path: '/docs/quick-start' },
   { key: 'cliReference', path: '/docs/cli-setup' },
-  { key: 'presets', path: '/docs/guides/custom-theme' },
+  { key: 'presets', path: '/docs/guides/presets' },
   { key: 'theming', path: '/docs/theming' },
 ];
 
