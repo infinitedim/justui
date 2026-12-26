@@ -12,7 +12,7 @@ test.describe('Footer links', () => {
     ).toHaveAttribute('href', '/en/docs/cli-setup');
     await expect(footer.getByRole('link', { name: 'Presets' })).toHaveAttribute(
       'href',
-      '/en/docs/guides/custom-theme'
+      '/en/docs/guides/presets'
     );
     await expect(footer.getByRole('link', { name: 'Theming' })).toHaveAttribute(
       'href',

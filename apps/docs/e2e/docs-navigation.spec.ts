@@ -150,7 +150,7 @@ test('switches sections and keeps the catalog link outside the scrolling page li
   await nav.getByRole('link', { name: 'Tokens', exact: true }).click();
   await expect(page).toHaveURL('/en/docs/tokens/colors');
   await nav.getByRole('link', { name: 'Guides', exact: true }).click();
-  await expect(page).toHaveURL('/en/docs/guides/accessibility');
+  await expect(page).toHaveURL('/en/docs/guides/copy-paste-workflow');
   await nav.getByRole('link', { name: 'All Components' }).click();
   await expect(page).toHaveURL('/en/docs/components');
 });
