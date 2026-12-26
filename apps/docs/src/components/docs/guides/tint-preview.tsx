@@ -43,22 +43,27 @@ interface SwatchSpec {
 function buildSwatches(
   brightness: BrightnessMode,
   hue: number,
-  roles: { canvas: string; surface: string; raised: string; sunken: string }
+  roles: {
+    canvasRole: string;
+    surfaceRole: string;
+    raisedRole: string;
+    sunkenRole: string;
+  }
 ): readonly SwatchSpec[] {
   const c = DEFAULT_CHROMA;
   if (brightness === 'light') {
     return [
-      { role: roles.canvas, color: oklch(0.985, c, hue) },
-      { role: roles.surface, color: oklch(1.0, 0, hue) },
-      { role: roles.raised, color: oklch(1.0, 0, hue) },
-      { role: roles.sunken, color: oklch(0.959, c, hue) },
+      { role: roles.canvasRole, color: oklch(0.985, c, hue) },
+      { role: roles.surfaceRole, color: oklch(1.0, 0, hue) },
+      { role: roles.raisedRole, color: oklch(1.0, 0, hue) },
+      { role: roles.sunkenRole, color: oklch(0.959, c, hue) },
     ];
   }
   return [
-    { role: roles.canvas, color: oklch(0.155, c, hue) },
-    { role: roles.surface, color: oklch(0.192, c, hue) },
-    { role: roles.raised, color: oklch(0.227, c, hue) },
-    { role: roles.sunken, color: oklch(0.135, c, hue) },
+    { role: roles.canvasRole, color: oklch(0.155, c, hue) },
+    { role: roles.surfaceRole, color: oklch(0.192, c, hue) },
+    { role: roles.raisedRole, color: oklch(0.227, c, hue) },
+    { role: roles.sunkenRole, color: oklch(0.135, c, hue) },
   ];
 }
 
@@ -122,12 +127,7 @@ export function TintPreview({ lang = 'en' }: TintPreviewProps) {
   const activeHue = mode === 'custom' ? customHue : PRESET_HUES[mode];
   const dartCode = buildDartExpression(mode, activeHue);
   const isLight = brightness === 'light';
-  const swatches = buildSwatches(brightness, activeHue, {
-    canvas: t.canvasRole,
-    surface: t.surfaceRole,
-    raised: t.raisedRole,
-    sunken: t.sunkenRole,
-  });
+  const swatches = buildSwatches(brightness, activeHue, t);
   // Lightness values match packages/tokens/design/ink_and_paper.tokens.json roles.
   const colors = {
     bg: oklch(isLight ? 0.985 : 0.155, DEFAULT_CHROMA, activeHue),
