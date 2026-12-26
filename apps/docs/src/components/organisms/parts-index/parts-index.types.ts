@@ -23,5 +23,6 @@ export interface PartRunnerProps {
 
 export interface PartCellProps {
   slug: string;
+  groupName: string;
   copy: PartCopy;
 }

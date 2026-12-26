@@ -21,6 +21,15 @@ export interface ComponentsPageDictionary {
   openDocs: string;
   /** Runner names (landing v3 `ixA`-`ixF`). */
   groups: Record<PartGroupId, string>;
+  filter: {
+    label: string;
+    placeholder: string;
+    clear: string;
+    reset: string;
+    jumpLabel: string;
+    count: string;
+    emptyTitle: string;
+  };
 }
 
 export interface CutDeal {

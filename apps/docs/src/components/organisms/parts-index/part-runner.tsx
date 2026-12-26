@@ -1,5 +1,6 @@
 import { PresetStage } from '@/components/organisms/preset-stage';
 import { PartCell } from './part-cell';
+import { FilterableRunner } from './parts-filter-context';
 import type { PartRunnerProps } from './parts-index.types';
 
 /**
@@ -18,10 +19,11 @@ export function PartRunner({
   const Heading = headingLevel;
 
   return (
-    <section
+    <FilterableRunner
       id={runnerId}
-      aria-labelledby={headingId}
-      className="relative scroll-mt-20 pb-4"
+      ariaLabelledBy={headingId}
+      groupName={name}
+      slugs={group.slugs}
     >
       <div className="bg-ip-canvas absolute right-6 bottom-0.5 z-10 flex h-7 items-center gap-2.5 px-2.5">
         <span aria-hidden="true" className="text-2xl/7 font-bold">
@@ -43,10 +45,10 @@ export function PartRunner({
       >
         <ul className="flex flex-wrap">
           {group.slugs.map((slug) => (
-            <PartCell key={slug} slug={slug} copy={copy} />
+            <PartCell key={slug} slug={slug} groupName={name} copy={copy} />
           ))}
         </ul>
       </PresetStage>
-    </section>
+    </FilterableRunner>
   );
 }

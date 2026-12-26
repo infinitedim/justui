@@ -6,7 +6,37 @@ import { PART_GROUPS } from '@/lib/constants';
 import { PART_COUNT } from '@/lib/constants/parts';
 import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import { PartRunner } from './part-runner';
+import { PartsEmptyState, PartsFilterBar } from './parts-filter';
+import {
+  PartsFilterProvider,
+  type FilterGroupSummary,
+} from './parts-filter-context';
 import type { PartCopy, PartsIndexProps } from './parts-index.types';
+
+function renderRunners(
+  copy: PartCopy,
+  isLanding: boolean,
+  headingLevel: 'h2' | 'h3'
+) {
+  return (
+    <div
+      className={
+        isLanding
+          ? 'mt-[clamp(40px,5vw,64px)] flex flex-col gap-10'
+          : 'mt-8 flex flex-col gap-10'
+      }
+    >
+      {PART_GROUPS.map((group) => (
+        <PartRunner
+          key={group.id}
+          group={group}
+          copy={copy}
+          headingLevel={headingLevel}
+        />
+      ))}
+    </div>
+  );
+}
 
 /**
  * Every public part on six runners, live in the visitor's preset. Rendered
@@ -26,7 +56,15 @@ export function PartsIndex({ lang, variant = 'page' }: PartsIndexProps) {
     ? getLandingDictionary(lang).landingPartsLead
     : page.lead;
   const Heading = isLanding ? 'h2' : 'h1';
-  const RunnerHeading = isLanding ? 'h3' : 'h2';
+  const runners = renderRunners(copy, isLanding, isLanding ? 'h3' : 'h2');
+  const filterGroups: readonly FilterGroupSummary[] = PART_GROUPS.map(
+    (group) => ({
+      id: group.id,
+      letter: group.letter,
+      name: page.groups[group.id],
+      slugs: group.slugs,
+    })
+  );
 
   const content = (
     <div
@@ -47,16 +85,17 @@ export function PartsIndex({ lang, variant = 'page' }: PartsIndexProps) {
           {formatMessage(leadTemplate, { count: PART_COUNT })}
         </p>
       </div>
-      <div className="mt-[clamp(40px,5vw,64px)] flex flex-col gap-10">
-        {PART_GROUPS.map((group) => (
-          <PartRunner
-            key={group.id}
-            group={group}
-            copy={copy}
-            headingLevel={RunnerHeading}
-          />
-        ))}
-      </div>
+      {isLanding ? (
+        runners
+      ) : (
+        <PartsFilterProvider groups={filterGroups}>
+          <PartsFilterBar copy={page.filter} />
+          <div className="mt-6">
+            <PartsEmptyState copy={page.filter} />
+          </div>
+          {runners}
+        </PartsFilterProvider>
+      )}
     </div>
   );
 

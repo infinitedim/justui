@@ -9,16 +9,19 @@ import { formatMessage } from '@/lib/helpers/format-message';
 import { localizedHref } from '@/lib/helpers/i18n';
 import { isWidePart } from '@/lib/helpers/part-groups';
 import { partCode } from '@/lib/helpers/parts';
+import { FilterablePartCell } from './parts-filter-context';
 import type { PartCellProps } from './parts-index.types';
 import { DEFAULT_STAGE, STAGE_HEIGHTS } from './stage-heights';
 
 /** One part on its runner: the gate that copies its add command, a link to
  *  its docs and its demo, live when the bridge has its scene. */
-export function PartCell({ slug, copy }: PartCellProps) {
+export function PartCell({ slug, groupName, copy }: PartCellProps) {
   const command = `justui add ${slug}`;
   const part = <KitPart slug={slug} t={copy.kit} uid={`ix-${slug}`} />;
   return (
-    <li
+    <FilterablePartCell
+      slug={slug}
+      groupName={groupName}
       className={cn(
         'border-ip-border-control mt-[-1.5px] flex min-w-0 grow flex-col items-start border-t-[1.5px] px-3.5 pb-5.5 sm:px-5 sm:pb-7',
         // One column on phones. Narrow cells keep 240 px for the scene and
@@ -64,6 +67,6 @@ export function PartCell({ slug, copy }: PartCellProps) {
           part
         )}
       </div>
-    </li>
+    </FilterablePartCell>
   );
 }

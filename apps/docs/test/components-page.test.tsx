@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ReactNode } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ComponentsPage, {
   generateMetadata,
@@ -124,6 +124,32 @@ describe('components page', () => {
       header.queryByRole('button', { name: /^07 button\b/ })
     );
     expect(label).toHaveAccessibleName('07 button - Copy justui add button');
+  });
+});
+
+describe('components catalog filter', () => {
+  it('filters parts by name or group, shows empty state, and resets', async () => {
+    await renderPage('en');
+    const main = within(screen.getByRole('main'));
+    const nav = main.getByRole('navigation', { name: 'Jump to part group' });
+    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+
+    const input = main.getByRole('searchbox', { name: 'Filter parts' });
+    const status = main.getByRole('status', { name: 'Filter parts' });
+    expect(status).toHaveTextContent('33 of 33 parts');
+
+    fireEvent.change(input, { target: { value: 'picker' } });
+    expect(status).toHaveTextContent('3 of 33 parts');
+
+    fireEvent.change(input, { target: { value: 'zzzzmissing' } });
+    expect(status).toHaveTextContent('0 of 33 parts');
+    expect(
+      main.getByText('No parts match "zzzzmissing".')
+    ).toBeInTheDocument();
+
+    fireEvent.click(main.getByRole('button', { name: 'Reset filter' }));
+    expect(input).toHaveValue('');
+    expect(status).toHaveTextContent('33 of 33 parts');
   });
 });
 

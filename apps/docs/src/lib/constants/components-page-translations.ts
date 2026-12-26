@@ -18,6 +18,15 @@ export const componentsPageTranslations = {
       display: 'Display',
       layout: 'Layout',
     },
+    filter: {
+      label: 'Filter parts',
+      placeholder: 'Filter by name or group...',
+      clear: 'Clear filter',
+      reset: 'Reset filter',
+      jumpLabel: 'Jump to part group',
+      count: '{shown} of {total} parts',
+      emptyTitle: 'No parts match "{query}".',
+    },
   },
   id: {
     metaTitle: 'Komponen',
@@ -35,6 +44,15 @@ export const componentsPageTranslations = {
       display: 'Tampilan',
       layout: 'Layout',
     },
+    filter: {
+      label: 'Filter part',
+      placeholder: 'Cari nama atau grup...',
+      clear: 'Hapus filter',
+      reset: 'Reset filter',
+      jumpLabel: 'Lompat ke grup part',
+      count: '{shown} dari {total} part',
+      emptyTitle: 'Tidak ada part yang cocok dengan "{query}".',
+    },
   },
   cn: {
     metaTitle: '组件',
@@ -51,6 +69,15 @@ export const componentsPageTranslations = {
       overlays: '浮层',
       display: '展示',
       layout: '布局',
+    },
+    filter: {
+      label: '筛选组件',
+      placeholder: '按名称或分组筛选...',
+      clear: '清除筛选',
+      reset: '重置筛选',
+      jumpLabel: '跳转到组件分组',
+      count: '显示 {shown} / {total} 个组件',
+      emptyTitle: '未找到匹配 "{query}" 的组件。',
     },
   },
 } as const satisfies Record<Locale, ComponentsPageDictionary>;
