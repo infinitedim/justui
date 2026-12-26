@@ -33,7 +33,7 @@ export function SearchHeaderBar({
   }
 
   return (
-    <SearchDialogHeader className="border-border-subtle focus-within:outline-focus gap-2.5 border-b px-4 py-3 focus-within:outline-(length:--just-focus-ring-width) focus-within:-outline-offset-2 [&_input]:text-base [&_input]:focus-visible:outline-none!">
+    <SearchDialogHeader className="border-border-subtle gap-2.5 border-b px-4 py-3 [&_input]:text-base [&_input]:focus-visible:outline-none!">
       <SearchDialogIcon className="text-tertiary size-4 shrink-0" />
       <SearchDialogInput />
       {search.length > 0 ? (
