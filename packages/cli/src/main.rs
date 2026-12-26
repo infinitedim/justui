@@ -44,7 +44,7 @@ struct Cli {
     #[arg(short = 'v', long = "verbose", action = clap::ArgAction::Count, global = true)]
     verbose: u8,
 
-    /// Output list, search, or info results in machine-readable JSON format
+    /// Output list, search, info, or AI results in machine-readable JSON format
     #[arg(long = "json", global = true)]
     json: bool,
 
@@ -72,6 +72,10 @@ enum Commands {
         after_help = "EXAMPLES:\n  justui version"
     )]
     Version,
+
+    /// Generate local project references and editor rules for AI assistants
+    #[command(subcommand, subcommand_help_heading = "Project Setup & Scaffolding")]
+    Ai(commands::ai::AiCommand),
 
     /// Initialize `JustUI` configuration and theme tokens in a Flutter project
     #[command(
@@ -388,6 +392,7 @@ async fn main() -> ExitCode {
 
     let result = match command {
         Commands::Version => commands::upgrade::run(true, false),
+        Commands::Ai(command) => commands::ai::run(command, cli.json),
         Commands::Init {
             preset,
             color_space,

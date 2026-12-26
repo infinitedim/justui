@@ -1,0 +1,25 @@
+---
+source: packages/cli/tests/ai_tests.rs
+expression: json
+---
+{
+  "files": [
+    {
+      "path": "llms.txt",
+      "status": "unchanged"
+    },
+    {
+      "path": "llms-full.txt",
+      "status": "unchanged"
+    },
+    {
+      "path": ".cursorrules",
+      "status": "unchanged"
+    },
+    {
+      "path": ".clinerules",
+      "status": "unchanged"
+    }
+  ],
+  "version": 1
+}

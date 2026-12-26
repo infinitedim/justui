@@ -1,4 +1,5 @@
 pub mod add;
+pub mod ai;
 pub mod create;
 pub mod diff;
 pub mod doctor;

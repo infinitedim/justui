@@ -39,6 +39,10 @@ pub(crate) fn write_scaffold(path: &Path, content: &str) -> Result<bool> {
 }
 
 #[derive(RustEmbed)]
+#[folder = "templates/ai/"]
+pub(crate) struct AiAssets;
+
+#[derive(RustEmbed)]
 #[folder = "../tokens/lib/"]
 pub struct TokensAssets;
 

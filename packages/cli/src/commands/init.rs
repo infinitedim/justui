@@ -105,7 +105,11 @@ pub struct InitArgs {
 }
 
 pub fn run(args: InitArgs) -> Result<()> {
-    if !std::path::Path::new("pubspec.yaml").exists() {
+    let pubspec = crate::utils::path_guard::safe_join(
+        std::path::Path::new("."),
+        &crate::utils::path_guard::ProjectRelPath::new("pubspec.yaml")?,
+    )?;
+    if !pubspec.exists() {
         anyhow::bail!(
             "No pubspec.yaml found in the current directory.\n\
              Please run \"justui init\" from the root of your Flutter project."
@@ -256,9 +260,10 @@ pub fn run(args: InitArgs) -> Result<()> {
         crate::utils::path_guard::safe_join(std::path::Path::new("."), &relative)?;
     }
 
-    let pkg_name = pubspec_editor::get_package_name(std::path::Path::new("pubspec.yaml"))
-        .unwrap_or_else(|_| "flutter_app".to_string());
+    let pkg_name =
+        pubspec_editor::get_package_name(&pubspec).unwrap_or_else(|_| "flutter_app".to_string());
 
+    let starter = super::ai::starter(&config, &pkg_name)?;
     embedded_templates::extract_tokens(std::path::Path::new(&tokens_dir), &pkg_name, dart_target)?;
     embedded_templates::extract_core(
         std::path::Path::new("lib/core"),
@@ -291,6 +296,11 @@ pub fn run(args: InitArgs) -> Result<()> {
     logger::success("JustUI configuration initialized.");
 
     logger::success("Bootstrap theme created at lib/core/theme/just_theme.dart");
+    super::ai::bootstrap(starter).map_err(|error| {
+        anyhow::anyhow!(
+            "project initialized but AI guidance failed: {error}. Run justui ai init to retry"
+        )
+    })?;
 
     Ok(())
 }

@@ -1,0 +1,9 @@
+---
+source: packages/cli/tests/ai_tests.rs
+expression: error
+---
+{
+  "code": 5,
+  "error": "file conflict in llms.txt: preserved user content. Back it up and move it before regenerating",
+  "version": 1
+}
