@@ -8,10 +8,14 @@ test.describe('Search dialog', () => {
   }) => {
     await page.goto('/en');
 
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Opening through the client trigger confirms its global shortcut handler is ready.
+    const dialogs = page.getByRole('dialog');
+    await page.getByRole('button', { name: 'Search docs' }).click();
+    await expect(dialogs).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialogs).toHaveCount(0);
     await page.keyboard.press('Control+k');
 
-    const dialogs = page.getByRole('dialog');
     await expect(dialogs).toHaveCount(1);
     await expect(dialogs.locator('input')).toHaveAttribute(
       'placeholder',
@@ -53,12 +57,8 @@ test.describe('Search dialog', () => {
 
   test('focus moves into the dialog input when opened', async ({ page }) => {
     await page.goto('/en');
-    // Wait until client hydration finishes attaching the global Ctrl+K handler.
-    await expect(
-      page.getByRole('button', { name: 'Cut another part' })
-    ).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.keyboard.press('Control+k');
+    await page.getByRole('button', { name: 'Search docs' }).click();
 
     const input = page.getByRole('dialog').locator('input');
     await expect(input).toBeFocused();
