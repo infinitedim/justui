@@ -1,19 +1,36 @@
 'use client';
 
-// Client leaf: wraps Fumadocs search dialog with focus restore, quick links, and key hints.
-import { useRef } from 'react';
+// Client leaf: wraps Fumadocs search dialog with scope filters, recent searches, and CLI copy.
+import { useEffect, useRef, useState } from 'react';
 import { useDocsSearch } from 'fumadocs-core/search/client';
 import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import {
   SearchDialog,
   SearchDialogContent,
-  SearchDialogFooter,
-  SearchDialogHeader,
-  SearchDialogInput,
   SearchDialogList,
+  SearchDialogOverlay,
   type SearchItemType,
 } from 'fumadocs-ui/components/dialog/search';
-import { localizedHref } from '@/lib/helpers/i18n';
+import {
+  buildEmptySearchItems,
+  SearchNoResults,
+} from '@/components/docs/search/search-dialog-empty';
+import { SearchFooterBar } from '@/components/docs/search/search-dialog-footer';
+import {
+  SearchCompactTable,
+  SearchListRow,
+} from '@/components/docs/search/search-dialog-item';
+import {
+  SearchHeaderBar,
+  SearchScopeBar,
+} from '@/components/docs/search/search-dialog-parts';
+import {
+  pushRecentSearch,
+  readRecentSearches,
+  removeRecentSearch,
+  type RecentSearchItem,
+} from '@/lib/helpers/search-recent';
+import { type SearchTag } from '@/lib/helpers/search-tags';
 import { getSearchDictionary } from '@/lib/helpers/search-translations';
 
 interface SharedProps {
@@ -23,14 +40,118 @@ interface SharedProps {
   lang?: string;
 }
 
-function KeyHint({ keys, label }: { keys: string; label: string }) {
+function extractItemTitle(item: SearchItemType): string {
+  if (item.type === 'action') return '';
+  if (typeof item.content === 'string') {
+    const lines = item.content
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !/^[|\s:-]+$/.test(line));
+    const first = (lines[0] ?? '')
+      .replace(/^\|+|\|+$/g, '')
+      .split('|')[0]
+      ?.trim()
+      .replace(/^`|`$/g, '');
+    if (first !== undefined && first.length > 0) return first.slice(0, 256);
+  }
+  const lastBreadcrumb = item.breadcrumbs?.at(-1);
+  if (typeof lastBreadcrumb === 'string' && lastBreadcrumb.trim().length > 0) {
+    return lastBreadcrumb.trim().slice(0, 256);
+  }
+  return item.url.slice(0, 256);
+}
+
+function captureOpener(opener: React.RefObject<HTMLElement | null>): void {
+  const active = document.activeElement;
+  opener.current =
+    active instanceof HTMLElement && active !== document.body ? active : null;
+}
+
+function restoreOpener(
+  opener: React.RefObject<HTMLElement | null>,
+  event: Event
+): void {
+  const target = opener.current;
+  opener.current = null;
+  if (!target?.isConnected) return;
+  event.preventDefault();
+  target.focus();
+}
+
+const CONTENT_CLASS =
+  'fumadocs-theme border-border bg-card text-foreground *:not-first:border-border-subtle max-w-2xl rounded-lg border-(length:--just-border-width) [box-shadow:var(--just-shadow-solid)]';
+
+const LIST_CLASS =
+  '[&_::highlight(fd-search)]:text-foreground box-content [&_::highlight(fd-search)]:font-semibold [&_::highlight(fd-search)]:underline [&_::highlight(fd-search)]:underline-offset-2 [&>#fd-search-list]:max-h-100 [&>#fd-search-list]:scroll-py-3 [&>#fd-search-list]:p-3';
+
+function useRecentsOnOpen(open: boolean) {
+  const [recents, setRecents] = useState<readonly RecentSearchItem[]>([]);
+  // Read localStorage only after open on the client to avoid hydration mismatches.
+  useEffect(() => {
+    if (open) setRecents(readRecentSearches());
+  }, [open]);
+  return [recents, setRecents] as const;
+}
+
+interface SearchDialogBodyProps {
+  activeLocale: string;
+  copy: ReturnType<typeof getSearchDictionary>;
+  search: string;
+  setSearch: (v: string) => void;
+  activeTag: SearchTag;
+  setActiveTag: (tag: SearchTag) => void;
+  empty: ReturnType<typeof buildEmptySearchItems>;
+  showEmptyState: boolean;
+  onRemoveRecent: (url: string) => void;
+}
+
+function SearchDialogBody(p: SearchDialogBodyProps) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <kbd className="border-border-control bg-card text-foreground rounded-(--just-radius-xs) border px-1.5 py-0.5 text-xs font-medium">
-        {keys}
-      </kbd>
-      <span>{label}</span>
-    </span>
+    <>
+      <div className="shrink-0">
+        <SearchHeaderBar
+          search={p.search}
+          onSearchChange={p.setSearch}
+          copy={p.copy}
+        />
+        <SearchScopeBar
+          activeTag={p.activeTag}
+          onTagChange={p.setActiveTag}
+          copy={p.copy}
+        />
+      </div>
+      {/* Fumadocs scrolls the active option inside the listbox. */}
+      <SearchDialogList
+        items={p.showEmptyState ? p.empty.items : undefined}
+        Empty={() => (
+          <SearchNoResults
+            locale={p.activeLocale}
+            copy={p.copy}
+            activeTag={p.activeTag}
+            onClearFilter={() => p.setActiveTag('all')}
+          />
+        )}
+        Item={({ item, table, onClick }) => (
+          <SearchListRow
+            item={item}
+            table={table}
+            onClick={onClick}
+            emptyMeta={p.empty.meta}
+            copy={p.copy}
+            onRemoveRecent={p.onRemoveRecent}
+          />
+        )}
+        Table={({ table, Item, onSelect }) => (
+          <SearchCompactTable table={table} Item={Item} onSelect={onSelect} />
+        )}
+        className={LIST_CLASS}
+      />
+      <SearchFooterBar
+        copy={p.copy}
+        emptyItems={p.empty.items}
+        showEmptyState={p.showEmptyState}
+      />
+    </>
   );
 }
 
@@ -38,67 +159,52 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
   const { locale } = useI18n();
   const activeLocale = lang ?? locale ?? 'en';
   const copy = getSearchDictionary(activeLocale);
-  // No `placeholder`/"no results" text here: SearchDialogInput/List already
-  // default to fumadocs' own translated strings (t("Search"), "No results
-  // found"), which layout.shared.tsx already registers an Indonesian
-  // override for. Overriding them here would hardcode a single locale.
-  const { search, setSearch, query } = useDocsSearch({
+  const [activeTag, setActiveTag] = useState<SearchTag>('all');
+  const [recents, setRecents] = useRecentsOnOpen(props.open);
+  const opener = useRef<HTMLElement | null>(null);
+  const { search, setSearch, data, isLoading, error } = useDocsSearch({
     type: 'fetch',
     locale: activeLocale,
+    tag: activeTag === 'all' ? undefined : activeTag,
+    delayMs: 150,
   });
+  const showEmptyState = search.trim().length === 0;
+  const empty = buildEmptySearchItems(activeLocale, copy, recents, activeTag);
 
-  const defaultItems: Array<SearchItemType> = copy.quickLinks.map((link) => ({
-    id: link.id,
-    type: 'page',
-    content: link.label,
-    url: localizedHref(activeLocale, link.path),
-  }));
-
-  // The dialog opens through the search context (nav buttons, Ctrl K), not
-  // a Radix trigger, so Radix has nowhere to send focus on close. Remember
-  // the element that opened it and return focus there.
-  const opener = useRef<HTMLElement | null>(null);
+  function handleSelect(item: SearchItemType): void {
+    if (item.type === 'action' || typeof item.url !== 'string') return;
+    const title = extractItemTitle(item);
+    if (title.length === 0) return;
+    setRecents(pushRecentSearch({ id: item.id, title, url: item.url }));
+  }
 
   return (
-    <SearchDialog search={search} onSearchChange={setSearch} {...props}>
+    <SearchDialog
+      search={search}
+      onSearchChange={setSearch}
+      isLoading={isLoading}
+      data={data}
+      error={error}
+      onSelect={handleSelect}
+      {...props}
+    >
+      <SearchDialogOverlay className="backdrop-blur-none" />
       <SearchDialogContent
-        onOpenAutoFocus={() => {
-          const active = document.activeElement;
-          opener.current =
-            active instanceof HTMLElement && active !== document.body
-              ? active
-              : null;
-        }}
-        onCloseAutoFocus={(event) => {
-          const target = opener.current;
-          opener.current = null;
-          if (!target?.isConnected) return;
-          event.preventDefault();
-          target.focus();
-        }}
-        className="fumadocs-theme border-border max-w-2xl rounded-lg border-(length:--just-border-width) [box-shadow:var(--just-shadow-solid)]"
+        onOpenAutoFocus={() => captureOpener(opener)}
+        onCloseAutoFocus={(event) => restoreOpener(opener, event)}
+        className={CONTENT_CLASS}
       >
-        <SearchDialogHeader className="border-border focus-within:ring-focus focus-within:ring-2 focus-within:ring-inset">
-          <SearchDialogInput />
-        </SearchDialogHeader>
-        {/* Fumadocs scrolls the active option inside the listbox. */}
-        <SearchDialogList
-          items={
-            query.data !== 'empty'
-              ? query.data
-              : search.trim().length === 0
-                ? defaultItems
-                : null
-          }
-          className="box-content [&>#fd-search-list]:max-h-100 [&>#fd-search-list]:scroll-py-3 [&>#fd-search-list]:p-3"
+        <SearchDialogBody
+          activeLocale={activeLocale}
+          copy={copy}
+          search={search}
+          setSearch={setSearch}
+          activeTag={activeTag}
+          setActiveTag={setActiveTag}
+          empty={empty}
+          showEmptyState={showEmptyState}
+          onRemoveRecent={(url) => setRecents(removeRecentSearch(url))}
         />
-        <SearchDialogFooter className="border-border-subtle bg-sunken text-secondary flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            <KeyHint keys="Up/Down" label={copy.hints.navigate} />
-            <KeyHint keys="Enter" label={copy.hints.open} />
-          </div>
-          <KeyHint keys="Esc" label={copy.hints.close} />
-        </SearchDialogFooter>
       </SearchDialogContent>
     </SearchDialog>
   );

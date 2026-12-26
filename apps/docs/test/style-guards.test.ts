@@ -91,6 +91,7 @@ const MONO_ALLOWED: Record<string, number> = {
   'components/docs/highlight.tsx': 1,
   'components/docs/playground/display/skeleton-fallback.tsx': 1,
   'components/docs/playground/layout/scroll-area-fallback.tsx': 1,
+  'components/docs/search/search-dialog-footer.tsx': 2,
   'components/molecules/search-trigger/search-trigger.tsx': 1,
   'components/organisms/cut-sequence/cut-cli-panel.tsx': 4,
   'components/organisms/feature-rows/stage-details.tsx': 3,
