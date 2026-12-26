@@ -111,7 +111,9 @@ describe('TintPreview', () => {
     expect(
       screen.getByRole('region', { name: t.regionLabel })
     ).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: t.darkLabel })).toBeInTheDocument();
+    expect(
+      screen.getByRole('radio', { name: t.darkLabel })
+    ).toBeInTheDocument();
   });
 });
 

@@ -6,7 +6,8 @@ description: Kelola versi komponen lokal, deteksi perubahan kustom, selesaikan k
 Karena JustUI menyalin kode sumber komponen langsung ke proyek kamu, memperbarui komponen secara manual mudah menimbulkan kesalahan. CLI `justui` menyisipkan metadata berbasis hash di setiap file terpasang agar kamu bisa mendeteksi pembaruan tanpa menimpa perubahan lokal secara tidak sengaja.
 
 <Callout type="info" title="Memperbarui tema berbasis seed?">
-  Ikuti [Migrasi ke Ink and Paper](./migrate-ink-and-paper) sebelum meninjau pembaruan komponen satu per satu.
+  Ikuti [Migrasi ke Ink and Paper](./migrate-ink-and-paper) sebelum meninjau
+  pembaruan komponen satu per satu.
 </Callout>
 
 ## Pelacakan versi meta-hash
@@ -38,7 +39,9 @@ Jika ada pembaruan **dan** file sudah dimodifikasi lokal, CLI menandainya sebaga
 - **Show Diff**: Menampilkan diff baris demi baris di terminal (hijau untuk tambahan, merah untuk hapusan) agar kamu bisa menggabungkan perubahan secara manual.
 
 <Callout type="warn" title="Overwrite menghapus perubahan lokal">
-  Memilih **Overwrite** pada prompt interaktif atau menambahkan `--accept` pada `justui diff` akan mengganti modifikasi lokal tanpa proses merge. Tinjau diff terlebih dahulu atau commit perubahan kamu ke git sebelum memperbarui.
+  Memilih **Overwrite** pada prompt interaktif atau menambahkan `--accept` pada
+  `justui diff` akan mengganti modifikasi lokal tanpa proses merge. Tinjau diff
+  terlebih dahulu atau commit perubahan kamu ke git sebelum memperbarui.
 </Callout>
 
 ## Perintah CLI
@@ -80,13 +83,13 @@ justui update
     Memindai file komponen terpasang dan membaca baris header `justui-meta`.
   </Step>
   <Step>
-    Menghubungi registry untuk membandingkan hash `registry` lokal dengan versi remote terbaru.
+    Menghubungi registry untuk membandingkan hash `registry` lokal dengan versi
+    remote terbaru.
   </Step>
+  <Step>Menyusun daftar komponen yang sudah usang.</Step>
   <Step>
-    Menyusun daftar komponen yang sudah usang.
-  </Step>
-  <Step>
-    Menampilkan tabel ringkasan dan meminta konfirmasi sebelum mengunduh file dan menulis ulang import.
+    Menampilkan tabel ringkasan dan meminta konfirmasi sebelum mengunduh file
+    dan menulis ulang import.
   </Step>
 </Steps>
 

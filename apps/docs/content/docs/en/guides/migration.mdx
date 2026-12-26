@@ -6,7 +6,8 @@ description: Track local component versions, detect custom edits, resolve confli
 Because JustUI copies component source code directly into your project, updating components by hand gets error-prone over time. The `justui` CLI embeds hash-based metadata in each installed file so you can spot upstream updates without accidentally overwriting local edits.
 
 <Callout type="info" title="Upgrading a seed-based theme?">
-  Follow [Migrate to Ink and Paper](./migrate-ink-and-paper) before updating individual components.
+  Follow [Migrate to Ink and Paper](./migrate-ink-and-paper) before updating
+  individual components.
 </Callout>
 
 ## Meta-hash version tracking
@@ -38,7 +39,9 @@ If an update exists **and** the file is locally modified, the CLI flags a **Pote
 - **Show Diff**: Prints a line-by-line terminal diff (added lines in green, removed lines in red) so you can port your edits manually.
 
 <Callout type="warn" title="Overwrite erases local edits">
-  Choosing **Overwrite** in the interactive prompt or passing `--accept` to `justui diff` replaces local modifications without merging them. Review diffs first or commit your work to git before updating.
+  Choosing **Overwrite** in the interactive prompt or passing `--accept` to
+  `justui diff` replaces local modifications without merging them. Review diffs
+  first or commit your work to git before updating.
 </Callout>
 
 ## CLI commands
@@ -73,20 +76,18 @@ justui update
 ```
 
 <Steps>
-  <Step>
-    Reads `justui.config.yaml` to locate your `components_dir`.
-  </Step>
+  <Step>Reads `justui.config.yaml` to locate your `components_dir`.</Step>
   <Step>
     Scans installed component files and parses their `justui-meta` header lines.
   </Step>
   <Step>
-    Contacts the registry to compare recorded `registry` hashes against the latest remote versions.
+    Contacts the registry to compare recorded `registry` hashes against the
+    latest remote versions.
   </Step>
+  <Step>Builds the list of outdated components.</Step>
   <Step>
-    Builds the list of outdated components.
-  </Step>
-  <Step>
-    Prints a summary table and asks for confirmation before downloading files and rewriting imports.
+    Prints a summary table and asks for confirmation before downloading files
+    and rewriting imports.
   </Step>
 </Steps>
 

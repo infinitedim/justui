@@ -580,9 +580,7 @@ describe('CustomSearchDialog CLI copy errors', () => {
       <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
     );
     act(() => setMockActive('btn-1'));
-    fireEvent.click(
-      screen.getByRole('button', { name: /justui add button/ })
-    );
+    fireEvent.click(screen.getByRole('button', { name: /justui add button/ }));
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Copy failed');
     });

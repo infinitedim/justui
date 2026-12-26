@@ -25,11 +25,11 @@ For a custom hue, use `JustTint(hue: 210)`. Compare the light and dark roles in 
 
 ## Where to read the theme [#4-theme-consumption-guide-build-vs-callback]
 
-| Where | API | When the theme changes |
-| --- | --- | --- |
-| `build` | `context.justColors` | Rebuild on color changes |
-| `build` | `context.justSpacing` | Rebuild on spacing changes |
-| `onPressed` | `context.readTheme()` | Read once on tap |
+| Where       | API                   | When the theme changes     |
+| ----------- | --------------------- | -------------------------- |
+| `build`     | `context.justColors`  | Rebuild on color changes   |
+| `build`     | `context.justSpacing` | Rebuild on spacing changes |
+| `onPressed` | `context.readTheme()` | Read once on tap           |
 
 ### Inside the `build` Method (Registered Rebuild)
 

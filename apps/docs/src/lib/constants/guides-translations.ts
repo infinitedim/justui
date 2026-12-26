@@ -127,8 +127,7 @@ export const guidesTranslations = {
       raisedRole: 'raised',
       sunkenRole: 'sunken',
       sampleHeading: 'Neutral scale sample',
-      sampleBody:
-        'Chroma stays subtle while status roles keep their own hues.',
+      sampleBody: 'Chroma stays subtle while status roles keep their own hues.',
       copy: 'Copy',
       copied: 'Copied',
       copyFailed: 'Copy failed',
@@ -165,7 +164,8 @@ export const guidesTranslations = {
       submitLabel: 'Create account',
       announcementLabel: 'Screen reader announcement',
       idleAnnouncement: 'Form ready. Enter an email and accept terms.',
-      errorAnnouncement: 'Error: 2 fields need attention. Check email and terms.',
+      errorAnnouncement:
+        'Error: 2 fields need attention. Check email and terms.',
       validAnnouncement: 'Success: form is valid and ready to submit.',
     },
   },
@@ -238,7 +238,8 @@ export const guidesTranslations = {
       emailPlaceholder: 'kamu@example.com',
       previewHint: 'Dikontrol oleh pengalih state di atas.',
       emailHelper: 'Gunakan domain tim kamu untuk undangan workspace.',
-      emailError: 'Masukkan alamat email yang valid dengan simbol @ dan domain.',
+      emailError:
+        'Masukkan alamat email yang valid dengan simbol @ dan domain.',
       emailValid: 'Format alamat email valid.',
       roleLabel: 'Role',
       roleMember: 'Member',
@@ -248,7 +249,8 @@ export const guidesTranslations = {
       submitLabel: 'Buat akun',
       announcementLabel: 'Pengumuman pembaca layar',
       idleAnnouncement: 'Form siap. Isi email dan setujui ketentuan.',
-      errorAnnouncement: 'Error: 2 field perlu diperiksa. Cek email dan ketentuan.',
+      errorAnnouncement:
+        'Error: 2 field perlu diperiksa. Cek email dan ketentuan.',
       validAnnouncement: 'Berhasil: form valid dan siap dikirim.',
     },
   },
@@ -259,7 +261,8 @@ export const guidesTranslations = {
       neoTitle: '\u65b0\u7c97\u91ce\u4e3b\u4e49 (Neobrutalism)',
       pressedToggle: '\u9884\u89c8\u6309\u4e0b\u4e0e\u9009\u4e2d\u72b6\u6001',
       surfaceHeading: '\u5de5\u4f5c\u533a\u540c\u6b65',
-      surfaceBody: 'Token \u76f4\u63a5\u89e3\u6790\uff0c\u65e0\u9700\u6309\u9884\u8bbe\u540d\u79f0\u5206\u652f\u3002',
+      surfaceBody:
+        'Token \u76f4\u63a5\u89e3\u6790\uff0c\u65e0\u9700\u6309\u9884\u8bbe\u540d\u79f0\u5206\u652f\u3002',
       primaryButton: '\u5e94\u7528',
       secondaryButton: '\u91cd\u7f6e',
       inputLabel: '\u914d\u7f6e\u8def\u5f84',
@@ -294,7 +297,8 @@ export const guidesTranslations = {
       raisedRole: 'raised',
       sunkenRole: 'sunken',
       sampleHeading: '\u4e2d\u6027\u8272\u9636\u793a\u4f8b',
-      sampleBody: '\u8272\u5ea6\u4fdd\u6301\u514b\u5236\uff0c\u72b6\u6001\u89d2\u8272\u4fdd\u7559\u72ec\u7acb\u8272\u76f8\u3002',
+      sampleBody:
+        '\u8272\u5ea6\u4fdd\u6301\u514b\u5236\uff0c\u72b6\u6001\u89d2\u8272\u4fdd\u7559\u72ec\u7acb\u8272\u76f8\u3002',
       copy: '\u590d\u5236',
       copied: '\u5df2\u590d\u5236',
       copyFailed: '\u590d\u5236\u5931\u8d25',
@@ -306,7 +310,8 @@ export const guidesTranslations = {
       xsLabel: 'xs (28dp)',
       smLabel: 'sm (32dp)',
       iconButtonLabel: 'JustIconButton (32dp)',
-      hitAreaNote: '\u865a\u7ebf\u6846\u6807\u8bb0 48x48dp \u6700\u5c0f\u70b9\u51fb\u533a\u57df\u3002',
+      hitAreaNote:
+        '\u865a\u7ebf\u6846\u6807\u8bb0 48x48dp \u6700\u5c0f\u70b9\u51fb\u533a\u57df\u3002',
       actionSample: '\u4fdd\u5b58',
       iconActionAria: '\u5173\u95ed\u9879\u76ee',
       visualSize: '\u89c6\u89c9',
@@ -319,20 +324,27 @@ export const guidesTranslations = {
       validLabel: '\u6709\u6548',
       emailLabel: '\u7535\u5b50\u90ae\u7bb1',
       emailPlaceholder: 'you@example.com',
-      previewHint: '\u7531\u4e0a\u65b9\u72b6\u6001\u5207\u6362\u5668\u63a7\u5236\u3002',
-      emailHelper: '\u8bf7\u4f7f\u7528\u56e2\u961f\u57df\u540d\u63a5\u6536\u5de5\u4f5c\u533a\u9080\u8bf7\u3002',
-      emailError: '\u8bf7\u8f93\u5165\u5305\u542b @ \u548c\u57df\u540d\u7684\u6709\u6548\u90ae\u7bb1\u3002',
+      previewHint:
+        '\u7531\u4e0a\u65b9\u72b6\u6001\u5207\u6362\u5668\u63a7\u5236\u3002',
+      emailHelper:
+        '\u8bf7\u4f7f\u7528\u56e2\u961f\u57df\u540d\u63a5\u6536\u5de5\u4f5c\u533a\u9080\u8bf7\u3002',
+      emailError:
+        '\u8bf7\u8f93\u5165\u5305\u542b @ \u548c\u57df\u540d\u7684\u6709\u6548\u90ae\u7bb1\u3002',
       emailValid: '\u90ae\u7bb1\u683c\u5f0f\u6709\u6548\u3002',
       roleLabel: '\u89d2\u8272',
       roleMember: '\u6210\u5458',
       roleAdmin: '\u7ba1\u7406\u5458',
       termsLabel: '\u540c\u610f\u5de5\u4f5c\u533a\u6761\u6b3e',
-      termsError: '\u63d0\u4ea4\u524d\u8bf7\u5148\u540c\u610f\u5de5\u4f5c\u533a\u6761\u6b3e\u3002',
+      termsError:
+        '\u63d0\u4ea4\u524d\u8bf7\u5148\u540c\u610f\u5de5\u4f5c\u533a\u6761\u6b3e\u3002',
       submitLabel: '\u521b\u5efa\u8d26\u6237',
       announcementLabel: '\u5c4f\u5e55\u9605\u8bfb\u5668\u64ad\u62a5',
-      idleAnnouncement: '\u8868\u5355\u5df2\u5c31\u7eea\uff0c\u8bf7\u586b\u5199\u90ae\u7bb1\u5e76\u540c\u610f\u6761\u6b3e\u3002',
-      errorAnnouncement: '\u9519\u8bef\uff1a2 \u4e2a\u5b57\u6bb5\u9700\u8981\u68c0\u67e5\uff0c\u8bf7\u67e5\u770b\u90ae\u7bb1\u548c\u6761\u6b3e\u3002',
-      validAnnouncement: '\u6210\u529f\uff1a\u8868\u5355\u6709\u6548\uff0c\u53ef\u4ee5\u63d0\u4ea4\u3002',
+      idleAnnouncement:
+        '\u8868\u5355\u5df2\u5c31\u7eea\uff0c\u8bf7\u586b\u5199\u90ae\u7bb1\u5e76\u540c\u610f\u6761\u6b3e\u3002',
+      errorAnnouncement:
+        '\u9519\u8bef\uff1a2 \u4e2a\u5b57\u6bb5\u9700\u8981\u68c0\u67e5\uff0c\u8bf7\u67e5\u770b\u90ae\u7bb1\u548c\u6761\u6b3e\u3002',
+      validAnnouncement:
+        '\u6210\u529f\uff1a\u8868\u5355\u6709\u6548\uff0c\u53ef\u4ee5\u63d0\u4ea4\u3002',
     },
   },
 } satisfies Record<Locale, GuidesDictionary>;

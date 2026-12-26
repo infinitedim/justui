@@ -13,16 +13,28 @@ Pasang versi CLI yang menyertakan Ink and Paper. Di branch bersih pada proyek Fl
 
 <Steps>
   <Step>
-    Buat proyek Flutter sementara dengan nama paket dari `pubspec.yaml` proyek kamu. Jalankan `justui init -y` di sana dengan preset, tint, serta pengaturan `--components-dir`, `--tokens-dir`, dan `--dart-target` yang sama. Kalau `justui.config.yaml` sudah ada, `init` membiarkan proyek apa adanya.
+    Buat proyek Flutter sementara dengan nama paket dari `pubspec.yaml` proyek
+    kamu. Jalankan `justui init -y` di sana dengan preset, tint, serta
+    pengaturan `--components-dir`, `--tokens-dir`, dan `--dart-target` yang
+    sama. Kalau `justui.config.yaml` sudah ada, `init` membiarkan proyek apa
+    adanya.
   </Step>
   <Step>
-    Bandingkan core dan token baru dengan salinan kamu. Masukkan file terbaru dan terapkan ulang perubahan lokal, termasuk pengaturan tema awal dan registrasi tema komponen. Pertahankan path dan pengaturan kustom kamu, lalu perbarui `registry_url` resmi lama ke URL resmi berversi (tetap pertahankan registry kustom yang kamu pilih).
+    Bandingkan core dan token baru dengan salinan kamu. Masukkan file terbaru
+    dan terapkan ulang perubahan lokal, termasuk pengaturan tema awal dan
+    registrasi tema komponen. Pertahankan path dan pengaturan kustom kamu, lalu
+    perbarui `registry_url` resmi lama ke URL resmi berversi (tetap pertahankan
+    registry kustom yang kamu pilih).
   </Step>
   <Step>
-    Gabungkan aset font dan entri `flutter.fonts` ke `pubspec.yaml` kamu tanpa menghapus aset yang sudah ada. Kalau kamu mengelola font sendiri, pakai `--no-font` saat menyiapkan proyek sementara.
+    Gabungkan aset font dan entri `flutter.fonts` ke `pubspec.yaml` kamu tanpa
+    menghapus aset yang sudah ada. Kalau kamu mengelola font sendiri, pakai
+    `--no-font` saat menyiapkan proyek sementara.
   </Step>
   <Step>
-    Di proyek asli, jalankan `justui diff` untuk meninjau perubahan pada komponen terpasang, lalu jalankan `justui update` dan tinjau hasilnya. Akhiri dengan `flutter pub get`, `flutter analyze`, dan `justui doctor`.
+    Di proyek asli, jalankan `justui diff` untuk meninjau perubahan pada
+    komponen terpasang, lalu jalankan `justui update` dan tinjau hasilnya.
+    Akhiri dengan `flutter pub get`, `flutter analyze`, dan `justui doctor`.
   </Step>
 </Steps>
 
@@ -40,6 +52,7 @@ CLI menyalin Plus Jakarta Sans dan IBM Plex Mono ke `assets/fonts/` dan mendafta
 
     final lightTheme = JustThemeData.fromSeed(const Color(0xFF3B82F6));
     ```
+
   </Tab>
   <Tab value="Sesudah (inkAndPaper)">
     ```dart
@@ -53,6 +66,7 @@ CLI menyalin Plus Jakarta Sans dan IBM Plex Mono ke `assets/fonts/` dan mendafta
     ```
 
     Pakai `Brightness.dark{:dart}` untuk tema gelap yang sesuai.
+
   </Tab>
 </Tabs>
 
@@ -130,6 +144,7 @@ Isi warna secara eksplisit kalau kamu perlu mempertahankan palet biru terang baw
       brightness: Brightness.light,
     ).copyWith(colors: oldBlueLight);
     ```
+
   </Accordion>
 </Accordions>
 

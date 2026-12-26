@@ -796,7 +796,8 @@ jobs:
   # Job 2: Summary gate for Next.js documentation portal checks
   nextjs-ci:
     runs-on: ubuntu-latest
-    needs: [changes, docs-check-build, e2e-web, e2e-flutter, mobile-web-telemetry]
+    needs:
+      [changes, docs-check-build, e2e-web, e2e-flutter, mobile-web-telemetry]
     if: always()
     permissions: {}
     steps:

@@ -68,10 +68,10 @@ void main() {
 
 The `JustColorAccessibility{:dart}` extension on `Color{:dart}` provides three helpers for unit tests:
 
-| Method                        | Signature                                                              | Threshold                               |
-| ----------------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
-| `contrastRatioWith{:dart}`   | `double contrastRatioWith(Color other){:dart}`                         | Returns `1.0` to `21.0`                 |
-| `isAccessibleWith{:dart}`    | `bool isAccessibleWith(Color other, {bool isLargeText = false}){:dart}` | WCAG AA: `4.5:1` normal, `3.0:1` large  |
+| Method                       | Signature                                                                     | Threshold                               |
+| ---------------------------- | ----------------------------------------------------------------------------- | --------------------------------------- |
+| `contrastRatioWith{:dart}`   | `double contrastRatioWith(Color other){:dart}`                                | Returns `1.0` to `21.0`                 |
+| `isAccessibleWith{:dart}`    | `bool isAccessibleWith(Color other, {bool isLargeText = false}){:dart}`       | WCAG AA: `4.5:1` normal, `3.0:1` large  |
 | `isAccessibleAaaWith{:dart}` | `bool isAccessibleAaaWith(Color background, {bool largeText = false}){:dart}` | WCAG AAA: `7.0:1` normal, `4.5:1` large |
 
 <Callout type="info" title="Parameter name difference">

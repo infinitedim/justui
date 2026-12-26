@@ -88,9 +88,7 @@ function CliCopyControl(p: {
       >
         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <code className="truncate font-mono">{p.command}</code>
-        <span className="text-tertiary max-sm:hidden">
-          {p.copy.hints.copy}
-        </span>
+        <span className="text-tertiary max-sm:hidden">{p.copy.hints.copy}</span>
         <span className="sr-only"> - {p.copy.actions.copyCli}</span>
       </button>
       {p.status !== null ? (

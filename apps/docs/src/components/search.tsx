@@ -91,7 +91,11 @@ function useRecentsOnOpen(open: boolean) {
   return [recents, setRecents] as const;
 }
 
-function SearchHighlightMount({ contentRef }: { contentRef: React.RefObject<HTMLElement | null> }) {
+function SearchHighlightMount({
+  contentRef,
+}: {
+  contentRef: React.RefObject<HTMLElement | null>;
+}) {
   useSearchItemHighlight(contentRef);
   return null;
 }
@@ -113,25 +117,57 @@ function SearchDialogBody(p: {
   return (
     <>
       <div className="shrink-0">
-        <SearchHeaderBar search={p.search} onSearchChange={p.setSearch} copy={p.copy} onFocusInput={p.onFocusInput} />
-        <SearchScopeBar activeTag={p.activeTag} onTagChange={p.setActiveTag} copy={p.copy} />
+        <SearchHeaderBar
+          search={p.search}
+          onSearchChange={p.setSearch}
+          copy={p.copy}
+          onFocusInput={p.onFocusInput}
+        />
+        <SearchScopeBar
+          activeTag={p.activeTag}
+          onTagChange={p.setActiveTag}
+          copy={p.copy}
+        />
       </div>
       {p.showEmptyState ? (
-        <RecentSearchList recents={p.filteredRecents} copy={p.copy} onSelectRecent={p.onSelectRecent} onRemoveRecent={p.onRemoveRecent} onFocusInput={p.onFocusInput} />
+        <RecentSearchList
+          recents={p.filteredRecents}
+          copy={p.copy}
+          onSelectRecent={p.onSelectRecent}
+          onRemoveRecent={p.onRemoveRecent}
+          onFocusInput={p.onFocusInput}
+        />
       ) : null}
       {/* Fumadocs scrolls the active option inside the listbox. */}
       <SearchDialogList
         items={p.showEmptyState ? p.empty.items : undefined}
         Empty={() => (
-          <SearchNoResults locale={p.activeLocale} copy={p.copy} activeTag={p.activeTag} onClearFilter={() => p.setActiveTag('all')} onFocusInput={p.onFocusInput} />
+          <SearchNoResults
+            locale={p.activeLocale}
+            copy={p.copy}
+            activeTag={p.activeTag}
+            onClearFilter={() => p.setActiveTag('all')}
+            onFocusInput={p.onFocusInput}
+          />
         )}
         Item={({ item, table, onClick }) => (
-          <SearchListRow item={item} table={table} onClick={onClick} emptyMeta={p.showEmptyState ? p.empty.meta : undefined} />
+          <SearchListRow
+            item={item}
+            table={table}
+            onClick={onClick}
+            emptyMeta={p.showEmptyState ? p.empty.meta : undefined}
+          />
         )}
-        Table={({ table, Item, onSelect }) => <SearchCompactTable table={table} Item={Item} onSelect={onSelect} />}
+        Table={({ table, Item, onSelect }) => (
+          <SearchCompactTable table={table} Item={Item} onSelect={onSelect} />
+        )}
         className={LIST_CLASS}
       />
-      <SearchFooterBar copy={p.copy} emptyItems={p.empty.items} showEmptyState={p.showEmptyState} />
+      <SearchFooterBar
+        copy={p.copy}
+        emptyItems={p.empty.items}
+        showEmptyState={p.showEmptyState}
+      />
     </>
   );
 }
@@ -153,8 +189,7 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
   });
   const showEmptyState = search.trim().length === 0;
   const filteredRecents = recents.filter(
-    (entry) =>
-      activeTag === 'all' || resolveSearchTag(entry.url) === activeTag
+    (entry) => activeTag === 'all' || resolveSearchTag(entry.url) === activeTag
   );
   const empty = buildEmptySearchItems(activeLocale, copy, activeTag);
 

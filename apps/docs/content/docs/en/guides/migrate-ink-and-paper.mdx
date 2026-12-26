@@ -13,16 +13,28 @@ Install the CLI version that ships Ink and Paper. On a clean branch in your Flut
 
 <Steps>
   <Step>
-    Create a temporary Flutter project using the package name from your project's `pubspec.yaml`. Run `justui init -y` there with your preset, tint, and matching `--components-dir`, `--tokens-dir`, and `--dart-target` settings. An existing `justui.config.yaml` makes `init` leave the project as-is.
+    Create a temporary Flutter project using the package name from your
+    project's `pubspec.yaml`. Run `justui init -y` there with your preset, tint,
+    and matching `--components-dir`, `--tokens-dir`, and `--dart-target`
+    settings. An existing `justui.config.yaml` makes `init` leave the project
+    as-is.
   </Step>
   <Step>
-    Compare the freshly generated core and tokens with your copies. Bring in the up-to-date files and reapply your local edits, including bootstrap theme settings and component theme registrations. Keep your existing paths and custom settings, and move an older official `registry_url` to the versioned official URL (keeping any custom registry you chose).
+    Compare the freshly generated core and tokens with your copies. Bring in the
+    up-to-date files and reapply your local edits, including bootstrap theme
+    settings and component theme registrations. Keep your existing paths and
+    custom settings, and move an older official `registry_url` to the versioned
+    official URL (keeping any custom registry you chose).
   </Step>
   <Step>
-    Merge the font assets and their entries under `flutter.fonts` in your `pubspec.yaml`. Keep your existing assets and settings. If you manage fonts yourself, pass `--no-font` when scaffolding the temporary project.
+    Merge the font assets and their entries under `flutter.fonts` in your
+    `pubspec.yaml`. Keep your existing assets and settings. If you manage fonts
+    yourself, pass `--no-font` when scaffolding the temporary project.
   </Step>
   <Step>
-    In your original project, run `justui diff` to review updates to installed components, then run `justui update` and review the result. Finish with `flutter pub get`, `flutter analyze`, and `justui doctor`.
+    In your original project, run `justui diff` to review updates to installed
+    components, then run `justui update` and review the result. Finish with
+    `flutter pub get`, `flutter analyze`, and `justui doctor`.
   </Step>
 </Steps>
 
@@ -40,6 +52,7 @@ The CLI copies Plus Jakarta Sans and IBM Plex Mono to `assets/fonts/` and regist
 
     final lightTheme = JustThemeData.fromSeed(const Color(0xFF3B82F6));
     ```
+
   </Tab>
   <Tab value="After (inkAndPaper)">
     ```dart
@@ -53,6 +66,7 @@ The CLI copies Plus Jakarta Sans and IBM Plex Mono to `assets/fonts/` and regist
     ```
 
     Use `Brightness.dark{:dart}` for the matching dark theme.
+
   </Tab>
 </Tabs>
 
@@ -130,6 +144,7 @@ Supply explicit values if you need to preserve the old default blue light palett
       brightness: Brightness.light,
     ).copyWith(colors: oldBlueLight);
     ```
+
   </Accordion>
 </Accordions>
 

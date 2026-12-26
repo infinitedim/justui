@@ -145,8 +145,7 @@ export function SearchNoResults({
   const installLabel =
     copy.quickLinks.find((link) => link.id === 'quick-installation')?.label ??
     copy.groups.start;
-  const scopeLabel =
-    activeTag === 'all' ? '' : ` (${copy.scopes[activeTag]})`;
+  const scopeLabel = activeTag === 'all' ? '' : ` (${copy.scopes[activeTag]})`;
 
   return (
     <div className="flex flex-col items-center gap-2.5 px-3 py-8 text-center text-sm">

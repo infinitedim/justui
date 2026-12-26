@@ -143,9 +143,7 @@ describe('components catalog filter', () => {
 
     fireEvent.change(input, { target: { value: 'zzzzmissing' } });
     expect(status).toHaveTextContent('0 of 33 parts');
-    expect(
-      main.getByText('No parts match "zzzzmissing".')
-    ).toBeInTheDocument();
+    expect(main.getByText('No parts match "zzzzmissing".')).toBeInTheDocument();
 
     fireEvent.click(main.getByRole('button', { name: 'Reset filter' }));
     expect(input).toHaveValue('');

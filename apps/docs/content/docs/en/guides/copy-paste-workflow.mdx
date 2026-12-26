@@ -30,12 +30,12 @@ Automatic package upgrades cannot introduce surprise breaking changes. You decid
 
 The `justui` CLI handles project setup, recursive component downloads, import rewriting, and version tracking.
 
-| Stage     | Command / Module                          | Output                                                               |
-| :-------- | :---------------------------------------- | :------------------------------------------------------------------- |
-| `init`    | `justui init --preset default`            | `justui.config.yaml`, `lib/core/theme/just_theme.dart`, fonts        |
-| `add`     | `justui add button input`                 | Component source plus recursive dependencies (`_shared_pressable`)   |
-| `rewrite` | `import_rewriter` + `pubspec_editor`      | Local package imports and optional `pubspec.yaml` entries            |
-| `track`   | `// justui-meta:` file header             | Remote and local SHA-256 hashes for `justui diff` and updates        |
+| Stage     | Command / Module                     | Output                                                             |
+| :-------- | :----------------------------------- | :----------------------------------------------------------------- |
+| `init`    | `justui init --preset default`       | `justui.config.yaml`, `lib/core/theme/just_theme.dart`, fonts      |
+| `add`     | `justui add button input`            | Component source plus recursive dependencies (`_shared_pressable`) |
+| `rewrite` | `import_rewriter` + `pubspec_editor` | Local package imports and optional `pubspec.yaml` entries          |
+| `track`   | `// justui-meta:` file header        | Remote and local SHA-256 hashes for `justui diff` and updates      |
 
 ```text
 justui init --> justui add --> import_rewriter + pubspec_editor --> // justui-meta:
@@ -88,7 +88,10 @@ The CLI prepends a tracking comment to every installed component file:
 ```
 
 <Callout type="info" title="Keep the // justui-meta: line intact">
-  `registry` stores the SHA-256 hash of the original registry file, and `local` stores the hash after import rewriting. The CLI compares both values during `justui diff` and `justui update` to detect your local edits and avoid overwriting them silently.
+  `registry` stores the SHA-256 hash of the original registry file, and `local`
+  stores the hash after import rewriting. The CLI compares both values during
+  `justui diff` and `justui update` to detect your local edits and avoid
+  overwriting them silently.
 </Callout>
 
 </Step>

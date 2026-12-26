@@ -69,16 +69,27 @@ interface TintSwatchPanelProps {
   body: string;
 }
 
-function TintSwatchPanel({ swatches, colors, heading, body }: TintSwatchPanelProps) {
+function TintSwatchPanel({
+  swatches,
+  colors,
+  heading,
+  body,
+}: TintSwatchPanelProps) {
   return (
     <div
       data-tint-preview
       className="flex flex-col gap-4 rounded-(--just-radius-md) border p-4"
-      style={{ backgroundColor: colors.bg, borderColor: colors.border, color: colors.primary }}
+      style={{
+        backgroundColor: colors.bg,
+        borderColor: colors.border,
+        color: colors.primary,
+      }}
     >
       <div>
         <p className="text-sm font-medium">{heading}</p>
-        <p className="mt-1 text-xs" style={{ color: colors.secondary }}>{body}</p>
+        <p className="mt-1 text-xs" style={{ color: colors.secondary }}>
+          {body}
+        </p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {swatches.map((swatch) => (
@@ -86,9 +97,14 @@ function TintSwatchPanel({ swatches, colors, heading, body }: TintSwatchPanelPro
             <div
               aria-hidden="true"
               className="h-12 w-full rounded-(--just-radius-sm) border"
-              style={{ backgroundColor: swatch.color, borderColor: colors.border }}
+              style={{
+                backgroundColor: swatch.color,
+                borderColor: colors.border,
+              }}
             />
-            <span className="mt-1.5 block truncate font-mono text-xs">{swatch.role}</span>
+            <span className="mt-1.5 block truncate font-mono text-xs">
+              {swatch.role}
+            </span>
           </div>
         ))}
       </div>
@@ -132,7 +148,13 @@ export function TintPreview({ lang = 'en' }: TintPreviewProps) {
           options={TINT_MODES}
           value={mode}
           onChange={setMode}
-          renderOption={(o) => (o === 'warm' ? t.warmLabel : o === 'graphite' ? t.graphiteLabel : t.customLabel)}
+          renderOption={(o) =>
+            o === 'warm'
+              ? t.warmLabel
+              : o === 'graphite'
+                ? t.graphiteLabel
+                : t.customLabel
+          }
         />
         <ChoiceField
           label={t.brightnessLabel}
@@ -154,7 +176,12 @@ export function TintPreview({ lang = 'en' }: TintPreviewProps) {
           setCustomHue(next);
         }}
       />
-      <TintSwatchPanel swatches={swatches} colors={colors} heading={t.sampleHeading} body={t.sampleBody} />
+      <TintSwatchPanel
+        swatches={swatches}
+        colors={colors}
+        heading={t.sampleHeading}
+        body={t.sampleBody}
+      />
       <div className="border-border-subtle bg-sunken flex flex-wrap items-center justify-between gap-2 rounded-(--just-radius-md) border px-3 py-2">
         <code className="text-foreground font-mono text-xs">{dartCode}</code>
         <TokenCopyButton

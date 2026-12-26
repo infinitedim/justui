@@ -34,10 +34,7 @@ function isSafeInternalUrl(value: string): boolean {
     return false;
   }
   const [pathname = ''] = value.split(/[?#]/, 1);
-  if (
-    pathname.startsWith('/api/') ||
-    pathname.split('/').includes('..')
-  ) {
+  if (pathname.startsWith('/api/') || pathname.split('/').includes('..')) {
     return false;
   }
   return true;

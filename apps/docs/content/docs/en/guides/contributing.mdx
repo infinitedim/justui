@@ -29,7 +29,11 @@ Bootstrap Dart and Flutter packages from the repo root with `melos bootstrap`.
 ## Core invariants
 
 <Callout type="warn" title="CLI-breaking invariants">
-  Never remove or rename `// CLI:REGISTER_EXTENSIONS` in `packages/core/lib/src/theme/theme_data_material.dart`, never export component files from `packages/core/lib/just_ui_core.dart`, and never hand-edit files under `registry/`. The CLI relies on those boundaries to copy and register standalone components cleanly.
+  Never remove or rename `// CLI:REGISTER_EXTENSIONS` in
+  `packages/core/lib/src/theme/theme_data_material.dart`, never export component
+  files from `packages/core/lib/just_ui_core.dart`, and never hand-edit files
+  under `registry/`. The CLI relies on those boundaries to copy and register
+  standalone components cleanly.
 </Callout>
 
 1. `packages/core` and `packages/tokens` have zero third-party pub dependencies (Flutter SDK only).
@@ -68,6 +72,7 @@ Shared internals live in `components/shared/_shared_*.dart` and route to `shared
     dart run tools/generate_checksums.dart --dry-run
     dart run tools/generate_checksums.dart
     ```
+
   </Step>
   <Step>
     Preview it in `apps/showcase` or test CLI installation inside `apps/sandbox`.

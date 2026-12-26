@@ -7,12 +7,12 @@ JustUI terintegrasi langsung dengan API `Form{:dart}` dan `FormField{:dart}` baw
 
 ## Dukungan validasi bawaan
 
-| Kontrol                                                                                                                              | `errorText`                   | `validator` / wrapper `FormField` | Catatan                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------- | ------------------------------------------------------------------------- |
-| `JustInput{:dart}`                                                                                                                   | Ya                            | Tidak (pakai `JustFormInput{:dart}`) | Mengumumkan `errorText` lewat `SemanticsService.announce{:dart}`          |
-| `JustFormInput{:dart}`                                                                                                               | Dikelola `FormField{:dart}`   | Ya (`FormField<String>{:dart}`)   | Mendukung `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
-| `JustSelect{:dart}`                                                                                                                  | Ya                            | Tidak                             | Bungkus dengan `FormField<T>{:dart}` saat validasi di dalam `Form{:dart}` |
-| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | Tidak                         | Tidak                             | Bungkus dengan `FormField<T>{:dart}` dan tampilkan pesan error di bawah   |
+| Kontrol                                                                                                                              | `errorText`                 | `validator` / wrapper `FormField`    | Catatan                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| `JustInput{:dart}`                                                                                                                   | Ya                          | Tidak (pakai `JustFormInput{:dart}`) | Mengumumkan `errorText` lewat `SemanticsService.announce{:dart}`          |
+| `JustFormInput{:dart}`                                                                                                               | Dikelola `FormField{:dart}` | Ya (`FormField<String>{:dart}`)      | Mendukung `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
+| `JustSelect{:dart}`                                                                                                                  | Ya                          | Tidak                                | Bungkus dengan `FormField<T>{:dart}` saat validasi di dalam `Form{:dart}` |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | Tidak                       | Tidak                                | Bungkus dengan `FormField<T>{:dart}` dan tampilkan pesan error di bawah   |
 
 <FormValidationDemo lang="id" />
 

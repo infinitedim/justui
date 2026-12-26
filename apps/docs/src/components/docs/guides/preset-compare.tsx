@@ -41,7 +41,9 @@ function PresetDeltaList({
     >
       {rows.map((row) => (
         <div key={row.label} className="min-w-0">
-          <dt className="text-tertiary font-mono wrap-break-word">{row.label}</dt>
+          <dt className="text-tertiary font-mono wrap-break-word">
+            {row.label}
+          </dt>
           <dd className="text-foreground font-mono font-medium tabular-nums">
             {row.value}
           </dd>
@@ -71,7 +73,7 @@ function PresetPanel({ preset, pressed, t }: PresetPanelProps) {
             'inline-flex items-center gap-1 rounded-full border-(length:--just-border-width) px-2.5 py-0.5 text-xs font-medium',
             pressed
               ? 'bg-inverse text-on-inverse border-inverse'
-              : 'border-(--just-part-control-border) bg-sunken text-foreground'
+              : 'bg-sunken text-foreground border-(--just-part-control-border)'
           )}
         >
           <CheckCircle2 size={12} aria-hidden="true" />
@@ -93,7 +95,7 @@ function PresetPanel({ preset, pressed, t }: PresetPanelProps) {
           type="text"
           readOnly
           value={t.inputValue}
-          className="border-(--just-part-control-border) bg-card text-foreground min-h-9 w-full rounded-(--just-radius-md) border-(length:--just-border-width) px-2.5 font-mono text-xs"
+          className="bg-card text-foreground min-h-9 w-full rounded-(--just-radius-md) border-(length:--just-border-width) border-(--just-part-control-border) px-2.5 font-mono text-xs"
         />
       </div>
 
@@ -102,7 +104,7 @@ function PresetPanel({ preset, pressed, t }: PresetPanelProps) {
           type="button"
           data-pressed={pressed ? 'true' : undefined}
           className={cn(
-            'bg-primary-bg text-primary-fg border-primary-border inline-flex min-h-9 cursor-pointer items-center justify-center rounded-(--just-radius-md) border-(length:--just-border-width) px-3.5 text-xs font-medium neo:font-bold shadow-sm',
+            'bg-primary-bg text-primary-fg border-primary-border neo:font-bold inline-flex min-h-9 cursor-pointer items-center justify-center rounded-(--just-radius-md) border-(length:--just-border-width) px-3.5 text-xs font-medium shadow-sm',
             pressed
               ? isNeo
                 ? 'translate-1 shadow-none!'
@@ -114,7 +116,7 @@ function PresetPanel({ preset, pressed, t }: PresetPanelProps) {
         </button>
         <button
           type="button"
-          className="border-(--just-part-control-border) text-foreground hover:bg-hover inline-flex min-h-9 cursor-pointer items-center justify-center rounded-(--just-radius-md) border-(length:--just-border-width) bg-transparent px-3.5 text-xs font-medium"
+          className="text-foreground hover:bg-hover inline-flex min-h-9 cursor-pointer items-center justify-center rounded-(--just-radius-md) border-(length:--just-border-width) border-(--just-part-control-border) bg-transparent px-3.5 text-xs font-medium"
         >
           {t.secondaryButton}
         </button>

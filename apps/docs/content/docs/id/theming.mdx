@@ -25,11 +25,11 @@ Untuk hue kustom, pakai `JustTint(hue: 210)`. Bandingkan warna terang dan gelap 
 
 ## Cara membaca tema [#4-panduan-konsumsi-tema-build-vs-callback]
 
-| Lokasi | API | Saat tema berubah |
-| --- | --- | --- |
-| `build` | `context.justColors` | Rebuild saat warna berubah |
-| `build` | `context.justSpacing` | Rebuild saat jarak berubah |
-| `onPressed` | `context.readTheme()` | Baca sekali saat ditekan |
+| Lokasi      | API                   | Saat tema berubah          |
+| ----------- | --------------------- | -------------------------- |
+| `build`     | `context.justColors`  | Rebuild saat warna berubah |
+| `build`     | `context.justSpacing` | Rebuild saat jarak berubah |
+| `onPressed` | `context.readTheme()` | Baca sekali saat ditekan   |
 
 ### Di Dalam Metode `build` (Rebuild Terdaftar)
 

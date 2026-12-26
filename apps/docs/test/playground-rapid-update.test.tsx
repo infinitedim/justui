@@ -109,9 +109,12 @@ describe('Playground rapid prop coalescing', () => {
     );
     const label = screen.getByRole('textbox', { name: 'Label' });
     fireEvent.change(label, { target: { value: 'Step1' } });
-    await waitFor(() => expect(fake.controller.update).toHaveBeenCalledTimes(1), {
-      interval: 5,
-    });
+    await waitFor(
+      () => expect(fake.controller.update).toHaveBeenCalledTimes(1),
+      {
+        interval: 5,
+      }
+    );
     expect(part).toHaveAttribute('data-state', 'live');
 
     fireEvent.change(label, { target: { value: 'Step2' } });
@@ -120,9 +123,12 @@ describe('Playground rapid prop coalescing', () => {
     expect(part).toHaveAttribute('data-state', 'live');
 
     await act(async () => finishFirst());
-    await waitFor(() => expect(fake.controller.update).toHaveBeenCalledTimes(2), {
-      interval: 5,
-    });
+    await waitFor(
+      () => expect(fake.controller.update).toHaveBeenCalledTimes(2),
+      {
+        interval: 5,
+      }
+    );
     expect(fake.controller.update).toHaveBeenLastCalledWith(
       expect.objectContaining({
         props: expect.objectContaining({ label: 'Step4' }),

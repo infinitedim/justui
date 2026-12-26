@@ -168,9 +168,7 @@ export function SearchListRow(p: {
 }) {
   const meta = p.emptyMeta?.get(p.item.id);
   if (meta !== undefined) {
-    return (
-      <EmptySearchRow item={p.item} meta={meta} onClick={p.onClick} />
-    );
+    return <EmptySearchRow item={p.item} meta={meta} onClick={p.onClick} />;
   }
   if (p.table !== undefined) {
     return (
@@ -178,7 +176,7 @@ export function SearchListRow(p: {
         item={p.item}
         table={p.table}
         onClick={p.onClick}
-        className={`not-first:border-t-0 px-2.5 py-1.5 text-sm ${ACTIVE_ROW_CLASS}`}
+        className={`px-2.5 py-1.5 text-sm not-first:border-t-0 ${ACTIVE_ROW_CLASS}`}
       >
         <SearchTableRowContent item={p.item} />
       </SearchDialogListItem>

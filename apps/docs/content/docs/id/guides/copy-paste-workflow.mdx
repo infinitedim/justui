@@ -30,12 +30,12 @@ Pembaruan otomatis paket eksternal tidak akan memberi kejutan breaking change. K
 
 CLI `justui` menangani inisialisasi proyek, unduhan rekursif komponen, penulisan ulang impor, dan pelacakan versi.
 
-| Tahap     | Perintah / Modul                          | Hasil                                                                 |
-| :-------- | :---------------------------------------- | :-------------------------------------------------------------------- |
-| `init`    | `justui init --preset default`            | `justui.config.yaml`, `lib/core/theme/just_theme.dart`, font          |
-| `add`     | `justui add button input`                 | Kode sumber komponen plus dependensi rekursif (`_shared_pressable`)   |
-| `rewrite` | `import_rewriter` + `pubspec_editor`      | Impor paket lokal dan entri `pubspec.yaml` opsional                   |
-| `track`   | Header `// justui-meta:`                  | Hash SHA-256 remote dan lokal untuk `justui diff` serta update        |
+| Tahap     | Perintah / Modul                     | Hasil                                                               |
+| :-------- | :----------------------------------- | :------------------------------------------------------------------ |
+| `init`    | `justui init --preset default`       | `justui.config.yaml`, `lib/core/theme/just_theme.dart`, font        |
+| `add`     | `justui add button input`            | Kode sumber komponen plus dependensi rekursif (`_shared_pressable`) |
+| `rewrite` | `import_rewriter` + `pubspec_editor` | Impor paket lokal dan entri `pubspec.yaml` opsional                 |
+| `track`   | Header `// justui-meta:`             | Hash SHA-256 remote dan lokal untuk `justui diff` serta update      |
 
 ```text
 justui init --> justui add --> import_rewriter + pubspec_editor --> // justui-meta:
@@ -88,7 +88,10 @@ CLI menambahkan baris komentar pelacak di bagian atas setiap file komponen:
 ```
 
 <Callout type="info" title="Jangan hapus baris // justui-meta:">
-  `registry` menyimpan hash SHA-256 file asli dari registry, sedangkan `local` menyimpan hash setelah penulisan ulang impor. CLI membandingkan keduanya saat `justui diff` dan `justui update` untuk mendeteksi editan lokal kamu agar tidak tertimpa tanpa sengaja.
+  `registry` menyimpan hash SHA-256 file asli dari registry, sedangkan `local`
+  menyimpan hash setelah penulisan ulang impor. CLI membandingkan keduanya saat
+  `justui diff` dan `justui update` untuk mendeteksi editan lokal kamu agar
+  tidak tertimpa tanpa sengaja.
 </Callout>
 
 </Step>
