@@ -22,6 +22,9 @@ ignorePatterns = [
 files = ["apps/showcase/web/harness.js"]
 globals = { _flutter = "readonly" }
 
+[fmt]
+ignorePatterns = ["**/flutter_bootstrap.js"]
+
 [install]
 minimumReleaseAge = 604800
 # Temporary excludes for the Bun 1.5.0 + TypeScript 7.1.2 migration (published
