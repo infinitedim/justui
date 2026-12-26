@@ -78,6 +78,7 @@ export function PlaygroundShell({
   lang,
   props,
   layout = 'compact',
+  containScroll = false,
   controls,
   preview,
   code,
@@ -115,6 +116,7 @@ export function PlaygroundShell({
           preset={local ?? global.preset}
           props={props}
           layout={layout}
+          containScroll={containScroll}
         >
           {preview}
         </PreviewStage>

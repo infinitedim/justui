@@ -565,6 +565,18 @@ code.shiki:not(.not-fumadocs-code *)
   }
 }
 
+/* Scrollable playground demos keep touch and wheel gestures inside Flutter. */
+[data-scroll-lock] [data-live-host],
+[data-scroll-lock] [data-live-host] flutter-view {
+  overscroll-behavior: contain;
+}
+/* Match LivePart's @layer utilities !important rule so touch-action: none wins. */
+@layer utilities {
+  [data-scroll-lock] [data-live-host] flutter-view {
+    touch-action: none !important;
+  }
+}
+
 /* Reduced motion safeguard */
 @media (prefers-reduced-motion: reduce) {
   *,

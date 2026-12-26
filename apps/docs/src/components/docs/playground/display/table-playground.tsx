@@ -101,6 +101,7 @@ export function TablePlayground({ lang = 'en' }: { lang?: Locale }) {
       scene="table"
       lang={lang}
       layout="wide"
+      containScroll={config.stickyHeader}
       props={{ ...config }}
       code={tableDartCode(config, columns)}
       onReset={() => setConfig(INITIAL)}

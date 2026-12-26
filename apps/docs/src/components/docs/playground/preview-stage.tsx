@@ -14,6 +14,8 @@ export interface PreviewStageProps {
   preset: JustUIPreset;
   props: Record<string, string | boolean | number>;
   layout?: 'compact' | 'wide' | 'interaction';
+  /** Keep wheel and touch scroll gestures inside scrollable live previews. */
+  containScroll?: boolean;
   children: ReactNode;
 }
 
@@ -29,6 +31,7 @@ export function PreviewStage({
   preset,
   props,
   layout = 'compact',
+  containScroll = false,
   children,
 }: PreviewStageProps) {
   const stage = useRef<HTMLDivElement>(null);
@@ -42,6 +45,23 @@ export function PreviewStage({
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const box = stage.current;
+    if (!box || !containScroll) return undefined;
+    const handleWheel = (event: WheelEvent) => {
+      const host = box.querySelector('[data-live-host]');
+      if (
+        event.target instanceof Node &&
+        host?.contains(event.target) &&
+        !host.hasAttribute('aria-hidden')
+      ) {
+        event.preventDefault();
+      }
+    };
+    box.addEventListener('wheel', handleWheel, { passive: false });
+    return () => box.removeEventListener('wheel', handleWheel);
+  }, [containScroll]);
 
   const fallback = (
     <div
@@ -58,6 +78,7 @@ export function PreviewStage({
   return (
     <div
       ref={stage}
+      data-scroll-lock={containScroll ? '' : undefined}
       className="ink-paper flex min-w-0 items-center justify-center"
     >
       <div className={cn('w-full max-w-80', presetScopeClass(preset))}>

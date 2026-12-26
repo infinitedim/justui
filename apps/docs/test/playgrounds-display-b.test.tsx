@@ -270,3 +270,54 @@ describe('TablePlayground', () => {
     ).toBeVisible();
   });
 });
+
+describe('TablePlayground scroll isolation', () => {
+  it('isolates scroll only when stickyHeader is enabled', () => {
+    const { container } = render(<TablePlayground lang="en" />);
+    const t = playgroundTranslations.en;
+    const host = container.querySelector('[data-live-host]');
+    expect(host).not.toBeNull();
+    expect(container.querySelector('[data-scroll-lock]')).toBeNull();
+
+    fireEvent.click(screen.getByRole('switch', { name: t.stickyHeader }));
+    const stage = container.querySelector('[data-scroll-lock]');
+    expect(stage).not.toBeNull();
+    expect(screen.getByRole('table').parentElement).toHaveClass(
+      'overscroll-contain'
+    );
+
+    const fallbackWheel = new WheelEvent('wheel', {
+      deltaY: 120,
+      bubbles: true,
+      cancelable: true,
+    });
+    screen.getByRole('table').dispatchEvent(fallbackWheel);
+    expect(fallbackWheel.defaultPrevented).toBe(false);
+
+    const hiddenHostWheel = new WheelEvent('wheel', {
+      deltaY: 120,
+      bubbles: true,
+      cancelable: true,
+    });
+    host?.setAttribute('aria-hidden', 'true');
+    host?.dispatchEvent(hiddenHostWheel);
+    expect(hiddenHostWheel.defaultPrevented).toBe(false);
+
+    const liveHostWheel = new WheelEvent('wheel', {
+      deltaY: 120,
+      bubbles: true,
+      cancelable: true,
+    });
+    host?.removeAttribute('aria-hidden');
+    host?.dispatchEvent(liveHostWheel);
+    expect(liveHostWheel.defaultPrevented).toBe(true);
+
+    const stageWheel = new WheelEvent('wheel', {
+      deltaY: 120,
+      bubbles: true,
+      cancelable: true,
+    });
+    stage?.dispatchEvent(stageWheel);
+    expect(stageWheel.defaultPrevented).toBe(false);
+  });
+});

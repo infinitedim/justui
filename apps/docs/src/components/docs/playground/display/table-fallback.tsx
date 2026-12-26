@@ -63,7 +63,7 @@ export function TableFallback({
   return (
     <div
       className={cn(
-        'w-full max-w-68 overflow-x-auto',
+        'w-full max-w-68 overflow-x-auto overscroll-contain',
         config.stickyHeader && 'max-h-36 overflow-y-auto'
       )}
     >
