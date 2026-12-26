@@ -3,11 +3,11 @@ title: Testing
 description: Test JustUI components with JustThemeProvider, verify contrast ratios, and cover responsive and reduced-motion states.
 ---
 
-Widgets that read JustUI context extensions (`context.justColors`, `context.justSpacing`, `context.justTypo`, `context.justRadius`, `context.justPreset`) require a `JustThemeProvider` ancestor in tests.
+Widgets that read JustUI context extensions (`context.justColors{:dart}`, `context.justSpacing{:dart}`, `context.justTypo{:dart}`, `context.justRadius{:dart}`, `context.justPreset{:dart}`) require a `JustThemeProvider{:dart}` ancestor in tests.
 
-## Wrap widgets in `JustThemeProvider`
+## Wrap widgets in `JustThemeProvider{:dart}`
 
-Define a small helper that mounts `JustThemeProvider` for the preset and brightness under test. Add `MaterialApp` with `theme.toThemeData()` when the widget or test uses Material APIs such as `Scaffold`:
+Define a small helper that mounts `JustThemeProvider{:dart}` for the preset and brightness under test. Add `MaterialApp{:dart}` with `theme.toThemeData(){:dart}` when the widget or test uses Material APIs such as `Scaffold{:dart}`:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -66,15 +66,17 @@ void main() {
 
 ## Check color contrast programmatically
 
-The `JustColorAccessibility` extension on `Color` provides three helpers for unit tests:
+The `JustColorAccessibility{:dart}` extension on `Color{:dart}` provides three helpers for unit tests:
 
-| Method                | Signature                                                              | Threshold                               |
-| --------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
-| `contrastRatioWith`   | `double contrastRatioWith(Color other)`                                | Returns `1.0` to `21.0`                 |
-| `isAccessibleWith`    | `bool isAccessibleWith(Color other, {bool isLargeText = false})`       | WCAG AA: `4.5:1` normal, `3.0:1` large  |
-| `isAccessibleAaaWith` | `bool isAccessibleAaaWith(Color background, {bool largeText = false})` | WCAG AAA: `7.0:1` normal, `4.5:1` large |
+| Method                        | Signature                                                              | Threshold                               |
+| ----------------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
+| `contrastRatioWith{:dart}`   | `double contrastRatioWith(Color other){:dart}`                         | Returns `1.0` to `21.0`                 |
+| `isAccessibleWith{:dart}`    | `bool isAccessibleWith(Color other, {bool isLargeText = false}){:dart}` | WCAG AA: `4.5:1` normal, `3.0:1` large  |
+| `isAccessibleAaaWith{:dart}` | `bool isAccessibleAaaWith(Color background, {bool largeText = false}){:dart}` | WCAG AAA: `7.0:1` normal, `4.5:1` large |
 
-Notice the parameter name difference: `isAccessibleWith` takes `isLargeText`, while `isAccessibleAaaWith` takes `largeText`.
+<Callout type="info" title="Parameter name difference">
+  `isAccessibleWith(..., isLargeText: ...){:dart}` uses `isLargeText`, while `isAccessibleAaaWith(..., largeText: ...){:dart}` uses `largeText`. Double-check the parameter name when switching between AA and AAA assertions.
+</Callout>
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -95,12 +97,32 @@ void main() {
 }
 ```
 
-## What `JustThemeProvider` resolves automatically
+## What `JustThemeProvider{:dart}` resolves automatically
 
-When writing responsive or accessibility tests, keep in mind that `JustThemeProvider` automatically computes:
+When writing responsive or accessibility tests, keep in mind that `JustThemeProvider{:dart}` automatically computes:
 
-- `spacing.resolve(width)` and `radius.resolve(width)` from `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0`.
-- `animations.resolve(context)`, returning `JustMotionProfile.reduced` when `MediaQuery.disableAnimationsOf(context)` is true.
-- `applyHighContrastOverrides()` when platform or `MediaQuery` high contrast is enabled.
+- `spacing.resolve(width){:dart}` and `radius.resolve(width){:dart}` from `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0{:dart}`.
+- `animations.resolve(context){:dart}`, returning `JustMotionProfile.reduced{:dart}` when `MediaQuery.disableAnimationsOf(context){:dart}` is true.
+- `applyHighContrastOverrides(){:dart}` when platform or `MediaQuery` high contrast is enabled.
 
-Test both `Brightness.light` and `Brightness.dark`, both presets (`JustThemePreset.default_` and `JustThemePreset.neobrutalism`), and keyboard/semantics interactions for every interactive component.
+Test both `Brightness.light{:dart}` and `Brightness.dark{:dart}`, both presets (`JustThemePreset.default_{:dart}` and `JustThemePreset.neobrutalism{:dart}`), and keyboard/semantics interactions for every interactive component.
+
+## Related
+
+<Cards>
+  <Card
+    title="Accessibility"
+    description="Contrast targets, touch targets, focus rings, and screen reader semantics."
+    href="./accessibility"
+  />
+  <Card
+    title="Presets"
+    description="Compare Default and Neobrutalism presets in light and dark modes."
+    href="./presets"
+  />
+  <Card
+    title="Colors"
+    description="Ink and Paper color roles and documented contrast ratios."
+    href="../tokens/colors"
+  />
+</Cards>

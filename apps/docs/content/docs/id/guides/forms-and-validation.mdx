@@ -3,30 +3,33 @@ title: Forms and Validation
 description: Validasi JustFormInput, JustSelect, dan kontrol form JustUI lain dengan Flutter Form serta pengumuman error yang aksesibel.
 ---
 
-JustUI terintegrasi dengan API `Form` dan `FormField` bawaan Flutter tanpa membawa form state manager terpisah. Setiap kontrol memiliki tingkat dukungan validasi bawaan yang berbeda.
+JustUI terintegrasi langsung dengan API `Form{:dart}` dan `FormField{:dart}` bawaan Flutter tanpa membawa form state manager terpisah. Cek dukungan validasi bawaan tiap kontrol sebelum merancang form kamu.
 
 ## Dukungan validasi bawaan
 
-Cek kontrol mana yang mendukung `validator`, `errorText`, atau `FormField` sebelum merancang form kamu:
+| Kontrol                                                                                                                              | `errorText`                   | `validator` / wrapper `FormField` | Catatan                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------- | ------------------------------------------------------------------------- |
+| `JustInput{:dart}`                                                                                                                   | Ya                            | Tidak (pakai `JustFormInput{:dart}`) | Mengumumkan `errorText` lewat `SemanticsService.announce{:dart}`          |
+| `JustFormInput{:dart}`                                                                                                               | Dikelola `FormField{:dart}`   | Ya (`FormField<String>{:dart}`)   | Mendukung `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
+| `JustSelect{:dart}`                                                                                                                  | Ya                            | Tidak                             | Bungkus dengan `FormField<T>{:dart}` saat validasi di dalam `Form{:dart}` |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | Tidak                         | Tidak                             | Bungkus dengan `FormField<T>{:dart}` dan tampilkan pesan error di bawah   |
 
-| Kontrol                                                                                                                              | `errorText`          | `validator` / wrapper `FormField` | Catatan                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | --------------------------------- | ------------------------------------------------------------------------- |
-| `JustInput`                                                                                                                          | Ya                   | Tidak (pakai `JustFormInput`)     | Mengumumkan `errorText` lewat `SemanticsService.announce`                 |
-| `JustFormInput`                                                                                                                      | Dikelola `FormField` | Ya (`FormField<String>`)          | Mendukung `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
-| `JustSelect`                                                                                                                         | Ya                   | Tidak                             | Bungkus dengan `FormField<T>` saat validasi di dalam `Form`               |
-| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | Tidak                | Tidak                             | Bungkus dengan `FormField<T>` dan tampilkan pesan error di bawah kontrol  |
+<FormValidationDemo lang="id" />
 
-## Menggunakan `JustFormInput`
+## Gunakan `JustFormInput{:dart}`
 
-`JustFormInput` berada di dalam `just_input.dart` dan menghubungkan `JustInput` ke `FormField<String>` Flutter:
+`JustFormInput{:dart}` (berada di `just_input.dart`) menghubungkan `JustInput{:dart}` ke `FormField<String>{:dart}` Flutter:
 
 - Meneruskan `validator`, `initialValue`, `onSaved`, `enabled`, `label`, `hint`, `helper`, `controller`, `focusNode`, `size`, `style`, dan `variant`.
-- Memanggil `field.didChange(value)` saat input berubah dan meneruskan `field.errorText` ke `JustInput`.
-- Keterbatasan: `variant: .otp` mematok `length: 6`, dan `JustFormInput` tidak meneruskan `leading`, `trailing`, `successText`, atau `onSubmitted`. Gunakan `JustInput` langsung dengan `FormField<String>` buatan kamu jika butuh parameter tersebut.
+- Memanggil `field.didChange(value){:dart}` saat input berubah dan meneruskan `field.errorText{:dart}` ke `JustInput{:dart}`.
 
-## Membungkus kontrol tanpa `FormField` bawaan
+<Callout type="warn" title="Keterbatasan JustFormInput">
+  `variant: .otp{:dart}` mematok `length: 6{:dart}`, dan `JustFormInput{:dart}` tidak meneruskan `leading`, `trailing`, `successText`, atau `onSubmitted`. Bungkus `JustInput{:dart}` dengan `FormField<String>{:dart}` buatan kamu sendiri jika butuh parameter tersebut.
+</Callout>
 
-Gabungkan `JustFormInput` dengan wrapper `FormField<T>` standar untuk `JustSelect` dan `JustCheckbox`:
+## Bungkus kontrol tanpa `FormField{:dart}` bawaan
+
+Gabungkan `JustFormInput{:dart}` dengan wrapper `FormField<T>{:dart}` standar untuk `JustSelect{:dart}` dan `JustCheckbox{:dart}`:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -142,6 +145,36 @@ class _SignupFormState extends State<SignupForm> {
 
 ## Checklist aksesibilitas untuk error
 
-- Pasangkan `colors.error` dengan ikon dan teks error yang terlihat agar state tidak bergantung pada warna saja.
-- `JustInput` mengumumkan `errorText` secara otomatis lewat `SemanticsService.announce(widget.errorText!, .ltr)`. Untuk pesan error `FormField` kustom, umumkan error baru saat validasi gagal atau ekspos lewat semantics.
+- Pasangkan `colors.error{:dart}` dengan ikon dan teks error yang terlihat agar state tidak bergantung pada warna saja.
+- `JustInput{:dart}` mengumumkan `errorText` secara otomatis lewat `SemanticsService.announce(widget.errorText!, .ltr){:dart}`. Untuk pesan error `FormField{:dart}` kustom, umumkan error baru saat validasi gagal atau ekspos lewat semantics.
 - Biarkan teks `helper` terlihat saat tidak ada error, dan kembalikan instruksi perbaikan yang ringkas dari `validator`.
+
+## Terkait
+
+<Cards>
+  <Card
+    title="Accessibility"
+    description="Target kontras, target sentuh, focus ring, dan semantics pembaca layar."
+    href="./accessibility"
+  />
+  <Card
+    title="Testing"
+    description="Uji widget form di dalam JustThemeProvider pada berbagai preset dan brightness."
+    href="./testing"
+  />
+  <Card
+    title="Input"
+    description="Props dan varian untuk JustInput serta JustFormInput."
+    href="../components/input"
+  />
+  <Card
+    title="Select"
+    description="Kontrol dropdown satu pilihan dengan dukungan errorText."
+    href="../components/select"
+  />
+  <Card
+    title="Checkbox"
+    description="Status checkbox, interaksi keyboard, dan pasangan label."
+    href="../components/checkbox"
+  />
+</Cards>

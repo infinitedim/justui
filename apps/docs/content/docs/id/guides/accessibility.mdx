@@ -1,71 +1,85 @@
 ---
 title: Panduan Aksesibilitas
-description: Periksa kontras, fokus, dan status di Ink and Paper.
+description: Periksa kontras, fokus, target sentuh, semantics, dan navigasi keyboard di Ink and Paper.
 ---
 
 ## Kontras warna
 
-Ink and Paper menargetkan ambang WCAG 2.2 AAA sebesar 7:1 untuk teks biasa pada pasangan warna yang didokumentasikan. Batas kontrol dan indikator fokus menargetkan minimal 3:1 terhadap surface di sekitarnya. Untuk teks besar, ambang AAA adalah 4.5:1. Periksa warna kustom pada semua mode terang, gelap, dan tint yang kamu rilis.
+Ink and Paper menargetkan ambang WCAG 2.2 AAA sebesar 7:1 untuk teks biasa pada pasangan warna yang didokumentasikan. Batas kontrol dan indikator fokus menargetkan minimal 3:1 terhadap surface di sekitarnya. Untuk teks besar, ambang AAA adalah 4.5:1. Periksa warna kustom pada setiap mode terang, gelap, dan tint yang kamu rilis.
 
-Gunakan `foreground.isAccessibleAaaWith(background)` untuk teks biasa, atau teruskan `largeText: true` untuk teks besar. Gunakan `foreground.contrastRatioWith(background)` saat mengukur batas kontrol dan fokus.
+<Callout type="info" title="Helper pemeriksaan kontras">
+  Gunakan `foreground.isAccessibleAaaWith(background){:dart}` untuk teks biasa (atau teruskan `largeText: true{:dart}` untuk teks besar) guna menegakkan ambang AAA. Gunakan `foreground.contrastRatioWith(background){:dart}` saat mengukur rasio mentah untuk batas kontrol dan focus ring (minimal 3:1).
+</Callout>
 
 ## Fokus, forced colors, dan status
 
-Indikator fokus keyboard selebar 2 dp pada Default, 2.5 dp pada Neobrutalism, dan 3 dp saat kontras tinggi aktif. Pastikan indikator terlihat pada surface di sekitarnya. Untuk web, uji forced colors dengan warna sistem. Periksa urutan tab, aktivasi, penutupan, dan pengembalian fokus pada overlay interaktif.
+Indikator fokus keyboard selebar 2 dp pada Default, 2.5 dp pada Neobrutalism, dan 3 dp saat kontras tinggi aktif. Pastikan indikator terlihat pada surface di sekitarnya. Di web, uji forced colors dengan warna sistem. Periksa urutan tab, aktivasi, penutupan, dan pengembalian fokus pada overlay interaktif.
 
-Padukan warna status dengan ikon dan teks yang terlihat agar pesannya tetap jelas saat tema berubah, forced colors aktif, atau pengguna memiliki persepsi warna yang berbeda.
+Padukan warna status dengan ikon dan teks yang terlihat agar pesan tetap jelas saat tema berubah, forced colors aktif, atau pengguna memiliki perbedaan persepsi warna.
 
----
+## Target sentuh minimal 48x48dp
 
-## Target Sentuh Minimal 48x48px (Touch Target Size)
+Standar aksesibilitas seluler mewajibkan ukuran target sentuh interaktif minimal **48x48 density-independent pixels (dp)**. Kontrol ringkas seperti `JustButton{:dart}` (`xs` atau `sm`), `JustIconButton{:dart}`, `JustCheckbox{:dart}`, `JustSwitch{:dart}`, dan `JustRadio{:dart}` menjaga area ketuk ini secara internal:
 
-Bagi pengguna dengan keterbatasan motorik atau saat menggunakan perangkat seluler dengan satu tangan, menekan tombol berukuran kecil dapat menjadi hal yang sangat sulit. Standar aksesibilitas seluler menetapkan ukuran target sentuh interaktif minimal sebesar **48x48 density-independent pixels (dp)**.
+<TouchTargetOverlay lang="id" />
 
-Meskipun secara visual komponen JustUI dapat berukuran sangat kecil (misalnya, `JustButton` dengan varian ukuran `xs` atau `sm`, `JustIconButton`, `JustCheckbox`, `JustSwitch`, dan `JustRadio`), JustUI menjamin keamanan interaksi ini secara internal:
+- **Kompensasi dimensi**: Kontrol interaktif dibungkus `ConstrainedBox{:dart}` untuk memaksa area ketuk minimal 48x48dp.
+- **Padding sentuh transparan**: Ruang di luar ukuran visual yang lebih kecil tetap peka sentuhan sehingga tampilan ringkas tidak mengurangi akurasi ketukan.
 
-- **Kompensasi Dimensi**: Komponen interaktif dibungkus di dalam `ConstrainedBox` yang memaksa area deteksi ketukan minimal berukuran 48x48px.
-- **Padding Transparan**: Jika ukuran visual komponen di bawah 48px, sisa area target diisi oleh padding transparan yang tetap sensitif terhadap sentuhan jari pengguna. Hal ini memastikan estetika visual yang ramping tetap terjaga tanpa mengorbankan kenyamanan interaksi fisik.
+## Semantics pembaca layar
 
----
+JustUI memakai widget `Semantics{:dart}` bawaan Flutter untuk mengekspos struktur dan label ke TalkBack (Android) dan VoiceOver (iOS).
 
-## Integrasi Pembaca Layar (Semantics/ARIA-like)
+### Tooltip wajib pada `JustIconButton{:dart}`
 
-JustUI menggunakan widget `Semantics` bawaan Flutter untuk menerjemahkan struktur komponen visual menjadi deskripsi vokal yang ramah bagi pembaca layar (_screen reader_) seperti TalkBack di Android dan VoiceOver di iOS.
-
-### 1. Asersi Tooltip Wajib pada Tombol Ikon
-
-Tombol tanpa teks (seperti `JustIconButton`) sering kali membingungkan pembaca layar karena tidak memiliki label teks yang jelas. Untuk mencegah masalah ini, pengembang diwajibkan menyertakan parameter `tooltip` pada `JustIconButton`.
-JustUI menerapkan penegasan ketat pada tingkat kompilasi:
+Tombol tanpa teks tidak memiliki label visual, sehingga `JustIconButton{:dart}` mewajibkan parameter `tooltip` dan memeriksanya dengan **asersi runtime mode debug** (`just_icon_button.dart`):
 
 ```dart
-assert(tooltip != null, 'Icon buttons must have a tooltip for screen reader accessibility.');
+assert(
+  tooltip != null,
+  'A tooltip must be provided for JustIconButton for accessibility.',
+);
 ```
 
-Tooltip ini secara otomatis dibaca sebagai label deskripsi semantik ketika pengguna pembaca layar mengarahkan fokus ke tombol tersebut.
+Pembaca layar mengumumkan `tooltip` sebagai label semantik tombol saat menerima fokus.
 
-### 2. Pengumuman Aksesibilitas Dinamis pada Form Input
+### Pengumuman error dinamis pada form input
 
-Pada komponen `JustInput` atau `JustFormInput`, ketika terjadi kesalahan validasi teks, pesan kesalahan tidak hanya ditampilkan secara visual (berwarna merah di bawah kolom), tetapi juga dikirimkan langsung sebagai instruksi suara ke sistem operasi menggunakan pemanggilan:
+Saat validasi gagal pada `JustInput{:dart}` atau `JustFormInput{:dart}`, field ditampilkan memakai peran `error` Ink and Paper yang dipadukan dengan ikon serta teks error yang terlihat, lalu diumumkan langsung ke teknologi bantu:
 
 ```dart
-SemanticsService.announce(errorText, TextDirection.ltr);
+SemanticsService.announce(widget.errorText!, .ltr);
 ```
 
-Hal ini memastikan pengguna tunanetra langsung mengetahui adanya kesalahan input tanpa harus menjelajahi seluruh layar untuk mencari teks pesan error.
+Pengguna pembaca layar langsung mendengar pesan error tanpa harus menelusuri layar secara manual.
 
----
+## Navigasi keyboard
 
-## Traversal Keyboard & Navigasi Tanpa Sentuh
+### Focus node (`FocusNode{:dart}`)
 
-Navigasi keyboard sangat penting bagi pengguna komputer desktop yang tidak dapat menggunakan mouse, atau pengguna yang menggunakan perangkat bantu navigasi khusus.
+Kontrol interaktif seperti `JustCheckbox{:dart}`, `JustRadio{:dart}`, `JustSwitch{:dart}`, dan `JustScrollArea{:dart}` mengelola fokus dengan `FocusNode{:dart}` dan menampilkan cincin fokus (`FocusIndicator{:dart}`) saat fokus aktif.
 
-### 1. Pengikatan Fokus (`FocusNode`)
+### Penanganan tombol keyboard
 
-Setiap komponen interaktif JustUI (seperti `JustCheckbox`, `JustRadio`, `JustSwitch`, dan `JustScrollArea`) mengelola status fokus mereka sendiri menggunakan `FocusNode`. Saat komponen menerima fokus, komponen akan menggambar cincin fokus visual (`FocusIndicator`) di sekelilingnya untuk memandu pandangan pengguna.
+- **Space dan Enter**: Mengubah status `JustCheckbox{:dart}`, `JustRadio{:dart}`, dan `JustSwitch{:dart}` yang sedang fokus.
+- **PageUp, PageDown, dan tombol panah**: Menggulir isi `JustScrollArea{:dart}` tanpa scroll wheel mouse (PageUp/PageDown sebesar satu tinggi viewport, tombol panah untuk langkah halus).
 
-### 2. Penangan Acara Keyboard (Keyboard Event Handlers)
+## Terkait
 
-Komponen JustUI mendengarkan tombol keyboard secara langsung:
-
-- **Spasi (Space) & Enter**: Didaftarkan secara manual pada _key event handler_ internal. Saat pengguna menekan tombol Space atau Enter di atas `JustCheckbox`, `JustRadio`, atau `JustSwitch` yang sedang fokus, status komponen akan berubah (_toggle_) layaknya diketuk secara fisik.
-- **PageUp, PageDown, & Tombol Panah**: Pustaka `JustScrollArea` menangkap tombol ini untuk menggulir isi kontainer gulir secara presisi tanpa memerlukan mouse scroll wheel (PageDown/PageUp untuk menggulir sejauh satu tinggi viewport aktif, tombol panah untuk gulir halus).
+<Cards>
+  <Card
+    title="Colors"
+    description="Peran warna semantik Ink and Paper beserta pasangan kontrasnya."
+    href="../tokens/colors"
+  />
+  <Card
+    title="Forms and Validation"
+    description="Validasi input dan bungkus FormField kustom dengan pesan error aksesibel."
+    href="./forms-and-validation"
+  />
+  <Card
+    title="Testing"
+    description="Tulis widget test dan pengujian rasio kontras dengan JustThemeProvider."
+    href="./testing"
+  />
+</Cards>

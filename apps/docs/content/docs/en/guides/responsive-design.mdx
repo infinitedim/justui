@@ -1,27 +1,31 @@
 ---
 title: Responsive Design & Breakpoints
-description: Guide to responsive layout using JustBreakpoints, grid spacing system, fluid typography, and built-in component responsiveness in JustUI.
+description: Build adaptive Flutter layouts with JustBreakpoints, the 4px spacing grid, fluid typography, and responsive JustUI components.
 ---
 
-Building interfaces that look perfect across various screen sizes - from small-screen smartphones, tablets, to ultra-wide desktop monitors - is a mandatory requirement for modern applications. JustUI provides powerful responsive layout helpers inside the `just_ui_tokens` package, supported by component-level responsiveness optimization.
+JustUI ships responsive layout helpers in `just_ui_tokens` alongside component-level adaptation so screens scale from narrow phones to wide desktop windows without boilerplate checks.
 
----
+<Callout type="info" title="Token Reference">
+  For full token tables and interactive spacing previews, see [Breakpoints](../tokens/breakpoints) and [Spacing](../tokens/spacing).
+</Callout>
 
-## Screen Size Breakpoints (JustBreakpoints)
+## Screen Size Breakpoints (`JustBreakpoints{:dart}`)
 
-JustUI provides screen width breakpoint constants (`JustBreakpoints` in the `breakpoints.dart` file) used to instantly detect device type and dynamically change your application layout:
+`JustBreakpoints{:dart}` (in `breakpoints.dart`) defines five compile-time width thresholds:
 
-| Breakpoint Token      | Width Value | Device Category                                                     |
-| :-------------------- | :---------- | :------------------------------------------------------------------ |
-| `JustBreakpoints.sm`  | `640.0` px  | Mobile devices in landscape orientation or small-sized tablets.     |
-| `JustBreakpoints.md`  | `768.0` px  | Tablets in portrait orientation (example: iPad Mini/standard iPad). |
-| `JustBreakpoints.lg`  | `1024.0` px | Tablets in landscape orientation or standard desktop monitors.      |
-| `JustBreakpoints.xl`  | `1280.0` px | Wide desktop monitors.                                              |
-| `JustBreakpoints.xxl` | `1536.0` px | High-resolution desktop monitors or ultra-wide screens.             |
+<BreakpointsPreview lang="en" />
+
+| Breakpoint Token             | Width       | Device Category                             |
+| :--------------------------- | :---------- | :------------------------------------------ |
+| `JustBreakpoints.sm{:dart}`  | `640.0` px  | Landscape phones or small tablets           |
+| `JustBreakpoints.md{:dart}`  | `768.0` px  | Portrait tablets (e.g., iPad Mini or iPad)  |
+| `JustBreakpoints.lg{:dart}`  | `1024.0` px | Landscape tablets or standard desktop views |
+| `JustBreakpoints.xl{:dart}`  | `1280.0` px | Wide desktop monitors                       |
+| `JustBreakpoints.xxl{:dart}` | `1536.0` px | High-resolution or ultra-wide displays      |
 
 ### Usage in Flutter
 
-You can use these breakpoints inside your widget's `build` method along with the current screen width:
+Read `MediaQuery.sizeOf(context).width{:dart}` inside `build` to switch layouts:
 
 ```dart
 Widget build(BuildContext context) {
@@ -37,65 +41,79 @@ Widget build(BuildContext context) {
 }
 ```
 
----
+## Spacing Grid (`JustSpacing{:dart}`)
 
-## Spacing System & Grid Gaps (JustSpacing)
+JustUI uses a **4px grid** for margins, padding, and element gaps via `JustSpacing{:dart}` and the `JustGap{:dart}` `SizedBox` helpers:
 
-Consistency in spacing greatly influences interface neatness. JustUI uses a **4px grid system** to define margins, padding, and gaps between elements. These constants are provided in the `JustSpacing` class and the `JustGap` helper class:
+- `xxs` / `JustGap.xxs{:dart}` (`2.0` px): Inline icon or tight helper spacing.
+- `xs` / `JustGap.xs{:dart}` (`4.0` px): Helper elements or compact badges.
+- `sm` / `JustGap.sm{:dart}` (`8.0` px): Gap between small content blocks.
+- `md` / `JustGap.md{:dart}` (`12.0` px): Default padding for badges, compact cards, or buttons.
+- `lg` / `JustGap.lg{:dart}` (`16.0` px): Default padding for main cards, containers, or page edges.
+- `xl` / `JustGap.xl{:dart}` (`24.0` px): Wide card padding, large headings, or section gaps.
+- `xxl` / `JustGap.xxl{:dart}` (`32.0` px): Separation between major page sections.
+- `xxxl` / `JustGap.xxxl{:dart}` (`48.0` px): Outer page layout boundaries.
+- `huge` / `JustGap.huge{:dart}` (`64.0` px): Hero or landing section vertical rhythm.
 
-- **`xxs` / `JustGap.xxs`** (`2.0` px): Micro distance for inline icons or very tight helper text.
-- **`xs` / `JustGap.xs`** (`4.0` px): Tight distance for helper elements or badges.
-- **`sm` / `JustGap.sm`** (`8.0` px): Standard base distance between small content blocks.
-- **`md` / `JustGap.md`** (`12.0` px): Medium distance (default padding for badges, small cards, or buttons).
-- **`lg` / `JustGap.lg`** (`16.0` px): Large distance (default padding for main cards, containers, or page edge margins).
-- **`xl` / `JustGap.xl`** (`24.0` px): Extra large distance (wide card padding, large titles, or distance between large components).
-- **`xxl` / `JustGap.xxl`** (`32.0` px): Page content section separator distance.
-- **`xxxl` / `JustGap.xxxl`** (`48.0` px): Outermost application page layout boundary.
-- **`huge` / `JustGap.huge`** (`64.0` px): Massive vertical distance (typically for hero pages or welcome screens).
+### Token-Based Insets
 
-### Creating Token-Based Insets
-
-Avoid writing padding numbers manually at random. Use JustUI's inset utility functions:
+Use `JustSpacing.insets{:dart}` instead of hardcoded padding numbers:
 
 ```dart
 padding: JustSpacing.insets(h: JustSpacing.lg, v: JustSpacing.md)
 // Produces EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0)
 ```
 
----
-
 ## Fluid Typography
 
-Text sizes that are too large on desktop monitors can look very disruptive to the layout if displayed on mobile phone screens. JustUI solves this problem with the **Fluid Typography** concept through the `JustFluidTypography` extension on `TextStyle` and the `JustFluidTypo` preset helper.
+The `JustFluidTypography{:dart}` extension on `TextStyle{:dart}` and the `JustFluidTypo{:dart}` helper scale text smoothly between viewports.
 
-### 1. Linear Size Interpolation (`fluid`)
+### Linear Interpolation (`fluid{:dart}`)
 
-The `.fluid()` method calculates font size dynamically based on the current screen width. The text size will shift smoothly (linear interpolation) between a minimum size bound (`minSize`) and a maximum size bound (`maxSize`) as the screen width moves from the lower bound (`minWidth`: 640px) to the upper bound (`maxWidth`: 1024px).
+`.fluid(){:dart}` interpolates font size linearly between `minSize` and `maxSize` as screen width moves from `minWidth` (default `640.0` px) to `maxWidth` (default `1024.0` px).
 
-### 2. Adaptive Line Height Adjustment (`withAdaptiveHeight`)
+### Adaptive Line Height (`withAdaptiveHeight{:dart}`)
 
-Dynamic font sizes require flexible line heights to prevent text overlapping or excessively wide line spacing:
+Line height tightens as scaled font size grows (including system `TextScaler{:dart}` scaling):
 
-- **Small Text ($\le$ 12px)** gets a loose line height (`1.6`) so small letters remain easy to read.
-- **Large Text ($\ge$ 36px)** gets a tight line height (`1.15`) to avoid excessive empty space between large title text lines.
+- **Small text (`<= 12px`)** gets a looser line height (`1.6`) to keep small labels readable.
+- **Large text (`>= 36px`)** gets a tighter line height (`1.15`) to avoid excess vertical gaps on multi-line headings.
 
----
+## Built-in Component Responsiveness
 
-## Built-in Component-Level Responsiveness
+### Auto-Collapse on `JustSidebar{:dart}`
 
-Some JustUI components are designed with internal responsive intelligence so you don't need to write additional manual screen detection code.
+- When screen width is `<= JustBreakpoints.md{:dart}` (`768.0` px), `JustSidebar{:dart}` collapses automatically to `collapsedWidth` (`68.0` px) regardless of `isCollapsed`.
+- Hidden menu labels appear as `JustTooltipOverlay{:dart}` tooltips on hover so navigation stays usable on compact screens.
 
-### 1. Auto-Collapse on `JustSidebar`
+### Dynamic Orientation on `JustSeparator{:dart}`
 
-The side navigation drawer component (`JustSidebar`) automatically adapts to the user's device screen size:
+Use `JustSeparator.responsive(){:dart}` (which leaves `direction` as `null` with a default `breakpoint` of `640.0` px):
 
-- If the monitored screen width is **less than or equal to `JustBreakpoints.md` (768px)**, the sidebar will automatically collapse to its default collapsed size (`collapsedWidth` of 68px) regardless of the `isCollapsed` status defined by the developer.
-- When the sidebar collapses, the hidden menu text labels will automatically be redirected and displayed again as floating tooltip balloons (`JustTooltipOverlay`) when the cursor hovers over the menu icon, maintaining ease of navigation for tablet or mobile users.
+- Below `breakpoint` (`< 640.0` px), it renders **horizontally** to divide stacked mobile sections.
+- At or above `breakpoint` (`>= 640.0` px), it renders **vertically** to divide side-by-side tablet and desktop columns.
 
-### 2. Dynamic Orientation on `JustSeparator`
+## Related
 
-The layout divider line (`JustSeparator`) can be configured to adapt its orientation automatically using the `JustSeparator.responsive()` constructor (which sets `direction` to `null` with a default `breakpoint` of `640.0` px):
-
-- When responsive orientation is active, the separator reads the current screen width.
-- If the screen width is **below `breakpoint`** (default: `< 640.0` px), the separator renders **horizontally**, ideal for dividing stacked sections on narrow mobile displays.
-- Once the screen width reaches or exceeds `breakpoint` (`>= 640.0` px), the separator renders **vertically**, ideal for dividing side-by-side columns on tablets and desktops.
+<Cards>
+  <Card
+    title="Breakpoints"
+    description="Full JustBreakpoints scale with LayoutBuilder and MediaQuery examples."
+    href="../tokens/breakpoints"
+  />
+  <Card
+    title="Spacing"
+    description="Interactive 4px spacing scale and JustSpacing.insets previews."
+    href="../tokens/spacing"
+  />
+  <Card
+    title="Sidebar"
+    description="API reference for auto-collapsing navigation drawers."
+    href="../components/sidebar"
+  />
+  <Card
+    title="Separator"
+    description="Configure horizontal, vertical, and responsive dividers."
+    href="../components/separator"
+  />
+</Cards>

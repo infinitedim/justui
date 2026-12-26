@@ -1,32 +1,35 @@
 ---
-title: '表单与校验'
-description: '使用 Flutter Form 和可访问的错误播报来校验 JustFormInput、JustSelect 及其他 JustUI 表单控件。'
+title: "\u8868\u5355\u4e0e\u6821\u9a8c"
+description: "\u4f7f\u7528 Flutter Form \u548c\u53ef\u8bbf\u95ee\u7684\u9519\u8bef\u64ad\u62a5\u6765\u6821\u9a8c JustFormInput\u3001JustSelect \u53ca\u5176\u4ed6 JustUI \u8868\u5355\u63a7\u4ef6\u3002"
 ---
 
-JustUI 直接集成 Flutter 的 `Form` 和 `FormField` API，而不引入独立的表单状态管理器。不同控件的内置校验支持程度不同。
+JustUI &#30452;&#25509;&#38598;&#25104; Flutter &#30340; `Form{:dart}` &#21644; `FormField{:dart}` API&#65292;&#32780;&#19981;&#24341;&#20837;&#29420;&#31435;&#30340;&#34920;&#21333;&#29366;&#24577;&#31649;&#29702;&#22120;&#12290;&#35774;&#35745;&#34920;&#21333;&#21069;&#65292;&#35831;&#20808;&#30830;&#35748;&#21508;&#25511;&#20214;&#30340;&#20869;&#32622;&#26657;&#39564;&#25903;&#25345;&#12290;
 
-## 内置校验支持
+## &#20869;&#32622;&#26657;&#39564;&#25903;&#25345;
 
-设计表单前，请先确认各控件对 `validator`、`errorText` 和 `FormField` 的支持情况：
+| &#25511;&#20214;                                                                                                                                 | `errorText`                | `validator` / `FormField` &#21253;&#35013; | &#35828;&#26126;                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- | -------------------------------- | -------------------------------------------------------------------- |
+| `JustInput{:dart}`                                                                                                                 | &#25903;&#25345;                       | &#19981;&#25903;&#25345;&#65288;&#35831;&#20351;&#29992; `JustFormInput{:dart}`&#65289; | &#36890;&#36807; `SemanticsService.announce{:dart}` &#25773;&#25253; `errorText`         |
+| `JustFormInput{:dart}`                                                                                                             | &#30001; `FormField{:dart}` &#31649;&#29702; | &#25903;&#25345; (`FormField<String>{:dart}`) | &#25903;&#25345; `.text`&#12289;`.password`&#12289;`.search`&#12289;`.number`&#12289;`.textarea`&#12289;`.otp` |
+| `JustSelect{:dart}`                                                                                                                | &#25903;&#25345;                       | &#19981;&#25903;&#25345;                           | &#22312; `Form{:dart}` &#20013;&#26657;&#39564;&#26102;&#35831;&#29992; `FormField<T>{:dart}` &#21253;&#35065;         |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | &#19981;&#25903;&#25345;                     | &#19981;&#25903;&#25345;                           | &#35831;&#29992; `FormField<T>{:dart}` &#21253;&#35065;&#24182;&#22312;&#25511;&#20214;&#19979;&#26041;&#28210;&#26579;&#38169;&#35823;&#25991;&#26412;            |
 
-| 控件                                                                                                                                 | `errorText`         | `validator` / `FormField` 包装   | 说明                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | -------------------------------- | -------------------------------------------------------------------- |
-| `JustInput`                                                                                                                          | 支持                | 不支持（请使用 `JustFormInput`） | 通过 `SemanticsService.announce` 播报 `errorText`                    |
-| `JustFormInput`                                                                                                                      | 由 `FormField` 管理 | 支持 (`FormField<String>`)       | 支持 `.text`、`.password`、`.search`、`.number`、`.textarea`、`.otp` |
-| `JustSelect`                                                                                                                         | 支持                | 不支持                           | 在 `Form` 中校验时请用 `FormField<T>` 包裹                           |
-| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | 不支持              | 不支持                           | 请用 `FormField<T>` 包裹并在控件下方渲染错误文本                     |
+<FormValidationDemo lang="cn" />
 
-## 使用 `JustFormInput`
+## &#20351;&#29992; `JustFormInput{:dart}`
 
-`JustFormInput` 定义在 `just_input.dart` 中，用于将 `JustInput` 连接到 Flutter 的 `FormField<String>`：
+`JustFormInput{:dart}`&#65288;&#23450;&#20041;&#22312; `just_input.dart` &#20013;&#65289;&#29992;&#20110;&#23558; `JustInput{:dart}` &#36830;&#25509;&#21040; Flutter &#30340; `FormField<String>{:dart}`&#65306;
 
-- 转发 `validator`、`initialValue`、`onSaved`、`enabled`、`label`、`hint`、`helper`、`controller`、`focusNode`、`size`、`style` 和 `variant`。
-- 在输入变更时调用 `field.didChange(value)`，并将 `field.errorText` 传给 `JustInput`。
-- 限制：`variant: .otp` 固定为 `length: 6`，且 `JustFormInput` 不转发 `leading`、`trailing`、`successText` 或 `onSubmitted`。如果需要这些参数，请直接使用 `JustInput` 并自行包裹 `FormField<String>`。
+- &#36716;&#21457; `validator`&#12289;`initialValue`&#12289;`onSaved`&#12289;`enabled`&#12289;`label`&#12289;`hint`&#12289;`helper`&#12289;`controller`&#12289;`focusNode`&#12289;`size`&#12289;`style` &#21644; `variant`&#12290;
+- &#22312;&#36755;&#20837;&#21464;&#26356;&#26102;&#35843;&#29992; `field.didChange(value){:dart}`&#65292;&#24182;&#23558; `field.errorText{:dart}` &#20256;&#32473; `JustInput{:dart}`&#12290;
 
-## 包裹没有内置 `FormField` 的控件
+<Callout type="warn" title="JustFormInput &#30340;&#38480;&#21046;">
+  `variant: .otp{:dart}` &#22266;&#23450;&#20026; `length: 6{:dart}`&#65292;&#19988; `JustFormInput{:dart}` &#19981;&#36716;&#21457; `leading`&#12289;`trailing`&#12289;`successText` &#25110; `onSubmitted`&#12290;&#22914;&#26524;&#38656;&#35201;&#36825;&#20123;&#21442;&#25968;&#65292;&#35831;&#30452;&#25509;&#29992;&#33258;&#23450;&#20041;&#30340; `FormField<String>{:dart}` &#21253;&#35065; `JustInput{:dart}`&#12290;
+</Callout>
 
-将 `JustFormInput` 与标准的 `FormField<T>` 包装器结合使用，以同时校验 `JustSelect` 和 `JustCheckbox`：
+## &#21253;&#35065;&#27809;&#26377;&#20869;&#32622; `FormField{:dart}` &#30340;&#25511;&#20214;
+
+&#23558; `JustFormInput{:dart}` &#19982;&#26631;&#20934;&#30340; `FormField<T>{:dart}` &#21253;&#35013;&#22120;&#32467;&#21512;&#20351;&#29992;&#65292;&#20197;&#21516;&#26102;&#26657;&#39564; `JustSelect{:dart}` &#21644; `JustCheckbox{:dart}`&#65306;
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -140,8 +143,38 @@ class _SignupFormState extends State<SignupForm> {
 }
 ```
 
-## 错误提示无障碍检查清单
+## &#38169;&#35823;&#25552;&#31034;&#26080;&#38556;&#30861;&#26816;&#26597;&#28165;&#21333;
 
-- 将 `colors.error` 与图标和可见错误文本搭配使用，避免仅靠颜色传达状态。
-- `JustInput` 会通过 `SemanticsService.announce(widget.errorText!, .ltr)` 自动播报 `errorText`。对于自定义的 `FormField` 错误提示，请在校验失败时播报新错误或将其暴露给语义树。
-- 在没有错误时保持 `helper` 文本可见，并从 `validator` 返回简明可操作的修复说明。
+- &#23558; `colors.error{:dart}` &#19982;&#22270;&#26631;&#21644;&#21487;&#35265;&#38169;&#35823;&#25991;&#26412;&#25645;&#37197;&#20351;&#29992;&#65292;&#36991;&#20813;&#20165;&#38752;&#39068;&#33394;&#20256;&#36798;&#29366;&#24577;&#12290;
+- `JustInput{:dart}` &#20250;&#36890;&#36807; `SemanticsService.announce(widget.errorText!, .ltr){:dart}` &#33258;&#21160;&#25773;&#25253; `errorText`&#12290;&#23545;&#20110;&#33258;&#23450;&#20041;&#30340; `FormField{:dart}` &#38169;&#35823;&#25552;&#31034;&#65292;&#35831;&#22312;&#26657;&#39564;&#22833;&#36133;&#26102;&#25773;&#25253;&#26032;&#38169;&#35823;&#25110;&#23558;&#20854;&#26292;&#38706;&#32473;&#35821;&#20041;&#26641;&#12290;
+- &#22312;&#27809;&#26377;&#38169;&#35823;&#26102;&#20445;&#25345; `helper` &#25991;&#26412;&#21487;&#35265;&#65292;&#24182;&#20174; `validator` &#36820;&#22238;&#31616;&#26126;&#21487;&#25805;&#20316;&#30340;&#20462;&#22797;&#35828;&#26126;&#12290;
+
+## &#30456;&#20851;&#25991;&#26723;
+
+<Cards>
+  <Card
+    title="&#26080;&#38556;&#30861;"
+    description="&#23545;&#27604;&#24230;&#30446;&#26631;&#12289;&#35302;&#25511;&#30446;&#26631;&#12289;&#28966;&#28857;&#29615;&#19982;&#23631;&#24149;&#38405;&#35835;&#22120;&#35821;&#20041;&#12290;"
+    href="./accessibility"
+  />
+  <Card
+    title="&#27979;&#35797;"
+    description="&#22312; JustThemeProvider &#20869;&#36328;&#39044;&#35774;&#21644;&#26126;&#26263;&#27169;&#24335;&#27979;&#35797;&#34920;&#21333;&#32452;&#20214;&#12290;"
+    href="./testing"
+  />
+  <Card
+    title="Input"
+    description="JustInput &#19982; JustFormInput &#30340;&#23646;&#24615;&#21644;&#21464;&#20307;&#21442;&#32771;&#12290;"
+    href="../components/input"
+  />
+  <Card
+    title="Select"
+    description="&#25903;&#25345; errorText &#30340;&#21333;&#36873;&#19979;&#25289;&#25511;&#20214;&#12290;"
+    href="../components/select"
+  />
+  <Card
+    title="Checkbox"
+    description="&#22797;&#36873;&#26694;&#29366;&#24577;&#12289;&#38190;&#30424;&#20999;&#25442;&#19982;&#26631;&#31614;&#37197;&#23545;&#12290;"
+    href="../components/checkbox"
+  />
+</Cards>

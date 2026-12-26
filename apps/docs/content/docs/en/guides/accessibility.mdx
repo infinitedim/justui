@@ -1,13 +1,15 @@
 ---
 title: Accessibility Guidelines
-description: Check contrast, focus, and status in Ink and Paper.
+description: Check contrast, focus, touch targets, semantics, and keyboard navigation in Ink and Paper.
 ---
 
 ## Color contrast
 
 Ink and Paper targets the WCAG 2.2 AAA threshold of 7:1 for normal text in its documented pairs. Controls and focus indicators target at least 3:1 against adjacent surfaces. For large text, the AAA threshold is 4.5:1. Check custom colors in each brightness and tint you ship.
 
-Use `foreground.isAccessibleAaaWith(background)` for normal text, or pass `largeText: true` for large text. Use `foreground.contrastRatioWith(background)` when measuring control edges and focus.
+<Callout type="info" title="Contrast check helpers">
+  Use `foreground.isAccessibleAaaWith(background){:dart}` for normal text (or pass `largeText: true{:dart}` for large text) to enforce AAA thresholds. Use `foreground.contrastRatioWith(background){:dart}` when checking raw ratios for control borders and focus rings (3:1 minimum).
+</Callout>
 
 ## Focus, forced colors, and status
 
@@ -15,57 +17,69 @@ The keyboard focus ring is 2 dp in Default, 2.5 dp in Neobrutalism, and 3 dp in 
 
 Pair status color with both a glyph and visible text so the message survives a theme change, forced colors, or color vision differences.
 
----
+## Minimum 48x48dp touch targets
 
-## Minimum 48x48px Touch Target Size
+Mobile accessibility standards require interactive touch targets of at least **48x48 density-independent pixels (dp)**. Compact controls such as `JustButton{:dart}` (`xs` or `sm`), `JustIconButton{:dart}`, `JustCheckbox{:dart}`, `JustSwitch{:dart}`, and `JustRadio{:dart}` preserve this hit area internally:
 
-For users with motor limitations or when using mobile devices with one hand, pressing small buttons can be very difficult. Mobile accessibility standards set the minimum interactive touch target size at **48x48 density-independent pixels (dp)**.
+<TouchTargetOverlay lang="en" />
 
-Although JustUI components can be visually very small (for example, `JustButton` with size variant `xs` or `sm`, `JustIconButton`, `JustCheckbox`, `JustSwitch`, and `JustRadio`), JustUI guarantees this interaction safety internally:
+- **Dimension compensation**: Interactive controls use a `ConstrainedBox{:dart}` to enforce a minimum 48x48dp tap area.
+- **Transparent hit padding**: Any space outside a smaller visual footprint stays touch-sensitive so compact styling does not reduce tap accuracy.
 
-- **Dimension Compensation**: Interactive components are wrapped in a `ConstrainedBox` that forces a minimum tap detection area of 48x48px.
-- **Transparent Padding**: If the visual component size is below 48px, the remaining target area is filled with transparent padding that remains sensitive to the user's finger touch. This ensures that a sleek visual aesthetic is maintained without sacrificing physical interaction comfort.
+## Screen reader semantics
 
----
+JustUI uses Flutter's `Semantics{:dart}` widget to expose structure and labels to TalkBack (Android) and VoiceOver (iOS).
 
-## Screen Reader Integration (Semantics/ARIA-like)
+### Mandatory tooltip on `JustIconButton{:dart}`
 
-JustUI uses Flutter's built-in `Semantics` widget to translate visual component structures into vocal descriptions that are friendly to screen readers such as TalkBack on Android and VoiceOver on iOS.
-
-### 1. Mandatory Tooltip Assertion on Icon Buttons
-
-Textless buttons (such as `JustIconButton`) often confuse screen readers because they lack clear text labels. To prevent this issue, developers are required to include the `tooltip` parameter on `JustIconButton`.
-JustUI enforces strict assertion at compile time:
+Icon-only buttons lack visible text labels, so `JustIconButton{:dart}` requires the `tooltip` parameter and checks it with a **debug-mode runtime assertion** (`just_icon_button.dart`):
 
 ```dart
-assert(tooltip != null, 'Icon buttons must have a tooltip for screen reader accessibility.');
+assert(
+  tooltip != null,
+  'A tooltip must be provided for JustIconButton for accessibility.',
+);
 ```
 
-This tooltip is automatically read as a semantic label description when the screen reader user focuses on the button.
+Screen readers announce `tooltip` as the button's semantic label when focused.
 
-### 2. Dynamic Accessibility Announcement on Form Input
+### Dynamic error announcements on form inputs
 
-On the `JustInput` or `JustFormInput` component, when a text validation error occurs, the error message is not only displayed visually (colored red below the field), but also sent directly as a voice instruction to the operating system using:
+When validation fails on `JustInput{:dart}` or `JustFormInput{:dart}`, the field renders using the Ink and Paper `error` role paired with an icon glyph and visible error text, and announces the message directly to assistive technology:
 
 ```dart
-SemanticsService.announce(errorText, TextDirection.ltr);
+SemanticsService.announce(widget.errorText!, .ltr);
 ```
 
-This ensures that visually impaired users immediately know about the input error without having to explore the entire screen to find the error message text.
+Screen reader users hear the error right away without manually navigating to find the message.
 
----
+## Keyboard navigation
 
-## Keyboard Traversal & Touch-Free Navigation
+### Focus nodes (`FocusNode{:dart}`)
 
-Keyboard navigation is very important for desktop computer users who cannot use a mouse, or users who use special navigation assistive devices.
+Interactive controls such as `JustCheckbox{:dart}`, `JustRadio{:dart}`, `JustSwitch{:dart}`, and `JustScrollArea{:dart}` manage focus via `FocusNode{:dart}` and draw a visible focus indicator (`FocusIndicator{:dart}`) when focused.
 
-### 1. Focus Binding (`FocusNode`)
+### Keyboard handlers
 
-Each JustUI interactive component (such as `JustCheckbox`, `JustRadio`, `JustSwitch`, and `JustScrollArea`) manages its own focus status using `FocusNode`. When a component receives focus, it will draw a focus ring (`FocusIndicator`) around itself to guide the user's gaze.
+- **Space and Enter**: Toggle focused `JustCheckbox{:dart}`, `JustRadio{:dart}`, and `JustSwitch{:dart}` controls.
+- **PageUp, PageDown, and Arrow keys**: Scroll `JustScrollArea{:dart}` content without a mouse wheel (PageUp/PageDown by one viewport height, arrow keys for fine steps).
 
-### 2. Keyboard Event Handlers
+## Related
 
-JustUI components listen for keyboard keys directly:
-
-- **Space & Enter**: Registered manually on internal _key event handler_. When the user presses the Space or Enter key over a focused `JustCheckbox`, `JustRadio`, or `JustSwitch`, the component status will change (_toggle_) as if physically tapped.
-- **PageUp, PageDown, & Arrow Keys**: The `JustScrollArea` library captures these keys to precisely scroll the scroll container content without requiring a mouse scroll wheel (PageDown/PageUp to scroll one active viewport height, arrow keys for smooth scrolling).
+<Cards>
+  <Card
+    title="Colors"
+    description="Ink and Paper semantic color roles and documented contrast pairs."
+    href="../tokens/colors"
+  />
+  <Card
+    title="Forms and Validation"
+    description="Validate inputs and wrap custom FormField controls with accessible errors."
+    href="./forms-and-validation"
+  />
+  <Card
+    title="Testing"
+    description="Write widget and contrast-ratio tests with JustThemeProvider."
+    href="./testing"
+  />
+</Cards>

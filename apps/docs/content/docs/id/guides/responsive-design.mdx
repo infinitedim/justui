@@ -1,27 +1,31 @@
 ---
 title: Desain Responsif & Breakpoints
-description: Panduan tata letak responsif menggunakan JustBreakpoints, sistem spacing grid, fluid typography, serta responsivitas bawaan komponen JustUI.
+description: Bangun tata letak Flutter adaptif dengan JustBreakpoints, grid spacing 4px, fluid typography, dan komponen responsif JustUI.
 ---
 
-Membangun antarmuka yang tampil sempurna di berbagai ukuran layar - mulai dari ponsel cerdas berlayar kecil, tablet, hingga monitor desktop ultra-lebar - adalah kebutuhan wajib aplikasi modern. JustUI menyediakan alat bantu tata letak responsif yang tangguh di dalam package `just_ui_tokens`, didukung oleh optimalisasi responsivitas tingkat komponen.
+JustUI menyediakan helper tata letak responsif di dalam `just_ui_tokens` beserta adaptasi bawaan tingkat komponen agar layar menyesuaikan dari ponsel sempit hingga monitor desktop lebar tanpa kode deteksi berulang.
 
----
+<Callout type="info" title="Referensi Token">
+  Untuk tabel token lengkap dan pratinjau spacing interaktif, lihat [Breakpoints](../tokens/breakpoints) dan [Spacing](../tokens/spacing).
+</Callout>
 
-## Batas Ukuran Layar (JustBreakpoints)
+## Batas Ukuran Layar (`JustBreakpoints{:dart}`)
 
-JustUI menyediakan konstanta batas ukuran lebar layar (`JustBreakpoints` pada berkas `breakpoints.dart`) yang digunakan untuk mendeteksi tipe perangkat secara instan dan mengubah tata letak aplikasi secara dinamis:
+`JustBreakpoints{:dart}` (di `breakpoints.dart`) mendefinisikan lima ambang lebar layar compile-time:
 
-| Token Breakpoint      | Nilai Lebar | Kategori Perangkat                                                        |
-| :-------------------- | :---------- | :------------------------------------------------------------------------ |
-| `JustBreakpoints.sm`  | `640.0` px  | Perangkat mobile dalam orientasi lanskap atau tablet berukuran kecil.     |
-| `JustBreakpoints.md`  | `768.0` px  | Perangkat tablet dalam orientasi potret (contoh: iPad Mini/iPad standar). |
-| `JustBreakpoints.lg`  | `1024.0` px | Tablet dalam orientasi lanskap atau monitor desktop standar.              |
-| `JustBreakpoints.xl`  | `1280.0` px | Monitor desktop berukuran lebar.                                          |
-| `JustBreakpoints.xxl` | `1536.0` px | Monitor desktop dengan resolusi tinggi atau layar ultra-lebar.            |
+<BreakpointsPreview lang="id" />
 
-### Cara Penggunaan di Flutter
+| Token Breakpoint             | Nilai Lebar | Kategori Perangkat                         |
+| :--------------------------- | :---------- | :----------------------------------------- |
+| `JustBreakpoints.sm{:dart}`  | `640.0` px  | Ponsel lanskap atau tablet kecil           |
+| `JustBreakpoints.md{:dart}`  | `768.0` px  | Tablet potret (contoh: iPad Mini/iPad)     |
+| `JustBreakpoints.lg{:dart}`  | `1024.0` px | Tablet lanskap atau layar desktop standar  |
+| `JustBreakpoints.xl{:dart}`  | `1280.0` px | Monitor desktop lebar                      |
+| `JustBreakpoints.xxl{:dart}` | `1536.0` px | Layar resolusi tinggi atau ultra-lebar     |
 
-Kamu dapat menggunakan breakpoints ini di dalam metode `build` widget kamu bersama dengan lebar layar saat ini (`MediaQuery.sizeOf(context).width` atau melalui ekstensi core):
+### Penggunaan di Flutter
+
+Baca `MediaQuery.sizeOf(context).width{:dart}` di dalam `build` untuk memilih tata letak:
 
 ```dart
 Widget build(BuildContext context) {
@@ -37,65 +41,79 @@ Widget build(BuildContext context) {
 }
 ```
 
----
+## Grid Spacing (`JustSpacing{:dart}`)
 
-## Sistem Spacing & Celah Grid (JustSpacing)
+JustUI memakai **grid 4px** untuk margin, padding, dan jarak antar elemen lewat `JustSpacing{:dart}` dan helper `SizedBox` pada `JustGap{:dart}`:
 
-Konsistensi jarak sangat memengaruhi kerapian antarmuka. JustUI menggunakan **sistem kisi 4px** untuk mendefinisikan margin, padding, dan celah antar elemen. Konstanta ini disediakan dalam kelas `JustSpacing` dan kelas pembantu `JustGap` (yang langsung mengembalikan widget `SizedBox` instan):
+- `xxs` / `JustGap.xxs{:dart}` (`2.0` px): Jarak ikon inline atau teks pembantu yang sangat rapat.
+- `xs` / `JustGap.xs{:dart}` (`4.0` px): Elemen pembantu atau badge kecil.
+- `sm` / `JustGap.sm{:dart}` (`8.0` px): Jarak antar blok konten kecil.
+- `md` / `JustGap.md{:dart}` (`12.0` px): Padding bawaan badge, kartu kecil, atau tombol.
+- `lg` / `JustGap.lg{:dart}` (`16.0` px): Padding bawaan kartu utama, kontainer, atau tepi halaman.
+- `xl` / `JustGap.xl{:dart}` (`24.0` px): Padding kartu lebar, judul besar, atau jarak antar seksi.
+- `xxl` / `JustGap.xxl{:dart}` (`32.0` px): Pemisah antar bagian utama halaman.
+- `xxxl` / `JustGap.xxxl{:dart}` (`48.0` px): Batas luar tata letak halaman.
+- `huge` / `JustGap.huge{:dart}` (`64.0` px): Ritme vertikal untuk bagian hero atau layar pembuka.
 
-- **`xxs` / `JustGap.xxs`** (`2.0` px): Jarak mikro untuk ikon segaris atau teks pembantu yang sangat rapat.
-- **`xs` / `JustGap.xs`** (`4.0` px): Jarak ketat untuk elemen pembantu atau lencana.
-- **`sm` / `JustGap.sm`** (`8.0` px): Jarak dasar standar antar blok konten kecil.
-- **`md` / `JustGap.md`** (`12.0` px): Jarak sedang (padding bawaan untuk lencana, kartu kecil, atau tombol).
-- **`lg` / `JustGap.lg`** (`16.0` px): Jarak besar (padding bawaan untuk kartu utama, kontainer, atau margin tepi halaman).
-- **`xl` / `JustGap.xl`** (`24.0` px): Jarak ekstra besar (padding kartu lebar, judul besar, atau jarak antar komponen besar).
-- **`xxl` / `JustGap.xxl`** (`32.0` px): Jarak pemisah antar seksi konten halaman.
-- **`xxxl` / `JustGap.xxxl`** (`48.0` px): Batas terluar tata letak halaman aplikasi.
-- **`huge` / `JustGap.huge`** (`64.0` px): Jarak vertikal masif (biasanya untuk halaman hero atau welcome screen).
+### Insets Berbasis Token
 
-### Membuat Insets Berbasis Token
-
-Hindari menulis angka padding manual secara acak. Gunakan fungsi utilitas insets JustUI:
+Gunakan `JustSpacing.insets{:dart}` sebagai pengganti angka padding manual:
 
 ```dart
 padding: JustSpacing.insets(h: JustSpacing.lg, v: JustSpacing.md)
 // Produces EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0)
 ```
 
----
+## Fluid Typography
 
-## Fluid Typography (Tipografi Cair)
+Ekstensi `JustFluidTypography{:dart}` pada `TextStyle{:dart}` dan helper `JustFluidTypo{:dart}` menyesuaikan ukuran teks secara mulus di antara ukuran viewport.
 
-Ukuran teks yang terlalu besar pada layar monitor desktop dapat terlihat sangat merusak tata letak jika ditampilkan pada layar ponsel. JustUI memecahkan masalah ini dengan konsep **Fluid Typography** melalui ekstensi `JustFluidTypography` pada `TextStyle` dan kelas pembantu preset `JustFluidTypo`.
+### Interpolasi Linier (`fluid{:dart}`)
 
-### 1. Interpolasi Ukuran Linier (`fluid`)
+`.fluid(){:dart}` menghitung ukuran font secara linier di antara `minSize` dan `maxSize` saat lebar layar bergerak dari `minWidth` (default `640.0` px) ke `maxWidth` (default `1024.0` px).
 
-Metode `.fluid()` menghitung ukuran font secara dinamis berdasarkan lebar layar saat ini. Ukuran teks akan bergeser secara halus (_interpolasi linier_) antara batas ukuran minimum (`minSize`) dan batas ukuran maksimum (`maxSize`) saat lebar layar bergerak dari batas bawah (`minWidth`: 640px) ke batas atas (`maxWidth`: 1024px).
+### Tinggi Baris Adaptif (`withAdaptiveHeight{:dart}`)
 
-### 2. Penyesuaian Tinggi Baris Adaptif (`withAdaptiveHeight`)
+Tinggi baris merapat saat ukuran font hasil skala bertambah (termasuk skala aksesibilitas sistem `TextScaler{:dart}`):
 
-Ukuran font yang dinamis memerlukan tinggi baris (_line height_) yang fleksibel agar tidak terjadi tumpang tindih teks atau jarak antar baris yang terlalu renggang:
+- **Teks kecil (`<= 12px`)** mendapat tinggi baris lebih longgar (`1.6`) agar label kecil tetap mudah dibaca.
+- **Teks besar (`>= 36px`)** mendapat tinggi baris lebih rapat (`1.15`) untuk menghindari jarak vertikal berlebih pada judul multi-baris.
 
-- **Teks Kecil ($\le$ 12px)** mendapatkan tinggi baris longgar (`1.6`) agar huruf-huruf kecil tetap mudah dibaca.
-- **Teks Besar ($\ge$ 36px)** mendapatkan tinggi baris rapat (`1.15`) untuk menghindari jarak kosong berlebih di antara baris teks judul yang besar.
+## Responsivitas Bawaan Komponen
 
----
+### Auto-Collapse pada `JustSidebar{:dart}`
 
-## Responsivitas Bawaan Tingkat Komponen
+- Saat lebar layar `<= JustBreakpoints.md{:dart}` (`768.0` px), `JustSidebar{:dart}` menciut otomatis ke `collapsedWidth` (`68.0` px) tanpa memedulikan nilai `isCollapsed`.
+- Label menu yang disembunyikan tampil sebagai tooltip `JustTooltipOverlay{:dart}` saat hover agar navigasi tetap nyaman di layar kecil.
 
-Beberapa komponen JustUI dirancang dengan kecerdasan responsif internal sehingga kamu tidak perlu menulis kode deteksi layar tambahan secara manual.
+### Orientasi Dinamis pada `JustSeparator{:dart}`
 
-### 1. Auto-Collapse pada `JustSidebar`
+Gunakan `JustSeparator.responsive(){:dart}` (yang menyetel `direction` ke `null` dengan `breakpoint` default `640.0` px):
 
-Komponen laci navigasi samping (`JustSidebar`) secara otomatis menyesuaikan dirinya terhadap ukuran layar perangkat pengguna:
+- Di bawah `breakpoint` (`< 640.0` px), separator dirender **horizontal** untuk memisahkan bagian yang bertumpuk di mobile.
+- Pada atau di atas `breakpoint` (`>= 640.0` px), separator dirender **vertikal** untuk memisahkan kolom berdampingan di tablet dan desktop.
 
-- Jika lebar layar terpantau **lebih kecil atau sama dengan `JustBreakpoints.md` (768px)**, sidebar akan menciut secara otomatis menjadi ukuran ciut bawaan (`collapsedWidth` sebesar 68px) tanpa memedulikan status `isCollapsed` yang didefinisikan oleh pengembang.
-- Ketika sidebar menciut, label menu teks yang disembunyikan akan secara otomatis dialihkan dan ditampilkan kembali sebagai balon petunjuk layang (`JustTooltipOverlay`) saat kursor menyentuh ikon menu tersebut, menjaga kemudahan navigasi pengguna tablet atau mobile.
+## Terkait
 
-### 2. Orientasi Dinamis pada `JustSeparator`
-
-Garis pembatas tata letak (`JustSeparator`) dapat diatur agar beradaptasi secara responsif menggunakan konstruktor `JustSeparator.responsive()` (yang menyetel `direction` menjadi `null` dengan `breakpoint` default `640.0` px):
-
-- Saat orientasi responsif aktif, separator akan membaca lebar layar saat ini.
-- Jika lebar layar berada **di bawah `breakpoint`** (default: `< 640.0` px), separator dirender secara **horizontal**, ideal untuk memisahkan bagian yang bertumpuk pada tampilan mobile yang sempit.
-- Begitu lebar layar mencapai atau melampaui `breakpoint` (`>= 640.0` px), separator dirender secara **vertikal**, ideal untuk memisahkan kolom berdampingan pada tampilan tablet dan desktop.
+<Cards>
+  <Card
+    title="Breakpoints"
+    description="Skala lengkap JustBreakpoints beserta contoh LayoutBuilder dan MediaQuery."
+    href="../tokens/breakpoints"
+  />
+  <Card
+    title="Spacing"
+    description="Skala spacing 4px interaktif dan pratinjau JustSpacing.insets."
+    href="../tokens/spacing"
+  />
+  <Card
+    title="Sidebar"
+    description="Referensi API untuk navigasi samping dengan auto-collapse."
+    href="../components/sidebar"
+  />
+  <Card
+    title="Separator"
+    description="Atur pembatas horizontal, vertikal, dan responsif."
+    href="../components/separator"
+  />
+</Cards>

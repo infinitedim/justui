@@ -3,30 +3,33 @@ title: Forms and Validation
 description: Validate JustFormInput, JustSelect, and other JustUI form controls with Flutter Form and accessible error announcements.
 ---
 
-JustUI integrates with Flutter's `Form` and `FormField` APIs instead of shipping a separate form state manager. Different controls expose different levels of built-in validation support.
+JustUI integrates directly with Flutter's `Form{:dart}` and `FormField{:dart}` APIs rather than shipping a separate state manager. Check each control's built-in validation support before structuring a form.
 
 ## Built-in validation support
 
-Check which controls support `validator`, `errorText`, or `FormField` before designing a form:
+| Control                                                                                                                              | `errorText`                   | `validator` / `FormField` wrapper | Notes                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
+| `JustInput{:dart}`                                                                                                                   | Yes                           | No (use `JustFormInput{:dart}`)   | Announces `errorText` via `SemanticsService.announce{:dart}`             |
+| `JustFormInput{:dart}`                                                                                                               | Managed by `FormField{:dart}` | Yes (`FormField<String>{:dart}`)  | Supports `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
+| `JustSelect{:dart}`                                                                                                                  | Yes                           | No                                | Wrap in `FormField<T>{:dart}` when validating inside a `Form{:dart}`     |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | No                            | No                                | Wrap in `FormField<T>{:dart}` and render the error message below         |
 
-| Control                                                                                                                              | `errorText`            | `validator` / `FormField` wrapper | Notes                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | --------------------------------- | ------------------------------------------------------------------------ |
-| `JustInput`                                                                                                                          | Yes                    | No (use `JustFormInput`)          | Announces `errorText` via `SemanticsService.announce`                    |
-| `JustFormInput`                                                                                                                      | Managed by `FormField` | Yes (`FormField<String>`)         | Supports `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
-| `JustSelect`                                                                                                                         | Yes                    | No                                | Wrap in `FormField<T>` when validating inside a `Form`                   |
-| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | No                     | No                                | Wrap in `FormField<T>` and render the error message below the control    |
+<FormValidationDemo lang="en" />
 
-## Use `JustFormInput`
+## Use `JustFormInput{:dart}`
 
-`JustFormInput` lives inside `just_input.dart` and connects `JustInput` to Flutter's `FormField<String>`:
+`JustFormInput{:dart}` (defined in `just_input.dart`) connects `JustInput{:dart}` to Flutter's `FormField<String>{:dart}`:
 
 - Forwards `validator`, `initialValue`, `onSaved`, `enabled`, `label`, `hint`, `helper`, `controller`, `focusNode`, `size`, `style`, and `variant`.
-- Calls `field.didChange(value)` on input changes and passes `field.errorText` to `JustInput`.
-- Limitations: `variant: .otp` hardcodes `length: 6`, and `JustFormInput` does not forward `leading`, `trailing`, `successText`, or `onSubmitted`. Use `JustInput` directly with your own `FormField<String>` if you need those parameters.
+- Calls `field.didChange(value){:dart}` on input changes and passes `field.errorText{:dart}` to `JustInput{:dart}`.
 
-## Wrap controls without a built-in `FormField`
+<Callout type="warn" title="JustFormInput limitations">
+  `variant: .otp{:dart}` hardcodes `length: 6{:dart}`, and `JustFormInput{:dart}` does not forward `leading`, `trailing`, `successText`, or `onSubmitted`. Wrap `JustInput{:dart}` in your own `FormField<String>{:dart}` when you need those parameters.
+</Callout>
 
-Combine `JustFormInput` with standard `FormField<T>` wrappers for `JustSelect` and `JustCheckbox`:
+## Wrap controls without a built-in `FormField{:dart}`
+
+Combine `JustFormInput{:dart}` with standard `FormField<T>{:dart}` wrappers for `JustSelect{:dart}` and `JustCheckbox{:dart}`:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -142,6 +145,36 @@ class _SignupFormState extends State<SignupForm> {
 
 ## Accessibility checklist for errors
 
-- Pair `colors.error` with both an icon glyph and visible error text so the state does not rely on color alone.
-- `JustInput` announces `errorText` automatically using `SemanticsService.announce(widget.errorText!, .ltr)`. For custom `FormField` error messages, announce new errors when validation fails or expose them in semantics.
+- Pair `colors.error{:dart}` with both an icon glyph and visible error text so the state never relies on color alone.
+- `JustInput{:dart}` announces `errorText` automatically using `SemanticsService.announce(widget.errorText!, .ltr){:dart}`. For custom `FormField{:dart}` error messages, announce new errors when validation fails or expose them in semantics.
 - Keep `helper` text visible when no error is present, and return concise recovery instructions from `validator`.
+
+## Related
+
+<Cards>
+  <Card
+    title="Accessibility"
+    description="Contrast targets, touch targets, focus rings, and screen reader semantics."
+    href="./accessibility"
+  />
+  <Card
+    title="Testing"
+    description="Test form widgets inside JustThemeProvider across presets and brightness."
+    href="./testing"
+  />
+  <Card
+    title="Input"
+    description="Props and variants for JustInput and JustFormInput."
+    href="../components/input"
+  />
+  <Card
+    title="Select"
+    description="Single-value dropdown control with errorText support."
+    href="../components/select"
+  />
+  <Card
+    title="Checkbox"
+    description="Checkbox states, keyboard toggling, and label pairing."
+    href="../components/checkbox"
+  />
+</Cards>

@@ -3,11 +3,11 @@ title: Testing
 description: Uji komponen JustUI dengan JustThemeProvider, cek rasio kontras, dan cakup state responsif serta reduced motion.
 ---
 
-Widget yang membaca context extension JustUI (`context.justColors`, `context.justSpacing`, `context.justTypo`, `context.justRadius`, `context.justPreset`) memerlukan ancestor `JustThemeProvider` di dalam test.
+Widget yang membaca context extension JustUI (`context.justColors{:dart}`, `context.justSpacing{:dart}`, `context.justTypo{:dart}`, `context.justRadius{:dart}`, `context.justPreset{:dart}`) memerlukan ancestor `JustThemeProvider{:dart}` di dalam test.
 
-## Bungkus widget dengan `JustThemeProvider`
+## Bungkus widget dengan `JustThemeProvider{:dart}`
 
-Buat helper kecil yang memasang `JustThemeProvider` sesuai preset dan brightness yang diuji. Tambahkan `MaterialApp` dengan `theme.toThemeData()` jika widget atau test memakai API Material seperti `Scaffold`:
+Buat helper kecil yang memasang `JustThemeProvider{:dart}` sesuai preset dan brightness yang diuji. Tambahkan `MaterialApp{:dart}` dengan `theme.toThemeData(){:dart}` jika widget atau test memakai API Material seperti `Scaffold{:dart}`:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -66,15 +66,17 @@ void main() {
 
 ## Cek kontras warna secara programatik
 
-Extension `JustColorAccessibility` pada `Color` menyediakan tiga helper untuk unit test:
+Extension `JustColorAccessibility{:dart}` pada `Color{:dart}` menyediakan tiga helper untuk unit test:
 
-| Method                | Signature                                                              | Ambang batas                            |
-| --------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
-| `contrastRatioWith`   | `double contrastRatioWith(Color other)`                                | Mengembalikan `1.0` sampai `21.0`       |
-| `isAccessibleWith`    | `bool isAccessibleWith(Color other, {bool isLargeText = false})`       | WCAG AA: `4.5:1` normal, `3.0:1` besar  |
-| `isAccessibleAaaWith` | `bool isAccessibleAaaWith(Color background, {bool largeText = false})` | WCAG AAA: `7.0:1` normal, `4.5:1` besar |
+| Method                        | Signature                                                                     | Ambang batas                            |
+| ----------------------------- | ----------------------------------------------------------------------------- | --------------------------------------- |
+| `contrastRatioWith{:dart}`   | `double contrastRatioWith(Color other){:dart}`                                | Mengembalikan `1.0` sampai `21.0`       |
+| `isAccessibleWith{:dart}`    | `bool isAccessibleWith(Color other, {bool isLargeText = false}){:dart}`       | WCAG AA: `4.5:1` normal, `3.0:1` besar  |
+| `isAccessibleAaaWith{:dart}` | `bool isAccessibleAaaWith(Color background, {bool largeText = false}){:dart}` | WCAG AAA: `7.0:1` normal, `4.5:1` besar |
 
-Perhatikan perbedaan nama parameter: `isAccessibleWith` memakai `isLargeText`, sedangkan `isAccessibleAaaWith` memakai `largeText`.
+<Callout type="info" title="Perbedaan nama parameter">
+  `isAccessibleWith(..., isLargeText: ...){:dart}` memakai `isLargeText`, sedangkan `isAccessibleAaaWith(..., largeText: ...){:dart}` memakai `largeText`. Periksa nama parameter saat berpindah antara asersi AA dan AAA.
+</Callout>
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -95,12 +97,32 @@ void main() {
 }
 ```
 
-## Yang dihitung otomatis oleh `JustThemeProvider`
+## Yang dihitung otomatis oleh `JustThemeProvider{:dart}`
 
-Saat menulis test responsif atau aksesibilitas, ingat bahwa `JustThemeProvider` otomatis menghitung:
+Saat menulis test responsif atau aksesibilitas, ingat bahwa `JustThemeProvider{:dart}` otomatis menghitung:
 
-- `spacing.resolve(width)` dan `radius.resolve(width)` dari `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0`.
-- `animations.resolve(context)`, yang mengembalikan `JustMotionProfile.reduced` ketika `MediaQuery.disableAnimationsOf(context)` bernilai true.
-- `applyHighContrastOverrides()` saat mode high contrast platform atau `MediaQuery` aktif.
+- `spacing.resolve(width){:dart}` dan `radius.resolve(width){:dart}` dari `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0{:dart}`.
+- `animations.resolve(context){:dart}`, yang mengembalikan `JustMotionProfile.reduced{:dart}` ketika `MediaQuery.disableAnimationsOf(context){:dart}` bernilai true.
+- `applyHighContrastOverrides(){:dart}` saat mode high contrast platform atau `MediaQuery` aktif.
 
-Uji kedua mode `Brightness.light` dan `Brightness.dark`, kedua preset (`JustThemePreset.default_` dan `JustThemePreset.neobrutalism`), serta interaksi keyboard dan semantics untuk setiap komponen interaktif.
+Uji kedua mode `Brightness.light{:dart}` dan `Brightness.dark{:dart}`, kedua preset (`JustThemePreset.default_{:dart}` dan `JustThemePreset.neobrutalism{:dart}`), serta interaksi keyboard dan semantics untuk setiap komponen interaktif.
+
+## Terkait
+
+<Cards>
+  <Card
+    title="Accessibility"
+    description="Target kontras, target sentuh, focus ring, dan semantics pembaca layar."
+    href="./accessibility"
+  />
+  <Card
+    title="Presets"
+    description="Bandingkan preset Default dan Neobrutalism di mode terang dan gelap."
+    href="./presets"
+  />
+  <Card
+    title="Colors"
+    description="Peran warna Ink and Paper beserta rasio kontras yang terdokumentasi."
+    href="../tokens/colors"
+  />
+</Cards>
