@@ -10,6 +10,10 @@ export const translations = i18n
       'Search(search dialog)': 'Cari...',
       'Search(search trigger)': 'Cari',
       'No results found(search dialog)': 'Tidak ada hasil ditemukan',
+      'Close Search(search dialog)(aria-label)': 'Tutup pencarian',
+      'Search failed(search dialog)': 'Pencarian gagal',
+      'Search failed, showing results for {query}(search dialog)':
+        'Pencarian gagal, menampilkan hasil untuk {query}',
       'Last updated on(page footer)': 'Terakhir diperbarui pada',
       'On this page(table of contents)': 'Pada halaman ini',
       'No Headings(table of contents)': 'Tidak ada heading',
@@ -26,6 +30,10 @@ export const translations = i18n
       'Search(search dialog)': '搜索...',
       'Search(search trigger)': '搜索',
       'No results found(search dialog)': '未找到结果',
+      'Close Search(search dialog)(aria-label)': '关闭搜索',
+      'Search failed(search dialog)': '搜索失败',
+      'Search failed, showing results for {query}(search dialog)':
+        '搜索失败，显示 {query} 的结果',
       'Last updated on(page footer)': '最后更新于',
       'On this page(table of contents)': '本页目录',
       'No Headings(table of contents)': '暂无标题',
