@@ -25,7 +25,8 @@ const HYDRATED_CHECKS = {
   docs: (page: Page) => page.getByRole('heading', { level: 1 }).first(),
   'docs-component': (page: Page) =>
     page.getByRole('heading', { level: 1, name: 'Button', exact: true }),
-  colors: (page: Page) => page.getByRole('table').first(),
+  colors: (page: Page) =>
+    page.getByRole('searchbox', { name: 'Filter color tokens' }),
   radius: (page: Page) => page.getByRole('table').first(),
   motion: (page: Page) => page.getByRole('table').first(),
   breakpoints: (page: Page) => page.getByRole('table').first(),
