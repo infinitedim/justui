@@ -104,7 +104,7 @@ export function ProgressPlayground({ lang = 'en' }: { lang?: Locale }) {
               value={config.value}
               min={0}
               max={100}
-              step={5}
+              step={1}
               suffix="%"
               onChange={(value) => update({ value })}
             />

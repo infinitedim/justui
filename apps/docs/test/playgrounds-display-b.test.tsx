@@ -99,7 +99,14 @@ describe('ProgressPlayground', () => {
     const bar = screen.getByRole('progressbar', { name: 'Uploading' });
     expect(bar).toHaveAttribute('aria-valuenow', '65');
 
-    fireEvent.change(screen.getByRole('slider', { name: t.value }), {
+    const valueSlider = screen.getByRole('slider', { name: t.value });
+    expect(valueSlider).toHaveAttribute('step', '1');
+    fireEvent.change(valueSlider, {
+      target: { value: '37' },
+    });
+    expect(bar).toHaveAttribute('aria-valuenow', '37');
+
+    fireEvent.change(valueSlider, {
       target: { value: '80' },
     });
     const labelInput = screen.getByRole('textbox', { name: t.label });
