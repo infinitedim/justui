@@ -52,10 +52,7 @@ export function SearchHeaderBar({
             <X className="size-4" aria-hidden="true" />
           </button>
         ) : null}
-        <SearchDialogClose
-          aria-label={copy.actions.close}
-          className="border-border-control bg-card text-secondary hover:bg-hover hover:text-foreground inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-(--just-radius-sm) border px-2 py-1 text-xs font-medium shadow-none"
-        >
+        <SearchDialogClose className="border-border-control bg-card text-secondary hover:bg-hover hover:text-foreground inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-(--just-radius-sm) border px-2 py-1 text-xs font-medium shadow-none">
           <span className="max-sm:hidden">ESC</span>
           <X className="size-4 sm:hidden" aria-hidden="true" />
         </SearchDialogClose>

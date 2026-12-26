@@ -140,8 +140,8 @@ test.describe('Long search results', () => {
 
 test.describe('Documentation search and navigation', () => {
   const locales = [
-    ['en', 'Installation', 'No results found'],
-    ['id', 'Instalasi', 'Tidak ada hasil ditemukan'],
+    ['en', 'Installation', 'No results for "zqxvnosuchjustuipart"'],
+    ['id', 'Instalasi', 'Tidak ada hasil untuk "zqxvnosuchjustuipart"'],
   ] as const;
   for (const preset of PRESETS) {
     for (const theme of THEMES) {

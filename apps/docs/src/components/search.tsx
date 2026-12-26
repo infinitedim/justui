@@ -176,6 +176,7 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
     const title = extractItemTitle(item);
     if (title.length === 0) return;
     setRecents(pushRecentSearch({ id: item.id, title, url: item.url }));
+    setSearch('');
   }
 
   return (
