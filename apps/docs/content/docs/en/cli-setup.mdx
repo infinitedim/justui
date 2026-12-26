@@ -22,7 +22,7 @@ After installing the CLI (see [Installation](./installation)), you can use the f
 
 ### `justui init` (alias: `i`) [#1-justui-init-alias-i]
 
-Initializes the basic JustUI configuration, local tokens/core files, and bootstrap theme in a Flutter project.
+Initializes the basic JustUI configuration, local tokens/core files, and bootstrap theme in a Flutter project. It also creates `llms.txt` and `.cursorrules` in the project root, preserving any custom files with those names.
 
 - **Options/Parameters**:
   - `--preset <PRESET>`: Visual style preset (`default` / `d`, or `neobrutalism` / `neo`).
@@ -126,6 +126,14 @@ It also reports tokens copied before Ink and Paper and missing default font regi
 
 - `justui upgrade`: Checks for and installs the latest `justui` CLI release (`--check` to check only, `--force` to force re-installation).
 - `justui version` (or `justui --version` / `-V`): Prints CLI version and update status.
+
+### `justui ai` [#13-justui-ai]
+
+In an existing JustUI project, run `justui ai init` to generate the short guide (`llms.txt`), the full API reference (`llms-full.txt`), and editor rules for Cursor (`.cursorrules`) and Cline (`.clinerules`).
+
+After adding, updating, or editing components locally, run `justui ai refresh` to rebuild both reference files from your project configuration and local components.
+
+Both commands work offline. Add `--json` for JSON output. If a file the command needs to write contains custom edits, the CLI preserves it and exits with code `5`.
 
 ## Project configuration [#1-justuiconfigyaml-configuration]
 

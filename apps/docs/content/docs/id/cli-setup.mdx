@@ -22,7 +22,7 @@ Setelah menginstal CLI (lihat [Instalasi](./installation)), kamu dapat menggunak
 
 ### `justui init` (alias: `i`) [#1-justui-init-alias-i]
 
-Menginisialisasi konfigurasi dasar JustUI, file lokal tokens/core, dan tema awal di dalam proyek Flutter.
+Menginisialisasi konfigurasi dasar JustUI, file lokal tokens/core, dan tema awal di dalam proyek Flutter. CLI juga membuat `llms.txt` dan `.cursorrules` di root proyek. Kalau kamu sudah membuat file dengan nama yang sama, CLI mempertahankan isinya.
 
 - **Opsi/Parameter**:
   - `--preset <PRESET>`: Preset desain visual (`default` / `d`, atau `neobrutalism` / `neo`).
@@ -126,6 +126,14 @@ Perintah ini juga melaporkan token dari sebelum Ink and Paper dan font bawaan ya
 
 - `justui upgrade`: Memeriksa dan menginstal rilis terbaru `justui` CLI (`--check` untuk memeriksa saja, `--force` untuk memaksa instalasi ulang).
 - `justui version` (atau `justui --version` / `-V`): Menampilkan versi CLI dan status pembaruan.
+
+### `justui ai` [#13-justui-ai]
+
+Kalau proyek kamu sudah memakai JustUI, jalankan `justui ai init` untuk membuat panduan singkat (`llms.txt`), referensi API lengkap (`llms-full.txt`), serta aturan untuk Cursor (`.cursorrules`) dan Cline (`.clinerules`).
+
+Setelah kamu menambah, memperbarui, atau mengedit komponen secara lokal, jalankan `justui ai refresh` untuk membuat ulang kedua file referensi berdasarkan konfigurasi proyek dan komponen lokal.
+
+Kedua perintah ini bisa kamu jalankan secara offline. Tambahkan `--json` untuk mendapatkan output JSON. Kalau file yang akan ditulis sudah kamu edit, CLI mempertahankan file tersebut dan keluar dengan kode `5`.
 
 ## Konfigurasi proyek [#1-konfigurasi-justuiconfigyaml]
 

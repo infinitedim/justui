@@ -49,6 +49,7 @@ function findInvalidCliCommands(
   const validSubcommands = new Set([
     'version',
     'init',
+    'ai',
     'i',
     'preset',
     'add',
@@ -272,4 +273,20 @@ describe('guides MDX and metadata guards', () => {
 
     expect(underlinked).toEqual([]);
   });
+});
+
+it('documents both AI operations in every CLI setup guide', () => {
+  for (const locale of ['en', 'id', 'cn'] as const) {
+    const page = readMdx(locale, 'cli-setup.mdx');
+    expect(page).toContain('`justui ai init`');
+    expect(page).toContain('`justui ai refresh`');
+    for (const artifact of [
+      'llms.txt',
+      'llms-full.txt',
+      '.cursorrules',
+      '.clinerules',
+    ]) {
+      expect(page).toContain(artifact);
+    }
+  }
 });
