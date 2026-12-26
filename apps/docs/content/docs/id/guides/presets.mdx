@@ -3,11 +3,13 @@ title: Presets
 description: Bandingkan preset Default dan Neobrutalism, pahami JustPresetTokens, dan ganti preset dengan aman lewat CLI.
 ---
 
-JustUI menyediakan dua visual preset di atas color roles Ink and Paper yang sama: `default` dan `neobrutalism`. Komponen membaca perbedaan visual lewat kontrak `JustPresetTokens`, bukan bercabang berdasarkan nama preset.
+JustUI menyediakan dua visual preset di atas color roles Ink and Paper yang sama: `default` dan `neobrutalism`. Komponen membaca perbedaan visual lewat kontrak `JustPresetTokens{:dart}`, bukan bercabang berdasarkan nama preset.
 
 ## Perbandingan Default dan Neobrutalism
 
-Kedua preset (`JustThemePreset.default_` dan `JustThemePreset.neobrutalism`) memakai neutral tint, semantic color roles, dan font family yang sama (`PlusJakartaSans` dan `IBMPlexMono`). Perbedaannya ada di ketebalan border, corner radius, geometri shadow, motion profile, efek tekan, dan perilaku state terpilih.
+Kedua preset (`JustThemePreset.default_{:dart}` dan `JustThemePreset.neobrutalism{:dart}`) memakai neutral tint, semantic color roles, dan font family yang sama (`PlusJakartaSans` dan `IBMPlexMono`). Perbedaannya ada di ketebalan border, corner radius, geometri shadow, motion profile, efek tekan, dan perilaku state terpilih.
+
+<PresetCompare lang="id" />
 
 | Token                                                     | Default                                               | Neobrutalism                                                               |
 | --------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -31,7 +33,7 @@ Kedua preset (`JustThemePreset.default_` dan `JustThemePreset.neobrutalism`) mem
 
 ## Perbedaan di level komponen
 
-`JustPresetTokens` juga menyesuaikan geometri pada beberapa komponen interaktif:
+`JustPresetTokens{:dart}` juga menyesuaikan geometri pada beberapa komponen interaktif:
 
 | Komponen                                   | Default                     | Neobrutalism                |
 | ------------------------------------------ | --------------------------- | --------------------------- |
@@ -48,7 +50,10 @@ Kedua preset (`JustThemePreset.default_` dan `JustThemePreset.neobrutalism`) mem
 
 ## Memilih preset lewat kode
 
-Kirim `preset` saat membangun `JustThemeData.inkAndPaper`, lalu pasangkan kedua tema brightness dengan preset yang sama:
+Kirim `preset` saat membangun `JustThemeData.inkAndPaper{:dart}`, lalu pasangkan kedua tema brightness dengan preset yang sama:
+
+<Tabs items={['Default', 'Neobrutalism']}>
+<Tab value="Default">
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -61,18 +66,39 @@ final JustThemeData lightTheme = JustThemeData.inkAndPaper(
 
 final JustThemeData darkTheme = JustThemeData.inkAndPaper(
   brightness: Brightness.dark,
+  preset: JustThemePreset.default_,
+);
+```
+
+</Tab>
+<Tab value="Neobrutalism">
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+final JustThemeData lightTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+);
+
+final JustThemeData darkTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
   preset: JustThemePreset.neobrutalism,
 );
 ```
 
-Di dalam komponen kustom, baca token dari `theme.presetTokens`, bukan mengecek `theme.preset == JustThemePreset.neobrutalism`:
+</Tab>
+</Tabs>
+
+Di dalam komponen kustom, baca token dari `context.justPresetTokens{:dart}`, bukan mengecek `context.justPreset == JustThemePreset.neobrutalism{:dart}`:
 
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
 
 Widget buildPresetBox(BuildContext context, Widget child) {
-  final JustPresetTokens tokens = context.justPreset.tokens;
+  final JustPresetTokens tokens = context.justPresetTokens;
   final JustColorScheme colors = context.justColors;
   final JustRadiusScheme radius = context.justRadius;
 
@@ -94,6 +120,10 @@ Widget buildPresetBox(BuildContext context, Widget child) {
 
 Gunakan perintah `justui preset` untuk mengecek dan mengganti preset pada proyek yang sudah diinisialisasi:
 
+<Callout type="warn" title="Commit atau backup sebelum menjalankan apply">
+  `justui preset apply` meminta konfirmasi satu kali, lalu menimpa semua file komponen yang didukung tanpa prompt diff per file (`auto_yes: true`). Pastikan perubahan lokal kamu sudah di-commit atau di-backup terlebih dahulu.
+</Callout>
+
 ```bash
 justui preset list
 justui preset info neobrutalism
@@ -102,10 +132,33 @@ justui preset apply neobrutalism
 
 Hal yang dilakukan `justui preset apply <name>`:
 
-1. Memvalidasi nama preset dan memastikan registry yang dikonfigurasi sudah tepercaya.
-2. Mendeteksi komponen yang terinstal dan memberi peringatan jika ada komponen yang tidak mendukung preset tujuan (komponen tersebut dilewati dan tetap memakai preset lamanya).
-3. Meminta konfirmasi satu kali, lalu menimpa file komponen yang didukung dengan versi preset tujuan tanpa prompt diff per file (`auto_yes: true`). Pastikan perubahan lokal kamu sudah di-commit atau di-backup sebelum menjalankannya.
-4. Memperbarui `lib/core/theme/just_theme.dart` jika belum dikustomisasi, atau menampilkan peringatan dan panduan manual jika dilewati.
-5. Menulis nilai `preset` baru ke `justui.config.yaml` hanya setelah semua pembaruan komponen berhasil. Jika terjadi integrity error (exit code `4`), proses langsung berhenti tanpa memperbarui `justui.config.yaml`.
+1. **Validasi tujuan**: Memvalidasi nama preset dan memastikan registry yang dikonfigurasi sudah tepercaya.
+2. **Deteksi kompatibilitas**: Memindai komponen terinstal dan memberi peringatan jika ada komponen yang tidak mendukung preset tujuan (komponen tersebut dilewati dan tetap memakai preset lamanya).
+3. **Timpa file yang didukung**: Meminta konfirmasi sekali, lalu mengganti file komponen yang didukung dengan versi preset tujuan (`auto_yes: true`).
+4. **Perbarui file tema**: Menulis ulang `lib/core/theme/just_theme.dart` jika belum dikustomisasi, atau menampilkan peringatan dan panduan manual jika dilewati.
+5. **Simpan konfigurasi**: Menulis nilai `preset` baru ke `justui.config.yaml` hanya setelah semua pembaruan berhasil. Jika terjadi integrity error (exit code `4`), proses langsung berhenti tanpa memperbarui `justui.config.yaml`.
 
-Lihat [Theming](../theming) untuk aspect-based rebuilds dan [Shadows](../tokens/shadows) untuk perilaku depth pada kedua preset.
+## Terkait
+
+<Cards>
+  <Card
+    title="Tema Kustom"
+    description="Atur tint netral dan ubah role warna Ink and Paper satu per satu."
+    href="./custom-theme"
+  />
+  <Card
+    title="Theming"
+    description="Gunakan ekstensi context berbasis aspek agar rebuild widget lebih terarah."
+    href="../theming"
+  />
+  <Card
+    title="Shadows"
+    description="Lihat perilaku shadow datar dan solid offset pada kedua preset."
+    href="../tokens/shadows"
+  />
+  <Card
+    title="Radius"
+    description="Periksa token corner radius dan override sudut tajam Neobrutalism."
+    href="../tokens/radius"
+  />
+</Cards>

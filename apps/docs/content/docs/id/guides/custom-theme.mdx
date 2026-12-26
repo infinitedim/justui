@@ -5,11 +5,16 @@ description: Atur tint netral dan ubah role warna Ink and Paper.
 
 ## Pilih tint
 
-Mulai dari `JustThemeData.inkAndPaper`. `JustTint.warm` memakai palet kertas hangat, `JustTint.graphite` memakai palet netral yang lebih dingin, dan `JustTint(hue: 210, chroma: 0.0035)` menetapkan hue dan chroma OKLCH secara eksplisit. Hue harus berada dalam `[0, 360)` dan chroma dalam `[0, 0.010]`. Terapkan tint yang sama pada tema terang dan gelap.
+Mulai dari `JustThemeData.inkAndPaper{:dart}`. `JustTint.warm{:dart}` memakai palet kertas hangat, `JustTint.graphite{:dart}` memakai palet netral yang lebih dingin, dan `JustTint(hue: 210, chroma: 0.0035){:dart}` menetapkan hue dan chroma OKLCH secara eksplisit. Hue harus berada dalam `[0, 360)` dan chroma dalam `[0, 0.010]`. Terapkan tint yang sama pada tema terang dan gelap.
+
+<TintPreview lang="id" />
 
 ## Ubah role tertentu
 
-Gunakan `CustomColorScheme.roles` bersama `theme.copyWith(colors: ...)` untuk menetapkan warna yang persis. Contoh ini mempertahankan palet aktif dan memperjelas pemisah.
+Gunakan `CustomColorScheme.roles{:dart}` bersama `theme.copyWith(colors: ...){:dart}` untuk menetapkan nilai warna yang persis. Contoh di bawah mempertahankan palet aktif dan memperjelas pemisah dengan mengarahkan `borderSubtle` ke `borderControl`.
+
+<Accordions type="single">
+<Accordion title="Contoh lengkap 25 role CustomColorScheme.roles">
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -54,8 +59,40 @@ JustThemeData withStrongerDividers(JustThemeData theme) {
 }
 ```
 
+</Accordion>
+</Accordions>
+
 ## Validasi tema terang dan gelap
 
-Uji pasangan warna yang tercantum di [Warna](../tokens/colors) setelah mengubah role. Periksa lagi kontras teks, fokus keyboard, dan label status pada latar yang sebenarnya. Jika kamu mengubah `textPrimary`, periksa juga skema bayangan kustom yang menggunakan warna tersebut.
+Periksa ulang kontras teks, fokus keyboard, dan label status pada latar sebenarnya setelah mengubah role apa pun. Jika kamu mengubah `textPrimary`, periksa juga skema shadow kustom yang mengambil warna tinta darinya.
 
-Constructor `CustomColorScheme` tanpa nama sudah deprecated. API lama `JustThemeData.fromSeed` memakai hue seed sebagai tint netral. Gunakan role eksplisit untuk mempertahankan warna jenuh lama di bagian aplikasi yang memerlukannya. Lihat [Migrasi ke Ink and Paper](./migrate-ink-and-paper).
+<Callout type="info" title="Uji kontras setelah mengubah role">
+  Gunakan `foreground.isAccessibleAaaWith(background){:dart}` (7.0:1 teks normal, 4.5:1 teks besar) atau `foreground.contrastRatioWith(background){:dart}` di unit test untuk memastikan setiap pasangan yang diubah tetap memenuhi target kontras di mode terang maupun gelap.
+</Callout>
+
+Constructor `CustomColorScheme{:dart}` tanpa nama sudah deprecated. API lama `JustThemeData.fromSeed{:dart}` memakai hue seed sebagai tint netral. Gunakan role eksplisit untuk mempertahankan warna jenuh lama di bagian aplikasi yang memerlukannya.
+
+## Terkait
+
+<Cards>
+  <Card
+    title="Warna"
+    description="Tinjau tabel lengkap role warna semantik Ink and Paper serta pasangan kontras wajib."
+    href="../tokens/colors"
+  />
+  <Card
+    title="Presets"
+    description="Bandingkan token Default dan Neobrutalism lalu terapkan lewat kode atau CLI."
+    href="./presets"
+  />
+  <Card
+    title="Migrasi ke Ink and Paper"
+    description="Pindahkan tema lama berbasis seed ke JustThemeData.inkAndPaper dan role eksplisit."
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title="Aksesibilitas"
+    description="Periksa rasio kontras, focus ring, semantik, dan area sentuh."
+    href="./accessibility"
+  />
+</Cards>

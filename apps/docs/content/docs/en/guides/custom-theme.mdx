@@ -5,11 +5,16 @@ description: Set a neutral tint and customize Ink and Paper color roles.
 
 ## Pick a tint
 
-Start with `JustThemeData.inkAndPaper`. `JustTint.warm` uses the warm paper palette, `JustTint.graphite` uses a cooler neutral palette, and `JustTint(hue: 210, chroma: 0.0035)` sets an explicit OKLCH hue and chroma. The hue must be in `[0, 360)` and chroma in `[0, 0.010]`. Apply the same tint to your light and dark themes.
+Start with `JustThemeData.inkAndPaper{:dart}`. `JustTint.warm{:dart}` uses the warm paper palette, `JustTint.graphite{:dart}` uses a cooler neutral palette, and `JustTint(hue: 210, chroma: 0.0035){:dart}` sets an explicit OKLCH hue and chroma. Hue must stay in `[0, 360)` and chroma in `[0, 0.010]`. Apply the same tint to both your light and dark themes.
+
+<TintPreview lang="en" />
 
 ## Override specific roles
 
-Use `CustomColorScheme.roles` with `theme.copyWith(colors: ...)` when you need exact colors. The example keeps the active palette and makes its dividers more visible.
+Use `CustomColorScheme.roles{:dart}` with `theme.copyWith(colors: ...){:dart}` when you need exact color values. The example below keeps the active palette and raises divider visibility by promoting `borderSubtle` to `borderControl`.
+
+<Accordions type="single">
+<Accordion title="Full 25-role CustomColorScheme.roles example">
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -54,8 +59,40 @@ JustThemeData withStrongerDividers(JustThemeData theme) {
 }
 ```
 
+</Accordion>
+</Accordions>
+
 ## Validate light and dark themes
 
-Test the pairs listed in [Colors](../tokens/colors) after changing a role. Recheck text contrast, keyboard focus, and status labels on their actual backgrounds. If you override `textPrimary`, also review any custom shadow scheme that uses that color.
+Recheck text contrast, keyboard focus rings, and status labels on their real backgrounds after changing any role. If you override `textPrimary`, also inspect any custom shadow scheme that derives its ink color from it.
 
-The unnamed `CustomColorScheme` constructor is deprecated. The deprecated `JustThemeData.fromSeed` uses an old seed's hue as a neutral tint. Use explicit roles to preserve a previous saturated color where your app needs it. See [Migrate to Ink and Paper](./migrate-ink-and-paper).
+<Callout type="info" title="Verify contrast after overriding roles">
+  Call `foreground.isAccessibleAaaWith(background){:dart}` (7.0:1 normal text, 4.5:1 large text) or `foreground.contrastRatioWith(background){:dart}` in unit tests to confirm every overridden pair still meets target contrast in both light and dark modes.
+</Callout>
+
+The unnamed `CustomColorScheme{:dart}` constructor is deprecated. The deprecated `JustThemeData.fromSeed{:dart}` treats an old seed's hue as a neutral tint. Use explicit roles when an app needs to retain a previous saturated brand color.
+
+## Related
+
+<Cards>
+  <Card
+    title="Colors"
+    description="Review the full Ink and Paper semantic color role table and required contrast pairs."
+    href="../tokens/colors"
+  />
+  <Card
+    title="Presets"
+    description="Compare Default and Neobrutalism tokens and apply presets in code or via CLI."
+    href="./presets"
+  />
+  <Card
+    title="Migrate to Ink and Paper"
+    description="Move legacy seeded themes to JustThemeData.inkAndPaper and explicit roles."
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title="Accessibility"
+    description="Check contrast ratios, focus rings, semantics, and touch targets."
+    href="./accessibility"
+  />
+</Cards>

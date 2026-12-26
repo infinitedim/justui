@@ -3,11 +3,13 @@ title: Presets
 description: Compare the Default and Neobrutalism presets, inspect JustPresetTokens, and switch presets safely with the CLI.
 ---
 
-JustUI ships two visual presets on the same Ink and Paper color roles: `default` and `neobrutalism`. Components read visual differences through the `JustPresetTokens` contract instead of branching on preset names.
+JustUI ships two visual presets on the same Ink and Paper color roles: `default` and `neobrutalism`. Components read visual differences through the `JustPresetTokens{:dart}` contract instead of branching on preset names.
 
 ## Compare Default and Neobrutalism
 
-Both presets (`JustThemePreset.default_` and `JustThemePreset.neobrutalism`) share the same neutral tint, semantic color roles, and font families (`PlusJakartaSans` and `IBMPlexMono`). They differ in border weight, corner radius, shadow geometry, motion profile, press feedback, and selected-state behavior.
+Both presets (`JustThemePreset.default_{:dart}` and `JustThemePreset.neobrutalism{:dart}`) share the same neutral tint, semantic color roles, and font families (`PlusJakartaSans` and `IBMPlexMono`). They differ in border weight, corner radius, shadow geometry, motion profile, press feedback, and selected-state behavior.
+
+<PresetCompare lang="en" />
 
 | Token                                                     | Default                                               | Neobrutalism                                                               |
 | --------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -31,7 +33,7 @@ Both presets (`JustThemePreset.default_` and `JustThemePreset.neobrutalism`) sha
 
 ## Component-level differences
 
-`JustPresetTokens` also adjusts geometry on several interactive components:
+`JustPresetTokens{:dart}` also adjusts geometry on several interactive components:
 
 | Component                                  | Default                     | Neobrutalism                |
 | ------------------------------------------ | --------------------------- | --------------------------- |
@@ -48,7 +50,10 @@ Both presets (`JustThemePreset.default_` and `JustThemePreset.neobrutalism`) sha
 
 ## Choose a preset in code
 
-Pass `preset` when constructing `JustThemeData.inkAndPaper`, and pair both brightness themes with the same preset:
+Pass `preset` when constructing `JustThemeData.inkAndPaper{:dart}`, and pair both brightness themes with the same preset:
+
+<Tabs items={['Default', 'Neobrutalism']}>
+<Tab value="Default">
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -61,18 +66,39 @@ final JustThemeData lightTheme = JustThemeData.inkAndPaper(
 
 final JustThemeData darkTheme = JustThemeData.inkAndPaper(
   brightness: Brightness.dark,
+  preset: JustThemePreset.default_,
+);
+```
+
+</Tab>
+<Tab value="Neobrutalism">
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+final JustThemeData lightTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+);
+
+final JustThemeData darkTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
   preset: JustThemePreset.neobrutalism,
 );
 ```
 
-Inside custom components, read tokens from `theme.presetTokens` instead of checking `theme.preset == JustThemePreset.neobrutalism`:
+</Tab>
+</Tabs>
+
+Inside custom components, read tokens from `context.justPresetTokens{:dart}` instead of checking `context.justPreset == JustThemePreset.neobrutalism{:dart}`:
 
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
 
 Widget buildPresetBox(BuildContext context, Widget child) {
-  final JustPresetTokens tokens = context.justPreset.tokens;
+  final JustPresetTokens tokens = context.justPresetTokens;
   final JustColorScheme colors = context.justColors;
   final JustRadiusScheme radius = context.justRadius;
 
@@ -94,6 +120,10 @@ Widget buildPresetBox(BuildContext context, Widget child) {
 
 Use the `justui preset` commands to inspect and switch presets in an initialized project:
 
+<Callout type="warn" title="Commit or back up before applying">
+  `justui preset apply` asks for confirmation once, then overwrites all supported component files without per-file diff prompts (`auto_yes: true`). Commit or back up local changes before running it.
+</Callout>
+
 ```bash
 justui preset list
 justui preset info neobrutalism
@@ -102,10 +132,33 @@ justui preset apply neobrutalism
 
 What `justui preset apply <name>` does:
 
-1. Validates the preset name and checks that the configured registry is trusted.
-2. Detects installed components and warns if any component does not support the target preset (unsupported components are skipped and keep their current preset).
-3. Prompts once for confirmation, then overwrites the supported component files with the target preset version without per-file diff prompts (`auto_yes: true`). Commit or back up local edits before running it.
-4. Updates `lib/core/theme/just_theme.dart` if it has not been customized, or prints a warning and manual hint if it was skipped.
-5. Writes the new `preset` value to `justui.config.yaml` only after all component updates succeed. On an integrity error (exit code `4`), it stops immediately without updating `justui.config.yaml`.
+1. **Validate target**: Checks the preset name and verifies the configured registry is trusted.
+2. **Detect compatibility**: Scans installed components and warns if any do not support the target preset (unsupported components are skipped and keep their current preset).
+3. **Overwrite supported files**: Prompts once, then replaces supported component files with the target preset version (`auto_yes: true`).
+4. **Update theme file**: Rewrites `lib/core/theme/just_theme.dart` if unmodified, or prints a warning and manual hint if skipped.
+5. **Persist config**: Writes the new `preset` value to `justui.config.yaml` only after all updates succeed. On an integrity error (exit code `4`), it stops immediately without updating `justui.config.yaml`.
 
-See [Theming](../theming) for aspect-based rebuilds and [Shadows](../tokens/shadows) for depth behavior across both presets.
+## Related
+
+<Cards>
+  <Card
+    title="Custom Theme"
+    description="Set a neutral tint and override individual Ink and Paper color roles."
+    href="./custom-theme"
+  />
+  <Card
+    title="Theming"
+    description="Use aspect-based context extensions for targeted widget rebuilds."
+    href="../theming"
+  />
+  <Card
+    title="Shadows"
+    description="See how flat and solid offset shadows behave across presets."
+    href="../tokens/shadows"
+  />
+  <Card
+    title="Radius"
+    description="Inspect corner radius tokens and sharp Neobrutalism overrides."
+    href="../tokens/radius"
+  />
+</Cards>
