@@ -1,9 +1,27 @@
 import { source } from '@/lib/constants/source';
-import { createFromSource } from 'fumadocs-core/search/server';
+import { SEARCH_INDEX_TAGS, resolveSearchTag } from '@/lib/helpers/search-tags';
+import {
+  createFromSource,
+  type AdvancedIndex,
+} from 'fumadocs-core/search/server';
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 
-const { GET: fumadocsSearch } = createFromSource(source);
+type SourcePage = ReturnType<typeof source.getPages>[number];
+
+function buildIndex(page: SourcePage): AdvancedIndex {
+  const tag = resolveSearchTag(page.url);
+  return {
+    id: page.locale ? `${page.locale}:${page.url}` : page.url,
+    title: page.data.title,
+    description: page.data.description,
+    url: page.url,
+    structuredData: page.data.structuredData,
+    ...(tag !== undefined ? { tag } : {}),
+  };
+}
+
+const { GET: fumadocsSearch } = createFromSource(source, { buildIndex });
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +37,7 @@ const searchParamsSchema = z.object({
     .optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   locale: z.string().max(20).optional(),
-  tag: z.string().max(100).optional(),
+  tag: z.enum(SEARCH_INDEX_TAGS).optional(),
 });
 
 interface RateLimitRecord {
