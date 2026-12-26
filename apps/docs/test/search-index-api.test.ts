@@ -386,3 +386,27 @@ describe('/api/search route tag indexing and validation', () => {
     expect(mockSearchGet).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('/api/search duplicate and mode validation', () => {
+  beforeEach(() => {
+    mockSearchGet.mockClear();
+  });
+
+  it('rejects duplicate query params and unsupported mode with 400 and nosniff', async () => {
+    vi.resetModules();
+    const { GET } = await import('@/app/api/search/route');
+    const longQuery = 'a'.repeat(500);
+    const badUrls = [
+      'https://justui.vercel.app/api/search?query=button&tag=bogus&tag=components',
+      `https://justui.vercel.app/api/search?query=${longQuery}&query=ok`,
+      'https://justui.vercel.app/api/search?query=button&limit=999999&limit=10',
+      'https://justui.vercel.app/api/search?query=button&mode=vector',
+    ];
+    for (const url of badUrls) {
+      const res = await GET(new NextRequest(url));
+      expect(res.status, url).toBe(400);
+      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    }
+    expect(mockSearchGet).not.toHaveBeenCalled();
+  });
+});

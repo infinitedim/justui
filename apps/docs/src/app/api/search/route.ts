@@ -38,7 +38,44 @@ const searchParamsSchema = z.object({
   limit: z.coerce.number().int().positive().max(100).optional(),
   locale: z.string().max(20).optional(),
   tag: z.enum(SEARCH_INDEX_TAGS).optional(),
+  mode: z.enum(['full']).optional(),
 });
+
+function hasDuplicateParams(searchParams: URLSearchParams): boolean {
+  const seen = new Set<string>();
+  for (const key of searchParams.keys()) {
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+}
+
+function buildValidatedRequest(
+  request: NextRequest,
+  url: URL,
+  params: z.infer<typeof searchParamsSchema>
+): Request {
+  const cleanUrl = new URL(url.pathname, url.origin);
+  if (params.query !== undefined) {
+    cleanUrl.searchParams.set('query', params.query);
+  }
+  if (params.limit !== undefined) {
+    cleanUrl.searchParams.set('limit', String(params.limit));
+  }
+  if (params.locale !== undefined) {
+    cleanUrl.searchParams.set('locale', params.locale);
+  }
+  if (params.tag !== undefined) {
+    cleanUrl.searchParams.set('tag', params.tag);
+  }
+  if (params.mode !== undefined) {
+    cleanUrl.searchParams.set('mode', params.mode);
+  }
+  return new Request(cleanUrl.toString(), {
+    method: request.method,
+    headers: request.headers,
+  });
+}
 
 interface RateLimitRecord {
   count: number;
@@ -140,12 +177,26 @@ export async function GET(request: NextRequest): Promise<Response> {
         headers: {
           'Content-Type': 'application/json',
           'Retry-After': String(rateLimit.retryAfterSeconds),
+          'X-Content-Type-Options': 'nosniff',
         },
       }
     );
   }
 
   const url = new URL(request.url);
+  if (hasDuplicateParams(url.searchParams)) {
+    return Response.json(
+      { error: 'Duplicate query parameter' },
+      {
+        status: 400,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      }
+    );
+  }
+
   const rawParams = Object.fromEntries(url.searchParams.entries());
   const parsed = searchParamsSchema.safeParse(rawParams);
 
@@ -158,12 +209,14 @@ export async function GET(request: NextRequest): Promise<Response> {
         status: 400,
         headers: {
           'Content-Type': 'application/json',
+          'X-Content-Type-Options': 'nosniff',
         },
       }
     );
   }
 
-  const response = await fumadocsSearch(request);
+  const cleanRequest = buildValidatedRequest(request, url, parsed.data);
+  const response = await fumadocsSearch(cleanRequest);
 
   // Clone to make headers mutable (Response may be frozen).
   const mutable = new Response(response.body, response);

@@ -123,6 +123,8 @@ describe('readRecentSearches', () => {
       { id: 'js', title: 'Script', url: 'javascript:alert(1)' },
       { id: 'slash', title: 'Backslash', url: '/en\\docs/button' },
       { id: 'ctrl', title: 'Control', url: '/en/docs/button\nnext' },
+      { id: 'api', title: 'API', url: '/api/search?query=x' },
+      { id: 'dotdot', title: 'Traversal', url: '/en/../docs/button' },
       { id: 'long', title: 'Too Long', url: `/${'a'.repeat(256)}` },
     ];
     const storage = createMemoryStorage({

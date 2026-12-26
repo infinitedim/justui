@@ -11,6 +11,11 @@ export interface SearchQuickLink {
 
 export interface SearchDictionary {
   readonly quickLinks: readonly SearchQuickLink[];
+  readonly tokenLinks: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly path: `/${string}`;
+  }[];
   readonly scopes: {
     readonly label: string;
     readonly all: string;
@@ -102,6 +107,15 @@ export const searchTranslations = {
         group: 'guides',
       },
     ],
+    tokenLinks: [
+      { id: 'quick-tokens-colors', label: 'Colors', path: '/docs/tokens/colors' },
+      {
+        id: 'quick-tokens-breakpoints',
+        label: 'Breakpoints',
+        path: '/docs/tokens/breakpoints',
+      },
+      { id: 'quick-tokens-motion', label: 'Motion', path: '/docs/tokens/motion' },
+    ],
     scopes: {
       label: 'Filter results',
       all: 'All',
@@ -191,6 +205,15 @@ export const searchTranslations = {
         group: 'guides',
       },
     ],
+    tokenLinks: [
+      { id: 'quick-tokens-colors', label: 'Warna', path: '/docs/tokens/colors' },
+      {
+        id: 'quick-tokens-breakpoints',
+        label: 'Breakpoint',
+        path: '/docs/tokens/breakpoints',
+      },
+      { id: 'quick-tokens-motion', label: 'Motion', path: '/docs/tokens/motion' },
+    ],
     scopes: {
       label: 'Filter hasil',
       all: 'Semua',
@@ -279,6 +302,15 @@ export const searchTranslations = {
         path: '/docs/guides/troubleshooting',
         group: 'guides',
       },
+    ],
+    tokenLinks: [
+      { id: 'quick-tokens-colors', label: '颜色', path: '/docs/tokens/colors' },
+      {
+        id: 'quick-tokens-breakpoints',
+        label: '断点',
+        path: '/docs/tokens/breakpoints',
+      },
+      { id: 'quick-tokens-motion', label: '动效', path: '/docs/tokens/motion' },
     ],
     scopes: {
       label: '筛选结果',

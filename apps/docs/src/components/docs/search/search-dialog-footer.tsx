@@ -63,7 +63,7 @@ const isCopyKey = (e: KeyboardEvent): boolean =>
 function KeyHint({ keys, label }: { keys: React.ReactNode; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <kbd className="border-border-control bg-card text-foreground inline-flex items-center gap-0.5 rounded-(--just-radius-xs) border px-1.5 py-0.5 font-mono text-xs font-medium">
+      <kbd className="border-border-control bg-card text-foreground inline-flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-(--just-radius-xs) border px-1.5 font-mono text-xs font-medium">
         {keys}
       </kbd>
       <span>{label}</span>
@@ -82,16 +82,16 @@ function CliCopyControl(p: {
     <div className="flex min-w-0 items-center gap-2">
       <button
         type="button"
-        aria-label={p.copy.actions.copyCli}
-        title={p.command}
+        title={p.copy.actions.copyCli}
         onClick={p.onCopy}
         className="border-border-control bg-card text-foreground hover:bg-hover inline-flex min-h-7 min-w-0 items-center gap-1.5 rounded-(--just-radius-sm) border px-2 py-1 text-xs font-medium"
       >
         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <code className="truncate font-mono">{p.command}</code>
         <span className="text-tertiary max-sm:hidden">
-          {p.copy.hints.copy} (Ctrl/Cmd+C)
+          {p.copy.hints.copy}
         </span>
+        <span className="sr-only"> - {p.copy.actions.copyCli}</span>
       </button>
       {p.status !== null ? (
         <span
@@ -162,6 +162,9 @@ export function SearchFooterBar({
 }) {
   const { open, data, getActive, subscribeActive } = useSearch();
   const activeId = useSyncExternalStore(subscribeActive, getActive, getActive);
+  const hasItems = showEmptyState
+    ? emptyItems.length > 0
+    : (data?.items.length ?? 0) > 0;
   const url = findActiveItemUrl(
     activeId,
     data?.items,
@@ -170,6 +173,8 @@ export function SearchFooterBar({
   );
   const command = url !== null ? resolveComponentCliCommand(url) : null;
   const { status, copyNow } = useCliCopy(open, command, activeId);
+  if (!hasItems && command === null) return null;
+
   const arrows = (
     <>
       <ArrowUp className="size-3" aria-hidden="true" />
@@ -184,13 +189,15 @@ export function SearchFooterBar({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="items-center gap-3 max-sm:hidden sm:flex">
-          <KeyHint keys={arrows} label={copy.hints.navigate} />
-          <KeyHint
-            keys={<CornerDownLeft className="size-3" aria-hidden="true" />}
-            label={copy.hints.open}
-          />
-        </div>
+        {hasItems ? (
+          <div className="items-center gap-3 max-sm:hidden sm:flex">
+            <KeyHint keys={arrows} label={copy.hints.navigate} />
+            <KeyHint
+              keys={<CornerDownLeft className="size-3" aria-hidden="true" />}
+              label={copy.hints.open}
+            />
+          </div>
+        ) : null}
         {command !== null ? (
           <CliCopyControl
             command={command}
@@ -198,11 +205,7 @@ export function SearchFooterBar({
             copy={copy}
             onCopy={copyNow}
           />
-        ) : (
-          <div className="max-sm:hidden">
-            <KeyHint keys="Esc" label={copy.hints.close} />
-          </div>
-        )}
+        ) : null}
       </div>
     </SearchDialogFooter>
   );

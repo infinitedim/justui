@@ -1,13 +1,12 @@
 'use client';
 
 // Client leaf: search input header with clear control and focusable scope filter chips.
-import { useRef } from 'react';
 import { X } from 'lucide-react';
 import {
-  SearchDialogClose,
   SearchDialogHeader,
   SearchDialogIcon,
   SearchDialogInput,
+  useSearch,
 } from 'fumadocs-ui/components/dialog/search';
 import type { SearchDictionary } from '@/lib/constants/search-translations';
 import { cn } from '@/lib/helpers/cn';
@@ -17,47 +16,46 @@ interface SearchHeaderBarProps {
   search: string;
   onSearchChange: (value: string) => void;
   copy: SearchDictionary;
+  onFocusInput: () => void;
 }
 
 export function SearchHeaderBar({
   search,
   onSearchChange,
   copy,
+  onFocusInput,
 }: SearchHeaderBarProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { onOpenChange } = useSearch();
 
   function handleClear(): void {
     onSearchChange('');
-    const input =
-      containerRef.current?.querySelector('input[role="combobox"]') ??
-      document.getElementById('fd-search-dialog') ??
-      containerRef.current?.querySelector('input');
-    if (input instanceof HTMLInputElement) {
-      input.focus();
-    }
+    onFocusInput();
   }
 
   return (
-    <div ref={containerRef}>
-      <SearchDialogHeader className="border-border-subtle focus-within:border-border-control border-b px-4 py-3">
-        <SearchDialogIcon className="text-tertiary size-4 shrink-0" />
-        <SearchDialogInput />
-        {search.length > 0 ? (
-          <button
-            type="button"
-            onClick={handleClear}
-            aria-label={copy.actions.clear}
-            className="text-secondary hover:bg-hover hover:text-foreground inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-(--just-radius-sm)"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        ) : null}
-        <SearchDialogClose className="border-border-control bg-card text-secondary hover:bg-hover hover:text-foreground inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-(--just-radius-sm) border px-2 py-1 text-xs font-medium shadow-none">
-          <span className="max-sm:hidden">ESC</span>
-          <X className="size-4 sm:hidden" aria-hidden="true" />
-        </SearchDialogClose>
-      </SearchDialogHeader>
-    </div>
+    <SearchDialogHeader className="border-border-subtle focus-within:outline-focus gap-2.5 border-b px-4 py-3 focus-within:outline-(length:--just-focus-ring-width) focus-within:-outline-offset-2 [&_input]:text-base [&_input]:focus-visible:outline-none!">
+      <SearchDialogIcon className="text-tertiary size-4 shrink-0" />
+      <SearchDialogInput />
+      {search.length > 0 ? (
+        <button
+          type="button"
+          onClick={handleClear}
+          aria-label={copy.actions.clear}
+          className="text-secondary hover:bg-hover hover:text-foreground inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded-(--just-radius-sm)"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => onOpenChange(false)}
+        className="border-border-control bg-card text-secondary hover:bg-hover hover:text-foreground inline-flex min-h-7 shrink-0 items-center justify-center rounded-(--just-radius-sm) border px-2 py-1 text-xs font-medium shadow-none focus-visible:ring-0"
+      >
+        <span className="max-sm:hidden">Esc</span>
+        <span className="sm:hidden">{copy.hints.close}</span>
+        <span className="sr-only"> {copy.actions.close}</span>
+      </button>
+    </SearchDialogHeader>
   );
 }
 

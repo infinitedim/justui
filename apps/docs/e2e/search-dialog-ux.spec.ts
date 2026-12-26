@@ -73,17 +73,18 @@ test.describe('Search dialog scope filters and recovery', () => {
     await expect(
       dialog
         .getByRole('status')
-        .filter({ hasText: 'No results for "justtable"' })
+        .filter({ hasText: 'No results for "justtable" (Guides)' })
     ).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Clear filter' }).click();
+    await expect(input).toBeFocused();
     await expect(scopes.getByRole('button', { name: 'All' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
     await expect(dialog.getByRole('listbox')).toBeVisible();
 
-    await dialog.getByRole('button', { name: /Close Search/i }).click();
+    await dialog.getByRole('button', { name: /Close search/i }).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
   });
@@ -105,7 +106,9 @@ test.describe('Search dialog recents and CLI copy shortcut', () => {
     const firstOption = dialog.getByRole('option', { name: /Button/ }).first();
     await expect(firstOption).toHaveAttribute('aria-selected', 'true');
 
-    const copyChip = dialog.getByRole('button', { name: 'Copy CLI command' });
+    const copyChip = dialog.getByRole('button', {
+      name: /justui add button/,
+    });
     await expect(copyChip).toContainText('justui add button');
 
     await input.selectText();
@@ -128,13 +131,18 @@ test.describe('Search dialog recents and CLI copy shortcut', () => {
     await page.waitForLoadState('networkidle');
 
     await page.keyboard.press('Control+k');
-    await expect(dialog.getByText('Recent')).toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Recent' })).toBeVisible();
+    const recentScan = await new AxeBuilder({ page })
+      .include('[role="dialog"]')
+      .analyze();
+    expect(recentScan.violations).toEqual([]);
     const removeBtn = dialog.getByRole('button', {
       name: /Remove Button from recent searches/,
     });
     await expect(removeBtn).toBeVisible();
     await removeBtn.click();
-    await expect(dialog.getByText('Recent')).toHaveCount(0);
+    await expect(input).toBeFocused();
+    await expect(dialog.getByRole('region', { name: 'Recent' })).toHaveCount(0);
   });
 });
 

@@ -21,6 +21,8 @@ function hasControlCharacter(value: string): boolean {
   return false;
 }
 
+const MAX_SCAN_ENTRIES = 50;
+
 function isSafeInternalUrl(value: string): boolean {
   if (value.length === 0 || value.length > MAX_INTERNAL_URL_LENGTH) {
     return false;
@@ -29,6 +31,13 @@ function isSafeInternalUrl(value: string): boolean {
     return false;
   }
   if (value.includes('\\') || hasControlCharacter(value)) {
+    return false;
+  }
+  const [pathname = ''] = value.split(/[?#]/, 1);
+  if (
+    pathname.startsWith('/api/') ||
+    pathname.split('/').includes('..')
+  ) {
     return false;
   }
   return true;
@@ -109,8 +118,9 @@ export function readRecentSearches(
   }
   if (!Array.isArray(parsedJson)) return [];
   const validItems: Array<RecentSearchItem> = [];
-  for (const entry of parsedJson) {
-    const parsed = RecentSearchItemSchema.safeParse(entry);
+  const limit = Math.min(parsedJson.length, MAX_SCAN_ENTRIES);
+  for (let i = 0; i < limit; i += 1) {
+    const parsed = RecentSearchItemSchema.safeParse(parsedJson[i]);
     if (parsed.success) {
       validItems.push(parsed.data);
     }

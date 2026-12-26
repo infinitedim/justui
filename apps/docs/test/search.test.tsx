@@ -233,6 +233,10 @@ function MockSearchListItem({
   );
 }
 
+vi.mock('fumadocs-core/framework', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
 vi.mock('fumadocs-ui/components/dialog/search', () => ({
   SearchDialog: MockSearchDialog,
   SearchDialogOverlay: ({ className }: { className?: string }) => (
@@ -241,8 +245,12 @@ vi.mock('fumadocs-ui/components/dialog/search', () => ({
   SearchDialogContent: ({
     children,
     className,
-  }: React.PropsWithChildren<{ className?: string }>) => (
-    <div data-testid="search-content" className={className}>
+    ref,
+  }: React.PropsWithChildren<{
+    className?: string;
+    ref?: React.Ref<HTMLDivElement>;
+  }>) => (
+    <div ref={ref} data-testid="search-content" className={className}>
       {children}
     </div>
   ),
@@ -406,20 +414,23 @@ describe('CustomSearchDialog empty state and table rows', () => {
       screen.queryByRole('button', { name: 'Clear search' })
     ).not.toBeInTheDocument();
     const list = screen.getByTestId('search-list');
-    expect(list).toHaveTextContent('Recent');
+    const recentRegion = screen.getByRole('region', { name: 'Recent' });
+    expect(recentRegion).toHaveTextContent('Button');
+    expect(list).not.toContainElement(recentRegion);
     expect(list).toHaveTextContent('Get started');
     expect(list).toHaveTextContent('Components');
     expect(list).toHaveTextContent('Guides');
     const removeBtn = screen.getByRole('button', {
       name: 'Remove Button from recent searches',
     });
-    expect(removeBtn.closest('[role="option"]')).toBeNull();
+    expect(removeBtn.closest('[role="listbox"]')).toBeNull();
     fireEvent.click(removeBtn);
     expect(
       screen.queryByRole('button', {
         name: 'Remove Button from recent searches',
       })
     ).not.toBeInTheDocument();
+    expect(screen.getByTestId('search-input')).toHaveFocus();
   });
 
   it('renders localized no-results UI with clear filter button when scoped', () => {
@@ -463,10 +474,11 @@ describe('CustomSearchDialog table rows', () => {
             {
               id: 'row-1',
               type: 'text',
+              table: 'table-0',
               url: '/en/docs/components/button#props',
               breadcrumbs: ['Button', 'Props'],
               content:
-                '| Prop | Type | Desc |\n| --- | --- | --- |\n| `onPressed` | `VoidCallback?` | Tap callback |',
+                '| Prop | Type | Desc |\n| --- | --- | --- |\n| `onPressed` | `VoidCallback?` | _Required_ callback in `components_dir` |',
             },
           ],
         },
@@ -475,9 +487,15 @@ describe('CustomSearchDialog table rows', () => {
     render(
       <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
     );
-    expect(screen.getByTestId('search-list')).toHaveTextContent('onPressed');
-    expect(screen.getByTestId('search-list')).toHaveTextContent(
-      'VoidCallback? - Tap callback'
+    const list = screen.getByTestId('search-list');
+    expect(list).toHaveTextContent('onPressed');
+    expect(list).toHaveTextContent(
+      'VoidCallback? - Required callback in components_dir'
+    );
+    expect(list).not.toHaveTextContent('_Required_');
+    fireEvent.click(screen.getByRole('option'));
+    expect(window.localStorage.getItem(RECENT_SEARCHES_KEY)).toContain(
+      '"title":"onPressed"'
     );
   });
 });
@@ -513,7 +531,9 @@ describe('CustomSearchDialog CLI copy footer', () => {
       <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
     );
     act(() => setMockActive('btn-1'));
-    const copyButton = screen.getByRole('button', { name: 'Copy CLI command' });
+    const copyButton = screen.getByRole('button', {
+      name: /justui add button/,
+    });
     expect(copyButton).toHaveTextContent('justui add button');
     fireEvent.click(copyButton);
     await waitFor(() => {
@@ -534,6 +554,10 @@ describe('CustomSearchDialog CLI copy footer', () => {
       expect(writeText).toHaveBeenCalledWith('justui add dialog');
     });
   });
+});
+
+describe('CustomSearchDialog CLI copy errors', () => {
+  beforeEach(resetMocks);
 
   it('shows Copy failed when clipboard write rejects', async () => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -556,7 +580,9 @@ describe('CustomSearchDialog CLI copy footer', () => {
       <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
     );
     act(() => setMockActive('btn-1'));
-    fireEvent.click(screen.getByRole('button', { name: 'Copy CLI command' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /justui add button/ })
+    );
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Copy failed');
     });
