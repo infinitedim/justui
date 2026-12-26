@@ -1,19 +1,11 @@
 ---
 title: Theming System & Customization
-description: In-depth explanation of the core theming engine, aspect-based rendering optimization, and ThemeData caching management in JustUI.
+description: Set up light and dark themes, then choose which changes should rebuild each widget.
 ---
 
-# Theming System & Customization
+## Configure light and dark themes [#1-configure-an-ink-and-paper-theme]
 
-JustUI is designed with a primary focus on high performance and minimizing rebuild overhead. This document discusses in depth the architecture of JustUI's theming engine, how Aspect-Based Rebuilds work, the lazy caching system using `Expando`, and practical guidelines for consuming themes efficiently.
-
----
-
-## 1. Configure an Ink and Paper theme
-
-Build a light and a dark theme with `JustThemeData.inkAndPaper` and pass them to `JustThemeProvider`. The color roles follow brightness; the preset controls component shape, outlines, shadows, and press motion. Typography uses Plus Jakarta Sans for interface text and IBM Plex Mono for code.
-
-`JustTint.warm` is the default. Choose `JustTint.graphite` for cooler neutrals, or pass `JustTint(hue: 210)` for a custom neutral hue. The status colors stay fixed. High contrast preserves the canvas and status roles, while strengthening text, borders, and focus.
+Set the same tint for both modes. Try `JustTint.graphite` for cooler neutrals, or keep the default `JustTint.warm`. Pass both themes to `JustThemeProvider`.
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -29,11 +21,68 @@ final JustThemeData darkTheme = JustThemeData.inkAndPaper(
 );
 ```
 
-See [Custom Theme](./guides/custom-theme) for role overrides and [Migrate to Ink and Paper](./guides/migrate-ink-and-paper) for the deprecated `fromSeed` API.
+For a custom hue, use `JustTint(hue: 210)`. Compare the light and dark roles in [Color tokens](./tokens/colors).
 
----
+## Where to read the theme [#4-theme-consumption-guide-build-vs-callback]
 
-## 2. Aspect-Based Rebuilds (`InheritedModel`)
+| Where | API | When the theme changes |
+| --- | --- | --- |
+| `build` | `context.justColors` | Rebuild on color changes |
+| `build` | `context.justSpacing` | Rebuild on spacing changes |
+| `onPressed` | `context.readTheme()` | Read once on tap |
+
+### Inside the `build` Method (Registered Rebuild)
+
+When rendering UI, you must use specific aspect extension getters. This registers the widget as a listener (_listener_) on only a specific aspect:
+
+```dart
+@override
+Widget build(BuildContext context) {
+  // RECOMMENDED: Only rebuilds the widget when colors change
+  final colors = context.justColors;
+
+  // RECOMMENDED: Only rebuilds the widget when spacing changes
+  final spacing = context.justSpacing;
+
+  return Container(
+    color: colors.canvas,
+    padding: .all(spacing.md),
+    child: const Text('JustUI'),
+  );
+}
+```
+
+- **Avoid** using `context.justTheme` on small/leaf widgets, because `justTheme` will register a listener to _all_ theme aspects. As a result, that widget will rebuild when any aspect (such as spacing or radius) changes.
+
+### Try spacing tokens
+
+Adjust the horizontal and vertical padding below. Copy the generated expression into the `padding` property above to use fixed spacing tokens.
+
+<SpacingInsetsDemo lang="en" />
+
+### Inside Callbacks & Handlers (Rebuild-Free)
+
+In interactive callbacks (such as `onPressed`, `onTap`) or lifecycle methods (such as `initState`), you do not need listener registration. Using a listener here will only trigger wasteful rebuilds.
+
+Use the `context.readTheme()` method to retrieve the theme value instantly without registering a rebuild dependency:
+
+```dart
+JustButton(
+  label: 'Save',
+  onPressed: () {
+    // RECOMMENDED: Accessing theme without registering the widget for rebuild
+    final activeTheme = context.readTheme();
+
+    if (activeTheme.preset == JustThemePreset.neobrutalism) {
+      // Call haptic action or other specific logic
+    }
+
+    saveData();
+  },
+)
+```
+
+## How widgets rebuild [#2-aspect-based-rebuilds-inheritedmodel]
 
 In Flutter, traditional `InheritedWidget` forces _all_ child widgets that consume theme data to rebuild themselves whenever any small change occurs in the theme.
 
@@ -99,9 +148,7 @@ bool updateShouldNotifyDependent(
 
 **Real-World Scenario**: If a user switches theme mode from light to dark (changing `colors`), a widget that only consumes spacing (`context.justSpacing`) **will not be rebuilt**. Only widgets that register a dependency on colors (`context.justColors`) will be rebuilt. This saves significant CPU rendering cycles, especially on complex widget trees.
 
----
-
-## 3. Lazy Caching Material `ThemeData` via `Expando`
+## How Material themes are cached [#3-lazy-caching-material-themedata-via-expando]
 
 Although JustUI components are built without direct dependency on built-in Flutter Material widgets, JustUI provides an integration bridge using the `.toThemeData()` extension method on `JustThemeData`.
 
@@ -122,55 +169,8 @@ extension JustThemeDataMaterialExtension on JustThemeData {
 1. **Lazy Evaluation**: The `ThemeData` object will never be created before `.toThemeData()` is called for the first time.
 2. **Prevents Memory Leaks**: `Expando` uses weak references to map `ThemeData` instances to `JustThemeData`. If a `JustThemeData` instance is garbage collected, the cached data inside the `Expando` will be automatically removed from memory.
 
----
+## Customize the appearance
 
-## 4. Theme Consumption Guide: Build vs Callback
-
-To keep your application's performance optimal, you must follow strict rules regarding how to consume the theme from context.
-
-### Inside the `build` Method (Registered Rebuild)
-
-When rendering UI, you must use specific aspect extension getters. This registers the widget as a listener (_listener_) on only a specific aspect:
-
-```dart
-@override
-Widget build(BuildContext context) {
-  // RECOMMENDED: Only rebuilds the widget when colors change
-  final colors = context.justColors;
-
-  // RECOMMENDED: Only rebuilds the widget when spacing changes
-  final spacing = context.justSpacing;
-
-  return Container(
-    color: colors.canvas,
-    padding: .all(spacing.md),
-    child: const Text('JustUI'),
-  );
-}
-```
-
-- **Avoid** using `context.justTheme` on small/leaf widgets, because `justTheme` will register a listener to _all_ theme aspects. As a result, that widget will rebuild when any aspect (such as spacing or radius) changes.
-
-### Inside Callbacks & Handlers (Rebuild-Free)
-
-In interactive callbacks (such as `onPressed`, `onTap`) or lifecycle methods (such as `initState`), you do not need listener registration. Using a listener here will only trigger wasteful rebuilds.
-
-Use the `context.readTheme()` method to retrieve the theme value instantly without registering a rebuild dependency:
-
-```dart
-JustButton(
-  label: 'Save',
-  onPressed: () {
-    // RECOMMENDED: Accessing theme without registering the widget for rebuild
-    final activeTheme = context.readTheme();
-
-    if (activeTheme.preset == JustThemePreset.neobrutalism) {
-      // Call haptic action or other specific logic
-    }
-
-    saveData();
-  },
-)
-```
-
-By separating **reactive** consumption in the `build` method and **imperative** consumption inside callbacks, your Flutter application's render performance will remain stable at 60fps/120fps.
+- [Custom theme](./guides/custom-theme) - Override individual color roles or adjust contrast.
+- [Presets](./guides/presets) - Compare corner shapes, borders and shadows.
+- [Migration guide](./guides/migrate-ink-and-paper) - Replace the deprecated `fromSeed` API.

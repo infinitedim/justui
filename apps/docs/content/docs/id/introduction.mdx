@@ -1,21 +1,25 @@
 ---
 title: Pendahuluan
-description: Ringkasan JustUI, pustaka komponen Flutter UI copy-paste yang dibangun di atas sistem desain Ink and Paper.
+description: JustUI menyalin komponen Flutter ke proyek kamu dalam bentuk file Dart yang bisa langsung kamu edit.
 ---
 
-**JustUI** adalah pustaka komponen UI Flutter dengan alur kerja **copy-paste** yang terinspirasi dari shadcn/ui. Alih-alih menambahkan package UI ke `pubspec.yaml`, kamu menjalankan CLI `justui` untuk menyalin kode sumber komponen langsung ke proyek kamu sehingga bebas diubah dan dimiliki sepenuhnya.
+<GetStartedLinks installation="Instalasi" quickStart="Quick Start" />
 
-## Prinsip Desain Utama
+## Coba tombol
 
-1. **Kepemilikan Copy-Paste**: CLI `justui` menyalin file sumber Dart ke direktori yang kamu konfigurasi, jadi kamu bisa mengubah tata letak, perilaku, dan integrasi tema tanpa menunggu rilis upstream.
-2. **Ketergantungan Minimal**: Mengikuti pemisahan package Material di Flutter 3.50, `just_ui_core` bergantung pada `material_ui` (`^1.11.0`), sementara `just_ui_tokens` hanya menaruh `material_ui` di `dev_dependencies`. Keduanya tidak memakai dependensi runtime `pub.dev` pihak ketiga lainnya.
-3. **Identitas Ink and Paper**: Semua komponen berbagi role warna monokrom hangat, `Plus Jakarta Sans` untuk antarmuka dan teks, serta `IBM Plex Mono` untuk kode, nama token, dan perintah.
-4. **Dua Preset Visual**: Beralih antara `default` (border halus 1.0 dp, sudut membulat, bayangan tinta lembut, efek tekan skala) dan `neobrutalism` (border tinta 2.5 dp, sudut tajam, bayangan offset solid, efek tekan geser) lewat kontrak `JustPresetTokens` yang sama.
+Ubah label, ganti preset, lalu buka kode Dart untuk melihat perubahannya.
 
-## Langkah Selanjutnya
+<ComponentPlayground slug="button" lang="id" />
 
-- [Instalasi](./installation): pasang CLI Rust `justui` dan jalankan `justui init`.
-- [Quick Start](./quick-start): tambahkan komponen pertama kamu dan hubungkan `JustThemeProvider`.
-- [Token Warna](./tokens/colors): pelajari role warna Ink and Paper dan target kontrasnya.
-- [Presets](./guides/presets): bandingkan nilai token `default` dan `neobrutalism` serta cara mengganti preset lewat CLI.
-- [Komponen](./components): jelajahi komponen yang tersedia beserta panduan penggunaannya.
+## Isi proyek setelah instalasi [#prinsip-desain-utama]
+
+- **Kode komponen.** Jalankan `justui add button` untuk menyalin file Dart JustButton ke proyek kamu. Kamu bisa mengubah tampilan dan perilakunya langsung di editor.
+- **Ketergantungan Minimal**: Mengikuti pemisahan package Material di Flutter 3.50, `just_ui_core` bergantung pada `material_ui` (`^1.11.0`), sementara `just_ui_tokens` hanya menaruh `material_ui` di `dev_dependencies`. Keduanya tidak memakai dependensi runtime `pub.dev` pihak ketiga lainnya.
+- **Identitas Ink and Paper**: Semua komponen berbagi role warna monokrom hangat, `Plus Jakarta Sans` untuk antarmuka dan teks, serta `IBM Plex Mono` untuk kode, nama token, dan perintah.
+- **Dua Preset Visual**: Beralih antara `default` (border halus 1.0 dp, sudut membulat, bayangan tinta lembut, efek tekan skala) dan `neobrutalism` (border tinta 2.5 dp, sudut tajam, bayangan offset solid, efek tekan geser) lewat kontrak `JustPresetTokens` yang sama.
+
+## Jelajahi pustaka [#langkah-selanjutnya]
+
+- [Komponen](./components) - Coba komponen dan salin kode Dart.
+- [Token warna](./tokens/colors) - Bandingkan warna tema terang dan gelap.
+- [Preset](./guides/presets) - Bandingkan garis tepi, bayangan, dan respons saat ditekan.

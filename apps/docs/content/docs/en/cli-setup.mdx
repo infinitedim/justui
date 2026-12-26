@@ -1,17 +1,133 @@
 ---
 title: CLI Guide & Configuration
-description: In-depth guide on using the JustUI CLI tool for scaffolding management, local component code copying, and conflict resolution.
+description: Find the command for a task, check its flags and see which files it changes.
 ---
 
-# CLI Guide & Configuration
+## Common tasks
 
-JustUI uses a **copy-paste** approach where component source code is copied locally into your project. To facilitate this workflow, JustUI provides a command-line tool (CLI) called `justui`.
+Run these commands next to `pubspec.yaml`. New to the CLI? Start with [Installation](./installation).
 
-This document explains the configuration, internal CLI mechanisms, the full list of commands, and how to handle functionality not supported out of the box.
+| Task | Command |
+| --- | --- |
+| Set up a project | [`justui init`](#1-justui-init-alias-i) |
+| Copy a component | [`justui add button`](#2-justui-add-alias-a) |
+| Find a component | [`justui search button`](#5-justui-search-query) |
+| Inspect its source | [`justui view button`](#6-justui-view-component) |
+| Review local edits | [`justui diff button`](#8-justui-diff) |
+| Check your setup | [`justui doctor`](#11-justui-doctor) |
 
----
+## Command reference [#3-cli-command-list]
 
-## 1. `justui.config.yaml` Configuration
+After installing the CLI (see [Installation](./installation)), you can use the following commands (plus global flags such as `-y`/`--yes`, `-c`/`--cwd <PATH>`, `-q`/`--quiet`, `-v`/`--verbose`, `--json`, `--no-color`, and `--trust-registry`):
+
+### `justui init` (alias: `i`) [#1-justui-init-alias-i]
+
+Initializes the basic JustUI configuration, local tokens/core files, and bootstrap theme in a Flutter project.
+
+- **Options/Parameters**:
+  - `--preset <PRESET>`: Visual style preset (`default` / `d`, or `neobrutalism` / `neo`).
+  - `--color-space <COLOR_SPACE>`: Compatibility setting for projects that still use the color-space engine (`hsl`, `oklch`, `hsluv`). Ink and Paper neutral tints always use OKLCH.
+  - `--components-dir <DIR>`: Target UI components directory (default: `lib/widgets`).
+  - `--tokens-dir <DIR>`: Target design tokens directory (default: `lib/tokens`).
+  - `--dart-target <TARGET>`: Target Dart constructor syntax override (`primary`, `standard`).
+  - `--tint <TINT>`: Select the warm (default) or graphite neutral tint.
+  - `--tint-hue <DEGREES>`: Set a custom neutral hue from `0` to `359` degrees.
+  - `--no-font`: Skip copying and registering Plus Jakarta Sans and IBM Plex Mono.
+  - `--seed <HEX>`: Deprecated. Converts the hue of an old hex seed into a neutral tint, or uses warm for a seed without a hue.
+  - `--dark`: Configures `justTheme` to point to `justThemeDark` by default.
+  - `--experimental <FEATURE>`: Activates an experimental feature (such as `auto-detect-flutter-version`).
+- **Usage**: Verifies `pubspec.yaml`, asks for paths and tint (or uses defaults with `-y`), writes `justui.config.yaml`, and creates `lib/core/theme/just_theme.dart` using `JustThemeData.inkAndPaper`. By default it also installs fonts in `assets/fonts/` and registers them in `pubspec.yaml`.
+
+### `justui add` (alias: `a`) [#2-justui-add-alias-a]
+
+Downloads components and copies their source code directly to your local folder.
+
+- **Arguments & Options**:
+  - `[components...]`: Space-separated component names (for example: `justui add button input`). If omitted (without `--all`), the CLI displays an interactive prompt to select components.
+  - `--dry-run`: Preview component addition without writing files to disk.
+  - `--diff`: Display file diffs before applying changes.
+  - `--all`: Add all available components from the registry.
+  - `--overwrite`: Overwrite existing local components without prompting.
+- **Usage**: Recursively copies component files along with their dependencies, applies import rewriting, registers `ThemeExtension`s where needed, and updates `pubspec.yaml`.
+
+### `justui preset` [#3-justui-preset]
+
+Inspects and switches visual design style presets (`default`, `neobrutalism`) for your project.
+
+- **Subcommands**:
+  - `justui preset list`: Lists available presets in the registry and marks the active preset.
+  - `justui preset info <name>`: Shows which components support the specified preset.
+  - `justui preset apply <name>`: Updates installed components, `lib/core/theme/just_theme.dart`, and `justui.config.yaml` to the target preset.
+
+### `justui list` (alias: `ls`) [#4-justui-list-alias-ls]
+
+Displays all available components in the central registry.
+
+- **Options**:
+  - `--category <CATEGORY>`: Filter components by category.
+  - `--json`: Output the component list in JSON format.
+
+### `justui search <query>` [#5-justui-search-query]
+
+Searches for components in the registry by keyword or category.
+
+- **Options**:
+  - `--category <CATEGORY>`: Filter results by category (for example, `primitive` or `composite`).
+
+### `justui view <component>` [#6-justui-view-component]
+
+Displays metadata, dependencies, and source code of a registry component.
+
+- **Options**:
+  - `--file <FILE>`: Inspect a specific file within the component.
+  - `--raw`: Output raw code without formatting.
+
+### `justui info [component]` [#7-justui-info-component]
+
+Displays project configuration, `pubspec.yaml` details, registry connectivity status, or details for a specific `[component]` in the registry.
+
+### `justui diff` [#8-justui-diff]
+
+Compares differences between local component code and the official code in the registry.
+
+- **Arguments & Options**:
+  - `[component]` (_Optional_): Name of the component to compare. When omitted, compares all components in the registry.
+  - `--accept`: Automatically apply all diff updates without interactive confirmation.
+  - `--verbose` or `-v`: Prints full line-by-line code differences directly in the terminal and exits.
+- **Usage**: Checks each file's status (up-to-date, modified locally, update available, conflict, or missing) and, when run without `-v` or `--accept`, opens an interactive menu to apply all changes, select changes, or view the full diff.
+
+### `justui update` (alias: `up`) [#9-justui-update-alias-up]
+
+Scans installed components and updates outdated ones to the latest version in the registry.
+
+- **Usage**: Matches the metadata hash of installed component files in `components_dir` against the registry and prompts to update outdated components (or updates all automatically with `-y`).
+
+### `justui create` [#10-justui-create]
+
+Creates a 4-file template for a new local custom component that complies with JustUI conventions.
+
+- **Arguments & Options**:
+  - `[component_name]`: Your new custom component name (for example, `custom_card`). Prompts interactively if omitted.
+  - `--category <CATEGORY>`: Optional category metadata argument.
+  - `--dry-run`: Preview the target directory without writing files.
+- **Usage**: Generates a standard 4-file bundle inside `<components_dir>/<snake_name>/`:
+  1. `custom_card.dart`: Main widget connected to context aspects (`context.justColors`, `context.justSpacing`, `context.justRadius`).
+  2. `custom_card_style.dart`: Individual visual customization parameters.
+  3. `custom_card_variants.dart`: Visual variant and size enum definitions.
+  4. `custom_card_theme.dart`: Bridge class extending Flutter's `ThemeExtension`.
+
+### `justui doctor` [#11-justui-doctor]
+
+Performs health and environment diagnostics on your Flutter/Dart toolchain, `pubspec.yaml`, `justui.config.yaml`, local directories (`components_dir`, `tokens_dir`, `shared_dir`), `dart_target`, and registry reachability.
+
+It also reports tokens copied before Ink and Paper and missing default font registration when the copied typography expects those families.
+
+### `justui upgrade` & `justui version` [#12-justui-upgrade--justui-version]
+
+- `justui upgrade`: Checks for and installs the latest `justui` CLI release (`--check` to check only, `--force` to force re-installation).
+- `justui version` (or `justui --version` / `-V`): Prints CLI version and update status.
+
+## Project configuration [#1-justuiconfigyaml-configuration]
 
 When you run the initialization command (`justui init`), a configuration file named `justui.config.yaml` is created in your project root. This file acts as the _single source of truth_ for all subsequent CLI operations.
 
@@ -48,9 +164,7 @@ dart_target: standard
 
 > The tint stays in the generated light and dark Dart themes in `lib/core/theme/just_theme.dart`. Choose it in the prompts or pass one of the tint flags below.
 
----
-
-## 2. Internal CLI Mechanism
+## Internal CLI Mechanism [#2-internal-cli-mechanism]
 
 The JustUI CLI workflow is designed to handle safe local code maintenance. Here is how it works behind the scenes:
 
@@ -86,122 +200,7 @@ If you have modified component code locally and there is a new version in the re
 - **Skip (`[s]`)**: Ignores the update and keeps your custom code.
 - **Show Diff (`[d]`)**: Displays the line-by-line differences in the terminal to help you make a decision.
 
----
-
-## 3. CLI Command List
-
-After installing the CLI (see [Installation](./installation)), you can use the following commands (plus global flags such as `-y`/`--yes`, `-c`/`--cwd <PATH>`, `-q`/`--quiet`, `-v`/`--verbose`, `--json`, `--no-color`, and `--trust-registry`):
-
-### 1. `justui init` (alias: `i`)
-
-Initializes the basic JustUI configuration, local tokens/core files, and bootstrap theme in a Flutter project.
-
-- **Options/Parameters**:
-  - `--preset <PRESET>`: Visual style preset (`default` / `d`, or `neobrutalism` / `neo`).
-  - `--color-space <COLOR_SPACE>`: Compatibility setting for projects that still use the color-space engine (`hsl`, `oklch`, `hsluv`). Ink and Paper neutral tints always use OKLCH.
-  - `--components-dir <DIR>`: Target UI components directory (default: `lib/widgets`).
-  - `--tokens-dir <DIR>`: Target design tokens directory (default: `lib/tokens`).
-  - `--dart-target <TARGET>`: Target Dart constructor syntax override (`primary`, `standard`).
-  - `--tint <TINT>`: Select the warm (default) or graphite neutral tint.
-  - `--tint-hue <DEGREES>`: Set a custom neutral hue from `0` to `359` degrees.
-  - `--no-font`: Skip copying and registering Plus Jakarta Sans and IBM Plex Mono.
-  - `--seed <HEX>`: Deprecated. Converts the hue of an old hex seed into a neutral tint, or uses warm for a seed without a hue.
-  - `--dark`: Configures `justTheme` to point to `justThemeDark` by default.
-  - `--experimental <FEATURE>`: Activates an experimental feature (such as `auto-detect-flutter-version`).
-- **Usage**: Verifies `pubspec.yaml`, asks for paths and tint (or uses defaults with `-y`), writes `justui.config.yaml`, and creates `lib/core/theme/just_theme.dart` using `JustThemeData.inkAndPaper`. By default it also installs fonts in `assets/fonts/` and registers them in `pubspec.yaml`.
-
-### 2. `justui add` (alias: `a`)
-
-Downloads components and copies their source code directly to your local folder.
-
-- **Arguments & Options**:
-  - `[components...]`: Space-separated component names (for example: `justui add button input`). If omitted (without `--all`), the CLI displays an interactive prompt to select components.
-  - `--dry-run`: Preview component addition without writing files to disk.
-  - `--diff`: Display file diffs before applying changes.
-  - `--all`: Add all available components from the registry.
-  - `--overwrite`: Overwrite existing local components without prompting.
-- **Usage**: Recursively copies component files along with their dependencies, applies import rewriting, registers `ThemeExtension`s where needed, and updates `pubspec.yaml`.
-
-### 3. `justui preset`
-
-Inspects and switches visual design style presets (`default`, `neobrutalism`) for your project.
-
-- **Subcommands**:
-  - `justui preset list`: Lists available presets in the registry and marks the active preset.
-  - `justui preset info <name>`: Shows which components support the specified preset.
-  - `justui preset apply <name>`: Updates installed components, `lib/core/theme/just_theme.dart`, and `justui.config.yaml` to the target preset.
-
-### 4. `justui list` (alias: `ls`)
-
-Displays all available components in the central registry.
-
-- **Options**:
-  - `--category <CATEGORY>`: Filter components by category.
-  - `--json`: Output the component list in JSON format.
-
-### 5. `justui search <query>`
-
-Searches for components in the registry by keyword or category.
-
-- **Options**:
-  - `--category <CATEGORY>`: Filter results by category (for example, `primitive` or `composite`).
-
-### 6. `justui view <component>`
-
-Displays metadata, dependencies, and source code of a registry component.
-
-- **Options**:
-  - `--file <FILE>`: Inspect a specific file within the component.
-  - `--raw`: Output raw code without formatting.
-
-### 7. `justui info [component]`
-
-Displays project configuration, `pubspec.yaml` details, registry connectivity status, or details for a specific `[component]` in the registry.
-
-### 8. `justui diff`
-
-Compares differences between local component code and the official code in the registry.
-
-- **Arguments & Options**:
-  - `[component]` (_Optional_): Name of the component to compare. When omitted, compares all components in the registry.
-  - `--accept`: Automatically apply all diff updates without interactive confirmation.
-  - `--verbose` or `-v`: Prints full line-by-line code differences directly in the terminal and exits.
-- **Usage**: Checks each file's status (up-to-date, modified locally, update available, conflict, or missing) and, when run without `-v` or `--accept`, opens an interactive menu to apply all changes, select changes, or view the full diff.
-
-### 9. `justui update` (alias: `up`)
-
-Scans installed components and updates outdated ones to the latest version in the registry.
-
-- **Usage**: Matches the metadata hash of installed component files in `components_dir` against the registry and prompts to update outdated components (or updates all automatically with `-y`).
-
-### 10. `justui create`
-
-Creates a 4-file template for a new local custom component that complies with JustUI conventions.
-
-- **Arguments & Options**:
-  - `[component_name]`: Your new custom component name (for example, `custom_card`). Prompts interactively if omitted.
-  - `--category <CATEGORY>`: Optional category metadata argument.
-  - `--dry-run`: Preview the target directory without writing files.
-- **Usage**: Generates a standard 4-file bundle inside `<components_dir>/<snake_name>/`:
-  1. `custom_card.dart`: Main widget connected to context aspects (`context.justColors`, `context.justSpacing`, `context.justRadius`).
-  2. `custom_card_style.dart`: Individual visual customization parameters.
-  3. `custom_card_variants.dart`: Visual variant and size enum definitions.
-  4. `custom_card_theme.dart`: Bridge class extending Flutter's `ThemeExtension`.
-
-### 11. `justui doctor`
-
-Performs health and environment diagnostics on your Flutter/Dart toolchain, `pubspec.yaml`, `justui.config.yaml`, local directories (`components_dir`, `tokens_dir`, `shared_dir`), `dart_target`, and registry reachability.
-
-It also reports tokens copied before Ink and Paper and missing default font registration when the copied typography expects those families.
-
-### 12. `justui upgrade` & `justui version`
-
-- `justui upgrade`: Checks for and installs the latest `justui` CLI release (`--check` to check only, `--force` to force re-installation).
-- `justui version` (or `justui --version` / `-V`): Prints CLI version and update status.
-
----
-
-## 4. Unsupported Commands & Workarounds
+## Unsupported Commands & Workarounds [#4-unsupported-commands--workarounds]
 
 Please note that a built-in **`remove`** command is not provided by the JustUI CLI. Because JustUI uses a direct source code copying model (not a read-only library package), you can remove components manually without affecting SDK stability:
 

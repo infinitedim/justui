@@ -14,12 +14,40 @@ import {
 } from '@/components/docs/tokens/spacing-preview';
 import { TypographyPreview } from '@/components/docs/tokens/typography-preview';
 
+interface GetStartedLinksProps {
+  installation: string;
+  quickStart: string;
+}
+
+function GetStartedLinks({ installation, quickStart }: GetStartedLinksProps) {
+  const link =
+    'just-press inline-flex min-h-11 items-center rounded-(--just-radius-md) border-(length:--just-border-width) px-5';
+
+  return (
+    <div className="not-prose my-4 flex flex-wrap gap-3 text-sm font-semibold">
+      <a
+        className={`${link} bg-primary-bg text-primary-fg border-primary-border shadow-sm hover:underline`}
+        href="./installation"
+      >
+        {installation}
+      </a>
+      <a
+        className={`${link} bg-card text-foreground border-border-control hover:bg-hover`}
+        href="./quick-start"
+      >
+        {quickStart}
+      </a>
+    </div>
+  );
+}
+
 /**
  * Global component map available to MDX content.
  * Centralized in a single module to control per-page bundles.
  */
 export const mdxComponents = {
   ...defaultMdxComponents,
+  GetStartedLinks,
   Tabs,
   Tab,
   ComponentPlayground,

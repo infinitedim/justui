@@ -1,21 +1,25 @@
 ---
 title: Introduction
-description: Overview of JustUI, a copy-paste Flutter UI component library built on the Ink and Paper design system.
+description: JustUI copies Flutter components into your project as Dart files you can edit.
 ---
 
-**JustUI** is a Flutter UI component library built around a **copy-paste** workflow inspired by shadcn/ui. Instead of adding a versioned UI package to `pubspec.yaml`, you run the `justui` CLI to copy component source files directly into your project, where you own and edit them.
+<GetStartedLinks installation="Installation" quickStart="Quick Start" />
 
-## Core Design Principles
+## Try a button
 
-1. **Copy-Paste Ownership**: The `justui` CLI copies Dart source files into your app's configured directories, so you can modify layout, behavior, and theme wiring without waiting on upstream releases.
-2. **Minimal Dependency Footprint**: Targeting Flutter 3.50's decoupled Material package, `just_ui_core` depends on `material_ui` (`^1.11.0`) and `just_ui_tokens` keeps `material_ui` in `dev_dependencies` only. Neither package pulls in other third-party `pub.dev` runtime dependencies.
-3. **Ink and Paper Identity**: All components share warm monochrome semantic color roles, `Plus Jakarta Sans` for UI and prose, and `IBM Plex Mono` for code, token names, and commands.
-4. **Two Visual Presets**: Switch between `default` (1.0 dp subtle borders, rounded corners, soft ink shadows, scale press) and `neobrutalism` (2.5 dp ink borders, sharp corners, solid offset shadows, translate press) through the same `JustPresetTokens` contract.
+Edit the label, switch presets and open the Dart code to see what changed.
 
-## Next Steps
+<ComponentPlayground slug="button" lang="en" />
 
-- [Installation](./installation): install the Rust `justui` CLI and run `justui init`.
-- [Quick Start](./quick-start): add your first component and wire `JustThemeProvider`.
-- [Color Tokens](./tokens/colors): explore Ink and Paper color roles and contrast targets.
-- [Presets](./guides/presets): compare `default` and `neobrutalism` token values and CLI switching.
-- [Components](./components): browse available components and copy-paste usage guides.
+## What goes into your app [#core-design-principles]
+
+- **Component source.** Run `justui add button` to copy the Dart files for JustButton into your project. Edit the layout and behavior in your editor.
+- **Minimal Dependency Footprint**: Targeting Flutter 3.50's decoupled Material package, `just_ui_core` depends on `material_ui` (`^1.11.0`) and `just_ui_tokens` keeps `material_ui` in `dev_dependencies` only. Neither package pulls in other third-party `pub.dev` runtime dependencies.
+- **Ink and Paper Identity**: All components share warm monochrome semantic color roles, `Plus Jakarta Sans` for UI and prose, and `IBM Plex Mono` for code, token names, and commands.
+- **Two Visual Presets**: Switch between `default` (1.0 dp subtle borders, rounded corners, soft ink shadows, scale press) and `neobrutalism` (2.5 dp ink borders, sharp corners, solid offset shadows, translate press) through the same `JustPresetTokens` contract.
+
+## Explore the library [#next-steps]
+
+- [Components](./components) - Try controls and copy their Dart code.
+- [Color tokens](./tokens/colors) - Check light and dark colors side by side.
+- [Presets](./guides/presets) - Compare borders, shadows and press feedback.

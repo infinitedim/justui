@@ -1,55 +1,59 @@
 ---
 title: Installation
-description: Step-by-step installation of the JustUI CLI and project initialization.
+description: Install the CLI, then run it in your Flutter project to generate the theme and configuration files.
 ---
 
-# Installation
+## 1. Install the CLI [#step-1-install-the-justui-cli]
 
-JustUI provides a fast, standalone command-line tool (CLI) written in Rust to copy components into your Flutter project quickly.
+### Install script [#via-install-script-recommended]
 
-## Step 1: Install the JustUI CLI
+Choose your platform and run the script in a terminal. The installer checks the download against its published SHA-256 checksum.
 
-### Via Install Script (Recommended)
-
-All binaries downloaded via our install scripts are cryptographically verified against published SHA-256 checksums before installation.
+<Tabs items={['macOS / Linux', 'Windows (PowerShell)']}>
+<Tab value="macOS / Linux">
 
 ```bash
-# macOS / Linux
 curl -fsSL https://justui.vercel.app/install.sh | sh
+```
 
-# Windows (PowerShell)
+</Tab>
+<Tab value="Windows (PowerShell)">
+
+```powershell
 irm https://justui.vercel.app/install.ps1 | iex
 ```
 
-### Build from Source (Zero-Trust)
+</Tab>
+</Tabs>
 
-If you prefer building directly from source:
+## 2. Check the version
 
-```bash
-git clone https://github.com/infinitedim/justui.git
-cd justui/packages/cli
-cargo install --path .
-```
-
-Verify the installation:
+Open a new terminal and confirm that it prints the CLI version.
 
 ```bash
 justui --version
 ```
 
-## Step 2: Initialize Your Project
+## 3. Initialize your project [#step-2-initialize-your-project]
 
-Run the following command in the root directory of your Flutter project:
+Run this from the Flutter project directory that contains `pubspec.yaml`.
 
 ```bash
 justui init
 ```
 
-The wizard writes the light and dark Ink and Paper themes in `lib/core/theme/just_theme.dart`. You can choose a tint and preset interactively or use `justui init -y --tint graphite`. For a custom neutral hue, pass `--tint-hue 210`.
+Check for these two files before you continue.
 
-The CLI bundles Plus Jakarta Sans and IBM Plex Mono in `assets/fonts/` and registers them in `pubspec.yaml`. Pass `--no-font` if you manage fonts yourself. See [CLI Setup](./cli-setup) for all init options.
+- `justui.config.yaml` - Component paths and preset
+- `lib/core/theme/just_theme.dart` - Light and dark themes
 
-After `justui init` finishes, check that `justui.config.yaml` and `lib/core/theme/just_theme.dart` exist in your Flutter project. Then continue with [Quick Start](./quick-start) to add and use your first component.
+Continue to [Quick Start](./quick-start) to add your first button.
+
+## Setup options
+
+Choose a preset and tint in the wizard. For the graphite tint with other defaults, run `justui init -y --tint graphite`. Use `--tint-hue 210` for a custom hue. See the [CLI reference](./cli-setup) for all options.
+
+The CLI registers Plus Jakarta Sans and IBM Plex Mono from `assets/fonts/` in `pubspec.yaml`. Pass `--no-font` to manage fonts yourself.
 
 <Callout title="Package Name Placeholder" type="info">
   Code snippets throughout the documentation use `your_app` as a placeholder.
@@ -67,3 +71,13 @@ After `justui init` finishes, check that `justui.config.yaml` and `lib/core/them
   examples into a Flutter &lt; 3.50 app, replace
   `package:material_ui/material_ui.dart` with `package:flutter/material.dart`.
 </Callout>
+
+## Build from source [#build-from-source-zero-trust]
+
+If you have Rust and Cargo installed, you can build the CLI locally.
+
+```bash
+git clone https://github.com/infinitedim/justui.git
+cd justui/packages/cli
+cargo install --path .
+```

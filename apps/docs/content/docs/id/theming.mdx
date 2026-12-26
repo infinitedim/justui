@@ -1,19 +1,11 @@
 ---
 title: Sistem Tematik & Kustomisasi
-description: Penjelasan mendalam tentang core theming engine, optimisasi rendering berbasis aspek, dan manajemen caching ThemeData di JustUI.
+description: Atur tema terang dan gelap, lalu pilih perubahan tema yang perlu memicu rebuild pada tiap widget.
 ---
 
-# Sistem Tematik & Kustomisasi
+## Atur tema terang dan gelap [#1-atur-tema-ink-and-paper]
 
-JustUI dirancang dengan fokus utama pada performa tinggi dan minimalisasi beban render ulang (_rebuild overhead_). Dokumen ini membahas secara mendalam arsitektur mesin tema (theming engine) JustUI, bagaimana Aspect-Based Rebuilds bekerja, sistem lazy caching menggunakan `Expando`, serta pedoman praktis untuk konsumsi tema secara efisien.
-
----
-
-## 1. Atur tema Ink and Paper
-
-Buat tema terang dan gelap dengan `JustThemeData.inkAndPaper`, lalu teruskan keduanya ke `JustThemeProvider`. Role warna mengikuti mode terang atau gelap. Preset menentukan bentuk komponen, outline, bayangan, dan gerakan saat ditekan. Tipografi memakai Plus Jakarta Sans untuk teks antarmuka dan IBM Plex Mono untuk kode.
-
-`JustTint.warm` adalah pilihan bawaan. Pilih `JustTint.graphite` untuk nada netral yang lebih dingin, atau atur hue netral dengan `JustTint(hue: 210)`. Warna status tetap sama. Mode kontras tinggi mempertahankan warna kanvas dan status sambil memperjelas teks, border, dan fokus.
+Pakai tint yang sama untuk kedua mode. Coba `JustTint.graphite` untuk nuansa lebih dingin atau gunakan `JustTint.warm` bawaan. Teruskan kedua tema ke `JustThemeProvider`.
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -29,11 +21,68 @@ final JustThemeData darkTheme = JustThemeData.inkAndPaper(
 );
 ```
 
-Lihat [Tema Kustom](./guides/custom-theme) untuk mengubah role dan [Migrasi ke Ink and Paper](./guides/migrate-ink-and-paper) untuk mengganti API `fromSeed` yang sudah deprecated.
+Untuk hue kustom, pakai `JustTint(hue: 210)`. Bandingkan warna terang dan gelap di [Token warna](./tokens/colors).
 
----
+## Cara membaca tema [#4-panduan-konsumsi-tema-build-vs-callback]
 
-## 2. Aspect-Based Rebuilds (`InheritedModel`)
+| Lokasi | API | Saat tema berubah |
+| --- | --- | --- |
+| `build` | `context.justColors` | Rebuild saat warna berubah |
+| `build` | `context.justSpacing` | Rebuild saat jarak berubah |
+| `onPressed` | `context.readTheme()` | Baca sekali saat ditekan |
+
+### Di Dalam Metode `build` (Rebuild Terdaftar)
+
+Saat merender UI, kamu wajib menggunakan getter ekstensi aspek spesifik. Ini mendaftarkan widget sebagai pendengar (_listener_) pada aspek tertentu saja:
+
+```dart
+@override
+Widget build(BuildContext context) {
+  // RECOMMENDED: Only rebuilds the widget when colors change
+  final colors = context.justColors;
+
+  // RECOMMENDED: Only rebuilds the widget when spacing changes
+  final spacing = context.justSpacing;
+
+  return Container(
+    color: colors.canvas,
+    padding: .all(spacing.md),
+    child: const Text('JustUI'),
+  );
+}
+```
+
+- **Hindari** penggunaan `context.justTheme` pada widget kecil/daun (_leaf widget_), karena `justTheme` akan meregistrasikan listener ke _seluruh_ aspek tema. Akibatnya, widget tersebut akan dibangun ulang saat aspek apa pun (seperti spacing atau radius) berubah.
+
+### Coba token jarak
+
+Geser kontrol horizontal dan vertikal untuk mengatur padding. Salin kode yang dihasilkan ke properti `padding` di atas untuk memakai token jarak tetap.
+
+<SpacingInsetsDemo lang="id" />
+
+### Di Dalam Callback & Handler (Bebas Rebuild)
+
+Pada callback interaktif (seperti `onPressed`, `onTap`) atau metode siklus hidup (seperti `initState`), kamu tidak memerlukan pendaftaran listener. Menggunakan listener di sini hanya akan memicu render ulang yang sia-sia.
+
+Gunakan metode `context.readTheme()` untuk mengambil nilai tema secara instan tanpa mendaftarkan ketergantungan rebuild:
+
+```dart
+JustButton(
+  label: 'Save',
+  onPressed: () {
+    // RECOMMENDED: Accessing theme without registering the widget for rebuild
+    final activeTheme = context.readTheme();
+
+    if (activeTheme.preset == JustThemePreset.neobrutalism) {
+      // Call haptic action or other specific logic
+    }
+
+    saveData();
+  },
+)
+```
+
+## Cara kerja rebuild [#2-aspect-based-rebuilds-inheritedmodel]
 
 Pada Flutter, `InheritedWidget` tradisional akan memaksa _seluruh_ widget anak yang mengonsumsi data tema untuk me-rebuild dirinya kapan pun ada perubahan sekecil apa pun pada tema.
 
@@ -99,9 +148,7 @@ bool updateShouldNotifyDependent(
 
 **Skenario Dunia Nyata**: Jika pengguna mengganti mode tema dari terang ke gelap (mengubah `colors`), widget yang hanya mengonsumsi spacing (`context.justSpacing`) **tidak akan di-rebuild**. Hanya widget yang mendaftarkan dependensi pada warna (`context.justColors`) yang akan di-rebuild. Hal ini menghemat siklus CPU rendering secara signifikan, terutama pada widget tree yang kompleks.
 
----
-
-## 3. Lazy Caching Material `ThemeData` via `Expando`
+## Cara kerja cache tema Material [#3-lazy-caching-material-themedata-via-expando]
 
 Meskipun komponen JustUI dibuat tanpa ketergantungan langsung pada widget Material bawaan Flutter, JustUI menyediakan jembatan integrasi menggunakan metode ekstensi `.toThemeData()` pada `JustThemeData`.
 
@@ -122,55 +169,8 @@ extension JustThemeDataMaterialExtension on JustThemeData {
 1. **Lazy Evaluation**: Objek `ThemeData` tidak akan pernah dibuat sebelum `.toThemeData()` dipanggil pertama kali.
 2. **Mencegah Memory Leak (Kebocoran Memori)**: `Expando` menggunakan referensi lemah (_weak reference_) untuk memetakan instans `ThemeData` ke `JustThemeData`. Jika instans `JustThemeData` dihapus oleh _garbage collector_, data cache di dalam `Expando` akan ikut terhapus secara otomatis dari memori.
 
----
+## Sesuaikan tampilan
 
-## 4. Panduan Konsumsi Tema: Build vs Callback
-
-Untuk menjaga performa aplikasi tetap optimal, kamu harus mengikuti aturan tegas mengenai cara mengonsumsi tema dari context.
-
-### Di Dalam Metode `build` (Rebuild Terdaftar)
-
-Saat merender UI, kamu wajib menggunakan getter ekstensi aspek spesifik. Ini mendaftarkan widget sebagai pendengar (_listener_) pada aspek tertentu saja:
-
-```dart
-@override
-Widget build(BuildContext context) {
-  // RECOMMENDED: Only rebuilds the widget when colors change
-  final colors = context.justColors;
-
-  // RECOMMENDED: Only rebuilds the widget when spacing changes
-  final spacing = context.justSpacing;
-
-  return Container(
-    color: colors.canvas,
-    padding: .all(spacing.md),
-    child: const Text('JustUI'),
-  );
-}
-```
-
-- **Hindari** penggunaan `context.justTheme` pada widget kecil/daun (_leaf widget_), karena `justTheme` akan meregistrasikan listener ke _seluruh_ aspek tema. Akibatnya, widget tersebut akan dibangun ulang saat aspek apa pun (seperti spacing atau radius) berubah.
-
-### Di Dalam Callback & Handler (Bebas Rebuild)
-
-Pada callback interaktif (seperti `onPressed`, `onTap`) atau metode siklus hidup (seperti `initState`), kamu tidak memerlukan pendaftaran listener. Menggunakan listener di sini hanya akan memicu render ulang yang sia-sia.
-
-Gunakan metode `context.readTheme()` untuk mengambil nilai tema secara instan tanpa mendaftarkan ketergantungan rebuild:
-
-```dart
-JustButton(
-  label: 'Save',
-  onPressed: () {
-    // RECOMMENDED: Accessing theme without registering the widget for rebuild
-    final activeTheme = context.readTheme();
-
-    if (activeTheme.preset == JustThemePreset.neobrutalism) {
-      // Call haptic action or other specific logic
-    }
-
-    saveData();
-  },
-)
-```
-
-Dengan memisahkan konsumsi bertipe **reactive** di metode `build` dan **imperative** di dalam callback, performa render aplikasi Flutter kamu akan tetap stabil pada 60fps/120fps.
+- [Tema kustom](./guides/custom-theme) - Ubah warna per role atau atur kontras.
+- [Preset](./guides/presets) - Bandingkan bentuk sudut, garis tepi, dan bayangan.
+- [Panduan migrasi](./guides/migrate-ink-and-paper) - Ganti API `fromSeed` yang sudah usang.
