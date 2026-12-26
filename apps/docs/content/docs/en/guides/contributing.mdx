@@ -28,36 +28,51 @@ Bootstrap Dart and Flutter packages from the repo root with `melos bootstrap`.
 
 ## Core invariants
 
+<Callout type="warn" title="CLI-breaking invariants">
+  Never remove or rename `// CLI:REGISTER_EXTENSIONS` in `packages/core/lib/src/theme/theme_data_material.dart`, never export component files from `packages/core/lib/just_ui_core.dart`, and never hand-edit files under `registry/`. The CLI relies on those boundaries to copy and register standalone components cleanly.
+</Callout>
+
 1. `packages/core` and `packages/tokens` have zero third-party pub dependencies (Flutter SDK only).
 2. Never export component files from `packages/core/lib/just_ui_core.dart`. Components are standalone files copied by the CLI.
 3. Never hand-edit `registry/components/` or `apps/sandbox/lib/{core,tokens,widgets}`. Regenerate registry files with `dart run tools/generate_checksums.dart`.
 4. Never remove or rename `// CLI:REGISTER_EXTENSIONS` in `packages/core/lib/src/theme/theme_data_material.dart`.
-5. Use `JustPresetTokens` instead of branching on `theme.preset == JustThemePreset.neobrutalism`, use dot shorthands (`.all(radius.md)`), use `color.withValues(alpha: x)`, and import Material only with `show`.
+5. Use `JustPresetTokens{:dart}` instead of branching on `theme.preset == JustThemePreset.neobrutalism{:dart}`, use dot shorthands (`.all(radius.md){:dart}`), use `color.withValues(alpha: x){:dart}`, and import Material only with `show`.
 
 ## 4-file component convention
 
 Place each component under `packages/core/lib/src/components/<name>/`:
 
-- `just_<name>.dart` - main widget, state, layout, and `Semantics`
+- `just_<name>.dart` - main widget, state, layout, and `Semantics{:dart}`
 - `just_<name>_style.dart` - per-instance style overrides
 - `just_<name>_variants.dart` - variant and size enums
-- `just_<name>_theme.dart` - `ThemeExtension<Just<Name>Theme>` defaults
+- `just_<name>_theme.dart` - `ThemeExtension<Just<Name>Theme>{:dart}` defaults
 
 Shared internals live in `components/shared/_shared_*.dart` and route to `shared/` when `internal: true` in `registry/index.json`.
 
 ## Adding a component to the registry
 
-1. Implement the 4-file component in `packages/core/lib/src/components/<name>/`.
-2. Add widget tests in `packages/core/test/<name>_test.dart`.
-3. Ensure its metadata entry exists in `registry/index.json`.
-4. Sync registry files and checksums:
+<Steps>
+  <Step>
+    Implement the 4-file component in `packages/core/lib/src/components/<name>/`.
+  </Step>
+  <Step>
+    Add widget tests in `packages/core/test/<name>_test.dart`.
+  </Step>
+  <Step>
+    Ensure its metadata entry exists in `registry/index.json`.
+  </Step>
+  <Step>
+    Sync registry files and checksums:
 
-```bash
-dart run tools/generate_checksums.dart --dry-run
-dart run tools/generate_checksums.dart
-```
-
-5. Preview it in `apps/showcase` or test CLI installation inside `apps/sandbox`.
+    ```bash
+    dart run tools/generate_checksums.dart --dry-run
+    dart run tools/generate_checksums.dart
+    ```
+  </Step>
+  <Step>
+    Preview it in `apps/showcase` or test CLI installation inside `apps/sandbox`.
+  </Step>
+</Steps>
 
 ## Checks before opening a PR
 
@@ -83,3 +98,23 @@ bun run build
 ```
 
 See `CONTRIBUTING.md` in the repository root for full PR guidelines and commit conventions.
+
+## Related
+
+<Cards>
+  <Card
+    title="Copy-Paste Workflow"
+    description="See how the CLI copies components, rewrites imports, and scaffolds themes."
+    href="./copy-paste-workflow"
+  />
+  <Card
+    title="Testing"
+    description="Write widget, golden, and accessibility tests for JustUI components."
+    href="./testing"
+  />
+  <Card
+    title="Changelog"
+    description="Track tagged releases and queued changeset entries."
+    href="./changelog"
+  />
+</Cards>

@@ -5,6 +5,10 @@ description: Summary of recent JustUI releases, Ink and Paper changes, and where
 
 The canonical release history lives in `CHANGELOG.md` at the repository root. This page summarizes current versions and major changes for quick reference.
 
+<Callout type="info" title="Tagged release vs. queued changesets">
+  The latest tagged release is `v0.16.0`. Items listed under **Unreleased** are queued Ink and Paper changes tracked in `.changeset/` (for `docs`) and `.changeset-polyglot/` (for `just_ui_core`, `just_ui_tokens`, and `justui_cli`) and are not yet part of a tagged release.
+</Callout>
+
 ## Current versions
 
 | Artifact                                          | Version   |
@@ -14,11 +18,6 @@ The canonical release history lives in `CHANGELOG.md` at the repository root. Th
 | Registry (`registry/index.json`)                  | `0.16.0`  |
 | `just_ui_tokens` (`packages/tokens/pubspec.yaml`) | `0.15.0`  |
 | Latest git tag                                    | `v0.16.0` |
-
-Unreleased changes are queued through two changeset directories:
-
-- `.changeset/` for the `docs` site.
-- `.changeset-polyglot/` for `just_ui_core`, `just_ui_tokens`, and `justui_cli`.
 
 ## Unreleased (Ink and Paper cycle)
 
@@ -32,7 +31,7 @@ Unreleased changes are queued through two changeset directories:
 ### Added
 
 - Shared Ink and Paper color roles generated from a single source for Flutter and docs, with automated contrast checks.
-- `JustThemeData.inkAndPaper`, `JustTint`, and `isAccessibleAaaWith` for theme authors.
+- `JustThemeData.inkAndPaper{:dart}`, `JustTint{:dart}`, and `isAccessibleAaaWith{:dart}` for theme authors.
 - `justui init --tint` and `--tint-hue`, bundled fonts with `--no-font` opt-out, and `justui doctor` checks for pre-Ink and Paper tokens and missing fonts.
 - Migration guide for Ink and Paper and interactive component playgrounds in the docs.
 - Shared Fumadocs token bridge (`--color-fd-*` mapped to `--just-*`), Shiki light and dark syntax themes, and `en`, `id`, and `cn` localization.
@@ -41,8 +40,8 @@ Unreleased changes are queued through two changeset directories:
 
 Planned for removal in the next minor release:
 
-- Unnamed `CustomColorScheme` constructor, legacy color getters, and `JustColorPalette`.
-- `JustThemeData.fromSeed`, `showsDefaultBorder`, neobrutalism color scheme aliases, and `resolveSemantic`.
+- Unnamed `CustomColorScheme{:dart}` constructor, legacy color getters, and `JustColorPalette{:dart}`.
+- `JustThemeData.fromSeed{:dart}`, `showsDefaultBorder{:dart}`, neobrutalism color scheme aliases, and `resolveSemantic{:dart}`.
 - `justui init --seed`.
 
 See [Migrate to Ink and Paper](./migrate-ink-and-paper) for replacements.
@@ -54,3 +53,23 @@ See [Migrate to Ink and Paper](./migrate-ink-and-paper) for replacements.
 - Added SHA-256 verification to the CLI self-update installer.
 
 Check the repository `CHANGELOG.md` and GitHub Releases for the full line-by-line history.
+
+## Related
+
+<Cards>
+  <Card
+    title="Migrate to Ink and Paper"
+    description="Step-by-step replacements for deprecated seed and color APIs."
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title="Migration & Updates"
+    description="Update installed components safely with justui diff and justui update."
+    href="./migration"
+  />
+  <Card
+    title="Contributing"
+    description="Monorepo layout, invariants, and PR verification commands."
+    href="./contributing"
+  />
+</Cards>

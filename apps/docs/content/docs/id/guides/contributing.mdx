@@ -28,36 +28,51 @@ Bootstrap package Dart dan Flutter dari root repo dengan `melos bootstrap`.
 
 ## Invariant inti
 
+<Callout type="warn" title="Invariant yang tidak boleh dilanggar">
+  Jangan hapus atau ubah nama `// CLI:REGISTER_EXTENSIONS` di `packages/core/lib/src/theme/theme_data_material.dart`, jangan export file komponen dari `packages/core/lib/just_ui_core.dart`, dan jangan edit manual file di `registry/`. CLI bergantung pada aturan ini untuk menyalin dan mendaftarkan komponen mandiri.
+</Callout>
+
 1. `packages/core` dan `packages/tokens` tidak memiliki third-party pub dependency (hanya Flutter SDK).
 2. Jangan export file komponen dari `packages/core/lib/just_ui_core.dart`. Komponen adalah file mandiri yang disalin oleh CLI.
 3. Jangan edit manual `registry/components/` atau `apps/sandbox/lib/{core,tokens,widgets}`. Regenerate file registry lewat `dart run tools/generate_checksums.dart`.
 4. Jangan hapus atau ubah nama `// CLI:REGISTER_EXTENSIONS` di `packages/core/lib/src/theme/theme_data_material.dart`.
-5. Gunakan `JustPresetTokens` alih-alih mengecek `theme.preset == JustThemePreset.neobrutalism`, pakai dot shorthand (`.all(radius.md)`), pakai `color.withValues(alpha: x)`, dan import Material hanya dengan `show`.
+5. Gunakan `JustPresetTokens{:dart}` alih-alih mengecek `theme.preset == JustThemePreset.neobrutalism{:dart}`, pakai dot shorthand (`.all(radius.md){:dart}`), pakai `color.withValues(alpha: x){:dart}`, dan import Material hanya dengan `show`.
 
 ## Konvensi komponen 4 file
 
 Letakkan setiap komponen di bawah `packages/core/lib/src/components/<name>/`:
 
-- `just_<name>.dart` - widget utama, state, layout, dan `Semantics`
+- `just_<name>.dart` - widget utama, state, layout, dan `Semantics{:dart}`
 - `just_<name>_style.dart` - override gaya per instance
 - `just_<name>_variants.dart` - enum variant dan size
-- `just_<name>_theme.dart` - default `ThemeExtension<Just<Name>Theme>`
+- `just_<name>_theme.dart` - default `ThemeExtension<Just<Name>Theme>{:dart}`
 
 Utilitas internal bersama berada di `components/shared/_shared_*.dart` dan diarahkan ke `shared/` saat `internal: true` di `registry/index.json`.
 
 ## Menambahkan komponen ke registry
 
-1. Implementasikan komponen 4 file di `packages/core/lib/src/components/<name>/`.
-2. Tambahkan widget test di `packages/core/test/<name>_test.dart`.
-3. Pastikan entri metadatanya tersedia di `registry/index.json`.
-4. Sinkronkan file registry dan checksum:
+<Steps>
+  <Step>
+    Implementasikan komponen 4 file di `packages/core/lib/src/components/<name>/`.
+  </Step>
+  <Step>
+    Tambahkan widget test di `packages/core/test/<name>_test.dart`.
+  </Step>
+  <Step>
+    Pastikan entri metadatanya tersedia di `registry/index.json`.
+  </Step>
+  <Step>
+    Sinkronkan file registry dan checksum:
 
-```bash
-dart run tools/generate_checksums.dart --dry-run
-dart run tools/generate_checksums.dart
-```
-
-5. Preview di `apps/showcase` atau uji instalasi CLI di dalam `apps/sandbox`.
+    ```bash
+    dart run tools/generate_checksums.dart --dry-run
+    dart run tools/generate_checksums.dart
+    ```
+  </Step>
+  <Step>
+    Preview di `apps/showcase` atau uji instalasi CLI di dalam `apps/sandbox`.
+  </Step>
+</Steps>
 
 ## Pemeriksaan sebelum membuka PR
 
@@ -83,3 +98,23 @@ bun run build
 ```
 
 Lihat `CONTRIBUTING.md` di root repositori untuk panduan PR dan konvensi commit selengkapnya.
+
+## Terkait
+
+<Cards>
+  <Card
+    title="Alur Kerja Copy-Paste"
+    description="Lihat cara CLI menyalin komponen, menulis ulang import, dan membuat tema."
+    href="./copy-paste-workflow"
+  />
+  <Card
+    title="Pengujian"
+    description="Tulis widget test, golden test, dan tes aksesibilitas untuk komponen JustUI."
+    href="./testing"
+  />
+  <Card
+    title="Changelog"
+    description="Pantau rilis bertag dan antrean changeset terbaru."
+    href="./changelog"
+  />
+</Cards>

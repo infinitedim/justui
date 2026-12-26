@@ -1,18 +1,22 @@
 {
   "title": "指南",
-  "defaultOpen": false,
+  "defaultOpen": true,
   "pages": [
-    "accessibility",
-    "presets",
-    "forms-and-validation",
+    "---工作流与核心---",
     "copy-paste-workflow",
+    "presets",
     "custom-theme",
+    "---UI 模式---",
+    "forms-and-validation",
+    "responsive-design",
+    "accessibility",
+    "testing",
+    "---升级与帮助---",
     "migration",
     "migrate-ink-and-paper",
-    "responsive-design",
-    "testing",
     "troubleshooting",
-    "changelog",
-    "contributing"
+    "---项目---",
+    "contributing",
+    "changelog"
   ]
 }

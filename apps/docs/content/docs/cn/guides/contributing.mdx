@@ -1,67 +1,82 @@
 ---
-title: '贡献指南与架构'
-description: 'JustUI 贡献者需了解的 monorepo 结构、4 文件组件规范、registry 生成流程及开发检查。'
+title: "\u8d21\u732e\u6307\u5357\u4e0e\u67b6\u6784"
+description: "JustUI \u8d21\u732e\u8005\u9700\u4e86\u89e3\u7684 monorepo \u7ed3\u6784\u30014 \u6587\u4ef6\u7ec4\u4ef6\u89c4\u8303\u3001registry \u751f\u6210\u6d41\u7a0b\u53ca\u5f00\u53d1\u68c0\u67e5\u3002"
 ---
 
-JustUI 是一个采用 shadcn 风格分发的多语言 monorepo：Rust CLI 会将组件源码从 registry 直接复制到用户的 Flutter 项目中。
+JustUI &#26159;&#19968;&#20010;&#37319;&#29992; shadcn &#39118;&#26684;&#20998;&#21457;&#30340;&#22810;&#35821;&#35328; monorepo&#65306;Rust CLI &#20250;&#23558;&#32452;&#20214;&#28304;&#30721;&#20174; registry &#30452;&#25509;&#22797;&#21046;&#21040;&#29992;&#25143;&#30340; Flutter &#39033;&#30446;&#20013;&#12290;
 
-## Monorepo 结构
+## Monorepo &#32467;&#26500;
 
-| 路径              | 技术栈                                          | 职责                                                                   |
+| &#36335;&#24452;              | &#25216;&#26415;&#26632;                                          | &#32844;&#36131;                                                                   |
 | ----------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
-| `packages/tokens` | Dart                                            | 令牌、OKLCH/HSLuv 色彩引擎、动效与排版 (`just_ui_tokens`)              |
-| `packages/core`   | Flutter                                         | 主题引擎与组件 (`just_ui_core`)                                        |
-| `packages/cli`    | Rust                                            | `justui` CLI：init、add、diff、update、preset、create、doctor、upgrade |
-| `registry/`       | JSON + Dart                                     | 供 CLI 使用的生成 registry                                             |
-| `apps/docs`       | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | 文档站点与落地页                                                       |
-| `apps/showcase`   | Flutter (Wasm)                                  | 用于实时组件预览的多视图嵌入桥接应用                                   |
-| `apps/sandbox`    | Flutter                                         | CLI 输出结果的生成式验证应用                                           |
-| `tools/`          | Dart, Bash                                      | 令牌生成器、registry 校验和与 changeset 检查                           |
+| `packages/tokens` | Dart                                            | &#20196;&#29260;&#12289;OKLCH/HSLuv &#33394;&#24425;&#24341;&#25806;&#12289;&#21160;&#25928;&#19982;&#25490;&#29256; (`just_ui_tokens`)              |
+| `packages/core`   | Flutter                                         | &#20027;&#39064;&#24341;&#25806;&#19982;&#32452;&#20214; (`just_ui_core`)                                        |
+| `packages/cli`    | Rust                                            | `justui` CLI&#65306;init&#12289;add&#12289;diff&#12289;update&#12289;preset&#12289;create&#12289;doctor&#12289;upgrade |
+| `registry/`       | JSON + Dart                                     | &#20379; CLI &#20351;&#29992;&#30340;&#29983;&#25104; registry                                             |
+| `apps/docs`       | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | &#25991;&#26723;&#31449;&#28857;&#19982;&#33853;&#22320;&#39029;                                                       |
+| `apps/showcase`   | Flutter (Wasm)                                  | &#29992;&#20110;&#23454;&#26102;&#32452;&#20214;&#39044;&#35272;&#30340;&#22810;&#35270;&#22270;&#23884;&#20837;&#26725;&#25509;&#24212;&#29992;                                   |
+| `apps/sandbox`    | Flutter                                         | CLI &#36755;&#20986;&#32467;&#26524;&#30340;&#29983;&#25104;&#24335;&#39564;&#35777;&#24212;&#29992;                                           |
+| `tools/`          | Dart, Bash                                      | &#20196;&#29260;&#29983;&#25104;&#22120;&#12289;registry &#26657;&#39564;&#21644;&#19982; changeset &#26816;&#26597;                           |
 
-## 工具链版本
+## &#24037;&#20855;&#38142;&#29256;&#26412;
 
-- **Flutter / Dart**：`pubspec.yaml` 中的 SDK 约束为 Flutter `>=3.41.0` 和 Dart `>=3.13.0`（`.fvmrc` 跟踪 `stable`；showcase 构建包和文档代码片段面向 Flutter `3.50.0+`）。
-- **Rust**：`1.98.1`（固定在 `rust-toolchain.toml`）。
-- **Bun**：`1.5.0`（声明在 `apps/docs/package.json`）。
+- **Flutter / Dart**&#65306;`pubspec.yaml` &#20013;&#30340; SDK &#32422;&#26463;&#20026; Flutter `>=3.41.0` &#21644; Dart `>=3.13.0`&#65288;`.fvmrc` &#36319;&#36394; `stable`&#65307;showcase &#26500;&#24314;&#21253;&#21644;&#25991;&#26723;&#20195;&#30721;&#29255;&#27573;&#38754;&#21521; Flutter `3.50.0+`&#65289;&#12290;
+- **Rust**&#65306;`1.98.1`&#65288;&#22266;&#23450;&#22312; `rust-toolchain.toml`&#65289;&#12290;
+- **Bun**&#65306;`1.5.0`&#65288;&#22768;&#26126;&#22312; `apps/docs/package.json`&#65289;&#12290;
 
-在仓库根目录运行 `melos bootstrap` 以初始化 Dart 和 Flutter 包。
+&#22312;&#20179;&#24211;&#26681;&#30446;&#24405;&#36816;&#34892; `melos bootstrap` &#20197;&#21021;&#22987;&#21270; Dart &#21644; Flutter &#21253;&#12290;
 
-## 核心不变量
+## &#26680;&#24515;&#19981;&#21464;&#37327;
 
-1. `packages/core` 和 `packages/tokens` 不包含任何第三方 pub 依赖（仅依赖 Flutter SDK）。
-2. 不要从 `packages/core/lib/just_ui_core.dart` 导出组件文件。组件是由 CLI 复制的独立文件。
-3. 不要手动编辑 `registry/components/` 或 `apps/sandbox/lib/{core,tokens,widgets}`。请通过 `dart run tools/generate_checksums.dart` 重新生成 registry 文件。
-4. 不要删除或重命名 `packages/core/lib/src/theme/theme_data_material.dart` 中的 `// CLI:REGISTER_EXTENSIONS`。
-5. 使用 `JustPresetTokens` 而不是判断 `theme.preset == JustThemePreset.neobrutalism`，使用点简写（`.all(radius.md)`），使用 `color.withValues(alpha: x)`，且仅通过 `show` 导入 Material。
+<Callout type="warn" title={'\u4f1a\u7834\u574f CLI \u7684\u6838\u5fc3\u4e0d\u53d8\u91cf'}>
+  &#35831;&#21247;&#21024;&#38500;&#25110;&#37325;&#21629;&#21517; `packages/core/lib/src/theme/theme_data_material.dart` &#20013;&#30340; `// CLI:REGISTER_EXTENSIONS`&#65292;&#35831;&#21247;&#20174; `packages/core/lib/just_ui_core.dart` &#23548;&#20986;&#32452;&#20214;&#25991;&#20214;&#65292;&#20063;&#19981;&#35201;&#25163;&#21160;&#32534;&#36753; `registry/` &#19979;&#30340;&#25991;&#20214;&#12290;CLI &#20381;&#36182;&#36825;&#20123;&#36793;&#30028;&#26469;&#27491;&#30830;&#22797;&#21046;&#21644;&#27880;&#20876;&#29420;&#31435;&#32452;&#20214;&#12290;
+</Callout>
 
-## 4 文件组件规范
+1. `packages/core` &#21644; `packages/tokens` &#19981;&#21253;&#21547;&#20219;&#20309;&#31532;&#19977;&#26041; pub &#20381;&#36182;&#65288;&#20165;&#20381;&#36182; Flutter SDK&#65289;&#12290;
+2. &#19981;&#35201;&#20174; `packages/core/lib/just_ui_core.dart` &#23548;&#20986;&#32452;&#20214;&#25991;&#20214;&#12290;&#32452;&#20214;&#26159;&#30001; CLI &#22797;&#21046;&#30340;&#29420;&#31435;&#25991;&#20214;&#12290;
+3. &#19981;&#35201;&#25163;&#21160;&#32534;&#36753; `registry/components/` &#25110; `apps/sandbox/lib/{core,tokens,widgets}`&#12290;&#35831;&#36890;&#36807; `dart run tools/generate_checksums.dart` &#37325;&#26032;&#29983;&#25104; registry &#25991;&#20214;&#12290;
+4. &#19981;&#35201;&#21024;&#38500;&#25110;&#37325;&#21629;&#21517; `packages/core/lib/src/theme/theme_data_material.dart` &#20013;&#30340; `// CLI:REGISTER_EXTENSIONS`&#12290;
+5. &#20351;&#29992; `JustPresetTokens{:dart}` &#32780;&#19981;&#26159;&#21028;&#26029; `theme.preset == JustThemePreset.neobrutalism{:dart}`&#65292;&#20351;&#29992;&#28857;&#31616;&#20889;&#65288;`.all(radius.md){:dart}`&#65289;&#65292;&#20351;&#29992; `color.withValues(alpha: x){:dart}`&#65292;&#19988;&#20165;&#36890;&#36807; `show` &#23548;&#20837; Material&#12290;
 
-每个组件位于 `packages/core/lib/src/components/<name>/`：
+## 4 &#25991;&#20214;&#32452;&#20214;&#35268;&#33539;
 
-- `just_<name>.dart` - 主组件、状态、布局与 `Semantics`
-- `just_<name>_style.dart` - 单实例样式覆盖
-- `just_<name>_variants.dart` - 变体与尺寸枚举
-- `just_<name>_theme.dart` - `ThemeExtension<Just<Name>Theme>` 默认值
+&#27599;&#20010;&#32452;&#20214;&#20301;&#20110; `packages/core/lib/src/components/<name>/`&#65306;
 
-共享内部工具位于 `components/shared/_shared_*.dart`，当 `registry/index.json` 中 `internal: true` 时会被路由到 `shared/`。
+- `just_<name>.dart` - &#20027;&#32452;&#20214;&#12289;&#29366;&#24577;&#12289;&#24067;&#23616;&#19982; `Semantics{:dart}`
+- `just_<name>_style.dart` - &#21333;&#23454;&#20363;&#26679;&#24335;&#35206;&#30422;
+- `just_<name>_variants.dart` - &#21464;&#20307;&#19982;&#23610;&#23544;&#26522;&#20030;
+- `just_<name>_theme.dart` - `ThemeExtension<Just<Name>Theme>{:dart}` &#40664;&#35748;&#20540;
 
-## 向 registry 添加组件
+&#20849;&#20139;&#20869;&#37096;&#24037;&#20855;&#20301;&#20110; `components/shared/_shared_*.dart`&#65292;&#24403; `registry/index.json` &#20013; `internal: true` &#26102;&#20250;&#34987;&#36335;&#30001;&#21040; `shared/`&#12290;
 
-1. 在 `packages/core/lib/src/components/<name>/` 实现 4 文件组件。
-2. 在 `packages/core/test/<name>_test.dart` 添加组件测试。
-3. 确保元数据条目已写入 `registry/index.json`。
-4. 同步 registry 文件和校验和：
+## &#21521; registry &#28155;&#21152;&#32452;&#20214;
 
-```bash
-dart run tools/generate_checksums.dart --dry-run
-dart run tools/generate_checksums.dart
-```
+<Steps>
+  <Step>
+    &#22312; `packages/core/lib/src/components/<name>/` &#23454;&#29616; 4 &#25991;&#20214;&#32452;&#20214;&#12290;
+  </Step>
+  <Step>
+    &#22312; `packages/core/test/<name>_test.dart` &#28155;&#21152;&#32452;&#20214;&#27979;&#35797;&#12290;
+  </Step>
+  <Step>
+    &#30830;&#20445;&#20803;&#25968;&#25454;&#26465;&#30446;&#24050;&#20889;&#20837; `registry/index.json`&#12290;
+  </Step>
+  <Step>
+    &#21516;&#27493; registry &#25991;&#20214;&#21644;&#26657;&#39564;&#21644;&#65306;
 
-5. 在 `apps/showcase` 中预览，或在 `apps/sandbox` 中测试 CLI 安装。
+    ```bash
+    dart run tools/generate_checksums.dart --dry-run
+    dart run tools/generate_checksums.dart
+    ```
+  </Step>
+  <Step>
+    &#22312; `apps/showcase` &#20013;&#39044;&#35272;&#65292;&#25110;&#22312; `apps/sandbox` &#20013;&#27979;&#35797; CLI &#23433;&#35013;&#12290;
+  </Step>
+</Steps>
 
-## 提交 PR 前的检查
+## &#25552;&#20132; PR &#21069;&#30340;&#26816;&#26597;
 
-针对你修改的每个区域运行对应检查：
+&#38024;&#23545;&#20320;&#20462;&#25913;&#30340;&#27599;&#20010;&#21306;&#22495;&#36816;&#34892;&#23545;&#24212;&#26816;&#26597;&#65306;
 
 ```bash
 # Dart and Flutter
@@ -82,4 +97,24 @@ bun run test
 bun run build
 ```
 
-完整的 PR 规范和提交约定请参阅仓库根目录的 `CONTRIBUTING.md`。
+&#23436;&#25972;&#30340; PR &#35268;&#33539;&#21644;&#25552;&#20132;&#32422;&#23450;&#35831;&#21442;&#38405;&#20179;&#24211;&#26681;&#30446;&#24405;&#30340; `CONTRIBUTING.md`&#12290;
+
+## &#30456;&#20851;&#25351;&#21335;
+
+<Cards>
+  <Card
+    title={'\u590d\u5236\u7c98\u8d34\u5de5\u4f5c\u6d41'}
+    description={'\u4e86\u89e3 CLI \u5982\u4f55\u590d\u5236\u7ec4\u4ef6\u3001\u91cd\u5199\u5bfc\u5165\u5e76\u751f\u6210\u4e3b\u9898\u811a\u624b\u67b6\u3002'}
+    href="./copy-paste-workflow"
+  />
+  <Card
+    title={'\u6d4b\u8bd5\u6307\u5357'}
+    description={'\u4e3a JustUI \u7ec4\u4ef6\u7f16\u5199\u7ec4\u4ef6\u6d4b\u8bd5\u3001\u9ec4\u91d1\u6d4b\u8bd5\u4e0e\u65e0\u969c\u788d\u6d4b\u8bd5\u3002'}
+    href="./testing"
+  />
+  <Card
+    title={'\u66f4\u65b0\u65e5\u5fd7'}
+    description={'\u8ffd\u8e2a\u5df2\u6253\u6807\u7b7e\u7684\u53d1\u5e03\u7248\u672c\u4e0e\u5f85\u53d1\u5e03\u7684 changeset \u6761\u76ee\u3002'}
+    href="./changelog"
+  />
+</Cards>

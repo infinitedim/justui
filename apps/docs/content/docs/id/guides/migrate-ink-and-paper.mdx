@@ -3,41 +3,58 @@ title: Migrasi ke Ink and Paper
 description: Pindahkan proyek JustUI berbasis seed ke role dan tint Ink and Paper.
 ---
 
+<Callout type="warn" title="API yang deprecated">
+  `JustThemeData.fromSeed{:dart}`, konstruktor tanpa nama `CustomColorScheme{:dart}`, `CustomColorScheme.resolveSemantic{:dart}`, `showsDefaultBorder{:dart}`, `JustColorPalette{:dart}`, dan `justui init --seed` sudah deprecated dan dijadwalkan dihapus pada rilis minor berikutnya.
+</Callout>
+
 ## 1. Perbarui CLI dan periksa proyek
 
-Pasang versi CLI yang menyertakan Ink and Paper. Buat branch bersih di proyek Flutter kamu, jalankan `justui doctor`, lalu tinjau peringatannya. CLI menyalin core dan token ke proyek kamu. Migrasikan file tersebut secara terpisah dari komponen yang terpasang.
+Pasang versi CLI yang menyertakan Ink and Paper. Di branch bersih pada proyek Flutter kamu, jalankan `justui doctor` lalu tinjau peringatannya. Karena CLI menyalin core dan token ke proyek kamu, migrasikan file tersebut terpisah dari komponen terpasang.
 
-1. Buat proyek Flutter sementara dengan nama paket dari `pubspec.yaml` proyek kamu. Jalankan `justui init -y` di sana dengan preset dan tint kamu serta pengaturan `--components-dir`, `--tokens-dir`, dan `--dart-target` yang sama. Kalau `justui.config.yaml` sudah ada, `init` membiarkan proyek apa adanya.
-2. Bandingkan core dan token yang baru dibuat dengan salinan kamu. Masukkan file terbaru dan terapkan kembali perubahan lokal, termasuk pengaturan tema awal dan registrasi tema komponen. Bandingkan config baru dengan config kamu dan pertahankan path serta pengaturan kustom. Tinjau juga `registry_url`. Kalau URL resmi masih menunjuk versi lama, pakai URL resmi berversi dari config baru. Pertahankan registry kustom yang kamu pilih.
-3. Gabungkan aset font dan entri `flutter.fonts` ke `pubspec.yaml` kamu. Pertahankan aset dan pengaturan yang sudah ada. Kalau kamu mengelola font sendiri, pakai `--no-font` saat menyiapkan proyek sementara.
-4. Di proyek asli, jalankan `justui diff` untuk meninjau perubahan pada komponen terpasang. Jalankan `justui update` dan tinjau hasilnya. Akhiri dengan `flutter pub get`, `flutter analyze`, dan `justui doctor`.
+<Steps>
+  <Step>
+    Buat proyek Flutter sementara dengan nama paket dari `pubspec.yaml` proyek kamu. Jalankan `justui init -y` di sana dengan preset, tint, serta pengaturan `--components-dir`, `--tokens-dir`, dan `--dart-target` yang sama. Kalau `justui.config.yaml` sudah ada, `init` membiarkan proyek apa adanya.
+  </Step>
+  <Step>
+    Bandingkan core dan token baru dengan salinan kamu. Masukkan file terbaru dan terapkan ulang perubahan lokal, termasuk pengaturan tema awal dan registrasi tema komponen. Pertahankan path dan pengaturan kustom kamu, lalu perbarui `registry_url` resmi lama ke URL resmi berversi (tetap pertahankan registry kustom yang kamu pilih).
+  </Step>
+  <Step>
+    Gabungkan aset font dan entri `flutter.fonts` ke `pubspec.yaml` kamu tanpa menghapus aset yang sudah ada. Kalau kamu mengelola font sendiri, pakai `--no-font` saat menyiapkan proyek sementara.
+  </Step>
+  <Step>
+    Di proyek asli, jalankan `justui diff` untuk meninjau perubahan pada komponen terpasang, lalu jalankan `justui update` dan tinjau hasilnya. Akhiri dengan `flutter pub get`, `flutter analyze`, dan `justui doctor`.
+  </Step>
+</Steps>
 
 ## 2. Ganti konfigurasi seed
 
-Ganti `JustThemeData.fromSeed` dengan `JustThemeData.inkAndPaper(brightness: ...)` pada kedua tema. Untuk proyek baru gunakan `justui init --tint warm`, `--tint graphite`, atau `--tint-hue 210`. Opsi `--seed` yang sudah deprecated mengambil hue OKLCH dari seed lama sebagai tint netral. Jika seed tidak memiliki hue, CLI memakai warm.
+Ganti `JustThemeData.fromSeed{:dart}` dengan `JustThemeData.inkAndPaper(brightness: ...){:dart}` pada tema terang dan gelap. Untuk proyek baru gunakan `justui init --tint warm`, `--tint graphite`, atau `--tint-hue 210`. Flag `--seed` yang deprecated mengambil hue OKLCH dari seed lama sebagai tint netral (atau memakai warm jika seed tidak memiliki hue).
 
-CLI menyalin Plus Jakarta Sans dan IBM Plex Mono ke `assets/fonts/` dan mendaftarkannya di `pubspec.yaml`. Gunakan `--no-font` jika kamu memasang font sendiri.
+CLI menyalin Plus Jakarta Sans dan IBM Plex Mono ke `assets/fonts/` dan mendaftarkannya di `pubspec.yaml`. Pakai `--no-font` jika kamu memasang font sendiri.
 
-Sebelum migrasi, tema terang memakai seed secara langsung.
+<Tabs items={['Sebelum (fromSeed)', 'Sesudah (inkAndPaper)']}>
+  <Tab value="Sebelum (fromSeed)">
+    ```dart
+    import 'dart:ui' show Color;
+    import 'package:your_app/core/just_ui_core.dart';
 
-```dart
-import 'dart:ui' show Color;
-import 'package:your_app/core/just_ui_core.dart';
+    final lightTheme = JustThemeData.fromSeed(const Color(0xFF3B82F6));
+    ```
+  </Tab>
+  <Tab value="Sesudah (inkAndPaper)">
+    ```dart
+    import 'dart:ui' show Brightness;
+    import 'package:your_app/core/just_ui_core.dart';
 
-final lightTheme = JustThemeData.fromSeed(const Color(0xFF3B82F6));
-```
+    final lightTheme = JustThemeData.inkAndPaper(
+      brightness: Brightness.light,
+      tint: JustTint.warm,
+    );
+    ```
 
-Sesudah migrasi, isi tint dan brightness. Pakai `Brightness.dark` untuk tema gelap yang sesuai.
-
-```dart
-import 'dart:ui' show Brightness;
-import 'package:your_app/core/just_ui_core.dart';
-
-final lightTheme = JustThemeData.inkAndPaper(
-  brightness: Brightness.light,
-  tint: JustTint.warm,
-);
-```
+    Pakai `Brightness.dark{:dart}` untuk tema gelap yang sesuai.
+  </Tab>
+</Tabs>
 
 ## 3. Ganti role lama
 
@@ -56,58 +73,87 @@ final lightTheme = JustThemeData.inkAndPaper(
 | `borderDefault`                                | `borderSubtle` untuk pemisah, `borderControl` untuk batas kontrol |
 | `info`                                         | `textPrimary` untuk informasi, dipadukan dengan ikon dan teks     |
 
-Padukan `inverse` dengan `onInverse`. Role baru seperti `textTertiary`, `selection`, dan `inversePressed` membedakan hierarki dan interaksi tanpa menambah warna aksen. Semua role tercantum di [referensi warna](../tokens/colors).
+Padukan `inverse{:dart}` dengan `onInverse{:dart}`. Role baru seperti `textTertiary{:dart}`, `selection{:dart}`, dan `inversePressed{:dart}` membedakan hierarki dan interaksi tanpa menambah warna aksen. Semua role tercantum di [referensi warna](../tokens/colors).
 
 ## 4. Tinjau warna dan gaya kustom
 
-- Pakai `JustColors.light()` dan `JustColors.dark()` untuk mengganti factory `neobrutalismLight()` dan `neobrutalismDark()`. Pakai `lightScheme` dan `darkScheme` untuk mengganti alias `neobrutalismLightScheme` dan `neobrutalismDarkScheme`. Pilih preset di `JustThemeData`.
-- Ganti `showsDefaultBorder` dengan `resolveControlBorderColor(colors)` atau `resolveContainerBorderColor(colors)`, sesuai fungsi border.
-- Ganti konstruktor tanpa nama `CustomColorScheme` dan `CustomColorScheme.resolveSemantic` dengan `CustomColorScheme.roles`. Pakai role widget atau `JustBrandPalette` untuk mengganti `JustColorPalette` dan alias palet mentah di `JustColors`.
-- Ganti `JustBadgeVariant.success`, `warning`, `error`, dan `info` yang sudah deprecated dengan badge netral dengan label yang terlihat dan ikon di depannya.
-- Ganti `DefaultShadowSchemeLight`, `DefaultShadowSchemeDark`, dan `TintedShadowScheme` dengan skema bayangan dari preset `inkAndPaper`. Default memakai `InkShadowScheme`.
-- Gunakan `JustColorScheme` untuk role widget dan `JustBrandPalette` untuk nilai palet. Untuk mempertahankan warna lama, teruskan `CustomColorScheme.roles` terang dan gelap secara eksplisit ke `copyWith`, seperti pada [Tema Kustom](./custom-theme).
-- Periksa varian badge. Badge informasi memakai role netral. Tampilkan label dan ikon pada badge status supaya maknanya tetap jelas saat warna tidak tersedia.
-- Periksa tema terang, gelap, dan kontras tinggi. Ikuti [Panduan Aksesibilitas](./accessibility) untuk menguji kontras, kontrol, dan fokus keyboard.
+- Pakai `JustColors.light(){:dart}` dan `JustColors.dark(){:dart}` untuk mengganti `neobrutalismLight(){:dart}` dan `neobrutalismDark(){:dart}`, serta `lightScheme{:dart}` / `darkScheme{:dart}` untuk mengganti `neobrutalismLightScheme{:dart}` / `neobrutalismDarkScheme{:dart}`. Pilih preset di `JustThemeData{:dart}`.
+- Ganti `showsDefaultBorder{:dart}` dengan `resolveControlBorderColor(colors){:dart}` atau `resolveContainerBorderColor(colors){:dart}`, sesuai fungsi border.
+- Ganti konstruktor tanpa nama `CustomColorScheme{:dart}` dan `CustomColorScheme.resolveSemantic{:dart}` dengan `CustomColorScheme.roles{:dart}`. Pakai role widget atau `JustBrandPalette{:dart}` untuk mengganti `JustColorPalette{:dart}` dan alias palet mentah di `JustColors{:dart}`.
+- Ganti `JustBadgeVariant.success{:dart}`, `warning{:dart}`, `error{:dart}`, dan `info{:dart}` yang deprecated dengan badge netral berisi label terlihat dan ikon status di depannya.
+- Ganti `DefaultShadowSchemeLight{:dart}`, `DefaultShadowSchemeDark{:dart}`, dan `TintedShadowScheme{:dart}` dengan skema bayangan dari preset `inkAndPaper{:dart}`. Default memakai `InkShadowScheme{:dart}`.
+- Gunakan `JustColorScheme{:dart}` untuk role widget dan `JustBrandPalette{:dart}` untuk nilai palet. Untuk mempertahankan warna lama, teruskan `CustomColorScheme.roles{:dart}` terang dan gelap secara eksplisit ke `copyWith` seperti pada [Tema Kustom](./custom-theme).
+- Periksa varian badge: badge informasi memakai role netral, dan badge status memerlukan label serta ikon agar tetap jelas tanpa warna.
+- Periksa mode terang, gelap, dan kontras tinggi memakai [Panduan Aksesibilitas](./accessibility).
 
 Jalankan kembali `justui doctor` setelah meninjau perubahan.
 
 ## 5. Pertahankan palet biru terang lama
 
-Isi warna secara eksplisit kalau kamu perlu mempertahankan palet biru terang bawaan dari versi lama. Role baru juga butuh nilai hover, press, dan tint. Kalau kamu mengubah tema gelap, pakai skema kedua dengan warna gelap yang sudah kamu tentukan. Ganti `your_app` dengan nama paket kamu.
+Isi warna secara eksplisit kalau kamu perlu mempertahankan palet biru terang bawaan versi lama. Role baru juga butuh nilai hover, press, dan tint. Kalau kamu mengubah tema gelap, definisikan skema kedua untuk itu. Ganti `your_app` dengan nama paket kamu.
 
-```dart
-import 'dart:ui' show Brightness, Color;
-import 'package:your_app/core/just_ui_core.dart';
+<Accordions type="single">
+  <Accordion title="Tampilkan snippet oldBlueLight CustomColorScheme.roles">
+    ```dart
+    import 'dart:ui' show Brightness, Color;
+    import 'package:your_app/core/just_ui_core.dart';
 
-const oldBlueLight = CustomColorScheme.roles(
-  canvas: Color(0xFFF8FAFC),
-  surface: Color(0xFFFFFFFF),
-  raised: Color(0xFFFFFFFF),
-  sunken: Color(0xFFF1F5F9),
-  hoverFill: Color(0xFFF1F5F9),
-  scrim: Color(0x7A000000),
-  selection: Color(0xFFDBEAFE),
-  textPrimary: Color(0xFF0F172A),
-  textSecondary: Color(0xFF475569),
-  textTertiary: Color(0xFF475569),
-  textDisabled: Color(0xFF94A3B8),
-  onInverse: Color(0xFFF8FAFC),
-  borderSubtle: Color(0xFFE2E8F0),
-  borderControl: Color(0xFFE2E8F0),
-  focusRing: Color(0xFF3B82F6),
-  inverse: Color(0xFF3B82F6),
-  inverseHover: Color(0xFF2563EB),
-  inversePressed: Color(0xFF1D4ED8),
-  error: Color(0xFFDC2626),
-  errorHover: Color(0xFFB91C1C),
-  errorTint: Color(0xFFFEF2F2),
-  success: Color(0xFF16A34A),
-  successTint: Color(0xFFF0FDF4),
-  warning: Color(0xFFD97706),
-  warningTint: Color(0xFFFFFBEB),
-);
+    const oldBlueLight = CustomColorScheme.roles(
+      canvas: Color(0xFFF8FAFC),
+      surface: Color(0xFFFFFFFF),
+      raised: Color(0xFFFFFFFF),
+      sunken: Color(0xFFF1F5F9),
+      hoverFill: Color(0xFFF1F5F9),
+      scrim: Color(0x7A000000),
+      selection: Color(0xFFDBEAFE),
+      textPrimary: Color(0xFF0F172A),
+      textSecondary: Color(0xFF475569),
+      textTertiary: Color(0xFF475569),
+      textDisabled: Color(0xFF94A3B8),
+      onInverse: Color(0xFFF8FAFC),
+      borderSubtle: Color(0xFFE2E8F0),
+      borderControl: Color(0xFFE2E8F0),
+      focusRing: Color(0xFF3B82F6),
+      inverse: Color(0xFF3B82F6),
+      inverseHover: Color(0xFF2563EB),
+      inversePressed: Color(0xFF1D4ED8),
+      error: Color(0xFFDC2626),
+      errorHover: Color(0xFFB91C1C),
+      errorTint: Color(0xFFFEF2F2),
+      success: Color(0xFF16A34A),
+      successTint: Color(0xFFF0FDF4),
+      warning: Color(0xFFD97706),
+      warningTint: Color(0xFFFFFBEB),
+    );
 
-final lightTheme = JustThemeData.inkAndPaper(
-  brightness: Brightness.light,
-).copyWith(colors: oldBlueLight);
-```
+    final lightTheme = JustThemeData.inkAndPaper(
+      brightness: Brightness.light,
+    ).copyWith(colors: oldBlueLight);
+    ```
+  </Accordion>
+</Accordions>
+
+## Terkait
+
+<Cards>
+  <Card
+    title="Color Roles"
+    description="Referensi lengkap color roles semantik Ink and Paper."
+    href="../tokens/colors"
+  />
+  <Card
+    title="Tema Kustom"
+    description="Atur tint netral dan buat skema warna kustom."
+    href="./custom-theme"
+  />
+  <Card
+    title="Aksesibilitas"
+    description="Uji rasio kontras, focus ring, dan ikon status."
+    href="./accessibility"
+  />
+  <Card
+    title="Migrasi & Pembaruan"
+    description="Lacak hash, jalankan justui diff, dan selesaikan konflik lokal."
+    href="./migration"
+  />
+</Cards>

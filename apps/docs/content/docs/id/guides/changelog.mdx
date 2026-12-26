@@ -5,6 +5,10 @@ description: Ringkasan rilis JustUI terbaru, perubahan Ink and Paper, dan tempat
 
 Riwayat rilis resmi berada di `CHANGELOG.md` pada root repositori. Halaman ini merangkum versi aktif dan perubahan utama sebagai referensi cepat.
 
+<Callout type="info" title="Rilis bertag vs. antrean changeset">
+  Git tag terbaru adalah `v0.16.0`. Daftar di bawah **Unreleased** merupakan perubahan Ink and Paper yang masih antre di `.changeset/` (untuk `docs`) dan `.changeset-polyglot/` (untuk `just_ui_core`, `just_ui_tokens`, dan `justui_cli`) dan belum masuk ke rilis bertag.
+</Callout>
+
 ## Versi saat ini
 
 | Artefak                                           | Versi     |
@@ -14,11 +18,6 @@ Riwayat rilis resmi berada di `CHANGELOG.md` pada root repositori. Halaman ini m
 | Registry (`registry/index.json`)                  | `0.16.0`  |
 | `just_ui_tokens` (`packages/tokens/pubspec.yaml`) | `0.15.0`  |
 | Git tag terbaru                                   | `v0.16.0` |
-
-Perubahan yang belum dirilis dicatat melalui dua direktori changeset:
-
-- `.changeset/` untuk situs `docs`.
-- `.changeset-polyglot/` untuk `just_ui_core`, `just_ui_tokens`, dan `justui_cli`.
 
 ## Unreleased (siklus Ink and Paper)
 
@@ -32,7 +31,7 @@ Perubahan yang belum dirilis dicatat melalui dua direktori changeset:
 ### Added
 
 - Color roles Ink and Paper yang dihasilkan dari satu sumber untuk Flutter dan docs, lengkap dengan pengecekan kontras otomatis.
-- `JustThemeData.inkAndPaper`, `JustTint`, dan `isAccessibleAaaWith` untuk pembuat tema.
+- `JustThemeData.inkAndPaper{:dart}`, `JustTint{:dart}`, dan `isAccessibleAaaWith{:dart}` untuk pembuat tema.
 - `justui init --tint` dan `--tint-hue`, bundling font dengan opsi `--no-font`, serta cek `justui doctor` untuk token pra-Ink and Paper dan font yang hilang.
 - Panduan migrasi Ink and Paper dan playground komponen interaktif di docs.
 - Bridge token Fumadocs (`--color-fd-*` dipetakan ke `--just-*`), tema sintaks Shiki light dan dark, serta lokalisasi `en`, `id`, dan `cn`.
@@ -41,8 +40,8 @@ Perubahan yang belum dirilis dicatat melalui dua direktori changeset:
 
 Direncanakan dihapus pada rilis minor berikutnya:
 
-- Konstruktor `CustomColorScheme` tanpa nama, getter warna legacy, dan `JustColorPalette`.
-- `JustThemeData.fromSeed`, `showsDefaultBorder`, alias color scheme neobrutalism, dan `resolveSemantic`.
+- Konstruktor `CustomColorScheme{:dart}` tanpa nama, getter warna legacy, dan `JustColorPalette{:dart}`.
+- `JustThemeData.fromSeed{:dart}`, `showsDefaultBorder{:dart}`, alias color scheme neobrutalism, dan `resolveSemantic{:dart}`.
 - `justui init --seed`.
 
 Lihat [Migrasi ke Ink and Paper](./migrate-ink-and-paper) untuk penggantinya.
@@ -54,3 +53,23 @@ Lihat [Migrasi ke Ink and Paper](./migrate-ink-and-paper) untuk penggantinya.
 - Menambahkan verifikasi SHA-256 pada installer self-update CLI.
 
 Cek `CHANGELOG.md` di repositori dan GitHub Releases untuk riwayat baris demi baris selengkapnya.
+
+## Terkait
+
+<Cards>
+  <Card
+    title="Migrasi ke Ink and Paper"
+    description="Pengganti bertahap untuk API seed dan warna yang deprecated."
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title="Migrasi & Pembaruan"
+    description="Perbarui komponen terpasang dengan justui diff dan justui update."
+    href="./migration"
+  />
+  <Card
+    title="Contributing"
+    description="Struktur monorepo, invariant, dan perintah cek sebelum PR."
+    href="./contributing"
+  />
+</Cards>

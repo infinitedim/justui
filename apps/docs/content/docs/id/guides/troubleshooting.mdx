@@ -37,28 +37,49 @@ Script dan CI job bisa bercabang berdasarkan exit code yang didefinisikan oleh C
 | `5`   | File conflict                                                  | Jalankan `justui diff` dan selesaikan perubahan lokal         |
 | `130` | Dibatalkan user                                                | Jalankan ulang saat siap                                      |
 
+<Callout type="error" title="Exit code 4: kegagalan integrity">
+  Ketidakcocokan checksum atau signature berarti file yang diunduh tidak sesuai dengan hash registry yang diharapkan. Hentikan proses segera, verifikasi `registry_url` dan jalur jaringan kamu, dan jangan lewati verifikasi sebelum mencoba ulang.
+</Callout>
+
 ## Pertanyaan yang sering muncul
 
-### Kenapa komponen hasil salinan meng-import `package:flutter/material.dart` alih-alih `material_ui`?
+<Accordions type="multiple">
+  <Accordion title="Kenapa komponen hasil salinan meng-import package:flutter/material.dart alih-alih material_ui?">
+    CLI memeriksa `pubspec.yaml` kamu sebelum menulis import. Jika `material_ui` tidak tercantum di `dependencies` atau constraint Flutter kamu di bawah `3.50.0`, CLI otomatis menulis ulang import ke `package:flutter/material.dart`. Snippet di docs menargetkan Flutter `3.50+` dengan `package:material_ui/material_ui.dart`.
+  </Accordion>
+  <Accordion title="Kenapa font kembali ke font bawaan platform?">
+    `justui init` menyalin `PlusJakartaSans` dan `IBMPlexMono` ke `assets/fonts/` lalu mendaftarkannya di `pubspec.yaml`, kecuali kamu memakai `--no-font`. Jalankan `justui doctor` untuk mengecek family mana yang kurang. Jika kamu memang memakai font lain, override `fontFamily{:dart}` dan `monoFontFamily{:dart}` di `lib/core/theme/just_theme.dart` agar `doctor` melewati peringatan default.
+  </Accordion>
+  <Accordion title="Bagaimana menangani error custom registry yang belum tepercaya?">
+    Registry resmi otomatis tepercaya secara default. Jika memakai `registry_url` kustom, tambahkan `--trust-registry` hanya kalau kamu mengontrol dan sudah memverifikasi sumber registry tersebut. Jangan gunakan `--trust-registry` untuk URL yang belum diverifikasi.
+  </Accordion>
+  <Accordion title="Bagaimana menyelesaikan konflik lokal saat justui update?">
+    Kalau kamu sudah mengedit file komponen lokal, metadata hash-nya tidak lagi cocok dengan versi registry. Jalankan `justui diff` untuk melihat perbedaan baris demi baris, lalu pilih apakah mau mempertahankan perubahan lokal, menimpanya, atau merge manual. Lihat [Migrasi & Pembaruan](./migration) untuk detailnya.
+  </Accordion>
+  <Accordion title="Kenapa justui init gagal di CI atau terminal piped?">
+    Prompt interaktif akan gagal dengan exit code `2` jika tidak ada TTY yang terpasang. Tambahkan `-y` (serta flag eksplisit seperti `--preset`, `--tint`, atau `--dart-target`) untuk setup non-interaktif.
+  </Accordion>
+  <Accordion title="Bagaimana cara menghapus komponen?">
+    CLI tidak menyediakan perintah `remove` karena kode hasil salinan menjadi milik proyek kamu. Hapus folder komponen di dalam `components_dir` dan hapus registrasi `ThemeExtension{:dart}`-nya dari `lib/core/theme/theme_data_material.dart` jika ada.
+  </Accordion>
+</Accordions>
 
-CLI memeriksa `pubspec.yaml` kamu sebelum menulis import. Jika `material_ui` tidak tercantum di `dependencies` atau constraint Flutter kamu di bawah `3.50.0`, CLI otomatis menulis ulang import ke `package:flutter/material.dart`. Snippet di docs menargetkan Flutter `3.50+` dengan `package:material_ui/material_ui.dart`.
+## Terkait
 
-### Kenapa font kembali ke font bawaan platform?
-
-`justui init` menyalin `PlusJakartaSans` dan `IBMPlexMono` ke `assets/fonts/` lalu mendaftarkannya di `pubspec.yaml`, kecuali kamu memakai `--no-font`. Jalankan `justui doctor` untuk mengecek family mana yang kurang. Jika kamu memang memakai font lain, override `fontFamily` dan `monoFontFamily` di `lib/core/theme/just_theme.dart` agar `doctor` melewati peringatan default.
-
-### Bagaimana menangani error custom registry yang belum tepercaya?
-
-Registry resmi otomatis tepercaya secara default. Jika memakai `registry_url` kustom, tambahkan `--trust-registry` hanya kalau kamu mengontrol dan sudah memverifikasi sumber registry tersebut. Jangan gunakan `--trust-registry` untuk URL yang belum diverifikasi.
-
-### Bagaimana menyelesaikan konflik lokal saat `justui update`?
-
-Kalau kamu sudah mengedit file komponen lokal, metadata hash-nya tidak lagi cocok dengan versi registry. Jalankan `justui diff` untuk melihat perbedaan baris demi baris, lalu pilih apakah mau mempertahankan perubahan lokal, menimpanya, atau merge manual. Lihat [Migration and Updates](./migration) untuk detailnya.
-
-### Kenapa `justui init` gagal di CI atau terminal piped?
-
-Prompt interaktif akan gagal dengan exit code `2` jika tidak ada TTY yang terpasang. Tambahkan `-y` (serta flag eksplisit seperti `--preset`, `--tint`, atau `--dart-target`) untuk setup non-interaktif.
-
-### Bagaimana cara menghapus komponen?
-
-CLI tidak menyediakan perintah `remove` karena kode hasil salinan menjadi milik proyek kamu. Hapus folder komponen di dalam `components_dir` dan hapus registrasi `ThemeExtension`-nya dari `lib/core/theme/theme_data_material.dart` jika ada.
+<Cards>
+  <Card
+    title="Setup & Referensi CLI"
+    description="Referensi lengkap perintah dan flag untuk CLI justui."
+    href="../cli-setup"
+  />
+  <Card
+    title="Migrasi & Pembaruan"
+    description="Pahami pelacakan meta-hash, justui diff, dan resolusi konflik."
+    href="./migration"
+  />
+  <Card
+    title="Migrasi ke Ink and Paper"
+    description="Perbarui tema berbasis seed dan token sebelum Ink and Paper."
+    href="./migrate-ink-and-paper"
+  />
+</Cards>

@@ -1,90 +1,111 @@
 ---
 title: Migration & Update Guide
-description: Learn how to manage local component versions, detect custom modifications, resolve conflicts, and update JustUI components using the CLI.
+description: Track local component versions, detect custom edits, resolve conflicts, and update JustUI components with the CLI.
 ---
 
-Because JustUI uses a source code copying (copy-paste) model directly into your project, maintaining component code updates can be challenging if done manually. To simplify this maintenance, the JustUI CLI (`justui`) includes a hash-based metadata tracking system to manage component versions, detect local custom changes, and help you update code without carelessly overwriting your important modifications.
+Because JustUI copies component source code directly into your project, updating components by hand gets error-prone over time. The `justui` CLI embeds hash-based metadata in each installed file so you can spot upstream updates without accidentally overwriting local edits.
 
-If you are updating a theme that used seed colors, follow [Migrate to Ink and Paper](./migrate-ink-and-paper) before reviewing individual component updates.
+<Callout type="info" title="Upgrading a seed-based theme?">
+  Follow [Migrate to Ink and Paper](./migrate-ink-and-paper) before updating individual components.
+</Callout>
 
----
+## Meta-hash version tracking
 
-## Meta-Hash Version Tracking Mechanism
-
-When you download a component using the `justui add` command, the CLI not only copies the source code but also injects a special metadata comment line at the top of the component file:
+When you run `justui add`, the CLI writes a metadata header at the top of each component file:
 
 ```dart
 // justui-meta: registry=<sha_original_remote> local=<sha_local_rewritten>
 ```
 
-This metadata line plays a vital role in JustUI's migration workflow:
+- **`registry`**: SHA-256 hash of the original file from the official registry when you downloaded it.
+- **`local`**: SHA-256 hash of your local copy right after the CLI rewrites imports (core paths and relative component paths).
 
-- **`registry`**: Contains the **SHA-256** cryptographic hash value of the component's original source code on the official registry server at the time the component was downloaded.
-- **`local`**: Contains the **SHA-256** hash value of your local component code _immediately after_ the import rewriting process is completed by the CLI (such as redirecting core file imports and relative paths between components).
+### How change detection works
 
-### How Does the CLI Detect Changes?
+When checking status, the CLI hashes the current file on disk and compares it against `local`:
 
-When you verify component status, the CLI recalculates the SHA-256 hash of the component file code currently in your project folder, then compares it with the hash values above:
+1. **Unchanged**: Current hash matches `local`. The file is still identical to the installed registry copy.
+2. **Locally modified**: Current hash differs from `local`. You have customized the file.
 
-1. **No Changes**: If the current local file hash is identical to the recorded `local` hash value in the metadata, it means you have never edited the component file locally. The file is still pristine from the registry.
-2. **Locally Modified**: If the current local file hash differs from the `local` hash in the metadata, the CLI detects that you have made customizations or modifications to that component's source code independently.
+## Conflict detection & resolution
 
----
+When a component changes upstream (for example, an accessibility fix in `JustInput{:dart}` or a new parameter), the remote registry hash no longer matches your recorded `registry` hash.
 
-## Conflict Detection & Interactive Conflict Resolution
+If an update exists **and** the file is locally modified, the CLI flags a **Potential Conflict** and prompts you instead of overwriting blindly:
 
-When a new version of a component is released on the official registry (for example, an accessibility bug fix on `JustInput` or the addition of a new parameter), the registry hash on the remote server will change. The CLI compares this new registry hash with the `registry` value in your local metadata to detect update availability.
+- **Overwrite**: Downloads the latest version, rewrites imports, and replaces your local file.
+- **Skip**: Keeps your local file and ignores this upstream update.
+- **Show Diff**: Prints a line-by-line terminal diff (added lines in green, removed lines in red) so you can port your edits manually.
 
-If there is a new version in the registry **AND** you have made local modifications to that component, the CLI identifies this situation as a **Potential Conflict**.
+<Callout type="warn" title="Overwrite erases local edits">
+  Choosing **Overwrite** in the interactive prompt or passing `--accept` to `justui diff` replaces local modifications without merging them. Review diffs first or commit your work to git before updating.
+</Callout>
 
-When you attempt to update that component, the CLI will not blindly overwrite your code. Instead, the CLI displays an interactive prompt menu to choose one of the following conflict resolutions:
+## CLI commands
 
-- **Overwrite**:
-  The CLI will download the latest code from the registry, rewrite the file imports, and overwrite your local file entirely. **Caution**: This option will erase all local custom modifications you have ever made to that file.
-- **Skip**:
-  The CLI ignores the new version update for this component and leaves your local component code as-is. You can choose this option if your local custom modifications are far more important than the new features in the remote registry version.
-- **Show Diff**:
-  The CLI compares your current local code with the latest code from the registry and displays the differences line by line in detail directly in the terminal (using standard diff output format with green coloring for added lines and red for removed lines). This helps you manually port your local customizations to the new code.
+### Check differences (`justui diff`)
 
----
-
-## CLI Commands for Migration & Updates
-
-The following are the CLI commands used to perform code audits and update component versions in your Flutter project.
-
-### 1. Checking Code Differences (`justui diff`)
-
-To compare your local component files against the official registry version:
+Compare local component files against the official registry:
 
 ```bash
 justui diff [component_name]
 ```
 
-Omitting `[component_name]` compares all components in the registry. By default, `justui diff` reports each file's status (up-to-date, modified locally, update available, conflict, or missing), shows a compact diff, and opens an interactive menu to:
+Omit `[component_name]` to check every installed component. By default, `justui diff` reports each file's status (up-to-date, modified locally, update available, conflict, or missing), shows a compact diff, and opens a menu:
 
-- `[a] Apply all changes`: Apply all updates from the registry to local.
-- `[s] Select changes to apply`: Selectively choose which files to pull into your local project.
-- `[v] View full diff`: Display the full diff view in the terminal.
-- `[q] Quit`: Exit without modifying local files.
+- `[a] Apply all changes`: Apply every registry update to your local project.
+- `[s] Select changes to apply`: Pick specific files to update.
+- `[v] View full diff`: Print the complete diff in the terminal.
+- `[q] Quit`: Exit without modifying any files.
 
-Pass `--accept` to apply all changes without prompting, or pass `--verbose` (`-v`) to print the full line-by-line code differences directly and exit:
+Use `--accept` to apply all updates without prompting, or `--verbose` (`-v`) to print the full line-by-line diff and exit:
 
 ```bash
 justui diff input --verbose
 ```
 
-### 2. Updating Outdated Components (`justui update`)
+### Update outdated components (`justui update`)
 
-To list and update all installed components in your project in bulk:
+Check and update installed components in bulk:
 
 ```bash
 justui update
 ```
 
-This command will run an automatic workflow:
+<Steps>
+  <Step>
+    Reads `justui.config.yaml` to locate your `components_dir`.
+  </Step>
+  <Step>
+    Scans installed component files and parses their `justui-meta` header lines.
+  </Step>
+  <Step>
+    Contacts the registry to compare recorded `registry` hashes against the latest remote versions.
+  </Step>
+  <Step>
+    Builds the list of outdated components.
+  </Step>
+  <Step>
+    Prints a summary table and asks for confirmation before downloading files and rewriting imports.
+  </Step>
+</Steps>
 
-1. Reads the `justui.config.yaml` file to know your local components directory (`components_dir`).
-2. Scans all component files in that folder and reads their comment lines to extract control metadata.
-3. Contacts the registry server to compare local metadata with the latest remote version.
-4. Filters and compiles a list of components that are **outdated**.
-5. Displays a summary table of components requiring updates and requests your confirmation approval before starting the download and automatic import rewriting process.
+## Related
+
+<Cards>
+  <Card
+    title="Migrate to Ink and Paper"
+    description="Move seed-based themes and legacy color roles to Ink and Paper."
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title="Copy-Paste Workflow"
+    description="Understand how justui init, add, and create manage copied source files."
+    href="./copy-paste-workflow"
+  />
+  <Card
+    title="Troubleshooting"
+    description="Diagnose doctor warnings, CLI exit codes, and update conflicts."
+    href="./troubleshooting"
+  />
+</Cards>

@@ -1,90 +1,111 @@
 ---
 title: Panduan Migrasi & Pembaruan
-description: Pelajari bagaimana mengelola versi komponen lokal, mendeteksi modifikasi kustom, menyelesaikan konflik, serta memperbarui komponen JustUI menggunakan CLI.
+description: Kelola versi komponen lokal, deteksi perubahan kustom, selesaikan konflik, dan perbarui komponen JustUI lewat CLI.
 ---
 
-Karena JustUI menggunakan model penyalinan kode sumber (_copy-paste_) langsung ke dalam proyek kamu, memelihara pembaruan kode komponen bisa menjadi tantangan jika dilakukan secara manual. Untuk mempermudah pemeliharaan ini, CLI JustUI (`justui`) menyertakan sistem pelacakan metadata berbasis hash untuk mengelola versi komponen, mendeteksi perubahan kustom lokal, dan membantu kamu memperbarui kode tanpa menimpa modifikasi penting kamu secara ceroboh.
+Karena JustUI menyalin kode sumber komponen langsung ke proyek kamu, memperbarui komponen secara manual mudah menimbulkan kesalahan. CLI `justui` menyisipkan metadata berbasis hash di setiap file terpasang agar kamu bisa mendeteksi pembaruan tanpa menimpa perubahan lokal secara tidak sengaja.
 
-Jika tema kamu memakai warna seed, ikuti [Migrasi ke Ink and Paper](./migrate-ink-and-paper) sebelum meninjau pembaruan komponen satu per satu.
+<Callout type="info" title="Memperbarui tema berbasis seed?">
+  Ikuti [Migrasi ke Ink and Paper](./migrate-ink-and-paper) sebelum meninjau pembaruan komponen satu per satu.
+</Callout>
 
----
+## Pelacakan versi meta-hash
 
-## Mekanisme Pelacakan Versi Berbasis Meta-Hash
-
-Saat kamu mengunduh komponen menggunakan perintah `justui add`, CLI tidak hanya menyalin kode sumber tetapi juga menyuntikkan baris komentar metadata khusus di bagian paling atas berkas komponen tersebut:
+Saat kamu menjalankan `justui add`, CLI menulis header metadata di bagian atas setiap file komponen:
 
 ```dart
 // justui-meta: registry=<sha_original_remote> local=<sha_local_rewritten>
 ```
 
-Baris metadata ini memiliki peran vital dalam alur migrasi JustUI:
+- **`registry`**: Hash SHA-256 dari file asli di registry resmi saat kamu mengunduhnya.
+- **`local`**: Hash SHA-256 dari salinan lokal tepat setelah CLI menulis ulang import (path core dan path relatif antar komponen).
 
-- **`registry`**: Berisi nilai hash kriptografi **SHA-256** dari kode sumber asli komponen yang ada di server registry resmi saat komponen tersebut diunduh.
-- **`local`**: Berisi nilai hash **SHA-256** dari kode komponen lokal kamu _tepat setelah_ proses import rewriting selesai dijalankan oleh CLI (seperti pengalihan jalur impor file core dan relative path antar komponen).
+### Cara CLI mendeteksi perubahan
 
-### Bagaimana CLI Mendeteksi Perubahan?
+Saat mengecek status, CLI menghitung hash file saat ini di disk lalu membandingkannya dengan `local`:
 
-Ketika kamu memverifikasi status komponen, CLI melakukan kalkulasi ulang terhadap hash SHA-256 dari kode berkas komponen yang saat ini ada di folder proyek kamu, lalu membandingkannya dengan nilai hash di atas:
+1. **Tidak berubah**: Hash saat ini cocok dengan `local`. File masih identik dengan salinan dari registry.
+2. **Dimodifikasi lokal**: Hash saat ini berbeda dari `local`. File sudah kamu ubah.
 
-1. **Tidak Ada Perubahan**: Jika hash berkas lokal saat ini identik dengan nilai hash `local` yang tercatat di baris metadata, artinya kamu belum pernah mengedit berkas komponen tersebut secara lokal. Berkas masih murni dari registry.
-2. **Telah Dimodifikasi Lokal**: Jika hash berkas lokal saat ini berbeda dengan nilai hash `local` di metadata, CLI mendeteksi bahwa kamu telah melakukan kustomisasi atau modifikasi pada kode sumber komponen tersebut secara mandiri.
+## Deteksi & resolusi konflik
 
----
+Saat komponen berubah di registry (misalnya perbaikan aksesibilitas di `JustInput{:dart}` atau parameter baru), hash registry remote tidak lagi cocok dengan nilai `registry` yang tercatat.
 
-## Pendeteksian Konflik & Resolusi Konflik Interaktif
+Jika ada pembaruan **dan** file sudah dimodifikasi lokal, CLI menandainya sebagai **Potensi Konflik** dan membuka menu interaktif alih-alih menimpa langsung:
 
-Saat versi baru suatu komponen dirilis di registry resmi (misalnya, perbaikan bug aksesibilitas pada `JustInput` atau penambahan parameter baru), registry hash yang ada di server remote akan berubah. CLI membandingkan registry hash baru tersebut dengan nilai `registry` pada metadata lokal kamu untuk mendeteksi ketersediaan pembaruan.
+- **Overwrite**: Mengunduh versi terbaru, menulis ulang import, lalu mengganti file lokal kamu.
+- **Skip**: Mempertahankan file lokal dan mengabaikan pembaruan ini.
+- **Show Diff**: Menampilkan diff baris demi baris di terminal (hijau untuk tambahan, merah untuk hapusan) agar kamu bisa menggabungkan perubahan secara manual.
 
-Jika ada versi baru di registry **DAN** kamu telah melakukan modifikasi lokal pada komponen tersebut, CLI mengidentifikasi situasi ini sebagai **Potensi Konflik**.
+<Callout type="warn" title="Overwrite menghapus perubahan lokal">
+  Memilih **Overwrite** pada prompt interaktif atau menambahkan `--accept` pada `justui diff` akan mengganti modifikasi lokal tanpa proses merge. Tinjau diff terlebih dahulu atau commit perubahan kamu ke git sebelum memperbarui.
+</Callout>
 
-Saat kamu mencoba memperbarui komponen tersebut, CLI tidak akan langsung menimpa kode kamu secara membabi buta. Sebaliknya, CLI menampilkan menu prompt interaktif untuk memilih salah satu resolusi konflik berikut:
+## Perintah CLI
 
-- **Overwrite (Timpa)**:
-  CLI akan mengunduh kode versi terbaru dari registry, menulis ulang impor berkas, lalu menimpa berkas lokal kamu sepenuhnya. **Perhatian**: Opsi ini akan menghapus seluruh modifikasi kustom lokal yang pernah kamu buat pada berkas tersebut.
-- **Skip (Lewati)**:
-  CLI mengabaikan pembaruan versi baru untuk komponen ini dan membiarkan kode komponen lokal kamu tetap seperti adanya. Kamu dapat memilih opsi ini jika modifikasi kustom lokal kamu jauh lebih penting daripada fitur baru di versi remote registry.
-- **Show Diff (Tampilkan Perbedaan)**:
-  CLI membandingkan kode lokal kamu saat ini dengan kode versi terbaru dari registry dan menampilkan perbedaan baris per baris secara mendetail langsung di terminal (menggunakan format output standard diff dengan pewarnaan hijau untuk baris yang ditambahkan dan merah untuk baris yang dihapus). Ini membantu kamu memindahkan kustomisasi lokal kamu ke kode yang baru secara manual.
+### Periksa perbedaan (`justui diff`)
 
----
-
-## Perintah CLI untuk Migrasi & Pembaruan
-
-Berikut adalah perintah-perintah CLI yang digunakan untuk melakukan audit kode dan memperbarui versi komponen di proyek Flutter kamu.
-
-### 1. Memeriksa Perbedaan Kode (`justui diff`)
-
-Untuk membandingkan berkas komponen lokal kamu dengan versi resmi di registry:
+Bandingkan file komponen lokal kamu dengan registry resmi:
 
 ```bash
 justui diff [component_name]
 ```
 
-Jika `[nama_komponen]` dikosongkan, CLI akan membandingkan semua komponen di registry. Secara default, `justui diff` melaporkan status tiap berkas (mutakhir, dimodifikasi lokal, pembaruan tersedia, konflik, atau hilang), menampilkan ringkasan diff, lalu membuka menu interaktif untuk:
+Kosongkan `[component_name]` untuk mengecek semua komponen terpasang. Secara default, `justui diff` melaporkan status tiap file (mutakhir, dimodifikasi lokal, pembaruan tersedia, konflik, atau hilang), menampilkan diff ringkas, lalu membuka menu:
 
-- `[a] Apply all changes`: Mengaplikasikan seluruh pembaruan dari registry ke lokal.
-- `[s] Select changes to apply`: Memilih secara selektif berkas mana saja yang ingin ditarik ke proyek lokal kamu.
-- `[v] View full diff`: Membuka tampilan perbedaan penuh di terminal.
-- `[q] Quit`: Keluar tanpa mengubah berkas lokal.
+- `[a] Apply all changes`: Terapkan semua pembaruan registry ke proyek lokal.
+- `[s] Select changes to apply`: Pilih file tertentu yang ingin diperbarui.
+- `[v] View full diff`: Cetak diff lengkap di terminal.
+- `[q] Quit`: Keluar tanpa mengubah file apa pun.
 
-Tambahkan `--accept` untuk langsung menerapkan semua perubahan tanpa prompt, atau `--verbose` (`-v`) untuk mencetak perbedaan baris per baris lengkap langsung di terminal lalu keluar:
+Pakai `--accept` untuk menerapkan semua pembaruan tanpa prompt, atau `--verbose` (`-v`) untuk mencetak diff baris demi baris lalu keluar:
 
 ```bash
 justui diff input --verbose
 ```
 
-### 2. Memperbarui Komponen Usang (`justui update`)
+### Perbarui komponen usang (`justui update`)
 
-Untuk mendata dan memperbarui seluruh komponen yang terpasang di proyek kamu secara massal:
+Cek dan perbarui komponen terpasang secara massal:
 
 ```bash
 justui update
 ```
 
-Perintah ini akan menjalankan alur otomatis:
+<Steps>
+  <Step>
+    Membaca `justui.config.yaml` untuk menemukan direktori `components_dir`.
+  </Step>
+  <Step>
+    Memindai file komponen terpasang dan membaca baris header `justui-meta`.
+  </Step>
+  <Step>
+    Menghubungi registry untuk membandingkan hash `registry` lokal dengan versi remote terbaru.
+  </Step>
+  <Step>
+    Menyusun daftar komponen yang sudah usang.
+  </Step>
+  <Step>
+    Menampilkan tabel ringkasan dan meminta konfirmasi sebelum mengunduh file dan menulis ulang import.
+  </Step>
+</Steps>
 
-1. Membaca berkas `justui.config.yaml` untuk mengetahui direktori komponen lokal kamu (`components_dir`).
-2. Memindai seluruh berkas komponen di folder tersebut dan membaca baris komentarnya untuk mengekstrak data metadata kontrol.
-3. Menghubungi server registry untuk membandingkan metadata lokal dengan versi remote terbaru.
-4. Menyaring dan menyusun daftar komponen yang berstatus **usang** (_outdated_).
-5. Menampilkan tabel ringkasan komponen yang memerlukan pembaruan dan meminta konfirmasi persetujuan kamu sebelum memulai proses pengunduhan serta penulisan ulang impor secara otomatis.
+## Terkait
+
+<Cards>
+  <Card
+    title="Migrasi ke Ink and Paper"
+    description="Pindahkan tema berbasis seed dan color roles lama ke Ink and Paper."
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title="Alur Kerja Copy-Paste"
+    description="Pahami cara justui init, add, dan create mengelola file sumber."
+    href="./copy-paste-workflow"
+  />
+  <Card
+    title="Troubleshooting"
+    description="Diagnosis peringatan doctor, exit code CLI, dan konflik update."
+    href="./troubleshooting"
+  />
+</Cards>

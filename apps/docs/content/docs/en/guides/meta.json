@@ -1,18 +1,22 @@
 {
   "title": "Guides",
-  "defaultOpen": false,
+  "defaultOpen": true,
   "pages": [
-    "accessibility",
-    "presets",
-    "forms-and-validation",
+    "---Workflow & Core---",
     "copy-paste-workflow",
+    "presets",
     "custom-theme",
+    "---UI Patterns---",
+    "forms-and-validation",
+    "responsive-design",
+    "accessibility",
+    "testing",
+    "---Upgrades & Help---",
     "migration",
     "migrate-ink-and-paper",
-    "responsive-design",
-    "testing",
     "troubleshooting",
-    "changelog",
-    "contributing"
+    "---Project---",
+    "contributing",
+    "changelog"
   ]
 }

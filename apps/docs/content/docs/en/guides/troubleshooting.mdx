@@ -37,28 +37,49 @@ Scripts and CI jobs can branch on the exit codes defined by the CLI:
 | `5`   | File conflict                                                 | Run `justui diff` and resolve local modifications     |
 | `130` | Cancelled by user                                             | Re-run when ready                                     |
 
+<Callout type="error" title="Exit code 4: integrity failure">
+  A checksum or signature mismatch means downloaded content did not match the expected registry hash. Stop immediately, verify your `registry_url` and network path, and do not bypass verification before retrying.
+</Callout>
+
 ## Frequently asked questions
 
-### Why do my copied components import `package:flutter/material.dart` instead of `material_ui`?
+<Accordions type="multiple">
+  <Accordion title="Why do my copied components import package:flutter/material.dart instead of material_ui?">
+    The CLI inspects your `pubspec.yaml` before writing imports. If `material_ui` is not listed in `dependencies` or your Flutter constraint is below `3.50.0`, the CLI automatically rewrites imports to `package:flutter/material.dart`. Docs snippets target Flutter `3.50+` with `package:material_ui/material_ui.dart`.
+  </Accordion>
+  <Accordion title="Why do fonts fall back to the platform default?">
+    `justui init` copies `PlusJakartaSans` and `IBMPlexMono` into `assets/fonts/` and registers them in `pubspec.yaml` unless you pass `--no-font`. Run `justui doctor` to check which family is missing. If you intentionally use different font families, override `fontFamily{:dart}` and `monoFontFamily{:dart}` in `lib/core/theme/just_theme.dart` so `doctor` skips the default warning.
+  </Accordion>
+  <Accordion title="How do I handle an untrusted custom registry error?">
+    Official registries are trusted by default. When using a custom `registry_url`, run the command with `--trust-registry` only if you control and verify that registry source. Do not pass `--trust-registry` for unverified URLs.
+  </Accordion>
+  <Accordion title="How do I resolve local conflicts during justui update?">
+    If you edited a copied component file locally, its metadata hash no longer matches the registry copy. Run `justui diff` to inspect line-by-line differences, then choose whether to keep your edits, overwrite them, or merge manually. See [Migration and Updates](./migration) for details.
+  </Accordion>
+  <Accordion title="Why did justui init fail in CI or a piped terminal?">
+    Interactive prompts fail with exit code `2` when no TTY is attached. Pass `-y` (plus explicit flags such as `--preset`, `--tint`, or `--dart-target`) for non-interactive setups.
+  </Accordion>
+  <Accordion title="How do I remove a component?">
+    The CLI does not provide a `remove` command because copied source belongs to your project. Delete the component folder under `components_dir` and remove its `ThemeExtension{:dart}` registration from `lib/core/theme/theme_data_material.dart` if present.
+  </Accordion>
+</Accordions>
 
-The CLI inspects your `pubspec.yaml` before writing imports. If `material_ui` is not listed in `dependencies` or your Flutter constraint is below `3.50.0`, the CLI automatically rewrites imports to `package:flutter/material.dart`. Docs snippets target Flutter `3.50+` with `package:material_ui/material_ui.dart`.
+## Related
 
-### Why do fonts fall back to the platform default?
-
-`justui init` copies `PlusJakartaSans` and `IBMPlexMono` into `assets/fonts/` and registers them in `pubspec.yaml` unless you pass `--no-font`. Run `justui doctor` to check which family is missing. If you intentionally use different font families, override `fontFamily` and `monoFontFamily` in `lib/core/theme/just_theme.dart` so `doctor` skips the default warning.
-
-### How do I handle an untrusted custom registry error?
-
-Official registries are trusted by default. When using a custom `registry_url`, run the command with `--trust-registry` only if you control and verify that registry source. Do not pass `--trust-registry` for unverified URLs.
-
-### How do I resolve local conflicts during `justui update`?
-
-If you edited a copied component file locally, its metadata hash no longer matches the registry copy. Run `justui diff` to inspect line-by-line differences, then choose whether to keep your edits, overwrite them, or merge manually. See [Migration and Updates](./migration) for details.
-
-### Why did `justui init` fail in CI or a piped terminal?
-
-Interactive prompts fail with exit code `2` when no TTY is attached. Pass `-y` (plus explicit flags such as `--preset`, `--tint`, or `--dart-target`) for non-interactive setups.
-
-### How do I remove a component?
-
-The CLI does not provide a `remove` command because copied source belongs to your project. Delete the component folder under `components_dir` and remove its `ThemeExtension` registration from `lib/core/theme/theme_data_material.dart` if present.
+<Cards>
+  <Card
+    title="CLI Setup & Reference"
+    description="Full command and flag reference for the CLI."
+    href="../cli-setup"
+  />
+  <Card
+    title="Migration & Updates"
+    description="Understand meta-hash tracking, justui diff, and conflict resolution."
+    href="./migration"
+  />
+  <Card
+    title="Migrate to Ink and Paper"
+    description="Upgrade legacy seed-based themes and pre-Ink and Paper tokens."
+    href="./migrate-ink-and-paper"
+  />
+</Cards>
