@@ -27,39 +27,16 @@ export const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 export const MAX_MANIFEST_BYTES = 1024 * 1024;
 const MAX_DIR_FILES = 5000;
 const MAX_DIR_DEPTH = 64;
-const SKIP_DIRS = new Set([
-  ".git",
-  "node_modules",
-  "target",
-  ".dart_tool",
-  ".next",
-  "build",
-  "dist",
-  ".source",
-  ".fvm",
-]);
-const BINARY_EXTS = new Set([
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".gif",
-  ".ico",
-  ".webp",
-  ".zip",
-  ".gz",
-  ".tar",
-  ".tgz",
-  ".wasm",
-  ".woff",
-  ".woff2",
-  ".ttf",
-  ".eot",
-  ".pdf",
-  ".exe",
-  ".bin",
-  ".so",
-  ".dylib",
-]);
+const SKIP_DIRS = new Set(
+  ".git node_modules target .dart_tool .next build dist .source .fvm".split(
+    " ",
+  ),
+);
+const BINARY_EXTS = new Set(
+  ".png .jpg .jpeg .gif .ico .webp .zip .gz .tar .tgz .wasm .woff .woff2 .ttf .eot .pdf .exe .bin .so .dylib".split(
+    " ",
+  ),
+);
 const GIT_BASE_OPTS = [
   "--no-optional-locks",
   "-c",

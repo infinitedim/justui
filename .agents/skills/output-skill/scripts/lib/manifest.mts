@@ -20,6 +20,10 @@ const MANIFEST_KEYS = new Set([
   "expectedJsonKeys",
 ]);
 
+function fail(rule: string, file: string, message: string, snippet = "") {
+  return makeFinding("FAIL", rule, file, 1, 1, message, snippet);
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -211,14 +215,10 @@ function checkTargetContents(
 ) {
   if (text.length === 0) {
     findings.push(
-      makeFinding(
-        "FAIL",
+      fail(
         "manifest-empty-file",
         relPath,
-        1,
-        1,
         "Expected deliverable file is empty",
-        "",
       ),
     );
   }
@@ -226,12 +226,9 @@ function checkTargetContents(
     for (const symbol of spec.expectedSymbols[relPath] ?? []) {
       if (!text.includes(symbol)) {
         findings.push(
-          makeFinding(
-            "FAIL",
+          fail(
             "manifest-missing-symbol",
             relPath,
-            1,
-            1,
             `Missing expected symbol: ${safeText(symbol)}`,
             symbol,
           ),
@@ -260,41 +257,26 @@ function checkJsonKeys(
     parsed = JSON.parse(text);
   } catch (error) {
     findings.push(
-      makeFinding(
-        "FAIL",
+      fail(
         "manifest-invalid-json",
         relPath,
-        1,
-        1,
         `Target JSON invalid: ${errorMessage(error)}`,
-        "",
       ),
     );
     return;
   }
   if (!isPlainObject(parsed)) {
     findings.push(
-      makeFinding(
-        "FAIL",
-        "manifest-invalid-json",
-        relPath,
-        1,
-        1,
-        "Target JSON must be an object",
-        "",
-      ),
+      fail("manifest-invalid-json", relPath, "Target JSON must be an object"),
     );
     return;
   }
   for (const key of keys) {
     if (!Object.hasOwn(parsed, key)) {
       findings.push(
-        makeFinding(
-          "FAIL",
+        fail(
           "manifest-missing-json-key",
           relPath,
-          1,
-          1,
           `Missing required JSON key: ${safeText(key)}`,
           key,
         ),
@@ -305,23 +287,15 @@ function checkJsonKeys(
 
 function absentTarget(relPath: string, present: boolean) {
   return present
-    ? makeFinding(
-        "FAIL",
+    ? fail(
         "manifest-unscanned-file",
         relPath,
-        1,
-        1,
         "Expected deliverable was not content-scanned",
-        "",
       )
-    : makeFinding(
-        "FAIL",
+    : fail(
         "manifest-missing-file",
         relPath,
-        1,
-        1,
         "Expected deliverable file missing",
-        "",
       );
 }
 
