@@ -89,7 +89,7 @@ describe('TintPreview', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: t.darkLabel }));
     expect(preview).toHaveStyle({
-      backgroundColor: 'oklch(0.135 0.0035 260)',
+      backgroundColor: 'oklch(0.155 0.0035 260)',
     });
 
     const slider = screen.getByRole('slider', { name: t.hueLabel });

@@ -68,7 +68,7 @@ export function TouchTargetOverlay({ lang = 'en' }: TouchTargetOverlayProps) {
               className={cn(
                 'block size-4 rounded-full transition-transform duration-150 motion-reduce:transition-none',
                 showOverlay
-                  ? 'bg-on-inverse translate-x-6'
+                  ? 'bg-on-inverse translate-x-5.5'
                   : 'bg-foreground translate-x-1'
               )}
             />
@@ -94,7 +94,7 @@ export function TouchTargetOverlay({ lang = 'en' }: TouchTargetOverlayProps) {
         <HitAreaSample label={t.smLabel} showOverlay={showOverlay}>
           <button
             type="button"
-            className="bg-primary-bg text-primary-fg border-primary-border just-press inline-flex h-9 cursor-pointer items-center justify-center rounded-(--just-radius-md) border px-3.5 text-xs font-medium"
+            className="bg-primary-bg text-primary-fg border-primary-border just-press inline-flex h-8 cursor-pointer items-center justify-center rounded-(--just-radius-md) border px-3 text-xs font-medium"
           >
             {t.actionSample}
           </button>
@@ -104,7 +104,7 @@ export function TouchTargetOverlay({ lang = 'en' }: TouchTargetOverlayProps) {
           <button
             type="button"
             aria-label={t.iconActionAria}
-            className="border-border-control bg-card text-foreground hover:bg-hover inline-flex size-9 cursor-pointer items-center justify-center rounded-(--just-radius-md) border"
+            className="border-border-control bg-card text-foreground hover:bg-hover inline-flex size-8 cursor-pointer items-center justify-center rounded-(--just-radius-md) border"
           >
             <X size={16} aria-hidden="true" />
           </button>

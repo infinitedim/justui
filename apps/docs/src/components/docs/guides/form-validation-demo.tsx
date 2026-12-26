@@ -32,9 +32,12 @@ function EmailFieldRow({ state, t }: EmailFieldRowProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={emailId} className="text-foreground text-sm font-medium">
-        {t.emailLabel}
-      </label>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <label htmlFor={emailId} className="text-foreground text-sm font-medium">
+          {t.emailLabel}
+        </label>
+        <span className="text-secondary text-xs">{t.previewHint}</span>
+      </div>
       <input
         id={emailId}
         type="email"
@@ -171,7 +174,7 @@ export function FormValidationDemo({ lang = 'en' }: FormValidationDemoProps) {
         <div>
           <button
             type="submit"
-            className="just-press bg-primary-bg text-primary-fg border-primary-border inline-flex min-h-11 cursor-pointer items-center justify-center rounded-(--just-radius-md) border-(length:--just-border-width) px-5 text-sm font-semibold shadow-sm"
+            className="just-press bg-primary-bg text-primary-fg border-primary-border inline-flex min-h-11 cursor-pointer items-center justify-center rounded-(--just-radius-md) border-(length:--just-border-width) px-5 text-sm font-medium shadow-sm"
           >
             {t.submitLabel}
           </button>

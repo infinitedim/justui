@@ -51,14 +51,14 @@ function buildSwatches(
       { role: roles.canvas, color: oklch(0.985, c, hue) },
       { role: roles.surface, color: oklch(1.0, 0, hue) },
       { role: roles.raised, color: oklch(1.0, 0, hue) },
-      { role: roles.sunken, color: oklch(0.955, c, hue) },
+      { role: roles.sunken, color: oklch(0.959, c, hue) },
     ];
   }
   return [
-    { role: roles.canvas, color: oklch(0.135, c, hue) },
-    { role: roles.surface, color: oklch(0.155, c, hue) },
-    { role: roles.raised, color: oklch(0.192, c, hue) },
-    { role: roles.sunken, color: oklch(0.115, c, hue) },
+    { role: roles.canvas, color: oklch(0.155, c, hue) },
+    { role: roles.surface, color: oklch(0.192, c, hue) },
+    { role: roles.raised, color: oklch(0.227, c, hue) },
+    { role: roles.sunken, color: oklch(0.135, c, hue) },
   ];
 }
 
@@ -77,7 +77,7 @@ function TintSwatchPanel({ swatches, colors, heading, body }: TintSwatchPanelPro
       style={{ backgroundColor: colors.bg, borderColor: colors.border, color: colors.primary }}
     >
       <div>
-        <p className="text-sm font-semibold">{heading}</p>
+        <p className="text-sm font-medium">{heading}</p>
         <p className="mt-1 text-xs" style={{ color: colors.secondary }}>{body}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -112,11 +112,12 @@ export function TintPreview({ lang = 'en' }: TintPreviewProps) {
     raised: t.raisedRole,
     sunken: t.sunkenRole,
   });
+  // Lightness values match packages/tokens/design/ink_and_paper.tokens.json roles.
   const colors = {
-    bg: oklch(isLight ? 0.985 : 0.135, DEFAULT_CHROMA, activeHue),
-    border: oklch(isLight ? 0.861 : 0.285, DEFAULT_CHROMA, activeHue),
-    primary: oklch(isLight ? 0.135 : 0.955, DEFAULT_CHROMA, activeHue),
-    secondary: oklch(isLight ? 0.349 : 0.799, DEFAULT_CHROMA, activeHue),
+    bg: oklch(isLight ? 0.985 : 0.155, DEFAULT_CHROMA, activeHue),
+    border: oklch(isLight ? 0.905 : 0.285, DEFAULT_CHROMA, activeHue),
+    primary: oklch(isLight ? 0.174 : 0.955, DEFAULT_CHROMA, activeHue),
+    secondary: oklch(isLight ? 0.376 : 0.815, DEFAULT_CHROMA, activeHue),
   };
 
   return (

@@ -24,7 +24,7 @@ JustUI terintegrasi langsung dengan API `Form{:dart}` dan `FormField{:dart}` baw
 - Memanggil `field.didChange(value){:dart}` saat input berubah dan meneruskan `field.errorText{:dart}` ke `JustInput{:dart}`.
 
 <Callout type="warn" title="Keterbatasan JustFormInput">
-  `variant: .otp{:dart}` mematok `length: 6{:dart}`, dan `JustFormInput{:dart}` tidak meneruskan `leading`, `trailing`, `successText`, atau `onSubmitted`. Bungkus `JustInput{:dart}` dengan `FormField<String>{:dart}` buatan kamu sendiri jika butuh parameter tersebut.
+  `variant: .otp{:dart}` mematok `length: 6{:dart}`, dan `JustFormInput{:dart}` tidak meneruskan `prefix`, `suffix`, `prefixIcon`, `suffixIcon`, `successText`, atau `onSubmitted`. Bungkus `JustInput{:dart}` dengan `FormField<String>{:dart}` buatan kamu sendiri jika butuh parameter tersebut.
 </Callout>
 
 ## Bungkus kontrol tanpa `FormField{:dart}` bawaan

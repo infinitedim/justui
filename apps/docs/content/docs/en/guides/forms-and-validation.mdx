@@ -24,7 +24,7 @@ JustUI integrates directly with Flutter's `Form{:dart}` and `FormField{:dart}` A
 - Calls `field.didChange(value){:dart}` on input changes and passes `field.errorText{:dart}` to `JustInput{:dart}`.
 
 <Callout type="warn" title="JustFormInput limitations">
-  `variant: .otp{:dart}` hardcodes `length: 6{:dart}`, and `JustFormInput{:dart}` does not forward `leading`, `trailing`, `successText`, or `onSubmitted`. Wrap `JustInput{:dart}` in your own `FormField<String>{:dart}` when you need those parameters.
+  `variant: .otp{:dart}` hardcodes `length: 6{:dart}`, and `JustFormInput{:dart}` does not forward `prefix`, `suffix`, `prefixIcon`, `suffixIcon`, `successText`, or `onSubmitted`. Wrap `JustInput{:dart}` in your own `FormField<String>{:dart}` when you need those parameters.
 </Callout>
 
 ## Wrap controls without a built-in `FormField{:dart}`

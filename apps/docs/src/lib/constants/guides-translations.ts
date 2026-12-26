@@ -67,6 +67,7 @@ export interface GuidesDictionary {
     validLabel: string;
     emailLabel: string;
     emailPlaceholder: string;
+    previewHint: string;
     emailHelper: string;
     emailError: string;
     emailValid: string;
@@ -137,8 +138,8 @@ export const guidesTranslations = {
       regionLabel: 'Touch target overlay demo',
       toggleLabel: 'Show 48x48dp hit areas',
       xsLabel: 'xs (28dp)',
-      smLabel: 'sm (36dp)',
-      iconButtonLabel: 'JustIconButton (36dp)',
+      smLabel: 'sm (32dp)',
+      iconButtonLabel: 'JustIconButton (32dp)',
       hitAreaNote: 'Dashed box marks the 48x48dp minimum tap target.',
       actionSample: 'Save',
       iconActionAria: 'Close item',
@@ -152,6 +153,7 @@ export const guidesTranslations = {
       validLabel: 'Valid',
       emailLabel: 'Email address',
       emailPlaceholder: 'you@example.com',
+      previewHint: 'Controlled by the state switcher above.',
       emailHelper: 'Use your team domain for workspace invites.',
       emailError: 'Enter a valid email address with an @ symbol and domain.',
       emailValid: 'Email address format is valid.',
@@ -219,8 +221,8 @@ export const guidesTranslations = {
       regionLabel: 'Demo overlay target sentuh',
       toggleLabel: 'Tampilkan area tap 48x48dp',
       xsLabel: 'xs (28dp)',
-      smLabel: 'sm (36dp)',
-      iconButtonLabel: 'JustIconButton (36dp)',
+      smLabel: 'sm (32dp)',
+      iconButtonLabel: 'JustIconButton (32dp)',
       hitAreaNote: 'Garis putus-putus menandai area tap minimum 48x48dp.',
       actionSample: 'Simpan',
       iconActionAria: 'Tutup item',
@@ -234,6 +236,7 @@ export const guidesTranslations = {
       validLabel: 'Valid',
       emailLabel: 'Alamat email',
       emailPlaceholder: 'kamu@example.com',
+      previewHint: 'Dikontrol oleh pengalih state di atas.',
       emailHelper: 'Gunakan domain tim kamu untuk undangan workspace.',
       emailError: 'Masukkan alamat email yang valid dengan simbol @ dan domain.',
       emailValid: 'Format alamat email valid.',
@@ -301,8 +304,8 @@ export const guidesTranslations = {
       regionLabel: '\u89e6\u63a7\u76ee\u6807\u53e0\u52a0\u6f14\u793a',
       toggleLabel: '\u663e\u793a 48x48dp \u70b9\u51fb\u533a\u57df',
       xsLabel: 'xs (28dp)',
-      smLabel: 'sm (36dp)',
-      iconButtonLabel: 'JustIconButton (36dp)',
+      smLabel: 'sm (32dp)',
+      iconButtonLabel: 'JustIconButton (32dp)',
       hitAreaNote: '\u865a\u7ebf\u6846\u6807\u8bb0 48x48dp \u6700\u5c0f\u70b9\u51fb\u533a\u57df\u3002',
       actionSample: '\u4fdd\u5b58',
       iconActionAria: '\u5173\u95ed\u9879\u76ee',
@@ -316,6 +319,7 @@ export const guidesTranslations = {
       validLabel: '\u6709\u6548',
       emailLabel: '\u7535\u5b50\u90ae\u7bb1',
       emailPlaceholder: 'you@example.com',
+      previewHint: '\u7531\u4e0a\u65b9\u72b6\u6001\u5207\u6362\u5668\u63a7\u5236\u3002',
       emailHelper: '\u8bf7\u4f7f\u7528\u56e2\u961f\u57df\u540d\u63a5\u6536\u5de5\u4f5c\u533a\u9080\u8bf7\u3002',
       emailError: '\u8bf7\u8f93\u5165\u5305\u542b @ \u548c\u57df\u540d\u7684\u6709\u6548\u90ae\u7bb1\u3002',
       emailValid: '\u90ae\u7bb1\u683c\u5f0f\u6709\u6548\u3002',
