@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadiusPreview } from '@/components/docs/tokens/radius-preview';
 import { ShadowsPreview } from '@/components/docs/tokens/shadows-preview';
@@ -171,5 +173,28 @@ describe('ShadowsPreview interactions and locale', () => {
     expect(within(demoGroup).getByRole('status')).toHaveTextContent(
       id.shadows.restState
     );
+  });
+});
+describe('ShadowsPreview hydration', () => {
+  it('hydrates dark mode after matching the server-rendered light preview', async () => {
+    const container = document.createElement('div');
+    activeTheme = 'light';
+    container.innerHTML = renderToString(<ShadowsPreview />);
+    activeTheme = 'dark';
+    const hydrationErrors: Array<unknown> = [];
+    let unmount = () => {};
+
+    try {
+      await act(async () => {
+        const root = hydrateRoot(container, <ShadowsPreview />, {
+          onRecoverableError: (error) => hydrationErrors.push(error),
+        });
+        unmount = () => root.unmount();
+      });
+      expect(hydrationErrors).toEqual([]);
+      expect(within(container).getByText('Dark')).toHaveTextContent('Dark');
+    } finally {
+      await act(async () => unmount());
+    }
   });
 });

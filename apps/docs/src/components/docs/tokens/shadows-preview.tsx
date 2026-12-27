@@ -1,7 +1,7 @@
 'use client';
 
 // Client leaf: reads active theme and tracks preset and press-effect state for shadow previews.
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
 import { ChoiceField } from '@/components/docs/playground/choice-fields';
 import { PRESETS } from '@/lib/constants';
@@ -19,6 +19,8 @@ import type { JustUIPreset, Locale } from '@/lib/types';
 import { TokenCopyButton } from './token-copy-button';
 import { shadowCss } from './token-fluid-math';
 
+// Hydration has no external events; React compares server and client snapshots.
+const subscribe = () => () => {};
 export interface ShadowsPreviewProps {
   lang?: Locale;
 }
@@ -30,16 +32,11 @@ interface ShadowCardProps {
   isDark: boolean;
   t: TokenDocsCopy;
 }
-
 function ShadowCard({ token, usage, preset, isDark, t }: ShadowCardProps) {
   const tokenName = `shadows.${token.name}`;
   const neobrutal = preset === 'neobrutalism';
-  const boxShadow = shadowCss(
-    preset,
-    isDark,
-    token.defaultElevation,
-    token.neoOffset
-  );
+  const { defaultElevation, neoOffset } = token;
+  const boxShadow = shadowCss(preset, isDark, defaultElevation, neoOffset);
   const specLabel = neobrutal
     ? `${token.neoOffset}px / 0px blur`
     : token.defaultElevation === null
@@ -73,7 +70,6 @@ function ShadowCard({ token, usage, preset, isDark, t }: ShadowCardProps) {
     </div>
   );
 }
-
 interface PressDemoProps {
   preset: JustUIPreset;
   isDark: boolean;
@@ -143,7 +139,13 @@ function PressDemo({ preset, isDark, t }: PressDemoProps) {
 export function ShadowsPreview({ lang = 'en' }: ShadowsPreviewProps) {
   const [preset, setPreset] = useState<JustUIPreset>('default');
   const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === 'dark';
+  // Match the server's light preview during hydration before reading the browser theme.
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  );
+  const isDark = hydrated && resolvedTheme === 'dark';
   const t = tokenDocsTranslations[lang];
 
   return (
