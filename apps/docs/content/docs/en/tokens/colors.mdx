@@ -12,11 +12,7 @@ Ink and Paper starts with warm paper (`#fbfaf8`) and ink (`#11100f`) in light mo
 - **Interaction:** use `inverse` with `onInverse` for filled emphasis and `selection` for selected content. Get preset-specific button and control colors from `theme.presetTokens.resolveParts(theme.colors){:dart}`.
 - **Status:** pair `error`, `success`, or `warning` with a glyph and a label. Use the matching tint for the background. Informational content uses neutral roles.
 
-## Warm tint reference
-
-Each ratio is the lowest measured contrast among the declared foreground and background pairs that use that role. The defaults target 7:1 for readable text and 3:1 for control boundaries and focus rings. Disabled text, subtle dividers, and scrims have no required pairing.
-
-<ColorRoleTable lang="en" />
+<ColorRoleSpecimen lang="en" />
 
 ## Use roles in Flutter
 
@@ -50,6 +46,12 @@ class SurfaceBanner extends StatelessWidget {
   }
 }
 ```
+
+## Color roles and contrast
+
+Each ratio is the lowest measured contrast among the declared foreground and background pairs that use that role. The defaults target 7:1 for readable text and 3:1 for control boundaries and focus rings. Disabled text, subtle dividers, and scrims have no required pairing.
+
+<ColorRoleTable lang="en" />
 
 ## Check custom combinations
 

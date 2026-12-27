@@ -7,35 +7,41 @@ JustUI memodelkan elevasi lewat `JustShadowScheme{:dart}` dan memilih skemanya s
 
 <ShadowsPreview lang="id" />
 
+## Pilih tier
+
+- Dalam Default, `xs` dan `sm` tetap datar. Mulai dari `context.justShadows.md{:dart}` untuk surface terangkat; pakai tier lebih besar saat overlay perlu lebih terlihat.
+- Dalam Neobrutalism, `sm` memberi offset 4 dp untuk kontrol primer yang bisa ditekan. Gunakan `md` ke atas untuk surface dan overlay yang terangkat.
+- Demo tekan memakai `sm` di kedua preset. Default mengecilkan kontrol datar; Neobrutalism menggeser kontrol saat bayangannya hilang.
+
 ## 1. Preset Default (`InkShadowScheme{:dart}`)
 
 `InkShadowScheme(colors, brightness){:dart}` membentuk satu lapisan bayangan tinta gelap dari `colors.textPrimary` (`#11100f`) dengan **alpha 6% di mode terang** dan dari `JustBrandPalette.inkShadowDark{:dart}` (`#11100f`) dengan **alpha 40% di mode gelap**, selaras dengan CSS `--ip-ink-shadow` (`--just-opposite-ink`). Level `xs` dan `sm` datar (`const <BoxShadow>[]{:dart}`). Untuk `md` sampai `xxl`, `blurRadius` bernilai `2x` elevasi dengan `spreadRadius: 0.0`.
 
-| Tier  | Elevasi   | Offset `(x, y)` | Blur      | Spread   | Terang | Gelap |
-| :---- | :-------- | :-------------- | :-------- | :------- | :----- | :---- |
-| `xs`  | Datar     | Tidak ada       | -         | -        | -      | -     |
-| `sm`  | Datar     | Tidak ada       | -         | -        | -      | -     |
-| `md`  | `4.0` dp  | `(0.0, 4.0)`    | `8.0` dp  | `0.0` dp | `6%`   | `40%` |
-| `lg`  | `10.0` dp | `(0.0, 10.0)`   | `20.0` dp | `0.0` dp | `6%`   | `40%` |
-| `xl`  | `20.0` dp | `(0.0, 20.0)`   | `40.0` dp | `0.0` dp | `6%`   | `40%` |
-| `xxl` | `25.0` dp | `(0.0, 25.0)`   | `50.0` dp | `0.0` dp | `6%`   | `40%` |
+| Tier  | Penggunaan        | Offset          | Blur      |
+| :---- | :---------------- | :-------------- | :-------- |
+| `xs`  | Dasar datar       | Tidak ada       | -         |
+| `sm`  | Kontrol datar     | Tidak ada       | -         |
+| `md`  | Surface terangkat | `4.0` dp bawah  | `8.0` dp  |
+| `lg`  | Popover/menu      | `10.0` dp bawah | `20.0` dp |
+| `xl`  | Dialog            | `20.0` dp bawah | `40.0` dp |
+| `xxl` | Sheet melayang    | `25.0` dp bawah | `50.0` dp |
 
 Konstanta statis waktu kompilasi juga tersedia di `JustShadows{:dart}` (`xs`..`xxl` memakai `JustBrandPalette.inkShadowLight{:dart}` dan `xsDark`..`xxlDark` memakai `JustBrandPalette.inkShadowDark{:dart}`, keduanya berbasis `n174` `#11100f`).
 
 ## 2. Preset Neobrutalism
 
-`NeobrutalismShadowScheme{:dart}` menggambar bayangan tinta solid dengan offset tanpa blur. Saat dibuat oleh `NeobrutalismPresetTokens{:dart}`, `shadowColor` diambil dari `colors.textPrimary`; pemanggilan konstruktor langsung default ke `JustBrandPalette.n174{:dart}`.
+`NeobrutalismShadowScheme{:dart}` menggambar bayangan tinta solid dengan offset tanpa blur atau spread. Saat dibuat oleh `NeobrutalismPresetTokens{:dart}`, `shadowColor` diambil dari `colors.textPrimary`; pemanggilan konstruktor langsung default ke `JustBrandPalette.n174{:dart}`.
 
-| Tier  | Offset `(x, y)`   | Blur     | Spread   | Peran / Penggunaan         |
-| :---- | :---------------- | :------- | :------- | :------------------------- |
-| `xs`  | `(2.0, 2.0)` dp   | `0.0` dp | `0.0` dp | Kedalaman sekunder tipis   |
-| `sm`  | `(4.0, 4.0)` dp   | `0.0` dp | `0.0` dp | Kontrol primer Rule A      |
-| `md`  | `(6.0, 6.0)` dp   | `0.0` dp | `0.0` dp | Card terangkat dan popover |
-| `lg`  | `(8.0, 8.0)` dp   | `0.0` dp | `0.0` dp | Menu dan dialog            |
-| `xl`  | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | Modal                      |
-| `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | Sheet melayang dan toast   |
+| Tier  | Penggunaan                  | Offset            |
+| :---- | :-------------------------- | :---------------- |
+| `xs`  | Kedalaman sekunder tipis    | `(2.0, 2.0)` dp   |
+| `sm`  | Kontrol primer yang ditekan | `(4.0, 4.0)` dp   |
+| `md`  | Card terangkat dan popover  | `(6.0, 6.0)` dp   |
+| `lg`  | Menu dan dialog             | `(8.0, 8.0)` dp   |
+| `xl`  | Modal                       | `(10.0, 10.0)` dp |
+| `xxl` | Sheet melayang dan toast    | `(12.0, 12.0)` dp |
 
-Di Neobrutalism, menekan kontrol Rule A menggeser widget mengisi offset ketika bayangannya hilang. Memanggil `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed){:dart}` bersama `theme.buildPressEffect(...){:dart}` menjaga translasi dan hilangnya bayangan tetap selaras di kedua preset (di `default`, `buildPressEffect` mengecilkan skala ke `0.97` dan `resolveShadows` mempertahankan daftar bayangan dasar).
+Di Neobrutalism, menekan kontrol primer menggeser widget mengisi offset ketika bayangannya hilang. Memanggil `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed){:dart}` bersama `theme.buildPressEffect(...){:dart}` menjaga translasi dan hilangnya bayangan tetap selaras di kedua preset (dalam Default, `sm` datar dan `buildPressEffect` mengecilkan skala ke `0.97`).
 
 ## 3. Penggunaan di Flutter
 

@@ -14,6 +14,14 @@ export interface TokenDocsCopy {
   colors: {
     semanticTab: string;
     partsTab: string;
+    semanticHelp: string;
+    partsHelp: string;
+    specimenTitle: string;
+    specimenHeading: string;
+    specimenBody: string;
+    specimenAction: string;
+    specimenError: string;
+    pairedWith: string;
     filterPlaceholder: string;
     filterLabel: string;
     noMatches: string;
@@ -58,6 +66,11 @@ export interface TokenDocsCopy {
   shadows: {
     gridLabel: string;
     flatLabel: string;
+    themeFollows: string;
+    tierUse: {
+      default: readonly [string, string, string, string, string, string];
+      neobrutalism: readonly [string, string, string, string, string, string];
+    };
     pressLabel: string;
     pressHint: string;
     pressedState: string;
@@ -82,10 +95,20 @@ export interface TokenDocsCopy {
   breakpoints: {
     rulerLabel: string;
     currentViewport: string;
+    simulatedWidth: string;
+    exploreWidths: string;
+    liveWindow: string;
+    baseRange: string;
+    minimumWidth: string;
+    activeRange: string;
     fluidBand: string;
     markersLabel: string;
     separatorMarker: string;
     sidebarMarker: string;
+    horizontal: string;
+    vertical: string;
+    collapsed: string;
+    expanded: string;
   };
 }
 
@@ -105,6 +128,16 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     colors: {
       semanticTab: 'Semantic roles',
       partsTab: 'Preset parts',
+      semanticHelp:
+        'Use semantic roles for surfaces, text, and status in your own widgets.',
+      partsHelp:
+        'Use preset parts for built-in control colors that change with the preset.',
+      specimenTitle: 'Roles in a real surface',
+      specimenHeading: 'Account details',
+      specimenBody: 'Review the fields before saving.',
+      specimenAction: 'Save changes',
+      specimenError: 'An email address is required.',
+      pairedWith: 'with',
       filterPlaceholder: 'Filter roles or hex...',
       filterLabel: 'Filter color tokens',
       noMatches: 'No matching color tokens.',
@@ -149,6 +182,25 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     shadows: {
       gridLabel: 'Elevation preview',
       flatLabel: 'Flat',
+      themeFollows: 'Preview follows the site light or dark theme.',
+      tierUse: {
+        default: [
+          'Flat base',
+          'Flat control',
+          'Raised surface',
+          'Popover or menu',
+          'Dialog',
+          'Floating sheet',
+        ],
+        neobrutalism: [
+          'Subtle depth',
+          'Pressable control',
+          'Raised card',
+          'Menu or dialog',
+          'Modal',
+          'Floating sheet',
+        ],
+      },
       pressLabel: 'Press effect preview',
       pressHint: 'Hold or press to preview resolveShadows + buildPressEffect.',
       pressedState: 'Pressed',
@@ -173,10 +225,20 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     breakpoints: {
       rulerLabel: 'Breakpoint scale ruler',
       currentViewport: 'Current window width',
+      simulatedWidth: 'Simulated width',
+      exploreWidths: 'Explore widths',
+      liveWindow: 'Current window',
+      baseRange: 'Base',
+      minimumWidth: 'Minimum width',
+      activeRange: 'Active range',
       fluidBand: 'Fluid interpolation zone (640-1024px)',
       markersLabel: 'Built-in switch thresholds',
-      separatorMarker: 'JustSeparator.responsive() flips vertical',
-      sidebarMarker: 'JustSidebar collapses',
+      separatorMarker: 'JustSeparator.responsive()',
+      sidebarMarker: 'JustSidebar',
+      horizontal: 'Horizontal',
+      vertical: 'Vertical',
+      collapsed: 'Collapsed',
+      expanded: 'Expanded',
     },
   },
   id: {
@@ -193,6 +255,16 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     colors: {
       semanticTab: 'Role semantik',
       partsTab: 'Part preset',
+      semanticHelp:
+        'Pakai role semantik untuk surface, teks, dan status di widget buatanmu.',
+      partsHelp:
+        'Pakai part preset untuk warna kontrol bawaan yang berubah mengikuti preset.',
+      specimenTitle: 'Role dalam contoh UI',
+      specimenHeading: 'Detail akun',
+      specimenBody: 'Periksa kolom sebelum menyimpan.',
+      specimenAction: 'Simpan perubahan',
+      specimenError: 'Alamat email wajib diisi.',
+      pairedWith: 'dengan',
       filterPlaceholder: 'Filter role atau hex...',
       filterLabel: 'Filter token warna',
       noMatches: 'Tidak ada token warna yang cocok.',
@@ -237,6 +309,25 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     shadows: {
       gridLabel: 'Preview elevasi',
       flatLabel: 'Datar',
+      themeFollows: 'Preview mengikuti tema terang atau gelap situs.',
+      tierUse: {
+        default: [
+          'Dasar datar',
+          'Kontrol datar',
+          'Surface terangkat',
+          'Popover atau menu',
+          'Dialog',
+          'Sheet melayang',
+        ],
+        neobrutalism: [
+          'Kedalaman halus',
+          'Kontrol tekan',
+          'Kartu terangkat',
+          'Menu atau dialog',
+          'Modal',
+          'Sheet melayang',
+        ],
+      },
       pressLabel: 'Preview efek tekan',
       pressHint:
         'Tekan dan tahan untuk melihat resolveShadows + buildPressEffect.',
@@ -262,10 +353,20 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     breakpoints: {
       rulerLabel: 'Penggaris skala breakpoint',
       currentViewport: 'Lebar jendela saat ini',
+      simulatedWidth: 'Lebar simulasi',
+      exploreWidths: 'Jelajahi lebar',
+      liveWindow: 'Jendela saat ini',
+      baseRange: 'Dasar',
+      minimumWidth: 'Lebar minimum',
+      activeRange: 'Rentang aktif',
       fluidBand: 'Zona interpolasi fluid (640-1024px)',
       markersLabel: 'Ambang perubahan bawaan',
-      separatorMarker: 'JustSeparator.responsive() berubah vertikal',
-      sidebarMarker: 'JustSidebar menciut',
+      separatorMarker: 'JustSeparator.responsive()',
+      sidebarMarker: 'JustSidebar',
+      horizontal: 'Horizontal',
+      vertical: 'Vertikal',
+      collapsed: 'Menciut',
+      expanded: 'Terbuka',
     },
   },
   cn: {
@@ -282,6 +383,14 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     colors: {
       semanticTab: '语义角色',
       partsTab: '预设部件',
+      semanticHelp: '语义角色用于自定义组件的表面、文字和状态。',
+      partsHelp: '预设部件用于随预设变化的内置控件颜色。',
+      specimenTitle: '实际界面中的颜色角色',
+      specimenHeading: '账户信息',
+      specimenBody: '保存前请检查字段。',
+      specimenAction: '保存更改',
+      specimenError: '请输入电子邮箱地址。',
+      pairedWith: '与',
       filterPlaceholder: '筛选角色或色值...',
       filterLabel: '筛选颜色令牌',
       noMatches: '没有匹配的颜色令牌。',
@@ -326,6 +435,25 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     shadows: {
       gridLabel: '层级阴影预览',
       flatLabel: '平面',
+      themeFollows: '预览跟随网站的浅色或深色主题。',
+      tierUse: {
+        default: [
+          '平面底层',
+          '平面控件',
+          '抬升表面',
+          '气泡框或菜单',
+          '对话框',
+          '浮动抽屉',
+        ],
+        neobrutalism: [
+          '轻微层次',
+          '可按压控件',
+          '抬升卡片',
+          '菜单或对话框',
+          '模态窗口',
+          '浮动抽屉',
+        ],
+      },
       pressLabel: '按压效果预览',
       pressHint: '按住以预览 resolveShadows 与 buildPressEffect。',
       pressedState: '按压中',
@@ -350,10 +478,20 @@ export const tokenDocsTranslations: Record<Locale, TokenDocsCopy> = {
     breakpoints: {
       rulerLabel: '断点比例标尺',
       currentViewport: '当前窗口宽度',
+      simulatedWidth: '模拟宽度',
+      exploreWidths: '探索宽度',
+      liveWindow: '当前窗口',
+      baseRange: '基础',
+      minimumWidth: '最小宽度',
+      activeRange: '当前区间',
       fluidBand: '流式插值区间 (640-1024px)',
       markersLabel: '内置切换阈值',
-      separatorMarker: 'JustSeparator.responsive() 切换为垂直',
-      sidebarMarker: 'JustSidebar 自动折叠',
+      separatorMarker: 'JustSeparator.responsive()',
+      sidebarMarker: 'JustSidebar',
+      horizontal: '水平',
+      vertical: '垂直',
+      collapsed: '已折叠',
+      expanded: '已展开',
     },
   },
 };

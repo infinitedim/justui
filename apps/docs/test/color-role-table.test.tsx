@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ColorRoleTable } from '@/components/docs/color-role-table';
+import { ColorRoleSpecimen } from '@/components/docs/tokens/color-role-specimen';
 import { tokenDocsTranslations } from '@/lib/constants/token-docs-translations';
 import { parts, roles } from '@/lib/tokens.generated';
 
@@ -29,6 +30,15 @@ function hasRole(role: string): role is keyof typeof roles.dark {
 }
 
 describe('ColorRoleTable semantic roles', () => {
+  it('shows the same annotated UI in light and dark modes', () => {
+    render(<ColorRoleSpecimen lang="en" />);
+    expect(screen.getByText('Roles in a real surface')).toBeInTheDocument();
+    expect(screen.getAllByText('Account details')).toHaveLength(2);
+    expect(screen.getAllByText('An email address is required.')).toHaveLength(
+      2
+    );
+  });
+
   it('keeps the scroll region reachable and exposes every role in both modes', () => {
     render(<ColorRoleTable />);
     const region = screen.getByRole('region', {
@@ -59,6 +69,9 @@ describe('ColorRoleTable semantic roles', () => {
       '14.30:1'
     );
     expect(headers.get('textPrimary')?.closest('tr')).toHaveTextContent(
+      /14\.30:1 with [a-zA-Z]+/
+    );
+    expect(headers.get('textPrimary')?.closest('tr')).toHaveTextContent(
       '9.98:1'
     );
     expect(headers.get('scrim')?.closest('tr')).toHaveTextContent(
@@ -68,6 +81,17 @@ describe('ColorRoleTable semantic roles', () => {
       expect(within(table).getByText(label)).toBeInTheDocument();
     }
     expect(within(table).queryByText('other')).not.toBeInTheDocument();
+  });
+
+  it('explains when to use semantic roles or preset parts', () => {
+    render(<ColorRoleTable />);
+    expect(
+      screen.getByText(tokenDocsTranslations.en.colors.semanticHelp)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Preset parts' }));
+    expect(
+      screen.getByText(tokenDocsTranslations.en.colors.partsHelp)
+    ).toBeInTheDocument();
   });
 });
 

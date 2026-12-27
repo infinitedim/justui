@@ -25,12 +25,13 @@ export interface ShadowsPreviewProps {
 
 interface ShadowCardProps {
   token: ShadowToken;
+  usage: string;
   preset: JustUIPreset;
   isDark: boolean;
   t: TokenDocsCopy;
 }
 
-function ShadowCard({ token, preset, isDark, t }: ShadowCardProps) {
+function ShadowCard({ token, usage, preset, isDark, t }: ShadowCardProps) {
   const tokenName = `shadows.${token.name}`;
   const neobrutal = preset === 'neobrutalism';
   const boxShadow = shadowCss(
@@ -65,7 +66,10 @@ function ShadowCard({ token, preset, isDark, t }: ShadowCardProps) {
           <span>{tokenName}</span>
         </TokenCopyButton>
       </div>
-      <span className="text-secondary text-xs tabular-nums">{specLabel}</span>
+      <div className="flex flex-col gap-1">
+        <span className="text-foreground text-xs">{usage}</span>
+        <span className="text-secondary text-xs tabular-nums">{specLabel}</span>
+      </div>
     </div>
   );
 }
@@ -81,7 +85,7 @@ function PressDemo({ preset, isDark, t }: PressDemoProps) {
   const [holding, setHolding] = useState(false);
   const isPressed = pressed || holding;
   const neobrutal = preset === 'neobrutalism';
-  const restShadow = shadowCss(preset, isDark, 4, 4);
+  const restShadow = shadowCss(preset, isDark, null, 4);
   const activeShadow = neobrutal ? 'none' : restShadow;
   const transform = isPressed
     ? neobrutal
@@ -154,6 +158,12 @@ export function ShadowsPreview({ lang = 'en' }: ShadowsPreviewProps) {
         }
         className="w-full sm:w-64"
       />
+      <p className="text-secondary text-xs">
+        {t.shadows.themeFollows}{' '}
+        <strong className="text-foreground font-medium">
+          {isDark ? t.colors.dark : t.colors.light}
+        </strong>
+      </p>
 
       <div className="ink-paper">
         <div
@@ -167,10 +177,11 @@ export function ShadowsPreview({ lang = 'en' }: ShadowsPreviewProps) {
             aria-label={t.shadows.gridLabel}
             className="grid grid-cols-2 gap-5 sm:grid-cols-3"
           >
-            {SHADOW_TOKENS.map((token) => (
+            {SHADOW_TOKENS.map((token, index) => (
               <ShadowCard
                 key={token.name}
                 token={token}
+                usage={t.shadows.tierUse[preset][index] ?? ''}
                 preset={preset}
                 isDark={isDark}
                 t={t}

@@ -12,6 +12,7 @@ import {
 } from '@/components/docs/guides';
 import { ComponentPlayground } from '@/components/docs/playground/component-playground';
 import { BreakpointsPreview } from '@/components/docs/tokens/breakpoints-preview';
+import { ColorRoleSpecimen } from '@/components/docs/tokens/color-role-specimen';
 import { MotionPreview } from '@/components/docs/tokens/motion-preview';
 import { MotionProfilesTable } from '@/components/docs/tokens/motion-profiles-table';
 import { RadiusPreview } from '@/components/docs/tokens/radius-preview';
@@ -69,6 +70,7 @@ export const mdxComponents = {
   ComponentPlayground,
   CheckoutDemo,
   ColorRoleTable,
+  ColorRoleSpecimen,
   TypographyPreview,
   SpacingPreview,
   SpacingInsetsDemo,

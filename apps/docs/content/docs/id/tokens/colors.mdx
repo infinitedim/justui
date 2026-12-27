@@ -12,20 +12,7 @@ Pada mode terang, Ink and Paper memakai warna kertas hangat (`#fbfaf8`) dan tint
 - **Interaksi:** padukan `inverse` dengan `onInverse` untuk penekanan dengan isian, dan gunakan `selection` untuk konten yang dipilih. Ambil warna tombol dan kontrol khusus preset dari `theme.presetTokens.resolveParts(theme.colors){:dart}`.
 - **Status:** padukan `error`, `success`, atau `warning` dengan ikon dan label. Gunakan tint yang sesuai sebagai latar. Konten informasi memakai role netral.
 
-## Referensi tint warm
-
-Setiap rasio menunjukkan kontras terendah dari pasangan warna depan dan latar yang melibatkan role tersebut. Target bawaan adalah 7:1 untuk teks yang perlu dibaca dan 3:1 untuk batas kontrol dan indikator fokus. Teks nonaktif, pemisah halus, dan scrim tidak punya pasangan wajib.
-
-<ColorRoleTable
-  lang="id"
-  labels={{
-    role: 'Role',
-    light: 'Terang',
-    dark: 'Gelap',
-    contrast: 'Kontras terendah dalam pasangan',
-    noRule: 'Tanpa pasangan yang ditetapkan',
-  }}
-/>
+<ColorRoleSpecimen lang="id" />
 
 ## Gunakan role di Flutter
 
@@ -59,6 +46,21 @@ class SurfaceBanner extends StatelessWidget {
   }
 }
 ```
+
+## Role warna dan kontras
+
+Setiap rasio menunjukkan kontras terendah dari pasangan warna depan dan latar yang melibatkan role tersebut. Target bawaan adalah 7:1 untuk teks yang perlu dibaca dan 3:1 untuk batas kontrol dan indikator fokus. Teks nonaktif, pemisah halus, dan scrim tidak punya pasangan wajib.
+
+<ColorRoleTable
+  lang="id"
+  labels={{
+    role: 'Role',
+    light: 'Terang',
+    dark: 'Gelap',
+    contrast: 'Kontras terendah dalam pasangan',
+    noRule: 'Tanpa pasangan yang ditetapkan',
+  }}
+/>
 
 ## Periksa kombinasi kustom
 

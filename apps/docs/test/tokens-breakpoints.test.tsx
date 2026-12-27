@@ -36,7 +36,9 @@ describe('BreakpointsPreview', () => {
       const card = btn.parentElement;
       expect(card).not.toBeNull();
       if (card) {
-        expect(within(card).getByText(`${token.width}px`)).toBeInTheDocument();
+        expect(
+          within(card).getByText(`Minimum width: ${token.width}px`)
+        ).toBeInTheDocument();
       }
     }
   });
@@ -57,6 +59,47 @@ describe('BreakpointsPreview', () => {
     ).toBeInTheDocument();
   });
 
+  it('marks sidebar auto-collapse only through the inclusive 768px threshold', () => {
+    setViewportWidth(360);
+    render(<BreakpointsPreview />);
+    const label = tokenDocsTranslations.en.breakpoints.sidebarMarker;
+    const marker = screen
+      .getByText(label)
+      .closest('li')
+      ?.querySelector('[aria-hidden]');
+    expect(marker).toHaveClass('bg-inverse');
+
+    setViewportWidth(768);
+    expect(marker).toHaveClass('bg-inverse');
+
+    setViewportWidth(769);
+    expect(marker).not.toHaveClass('bg-inverse');
+  });
+});
+
+describe('BreakpointsPreview width simulation', () => {
+  it('lets readers explore width ranges and return to the live window', () => {
+    setViewportWidth(360);
+    render(<BreakpointsPreview />);
+    const copy = tokenDocsTranslations.en.breakpoints;
+    const choices = screen.getByRole('group', { name: copy.exploreWidths });
+
+    act(() => {
+      within(choices).getByRole('button', { name: '640px' }).click();
+    });
+    expect(
+      screen.getByRole('meter', { name: copy.simulatedWidth })
+    ).toHaveAttribute('aria-valuenow', '640');
+    expect(screen.getByText('sm: 640-767px')).toBeInTheDocument();
+
+    act(() => {
+      within(choices).getByRole('button', { name: copy.liveWindow }).click();
+    });
+    expect(
+      screen.getByRole('meter', { name: copy.currentViewport })
+    ).toHaveAttribute('aria-valuenow', '360');
+  });
+
   it('updates live viewport indicator on resize and clamps markers above 1536px', () => {
     setViewportWidth(800);
     render(<BreakpointsPreview />);
@@ -66,13 +109,13 @@ describe('BreakpointsPreview', () => {
     expect(meter).toHaveAttribute('aria-valuenow', '800');
     expect(meter).toHaveAttribute('data-clamped', 'false');
     expect(screen.getByText('800px')).toBeInTheDocument();
-    expect(screen.getByText('>= md')).toBeInTheDocument();
+    expect(screen.getByText('md: 768-1023px')).toBeInTheDocument();
 
     setViewportWidth(500);
     expect(meter).toHaveAttribute('aria-valuenow', '500');
     expect(meter).toHaveAttribute('data-clamped', 'false');
     expect(screen.getByText('500px')).toBeInTheDocument();
-    expect(screen.getByText('< sm')).toBeInTheDocument();
+    expect(screen.getByText('Base: 0-639px')).toBeInTheDocument();
 
     setViewportWidth(1920);
     expect(meter).toHaveAttribute('aria-valuenow', '1536');
@@ -80,7 +123,7 @@ describe('BreakpointsPreview', () => {
     expect(meter).toHaveStyle({ left: '100%' });
     expect(screen.getByText('1920px')).toBeInTheDocument();
     expect(screen.getByText('(> 1536px)')).toBeInTheDocument();
-    expect(screen.getByText('>= xxl')).toBeInTheDocument();
+    expect(screen.getByText('xxl: 1536px+')).toBeInTheDocument();
 
     const xxlBtn = screen.getByRole('button', {
       name: /JustBreakpoints\.xxl/,

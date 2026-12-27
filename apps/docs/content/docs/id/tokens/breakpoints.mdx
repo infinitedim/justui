@@ -3,19 +3,13 @@ title: Breakpoints
 description: Konstanta batas lebar layar di JustBreakpoints lengkap dengan contoh LayoutBuilder dan MediaQuery.
 ---
 
-`JustBreakpoints{:dart}` mendefinisikan lima ambang lebar waktu kompilasi (`const double{:dart}`) agar tata letak dan skema token fluid berpindah pada ukuran yang konsisten.
+`JustBreakpoints{:dart}` mendefinisikan lima batas lebar minimum yang inklusif. Bandingkan dengan logical pixel Flutter dari `LayoutBuilder{:dart}` atau `MediaQuery.sizeOf(context){:dart}`, bukan resolusi fisik perangkat. Penggaris di bawah memakai CSS pixel browser sebagai ilustrasi.
 
 ## 1. Skala Breakpoint (`JustBreakpoints{:dart}`)
 
 <BreakpointsPreview lang="id" />
 
-| Token | Lebar       | Viewport Umum                               |
-| :---- | :---------- | :------------------------------------------ |
-| `sm`  | `640.0` px  | Mobile lanskap atau tablet kecil            |
-| `md`  | `768.0` px  | Tablet potret                               |
-| `lg`  | `1024.0` px | Tablet lanskap atau jendela desktop standar |
-| `xl`  | `1280.0` px | Monitor desktop lebar                       |
-| `xxl` | `1536.0` px | Layar besar atau resolusi tinggi            |
+Lebar di bawah `sm` memakai rentang dasar. Pilih breakpoint berdasarkan ruang yang tersedia untuk widget, bukan nama perangkat. Gunakan tombol lebar untuk melihat perubahan pada tiap batas.
 
 Skema spacing fluid (`FluidSpacingScheme{:dart}`), radius fluid (`FluidRadiusScheme{:dart}`), dan fluid typography (`JustFluidTypo{:dart}`) melakukan interpolasi linear antara `640.0` px (`sm`) dan `1024.0` px (`lg`).
 

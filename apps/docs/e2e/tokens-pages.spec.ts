@@ -102,6 +102,13 @@ test.describe('Tokens docs pages', () => {
     await expect(
       page.getByRole('meter', { name: /Current window width/i })
     ).toHaveAttribute('aria-valuenow', '1280');
+    await page.getByRole('button', { name: '768px' }).click();
+    await expect(
+      page.getByRole('meter', { name: /Simulated width/i })
+    ).toHaveAttribute('aria-valuenow', '768');
+    await expect(
+      page.getByText('md: 768-1023px', { exact: true })
+    ).toBeVisible();
   });
 });
 

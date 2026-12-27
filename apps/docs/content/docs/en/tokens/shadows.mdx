@@ -7,35 +7,41 @@ JustUI models elevation through `JustShadowScheme{:dart}` and picks the scheme a
 
 <ShadowsPreview lang="en" />
 
+## Choose a tier
+
+- In Default, `xs` and `sm` stay flat. Start with `context.justShadows.md{:dart}` for a raised surface; use larger tiers when an overlay needs more separation.
+- In Neobrutalism, `sm` is the 4 dp offset for a primary pressable control. Use `md` and above for raised surfaces and overlays.
+- The press demo uses `sm` in both presets. Default scales a flat control; Neobrutalism moves the control into its collapsing shadow.
+
 ## 1. Default Preset (`InkShadowScheme{:dart}`)
 
 `InkShadowScheme(colors, brightness){:dart}` derives a single dark-ink layer from `colors.textPrimary` (`#11100f`) at **6% alpha in light mode** and from `JustBrandPalette.inkShadowDark{:dart}` (`#11100f`) at **40% alpha in dark mode**, matching CSS `--ip-ink-shadow` (`--just-opposite-ink`). Levels `xs` and `sm` are flat (`const <BoxShadow>[]{:dart}`). For `md` through `xxl`, `blurRadius` equals `2x` elevation with `spreadRadius: 0.0`.
 
-| Tier  | Elevation | Offset `(x, y)` | Blur      | Spread   | Light | Dark  |
-| :---- | :-------- | :-------------- | :-------- | :------- | :---- | :---- |
-| `xs`  | Flat      | None            | -         | -        | -     | -     |
-| `sm`  | Flat      | None            | -         | -        | -     | -     |
-| `md`  | `4.0` dp  | `(0.0, 4.0)`    | `8.0` dp  | `0.0` dp | `6%`  | `40%` |
-| `lg`  | `10.0` dp | `(0.0, 10.0)`   | `20.0` dp | `0.0` dp | `6%`  | `40%` |
-| `xl`  | `20.0` dp | `(0.0, 20.0)`   | `40.0` dp | `0.0` dp | `6%`  | `40%` |
-| `xxl` | `25.0` dp | `(0.0, 25.0)`   | `50.0` dp | `0.0` dp | `6%`  | `40%` |
+| Tier  | Use             | Offset         | Blur      |
+| :---- | :-------------- | :------------- | :-------- |
+| `xs`  | Flat base       | None           | -         |
+| `sm`  | Flat control    | None           | -         |
+| `md`  | Raised surface  | `4.0` dp down  | `8.0` dp  |
+| `lg`  | Popover or menu | `10.0` dp down | `20.0` dp |
+| `xl`  | Dialog          | `20.0` dp down | `40.0` dp |
+| `xxl` | Floating sheet  | `25.0` dp down | `50.0` dp |
 
 Static compile-time equivalents also exist in `JustShadows{:dart}` (`xs`..`xxl` with `JustBrandPalette.inkShadowLight{:dart}` and `xsDark`..`xxlDark` with `JustBrandPalette.inkShadowDark{:dart}`, both based on `n174` `#11100f`).
 
 ## 2. Neobrutalism Preset
 
-`NeobrutalismShadowScheme{:dart}` paints solid ink offset shadows with zero blur. When created by `NeobrutalismPresetTokens{:dart}`, `shadowColor` comes from `colors.textPrimary`; direct construction defaults to `JustBrandPalette.n174{:dart}`.
+`NeobrutalismShadowScheme{:dart}` paints solid ink offset shadows with zero blur and zero spread. When created by `NeobrutalismPresetTokens{:dart}`, `shadowColor` comes from `colors.textPrimary`; direct construction defaults to `JustBrandPalette.n174{:dart}`.
 
-| Tier  | Offset `(x, y)`   | Blur     | Spread   | Role / Use                 |
-| :---- | :---------------- | :------- | :------- | :------------------------- |
-| `xs`  | `(2.0, 2.0)` dp   | `0.0` dp | `0.0` dp | Subtle secondary depth     |
-| `sm`  | `(4.0, 4.0)` dp   | `0.0` dp | `0.0` dp | Rule A primary controls    |
-| `md`  | `(6.0, 6.0)` dp   | `0.0` dp | `0.0` dp | Raised cards and popovers  |
-| `lg`  | `(8.0, 8.0)` dp   | `0.0` dp | `0.0` dp | Menus and dialogs          |
-| `xl`  | `(10.0, 10.0)` dp | `0.0` dp | `0.0` dp | Modals                     |
-| `xxl` | `(12.0, 12.0)` dp | `0.0` dp | `0.0` dp | Floating sheets and toasts |
+| Tier  | Use                        | Offset            |
+| :---- | :------------------------- | :---------------- |
+| `xs`  | Subtle secondary depth     | `(2.0, 2.0)` dp   |
+| `sm`  | Primary pressable control  | `(4.0, 4.0)` dp   |
+| `md`  | Raised cards and popovers  | `(6.0, 6.0)` dp   |
+| `lg`  | Menus and dialogs          | `(8.0, 8.0)` dp   |
+| `xl`  | Modals                     | `(10.0, 10.0)` dp |
+| `xxl` | Floating sheets and toasts | `(12.0, 12.0)` dp |
 
-Under Neobrutalism, pressing a Rule A control translates it into the shadow offset as the shadow collapses. Calling `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed){:dart}` together with `theme.buildPressEffect(...){:dart}` keeps translation and shadow collapse aligned in both presets (in `default`, `buildPressEffect` scales to `0.97` and `resolveShadows` preserves the base shadow list).
+Under Neobrutalism, pressing a primary control translates it into the shadow offset as the shadow collapses. Calling `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed){:dart}` together with `theme.buildPressEffect(...){:dart}` keeps translation and shadow collapse aligned in both presets (in Default, `sm` is flat and `buildPressEffect` scales to `0.97`).
 
 ## 3. Usage in Flutter
 

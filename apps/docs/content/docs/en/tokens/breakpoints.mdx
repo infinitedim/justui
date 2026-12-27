@@ -3,19 +3,13 @@ title: Breakpoints
 description: Screen width breakpoint constants in JustBreakpoints with LayoutBuilder and MediaQuery examples.
 ---
 
-`JustBreakpoints{:dart}` defines five compile-time width thresholds (`const double{:dart}`) so layouts and fluid token schemes switch at consistent sizes.
+`JustBreakpoints{:dart}` defines five inclusive minimum widths for layout changes. Compare them with Flutter logical pixels from `LayoutBuilder{:dart}` or `MediaQuery.sizeOf(context){:dart}`, not a device's physical resolution. The ruler below reads browser CSS pixels as an illustration.
 
 ## 1. Breakpoint Scale (`JustBreakpoints{:dart}`)
 
 <BreakpointsPreview lang="en" />
 
-| Token | Width       | Typical Viewport                              |
-| :---- | :---------- | :-------------------------------------------- |
-| `sm`  | `640.0` px  | Mobile landscape or small tablets             |
-| `md`  | `768.0` px  | Portrait tablets                              |
-| `lg`  | `1024.0` px | Landscape tablets or standard desktop windows |
-| `xl`  | `1280.0` px | Wide desktop monitors                         |
-| `xxl` | `1536.0` px | Large or high-resolution displays             |
+Widths below `sm` use the base range. Choose a breakpoint from the space available to the widget, not from a device name. Use the width buttons to inspect what changes at each threshold.
 
 Fluid spacing (`FluidSpacingScheme{:dart}`), fluid radius (`FluidRadiusScheme{:dart}`), and fluid typography (`JustFluidTypo{:dart}`) interpolate linearly between `640.0` px (`sm`) and `1024.0` px (`lg`).
 

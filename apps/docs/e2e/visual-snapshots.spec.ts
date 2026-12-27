@@ -27,9 +27,12 @@ const HYDRATED_CHECKS = {
     page.getByRole('heading', { level: 1, name: 'Button', exact: true }),
   colors: (page: Page) =>
     page.getByRole('searchbox', { name: 'Filter color tokens' }),
+  shadows: (page: Page) =>
+    page.getByRole('group', { name: 'Elevation preview' }),
   radius: (page: Page) => page.getByRole('table').first(),
   motion: (page: Page) => page.getByRole('table').first(),
-  breakpoints: (page: Page) => page.getByRole('table').first(),
+  breakpoints: (page: Page) =>
+    page.getByRole('meter', { name: 'Current window width' }),
   migration: (page: Page) =>
     page.getByRole('heading', { level: 1, name: 'Migrate to Ink and Paper' }),
   components: (page: Page) =>
@@ -55,6 +58,11 @@ const SNAPSHOT_PAGES = [
     path: '/en/docs/tokens/colors',
     widths: [360, 768, 1280],
   },
+  {
+    name: 'shadows',
+    path: '/en/docs/tokens/shadows',
+    widths: [360, 1280],
+  },
   { name: 'radius', path: '/en/docs/tokens/radius', widths: [1280] },
   { name: 'motion', path: '/en/docs/tokens/motion', widths: [1280] },
   {
@@ -75,6 +83,7 @@ const VIEWPORT_ONLY_PAGES = new Set([
   'radius',
   'motion',
   'breakpoints',
+  'shadows',
 ]);
 
 test.describe('Visual Regression Snapshots', () => {

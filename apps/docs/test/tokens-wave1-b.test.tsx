@@ -71,6 +71,7 @@ describe('ShadowsPreview', () => {
       ).toBeInTheDocument();
     }
     expect(within(grid).getAllByText(en.shadows.flatLabel)).toHaveLength(2);
+    expect(within(grid).getByText(en.shadows.tierUse.default[1])).toBeVisible();
     expect(within(grid).getByText('e4 / 8px blur')).toBeInTheDocument();
 
     const mdCard = within(grid)
@@ -81,6 +82,12 @@ describe('ShadowsPreview', () => {
     });
 
     fireEvent.click(screen.getByRole('radio', { name: en.neoPreset }));
+    expect(
+      within(grid).getByText(en.shadows.tierUse.neobrutalism[1])
+    ).toBeVisible();
+    expect(
+      within(grid).queryByText(en.shadows.tierUse.default[1])
+    ).not.toBeInTheDocument();
     expect(within(grid).getByText('6px / 0px blur')).toBeInTheDocument();
     expect(within(grid).getByText('12px / 0px blur')).toBeInTheDocument();
     expect(mdCard).toHaveStyle({
@@ -109,6 +116,14 @@ describe('ShadowsPreview', () => {
 });
 
 describe('ShadowsPreview interactions and locale', () => {
+  it('uses the documented flat shadows.sm tier for the default press demo', () => {
+    render(<ShadowsPreview />);
+    const button = screen.getByRole('button', {
+      name: tokenDocsTranslations.en.shadows.pressLabel,
+    });
+    expect(button).toHaveStyle({ boxShadow: 'none' });
+  });
+
   it('toggles pressable demo state and applies preset-specific press transform', () => {
     render(<ShadowsPreview />);
     const en = tokenDocsTranslations.en;
@@ -124,7 +139,7 @@ describe('ShadowsPreview interactions and locale', () => {
     expect(status).toHaveTextContent(en.shadows.pressedState);
     expect(button).toHaveStyle({
       transform: 'scale(0.97)',
-      boxShadow: '0 4px 8px 0 rgba(17, 16, 15, 0.06)',
+      boxShadow: 'none',
     });
     fireEvent.pointerUp(button);
     expect(status).toHaveTextContent(en.shadows.restState);

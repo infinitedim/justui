@@ -1,5 +1,3 @@
-import type { CSSProperties } from 'react';
-import { TokenCopyButton } from '@/components/docs/tokens/token-copy-button';
 import type { TokenDocsCopy } from '@/lib/constants/token-docs-translations';
 import { contrastRules, parts, roles } from '@/lib/tokens.generated';
 
@@ -40,13 +38,6 @@ export interface TokenGroup {
   entries: Array<TokenEntry>;
 }
 
-const CHECKER: CSSProperties = {
-  backgroundImage:
-    'linear-gradient(45deg, rgba(128,128,128,0.24) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.24) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.24) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.24) 75%)',
-  backgroundSize: '8px 8px',
-  backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0',
-};
-
 const ROLE_GROUPS: ReadonlyArray<readonly [GroupId, ReadonlyArray<Role>]> = [
   ['surfaces', ['canvas', 'surface', 'raised', 'sunken', 'hoverFill', 'scrim']],
   [
@@ -82,8 +73,6 @@ const ROLE_GROUPS: ReadonlyArray<readonly [GroupId, ReadonlyArray<Role>]> = [
 const isRole = (v: string): v is Role => Object.hasOwn(roles.light, v);
 const isPart = (v: string): v is PartName =>
   Object.hasOwn(parts.default.light, v);
-const isAlpha = (c: string): boolean =>
-  c.startsWith('rgba(') || c === 'transparent';
 const hit = (q: string, vals: ReadonlyArray<string>) =>
   !q || vals.some((v) => v.toLowerCase().includes(q));
 
@@ -105,26 +94,40 @@ for (const { fg, on } of contrastRules) {
   }
 }
 
-export function minimumRatio(role: Role, mode: Mode): string | undefined {
+function minimumContrast(
+  role: Role,
+  mode: Mode
+): { ratio: string; pair: Role } | undefined {
   const pairs = rulesByRole.get(role);
   if (!pairs?.length) return;
   const base = luminance(roles[mode][role]);
-  const ratios = pairs.map((p) => {
-    const adj = luminance(roles[mode][p]);
-    return (Math.max(base, adj) + 0.05) / (Math.min(base, adj) + 0.05);
+  const results = pairs.map((pair) => {
+    const adjacent = luminance(roles[mode][pair]);
+    const ratio =
+      (Math.max(base, adjacent) + 0.05) / (Math.min(base, adjacent) + 0.05);
+    return { ratio, pair };
   });
-  return Math.min(...ratios).toFixed(2);
+  const minimum = results.reduce((a, b) => (a.ratio <= b.ratio ? a : b));
+  return { ratio: minimum.ratio.toFixed(2), pair: minimum.pair };
 }
 
-const toEntry = (role: Role, noRule: string): TokenEntry => {
-  const l = minimumRatio(role, 'light');
-  const d = minimumRatio(role, 'dark');
+export function minimumRatio(role: Role, mode: Mode): string | undefined {
+  return minimumContrast(role, mode)?.ratio;
+}
+
+const toEntry = (
+  role: Role,
+  noRule: string,
+  pairedWith: string
+): TokenEntry => {
+  const light = minimumContrast(role, 'light');
+  const dark = minimumContrast(role, 'dark');
   return {
     id: role,
     light: roles.light[role],
     dark: roles.dark[role],
-    lightMeta: l ? `${l}:1` : noRule,
-    darkMeta: d ? `${d}:1` : noRule,
+    lightMeta: light ? `${light.ratio}:1 ${pairedWith} ${light.pair}` : noRule,
+    darkMeta: dark ? `${dark.ratio}:1 ${pairedWith} ${dark.pair}` : noRule,
     dart: `context.justColors.${role}`,
   };
 };
@@ -132,7 +135,8 @@ const toEntry = (role: Role, noRule: string): TokenEntry => {
 export function buildRoleGroups(
   labels: Record<GroupId, string>,
   rawQuery: string,
-  noRule: string
+  noRule: string,
+  pairedWith: string
 ): Array<TokenGroup> {
   const q = rawQuery.trim().toLowerCase();
   const seen = new Set<Role>();
@@ -142,7 +146,7 @@ export function buildRoleGroups(
     return {
       id,
       label: labels[id],
-      entries: list.filter(match).map((r) => toEntry(r, noRule)),
+      entries: list.filter(match).map((r) => toEntry(r, noRule, pairedWith)),
     };
   }).filter((g) => g.entries.length > 0);
   const extra = Object.keys(roles.light)
@@ -152,7 +156,7 @@ export function buildRoleGroups(
     out.push({
       id: 'other',
       label: 'other',
-      entries: extra.map((r) => toEntry(r, noRule)),
+      entries: extra.map((r) => toEntry(r, noRule, pairedWith)),
     });
   return out;
 }
@@ -172,74 +176,4 @@ export function buildPartGroups(
       dart: `theme.presetTokens.resolveParts(theme.colors).${p}`,
     }));
   return entries.length ? [{ id: preset, entries }] : [];
-}
-
-const SWATCH =
-  'border-border-subtle inline-block size-4 shrink-0 overflow-hidden rounded-(--just-radius-sm) border align-middle';
-
-export function TokenValue({
-  color,
-  meta,
-  copy,
-}: {
-  color: string;
-  meta?: string;
-  copy: CopyCfg;
-}) {
-  const swatch = isAlpha(color) ? (
-    <span aria-hidden="true" className={SWATCH} style={CHECKER}>
-      <span className="block size-full" style={{ backgroundColor: color }} />
-    </span>
-  ) : (
-    <span
-      aria-hidden="true"
-      className={SWATCH}
-      style={{ backgroundColor: color }}
-    />
-  );
-  return (
-    <div className="flex flex-col items-start gap-0.5">
-      <div className="flex items-center gap-1.5">
-        {swatch}
-        <TokenCopyButton
-          value={color}
-          ariaLabel={`${copy.copyHex}: ${color}`}
-          copiedLabel={copy.copied}
-          failedLabel={copy.copyFailed}
-          className="px-1 py-0"
-        >
-          <code className="text-xs break-all">{color}</code>
-        </TokenCopyButton>
-      </div>
-      {meta ? (
-        <span className="text-tertiary text-xs tabular-nums">{meta}</span>
-      ) : null}
-    </div>
-  );
-}
-
-export function TokenChip({
-  value,
-  label,
-  copy,
-  cls,
-  text,
-}: {
-  value: string;
-  label: string;
-  copy: CopyCfg;
-  cls?: string;
-  text: string;
-}) {
-  return (
-    <TokenCopyButton
-      value={value}
-      ariaLabel={`${label}: ${value}`}
-      copiedLabel={copy.copied}
-      failedLabel={copy.copyFailed}
-      className={cls}
-    >
-      <code>{text}</code>
-    </TokenCopyButton>
-  );
 }
