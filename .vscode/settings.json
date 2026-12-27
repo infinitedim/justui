@@ -1,4 +1,6 @@
 {
   "dart.flutterSdkPath": ".fvm/versions/stable",
-  "tailwindCSS.lint.cssConflict": "ignore"
+  "tailwindCSS.lint.cssConflict": "ignore",
+  "js/ts.experimental.useTsgo": true,
+  "js/ts.tsdk.path": "./node_modules/typescript"
 }
