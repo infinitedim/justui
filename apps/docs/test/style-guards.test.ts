@@ -43,7 +43,7 @@ const COLOR_ALLOWANCES: Array<{
     counts: {
       'components/atoms/status-message/status-message.tsx': 3,
       // Form validation state demo pairs error/success tokens with icons and text.
-      'components/docs/guides/form-validation-demo.tsx': 5,
+      'components/docs/guides/form-validation-fields.tsx': 5,
       'components/docs/just-button-preview.tsx': 2,
       // Invalid editable playground drafts use the documented error border.
       'components/docs/playground/controls.tsx': 1,
