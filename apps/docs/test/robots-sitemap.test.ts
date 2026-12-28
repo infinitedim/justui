@@ -56,7 +56,7 @@ describe('sitemap metadata route', () => {
 
     // Each entry must have lastModified and changeFrequency
     for (const entry of entries) {
-      expect(entry.url).toMatch(/^https:\/\/justui\.vercel\.app\//);
+      expect(entry.url).toMatch(/^https:\/\/justui-dev\.vercel\.app\//);
       expect(entry.lastModified).toBeInstanceOf(Date);
       expect(entry.changeFrequency).toBeDefined();
     }
