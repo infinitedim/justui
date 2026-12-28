@@ -39,8 +39,6 @@ flutter:
     - family: IBMPlexMono
       fonts:
         - asset: assets/fonts/IBMPlexMono-Regular.ttf
-        - asset: assets/fonts/IBMPlexMono-Medium.ttf
-          weight: 500
     # The skwasm renderer always loads a family named Roboto as its default
     # and fetches it from fonts.gstatic.com when the app does not declare
     # one. That request breaks the docs CSP, so Roboto maps to Plus Jakarta
