@@ -1,81 +1,36 @@
 ---
 title: Alur Kerja Copy-Paste & CLI
-description: Bagaimana JustUI mendistribusikan kode sumber komponen yang bisa kamu edit langsung ke proyek Flutter tanpa dependensi pihak ketiga.
+description: Salin Button dan Input ke proyek Flutter kamu, edit kode sumbernya, lalu tinjau pembaruan lewat CLI.
 ---
 
-JustUI menyalin kode sumber komponen langsung ke proyek Flutter kamu, alih-alih mendistribusikannya sebagai paket pub.dev tertutup. Setiap baris kode jadi milik kamu, tanpa dependensi pihak ketiga, dan pembaruan tetap kamu kendalikan lewat CLI `justui`.
+## Pasang Button dan Input [#alur-kerja-cli-justui]
 
-## Mengapa Memilih Model Copy-Paste?
+Jalankan perintah ini di folder yang berisi `pubspec.yaml` proyek Flutter kamu. Kalau sudah ada `justui.config.yaml`, langsung jalankan perintah kedua. Untuk memasang CLI, lihat [Instalasi](../installation).
 
-Terinspirasi dari filosofi **shadcn/ui**, menyalin kode sumber menghindari batasan klasik paket UI eksternal:
-
-### 1. Kepemilikan Penuh atas Kode Sumber
-
-Saat paket pub.dev membatasi layout, transisi, atau styling, kamu biasanya harus membuat wrapper, melakukan fork, atau menunggu pull request diterima. Dengan JustUI, setiap file tinggal di dalam proyek kamu (default `lib/widgets`), sehingga bebas kamu edit, sederhanakan, atau hapus langsung.
-
-### 2. Zero-Dependency Footprint
-
-Paket UI berukuran besar sering menimbulkan dua masalah:
-
-- **Dependency hell**: Konflik versi saat pustaka UI mengunci versi paket (seperti `provider` atau `intl`) yang bentrok dengan aplikasi kamu.
-- **Ukuran binary membengkak**: Kode tambahan ikut masuk ke APK/IPA untuk widget yang tidak pernah dipakai.
-
-Komponen JustUI hanya bergantung pada Flutter SDK (seperti `package:flutter/widgets.dart` dan `package:flutter/painting.dart`) ditambah token lokal (`lib/tokens`) dan core tema (`lib/core`) yang disalin oleh `justui init`.
-
-### 3. Pembaruan yang Terkendali
-
-Pembaruan otomatis paket eksternal tidak akan memberi kejutan breaking change. Kamu memilih sendiri kapan dan komponen mana yang ingin diperbarui lalu meninjau diff lewat CLI.
-
-## Alur Kerja CLI JustUI
-
-CLI `justui` menangani inisialisasi proyek, unduhan rekursif komponen, penulisan ulang impor, dan pelacakan versi.
-
-| Tahap     | Perintah / Modul                     | Hasil                                                               |
-| :-------- | :----------------------------------- | :------------------------------------------------------------------ |
-| `init`    | `justui init --preset default`       | `justui.config.yaml`, `lib/core/theme/just_theme.dart`, font        |
-| `add`     | `justui add button input`            | Kode sumber komponen plus dependensi rekursif (`_shared_pressable`) |
-| `rewrite` | `import_rewriter` + `pubspec_editor` | Impor paket lokal dan entri `pubspec.yaml` opsional                 |
-| `track`   | Header `// justui-meta:`             | Hash SHA-256 remote dan lokal untuk `justui diff` serta update      |
-
-```text
-justui init --> justui add --> import_rewriter + pubspec_editor --> // justui-meta:
+```bash
+justui init --preset default
+justui add button input
 ```
+
+Buka `lib/widgets/button/just_button.dart` dan `lib/widgets/input/just_input.dart` untuk melihat salinan yang bisa kamu edit. Kalau kamu memilih folder lain, cek `components_dir` di `justui.config.yaml`.
 
 <Steps>
 <Step>
 ### Inisialisasi proyek (`justui init`)
 
-Jalankan inisialisasi dari direktori root proyek Flutter kamu:
-
-```bash
-justui init --preset default
-```
-
-1. **Verifikasi proyek**: Memastikan folder saat ini memiliki berkas `pubspec.yaml`.
-2. **Konfigurasi interaktif**: Pilih preset, folder tujuan, dan tint netral lewat prompt. Untuk skrip otomatis, gunakan `--tint warm`, `--tint graphite`, atau `--tint-hue 210`.
-3. **Pembuatan konfigurasi**: Menulis `justui.config.yaml` berisi preferensi folder dan preset kamu.
-4. **Scaffolding tema**: Membuat tema terang dan gelap dengan `JustThemeData.inkAndPaper{:dart}` di `lib/core/theme/just_theme.dart`, menyalin font ke `assets/fonts/`, dan mendaftarkannya di `pubspec.yaml` kecuali kamu memakai `--no-font`.
+Pilih folder dan tint saat diminta. CLI menyimpan pilihan kamu di `justui.config.yaml` dan membuat tema terang dan gelap di `lib/core/theme/just_theme.dart`. CLI juga mendaftarkan font bawaan di `pubspec.yaml` kecuali kamu memakai `--no-font`.
 
 </Step>
 <Step>
 ### Pasang komponen (`justui add`)
 
-Tambahkan satu atau beberapa komponen berdasarkan slug:
-
-```bash
-justui add button input
-```
-
-Menjalankan `justui add` tanpa argumen akan membuka prompt multi-pilih interaktif (navigasi dengan panah, pilih dengan spasi). CLI menghubungi registry resmi lalu mengunduh dependensi secara rekursif (misalnya `icon-button` ikut mengunduh `button` dan helper bersama seperti `_shared_pressable`).
+Masukkan satu atau beberapa nama komponen. Jalankan `justui add` tanpa argumen untuk memilih dari daftar. CLI juga menyalin file yang dibutuhkan tiap komponen, termasuk kode untuk menangani interaksi tekan pada Button.
 
 </Step>
 <Step>
 ### Tulis ulang impor dan perbarui `pubspec.yaml`
 
-Sebelum file ditulis ke disk, dua modul internal CLI memastikan proyek langsung bisa dikompilasi:
-
-- **`import_rewriter`**: Mengalihkan referensi core tema (seperti `theme_provider.dart` atau `theme_data.dart`) ke `package:your_app/core/just_ui_core.dart`, mengarahkan impor token ke `tokens_dir`, dan menyesuaikan path antar-komponen serta helper bersama sesuai `components_dir`, `tokens_dir`, dan `shared_dir` di `justui.config.yaml`.
-- **`pubspec_editor`**: Mendaftarkan dependensi pub.dev opsional di `pubspec.yaml` hanya bila benar-benar dibutuhkan komponen.
+CLI menyesuaikan impor dengan path di proyek kamu. Kalau komponen memerlukan paket yang belum terpasang, CLI meminta konfirmasi sebelum menambahkannya ke `pubspec.yaml`.
 
 </Step>
 <Step>
@@ -96,6 +51,20 @@ CLI menambahkan baris komentar pelacak di bagian atas setiap file komponen:
 
 </Step>
 </Steps>
+
+## Mengapa Memilih Model Copy-Paste?
+
+### 1. Kepemilikan Penuh atas Kode Sumber
+
+Kamu bisa mengubah layout atau animasi tombol langsung di `lib/widgets/button/just_button.dart`. Proyek lain punya salinan masing-masing.
+
+### 2. Dependensi Button dan Input [#2-zero-dependency-footprint]
+
+Button dan Input memakai Flutter SDK serta file yang dibuat oleh `justui init` di folder bawaan `lib/core` dan `lib/tokens`.
+
+### 3. Pembaruan yang Terkendali
+
+Jalankan `justui diff` untuk membandingkan versi lokal dan versi dari registry. Pilih komponen yang mau kamu perbarui lewat `justui update`.
 
 ## Komponen Kustom (`justui create`)
 

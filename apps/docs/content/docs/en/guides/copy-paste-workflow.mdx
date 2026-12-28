@@ -1,81 +1,36 @@
 ---
 title: Copy-Paste Workflow & CLI
-description: How JustUI distributes editable component source into your Flutter project with zero third-party dependencies.
+description: Copy Button and Input into your Flutter project, edit their source files and review updates with the CLI.
 ---
 
-JustUI copies component source code directly into your Flutter project instead of publishing a black-box pub.dev package. You own every line, keep zero third-party dependencies, and choose when to pull updates with the `justui` CLI.
+## Install Button and Input [#justui-cli-workflow]
 
-## Why Choose the Copy-Paste Model?
+Run these commands in the folder that contains your Flutter project's `pubspec.yaml`. If you already have `justui.config.yaml`, skip the first command. To install the CLI, see [Installation](../installation).
 
-Inspired by **shadcn/ui**, copying source code avoids the common trade-offs of external UI packages:
-
-### 1. Full Source Ownership
-
-When a pub.dev package restricts layout, motion, or styling, you usually have to wrap it, fork it, or wait for an upstream pull request. With JustUI, every file lives inside your project (`lib/widgets` by default), so you can edit, simplify, or delete code directly.
-
-### 2. Zero-Dependency Footprint
-
-Bundling large UI packages often introduces two issues:
-
-- **Dependency hell**: Version conflicts when a UI library pins a package (such as `provider` or `intl`) that clashes with your app.
-- **Bloated binaries**: Extra code shipped in APK/IPA builds for widgets you never render.
-
-JustUI components depend only on the Flutter SDK (such as `package:flutter/widgets.dart` and `package:flutter/painting.dart`) plus the local tokens (`lib/tokens`) and theme core (`lib/core`) that `justui init` scaffolds into your project.
-
-### 3. Predictable Updates
-
-Automatic package upgrades cannot introduce surprise breaking changes. You decide which components to update and review diffs manually with the CLI.
-
-## JustUI CLI Workflow
-
-The `justui` CLI handles project setup, recursive component downloads, import rewriting, and version tracking.
-
-| Stage     | Command / Module                     | Output                                                             |
-| :-------- | :----------------------------------- | :----------------------------------------------------------------- |
-| `init`    | `justui init --preset default`       | `justui.config.yaml`, `lib/core/theme/just_theme.dart`, fonts      |
-| `add`     | `justui add button input`            | Component source plus recursive dependencies (`_shared_pressable`) |
-| `rewrite` | `import_rewriter` + `pubspec_editor` | Local package imports and optional `pubspec.yaml` entries          |
-| `track`   | `// justui-meta:` file header        | Remote and local SHA-256 hashes for `justui diff` and updates      |
-
-```text
-justui init --> justui add --> import_rewriter + pubspec_editor --> // justui-meta:
+```bash
+justui init --preset default
+justui add button input
 ```
+
+Open `lib/widgets/button/just_button.dart` and `lib/widgets/input/just_input.dart` to see the copies you can edit. If you chose a different folder, check `components_dir` in `justui.config.yaml`.
 
 <Steps>
 <Step>
 ### Initialize your project (`justui init`)
 
-Run initialization from your Flutter project root:
-
-```bash
-justui init --preset default
-```
-
-1. **Project verification**: Confirms the current directory contains a `pubspec.yaml` file.
-2. **Interactive configuration**: Prompts for preset, target directories, and neutral tint. For scripted setups, pass `--tint warm`, `--tint graphite`, or `--tint-hue 210`.
-3. **Config creation**: Writes `justui.config.yaml` with your directory and preset preferences.
-4. **Theme scaffolding**: Generates both light and dark themes with `JustThemeData.inkAndPaper{:dart}` in `lib/core/theme/just_theme.dart`, copies fonts into `assets/fonts/`, and registers them in `pubspec.yaml` unless you pass `--no-font`.
+Choose the folders and tint when prompted. The CLI saves your settings in `justui.config.yaml` and creates light and dark themes in `lib/core/theme/just_theme.dart`. It also registers the bundled fonts in `pubspec.yaml` unless you pass `--no-font`.
 
 </Step>
 <Step>
 ### Install components (`justui add`)
 
-Add one or more components by slug:
-
-```bash
-justui add button input
-```
-
-Running `justui add` with no arguments opens an interactive multi-select prompt (navigate with arrow keys, toggle with space). The CLI contacts the official registry and downloads dependencies recursively (for example, `icon-button` pulls `button` and shared helpers such as `_shared_pressable`).
+Pass one or more component names. Run `justui add` on its own to pick from a list. The CLI also copies the files each component needs, including the shared press handler for Button.
 
 </Step>
 <Step>
 ### Rewrite imports and update `pubspec.yaml`
 
-Before writing files to disk, two internal CLI modules keep your project compiling cleanly:
-
-- **`import_rewriter`**: Redirects core theme references (such as `theme_provider.dart` or `theme_data.dart`) to `package:your_app/core/just_ui_core.dart`, points token imports to `tokens_dir`, and adjusts inter-component and shared paths to match `components_dir`, `tokens_dir`, and `shared_dir` in `justui.config.yaml`.
-- **`pubspec_editor`**: Registers optional pub.dev dependencies in `pubspec.yaml` only when a component actually requires them.
+The CLI rewrites imports to match your project paths. If a component needs a missing package, the CLI asks before adding it to `pubspec.yaml`.
 
 </Step>
 <Step>
@@ -96,6 +51,20 @@ The CLI prepends a tracking comment to every installed component file:
 
 </Step>
 </Steps>
+
+## Why Choose the Copy-Paste Model?
+
+### 1. Full Source Ownership
+
+Edit a button's layout or animation directly in `lib/widgets/button/just_button.dart`. Other projects keep their own copies.
+
+### 2. Button and Input dependencies [#2-zero-dependency-footprint]
+
+Button and Input use the Flutter SDK and the files that `justui init` creates in `lib/core` and `lib/tokens` by default.
+
+### 3. Predictable Updates
+
+Run `justui diff` to review your edits alongside upstream changes. Choose which components to update with `justui update`.
 
 ## Custom Components (`justui create`)
 

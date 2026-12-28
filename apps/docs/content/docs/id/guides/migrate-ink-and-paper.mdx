@@ -13,28 +13,40 @@ Pasang versi CLI yang menyertakan Ink and Paper. Di branch bersih pada proyek Fl
 
 <Steps>
   <Step>
+    ### Buat file core dan token baru
+
     Buat proyek Flutter sementara dengan nama paket dari `pubspec.yaml` proyek
     kamu. Jalankan `justui init -y` di sana dengan preset, tint, serta
     pengaturan `--components-dir`, `--tokens-dir`, dan `--dart-target` yang
     sama. Kalau `justui.config.yaml` sudah ada, `init` membiarkan proyek apa
     adanya.
+
   </Step>
   <Step>
+    ### Terapkan ulang perubahan lokal
+
     Bandingkan core dan token baru dengan salinan kamu. Masukkan file terbaru
     dan terapkan ulang perubahan lokal, termasuk pengaturan tema awal dan
     registrasi tema komponen. Pertahankan path dan pengaturan kustom kamu, lalu
     perbarui `registry_url` resmi lama ke URL resmi berversi (tetap pertahankan
     registry kustom yang kamu pilih).
+
   </Step>
   <Step>
+    ### Cek entri font di `pubspec.yaml`
+
     Gabungkan aset font dan entri `flutter.fonts` ke `pubspec.yaml` kamu tanpa
     menghapus aset yang sudah ada. Kalau kamu mengelola font sendiri, pakai
     `--no-font` saat menyiapkan proyek sementara.
+
   </Step>
   <Step>
+    ### Perbarui dan periksa komponen terpasang
+
     Di proyek asli, jalankan `justui diff` untuk meninjau perubahan pada
     komponen terpasang, lalu jalankan `justui update` dan tinjau hasilnya.
     Akhiri dengan `flutter pub get`, `flutter analyze`, dan `justui doctor`.
+
   </Step>
 </Steps>
 
