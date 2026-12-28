@@ -70,7 +70,9 @@ describe('part lookup', () => {
 
   it.each(locales)('strips the %s locale from requested paths', (locale) => {
     expect(normalizePartQuery(`/${locale}`)).toBe('');
-    expect(normalizePartQuery(`https://justui-dev.vercel.app/${locale}/`)).toBe('');
+    expect(normalizePartQuery(`https://justui-dev.vercel.app/${locale}/`)).toBe(
+      ''
+    );
     expect(normalizePartQuery(`/${locale.toUpperCase()}/date_picker`)).toBe(
       'date-picker'
     );
