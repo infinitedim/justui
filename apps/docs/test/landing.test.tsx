@@ -279,6 +279,17 @@ describe('landing page sections', () => {
       within(band).getByText(/is now plain Dart in your repo\./)
     ).toBeInTheDocument();
   });
+
+  it('keeps the trailing install pipe attached to the script segment', () => {
+    render(
+      <InstallOsProvider>
+        <InstallSteps lang="en" />
+      </InstallOsProvider>
+    );
+    const panel = screen.getByRole('tabpanel', { name: 'macOS / Linux' });
+    const pipeSegment = within(panel).getByText('install.sh | sh');
+    expect(pipeSegment).toHaveClass('whitespace-pre');
+  });
 });
 
 describe('landing page What You Get and Parts Index', () => {

@@ -19,7 +19,7 @@ export function InstallStep({
   writes,
 }: InstallStepProps) {
   return (
-    <li className="grid grid-cols-[40px_minmax(0,1fr)] items-start gap-4 pb-12 min-[960px]:grid-cols-[48px_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)] min-[960px]:gap-x-[clamp(20px,2.5vw,40px)] min-[960px]:pb-16">
+    <li className="grid grid-cols-[40px_minmax(0,1fr)] items-start gap-4 pb-12 min-[960px]:grid-cols-[48px_minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,0.95fr)] min-[960px]:gap-x-[clamp(20px,2.5vw,40px)] min-[960px]:pb-16">
       <div className="relative flex justify-center self-stretch max-[959px]:row-span-3">
         <span
           data-step-node

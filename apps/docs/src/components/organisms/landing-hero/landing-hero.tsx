@@ -32,7 +32,7 @@ export function LandingHero({ lang }: LandingHeroProps) {
         {t.heroTitle}
       </h1>
       <div className="mt-[clamp(28px,3vw,40px)] flex flex-wrap items-start gap-x-14 gap-y-12">
-        <div className="flex max-w-140 min-w-0 flex-[1_1_380px] flex-col gap-8">
+        <div className="flex max-w-160 min-w-0 flex-[1_1_380px] flex-col gap-8">
           <p className="text-ip-text-secondary text-lg leading-[1.6] text-pretty">
             {t.heroDescription}
           </p>
