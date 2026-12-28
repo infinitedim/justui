@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/infinitedim/justui/actions/workflows/ci.yaml"><img src="https://github.com/infinitedim/justui/actions/workflows/ci.yaml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License" /></a>
-  <a href="https://justui.vercel.app"><img src="https://img.shields.io/badge/docs-justui.vercel.app-11100f" alt="Docs" /></a>
+  <a href="https://justui-dev.vercel.app"><img src="https://img.shields.io/badge/docs-justui-dev.vercel.app-11100f" alt="Docs" /></a>
 </p>
 
 ---
@@ -62,10 +62,10 @@ justui/
 
 ```bash
 # macOS / Linux
-curl -fsSL https://justui.vercel.app/install.sh | sh
+curl -fsSL https://justui-dev.vercel.app/install.sh | sh
 
 # Windows (PowerShell)
-irm https://justui.vercel.app/install.ps1 | iex
+irm https://justui-dev.vercel.app/install.ps1 | iex
 ```
 
 > **Security Note:** All binaries downloaded via our install scripts are cryptographically verified against published SHA-256 checksums before installation.
@@ -230,7 +230,7 @@ CupertinoApp(
 
 ## Documentation
 
-Full documentation at **[justui.vercel.app](https://justui.vercel.app)** — installation, theming, all component APIs, and guides.
+Full documentation at **[justui-dev.vercel.app](https://justui-dev.vercel.app)** — installation, theming, all component APIs, and guides.
 
 ---
 

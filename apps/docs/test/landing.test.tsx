@@ -73,12 +73,12 @@ describe('landing page', () => {
     if (!hero) throw new Error('hero section missing');
     const panel = within(hero).getByRole('tabpanel', { name: 'macOS / Linux' });
     expect(panel).toHaveTextContent(
-      'curl -fsSL https://justui.vercel.app/install.sh | sh'
+      'curl -fsSL https://justui-dev.vercel.app/install.sh | sh'
     );
     fireEvent.click(within(hero).getByRole('tab', { name: 'Windows' }));
     expect(
       within(hero).getByRole('tabpanel', { name: 'Windows' })
-    ).toHaveTextContent('irm https://justui.vercel.app/install.ps1 | iex');
+    ).toHaveTextContent('irm https://justui-dev.vercel.app/install.ps1 | iex');
     expect(
       within(hero).getByRole('button', { name: 'Copy install command' })
     ).toBeInTheDocument();
@@ -462,12 +462,12 @@ describe('landing page locales and fonts', () => {
     const footer = screen.getByRole('contentinfo', { name: 'Site footer' });
 
     expect(footer.querySelector('code')).toHaveTextContent(
-      'curl -fsSL https://justui.vercel.app/install.sh | sh'
+      'curl -fsSL https://justui-dev.vercel.app/install.sh | sh'
     );
 
     fireEvent.click(within(hero).getByRole('tab', { name: 'Windows' }));
     expect(footer.querySelector('code')).toHaveTextContent(
-      'irm https://justui.vercel.app/install.ps1 | iex'
+      'irm https://justui-dev.vercel.app/install.ps1 | iex'
     );
   });
 });

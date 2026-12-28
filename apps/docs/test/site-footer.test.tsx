@@ -53,7 +53,7 @@ describe('SiteFooter', () => {
     const code = footer.querySelector('code');
     expect(code).toHaveClass('font-mono');
     expect(code).toHaveTextContent(
-      'curl -fsSL https://justui.vercel.app/install.sh | sh'
+      'curl -fsSL https://justui-dev.vercel.app/install.sh | sh'
     );
     expect(
       within(footer).getByRole('button', { name: 'Copy install command' })
@@ -112,12 +112,12 @@ describe('SiteFooter', () => {
 
     const footer = screen.getByRole('contentinfo');
     expect(footer.querySelector('code')).toHaveTextContent(
-      'curl -fsSL https://justui.vercel.app/install.sh | sh'
+      'curl -fsSL https://justui-dev.vercel.app/install.sh | sh'
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Switch to Windows' }));
     expect(footer.querySelector('code')).toHaveTextContent(
-      'irm https://justui.vercel.app/install.ps1 | iex'
+      'irm https://justui-dev.vercel.app/install.ps1 | iex'
     );
   });
 });

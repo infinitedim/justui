@@ -12,7 +12,7 @@ describe('NEXT_PUBLIC_SITE_URL', () => {
 
     expect(env.NEXT_PUBLIC_SITE_URL).toBeUndefined();
     const { SITE_URL } = await import('@/lib/constants/site');
-    expect(SITE_URL).toBe('https://justui.vercel.app');
+    expect(SITE_URL).toBe('https://justui-dev.vercel.app');
   });
 
   it.each([

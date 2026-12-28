@@ -26,7 +26,7 @@ On the web docs site, live component demos run the real Flutter components throu
 
 ## Operating Context
 
-- Engineers evaluate and copy components from `https://justui.vercel.app` (overridable via `NEXT_PUBLIC_SITE_URL`), with source code and issue tracking on `https://github.com/infinitedim/justui`.
+- Engineers evaluate and copy components from `https://justui-dev.vercel.app` (overridable via `NEXT_PUBLIC_SITE_URL`), with source code and issue tracking on `https://github.com/infinitedim/justui`.
 - Primary site routes: `/[lang]` (landing), `/[lang]/docs/components` (index of all 33 public components grouped across 6 interactive runners), `/[lang]/docs/[[...slug]]` (Fumadocs MDX documentation pages), `/api/search` (docs search), `/install.sh` and `/install.ps1` (CLI installers), and localized 404 fallback.
 - Documentation is localized in three languages: English (`en`), Indonesian (`id`), and Simplified Chinese (`cn` / `zh-Hans`).
 - Engineers work with the `justui` CLI (`init`, `add`, `diff`, `update`, `preset`, `create`, `doctor`, `upgrade`) backed by `registry/index.json` (currently `0.16.0`).

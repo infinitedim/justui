@@ -8,14 +8,14 @@ describe('commandSegments', () => {
       'curl ',
       '-fsSL ',
       'https://',
-      'justui.vercel.app/',
+      'justui-dev.vercel.app/',
       'install.sh ',
       '| sh',
     ]);
     expect(commandSegments(INSTALL_COMMANDS.windows)).toEqual([
       'irm ',
       'https://',
-      'justui.vercel.app/',
+      'justui-dev.vercel.app/',
       'install.ps1 ',
       '| iex',
     ]);

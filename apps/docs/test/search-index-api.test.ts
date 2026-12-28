@@ -358,7 +358,7 @@ describe('/api/search route tag indexing and validation', () => {
 
     for (const badTag of ['bogus', 'all', 'components,guides']) {
       const req = new NextRequest(
-        `https://justui.vercel.app/api/search?query=button&tag=${encodeURIComponent(badTag)}`
+        `https://justui-dev.vercel.app/api/search?query=button&tag=${encodeURIComponent(badTag)}`
       );
       const res = await GET(req);
       expect(res.status).toBe(400);
@@ -373,7 +373,7 @@ describe('/api/search route tag indexing and validation', () => {
 
     for (const validTag of SEARCH_INDEX_TAGS) {
       const req = new NextRequest(
-        `https://justui.vercel.app/api/search?query=button&tag=${validTag}`
+        `https://justui-dev.vercel.app/api/search?query=button&tag=${validTag}`
       );
       const res = await GET(req);
       expect(res.status).toBe(200);
@@ -397,10 +397,10 @@ describe('/api/search duplicate and mode validation', () => {
     const { GET } = await import('@/app/api/search/route');
     const longQuery = 'a'.repeat(500);
     const badUrls = [
-      'https://justui.vercel.app/api/search?query=button&tag=bogus&tag=components',
-      `https://justui.vercel.app/api/search?query=${longQuery}&query=ok`,
-      'https://justui.vercel.app/api/search?query=button&limit=999999&limit=10',
-      'https://justui.vercel.app/api/search?query=button&mode=vector',
+      'https://justui-dev.vercel.app/api/search?query=button&tag=bogus&tag=components',
+      `https://justui-dev.vercel.app/api/search?query=${longQuery}&query=ok`,
+      'https://justui-dev.vercel.app/api/search?query=button&limit=999999&limit=10',
+      'https://justui-dev.vercel.app/api/search?query=button&mode=vector',
     ];
     for (const url of badUrls) {
       const res = await GET(new NextRequest(url));

@@ -275,7 +275,7 @@ describe('security.txt RFC 9116 validation', () => {
 
     expect(fields.get('Preferred-Languages')).toBe('en, id');
     expect(fields.get('Canonical')).toBe(
-      'https://justui.vercel.app/.well-known/security.txt'
+      'https://justui-dev.vercel.app/.well-known/security.txt'
     );
     expect(fields.get('Policy')).toBe(
       'https://github.com/infinitedim/justui/blob/main/SECURITY.md'
@@ -299,7 +299,7 @@ describe('search API route security (/api/search)', () => {
   it('returns status 400 when query length exceeds 400 characters', async () => {
     const longQuery = 'a'.repeat(401);
     const req = createSearchRequest(
-      `https://justui.vercel.app/api/search?query=${longQuery}`
+      `https://justui-dev.vercel.app/api/search?query=${longQuery}`
     );
     const res = await searchGet(req);
     expect(res.status).toBe(400);
@@ -311,7 +311,7 @@ describe('search API route security (/api/search)', () => {
 
   it('returns status 200 and retains CDN cache headers for valid query', async () => {
     const req = createSearchRequest(
-      'https://justui.vercel.app/api/search?query=button'
+      'https://justui-dev.vercel.app/api/search?query=button'
     );
     const res = await searchGet(req);
     expect(res.status).toBe(200);
@@ -328,7 +328,7 @@ describe('search API route security (/api/search)', () => {
     // 60 requests should pass
     for (let i = 0; i < 60; i++) {
       const req = createSearchRequest(
-        'https://justui.vercel.app/api/search?query=button',
+        'https://justui-dev.vercel.app/api/search?query=button',
         { 'x-forwarded-for': testIp }
       );
       const res = await searchGet(req);
@@ -337,7 +337,7 @@ describe('search API route security (/api/search)', () => {
 
     // 61st request should be rate-limited
     const blockedReq = createSearchRequest(
-      'https://justui.vercel.app/api/search?query=button',
+      'https://justui-dev.vercel.app/api/search?query=button',
       { 'x-forwarded-for': testIp }
     );
     const blockedRes = await searchGet(blockedReq);
@@ -357,7 +357,7 @@ describe('search API route security (/api/search)', () => {
 
   it('allows requests again after the rate limit window expires', async () => {
     const request = createSearchRequest(
-      'https://justui.vercel.app/api/search?query=button',
+      'https://justui-dev.vercel.app/api/search?query=button',
       { 'x-forwarded-for': '198.51.100.99' }
     );
 

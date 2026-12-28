@@ -26,7 +26,7 @@ test.describe('Landing interactions', () => {
     const hero = page.locator('section').first();
     await hero.getByRole('tab', { name: 'Windows' }).click();
     await expect(hero.getByRole('tabpanel')).toContainText(
-      'irm https://justui.vercel.app/install.ps1 | iex'
+      'irm https://justui-dev.vercel.app/install.ps1 | iex'
     );
     const band = page.getByRole('region', {
       name: 'From an empty project to your first part.',

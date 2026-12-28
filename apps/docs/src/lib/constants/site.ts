@@ -6,7 +6,7 @@ import type { DocsFooterItem, ProjectFooterItem } from '@/lib/interfaces';
  * the sitemap all derive from this one value; override it per deployment
  * with NEXT_PUBLIC_SITE_URL.
  */
-export const SITE_URL = env.NEXT_PUBLIC_SITE_URL ?? 'https://justui.vercel.app';
+export const SITE_URL = env.NEXT_PUBLIC_SITE_URL ?? 'https://justui-dev.vercel.app';
 
 /** Source repository, linked from the page nav and footer. */
 export const GITHUB_URL = 'https://github.com/infinitedim/justui';

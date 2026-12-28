@@ -1,6 +1,6 @@
 # JustUI CLI
 
-A fast, interactive Rust CLI for the [JustUI](https://justui.vercel.app) Flutter component library. Copy components from the registry into your project, resolve dependencies, check for updates, and manage your setup — all from the terminal.
+A fast, interactive Rust CLI for the [JustUI](https://justui-dev.vercel.app) Flutter component library. Copy components from the registry into your project, resolve dependencies, check for updates, and manage your setup — all from the terminal.
 
 ---
 
@@ -10,10 +10,10 @@ A fast, interactive Rust CLI for the [JustUI](https://justui.vercel.app) Flutter
 
 ```bash
 # macOS / Linux
-curl -fsSL https://justui.vercel.app/install.sh | sh
+curl -fsSL https://justui-dev.vercel.app/install.sh | sh
 
 # Windows (PowerShell)
-irm https://justui.vercel.app/install.ps1 | iex
+irm https://justui-dev.vercel.app/install.ps1 | iex
 ```
 
 > **Security Note:** All binaries downloaded via our install scripts are cryptographically verified against published SHA-256 checksums before installation.

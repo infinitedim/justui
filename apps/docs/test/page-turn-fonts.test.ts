@@ -9,7 +9,7 @@ import {
 } from '@/lib/page-turn/fonts';
 import { commitTheme } from '@/lib/helpers/commit-theme';
 
-const ORIGIN = 'https://justui.vercel.app';
+const ORIGIN = 'https://justui-dev.vercel.app';
 const SHEET = `${ORIGIN}/_next/static/chunks/main.css`;
 
 function rule(overrides: Partial<FaceRule> = {}): FaceRule {
