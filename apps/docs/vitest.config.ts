@@ -143,6 +143,7 @@ export default defineConfig({
             'test/page-turn-gl.test.ts',
             'test/playground-lifecycle.test.ts',
             'test/playground-rapid-update.test.tsx',
+            'test/preview-stage.test.tsx',
             'test/search.test.tsx',
             'test/site-footer.test.tsx',
             'test/tokens-wave1-b.test.tsx',

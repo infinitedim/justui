@@ -1,7 +1,13 @@
 'use client';
 
 // Client leaf: only mount the fixed-size live host when its full width fits.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { LivePart } from '@/components/molecules/live-part';
 import { cn } from '@/lib/helpers/cn';
 import type { FlutterScene } from '@/lib/flutter-bridge';
@@ -36,7 +42,7 @@ export function PreviewStage({
 }: PreviewStageProps) {
   const stage = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = stage.current;
     if (!box || typeof ResizeObserver === 'undefined') return undefined;
     const measure = () => setFits(box.clientWidth >= 320);
