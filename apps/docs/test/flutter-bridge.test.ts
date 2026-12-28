@@ -192,6 +192,248 @@ describe('Flutter engine startup', () => {
   });
 });
 
+function captureHeadAppends(): Array<Element> {
+  const appended: Array<Element> = [];
+  vi.mocked(document.head.append).mockImplementation((...nodes) => {
+    for (const node of nodes) {
+      if (node instanceof Element) appended.push(node);
+      if (node instanceof HTMLScriptElement) {
+        setTimeout(() => node.dispatchEvent(new Event('load')));
+      }
+    }
+  });
+  return appended;
+}
+
+describe('Flutter engine preload (supported)', () => {
+  resetEngineBetweenTests();
+
+  it('preloads validated wasm hints once and shares bootstrap with loadEngine', async () => {
+    const fake = installFakeFlutter();
+    Reflect.set(globalThis, '_flutter', {
+      ...Reflect.get(globalThis, '_flutter'),
+      buildConfig: {
+        canvasKitBaseUrl: '/flutter/canvaskit/a1b2c3d4/',
+        builds: [
+          {
+            compileTarget: 'dart2wasm',
+            renderer: 'skwasm',
+            mainWasmPath: 'main.dart.19a4ccc8.wasm',
+          },
+        ],
+      },
+    });
+    vi.stubGlobal('ImageDecoder', function ImageDecoderStub() {});
+    vi.stubGlobal('Intl', {
+      ...Intl,
+      v8BreakIterator: function BreakIteratorStub() {},
+      Segmenter: function SegmenterStub() {},
+    });
+    const appended = captureHeadAppends();
+    try {
+      const { preloadEngine, loadEngine } =
+        await import('@/lib/flutter-bridge/engine');
+      preloadEngine();
+      preloadEngine();
+      await vi.waitFor(() => {
+        expect(appended.filter((el) => el.tagName === 'LINK')).toHaveLength(2);
+      });
+      expect(appended.filter((el) => el.tagName === 'SCRIPT')).toHaveLength(1);
+      const links = appended.filter((el) => el.tagName === 'LINK');
+      expect(links.map((el) => el.getAttribute('href'))).toEqual([
+        '/flutter/main.dart.19a4ccc8.wasm',
+        '/flutter/canvaskit/a1b2c3d4/skwasm.wasm',
+      ]);
+      for (const link of links) {
+        expect(link.getAttribute('rel')).toBe('preload');
+        expect(link.getAttribute('as')).toBe('fetch');
+        expect(link.getAttribute('crossorigin')).toBe('anonymous');
+        expect(link.getAttribute('fetchpriority')).toBe('low');
+      }
+      expect((await loadEngine()).ok).toBe(true);
+      expect(appended.filter((el) => el.tagName === 'SCRIPT')).toHaveLength(1);
+      expect(fake.engineConfig).toEqual([
+        expect.objectContaining({
+          canvasKitBaseUrl: '/flutter/canvaskit/a1b2c3d4/',
+        }),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+function stubLightSkwasmGlobals(): void {
+  vi.stubGlobal('ImageDecoder', function ImageDecoderStub() {});
+  vi.stubGlobal('Intl', {
+    ...Intl,
+    v8BreakIterator: function BreakIteratorStub() {},
+    Segmenter: function SegmenterStub() {},
+  });
+}
+
+describe('Flutter engine preload (fallback guards)', () => {
+  resetEngineBetweenTests();
+
+  it('preloads main.dart.wasm while skipping skwasm.wasm when ImageDecoder is missing', async () => {
+    installFakeFlutter();
+    Reflect.set(globalThis, '_flutter', {
+      ...Reflect.get(globalThis, '_flutter'),
+      buildConfig: {
+        canvasKitBaseUrl: '/flutter/canvaskit/a1b2c3d4/',
+        builds: [
+          {
+            compileTarget: 'dart2wasm',
+            renderer: 'skwasm',
+            mainWasmPath: 'main.dart.19a4ccc8.wasm',
+          },
+        ],
+      },
+    });
+    vi.stubGlobal('ImageDecoder', undefined);
+    const appended = captureHeadAppends();
+    try {
+      const { preloadEngine } = await import('@/lib/flutter-bridge/engine');
+      preloadEngine();
+      await vi.waitFor(() => {
+        expect(appended.filter((el) => el.tagName === 'LINK')).toHaveLength(1);
+      });
+      expect(
+        appended
+          .filter((el) => el.tagName === 'LINK')
+          .map((el) => el.getAttribute('href'))
+      ).toEqual(['/flutter/main.dart.19a4ccc8.wasm']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('rejects invalid buildConfig paths and defaults canvasKitBaseUrl', async () => {
+    const fake = installFakeFlutter();
+    Reflect.set(globalThis, '_flutter', {
+      ...Reflect.get(globalThis, '_flutter'),
+      buildConfig: {
+        canvasKitBaseUrl: 'https://evil.example/canvaskit/',
+        builds: [
+          {
+            compileTarget: 'dart2wasm',
+            renderer: 'skwasm',
+            mainWasmPath: '../evil.wasm',
+          },
+        ],
+      },
+    });
+    stubLightSkwasmGlobals();
+    const appended = captureHeadAppends();
+    try {
+      const { preloadEngine, loadEngine } =
+        await import('@/lib/flutter-bridge/engine');
+      preloadEngine();
+      // Wait for preloadEngine's bootstrap promise to settle while engine is
+      // still null so invalid mainWasmPath/canvasKitBaseUrl rejection runs.
+      await vi.waitFor(() => {
+        expect(appended.filter((el) => el.tagName === 'LINK')).toHaveLength(1);
+      });
+      expect(
+        appended
+          .filter((el) => el.tagName === 'LINK')
+          .map((el) => el.getAttribute('href'))
+      ).toEqual(['/flutter/canvaskit/skwasm.wasm']);
+      expect((await loadEngine()).ok).toBe(true);
+      expect(appended.filter((el) => el.tagName === 'SCRIPT')).toHaveLength(1);
+      expect(fake.engineConfig).toEqual([
+        expect.objectContaining({
+          canvasKitBaseUrl: '/flutter/canvaskit/',
+        }),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('Flutter engine preload (error and dedupe)', () => {
+  resetEngineBetweenTests();
+
+  it('skips preload hints when flutter_bootstrap.js fails to load', async () => {
+    installFakeFlutter();
+    Reflect.set(globalThis, '_flutter', {
+      ...Reflect.get(globalThis, '_flutter'),
+      buildConfig: {
+        canvasKitBaseUrl: '/flutter/canvaskit/a1b2c3d4/',
+        builds: [
+          {
+            compileTarget: 'dart2wasm',
+            renderer: 'skwasm',
+            mainWasmPath: 'main.dart.19a4ccc8.wasm',
+          },
+        ],
+      },
+    });
+    stubLightSkwasmGlobals();
+    const appended: Array<Element> = [];
+    vi.mocked(document.head.append).mockImplementation((...nodes) => {
+      for (const node of nodes) {
+        if (node instanceof Element) appended.push(node);
+        if (node instanceof HTMLScriptElement) {
+          setTimeout(() => node.dispatchEvent(new Event('error')));
+        }
+      }
+    });
+    try {
+      const { preloadEngine, loadEngine } =
+        await import('@/lib/flutter-bridge/engine');
+      preloadEngine();
+      const result = await loadEngine();
+      expect(result).toEqual({
+        ok: false,
+        error: 'flutter_bootstrap.js failed to load',
+      });
+      expect(appended.filter((el) => el.tagName === 'LINK')).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not append a duplicate preload link already present in document.head', async () => {
+    installFakeFlutter();
+    Reflect.set(globalThis, '_flutter', {
+      ...Reflect.get(globalThis, '_flutter'),
+      buildConfig: {
+        canvasKitBaseUrl: '/flutter/canvaskit/a1b2c3d4/',
+        builds: [
+          {
+            compileTarget: 'dart2wasm',
+            renderer: 'skwasm',
+            mainWasmPath: 'main.dart.19a4ccc8.wasm',
+          },
+        ],
+      },
+    });
+    stubLightSkwasmGlobals();
+    const existing = document.createElement('link');
+    existing.rel = 'preload';
+    existing.setAttribute('href', '/flutter/main.dart.19a4ccc8.wasm');
+    document.head.appendChild(existing);
+    const appended = captureHeadAppends();
+    try {
+      const { preloadEngine } = await import('@/lib/flutter-bridge/engine');
+      preloadEngine();
+      await vi.waitFor(() => {
+        expect(appended.filter((el) => el.tagName === 'LINK')).toHaveLength(1);
+      });
+      expect(
+        appended
+          .filter((el) => el.tagName === 'LINK')
+          .map((el) => el.getAttribute('href'))
+      ).toEqual(['/flutter/canvaskit/a1b2c3d4/skwasm.wasm']);
+    } finally {
+      existing.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('Flutter engine startup failures', () => {
   resetEngineBetweenTests();
 

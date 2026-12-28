@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as flutterBridge from '@/lib/flutter-bridge';
 import { LivePart } from '@/components/molecules/live-part';
 import { PresetProvider } from '@/components/providers';
 import { installFakeFlutter, removeFakeFlutter } from './support/fake-flutter';
@@ -61,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   removeFakeFlutter();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.documentElement.removeAttribute('data-theme-switching');
 });
@@ -205,6 +207,23 @@ describe('LivePart viewport scheduling', () => {
       fake.app.addView.mock.calls[1]?.[0].initialData.onReady(fake.controller);
     });
     await waitFor(() => expect(part.dataset.state).toBe('live'), WAIT);
+  });
+
+  it('starts engine preload when near viewport while keeping mount on idle', async () => {
+    const preloadSpy = vi.spyOn(flutterBridge, 'preloadEngine');
+    const fake = installFakeFlutter({ reuseEngine: true });
+    const idle = vi.spyOn(window, 'requestIdleCallback').mockReturnValue(1);
+    renderPart();
+    await waitFor(() => expect(idle).toHaveBeenCalledTimes(1), WAIT);
+    expect(preloadSpy).toHaveBeenCalledTimes(1);
+    expect(fake.app.addView).not.toHaveBeenCalled();
+    await act(async () => {
+      idle.mock.calls[0]?.[0]({ didTimeout: false, timeRemaining: () => 50 });
+    });
+    await waitFor(
+      () => expect(fake.app.addView).toHaveBeenCalledTimes(1),
+      WAIT
+    );
   });
 });
 

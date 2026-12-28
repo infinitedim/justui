@@ -25,6 +25,8 @@ import {
   BUNDLE_REQUIRED,
   BUNDLE_STARTUP,
   canonicalBundlePath,
+  hashCanvasKitFiles,
+  injectCanvasKitBaseUrl,
   matchesAny,
   missingRequiredFiles,
   startupBrotli,
@@ -206,6 +208,15 @@ describe('flutter 3.50 content-hashed bundle', () => {
     expect(canonicalBundlePath('canvaskit/skwasm.wasm')).toBe(
       'canvaskit/skwasm.wasm'
     );
+    expect(canonicalBundlePath('canvaskit/a1b2c3d4/skwasm.wasm')).toBe(
+      'canvaskit/skwasm.wasm'
+    );
+    expect(canonicalBundlePath('canvaskit/a1b2c3d4/skwasm.js')).toBe(
+      'canvaskit/skwasm.js'
+    );
+    expect(canonicalBundlePath('canvaskit/a1b2c3d4/skwasm_heavy.wasm')).toBe(
+      'canvaskit/skwasm_heavy.wasm'
+    );
     expect(canonicalBundlePath('flutter_bootstrap.js')).toBe(
       'flutter_bootstrap.js'
     );
@@ -217,6 +228,79 @@ describe('flutter 3.50 content-hashed bundle', () => {
       (file) => !file.startsWith('assets/NOTICES')
     );
     expect(missingRequiredFiles(withoutNotices)).toEqual(['assets/NOTICES']);
+  });
+});
+
+describe('hashed canvaskit directory', () => {
+  it('matches hashed canvaskit paths and hashes deterministically', () => {
+    for (const file of [
+      'canvaskit/a1b2c3d4/skwasm.js',
+      'canvaskit/a1b2c3d4/skwasm.wasm',
+      'canvaskit/a1b2c3d4/skwasm_heavy.js',
+      'canvaskit/a1b2c3d4/skwasm_heavy.wasm',
+    ]) {
+      expect(matchesAny(file, BUNDLE_KEEP)).toBe(true);
+    }
+    expect(matchesAny('canvaskit/a1b2c3d4/skwasm.wasm', BUNDLE_STARTUP)).toBe(
+      true
+    );
+    expect(
+      matchesAny('canvaskit/a1b2c3d4/skwasm_heavy.wasm', BUNDLE_STARTUP)
+    ).toBe(false);
+    expect(
+      missingRequiredFiles([
+        'flutter_bootstrap.js',
+        'main.dart.2c5cde3a.mjs',
+        'main.dart.19a4ccc8.wasm',
+        'canvaskit/a1b2c3d4/skwasm.js',
+        'canvaskit/a1b2c3d4/skwasm.wasm',
+        'assets/FontManifest.a5521d6c.json',
+        'assets/NOTICES.5872c81f',
+      ])
+    ).toEqual([]);
+
+    const { dir } = writeTempBundle({
+      'canvaskit/skwasm.js': 'js-v1',
+      'canvaskit/skwasm.wasm': 'wasm-v1',
+    });
+    try {
+      const first = hashCanvasKitFiles(dir, [
+        'canvaskit/skwasm.wasm',
+        'canvaskit/skwasm.js',
+      ]);
+      const second = hashCanvasKitFiles(dir, [
+        'canvaskit/skwasm.js',
+        'canvaskit/skwasm.wasm',
+      ]);
+      expect(first).toMatch(/^[0-9a-f]{8}$/);
+      expect(second).toBe(first);
+      writeFileSync(path.join(dir, 'canvaskit/skwasm.wasm'), 'wasm-v2');
+      expect(
+        hashCanvasKitFiles(dir, [
+          'canvaskit/skwasm.js',
+          'canvaskit/skwasm.wasm',
+        ])
+      ).not.toBe(first);
+      expect(() => hashCanvasKitFiles(dir, ['flutter_bootstrap.js'])).toThrow(
+        /no canvaskit\/ files/
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('injects canvasKitBaseUrl into _flutter.buildConfig or fails loudly', () => {
+    const src =
+      'window._flutter = {};\n_flutter.buildConfig = {"useLocalCanvasKit":true};\n';
+    const out = injectCanvasKitBaseUrl(src, '/flutter/canvaskit/a1b2c3d4/');
+    expect(out).toContain('"canvasKitBaseUrl":"/flutter/canvaskit/a1b2c3d4/"');
+    expect(out).toContain('"useLocalCanvasKit":true');
+    expect(() =>
+      injectCanvasKitBaseUrl('no anchor here', '/flutter/canvaskit/a1b2c3d4/')
+    ).toThrow(/expected exactly 1/);
+    expect(() =>
+      injectCanvasKitBaseUrl(src, '/flutter/canvaskit/bad/')
+    ).toThrow(/invalid canvasKitBaseUrl/);
   });
 });
 

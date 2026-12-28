@@ -189,6 +189,8 @@ describe('Flutter asset Cache-Control headers', () => {
     for (const hashed of [
       '/flutter/main.dart.19a4ccc8.wasm',
       '/flutter/main.dart.2c5cde3a.mjs',
+      '/flutter/canvaskit/a1b2c3d4/skwasm.wasm',
+      '/flutter/canvaskit/a1b2c3d4/skwasm.js',
       '/flutter/assets/FontManifest.a5521d6c.json',
       '/flutter/assets/AssetManifest.bin.4a953295.json',
       '/flutter/assets/assets/fonts/IBMPlexMono-Medium.98fbd727.ttf',

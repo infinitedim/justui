@@ -719,13 +719,20 @@ test.describe(
       );
       expect(bootstrapHeaders?.['content-security-policy']).toBeDefined();
 
-      const skwasmPath = paths.find((p) => p.startsWith('/flutter/canvaskit/'));
-      expect(skwasmPath).toBeDefined();
-      const skwasmHeaders = seen.get(skwasmPath!);
-      expect(skwasmHeaders?.['cache-control']).toBe(
-        'public, max-age=0, must-revalidate'
+      const skwasmPaths = paths.filter((p) =>
+        /^\/flutter\/canvaskit\/[0-9a-f]{8}\//.test(p)
       );
-      expect(skwasmHeaders?.['content-security-policy']).toBeDefined();
+      expect(skwasmPaths.length).toBeGreaterThanOrEqual(2);
+      expect(
+        paths.filter((p) => /^\/flutter\/canvaskit\/[^/]+\.[a-z]+$/.test(p))
+      ).toEqual([]);
+      for (const skwasmPath of skwasmPaths) {
+        const skwasmHeaders = seen.get(skwasmPath);
+        expect(skwasmHeaders?.['cache-control']).toBe(
+          'public, max-age=31536000, immutable'
+        );
+        expect(skwasmHeaders?.['content-security-policy']).toBeDefined();
+      }
     });
   }
 );

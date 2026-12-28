@@ -89,6 +89,10 @@ function flutterAssetHeaders(): HeaderEntry[] {
       source: '/flutter/canvaskit/:path*',
       headers: [{ key: 'Cache-Control', value: REVALIDATE_CACHE }],
     },
+    {
+      source: '/flutter/canvaskit/:hash([0-9a-f]{8})/:path*',
+      headers: [{ key: 'Cache-Control', value: IMMUTABLE_CACHE }],
+    },
   ];
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   canRunFlutter,
   mountView,
+  preloadEngine,
   type LiveView,
   type ViewConfig,
 } from '@/lib/flutter-bridge';
@@ -164,6 +165,7 @@ function useViewMount(
           if (current)
             removeTimer = window.setTimeout(unmount, REMOVE_DELAY_MS);
         } else if (!current && !mounting && !cancelIdle) {
+          preloadEngine();
           cancelIdle = onIdle(mount);
         }
       },

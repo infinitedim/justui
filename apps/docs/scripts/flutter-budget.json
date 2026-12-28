@@ -1,5 +1,5 @@
 {
-  "note": "Brotli KB. main.dart.wasm: 621.1 measured with all 33 interactive playgrounds on 2026-12-25 (owner-approved bump from 600 to 640, ~3.0% margin; prior 581.7 with catalog scenes on 2026-11-27). Startup: 2141.8 measured (owner-approved bump from 2125 to 2170, ~1.3% margin; prior 2104.2). Raising a value needs owner approval (docs-web.md).",
+  "note": "Brotli KB. main.dart.320de1ef.wasm: 622.4 measured with all 33 interactive playgrounds (owner-approved bump from 600 to 640, ~2.8% margin; prior 581.7 with catalog scenes on 2026-11-27). Startup: 2085.6 measured on 2026-12-28 after removing unused IBMPlexMono-Medium.ttf and hashing canvaskit/3e0c2a61/ (budget 2170; prior 2141.8, owner-approved bump from 2125 to 2170). Raising a value needs owner approval (docs-web.md).",
   "startupKb": 2170,
   "filesKb": {
     "canvaskit/skwasm.wasm": 1300,
