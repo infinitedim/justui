@@ -394,3 +394,105 @@ describe('search API route security (/api/search)', () => {
     }
   });
 });
+
+describe('/api/search URL and IP validation hardening', () => {
+  let searchGet: typeof SearchGet;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ GET: searchGet } = await import('@/app/api/search/route'));
+  });
+
+  it('rejects malformed request URLs and unknown params with 400 and no-store', async () => {
+    const malformedReq = {
+      url: 'not-a-valid-url',
+      headers: new Headers(),
+    } as unknown as NextRequest;
+    const malformedRes = await searchGet(malformedReq);
+    expect(malformedRes.status).toBe(400);
+    expect(malformedRes.headers.get('Content-Type')).toContain(
+      'application/json'
+    );
+    expect(malformedRes.headers.get('Cache-Control')).toBe('no-store');
+    expect(malformedRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+
+    const unknownRes = await searchGet(
+      createSearchRequest(
+        'https://justui-dev.vercel.app/api/search?query=button&foo=bar'
+      )
+    );
+    expect(unknownRes.status).toBe(400);
+    expect(unknownRes.headers.get('Cache-Control')).toBe('no-store');
+    expect(unknownRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  });
+
+  it('falls back invalid IP headers to shared unknown bucket and normalizes IPv6 casing', async () => {
+    const garbageHeaders = [
+      'not-an-ip',
+      '999.999.999.999',
+      '198.51.100.1;drop',
+      'a'.repeat(64),
+    ];
+    for (let i = 0; i < 60; i++) {
+      const spoofed = garbageHeaders[i % garbageHeaders.length]!;
+      const res = await searchGet(
+        createSearchRequest('https://justui-dev.vercel.app/api/search', {
+          'x-forwarded-for': spoofed,
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+    const blockedUnknown = await searchGet(
+      createSearchRequest('https://justui-dev.vercel.app/api/search', {
+        'x-real-ip': '::g',
+      })
+    );
+    expect(blockedUnknown.status).toBe(429);
+
+    for (let i = 0; i < 60; i++) {
+      const ip = i % 2 === 0 ? '2001:DB8::1' : '2001:db8::1';
+      const res = await searchGet(
+        createSearchRequest('https://justui-dev.vercel.app/api/search', {
+          'x-forwarded-for': ip,
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+    const blockedIpv6 = await searchGet(
+      createSearchRequest('https://justui-dev.vercel.app/api/search', {
+        'x-forwarded-for': '2001:db8::1',
+      })
+    );
+    expect(blockedIpv6.status).toBe(429);
+  });
+});
+
+describe('/api/search LRU eviction', () => {
+  let searchGet: typeof SearchGet;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ GET: searchGet } = await import('@/app/api/search/route'));
+  });
+
+  it('refreshes active IPs with LRU ordering when the store is full', async () => {
+    const activeIp = '203.0.113.10';
+    const hit = (ip: string) =>
+      searchGet(
+        createSearchRequest('https://justui-dev.vercel.app/api/search', {
+          'x-forwarded-for': ip,
+        })
+      );
+    for (let i = 0; i < 59; i++) {
+      expect((await hit(activeIp)).status).toBe(200);
+    }
+    for (let i = 0; i < 4999; i++) {
+      const third = Math.floor(i / 250);
+      const fourth = (i % 250) + 1;
+      expect((await hit(`10.0.${third}.${fourth}`)).status).toBe(200);
+    }
+    expect((await hit(activeIp)).status).toBe(200);
+    expect((await hit('198.51.100.200')).status).toBe(200);
+    expect((await hit(activeIp)).status).toBe(429);
+  });
+});

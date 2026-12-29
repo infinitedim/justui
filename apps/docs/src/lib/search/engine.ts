@@ -164,6 +164,7 @@ export function searchLocaleIndex(
     index,
     pagesAcc: new Map<number, PageAcc>(),
     tag: options.tag,
+    strict,
   };
   for (let i = 0; i < analyzed.primaryTokens.length; i++) {
     const qt = analyzed.primaryTokens[i];

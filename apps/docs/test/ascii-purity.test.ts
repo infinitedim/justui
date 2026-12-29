@@ -38,9 +38,9 @@ const contentDir = path.join(rootDir, 'content');
 const testDir = path.join(rootDir, 'test');
 
 const allFiles = [
-  ...getFilesRecursively(srcDir, ['.ts', '.tsx', '.css']),
-  ...getFilesRecursively(contentDir, ['.mdx']),
-  ...getFilesRecursively(testDir, ['.ts', '.tsx']),
+  ...getFilesRecursively(srcDir, ['.ts', '.tsx', '.css', '.json']),
+  ...getFilesRecursively(contentDir, ['.mdx', '.json']),
+  ...getFilesRecursively(testDir, ['.ts', '.tsx', '.json']),
 ].map((p) => path.relative(rootDir, p).split(path.sep).join('/'));
 
 function allowsChineseUtf8(relPath: string): boolean {

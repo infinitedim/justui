@@ -206,7 +206,8 @@ describe('tokenize and ReDoS guards', () => {
     splitIdentifierTokens(`${'A'.repeat(50_000)}!`);
     splitIdentifierTokens(`${')'.repeat(50_000)}a`);
     tokenizeText('A'.repeat(50_000), 'en');
-    expect(performance.now() - t0).toBeLessThan(50);
+    // Linear scans stay well under 250ms even under parallel V8 coverage; quadratic ReDoS exceeds 1300ms.
+    expect(performance.now() - t0).toBeLessThan(250);
   });
 });
 
@@ -392,5 +393,29 @@ describe('search engine bounds and regressions', () => {
       searchLocaleIndex(idx, 'rarexyztera', { locale: 'en' }).results[0]
         ?.score ?? 0
     ).toBeLessThanOrEqual(idx.fuzzyIdfCap + 0.01);
+  });
+});
+
+describe('body-only prefix strict mode', () => {
+  it('keeps body-only prefix matches at tier 2 in strict mode while ranking toast ahead in fuzzy mode', () => {
+    const bodyPrefixIdx = buildLocaleSearchIndex('en', [
+      makePage('/en/docs/components/toast', 'Toast', 'en'),
+      makePage('/en/docs/guides/numbers', 'Numbers', 'en', [
+        { content: 'Format values using tostringasfixed in Dart.' },
+      ]),
+    ]);
+    const bodyPrefixStrict = searchLocaleIndex(bodyPrefixIdx, 'tost', {
+      locale: 'en',
+      strict: true,
+    });
+    expect(bodyPrefixStrict.results[0]?.url).toBe('/en/docs/guides/numbers');
+    expect(bodyPrefixStrict.matchTier).toBe(2);
+    expect(bodyPrefixStrict.correctedQuery).toBeNull();
+    const bodyPrefixFuzzy = searchLocaleIndex(bodyPrefixIdx, 'tost', {
+      locale: 'en',
+      strict: false,
+    });
+    expect(bodyPrefixFuzzy.results[0]?.url).toBe('/en/docs/components/toast');
+    expect(bodyPrefixFuzzy.correctedQuery).toBe('toast');
   });
 });

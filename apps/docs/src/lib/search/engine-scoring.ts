@@ -50,6 +50,7 @@ export interface SearchCtx {
   readonly index: LocaleSearchIndex;
   readonly pagesAcc: Map<number, PageAcc>;
   readonly tag: SearchOptions['tag'];
+  readonly strict: boolean;
 }
 
 /** Returns the stronger (numerically lower) of two match tiers. */
@@ -216,9 +217,10 @@ export function applyTerm(
     }
     let tier: SearchMatchTier = cand.tier;
     if (tier === 0 && !posting.hasTitleOrSlug) tier = 1;
-    // Demote body-only prefix hits below title 1-typo hits so `tostringasfixed`
-    // in a table cell never shadows `tost -> toast`.
-    if (tier === 2 && !posting.hasTitleOrSlug) tier = 6;
+    // Demote body-only prefix hits below title 1-typo hits when fuzzy matching
+    // is active so `tostringasfixed` never shadows `tost -> toast`.
+    // In strict mode fuzzy passes are disabled, so keep them at tier 2.
+    if (tier === 2 && !posting.hasTitleOrSlug && !ctx.strict) tier = 6;
     if (tier === 5 && !posting.hasTitleOrSlug) tier = 6;
     if (posting.isStemOnly && tier < 1) tier = 1;
     const scale = posting.isStemOnly
@@ -257,6 +259,57 @@ function buildHit(
   };
 }
 
+function compareSubRecord(
+  ctx: SearchCtx,
+  acc: PageAcc,
+  a: readonly [number, SearchMatchTier],
+  b: readonly [number, SearchMatchTier]
+): number {
+  const [ar, at] = a;
+  const [br, bt] = b;
+  if (at !== bt) return at - bt;
+  const sa = acc.recScores.get(ar) ?? 0;
+  const sb = acc.recScores.get(br) ?? 0;
+  if (Math.abs(sa - sb) > 1e-6) return sb - sa;
+  const urlCmp = compareCodeUnits(
+    ctx.index.records[ar]?.url ?? '',
+    ctx.index.records[br]?.url ?? ''
+  );
+  return urlCmp !== 0
+    ? urlCmp
+    : compareCodeUnits(
+        ctx.index.records[ar]?.id ?? '',
+        ctx.index.records[br]?.id ?? ''
+      );
+}
+
+function collectPageHits(
+  ctx: SearchCtx,
+  pageIdx: number,
+  acc: PageAcc,
+  remaining: number
+): Array<SearchHitItem> {
+  const page = ctx.index.pages[pageIdx];
+  const titleRec =
+    page !== undefined ? ctx.index.records[page.titleRecordIdx] : undefined;
+  if (page === undefined || titleRec === undefined || remaining <= 0) return [];
+  const terms = [...acc.terms];
+  const hits: Array<SearchHitItem> = [
+    buildHit(titleRec, acc.bestTier, terms, acc.score),
+  ];
+  const subs = [...acc.recTiers.entries()]
+    .filter(([r]) => r !== page.titleRecordIdx)
+    .sort((a, b) => compareSubRecord(ctx, acc, a, b))
+    .slice(0, Math.min(MAX_HITS_PER_PAGE - 1, remaining - 1));
+  for (const [recIdx, tier] of subs) {
+    const rec = ctx.index.records[recIdx];
+    if (rec !== undefined) {
+      hits.push(buildHit(rec, tier, terms, acc.recScores.get(recIdx) ?? 0));
+    }
+  }
+  return hits;
+}
+
 /** Groups page hits deterministically with the page row first (max 8 per page). */
 export function groupResults(
   ctx: SearchCtx,
@@ -280,40 +333,7 @@ export function groupResults(
   const results: Array<SearchHitItem> = [];
   for (const [pageIdx, acc] of ranked) {
     if (results.length >= limit) break;
-    const page = ctx.index.pages[pageIdx];
-    const titleRec =
-      page !== undefined ? ctx.index.records[page.titleRecordIdx] : undefined;
-    if (page === undefined || titleRec === undefined) continue;
-    const terms = [...acc.terms];
-    results.push(buildHit(titleRec, acc.bestTier, terms, acc.score));
-    const subs = [...acc.recTiers.entries()]
-      .filter(([r]) => r !== page.titleRecordIdx)
-      .sort(([ar, at], [br, bt]) => {
-        if (at !== bt) return at - bt;
-        const sa = acc.recScores.get(ar) ?? 0;
-        const sb = acc.recScores.get(br) ?? 0;
-        if (Math.abs(sa - sb) > 1e-6) return sb - sa;
-        const urlCmp = compareCodeUnits(
-          ctx.index.records[ar]?.url ?? '',
-          ctx.index.records[br]?.url ?? ''
-        );
-        return urlCmp !== 0
-          ? urlCmp
-          : compareCodeUnits(
-              ctx.index.records[ar]?.id ?? '',
-              ctx.index.records[br]?.id ?? ''
-            );
-      })
-      .slice(0, MAX_HITS_PER_PAGE - 1);
-    for (const [recIdx, tier] of subs) {
-      if (results.length >= limit) break;
-      const rec = ctx.index.records[recIdx];
-      if (rec !== undefined) {
-        results.push(
-          buildHit(rec, tier, terms, acc.recScores.get(recIdx) ?? 0)
-        );
-      }
-    }
+    results.push(...collectPageHits(ctx, pageIdx, acc, limit - results.length));
   }
   return {
     results,

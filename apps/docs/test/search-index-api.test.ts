@@ -612,6 +612,15 @@ describe('/api/search query validation hardening', () => {
       'https://justui-dev.vercel.app/api/search?query=button&tag=bogus&tag=components',
       `https://justui-dev.vercel.app/api/search?query=${longQuery}&query=ok`,
       'https://justui-dev.vercel.app/api/search?query=button&limit=999999&limit=10',
+      'https://justui-dev.vercel.app/api/search?query=button&foo=bar',
+      'https://justui-dev.vercel.app/api/search?query=button&limit=010',
+      'https://justui-dev.vercel.app/api/search?query=button&limit=1e1',
+      'https://justui-dev.vercel.app/api/search?query=button&limit=0x0a',
+      'https://justui-dev.vercel.app/api/search?query=button&limit=1.5',
+      'https://justui-dev.vercel.app/api/search?query=button&limit=0',
+      'https://justui-dev.vercel.app/api/search?query=button&limit=-1',
+      'https://justui-dev.vercel.app/api/search?query=button&limit=101',
+      'https://justui-dev.vercel.app/api/search?query=button&limit=+10',
     ];
     for (const url of badUrls) {
       const res = await GET(new NextRequest(url));
@@ -622,5 +631,23 @@ describe('/api/search query validation hardening', () => {
       expect(res.headers.get('Cache-Control')).not.toContain('s-maxage');
     }
     expect(mockGetPages).not.toHaveBeenCalled();
+  });
+
+  it('accepts canonical limit values and preserves mode=full compatibility', async () => {
+    const GET = await loadRouteGet();
+    for (const qs of [
+      'query=button&limit=1',
+      'query=button&limit=10',
+      'query=button&limit=100',
+      'query=button&mode=full',
+    ]) {
+      const res = await GET(
+        new NextRequest(`https://justui-dev.vercel.app/api/search?${qs}`)
+      );
+      expect(res.status, qs).toBe(200);
+      expect(res.headers.get('Cache-Control')).toBe(
+        'public, s-maxage=60, stale-while-revalidate=300'
+      );
+    }
   });
 });

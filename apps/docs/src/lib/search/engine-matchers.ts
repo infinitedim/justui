@@ -7,6 +7,7 @@ import {
 import {
   applySlugs,
   applyTerm,
+  applyTokenScore,
   bm25fDelta,
   ensureAcc,
   makeCand,
@@ -273,21 +274,7 @@ function tryIdentifierSubwords(
       );
       const acc = ensureAcc(ctx, post.pageIdx, 3);
       acc.bestTier = minTier(acc.bestTier, 3);
-      const prev = acc.tokenHits.get(tokenIdx);
-      if (
-        prev === undefined ||
-        3 < prev.tier ||
-        (3 === prev.tier && delta > prev.delta)
-      ) {
-        acc.score += prev === undefined ? delta : delta - prev.delta;
-        acc.tokenHits.set(tokenIdx, {
-          tier: 3,
-          delta,
-          displayTerm: part,
-          isFuzzy: false,
-        });
-        acc.tokens.add(tokenIdx);
-      }
+      applyTokenScore(acc, tokenIdx, 3, delta, part, false);
       acc.terms.add(part);
       for (const r of post.recordIndices) recordScore(acc, r, 3, delta);
     }
