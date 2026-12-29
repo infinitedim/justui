@@ -39,12 +39,20 @@ String renderPalette(TokenSource source) {
     }
   }
   final (int r, int g, int b) = _rgbFromRef(source, '{neutral.n174}');
+  final Map<String, dynamic> inkShadowDark =
+      (source.section('alpha')['inkShadow'] as Map<String, dynamic>)['dark']
+          as Map<String, dynamic>;
+  final (int dr, int dg, int db) = _rgbFromRef(
+    source,
+    inkShadowDark['base'] as String,
+  );
+  final double darkAlpha = (inkShadowDark['alpha'] as num).toDouble();
   buffer
     ..writeln(
       '  static const Color inkShadowLight = Color.fromRGBO($r, $g, $b, 0.06);',
     )
     ..writeln(
-      '  static const Color inkShadowDark = Color.fromRGBO($r, $g, $b, 0.4);',
+      '  static const Color inkShadowDark = Color.fromRGBO($dr, $dg, $db, $darkAlpha);',
     );
   buffer.writeln(
     '  static const Map<String, double> neutralLightness = <String, double>{',

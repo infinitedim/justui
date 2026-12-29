@@ -80,7 +80,7 @@
   --just-part-secondary-border: #767472;
   --just-part-selected-bg: #f1f0ee;
   --just-part-selected-fg: #0d0c0a;
-  --just-part-shadow-color: #f1f0ee;
+  --just-part-shadow-color: rgba(17, 16, 15, 0.4);
 }
 
 .theme-neobrutalism {

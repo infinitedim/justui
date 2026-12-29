@@ -245,11 +245,118 @@ void testContrastRulesEmission(TokenSource source) {
   );
 }
 
+void testShadowColorParity(TokenSource source) {
+  check(
+    source.part('light', 'default', 'shadowColor') == '#11100f' &&
+        source.part('dark', 'default', 'shadowColor') ==
+            'rgba(17, 16, 15, 0.4)',
+    'default shadowColor keeps light ink and uses inkShadowDark in dark mode',
+  );
+  check(
+    source.part('light', 'neobrutalism', 'shadowColor') == '#11100f' &&
+        source.part('dark', 'neobrutalism', 'shadowColor') == '#f1f0ee',
+    'neobrutalism shadowColor stays unchanged in light and dark modes',
+  );
+  final String css = File('apps/docs/src/app/tokens.generated.css')
+      .readAsStringSync();
+  String blockFor(String header) {
+    final int start = css.indexOf(header);
+    if (start < 0) throw StateError('Missing CSS block: $header');
+    return css.substring(start, css.indexOf('}', start));
+  }
+
+  check(
+    blockFor(':root,\n.preset-default,')
+            .contains('--just-part-shadow-color: #11100f;') &&
+        blockFor('.dark,\n.dark .preset-default,')
+            .contains('--just-part-shadow-color: rgba(17, 16, 15, 0.4);') &&
+        blockFor('.theme-neobrutalism {')
+            .contains('--just-part-shadow-color: #11100f;') &&
+        blockFor('.dark.theme-neobrutalism,')
+            .contains('--just-part-shadow-color: #f1f0ee;'),
+    'tokens.generated.css emits expected shadowColor per preset and mode',
+  );
+  final String ts = File('apps/docs/src/lib/tokens.generated.ts')
+      .readAsStringSync();
+  check(
+    RegExp(
+          r"default:\s*\{\s*light:\s*\{[^}]*shadowColor:\s*'#11100f',[^}]*\},\s*dark:\s*\{[^}]*shadowColor:\s*'rgba\(17, 16, 15, 0\.4\)',",
+        ).hasMatch(ts) &&
+        RegExp(
+          r"neobrutalism:\s*\{\s*light:\s*\{[^}]*shadowColor:\s*'#11100f',[^}]*\},\s*dark:\s*\{[^}]*shadowColor:\s*'#f1f0ee',",
+        ).hasMatch(ts),
+    'tokens.generated.ts emits expected shadowColor per preset and mode',
+  );
+  final String palette = File(
+    'packages/tokens/lib/src/colors/brand_palette.dart',
+  ).readAsStringSync();
+  check(
+    palette.contains(
+      'static const Color inkShadowDark = Color.fromRGBO(17, 16, 15, 0.4);',
+    ),
+    'brand_palette.dart inkShadowDark matches dark default shadowColor',
+  );
+}
+
+void testModeSpecificPartsValidation(TokenSource source) {
+  final Map<String, dynamic> missingDark = clone(source.data);
+  (((missingDark['presets'] as Map<String, dynamic>)['default']
+          as Map<String, dynamic>)['parts']
+      as Map<String, dynamic>)['shadowColor'] = <String, String>{
+    'light': 'textPrimary',
+  };
+  rejects(
+    () => TokenSource(missingDark).validate(),
+    'Invalid part modes in default.shadowColor',
+    'mode-specific part missing dark mode rejected',
+  );
+  final Map<String, dynamic> extraMode = clone(source.data);
+  (((extraMode['presets'] as Map<String, dynamic>)['default']
+          as Map<String, dynamic>)['parts']
+      as Map<String, dynamic>)['shadowColor'] = <String, String>{
+    'light': 'textPrimary',
+    'dark': 'textPrimary',
+    'sepia': 'textPrimary',
+  };
+  rejects(
+    () => TokenSource(extraMode).validate(),
+    'Invalid part modes in default.shadowColor',
+    'mode-specific part with unknown mode rejected',
+  );
+  final Map<String, dynamic> badAlpha = clone(source.data);
+  (((badAlpha['presets'] as Map<String, dynamic>)['default']
+          as Map<String, dynamic>)['parts']
+      as Map<String, dynamic>)['shadowColor'] = <String, String>{
+    'light': 'textPrimary',
+    'dark': '{alpha.missing.dark}',
+  };
+  rejects(
+    () => TokenSource(badAlpha).validate(),
+    'Unknown reference: alpha.missing.dark',
+    'mode-specific part with unknown alpha reference rejected',
+  );
+  final Map<String, dynamic> badFlutterModePart = clone(source.data);
+  (((badFlutterModePart['presets'] as Map<String, dynamic>)['default']
+          as Map<String, dynamic>)['parts']
+      as Map<String, dynamic>)['containerBorder'] = <String, String>{
+    'light': 'borderSubtle',
+    'dark': '{alpha.inkShadow.dark}',
+  };
+  final TokenSource flutterSource = TokenSource(badFlutterModePart)..validate();
+  rejects(
+    () => renderFlutterParts(flutterSource),
+    'Mode-specific part default.containerBorder is not supported in _presetPart',
+    'mode-specific non-shadowColor part rejected by Flutter part emitter',
+  );
+}
+
 void main() {
   final TokenSource source = TokenSource.parse(
     File(sourcePath).readAsStringSync(),
   );
   testSource(source);
+  testShadowColorParity(source);
+  testModeSpecificPartsValidation(source);
   testContrast();
   testContrastRulesEmission(source);
   testCheckMode();

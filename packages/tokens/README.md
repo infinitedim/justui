@@ -12,7 +12,7 @@ Design system primitives and color engines for JustUI, distributed with the work
 ## Requirements
 
 - Dart SDK: `>=3.13.0 <4.0.0`
-- Flutter SDK: `>=3.41.0`
+- Flutter SDK: `>=3.47.0`
 - Zero third-party runtime dependencies (Flutter SDK only).
 
 ## Usage

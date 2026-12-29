@@ -234,6 +234,12 @@
     }
   },
   "alpha": {
+    "inkShadow": {
+      "dark": {
+        "base": "{neutral.n174}",
+        "alpha": 0.4
+      }
+    },
     "scrim": {
       "light": {
         "base": "{neutral.n174}",
@@ -311,7 +317,10 @@
         "secondaryBorder": "borderControl",
         "containerBorder": "borderSubtle",
         "controlBorder": "borderControl",
-        "shadowColor": "textPrimary",
+        "shadowColor": {
+          "light": "textPrimary",
+          "dark": "{alpha.inkShadow.dark}"
+        },
         "selectedBg": "inverse",
         "selectedFg": "onInverse"
       },

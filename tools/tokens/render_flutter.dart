@@ -109,10 +109,17 @@ String renderFlutterParts(TokenSource source) {
     ..writeln('    switch ((preset, part)) {');
   for (final String preset in source.presets) {
     for (final String part in names) {
-      final String role = source.partRole(preset, part);
-      final String color = role == 'transparent'
-          ? 'const Color(0x00000000)'
-          : 'colors.$role';
+      final String lightSpec = source.partSpec(preset, part, 'light');
+      final String darkSpec = source.partSpec(preset, part, 'dark');
+      // _presetPart has no Brightness parameter. Keep shadowColor on its light
+      // role so existing resolveParts contracts hold while InkShadowScheme
+      // applies JustBrandPalette.inkShadowDark in dark mode.
+      if (lightSpec != darkSpec && part != 'shadowColor') {
+        throw TokenFailure(
+          'Mode-specific part $preset.$part is not supported in _presetPart',
+        );
+      }
+      final String color = _dartPartColor(source, lightSpec);
       buffer.writeln("      ('$preset', .$part) => $color,");
     }
   }
@@ -129,4 +136,12 @@ String renderFlutterParts(TokenSource source) {
   }
   buffer.writeln('    );');
   return buffer.toString();
+}
+
+String _dartPartColor(TokenSource source, String spec) {
+  if (spec == 'transparent') return 'const Color(0x00000000)';
+  if (spec.startsWith('{') && spec.endsWith('}')) {
+    return _dartSemanticColorRef(source, spec);
+  }
+  return 'colors.$spec';
 }

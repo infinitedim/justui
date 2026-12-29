@@ -59,13 +59,16 @@ class TokenSource {
     return value;
   }
 
-  String partRole(String preset, String name) {
+  String partSpec(String preset, String name, String mode) {
     final Map<String, dynamic> partMap =
         (section('presets')[preset] as Map<String, dynamic>)['parts']
             as Map<String, dynamic>;
     final Object? value = partMap[name];
-    if (value is! String) throw TokenFailure('Unknown part: $name');
-    return value;
+    if (value is String) return value;
+    if (value is Map<String, dynamic> && value[mode] is String) {
+      return value[mode] as String;
+    }
+    throw TokenFailure('Unknown part: $name');
   }
 
   String resolve(String reference, [List<String> path = const <String>[]]) {
@@ -102,10 +105,10 @@ class TokenSource {
       resolve(roleRef(mode, name, preset));
 
   String part(String mode, String preset, String name) {
-    final String roleName = partRole(preset, name);
-    return roleName == 'transparent'
-        ? 'transparent'
-        : role(mode, roleName, preset);
+    final String spec = partSpec(preset, name, mode);
+    if (spec == 'transparent') return 'transparent';
+    if (spec.startsWith('{') && spec.endsWith('}')) return resolve(spec);
+    return role(mode, spec, preset);
   }
 
   void validate() {
@@ -218,11 +221,7 @@ class TokenSource {
         throw TokenFailure('Missing or unknown parts in $preset');
       }
       for (final MapEntry<String, dynamic> entry in parts.entries) {
-        if (entry.value != 'transparent' && !roleNames.contains(entry.value)) {
-          throw TokenFailure(
-            'Invalid part $preset.${entry.key}: ${entry.value}',
-          );
-        }
+        _validatePartEntry(preset, entry.key, entry.value, roleNames);
       }
       final Map<String, dynamic> overrides =
           spec['roleOverrides'] as Map<String, dynamic>;
@@ -236,6 +235,47 @@ class TokenSource {
         resolve(entry.value as String);
       }
     }
+  }
+
+  void _validatePartEntry(
+    String preset,
+    String name,
+    Object? value,
+    Set<String> roleNames,
+  ) {
+    if (value is String) {
+      _validatePartValue(preset, name, value, roleNames);
+      return;
+    }
+    if (value is Map<String, dynamic>) {
+      final Set<String> expectedModes = modes.toSet();
+      final Set<String> keys = value.keys.toSet();
+      if (keys.difference(expectedModes).isNotEmpty ||
+          expectedModes.difference(keys).isNotEmpty) {
+        throw TokenFailure('Invalid part modes in $preset.$name');
+      }
+      for (final String mode in modes) {
+        _validatePartValue(preset, '$name.$mode', value[mode], roleNames);
+      }
+      return;
+    }
+    throw TokenFailure('Invalid part $preset.$name: $value');
+  }
+
+  void _validatePartValue(
+    String preset,
+    String name,
+    Object? value,
+    Set<String> roleNames,
+  ) {
+    if (value is String) {
+      if (value == 'transparent' || roleNames.contains(value)) return;
+      if (value.startsWith('{alpha.') && value.endsWith('}')) {
+        resolve(value);
+        return;
+      }
+    }
+    throw TokenFailure('Invalid part $preset.$name: $value');
   }
 
   void _validateContrast() {

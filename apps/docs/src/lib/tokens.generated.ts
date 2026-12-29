@@ -79,7 +79,7 @@ export const parts = {
       secondaryBorder: '#767472',
       selectedBg: '#f1f0ee',
       selectedFg: '#0d0c0a',
-      shadowColor: '#f1f0ee',
+      shadowColor: 'rgba(17, 16, 15, 0.4)',
     },
   },
   neobrutalism: {
