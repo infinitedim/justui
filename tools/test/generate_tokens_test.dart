@@ -91,6 +91,7 @@ void testSource(TokenSource source) {
   final Map<String, dynamic> example = clone(
     presetMap['default'] as Map<String, dynamic>,
   );
+  (example['parts'] as Map<String, dynamic>)['shadowColor'] = 'textPrimary';
   (example['roleOverrides'] as Map<String, dynamic>)['focusRing'] =
       '{neutral.n600}';
   presetMap['example'] = example;
@@ -298,55 +299,100 @@ void testShadowColorParity(TokenSource source) {
   );
 }
 
+TokenSource _withPart(
+  TokenSource source,
+  String preset,
+  String part,
+  Object value,
+) {
+  final Map<String, dynamic> copy = clone(source.data);
+  final Map<String, dynamic> p =
+      (copy['presets'] as Map<String, dynamic>)[preset] as Map<String, dynamic>;
+  (p['parts'] as Map<String, dynamic>)[part] = value;
+  return TokenSource(copy);
+}
+
 void testModeSpecificPartsValidation(TokenSource source) {
-  final Map<String, dynamic> missingDark = clone(source.data);
-  (((missingDark['presets'] as Map<String, dynamic>)['default']
-          as Map<String, dynamic>)['parts']
-      as Map<String, dynamic>)['shadowColor'] = <String, String>{
-    'light': 'textPrimary',
-  };
   rejects(
-    () => TokenSource(missingDark).validate(),
+    () => _withPart(source, 'default', 'shadowColor', <String, String>{
+      'light': 'textPrimary',
+    }).validate(),
     'Invalid part modes in default.shadowColor',
     'mode-specific part missing dark mode rejected',
   );
-  final Map<String, dynamic> extraMode = clone(source.data);
-  (((extraMode['presets'] as Map<String, dynamic>)['default']
-          as Map<String, dynamic>)['parts']
-      as Map<String, dynamic>)['shadowColor'] = <String, String>{
-    'light': 'textPrimary',
-    'dark': 'textPrimary',
-    'sepia': 'textPrimary',
-  };
   rejects(
-    () => TokenSource(extraMode).validate(),
+    () => _withPart(source, 'default', 'shadowColor', <String, String>{
+      'light': 'textPrimary',
+      'dark': 'textPrimary',
+      'sepia': 'textPrimary',
+    }).validate(),
     'Invalid part modes in default.shadowColor',
     'mode-specific part with unknown mode rejected',
   );
-  final Map<String, dynamic> badAlpha = clone(source.data);
-  (((badAlpha['presets'] as Map<String, dynamic>)['default']
-          as Map<String, dynamic>)['parts']
-      as Map<String, dynamic>)['shadowColor'] = <String, String>{
-    'light': 'textPrimary',
-    'dark': '{alpha.missing.dark}',
-  };
   rejects(
-    () => TokenSource(badAlpha).validate(),
+    () => _withPart(source, 'default', 'shadowColor', <String, String>{
+      'light': 'textPrimary',
+      'dark': '{alpha.missing.dark}',
+    }).validate(),
     'Unknown reference: alpha.missing.dark',
     'mode-specific part with unknown alpha reference rejected',
   );
-  final Map<String, dynamic> badFlutterModePart = clone(source.data);
-  (((badFlutterModePart['presets'] as Map<String, dynamic>)['default']
-          as Map<String, dynamic>)['parts']
-      as Map<String, dynamic>)['containerBorder'] = <String, String>{
-    'light': 'borderSubtle',
-    'dark': '{alpha.inkShadow.dark}',
-  };
-  final TokenSource flutterSource = TokenSource(badFlutterModePart)..validate();
+  void rejectsFlutter(TokenSource s, String msg, String label) {
+    s.validate();
+    rejects(() => renderFlutterParts(s), msg, label);
+  }
+
+  rejectsFlutter(
+    _withPart(source, 'default', 'containerBorder', <String, String>{
+      'light': 'borderSubtle',
+      'dark': '{alpha.inkShadow.dark}',
+    }),
+    'Mode-specific part default.containerBorder',
+    'mode-specific non-shadowColor part rejected by Flutter emitter',
+  );
+  rejectsFlutter(
+    _withPart(source, 'neobrutalism', 'shadowColor', <String, String>{
+      'light': 'textPrimary',
+      'dark': '{alpha.inkShadow.dark}',
+    }),
+    'Mode-specific part neobrutalism.shadowColor',
+    'mode-specific neobrutalism shadowColor rejected by Flutter emitter',
+  );
+  rejectsFlutter(
+    _withPart(source, 'default', 'shadowColor', <String, String>{
+      'light': 'textPrimary',
+      'dark': '{alpha.scrim.dark}',
+    }),
+    'Mode-specific part default.shadowColor',
+    'non-inkShadow dark default shadowColor rejected by Flutter emitter',
+  );
+}
+
+void testAlphaValidation(TokenSource source) {
   rejects(
-    () => renderFlutterParts(flutterSource),
-    'Mode-specific part default.containerBorder is not supported in _presetPart',
-    'mode-specific non-shadowColor part rejected by Flutter part emitter',
+    () => _withPart(source, 'default', 'shadowColor', <String, String>{
+      'light': 'textPrimary',
+      'dark': '{alpha.inkShadow.dark.base}',
+    }).validate(),
+    'Invalid alpha reference: {alpha.inkShadow.dark.base}',
+    '4-segment alpha reference rejected',
+  );
+  final Map<String, dynamic> noInkShadow = clone(source.data);
+  (noInkShadow['alpha'] as Map<String, dynamic>).remove('inkShadow');
+  rejects(
+    () => TokenSource(noInkShadow).validate(),
+    'Unknown reference: alpha.inkShadow.dark',
+    'missing alpha.inkShadow rejected during validate',
+  );
+  final Map<String, dynamic> badAlphaRange = clone(source.data);
+  (((badAlphaRange['alpha'] as Map<String, dynamic>)['inkShadow']
+              as Map<String, dynamic>)['dark']
+          as Map<String, dynamic>)['alpha'] =
+      1.5;
+  rejects(
+    () => TokenSource(badAlphaRange).validate(),
+    'Invalid alpha at alpha.inkShadow.dark: 1.5',
+    'alpha > 1.0 rejected during validate',
   );
 }
 
@@ -357,6 +403,7 @@ void main() {
   testSource(source);
   testShadowColorParity(source);
   testModeSpecificPartsValidation(source);
+  testAlphaValidation(source);
   testContrast();
   testContrastRulesEmission(source);
   testCheckMode();

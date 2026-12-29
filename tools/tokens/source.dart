@@ -91,9 +91,13 @@ class TokenSource {
     if (value is Map<String, dynamic>) {
       if (value['\$value'] is String) return value['\$value'] as String;
       if (value['base'] is String && value['alpha'] is num) {
+        final double alpha = (value['alpha'] as num).toDouble();
+        if (!alpha.isFinite || alpha < 0 || alpha > 1) {
+          throw TokenFailure('Invalid alpha at $key: $alpha');
+        }
         return rgba(
           resolve(value['base'] as String, <String>[...path, key]),
-          (value['alpha'] as num).toDouble(),
+          alpha,
         );
       }
     }
@@ -188,8 +192,9 @@ class TokenSource {
       }
     }
     for (final String mode in modes) {
-      resolve('{alpha.scrim.$mode}');
+      _validateAlphaRef('{alpha.scrim.$mode}');
     }
+    _validateAlphaRef('{alpha.inkShadow.dark}');
     for (final String mode in modes) {
       for (final MapEntry<String, dynamic> entry
           in (section('roles')[mode] as Map<String, dynamic>).entries) {
@@ -271,11 +276,34 @@ class TokenSource {
     if (value is String) {
       if (value == 'transparent' || roleNames.contains(value)) return;
       if (value.startsWith('{alpha.') && value.endsWith('}')) {
-        resolve(value);
+        _validateAlphaRef(value);
         return;
       }
     }
     throw TokenFailure('Invalid part $preset.$name: $value');
+  }
+
+  void _validateAlphaRef(String reference) {
+    if (!RegExp(r'^\{alpha\.[a-zA-Z0-9]+\.(light|dark)\}$')
+        .hasMatch(reference)) {
+      throw TokenFailure('Invalid alpha reference: $reference');
+    }
+    final List<String> segments = reference
+        .substring(1, reference.length - 1)
+        .split('.');
+    final Object? group = section('alpha')[segments[1]];
+    final Object? entry = group is Map<String, dynamic>
+        ? group[segments[2]]
+        : null;
+    if (entry == null) {
+      throw TokenFailure('Unknown reference: ${segments.join('.')}');
+    }
+    if (entry is! Map<String, dynamic> ||
+        entry['base'] is! String ||
+        entry['alpha'] is! num) {
+      throw TokenFailure('Invalid alpha entry: $reference');
+    }
+    resolve(reference);
   }
 
   void _validateContrast() {

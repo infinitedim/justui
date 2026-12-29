@@ -111,12 +111,18 @@ String renderFlutterParts(TokenSource source) {
     for (final String part in names) {
       final String lightSpec = source.partSpec(preset, part, 'light');
       final String darkSpec = source.partSpec(preset, part, 'dark');
-      // _presetPart has no Brightness parameter. Keep shadowColor on its light
-      // role so existing resolveParts contracts hold while InkShadowScheme
-      // applies JustBrandPalette.inkShadowDark in dark mode.
-      if (lightSpec != darkSpec && part != 'shadowColor') {
+      // _presetPart has no Brightness parameter. Only default shadowColor may
+      // differ across modes (textPrimary / {alpha.inkShadow.dark}), because
+      // InkShadowScheme applies JustBrandPalette.inkShadowDark in dark mode.
+      final bool isDefaultInkShadow =
+          preset == 'default' &&
+          part == 'shadowColor' &&
+          lightSpec == 'textPrimary' &&
+          darkSpec == '{alpha.inkShadow.dark}';
+      if (lightSpec != darkSpec && !isDefaultInkShadow) {
         throw TokenFailure(
-          'Mode-specific part $preset.$part is not supported in _presetPart',
+          'Mode-specific part $preset.$part ($lightSpec / $darkSpec) '
+          'is not supported in _presetPart',
         );
       }
       final String color = _dartPartColor(source, lightSpec);

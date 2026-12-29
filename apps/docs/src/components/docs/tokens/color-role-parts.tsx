@@ -169,11 +169,19 @@ export function buildPartGroups(
   const entries = Object.keys(parts[preset].light)
     .filter(isPart)
     .filter((p) => hit(q, [p, parts[preset].light[p], parts[preset].dark[p]]))
-    .map((p) => ({
-      id: p,
-      light: parts[preset].light[p],
-      dark: parts[preset].dark[p],
-      dart: `theme.presetTokens.resolveParts(theme.colors).${p}`,
-    }));
+    .map((p): TokenEntry => {
+      const isDefaultShadow = preset === 'default' && p === 'shadowColor';
+      return {
+        id: p,
+        light: parts[preset].light[p],
+        dark: parts[preset].dark[p],
+        ...(isDefaultShadow
+          ? { darkMeta: 'JustBrandPalette.inkShadowDark' }
+          : {}),
+        dart: isDefaultShadow
+          ? 'context.justShadows'
+          : `theme.presetTokens.resolveParts(theme.colors).${p}`,
+      };
+    });
   return entries.length ? [{ id: preset, entries }] : [];
 }

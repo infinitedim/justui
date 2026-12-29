@@ -147,6 +147,34 @@ describe('ColorRoleTable filtering and preset parts', () => {
     expect(neoRow).toHaveTextContent(parts.neobrutalism.light.primaryBg);
     expect(neoRow).toHaveTextContent(parts.neobrutalism.dark.primaryBg);
   });
+
+  it('annotates default shadowColor Dart usage without changing neobrutalism', () => {
+    render(<ColorRoleTable />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Preset parts' }));
+    const defShadowRow = rowHeadersByRole(
+      screen.getByRole('table', { name: 'Preset parts - Default' })
+    )
+      .get('shadowColor')
+      ?.closest('tr');
+    expect(defShadowRow).toHaveTextContent('JustBrandPalette.inkShadowDark');
+    expect(
+      within(defShadowRow!).getByRole('button', {
+        name: 'Copy Dart: context.justShadows',
+      })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Neobrutalism' }));
+    const neoShadowRow = rowHeadersByRole(
+      screen.getByRole('table', { name: 'Preset parts - Neobrutalism' })
+    )
+      .get('shadowColor')
+      ?.closest('tr');
+    expect(neoShadowRow).not.toHaveTextContent('inkShadowDark');
+    expect(
+      within(neoShadowRow!).getByRole('button', {
+        name: 'Copy Dart: theme.presetTokens.resolveParts(theme.colors).shadowColor',
+      })
+    ).toBeInTheDocument();
+  });
 });
 
 describe('ColorRoleTable copy actions', () => {
@@ -238,6 +266,19 @@ describe('ColorRoleTable translucency and locales', () => {
         ?.closest('tr')
         ?.querySelectorAll('[style*="linear-gradient"]')
     ).toHaveLength(2);
+    const defaultShadowRow = rowHeadersByRole(partsTable)
+      .get('shadowColor')
+      ?.closest('tr');
+    const alphaSwatches = defaultShadowRow?.querySelectorAll(
+      '[style*="linear-gradient"]'
+    );
+    expect(alphaSwatches).toHaveLength(1);
+    expect(alphaSwatches?.[0]).toHaveClass('border-border-control');
+    const primaryBgRow = rowHeadersByRole(partsTable)
+      .get('primaryBg')
+      ?.closest('tr');
+    const opaqueSwatch = primaryBgRow?.querySelector('span[aria-hidden="true"]');
+    expect(opaqueSwatch).toHaveClass('border-border-subtle');
   });
 
   it('supports id and cn locale copy and legacy labels override', () => {

@@ -8,8 +8,10 @@ const CHECKER: CSSProperties = {
   backgroundSize: '8px 8px',
   backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0',
 };
-const SWATCH =
-  'border-border-subtle inline-block size-4 shrink-0 overflow-hidden rounded-(--just-radius-sm) border align-middle';
+const SWATCH_BASE =
+  'inline-block size-4 shrink-0 overflow-hidden rounded-(--just-radius-sm) border align-middle';
+const SWATCH = `${SWATCH_BASE} border-border-subtle`;
+const ALPHA_SWATCH = `${SWATCH_BASE} border-border-control`;
 const isAlpha = (color: string): boolean =>
   color.startsWith('rgba(') || color === 'transparent';
 
@@ -24,7 +26,7 @@ export function TokenValue({
   copy: CopyCfg;
 }) {
   const swatch = isAlpha(color) ? (
-    <span aria-hidden="true" className={SWATCH} style={CHECKER}>
+    <span aria-hidden="true" className={ALPHA_SWATCH} style={CHECKER}>
       <span className="block size-full" style={{ backgroundColor: color }} />
     </span>
   ) : (
