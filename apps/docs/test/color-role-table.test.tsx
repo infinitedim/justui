@@ -277,7 +277,9 @@ describe('ColorRoleTable translucency and locales', () => {
     const primaryBgRow = rowHeadersByRole(partsTable)
       .get('primaryBg')
       ?.closest('tr');
-    const opaqueSwatch = primaryBgRow?.querySelector('span[aria-hidden="true"]');
+    const opaqueSwatch = primaryBgRow?.querySelector(
+      'span[aria-hidden="true"]'
+    );
     expect(opaqueSwatch).toHaveClass('border-border-subtle');
   });
 
