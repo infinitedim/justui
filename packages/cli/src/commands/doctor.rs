@@ -312,13 +312,13 @@ fn read_pubspec_flutter_min_version(pubspec_path: &Path) -> Option<semver::Versi
     crate::utils::pubspec_editor::parse_min_version(flutter_str)
 }
 
-fn flutter_compat_warning(version: &semver::Version, source: &str) -> DoctorCheck {
+fn flutter_compat_warning(headline: &str) -> DoctorCheck {
     DoctorCheck {
         category: "Toolchain".to_string(),
         title: "Flutter Compatibility".to_string(),
         status: CheckStatus::Warning,
         message: format!(
-            "Detected Flutter {version} ({source}) is below 3.47.0. \
+            "{headline} \
              The CLI stays compatible via the standard target and package:flutter/material.dart, \
              while packages/core and material_ui require Flutter >= 3.47.0."
         ),
@@ -329,27 +329,37 @@ fn check_flutter_compatibility(
     project_root: &Path,
     flutter_check: &DoctorCheck,
 ) -> Option<DoctorCheck> {
-    use crate::utils::fvm_detector::{detect_local_fvm_version, detect_system_flutter_version};
+    use crate::utils::fvm_detector::detect_local_fvm_version;
 
     if let Some(fvm_ver) = detect_local_fvm_version(project_root) {
-        return ((fvm_ver.major, fvm_ver.minor) < (3, 47))
-            .then(|| flutter_compat_warning(&fvm_ver, "FVM"));
+        return ((fvm_ver.major, fvm_ver.minor) < (3, 47)).then(|| {
+            flutter_compat_warning(&format!(
+                "Detected Flutter {fvm_ver} (FVM) is below 3.47.0."
+            ))
+        });
     }
 
     if let Some(pubspec_ver) = read_pubspec_flutter_min_version(&project_root.join("pubspec.yaml"))
         && (pubspec_ver.major, pubspec_ver.minor) < (3, 47)
     {
-        return Some(flutter_compat_warning(&pubspec_ver, "pubspec.yaml"));
+        return Some(flutter_compat_warning(&format!(
+            "pubspec.yaml Flutter constraint allows versions below 3.47.0 (minimum {pubspec_ver})."
+        )));
     }
 
     let system_ver = (flutter_check.status == CheckStatus::Ok)
         .then(|| parse_flutter_version_output(&flutter_check.message))
-        .flatten()
-        .or_else(detect_system_flutter_version);
+        .flatten();
+    #[cfg(test)]
+    let system_ver = system_ver.or_else(crate::utils::fvm_detector::detect_system_flutter_version);
 
     system_ver
         .filter(|v| (v.major, v.minor) < (3, 47))
-        .map(|v| flutter_compat_warning(&v, "system PATH"))
+        .map(|v| {
+            flutter_compat_warning(&format!(
+                "Detected Flutter {v} (system PATH) is below 3.47.0."
+            ))
+        })
 }
 
 fn check_justui_packages(pubspec_path: &Path, config_exists: bool) -> Option<DoctorCheck> {

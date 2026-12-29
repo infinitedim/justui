@@ -703,48 +703,79 @@ pub fn print_fallback_instructions() {
     );
 }
 
+fn integrity_error(expected: &str, actual: impl Into<String>) -> anyhow::Error {
+    anyhow::Error::new(crate::errors::CliError::Integrity {
+        target: "downloaded binary".to_string(),
+        expected: expected.to_string(),
+        actual: actual.into(),
+    })
+}
+
 fn validate_pe_amd64(bytes: &[u8]) -> Result<()> {
     const IMAGE_FILE_MACHINE_AMD64: u16 = 0x8664;
     const DOS_HEADER_MIN_LEN: usize = 0x40;
     const PE_HEADER_MIN_LEN: usize = 24; // 4-byte "PE\0\0" signature + 20-byte COFF header
 
     if bytes.get(0..2) != Some(b"MZ".as_slice()) {
-        anyhow::bail!("Extracted binary is not a valid Windows PE executable");
+        return Err(integrity_error(
+            "Windows PE executable (MZ)",
+            "missing MZ header",
+        ));
     }
     let Some(e_lfanew_slice) = bytes.get(0x3c..DOS_HEADER_MIN_LEN) else {
-        anyhow::bail!("Extracted binary is truncated (missing PE header offset)");
+        return Err(integrity_error(
+            "Windows PE header offset (e_lfanew)",
+            "truncated DOS header",
+        ));
     };
-    let e_lfanew_array: [u8; 4] = e_lfanew_slice
-        .try_into()
-        .context("Extracted binary is truncated (missing PE header offset)")?;
-    let pe_offset = usize::try_from(u32::from_le_bytes(e_lfanew_array))
+    let e_lfanew_array: [u8; 4] = e_lfanew_slice.try_into().map_err(|_| {
+        integrity_error(
+            "Windows PE header offset (e_lfanew)",
+            "truncated DOS header",
+        )
+    })?;
+    let e_lfanew_u32 = u32::from_le_bytes(e_lfanew_array);
+    let pe_offset = usize::try_from(e_lfanew_u32)
         .ok()
         .filter(|&offset| offset >= DOS_HEADER_MIN_LEN)
-        .context("Extracted binary has invalid PE header offset")?;
-    let pe_end = pe_offset
-        .checked_add(PE_HEADER_MIN_LEN)
-        .context("Extracted binary PE header offset overflows")?;
+        .ok_or_else(|| integrity_error("PE header offset >= 0x40", format!("{e_lfanew_u32:#x}")))?;
+    let pe_end = pe_offset.checked_add(PE_HEADER_MIN_LEN).ok_or_else(|| {
+        integrity_error(
+            "in-bounds PE/COFF header",
+            format!("overflowing PE header offset {pe_offset:#x}"),
+        )
+    })?;
     let Some(pe_header) = bytes.get(pe_offset..pe_end) else {
-        anyhow::bail!("Extracted binary is truncated (missing PE/COFF header)");
+        return Err(integrity_error(
+            "24-byte PE/COFF header",
+            "truncated PE/COFF header",
+        ));
     };
     if pe_header.get(0..4) != Some(b"PE\0\0".as_slice()) {
-        anyhow::bail!("Extracted binary is not a valid Windows PE executable");
+        return Err(integrity_error(
+            "PE\\0\\0 signature",
+            "invalid PE signature",
+        ));
     }
     let (Some(&m0), Some(&m1)) = (pe_header.get(4), pe_header.get(5)) else {
-        anyhow::bail!("Extracted binary is truncated (missing COFF Machine field)");
+        return Err(integrity_error(
+            "COFF Machine field",
+            "truncated COFF Machine field",
+        ));
     };
     let machine = u16::from_le_bytes([m0, m1]);
     if machine != IMAGE_FILE_MACHINE_AMD64 {
-        anyhow::bail!(
-            "Downloaded binary architecture (PE Machine: {machine:#x}) does not match system x86_64 architecture"
-        );
+        return Err(integrity_error(
+            "PE Machine 0x8664 (x86_64)",
+            format!("PE Machine {machine:#x}"),
+        ));
     }
     Ok(())
 }
 
 fn validate_binary_executable(bytes: &[u8]) -> Result<()> {
     if bytes.is_empty() {
-        anyhow::bail!("Extracted binary is empty (0 bytes)");
+        return Err(integrity_error("non-empty executable", "0 bytes"));
     }
 
     let target_os = env::consts::OS;
@@ -752,19 +783,24 @@ fn validate_binary_executable(bytes: &[u8]) -> Result<()> {
 
     if target_os == "linux" {
         if bytes.len() < 20 || &bytes[0..4] != b"\x7fELF" {
-            anyhow::bail!("Extracted binary is not a valid ELF executable");
+            return Err(integrity_error(
+                "ELF executable",
+                "invalid or truncated ELF header",
+            ));
         }
         let e_machine = u16::from_le_bytes([bytes[18], bytes[19]]);
         match target_arch {
             "x86_64" if e_machine != 0x3e => {
-                anyhow::bail!(
-                    "Downloaded binary architecture (e_machine: {e_machine:#x}) does not match system x86_64 architecture"
-                );
+                return Err(integrity_error(
+                    "ELF e_machine 0x3e (x86_64)",
+                    format!("e_machine {e_machine:#x}"),
+                ));
             }
             "aarch64" if e_machine != 0xb7 => {
-                anyhow::bail!(
-                    "Downloaded binary architecture (e_machine: {e_machine:#x}) does not match system AArch64 architecture"
-                );
+                return Err(integrity_error(
+                    "ELF e_machine 0xb7 (aarch64)",
+                    format!("e_machine {e_machine:#x}"),
+                ));
             }
             _ => {}
         }
@@ -772,7 +808,10 @@ fn validate_binary_executable(bytes: &[u8]) -> Result<()> {
         validate_pe_amd64(bytes)?;
     } else if target_os == "macos" {
         if bytes.len() < 4 {
-            anyhow::bail!("Extracted binary is too small to be a Mach-O executable");
+            return Err(integrity_error(
+                "Mach-O executable",
+                "truncated Mach-O header",
+            ));
         }
         let magic = &bytes[0..4];
         let is_macho = magic == [0xfe, 0xed, 0xfa, 0xce]
@@ -783,7 +822,7 @@ fn validate_binary_executable(bytes: &[u8]) -> Result<()> {
             || magic == [0xbe, 0xba, 0xfe, 0xca]
             || magic == [0xca, 0xfe, 0xba, 0xbf];
         if !is_macho {
-            anyhow::bail!("Extracted binary is not a valid macOS Mach-O executable");
+            return Err(integrity_error("Mach-O executable", "invalid Mach-O magic"));
         }
     }
 

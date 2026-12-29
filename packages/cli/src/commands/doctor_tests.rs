@@ -693,7 +693,12 @@ fn doctor_warns_on_flutter_below_3_47_without_error() {
         .find(|c| c.title == "Flutter Compatibility")
         .expect("expected Flutter Compatibility warning for pubspec >=3.41.0");
     assert_eq!(compat_pubspec.status, CheckStatus::Warning);
-    assert!(compat_pubspec.message.contains("pubspec.yaml"));
+    assert!(
+        compat_pubspec
+            .message
+            .contains("pubspec.yaml Flutter constraint allows versions below 3.47.0")
+    );
+    assert!(!compat_pubspec.message.contains("Detected Flutter"));
 
     // 4. No FVM, pubspec >= 3.47.0, system Flutter < 3.47.0 emits Warning
     fs::write(

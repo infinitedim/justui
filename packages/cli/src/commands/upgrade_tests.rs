@@ -223,18 +223,25 @@ fn test_validate_pe_amd64() {
 
     let arm64_err = validate_pe_amd64(&fake_pe_binary(0xaa64))
         .expect_err("ARM64 PE must be rejected on x86_64 target");
+    assert_eq!(crate::errors::exit_code_for_error(&arm64_err), 4);
     assert!(arm64_err.to_string().contains("0xaa64"));
 
     let x86_err = validate_pe_amd64(&fake_pe_binary(0x014c))
         .expect_err("i386 PE must be rejected on x86_64 target");
+    assert_eq!(crate::errors::exit_code_for_error(&x86_err), 4);
     assert!(x86_err.to_string().contains("0x14c"));
 
-    assert!(validate_pe_amd64(b"not_pe").is_err());
-    assert!(validate_pe_amd64(b"MZ_short").is_err());
+    for bad in [b"not_pe".as_slice(), b"MZ_short".as_slice()] {
+        let err = validate_pe_amd64(bad).expect_err("invalid PE must fail");
+        assert_eq!(crate::errors::exit_code_for_error(&err), 4);
+    }
 
     let mut bad_sig = fake_pe_binary(0x8664);
     bad_sig[0x40..0x44].copy_from_slice(b"PE\0X");
-    assert!(validate_pe_amd64(&bad_sig).is_err());
+    assert_eq!(
+        crate::errors::exit_code_for_error(&validate_pe_amd64(&bad_sig).unwrap_err()),
+        4
+    );
 
     // Truncated PE/COFF header (only 10 bytes after e_lfanew, needs 24)
     let mut truncated_pe = vec![0u8; 0x4a];
@@ -242,25 +249,42 @@ fn test_validate_pe_amd64() {
     truncated_pe[0x3c..0x40].copy_from_slice(&0x40u32.to_le_bytes());
     truncated_pe[0x40..0x44].copy_from_slice(b"PE\0\0");
     truncated_pe[0x44..0x46].copy_from_slice(&0x8664u16.to_le_bytes());
-    assert!(validate_pe_amd64(&truncated_pe).is_err());
+    assert_eq!(
+        crate::errors::exit_code_for_error(&validate_pe_amd64(&truncated_pe).unwrap_err()),
+        4
+    );
 
     // Invalid e_lfanew inside DOS header
     let mut overlapping_pe = fake_pe_binary(0x8664);
     overlapping_pe[0x3c..0x40].copy_from_slice(&0x10u32.to_le_bytes());
-    assert!(validate_pe_amd64(&overlapping_pe).is_err());
+    assert_eq!(
+        crate::errors::exit_code_for_error(&validate_pe_amd64(&overlapping_pe).unwrap_err()),
+        4
+    );
 
     // Overflowing e_lfanew
     let mut overflow_pe = fake_pe_binary(0x8664);
     overflow_pe[0x3c..0x40].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert!(validate_pe_amd64(&overflow_pe).is_err());
+    assert_eq!(
+        crate::errors::exit_code_for_error(&validate_pe_amd64(&overflow_pe).unwrap_err()),
+        4
+    );
 }
 
 #[test]
 fn test_validate_binary_executable() {
-    assert!(validate_binary_executable(&[]).is_err());
+    assert_eq!(
+        crate::errors::exit_code_for_error(&validate_binary_executable(&[]).unwrap_err()),
+        4
+    );
 
     // Short bytes < 20
-    assert!(validate_binary_executable(b"\x7fELF_short").is_err());
+    assert_eq!(
+        crate::errors::exit_code_for_error(
+            &validate_binary_executable(b"\x7fELF_short").unwrap_err()
+        ),
+        4
+    );
 
     #[cfg(target_os = "linux")]
     {
