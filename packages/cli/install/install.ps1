@@ -7,7 +7,11 @@ $Repo = if ($env:JUSTUI_REPO) { $env:JUSTUI_REPO } else { "infinitedim/justui" }
 $BinaryName = "justui.exe"
 $InstallDir = if ($env:JUSTUI_INSTALL_DIR) { $env:JUSTUI_INSTALL_DIR } else { "$env:LOCALAPPDATA\justui\bin" }
 
-$Arch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq "Arm64") { "aarch64" } else { "x86_64" }
+$OsArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+if ($OsArch -eq "Arm64") {
+    throw "Error: Native Windows ARM64 (aarch64-pc-windows-msvc) binaries are not published yet. Download and run the x86_64-pc-windows-msvc release archive under Windows ARM64 emulation from https://github.com/$Repo/releases/latest."
+}
+$Arch = "x86_64"
 $Target = "$Arch-pc-windows-msvc"
 
 $Version = if ($env:JUSTUI_VERSION) { $env:JUSTUI_VERSION } else {

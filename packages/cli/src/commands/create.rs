@@ -77,7 +77,17 @@ fn run_with_stdout(
     ));
 
     let material_target = resolve_material_target(std::path::Path::new("."));
-    write_scaffold_files(&plan, material_target, auto_yes, &mut emit_stdout)?;
+    let (core_import_uri, warning) = resolve_core_import_uri(std::path::Path::new("."));
+    if let Some(msg) = warning {
+        logger::warning(&msg);
+    }
+    write_scaffold_files(
+        &plan,
+        material_target,
+        &core_import_uri,
+        auto_yes,
+        &mut emit_stdout,
+    )?;
 
     logger::success(&format!(
         "Scaffolded custom component \"{}\" successfully.",
@@ -141,9 +151,33 @@ fn resolve_component_name(arg: Option<String>) -> Result<String> {
     Ok(name)
 }
 
+fn resolve_core_import_uri(project_root: &std::path::Path) -> (String, Option<String>) {
+    let pubspec_path = project_root.join("pubspec.yaml");
+    match crate::utils::pubspec_editor::get_package_name(&pubspec_path) {
+        Ok(name) if !name.trim().is_empty() => {
+            (format!("package:{name}/core/just_ui_core.dart"), None)
+        }
+        Ok(_) => (
+            "package:flutter_app/core/just_ui_core.dart".to_string(),
+            Some(
+                "pubspec.yaml 'name:' is empty; falling back to 'flutter_app' for core import"
+                    .to_string(),
+            ),
+        ),
+        Err(e) => (
+            "package:flutter_app/core/just_ui_core.dart".to_string(),
+            Some(format!(
+                "could not read package name from {}: {e}; falling back to 'flutter_app' for core import",
+                pubspec_path.display()
+            )),
+        ),
+    }
+}
+
 fn write_scaffold_files(
     plan: &ScaffoldPlan,
     material_target: MaterialTarget,
+    core_import_uri: &str,
     auto_yes: bool,
     emit_stdout: &mut impl FnMut(&str),
 ) -> Result<()> {
@@ -158,7 +192,7 @@ fn write_scaffold_files(
         ),
         (
             widget_name,
-            generate_widget_template(&plan.class_name, &plan.snake_name),
+            generate_widget_template(&plan.class_name, &plan.snake_name, core_import_uri),
         ),
     ];
 
@@ -321,10 +355,10 @@ fn generate_theme_template(
     )
 }
 
-fn generate_widget_template(class_name: &str, snake_name: &str) -> String {
+fn generate_widget_template(class_name: &str, snake_name: &str, core_import_uri: &str) -> String {
     format!(
         "import 'package:flutter/widgets.dart';\n\
-         import 'package:just_ui_core/just_ui_core.dart';\n\
+         import '{core_import_uri}';\n\
          import '{snake_name}_style.dart';\n\
          import '{snake_name}_variants.dart';\n\
          import '{snake_name}_theme.dart';\n\
@@ -395,8 +429,8 @@ const fn generate_widget_body() -> &'static str {
              }\n\
          \n\
              // Colors mapping\n\
-             final Color bg = variant == .outline ? const Color(0x00000000) : colors.background;\n\
-             final Color border = variant == .outline ? colors.borderDefault : const Color(0x00000000);\n\
+             final Color bg = variant == .outline ? const Color(0x00000000) : colors.canvas;\n\
+             final Color border = variant == .outline ? colors.borderControl : const Color(0x00000000);\n\
          \n\
              // Combine overrides\n\
              final finalBg = style?.backgroundColor ?? baseStyle?.backgroundColor ?? bg;\n\

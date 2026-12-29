@@ -68,18 +68,52 @@ pub enum UpgradeAction {
     },
 }
 
-fn get_target_triple() -> &'static str {
-    let os = env::consts::OS;
-    let arch = env::consts::ARCH;
+const VERSION_CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+fn is_offline_value(val: Option<&str>) -> bool {
+    val.is_some_and(|raw| {
+        let trimmed = raw.trim();
+        !trimmed.is_empty() && trimmed != "0" && !trimmed.eq_ignore_ascii_case("false")
+    })
+}
+
+fn is_offline() -> bool {
+    is_offline_value(env::var("JUSTUI_OFFLINE").ok().as_deref())
+}
+
+fn is_unsupported_windows_arm64(os: &str, arch: &str) -> bool {
+    os == "windows" && arch == "aarch64"
+}
+
+fn ensure_upgrade_target_supported(os: &str, arch: &str) -> Result<()> {
+    if is_unsupported_windows_arm64(os, arch) {
+        anyhow::bail!(
+            "native Windows ARM64 (aarch64-pc-windows-msvc) binaries are not published yet; use the x86_64-pc-windows-msvc build under emulation"
+        );
+    }
+    Ok(())
+}
+
+fn build_api_client() -> Result<reqwest::Client, reqwest::Error> {
+    reqwest::Client::builder()
+        .user_agent("justui-cli")
+        .timeout(VERSION_CHECK_TIMEOUT)
+        .build()
+}
+
+fn target_triple_for(os: &str, arch: &str) -> &'static str {
     match (os, arch) {
         ("linux", "x86_64") => "x86_64-unknown-linux-gnu",
         ("linux", "aarch64") => "aarch64-unknown-linux-gnu",
         ("macos", "x86_64") => "x86_64-apple-darwin",
         ("macos", "aarch64") => "aarch64-apple-darwin",
         ("windows", "x86_64") => "x86_64-pc-windows-msvc",
-        ("windows", "aarch64") => "aarch64-pc-windows-msvc",
         _ => "",
     }
+}
+
+fn get_target_triple() -> &'static str {
+    target_triple_for(env::consts::OS, env::consts::ARCH)
 }
 
 fn get_repo_name() -> String {
@@ -101,9 +135,20 @@ pub fn parse_tag_from_location(location: &str) -> Option<String> {
     }
 }
 
-async fn resolve_via_redirect_async(redirect_client: &reqwest::Client) -> Option<GitHubRelease> {
+struct VersionCheckOptions<'a> {
+    web_base: &'a str,
+    api_base: &'a str,
+    timeout: std::time::Duration,
+    token: Option<&'a str>,
+    offline: bool,
+}
+
+async fn resolve_via_redirect_async(
+    redirect_client: &reqwest::Client,
+    web_base: &str,
+) -> Option<GitHubRelease> {
     let repo = get_repo_name();
-    let url = format!("https://github.com/{repo}/releases/latest");
+    let url = format!("{web_base}/{repo}/releases/latest");
     let resp = match redirect_client.head(&url).send().await {
         Ok(r) if r.status().is_redirection() => Some(r),
         _ => match redirect_client.get(&url).send().await {
@@ -146,32 +191,50 @@ async fn resolve_via_redirect_async(redirect_client: &reqwest::Client) -> Option
 }
 
 async fn resolve_latest_version_async(client: &reqwest::Client) -> Result<GitHubRelease> {
+    let token = env::var("GITHUB_TOKEN")
+        .or_else(|_| env::var("GH_TOKEN"))
+        .ok();
+    let opts = VersionCheckOptions {
+        web_base: "https://github.com",
+        api_base: "https://api.github.com",
+        timeout: VERSION_CHECK_TIMEOUT,
+        token: token.as_deref(),
+        offline: is_offline(),
+    };
+    resolve_latest_version_with_options(client, &opts).await
+}
+
+async fn resolve_latest_version_with_options(
+    client: &reqwest::Client,
+    opts: &VersionCheckOptions<'_>,
+) -> Result<GitHubRelease> {
+    if opts.offline {
+        anyhow::bail!("network requests disabled (JUSTUI_OFFLINE is set)");
+    }
+
     // Strategy 1: GitHub Web 302 redirect (rate-limit free)
     let redirect_client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .user_agent("justui-cli")
-        .timeout(std::time::Duration::from_secs(10))
+        .timeout(opts.timeout)
         .build();
 
     if let Ok(redirect_client) = redirect_client
-        && let Some(rel) = resolve_via_redirect_async(&redirect_client).await
+        && let Some(rel) = resolve_via_redirect_async(&redirect_client, opts.web_base).await
     {
         return Ok(rel);
     }
 
     let repo = get_repo_name();
-    let api_url = format!("https://api.github.com/repos/{repo}/releases/latest");
+    let api_url = format!("{}/repos/{repo}/releases/latest", opts.api_base);
 
     // Strategy 2: Authenticated API if GITHUB_TOKEN or GH_TOKEN is set
-    let token = env::var("GITHUB_TOKEN")
-        .or_else(|_| env::var("GH_TOKEN"))
-        .ok();
-
-    if let Some(token) = token {
+    if let Some(token) = opts.token {
         let token = token.trim();
         if !token.is_empty()
             && let Ok(resp) = client
                 .get(&api_url)
+                .timeout(opts.timeout)
                 .header(reqwest::header::AUTHORIZATION, format!("Bearer {token}"))
                 .header(reqwest::header::USER_AGENT, "justui-cli")
                 .header(reqwest::header::ACCEPT, "application/vnd.github.v3+json")
@@ -191,6 +254,7 @@ async fn resolve_latest_version_async(client: &reqwest::Client) -> Result<GitHub
     // Strategy 3: Unauthenticated API last resort
     let resp = client
         .get(&api_url)
+        .timeout(opts.timeout)
         .header(reqwest::header::USER_AGENT, "justui-cli")
         .header(reqwest::header::ACCEPT, "application/vnd.github.v3+json")
         .send()
@@ -227,6 +291,24 @@ pub fn plan_upgrade(
     check_only: bool,
     force: bool,
 ) -> Result<UpgradeAction> {
+    plan_upgrade_for_target(
+        current_version_str,
+        release,
+        check_only,
+        force,
+        env::consts::OS,
+        env::consts::ARCH,
+    )
+}
+
+fn plan_upgrade_for_target(
+    current_version_str: &str,
+    release: &GitHubRelease,
+    check_only: bool,
+    force: bool,
+    target_os: &str,
+    target_arch: &str,
+) -> Result<UpgradeAction> {
     let current_version = Version::parse(current_version_str)
         .with_context(|| format!("Failed to parse local version '{current_version_str}'"))?;
 
@@ -250,9 +332,9 @@ pub fn plan_upgrade(
         });
     }
 
-    let target_os = env::consts::OS;
-    let target_arch = env::consts::ARCH;
-    let target_triple = get_target_triple();
+    ensure_upgrade_target_supported(target_os, target_arch)?;
+
+    let target_triple = target_triple_for(target_os, target_arch);
 
     let asset = release.assets.iter().find(|a| {
         let name = a.name.to_lowercase();
@@ -463,11 +545,25 @@ pub fn run(check_only: bool, force: bool) -> Result<()> {
         "Current JustUI CLI version: v{current_version_str}"
     ));
 
+    if !check_only
+        && let Err(e) = ensure_upgrade_target_supported(env::consts::OS, env::consts::ARCH)
+    {
+        logger::hint(
+            "download the x86_64-pc-windows-msvc release archive from https://github.com/infinitedim/justui/releases/latest",
+        );
+        return Err(e);
+    }
+
+    if is_offline() {
+        logger::info("Skipping update check (JUSTUI_OFFLINE is set).");
+        return Ok(());
+    }
+
     let pb = indicatif::ProgressBar::new_spinner();
     pb.set_message("Checking GitHub for latest release...");
     pb.enable_steady_tick(std::time::Duration::from_millis(100));
 
-    let client = match reqwest::Client::builder().user_agent("justui-cli").build() {
+    let api_client = match build_api_client() {
         Ok(c) => c,
         Err(e) => {
             pb.finish_and_clear();
@@ -476,7 +572,7 @@ pub fn run(check_only: bool, force: bool) -> Result<()> {
         }
     };
 
-    let release = match resolve_latest_version(&client) {
+    let release = match resolve_latest_version(&api_client) {
         Ok(rel) => {
             pb.finish_and_clear();
             rel
@@ -544,10 +640,13 @@ pub fn run(check_only: bool, force: bool) -> Result<()> {
                 logger::info(&format!(
                     "Downloading update from {download_url} (skipped in test mode)..."
                 ));
-            } else if let Err(e) = execute_upgrade(&client, &download_url, &target_version) {
-                logger::warning(&format!("Failed to upgrade: {e}"));
-                print_fallback_instructions();
-                return Err(e);
+            } else {
+                let download_client = crate::utils::http_client::make_client()?;
+                if let Err(e) = execute_upgrade(&download_client, &download_url, &target_version) {
+                    logger::warning(&format!("Failed to upgrade: {e}"));
+                    print_fallback_instructions();
+                    return Err(e);
+                }
             }
         }
     }

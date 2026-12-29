@@ -647,3 +647,139 @@ fn test_replace_executable_at_path() {
     let new_content = std::fs::read(&exe_path).unwrap();
     assert_eq!(new_content, b"new_binary_content");
 }
+
+#[test]
+fn test_windows_arm64_is_rejected_with_x64_guidance() {
+    assert_eq!(target_triple_for("windows", "aarch64"), "");
+    assert_eq!(
+        target_triple_for("windows", "x86_64"),
+        "x86_64-pc-windows-msvc"
+    );
+
+    let release = GitHubRelease {
+        tag_name: "v9.9.9".to_string(),
+        html_url: "https://example.com/rel9".to_string(),
+        body: None,
+        assets: vec![GitHubAsset {
+            name: "justui-aarch64-pc-windows-msvc.zip".to_string(),
+            browser_download_url: "https://example.com/win_arm64".to_string(),
+        }],
+    };
+    let err = plan_upgrade_for_target("0.1.0", &release, false, false, "windows", "aarch64")
+        .expect_err("windows arm64 upgrade must be rejected");
+    let msg = err.to_string();
+    assert!(
+        msg.contains("aarch64-pc-windows-msvc") && msg.contains("x86_64-pc-windows-msvc"),
+        "unexpected windows arm64 error: {msg}"
+    );
+}
+
+#[test]
+fn test_is_offline_reads_env_flag() {
+    assert!(is_offline_value(Some("1")));
+    assert!(is_offline_value(Some("true")));
+    assert!(is_offline_value(Some(" yes ")));
+    assert!(!is_offline_value(Some("0")));
+    assert!(!is_offline_value(Some("false")));
+    assert!(!is_offline_value(Some("   ")));
+    assert!(!is_offline_value(Some("")));
+    assert!(!is_offline_value(None));
+}
+
+#[tokio::test]
+async fn test_resolve_latest_version_skips_requests_when_offline() {
+    use wiremock::matchers::any;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let server = MockServer::start().await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&server)
+        .await;
+
+    let client = reqwest::Client::builder().build().unwrap();
+    let opts = VersionCheckOptions {
+        web_base: &server.uri(),
+        api_base: &server.uri(),
+        timeout: std::time::Duration::from_secs(10),
+        token: None,
+        offline: true,
+    };
+    let err = resolve_latest_version_with_options(&client, &opts)
+        .await
+        .expect_err("offline version check must fail without contacting server");
+    assert!(
+        err.to_string().contains("JUSTUI_OFFLINE"),
+        "unexpected offline error: {err}"
+    );
+    assert_eq!(
+        server.received_requests().await.unwrap().len(),
+        0,
+        "offline mode must make zero HTTP requests"
+    );
+}
+
+#[tokio::test]
+async fn test_resolve_latest_version_times_out_strategy_2() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let server = MockServer::start().await;
+    // Force Strategy 1 redirect lookup to fail so execution enters Strategy 2.
+    Mock::given(method("HEAD"))
+        .and(path("/infinitedim/justui/releases/latest"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/infinitedim/justui/releases/latest"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/repos/infinitedim/justui/releases/latest"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_delay(std::time::Duration::from_millis(500))
+                .set_body_json(serde_json::json!({
+                    "tag_name": "v9.9.9",
+                    "html_url": "https://example.com/rel9",
+                    "assets": []
+                })),
+        )
+        .mount(&server)
+        .await;
+
+    let client = reqwest::Client::builder().build().unwrap();
+    let opts = VersionCheckOptions {
+        web_base: &server.uri(),
+        api_base: &server.uri(),
+        timeout: std::time::Duration::from_millis(100),
+        token: Some("dummy-token"),
+        offline: false,
+    };
+    let res = resolve_latest_version_with_options(&client, &opts).await;
+    assert!(
+        res.is_err(),
+        "Strategy 2 must enforce timeout instead of succeeding after delay"
+    );
+    let requests = server.received_requests().await.unwrap();
+    let hit_strategy_2 = requests.iter().any(|req| {
+        req.url.path() == "/repos/infinitedim/justui/releases/latest"
+            && req
+                .headers
+                .get("authorization")
+                .and_then(|v| v.to_str().ok())
+                == Some("Bearer dummy-token")
+    });
+    assert!(
+        hit_strategy_2,
+        "expected Strategy 2 authenticated API request to run before timing out"
+    );
+}
+
+#[test]
+fn test_version_check_timeout_is_ten_seconds_and_client_builds() {
+    assert_eq!(VERSION_CHECK_TIMEOUT, std::time::Duration::from_secs(10));
+    assert!(build_api_client().is_ok());
+}

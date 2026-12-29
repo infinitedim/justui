@@ -60,9 +60,16 @@ fn test_create_templates_scope_material_and_omit_unused_locals() {
             .contains("import 'package:material_ui/material_ui.dart' show ThemeExtension;")
     );
 
-    let widget_tpl = generate_widget_template("CustomCard", "custom_card");
+    let widget_tpl = generate_widget_template(
+        "CustomCard",
+        "custom_card",
+        "package:test_app/core/just_ui_core.dart",
+    );
     assert!(!widget_tpl.contains("final theme = context.justTheme;"));
     assert!(widget_tpl.contains("context.justThemeExtension<CustomCardTheme>()"));
+    assert!(widget_tpl.contains("import 'package:test_app/core/just_ui_core.dart';"));
+    assert!(widget_tpl.contains("colors.canvas"));
+    assert!(widget_tpl.contains("colors.borderControl"));
 }
 
 #[test]
@@ -243,4 +250,59 @@ fn test_create_dry_run_uses_target_dir_and_does_not_write() {
     let expected_my_widget = std::path::Path::new("lib").join("ui").join("my_widget");
     assert!(my_widget_outputs[0].contains(&expected_my_widget.display().to_string()));
     assert!(!expected_my_widget.exists());
+}
+
+#[test]
+fn test_create_widget_uses_app_core_import_and_non_deprecated_colors() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    std::fs::write("pubspec.yaml", "name: sample_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\n",
+    )
+    .unwrap();
+
+    assert!(run(Some("my_widget".to_string()), None, false, true).is_ok());
+    let widget_src = std::fs::read_to_string("lib/ui/my_widget/my_widget.dart").unwrap();
+    assert!(
+        widget_src.contains("import 'package:sample_app/core/just_ui_core.dart';"),
+        "expected app-scoped core import, got:\n{widget_src}"
+    );
+    assert!(!widget_src.contains("package:just_ui_core/just_ui_core.dart"));
+    assert!(widget_src.contains("colors.canvas"));
+    assert!(widget_src.contains("colors.borderControl"));
+    assert!(!widget_src.contains("colors.background"));
+    assert!(!widget_src.contains("colors.borderDefault"));
+}
+
+#[test]
+fn test_create_widget_falls_back_when_pubspec_missing_name() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    std::fs::write("pubspec.yaml", "description: missing name field\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\n",
+    )
+    .unwrap();
+
+    assert!(run(Some("fallback_card".to_string()), None, false, true).is_ok());
+    let widget_src = std::fs::read_to_string("lib/ui/fallback_card/fallback_card.dart").unwrap();
+    assert!(
+        widget_src.contains("import 'package:flutter_app/core/just_ui_core.dart';"),
+        "expected safe fallback core import, got:\n{widget_src}"
+    );
+    assert!(!widget_src.contains("package:just_ui_core/just_ui_core.dart"));
+
+    let (fallback_uri, warning) = resolve_core_import_uri(temp_dir.path());
+    assert_eq!(fallback_uri, "package:flutter_app/core/just_ui_core.dart");
+    assert!(
+        warning.is_some(),
+        "missing pubspec name must emit a warning"
+    );
 }

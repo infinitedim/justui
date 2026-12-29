@@ -140,11 +140,25 @@ fn fetch_trusted_index(
     Ok((client, index))
 }
 
+fn ensure_selection_args(
+    components: &[String],
+    all: bool,
+    auto_yes: bool,
+    overwrite: bool,
+) -> Result<()> {
+    if !all && components.is_empty() && (auto_yes || overwrite) {
+        logger::hint("pass component names or --all to install all components");
+        return Err(anyhow::Error::new(crate::errors::CliError::Usage(
+            "no components specified".to_string(),
+        )));
+    }
+    Ok(())
+}
+
 fn select_components_to_add(
     components: Vec<String>,
     index: &RegistryIndex,
     all: bool,
-    auto_yes: bool,
 ) -> Result<Vec<String>> {
     if all {
         return Ok(index.components.iter().map(|c| c.name.clone()).collect());
@@ -159,14 +173,6 @@ fn select_components_to_add(
         .collect();
     if component_names.is_empty() {
         anyhow::bail!("No components found in the registry.");
-    }
-    if auto_yes {
-        let names: Vec<String> = index.components.iter().map(|c| c.name.clone()).collect();
-        logger::stdout(&format!(
-            "[auto] Selecting all components: {}",
-            names.join(", ")
-        ));
-        return Ok(names);
     }
     logger::stdout("Select components to add:");
     let refs: Vec<&str> = component_names.iter().map(String::as_str).collect();
@@ -356,6 +362,7 @@ fn execute_add_batch(
     config: &JustUIConfig,
     pb_files: Option<&indicatif::ProgressBar>,
     opts: &AddComponentOptions<'_>,
+    overwrite: bool,
 ) -> Result<()> {
     let mut visited = HashSet::new();
     let mut total_stats = DryRunStats::new();
@@ -363,7 +370,7 @@ fn execute_add_batch(
     let mut last_error: Option<anyhow::Error> = None;
 
     for comp_name in components_to_add {
-        match add_component_with_options(comp_name, index, client, &mut visited, opts) {
+        match add_component_inner(comp_name, index, client, &mut visited, opts, overwrite) {
             Ok((stats, details)) => {
                 total_stats.merge(&stats);
                 all_details.extend(details);
@@ -411,11 +418,11 @@ pub fn run(
     overwrite: bool,
     auto_yes: bool,
 ) -> Result<()> {
-    let auto_yes = auto_yes || overwrite;
     let effective_dry_run = dry_run || show_diff;
     let config = load_add_config()?;
+    ensure_selection_args(&components, all, auto_yes, overwrite)?;
     let (client, index) = fetch_trusted_index(&config.registry_url, effective_dry_run)?;
-    let components_to_add = select_components_to_add(components, &index, all, auto_yes)?;
+    let components_to_add = select_components_to_add(components, &index, all)?;
     if components_to_add.is_empty() {
         return Ok(());
     }
@@ -457,6 +464,7 @@ pub fn run(
         &config,
         pb_files.as_ref(),
         &opts,
+        overwrite,
     )
 }
 
@@ -547,6 +555,17 @@ pub(crate) fn add_component_with_options(
     visited: &mut HashSet<String>,
     opts: &AddComponentOptions<'_>,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
+    add_component_inner(name, index, client, visited, opts, false)
+}
+
+fn add_component_inner(
+    name: &str,
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    visited: &mut HashSet<String>,
+    opts: &AddComponentOptions<'_>,
+    overwrite: bool,
+) -> Result<(DryRunStats, Vec<OperationDetail>)> {
     if visited.contains(name) {
         return Ok((DryRunStats::new(), Vec::new()));
     }
@@ -562,7 +581,7 @@ pub(crate) fn add_component_with_options(
     let mut details = Vec::new();
     for dep in &component.registry_dependencies {
         let (dep_stats, dep_details) =
-            add_component_with_options(dep, index, client, visited, opts)?;
+            add_component_inner(dep, index, client, visited, opts, overwrite)?;
         stats.merge(&dep_stats);
         details.extend(dep_details);
     }
@@ -600,6 +619,7 @@ pub(crate) fn add_component_with_options(
             index,
             &target_dir,
             opts,
+            overwrite,
             &mut stats,
         )?;
         details.push(detail);
@@ -736,6 +756,7 @@ fn decide_file_write(
     rewritten_content: &str,
     final_content: &str,
     opts: &AddComponentOptions<'_>,
+    overwrite: bool,
 ) -> Result<(bool, bool, String, OperationStatus)> {
     if !target_path.exists() {
         return Ok((true, false, String::new(), OperationStatus::Copied));
@@ -747,6 +768,7 @@ fn decide_file_write(
             expected_hash,
             rewritten_content,
             opts.auto_yes,
+            overwrite,
         );
     }
     let (sw, st) = resolve_conflict(
@@ -756,10 +778,28 @@ fn decide_file_write(
         rewritten_content,
         final_content,
         opts.auto_yes,
+        overwrite,
     )?;
     Ok((sw, false, String::new(), st))
 }
 
+fn write_overwrite_backup(
+    target_dir: &str,
+    local_file_name: &str,
+    target_path: &std::path::Path,
+) -> Result<()> {
+    let backup_name = format!("{local_file_name}.bak");
+    let backup_path = resolve_component_target_path(target_dir, &backup_name)?;
+    let original_bytes = std::fs::read(target_path)?;
+    crate::utils::path_guard::atomic_write(&backup_path, &original_bytes)?;
+    logger::stdout(&format!(
+        "  - Backed up {local_file_name} to {}",
+        backup_path.display()
+    ));
+    Ok(())
+}
+
+#[expect(clippy::too_many_arguments, reason = "install pipeline inputs")]
 fn process_and_install_file(
     component: &crate::registry::RegistryComponent,
     file: &crate::registry::RegistryFile,
@@ -767,6 +807,7 @@ fn process_and_install_file(
     index: &RegistryIndex,
     target_dir: &str,
     opts: &AddComponentOptions<'_>,
+    overwrite: bool,
     stats: &mut DryRunStats,
 ) -> Result<OperationDetail> {
     let pkg_name = pubspec_editor::get_package_name(std::path::Path::new("pubspec.yaml"))
@@ -791,6 +832,7 @@ fn process_and_install_file(
         &rewritten_content,
         &final_content,
         opts,
+        overwrite,
     )?;
 
     if opts.show_diff {
@@ -800,6 +842,9 @@ fn process_and_install_file(
             &local_clean_for_diff,
             &rewritten_content,
         );
+    }
+    if !opts.dry_run && should_write && overwrite && file_exists {
+        write_overwrite_backup(target_dir, &local_file_name, &target_path)?;
     }
     write_or_log_file(
         &target_path,
@@ -968,6 +1013,7 @@ fn resolve_conflict(
     rewritten_content: &str,
     _final_content: &str,
     auto_yes: bool,
+    overwrite: bool,
 ) -> Result<(bool, OperationStatus)> {
     let raw = std::fs::read_to_string(target_path)?;
     let local_content = raw.replace("\r\n", "\n");
@@ -981,7 +1027,7 @@ fn resolve_conflict(
                 if local_clean == rewritten_content {
                     logger::stdout(&format!("  - {local_file_name} is already up-to-date."));
                     return Ok((false, OperationStatus::UpToDate));
-                } else if auto_yes {
+                } else if auto_yes || overwrite {
                     logger::stdout(&format!(
                         "[auto] Overwriting {local_file_name} (updated content generated)"
                     ));
@@ -992,7 +1038,7 @@ fn resolve_conflict(
                 ));
                 return Ok((true, OperationStatus::Overwritten));
             }
-            if auto_yes {
+            if auto_yes || overwrite {
                 logger::stdout(&format!(
                     "[auto] Overwriting {local_file_name} (not modified locally)"
                 ));
@@ -1002,6 +1048,12 @@ fn resolve_conflict(
                 "  - Updating {local_file_name} to latest registry version."
             ));
             return Ok((true, OperationStatus::Overwritten));
+        }
+        if overwrite {
+            logger::stdout(&format!(
+                "[overwrite] Overwriting {local_file_name} (modified locally)"
+            ));
+            return Ok((true, OperationStatus::ConflictResolvedOverwrite));
         }
         if meta.registry_hash == expected_hash {
             if auto_yes {
@@ -1038,9 +1090,10 @@ fn resolve_conflict(
             ));
             return Ok((false, OperationStatus::UpToDate));
         } else {
-            if auto_yes {
+            if overwrite || auto_yes {
+                let prefix = if overwrite { "overwrite" } else { "auto" };
                 logger::stdout(&format!(
-                    "[auto] Overwriting {local_file_name} (not modified locally)"
+                    "[{prefix}] Overwriting {local_file_name} (no metadata)"
                 ));
                 return Ok((true, OperationStatus::ConflictResolvedOverwrite));
             }
@@ -1062,6 +1115,7 @@ fn resolve_conflict_dry(
     expected_hash: &str,
     rewritten_content: &str,
     _auto_yes: bool,
+    overwrite: bool,
 ) -> Result<(bool, bool, String, OperationStatus)> {
     let raw = std::fs::read_to_string(target_path)?;
     let local_content = raw.replace("\r\n", "\n");
@@ -1083,25 +1137,33 @@ fn resolve_conflict_dry(
             } else {
                 Ok((true, false, local_clean, OperationStatus::Overwritten))
             }
+        } else if overwrite {
+            logger::stdout(&format!(
+                "  [dry-run] Will overwrite (modified locally): {local_file_name}"
+            ));
+            Ok((
+                true,
+                false,
+                local_clean,
+                OperationStatus::ConflictResolvedOverwrite,
+            ))
+        } else if meta.registry_hash == expected_hash {
+            logger::stdout(&format!(
+                "  [dry-run] Skipped (modified locally): {local_file_name}"
+            ));
+            Ok((
+                false,
+                false,
+                local_clean,
+                OperationStatus::SkippedLocalCustomization,
+            ))
         } else {
-            if meta.registry_hash == expected_hash {
-                logger::stdout(&format!(
-                    "  [dry-run] Skipped (modified locally): {local_file_name}"
-                ));
-                Ok((
-                    false,
-                    false,
-                    local_clean,
-                    OperationStatus::SkippedLocalCustomization,
-                ))
-            } else {
-                Ok((
-                    true,
-                    true,
-                    local_clean,
-                    OperationStatus::ConflictResolvedOverwrite,
-                ))
-            }
+            Ok((
+                true,
+                true,
+                local_clean,
+                OperationStatus::ConflictResolvedOverwrite,
+            ))
         }
     } else {
         let local_hash = sha256_hex(local_content.as_bytes());
@@ -1110,6 +1172,16 @@ fn resolve_conflict_dry(
                 "  [dry-run] Already up-to-date: {local_file_name}"
             ));
             Ok((false, false, local_content, OperationStatus::UpToDate))
+        } else if overwrite {
+            logger::stdout(&format!(
+                "  [dry-run] Will overwrite (no metadata): {local_file_name}"
+            ));
+            Ok((
+                true,
+                false,
+                local_content,
+                OperationStatus::ConflictResolvedOverwrite,
+            ))
         } else {
             logger::stdout(&format!(
                 "  [dry-run] Skipped (modified locally): {local_file_name}"

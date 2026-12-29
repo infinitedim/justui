@@ -59,6 +59,7 @@ fn test_add_run_uninitialized_and_conflict_resolution() {
         raw_code,
         &meta_content,
         true,
+        false,
     )
     .unwrap();
     assert!(!will_write);
@@ -66,7 +67,7 @@ fn test_add_run_uninitialized_and_conflict_resolution() {
 
     // 3. Test resolve_conflict_dry when target file exists with metadata up-to-date
     let (will_write_dry, conflict, _, status_dry) =
-        resolve_conflict_dry(&file_path, "just_button.dart", &hash, raw_code, true).unwrap();
+        resolve_conflict_dry(&file_path, "just_button.dart", &hash, raw_code, true, false).unwrap();
     assert!(!will_write_dry);
     assert!(!conflict);
     assert_eq!(status_dry, OperationStatus::UpToDate);
@@ -436,6 +437,7 @@ fn test_add_component_all_conflict_branches() {
         raw,
         &meta_unmodified,
         true,
+        false,
     )
     .unwrap();
     assert!(write1);
@@ -452,6 +454,7 @@ fn test_add_component_all_conflict_branches() {
         raw,
         &meta_modified,
         true,
+        false,
     )
     .unwrap();
     assert!(!write2);
@@ -466,6 +469,7 @@ fn test_add_component_all_conflict_branches() {
         raw,
         &meta_modified,
         true,
+        false,
     )
     .unwrap();
     assert!(write3);
@@ -476,7 +480,7 @@ fn test_add_component_all_conflict_branches() {
         import_rewriter::inject_metadata(local_clean, &expected_hash, dummy_loc_hash);
     std::fs::write(&target, &meta_same_reg).unwrap();
     let (write4, conflict4, _, status4) =
-        resolve_conflict_dry(&target, "test.dart", &expected_hash, raw, true).unwrap();
+        resolve_conflict_dry(&target, "test.dart", &expected_hash, raw, true, false).unwrap();
     assert!(!write4);
     assert!(!conflict4);
     assert_eq!(status4, OperationStatus::SkippedLocalCustomization);
@@ -484,7 +488,7 @@ fn test_add_component_all_conflict_branches() {
     // Case 5: resolve_conflict_dry without metadata modified
     std::fs::write(&target, "different content").unwrap();
     let (write5, conflict5, _, status5) =
-        resolve_conflict_dry(&target, "test.dart", &expected_hash, raw, true).unwrap();
+        resolve_conflict_dry(&target, "test.dart", &expected_hash, raw, true, false).unwrap();
     assert!(!write5);
     assert!(!conflict5);
     assert_eq!(status5, OperationStatus::SkippedLocalCustomization);
@@ -517,6 +521,7 @@ fn test_add_conflict_interactive_and_non_auto_yes() {
         raw,
         &meta_unmodified,
         false,
+        false,
     )
     .unwrap();
     assert!(write1);
@@ -532,6 +537,7 @@ fn test_add_conflict_interactive_and_non_auto_yes() {
         &expected_hash,
         raw,
         &meta_same_reg,
+        false,
         false,
     )
     .unwrap();
@@ -549,6 +555,7 @@ fn test_add_conflict_interactive_and_non_auto_yes() {
         raw,
         &meta_modified,
         false,
+        false,
     )
     .unwrap();
     assert!(!write3);
@@ -557,14 +564,14 @@ fn test_add_conflict_interactive_and_non_auto_yes() {
     // 4. File without metadata, content identical to expected
     std::fs::write(&target, raw).unwrap();
     let (write4, status4) =
-        resolve_conflict(&target, "test.dart", &expected_hash, raw, raw, false).unwrap();
+        resolve_conflict(&target, "test.dart", &expected_hash, raw, raw, false, false).unwrap();
     assert!(!write4);
     assert_eq!(status4, OperationStatus::UpToDate);
 
     // 5. File without metadata, content differs (auto_yes = false, conflict_prompt fallback "s")
     std::fs::write(&target, "different raw content").unwrap();
     let (write5, status5) =
-        resolve_conflict(&target, "test.dart", &expected_hash, raw, raw, false).unwrap();
+        resolve_conflict(&target, "test.dart", &expected_hash, raw, raw, false, false).unwrap();
     assert!(!write5);
     assert_eq!(status5, OperationStatus::ConflictResolvedSkip);
 }
@@ -734,8 +741,8 @@ fn test_add_progress_bar_and_theme_file_candidates_and_error_handling() {
     );
     std::fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
 
-    // Run with overwrite = true (sets auto_yes = true)
-    assert!(run(vec!["custom".to_string()], false, false, false, true, false).is_ok());
+    // Run with overwrite = true and auto_yes = true (non-TTY pub deps require -y).
+    assert!(run(vec!["custom".to_string()], false, false, false, true, true).is_ok());
 
     // Verify normalized file name just_helper.dart exists in shared_dir
     assert!(std::path::Path::new("lib/widgets/shared/just_helper.dart").exists());
@@ -1006,9 +1013,9 @@ fn test_add_run_summary_output_and_auto_select_all() {
     );
     std::fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
 
-    // Calling run with components = vec![], auto_yes = true, dry_run = false
-    // Triggers auto-select all components + logger::summary output loop!
-    assert!(run(vec![], false, false, false, false, true).is_ok());
+    // Calling run with all = true, auto_yes = true, dry_run = false
+    // triggers logger::summary output loop.
+    assert!(run(vec![], false, false, true, false, true).is_ok());
 }
 
 #[test]
@@ -1164,6 +1171,7 @@ fn test_add_resolve_conflict_matrix() {
         orig_code,
         &meta1,
         true,
+        false,
     )
     .unwrap();
     assert!(!write);
@@ -1177,6 +1185,7 @@ fn test_add_resolve_conflict_matrix() {
         orig_code,
         &meta1,
         true,
+        false,
     )
     .unwrap();
     assert!(!write);
@@ -1193,6 +1202,7 @@ fn test_add_resolve_conflict_matrix() {
         orig_code,
         &meta3,
         true,
+        false,
     )
     .unwrap();
     assert!(write);
@@ -1207,6 +1217,7 @@ fn test_add_resolve_conflict_matrix() {
         orig_code,
         "class RawButton {}",
         true,
+        false,
     )
     .unwrap();
     assert!(write);
@@ -1219,6 +1230,7 @@ fn test_add_resolve_conflict_matrix() {
         reg_hash_old,
         orig_code,
         true,
+        false,
     )
     .unwrap();
     assert!(!write_dry);
@@ -1327,8 +1339,9 @@ fn test_add_run_initialized_all_flags() {
         .is_err()
     );
 
-    // 6. Run add empty names without --all and auto_yes = true
-    assert!(run(vec![], false, false, false, false, true).is_ok());
+    // 6. Run add empty names without --all and auto_yes = true -> usage error (exit code 2)
+    let err = run(vec![], false, false, false, false, true).unwrap_err();
+    assert_eq!(crate::errors::exit_code_for_error(&err), 2);
 }
 
 #[test]
@@ -1508,4 +1521,295 @@ fn test_add_respects_declined_pub_deps_prompt() {
         std::fs::read_to_string("pubspec.yaml").unwrap(),
         original_pubspec
     );
+}
+
+#[test]
+fn test_add_overwrite_replaces_modified_meta_file_and_writes_backup() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+
+    let reg_code = "class JustButton {}\n";
+    let reg_hash = sha256_hex(reg_code.as_bytes());
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), reg_code).unwrap();
+
+    let make_index = |hash: &str| {
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "1.0.0",
+                "description": "Button",
+                "category": "primitive",
+                "internal": false,
+                "supportedPresets": ["default"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": format!("sha256:{hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap()
+    };
+    std::fs::write(reg_dir.join("index.json"), make_index(&reg_hash)).unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let local_path = std::path::Path::new("lib/widgets/button/just_button.dart");
+    std::fs::create_dir_all(local_path.parent().unwrap()).unwrap();
+    let modified_same_reg = import_rewriter::inject_metadata(
+        "class LocalCustomButton {}\n",
+        &reg_hash,
+        "1111111111111111111111111111111111111111111111111111111111111111",
+    );
+    std::fs::write(local_path, &modified_same_reg).unwrap();
+
+    // --overwrite alone (auto_yes = false) must overwrite locally modified file and save .bak.
+    assert!(run(vec!["button".to_string()], false, false, false, true, false).is_ok());
+
+    let bak_path = std::path::Path::new("lib/widgets/button/just_button.dart.bak");
+    assert!(bak_path.exists(), "overwrite must create a .bak backup");
+    assert_eq!(
+        std::fs::read_to_string(bak_path).unwrap(),
+        modified_same_reg
+    );
+    let updated = std::fs::read_to_string(local_path).unwrap();
+    assert!(
+        updated.contains("class JustButton {}"),
+        "expected overwritten content, got: {updated}"
+    );
+
+    // Also cover modified file when registry hash changed.
+    std::fs::remove_file(bak_path).unwrap();
+    let modified_old_reg = import_rewriter::inject_metadata(
+        "class LocalOldRegButton {}\n",
+        "2222222222222222222222222222222222222222222222222222222222222222",
+        "3333333333333333333333333333333333333333333333333333333333333333",
+    );
+    std::fs::write(local_path, &modified_old_reg).unwrap();
+    assert!(run(vec!["button".to_string()], false, false, false, true, false).is_ok());
+    assert_eq!(std::fs::read_to_string(bak_path).unwrap(), modified_old_reg);
+    assert!(
+        std::fs::read_to_string(local_path)
+            .unwrap()
+            .contains("class JustButton {}")
+    );
+}
+
+#[test]
+fn test_add_auto_yes_alone_skips_modified_meta_file() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    let reg_code = "class JustButton {}\n";
+    let reg_hash = sha256_hex(reg_code.as_bytes());
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), reg_code).unwrap();
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "1.0.0",
+                "description": "Button",
+                "category": "primitive",
+                "internal": false,
+                "supportedPresets": ["default"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": format!("sha256:{reg_hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let local_path = std::path::Path::new("lib/widgets/button/just_button.dart");
+    std::fs::create_dir_all(local_path.parent().unwrap()).unwrap();
+    let modified = import_rewriter::inject_metadata(
+        "class KeepMyButton {}\n",
+        &reg_hash,
+        "4444444444444444444444444444444444444444444444444444444444444444",
+    );
+    std::fs::write(local_path, &modified).unwrap();
+
+    assert!(run(vec!["button".to_string()], false, false, false, false, true).is_ok());
+    assert_eq!(std::fs::read_to_string(local_path).unwrap(), modified);
+    assert!(!std::path::Path::new("lib/widgets/button/just_button.dart.bak").exists());
+}
+
+#[test]
+fn test_add_auto_yes_or_overwrite_without_components_or_all_exits_2() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    let reg_code = "class JustButton {}\n";
+    let reg_hash = sha256_hex(reg_code.as_bytes());
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), reg_code).unwrap();
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "1.0.0",
+                "description": "Button",
+                "category": "primitive",
+                "internal": false,
+                "supportedPresets": ["default"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": format!("sha256:{reg_hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let err_yes = run(vec![], false, false, false, false, true)
+        .expect_err("add -y without components or --all must fail");
+    assert_eq!(crate::errors::exit_code_for_error(&err_yes), 2);
+
+    let err_overwrite = run(vec![], false, false, false, true, false)
+        .expect_err("add --overwrite without components or --all must fail");
+    assert_eq!(crate::errors::exit_code_for_error(&err_overwrite), 2);
+
+    assert!(!std::path::Path::new("lib/widgets/button/just_button.dart").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn test_add_overwrite_rejects_symlink_backup_target() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let project_dir = temp_dir.path().join("project");
+    let outside_dir = temp_dir.path().join("outside");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    std::fs::create_dir_all(&outside_dir).unwrap();
+    let _guard = set_dir(&project_dir);
+
+    let reg_dir = project_dir.join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    let reg_code = "class JustButton {}\n";
+    let reg_hash = sha256_hex(reg_code.as_bytes());
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), reg_code).unwrap();
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "1.0.0",
+                "description": "Button",
+                "category": "primitive",
+                "internal": false,
+                "supportedPresets": ["default"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": format!("sha256:{reg_hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let local_path = std::path::Path::new("lib/widgets/button/just_button.dart");
+    std::fs::create_dir_all(local_path.parent().unwrap()).unwrap();
+    let modified = import_rewriter::inject_metadata(
+        "class KeepOriginal {}\n",
+        &reg_hash,
+        "5555555555555555555555555555555555555555555555555555555555555555",
+    );
+    std::fs::write(local_path, &modified).unwrap();
+
+    let outside_file = outside_dir.join("secret.txt");
+    std::fs::write(&outside_file, "do not overwrite").unwrap();
+    std::os::unix::fs::symlink(&outside_file, "lib/widgets/button/just_button.dart.bak").unwrap();
+
+    let err = run(vec!["button".to_string()], false, false, false, true, false)
+        .expect_err("overwrite must refuse symlink .bak destination");
+    assert!(
+        err.to_string().to_ascii_lowercase().contains("symlink")
+            || format!("{err:#}").to_ascii_lowercase().contains("symlink"),
+        "unexpected error: {err:#}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&outside_file).unwrap(),
+        "do not overwrite"
+    );
+    assert_eq!(std::fs::read_to_string(local_path).unwrap(), modified);
 }
