@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use std::collections::HashSet;
 
 use crate::commands::add::{
-    AddComponentOptions, InstallDirs, PubDepsPolicy, add_component_with_overwrite,
+    AddComponentOptions, InstallDirs, PubDepsPolicy, add_component_with_overwrite_root_only,
     confirm_missing_pub_deps, resolve_all_components, sha256_hex,
 };
 use crate::config::JustUIConfig;
@@ -82,16 +82,9 @@ pub fn run(
         .map_err(|e| anyhow::anyhow!("Failed to run diff: {e}"))?;
 
     let target_components = select_target_components(&index, component_name)?;
-    let apply_all_files = auto_yes || accept;
     for component in target_components {
         diff_single_component(
-            component,
-            &index,
-            &client,
-            &config,
-            verbose,
-            apply_all_files,
-            auto_yes,
+            component, &index, &client, &config, verbose, accept, auto_yes,
         )?;
     }
     Ok(())
@@ -134,7 +127,7 @@ fn diff_single_component(
     client: &RegistryClient,
     config: &JustUIConfig,
     verbose: bool,
-    apply_all_files: bool,
+    accept: bool,
     pub_deps_auto_yes: bool,
 ) -> Result<()> {
     logger::info(&format!(
@@ -181,8 +174,15 @@ fn diff_single_component(
     }
 
     show_all_diffs(&files_status, &changed_files, &remote_rewritten_map, 3);
-    if apply_all_files {
-        return apply_accepted_component(&component.name, index, client, config, pub_deps_auto_yes);
+    if pub_deps_auto_yes || accept {
+        return apply_accepted_component(
+            &component.name,
+            index,
+            client,
+            config,
+            pub_deps_auto_yes,
+            accept,
+        );
     }
     if prompt::is_interactive() {
         prompt_diff_action(&files_status, &changed_files, &remote_rewritten_map)?;
@@ -303,6 +303,7 @@ fn apply_accepted_component(
     client: &RegistryClient,
     config: &JustUIConfig,
     pub_deps_auto_yes: bool,
+    accept_overwrite: bool,
 ) -> Result<()> {
     let resolved = resolve_all_components(&[component_name.to_string()], index)?;
     let install_pub_deps = confirm_missing_pub_deps(&resolved, index, pub_deps_auto_yes)?;
@@ -326,7 +327,14 @@ fn apply_accepted_component(
             PubDepsPolicy::Skip
         },
     };
-    add_component_with_overwrite(component_name, index, client, &mut visited, &opts, true)?;
+    add_component_with_overwrite_root_only(
+        component_name,
+        index,
+        client,
+        &mut visited,
+        &opts,
+        accept_overwrite,
+    )?;
     logger::success("All changes applied successfully.");
     Ok(())
 }

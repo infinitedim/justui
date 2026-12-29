@@ -368,7 +368,15 @@ fn execute_add_batch(
     let mut last_error: Option<anyhow::Error> = None;
 
     for comp_name in components_to_add {
-        match add_component_inner(comp_name, index, client, &mut visited, opts, overwrite) {
+        match add_component_inner(
+            comp_name,
+            index,
+            client,
+            &mut visited,
+            opts,
+            overwrite,
+            overwrite,
+        ) {
             Ok((stats, details)) => {
                 total_stats.merge(&stats);
                 all_details.extend(details);
@@ -553,10 +561,11 @@ pub(crate) fn add_component_with_options(
     visited: &mut HashSet<String>,
     opts: &AddComponentOptions<'_>,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
-    add_component_inner(name, index, client, visited, opts, false)
+    add_component_inner(name, index, client, visited, opts, false, false)
 }
 
-pub(crate) fn add_component_with_overwrite(
+/// Installs `name` with `overwrite` applied only to `name`, never to transitive `registryDependencies`.
+pub(crate) fn add_component_with_overwrite_root_only(
     name: &str,
     index: &RegistryIndex,
     client: &RegistryClient,
@@ -564,7 +573,7 @@ pub(crate) fn add_component_with_overwrite(
     opts: &AddComponentOptions<'_>,
     overwrite: bool,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
-    add_component_inner(name, index, client, visited, opts, overwrite)
+    add_component_inner(name, index, client, visited, opts, overwrite, false)
 }
 
 fn verify_downloaded_checksums(
@@ -584,6 +593,33 @@ fn verify_downloaded_checksums(
     Ok(())
 }
 
+fn install_component_deps(
+    deps: &[String],
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    visited: &mut HashSet<String>,
+    opts: &AddComponentOptions<'_>,
+    dep_overwrite: bool,
+    overwrite_deps: bool,
+) -> Result<(DryRunStats, Vec<OperationDetail>)> {
+    let mut stats = DryRunStats::new();
+    let mut details = Vec::new();
+    for dep in deps {
+        let (dep_stats, dep_details) = add_component_inner(
+            dep,
+            index,
+            client,
+            visited,
+            opts,
+            dep_overwrite,
+            overwrite_deps,
+        )?;
+        stats.merge(&dep_stats);
+        details.extend(dep_details);
+    }
+    Ok((stats, details))
+}
+
 fn add_component_inner(
     name: &str,
     index: &RegistryIndex,
@@ -591,6 +627,7 @@ fn add_component_inner(
     visited: &mut HashSet<String>,
     opts: &AddComponentOptions<'_>,
     overwrite: bool,
+    overwrite_deps: bool,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
     if visited.contains(name) {
         return Ok((DryRunStats::new(), Vec::new()));
@@ -603,14 +640,15 @@ fn add_component_inner(
         .find(|c| c.name == name)
         .ok_or_else(|| anyhow::anyhow!("Component \"{name}\" not found in registry"))?;
 
-    let mut stats = DryRunStats::new();
-    let mut details = Vec::new();
-    for dep in &component.registry_dependencies {
-        let (dep_stats, dep_details) =
-            add_component_inner(dep, index, client, visited, opts, overwrite)?;
-        stats.merge(&dep_stats);
-        details.extend(dep_details);
-    }
+    let (mut stats, mut details) = install_component_deps(
+        &component.registry_dependencies,
+        index,
+        client,
+        visited,
+        opts,
+        overwrite && overwrite_deps,
+        overwrite_deps,
+    )?;
 
     logger::info(&format!(
         "Adding component \"{}\" (v{})...",

@@ -439,3 +439,132 @@ fn test_diff_propagates_local_read_error() {
         "expected reading local file context, got: {err_msg}"
     );
 }
+
+fn setup_button_with_dep_registry(
+    root: &std::path::Path,
+) -> (String, String, String, String, std::path::PathBuf) {
+    let reg_dir = root.join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    std::fs::create_dir_all(reg_dir.join("components/shared")).unwrap();
+
+    let btn_code = "class JustButton {}\n";
+    let dep_code = "class JustDep {}\n";
+    let btn_hash = sha256_hex(btn_code.as_bytes());
+    let dep_hash = sha256_hex(dep_code.as_bytes());
+
+    let index_json = serde_json::json!({
+        "version": "1.0.0",
+        "components": [
+            {
+                "name": "button",
+                "version": "1.0.0",
+                "registryDependencies": ["_shared_dep"],
+                "files": {"default": [{"name": "just_button.dart", "path": "components/button/just_button.dart", "checksum": format!("sha256:{btn_hash}")}]}
+            },
+            {
+                "name": "_shared_dep",
+                "version": "1.0.0",
+                "category": "shared",
+                "internal": true,
+                "files": {"default": [{"name": "_shared_dep.dart", "path": "components/shared/_shared_dep.dart", "checksum": format!("sha256:{dep_hash}")}]}
+            }
+        ]
+    });
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&index_json).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), btn_code).unwrap();
+    std::fs::write(reg_dir.join("components/shared/_shared_dep.dart"), dep_code).unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let btn_path = root.join("lib/ui/button/just_button.dart");
+    let dep_path = root.join("lib/ui/shared/just_dep.dart");
+    std::fs::create_dir_all(btn_path.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(dep_path.parent().unwrap()).unwrap();
+
+    let btn_local =
+        import_rewriter::inject_metadata("class LocalButton {}\n", &btn_hash, &"1".repeat(64));
+    let dep_local =
+        import_rewriter::inject_metadata("class LocalDep {}\n", &dep_hash, &"2".repeat(64));
+    std::fs::write(&btn_path, &btn_local).unwrap();
+    std::fs::write(&dep_path, &dep_local).unwrap();
+    (
+        btn_local,
+        dep_local,
+        btn_code.to_string(),
+        dep_code.to_string(),
+        btn_path,
+    )
+}
+
+#[test]
+fn test_diff_auto_yes_skips_locally_modified_tracked_file() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let (btn_local, dep_local, _, _, btn_path) = setup_button_with_dep_registry(temp_dir.path());
+
+    // diff button -y (accept=false, auto_yes=true) must NOT overwrite locally modified files.
+    assert!(run(Some("button"), false, false, true).is_ok());
+    assert_eq!(std::fs::read_to_string(&btn_path).unwrap(), btn_local);
+    assert!(
+        !temp_dir
+            .path()
+            .join("lib/ui/button/just_button.dart.bak")
+            .exists()
+    );
+    assert_eq!(
+        std::fs::read_to_string(temp_dir.path().join("lib/ui/shared/just_dep.dart")).unwrap(),
+        dep_local
+    );
+}
+
+#[test]
+fn test_diff_accept_overwrites_root_only_not_transitive_dependency() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let (btn_local, dep_local, btn_remote, _, btn_path) =
+        setup_button_with_dep_registry(temp_dir.path());
+
+    // diff button --accept (accept=true, auto_yes=false) overwrites button with .bak,
+    // but skips the locally modified transitive dependency whose diff was never displayed.
+    assert!(run(Some("button"), false, true, false).is_ok());
+
+    let bak_path = temp_dir.path().join("lib/ui/button/just_button.dart.bak");
+    assert!(
+        bak_path.exists(),
+        "diff --accept must write .bak before overwriting"
+    );
+    assert_eq!(std::fs::read_to_string(&bak_path).unwrap(), btn_local);
+    assert!(
+        std::fs::read_to_string(&btn_path)
+            .unwrap()
+            .contains(btn_remote.trim())
+    );
+    assert_eq!(
+        std::fs::read_to_string(temp_dir.path().join("lib/ui/shared/just_dep.dart")).unwrap(),
+        dep_local,
+        "diff --accept must not overwrite transitive dependency"
+    );
+    assert!(
+        !temp_dir
+            .path()
+            .join("lib/ui/shared/just_dep.dart.bak")
+            .exists()
+    );
+}
