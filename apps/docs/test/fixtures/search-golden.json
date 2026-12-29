@@ -1,0 +1,1523 @@
+{
+  "clean_exact": [
+    {
+      "id": "en-exact-button",
+      "locale": "en",
+      "query": "button",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-exact-accordion",
+      "locale": "en",
+      "query": "accordion",
+      "expectedUrl": "/en/docs/components/accordion"
+    },
+    {
+      "id": "en-exact-avatar",
+      "locale": "en",
+      "query": "avatar",
+      "expectedUrl": "/en/docs/components/avatar"
+    },
+    {
+      "id": "en-exact-avatar-group",
+      "locale": "en",
+      "query": "avatar group",
+      "expectedUrl": "/en/docs/components/avatar-group"
+    },
+    {
+      "id": "en-exact-badge",
+      "locale": "en",
+      "query": "badge",
+      "expectedUrl": "/en/docs/components/badge"
+    },
+    {
+      "id": "en-exact-bottom-nav",
+      "locale": "en",
+      "query": "bottom nav",
+      "expectedUrl": "/en/docs/components/bottom-nav"
+    },
+    {
+      "id": "en-exact-breadcrumb",
+      "locale": "en",
+      "query": "breadcrumb",
+      "expectedUrl": "/en/docs/components/breadcrumb"
+    },
+    {
+      "id": "en-exact-card",
+      "locale": "en",
+      "query": "card",
+      "expectedUrl": "/en/docs/components/card"
+    },
+    {
+      "id": "en-exact-carousel",
+      "locale": "en",
+      "query": "carousel",
+      "expectedUrl": "/en/docs/components/carousel"
+    },
+    {
+      "id": "en-exact-checkbox",
+      "locale": "en",
+      "query": "checkbox",
+      "expectedUrl": "/en/docs/components/checkbox"
+    },
+    {
+      "id": "en-exact-date-picker",
+      "locale": "en",
+      "query": "date picker",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-exact-date-range-picker",
+      "locale": "en",
+      "query": "date range picker",
+      "expectedUrl": "/en/docs/components/date-range-picker"
+    },
+    {
+      "id": "en-exact-dialog",
+      "locale": "en",
+      "query": "dialog",
+      "expectedUrl": "/en/docs/components/dialog"
+    },
+    {
+      "id": "en-exact-icon-button",
+      "locale": "en",
+      "query": "icon button",
+      "expectedUrl": "/en/docs/components/icon-button"
+    },
+    {
+      "id": "en-exact-input",
+      "locale": "en",
+      "query": "input",
+      "expectedUrl": "/en/docs/components/input"
+    },
+    {
+      "id": "en-exact-progress",
+      "locale": "en",
+      "query": "progress",
+      "expectedUrl": "/en/docs/components/progress"
+    },
+    {
+      "id": "en-exact-radio",
+      "locale": "en",
+      "query": "radio",
+      "expectedUrl": "/en/docs/components/radio"
+    },
+    {
+      "id": "en-exact-radio-group",
+      "locale": "en",
+      "query": "radio group",
+      "expectedUrl": "/en/docs/components/radio-group"
+    },
+    {
+      "id": "en-exact-resizable",
+      "locale": "en",
+      "query": "resizable",
+      "expectedUrl": "/en/docs/components/resizable"
+    },
+    {
+      "id": "en-exact-scroll-area",
+      "locale": "en",
+      "query": "scroll area",
+      "expectedUrl": "/en/docs/components/scroll-area"
+    },
+    {
+      "id": "en-exact-select",
+      "locale": "en",
+      "query": "select",
+      "expectedUrl": "/en/docs/components/select"
+    },
+    {
+      "id": "en-exact-separator",
+      "locale": "en",
+      "query": "separator",
+      "expectedUrl": "/en/docs/components/separator"
+    },
+    {
+      "id": "en-exact-sheet",
+      "locale": "en",
+      "query": "sheet",
+      "expectedUrl": "/en/docs/components/sheet"
+    },
+    {
+      "id": "en-exact-sidebar",
+      "locale": "en",
+      "query": "sidebar",
+      "expectedUrl": "/en/docs/components/sidebar"
+    },
+    {
+      "id": "en-exact-skeleton",
+      "locale": "en",
+      "query": "skeleton",
+      "expectedUrl": "/en/docs/components/skeleton"
+    },
+    {
+      "id": "en-exact-slider",
+      "locale": "en",
+      "query": "slider",
+      "expectedUrl": "/en/docs/components/slider"
+    },
+    {
+      "id": "en-exact-switch",
+      "locale": "en",
+      "query": "switch",
+      "expectedUrl": "/en/docs/components/switch"
+    },
+    {
+      "id": "en-exact-table",
+      "locale": "en",
+      "query": "table",
+      "expectedUrl": "/en/docs/components/table"
+    },
+    {
+      "id": "en-exact-tabs",
+      "locale": "en",
+      "query": "tabs",
+      "expectedUrl": "/en/docs/components/tabs"
+    },
+    {
+      "id": "en-exact-time-picker",
+      "locale": "en",
+      "query": "time picker",
+      "expectedUrl": "/en/docs/components/time-picker"
+    },
+    {
+      "id": "en-exact-toast",
+      "locale": "en",
+      "query": "toast",
+      "expectedUrl": "/en/docs/components/toast"
+    },
+    {
+      "id": "en-exact-toggle",
+      "locale": "en",
+      "query": "toggle",
+      "expectedUrl": "/en/docs/components/toggle"
+    },
+    {
+      "id": "en-exact-tooltip",
+      "locale": "en",
+      "query": "tooltip",
+      "expectedUrl": "/en/docs/components/tooltip"
+    },
+    {
+      "id": "en-exact-installation",
+      "locale": "en",
+      "query": "installation",
+      "expectedUrl": "/en/docs/installation"
+    },
+    {
+      "id": "en-exact-introduction",
+      "locale": "en",
+      "query": "introduction",
+      "expectedUrl": "/en/docs/introduction"
+    },
+    {
+      "id": "en-exact-quick-start",
+      "locale": "en",
+      "query": "quick start",
+      "expectedUrl": "/en/docs/quick-start"
+    },
+    {
+      "id": "en-exact-theming",
+      "locale": "en",
+      "query": "theming",
+      "expectedUrl": "/en/docs/theming"
+    },
+    {
+      "id": "en-exact-colors",
+      "locale": "en",
+      "query": "colors",
+      "expectedUrl": "/en/docs/tokens/colors"
+    },
+    {
+      "id": "en-exact-motion",
+      "locale": "en",
+      "query": "motion",
+      "expectedUrl": "/en/docs/tokens/motion"
+    },
+    {
+      "id": "en-exact-radius",
+      "locale": "en",
+      "query": "radius",
+      "expectedUrl": "/en/docs/tokens/radius"
+    },
+    {
+      "id": "en-exact-shadows",
+      "locale": "en",
+      "query": "shadows",
+      "expectedUrl": "/en/docs/tokens/shadows"
+    },
+    {
+      "id": "en-exact-spacing",
+      "locale": "en",
+      "query": "spacing",
+      "expectedUrl": "/en/docs/tokens/spacing"
+    },
+    {
+      "id": "en-exact-typography",
+      "locale": "en",
+      "query": "typography",
+      "expectedUrl": "/en/docs/tokens/typography"
+    },
+    {
+      "id": "en-exact-breakpoints",
+      "locale": "en",
+      "query": "breakpoints",
+      "expectedUrl": "/en/docs/tokens/breakpoints"
+    },
+    {
+      "id": "en-exact-accessibility",
+      "locale": "en",
+      "query": "accessibility",
+      "expectedUrl": "/en/docs/guides/accessibility"
+    },
+    {
+      "id": "en-exact-troubleshooting",
+      "locale": "en",
+      "query": "troubleshooting",
+      "expectedUrl": "/en/docs/guides/troubleshooting"
+    },
+    {
+      "id": "en-exact-presets",
+      "locale": "en",
+      "query": "presets",
+      "expectedUrl": "/en/docs/guides/presets"
+    },
+    {
+      "id": "id-exact-instalasi",
+      "locale": "id",
+      "query": "instalasi",
+      "expectedUrl": "/id/docs/installation"
+    },
+    {
+      "id": "id-exact-warna",
+      "locale": "id",
+      "query": "warna",
+      "expectedUrl": "/id/docs/tokens/colors"
+    },
+    {
+      "id": "id-exact-bayangan",
+      "locale": "id",
+      "query": "bayangan",
+      "expectedUrl": "/id/docs/tokens/shadows"
+    },
+    {
+      "id": "cn-exact-button",
+      "locale": "cn",
+      "query": "\u6309\u94ae",
+      "expectedUrl": "/cn/docs/components/button"
+    },
+    {
+      "id": "cn-exact-toast",
+      "locale": "cn",
+      "query": "toast",
+      "expectedUrl": "/cn/docs/components/toast"
+    }
+  ],
+  "one_typo": [
+    {
+      "id": "en-1t-butotn",
+      "locale": "en",
+      "query": "butotn",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-1t-buton",
+      "locale": "en",
+      "query": "buton",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-1t-btton",
+      "locale": "en",
+      "query": "btton",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-1t-taost",
+      "locale": "en",
+      "query": "taost",
+      "expectedUrl": "/en/docs/components/toast"
+    },
+    {
+      "id": "en-1t-tost",
+      "locale": "en",
+      "query": "tost",
+      "expectedUrl": "/en/docs/components/toast"
+    },
+    {
+      "id": "en-1t-badeg",
+      "locale": "en",
+      "query": "badeg",
+      "expectedUrl": "/en/docs/components/badge"
+    },
+    {
+      "id": "en-1t-bade",
+      "locale": "en",
+      "query": "bade",
+      "expectedUrl": "/en/docs/components/badge"
+    },
+    {
+      "id": "en-1t-acordion",
+      "locale": "en",
+      "query": "acordion",
+      "expectedUrl": "/en/docs/components/accordion"
+    },
+    {
+      "id": "en-1t-accordian",
+      "locale": "en",
+      "query": "accordian",
+      "expectedUrl": "/en/docs/components/accordion"
+    },
+    {
+      "id": "en-1t-carosel",
+      "locale": "en",
+      "query": "carosel",
+      "expectedUrl": "/en/docs/components/carousel"
+    },
+    {
+      "id": "en-1t-carousell",
+      "locale": "en",
+      "query": "carousell",
+      "expectedUrl": "/en/docs/components/carousel"
+    },
+    {
+      "id": "en-1t-breadcrum",
+      "locale": "en",
+      "query": "breadcrum",
+      "expectedUrl": "/en/docs/components/breadcrumb"
+    },
+    {
+      "id": "en-1t-seperator",
+      "locale": "en",
+      "query": "seperator",
+      "expectedUrl": "/en/docs/components/separator"
+    },
+    {
+      "id": "en-1t-toolitp",
+      "locale": "en",
+      "query": "toolitp",
+      "expectedUrl": "/en/docs/components/tooltip"
+    },
+    {
+      "id": "en-1t-skelton",
+      "locale": "en",
+      "query": "skelton",
+      "expectedUrl": "/en/docs/components/skeleton"
+    },
+    {
+      "id": "en-1t-diolog",
+      "locale": "en",
+      "query": "diolog",
+      "expectedUrl": "/en/docs/components/dialog"
+    },
+    {
+      "id": "en-1t-swith",
+      "locale": "en",
+      "query": "swith",
+      "expectedUrl": "/en/docs/components/switch"
+    },
+    {
+      "id": "en-1t-toogle",
+      "locale": "en",
+      "query": "toogle",
+      "expectedUrl": "/en/docs/components/toggle"
+    },
+    {
+      "id": "en-1t-avtar",
+      "locale": "en",
+      "query": "avtar",
+      "expectedUrl": "/en/docs/components/avatar"
+    },
+    {
+      "id": "en-1t-sheeet",
+      "locale": "en",
+      "query": "sheeet",
+      "expectedUrl": "/en/docs/components/sheet"
+    },
+    {
+      "id": "en-1t-tabls",
+      "locale": "en",
+      "query": "tabls",
+      "expectedUrl": "/en/docs/components/table"
+    },
+    {
+      "id": "en-1t-sidbar",
+      "locale": "en",
+      "query": "sidbar",
+      "expectedUrl": "/en/docs/components/sidebar"
+    },
+    {
+      "id": "en-1t-slidr",
+      "locale": "en",
+      "query": "slidr",
+      "expectedUrl": "/en/docs/components/slider"
+    },
+    {
+      "id": "en-1t-progres",
+      "locale": "en",
+      "query": "progres",
+      "expectedUrl": "/en/docs/components/progress"
+    },
+    {
+      "id": "en-1t-checkbx",
+      "locale": "en",
+      "query": "checkbx",
+      "expectedUrl": "/en/docs/components/checkbox"
+    },
+    {
+      "id": "en-1t-resizabl",
+      "locale": "en",
+      "query": "resizabl",
+      "expectedUrl": "/en/docs/components/resizable"
+    },
+    {
+      "id": "en-1t-slect",
+      "locale": "en",
+      "query": "slect",
+      "expectedUrl": "/en/docs/components/select"
+    },
+    {
+      "id": "en-1t-inpt",
+      "locale": "en",
+      "query": "inpt",
+      "expectedUrl": "/en/docs/components/input"
+    },
+    {
+      "id": "en-1t-calender",
+      "locale": "en",
+      "query": "calender",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-1t-drwer",
+      "locale": "en",
+      "query": "drwer",
+      "expectedUrl": "/en/docs/components/sheet"
+    },
+    {
+      "id": "en-1t-snackbr",
+      "locale": "en",
+      "query": "snackbr",
+      "expectedUrl": "/en/docs/components/toast"
+    },
+    {
+      "id": "en-1t-combobx",
+      "locale": "en",
+      "query": "combobx",
+      "expectedUrl": "/en/docs/components/select"
+    },
+    {
+      "id": "en-1t-shimr",
+      "locale": "en",
+      "query": "shimmr",
+      "expectedUrl": "/en/docs/components/skeleton"
+    },
+    {
+      "id": "en-1t-theimng",
+      "locale": "en",
+      "query": "theimng",
+      "expectedUrl": "/en/docs/theming"
+    },
+    {
+      "id": "en-1t-colrs",
+      "locale": "en",
+      "query": "colrs",
+      "expectedUrl": "/en/docs/tokens/colors"
+    },
+    {
+      "id": "en-1t-spcing",
+      "locale": "en",
+      "query": "spcing",
+      "expectedUrl": "/en/docs/tokens/spacing"
+    },
+    {
+      "id": "en-1t-shdows",
+      "locale": "en",
+      "query": "shdows",
+      "expectedUrl": "/en/docs/tokens/shadows"
+    },
+    {
+      "id": "en-1t-raedius",
+      "locale": "en",
+      "query": "raedius",
+      "expectedUrl": "/en/docs/tokens/radius"
+    },
+    {
+      "id": "en-1t-moton",
+      "locale": "en",
+      "query": "moton",
+      "expectedUrl": "/en/docs/tokens/motion"
+    },
+    {
+      "id": "en-1t-typofraphy",
+      "locale": "en",
+      "query": "typofraphy",
+      "expectedUrl": "/en/docs/tokens/typography"
+    },
+    {
+      "id": "en-1t-breakponts",
+      "locale": "en",
+      "query": "breakponts",
+      "expectedUrl": "/en/docs/tokens/breakpoints"
+    },
+    {
+      "id": "en-1t-presetz",
+      "locale": "en",
+      "query": "presetz",
+      "expectedUrl": "/en/docs/guides/presets"
+    },
+    {
+      "id": "en-1t-instalation",
+      "locale": "en",
+      "query": "instalation",
+      "expectedUrl": "/en/docs/installation"
+    },
+    {
+      "id": "en-1t-accessiblity",
+      "locale": "en",
+      "query": "accessiblity",
+      "expectedUrl": "/en/docs/guides/accessibility"
+    },
+    {
+      "id": "en-1t-troublshooting",
+      "locale": "en",
+      "query": "troublshooting",
+      "expectedUrl": "/en/docs/guides/troubleshooting"
+    },
+    {
+      "id": "en-1t-introdction",
+      "locale": "en",
+      "query": "introdction",
+      "expectedUrl": "/en/docs/introduction"
+    },
+    {
+      "id": "en-1t-pagniation",
+      "locale": "en",
+      "query": "pagniation",
+      "expectedUrl": "/en/docs/components/carousel"
+    }
+  ],
+  "two_typo": [
+    {
+      "id": "en-2t-accrdon",
+      "locale": "en",
+      "query": "accrdon",
+      "expectedUrl": "/en/docs/components/accordion"
+    },
+    {
+      "id": "en-2t-accoridon",
+      "locale": "en",
+      "query": "accoridon",
+      "expectedUrl": "/en/docs/components/accordion"
+    },
+    {
+      "id": "en-2t-accesiblity",
+      "locale": "en",
+      "query": "accesiblity",
+      "expectedUrl": "/en/docs/guides/accessibility"
+    },
+    {
+      "id": "en-2t-troubleshotting",
+      "locale": "en",
+      "query": "troubleshotting",
+      "expectedUrl": "/en/docs/guides/troubleshooting"
+    },
+    {
+      "id": "en-2t-installtion",
+      "locale": "en",
+      "query": "installtion",
+      "expectedUrl": "/en/docs/installation"
+    },
+    {
+      "id": "en-2t-instllation",
+      "locale": "en",
+      "query": "instllation",
+      "expectedUrl": "/en/docs/installation"
+    },
+    {
+      "id": "en-2t-introdution",
+      "locale": "en",
+      "query": "introdution",
+      "expectedUrl": "/en/docs/introduction"
+    },
+    {
+      "id": "en-2t-breacrumbs",
+      "locale": "en",
+      "query": "breacrumbs",
+      "expectedUrl": "/en/docs/components/breadcrumb"
+    },
+    {
+      "id": "en-2t-seperater",
+      "locale": "en",
+      "query": "seperater",
+      "expectedUrl": "/en/docs/components/separator"
+    },
+    {
+      "id": "en-2t-typogaphry",
+      "locale": "en",
+      "query": "typogaphry",
+      "expectedUrl": "/en/docs/tokens/typography"
+    },
+    {
+      "id": "en-2t-breakponits",
+      "locale": "en",
+      "query": "breakponits",
+      "expectedUrl": "/en/docs/tokens/breakpoints"
+    },
+    {
+      "id": "en-2t-responsivnes",
+      "locale": "en",
+      "query": "responsivnes",
+      "expectedUrl": "/en/docs/guides/responsive-design"
+    },
+    {
+      "id": "en-2t-contributng",
+      "locale": "en",
+      "query": "contributng",
+      "expectedUrl": "/en/docs/guides/contributing"
+    },
+    {
+      "id": "en-2t-migraton",
+      "locale": "en",
+      "query": "migraton",
+      "expectedUrl": "/en/docs/guides/migration"
+    },
+    {
+      "id": "en-2t-resizabel",
+      "locale": "en",
+      "query": "resizabel",
+      "expectedUrl": "/en/docs/components/resizable"
+    },
+    {
+      "id": "en-2t-carouselll",
+      "locale": "en",
+      "query": "carouselll",
+      "expectedUrl": "/en/docs/components/carousel"
+    },
+    {
+      "id": "en-2t-skelleton",
+      "locale": "en",
+      "query": "skelleton",
+      "expectedUrl": "/en/docs/components/skeleton"
+    },
+    {
+      "id": "en-2t-chekcboox",
+      "locale": "en",
+      "query": "chekcboox",
+      "expectedUrl": "/en/docs/components/checkbox"
+    },
+    {
+      "id": "en-2t-timepiker",
+      "locale": "en",
+      "query": "timepiker",
+      "expectedUrl": "/en/docs/components/time-picker"
+    },
+    {
+      "id": "en-2t-datepiker",
+      "locale": "en",
+      "query": "datepiker",
+      "expectedUrl": "/en/docs/components/date-picker"
+    }
+  ],
+  "split_join": [
+    {
+      "id": "en-sj-datepicker",
+      "locale": "en",
+      "query": "datepicker",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-sj-daterangepicker",
+      "locale": "en",
+      "query": "daterangepicker",
+      "expectedUrl": "/en/docs/components/date-range-picker"
+    },
+    {
+      "id": "en-sj-timepicker",
+      "locale": "en",
+      "query": "timepicker",
+      "expectedUrl": "/en/docs/components/time-picker"
+    },
+    {
+      "id": "en-sj-bottomnav",
+      "locale": "en",
+      "query": "bottomnav",
+      "expectedUrl": "/en/docs/components/bottom-nav"
+    },
+    {
+      "id": "en-sj-radiogroup",
+      "locale": "en",
+      "query": "radiogroup",
+      "expectedUrl": "/en/docs/components/radio-group"
+    },
+    {
+      "id": "en-sj-avatargroup",
+      "locale": "en",
+      "query": "avatargroup",
+      "expectedUrl": "/en/docs/components/avatar-group"
+    },
+    {
+      "id": "en-sj-iconbutton",
+      "locale": "en",
+      "query": "iconbutton",
+      "expectedUrl": "/en/docs/components/icon-button"
+    },
+    {
+      "id": "en-sj-scrollarea",
+      "locale": "en",
+      "query": "scrollarea",
+      "expectedUrl": "/en/docs/components/scroll-area"
+    },
+    {
+      "id": "en-sj-dropdown",
+      "locale": "en",
+      "query": "drop down",
+      "expectedUrl": "/en/docs/components/select"
+    },
+    {
+      "id": "en-sj-checkbox",
+      "locale": "en",
+      "query": "check box",
+      "expectedUrl": "/en/docs/components/checkbox"
+    },
+    {
+      "id": "en-sj-tooltip",
+      "locale": "en",
+      "query": "tool tip",
+      "expectedUrl": "/en/docs/components/tooltip"
+    },
+    {
+      "id": "en-sj-navbar",
+      "locale": "en",
+      "query": "nav bar",
+      "expectedUrl": "/en/docs/components/bottom-nav"
+    },
+    {
+      "id": "en-sj-sidebar",
+      "locale": "en",
+      "query": "side bar",
+      "expectedUrl": "/en/docs/components/sidebar"
+    },
+    {
+      "id": "en-sj-breadcrumb",
+      "locale": "en",
+      "query": "bread crumb",
+      "expectedUrl": "/en/docs/components/breadcrumb"
+    },
+    {
+      "id": "en-sj-justuiadd",
+      "locale": "en",
+      "query": "justuiadd",
+      "expectedUrl": "/en/docs/cli-setup"
+    },
+    {
+      "id": "en-sj-date_range_picker",
+      "locale": "en",
+      "query": "date_range_picker",
+      "expectedUrl": "/en/docs/components/date-range-picker"
+    },
+    {
+      "id": "en-sj-date-range-picker",
+      "locale": "en",
+      "query": "date-range-picker",
+      "expectedUrl": "/en/docs/components/date-range-picker"
+    },
+    {
+      "id": "en-sj-JustDateRangePicker",
+      "locale": "en",
+      "query": "JustDateRangePicker",
+      "expectedUrl": "/en/docs/components/date-range-picker"
+    },
+    {
+      "id": "en-sj-JustButton",
+      "locale": "en",
+      "query": "JustButton",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-sj-components-dir",
+      "locale": "en",
+      "query": "--components-dir",
+      "expectedUrl": "/en/docs/cli-setup"
+    },
+    {
+      "id": "en-sj-border-subtle",
+      "locale": "en",
+      "query": "--just-border-subtle",
+      "expectedUrl": "/en/docs/tokens/colors"
+    },
+    {
+      "id": "en-sj-ink-and-paper",
+      "locale": "en",
+      "query": "inkAndPaper",
+      "expectedUrl": "/en/docs/guides/migrate-ink-and-paper"
+    }
+  ],
+  "qwerty_adjacent": [
+    {
+      "id": "en-qw-vutton",
+      "locale": "en",
+      "query": "vutton",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-qw-fialog",
+      "locale": "en",
+      "query": "fialog",
+      "expectedUrl": "/en/docs/components/dialog"
+    },
+    {
+      "id": "en-qw-switxh",
+      "locale": "en",
+      "query": "switxh",
+      "expectedUrl": "/en/docs/components/switch"
+    },
+    {
+      "id": "en-qw-selevt",
+      "locale": "en",
+      "query": "selevt",
+      "expectedUrl": "/en/docs/components/select"
+    },
+    {
+      "id": "en-qw-buttom",
+      "locale": "en",
+      "query": "buttom",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-qw-toasg",
+      "locale": "en",
+      "query": "toasg",
+      "expectedUrl": "/en/docs/components/toast"
+    },
+    {
+      "id": "en-qw-badgr",
+      "locale": "en",
+      "query": "badgr",
+      "expectedUrl": "/en/docs/components/badge"
+    },
+    {
+      "id": "en-qw-sluder",
+      "locale": "en",
+      "query": "sluder",
+      "expectedUrl": "/en/docs/components/slider"
+    },
+    {
+      "id": "en-qw-sgeet",
+      "locale": "en",
+      "query": "sgeet",
+      "expectedUrl": "/en/docs/components/sheet"
+    },
+    {
+      "id": "en-qw-togglw",
+      "locale": "en",
+      "query": "togglw",
+      "expectedUrl": "/en/docs/components/toggle"
+    },
+    {
+      "id": "en-qw-toolyio",
+      "locale": "en",
+      "query": "toolyip",
+      "expectedUrl": "/en/docs/components/tooltip"
+    },
+    {
+      "id": "en-qw-tablr",
+      "locale": "en",
+      "query": "tablr",
+      "expectedUrl": "/en/docs/components/table"
+    },
+    {
+      "id": "en-qw-sidrbar",
+      "locale": "en",
+      "query": "sidrbar",
+      "expectedUrl": "/en/docs/components/sidebar"
+    },
+    {
+      "id": "en-qw-coloes",
+      "locale": "en",
+      "query": "coloes",
+      "expectedUrl": "/en/docs/tokens/colors"
+    },
+    {
+      "id": "en-qw-radiua",
+      "locale": "en",
+      "query": "radiua",
+      "expectedUrl": "/en/docs/tokens/radius"
+    },
+    {
+      "id": "en-qw-spaxing",
+      "locale": "en",
+      "query": "spaxing",
+      "expectedUrl": "/en/docs/tokens/spacing"
+    },
+    {
+      "id": "en-qw-shadiws",
+      "locale": "en",
+      "query": "shadiws",
+      "expectedUrl": "/en/docs/tokens/shadows"
+    },
+    {
+      "id": "en-qw-avarat",
+      "locale": "en",
+      "query": "avarat",
+      "expectedUrl": "/en/docs/components/avatar"
+    }
+  ],
+  "bilingual_id": [
+    {
+      "id": "id-bi-tombol",
+      "locale": "id",
+      "query": "tombol",
+      "expectedUrl": "/id/docs/components/button"
+    },
+    {
+      "id": "id-bi-penggeser",
+      "locale": "id",
+      "query": "penggeser",
+      "expectedUrl": "/id/docs/components/slider"
+    },
+    {
+      "id": "id-bi-akordeon",
+      "locale": "id",
+      "query": "akordeon",
+      "expectedUrl": "/id/docs/components/accordion"
+    },
+    {
+      "id": "id-bi-akordion",
+      "locale": "id",
+      "query": "akordion",
+      "expectedUrl": "/id/docs/components/accordion"
+    },
+    {
+      "id": "id-bi-prasetel",
+      "locale": "id",
+      "query": "prasetel",
+      "expectedUrl": "/id/docs/guides/presets"
+    },
+    {
+      "id": "id-bi-tarik-turun",
+      "locale": "id",
+      "query": "tarik-turun",
+      "expectedUrl": "/id/docs/components/select"
+    },
+    {
+      "id": "id-bi-kalendar",
+      "locale": "id",
+      "query": "kalendar",
+      "expectedUrl": "/id/docs/components/date-picker"
+    },
+    {
+      "id": "id-bi-kalender",
+      "locale": "id",
+      "query": "kalender",
+      "expectedUrl": "/id/docs/components/date-picker"
+    },
+    {
+      "id": "id-bi-kustom",
+      "locale": "id",
+      "query": "kustom",
+      "expectedUrl": "/id/docs/guides/custom-theme"
+    },
+    {
+      "id": "id-bi-tema",
+      "locale": "id",
+      "query": "tema",
+      "expectedUrl": "/id/docs/theming"
+    },
+    {
+      "id": "id-bi-kotak-centang",
+      "locale": "id",
+      "query": "kotak centang",
+      "expectedUrl": "/id/docs/components/checkbox"
+    },
+    {
+      "id": "id-bi-sakelar",
+      "locale": "id",
+      "query": "sakelar",
+      "expectedUrl": "/id/docs/components/switch"
+    },
+    {
+      "id": "id-bi-pemisah",
+      "locale": "id",
+      "query": "pemisah",
+      "expectedUrl": "/id/docs/components/separator"
+    },
+    {
+      "id": "id-bi-tipografi",
+      "locale": "id",
+      "query": "tipografi",
+      "expectedUrl": "/id/docs/tokens/typography"
+    },
+    {
+      "id": "id-bi-sudut",
+      "locale": "id",
+      "query": "sudut",
+      "expectedUrl": "/id/docs/tokens/radius"
+    },
+    {
+      "id": "id-bi-jarak",
+      "locale": "id",
+      "query": "jarak",
+      "expectedUrl": "/id/docs/tokens/spacing"
+    },
+    {
+      "id": "id-bi-kerangka",
+      "locale": "id",
+      "query": "kerangka",
+      "expectedUrl": "/id/docs/components/skeleton"
+    },
+    {
+      "id": "id-bi-laci",
+      "locale": "id",
+      "query": "laci",
+      "expectedUrl": "/id/docs/components/sheet"
+    },
+    {
+      "id": "id-bi-bilah-sisi",
+      "locale": "id",
+      "query": "bilah sisi",
+      "expectedUrl": "/id/docs/components/sidebar"
+    },
+    {
+      "id": "id-bi-karusel",
+      "locale": "id",
+      "query": "karusel",
+      "expectedUrl": "/id/docs/components/carousel"
+    },
+    {
+      "id": "id-bi-notifikasi",
+      "locale": "id",
+      "query": "notifikasi",
+      "expectedUrl": "/id/docs/components/toast"
+    },
+    {
+      "id": "id-bi-snackbar-en",
+      "locale": "id",
+      "query": "snackbar",
+      "expectedUrl": "/id/docs/components/toast"
+    },
+    {
+      "id": "id-bi-divider-en",
+      "locale": "id",
+      "query": "divider",
+      "expectedUrl": "/id/docs/components/separator"
+    },
+    {
+      "id": "id-bi-drawer-en",
+      "locale": "id",
+      "query": "drawer",
+      "expectedUrl": "/id/docs/components/sheet"
+    }
+  ],
+  "cn_hanzi_mixed": [
+    {
+      "id": "cn-hz-anniu",
+      "locale": "cn",
+      "query": "\u6309\u94ae",
+      "expectedUrl": "/cn/docs/components/button"
+    },
+    {
+      "id": "cn-hz-anzhuang",
+      "locale": "cn",
+      "query": "\u5b89\u88c5",
+      "expectedUrl": "/cn/docs/installation"
+    },
+    {
+      "id": "cn-hz-toast-tongzhi",
+      "locale": "cn",
+      "query": "\u901a\u77e5",
+      "expectedUrl": "/cn/docs/components/toast"
+    },
+    {
+      "id": "cn-hz-toast-entity",
+      "locale": "cn",
+      "query": "Toast \u5b89\u88c5",
+      "expectedUrl": "/cn/docs/components/toast"
+    },
+    {
+      "id": "cn-hz-duihuakuang",
+      "locale": "cn",
+      "query": "\u5bf9\u8bdd\u6846",
+      "expectedUrl": "/cn/docs/components/dialog"
+    },
+    {
+      "id": "cn-hz-tanchuang",
+      "locale": "cn",
+      "query": "\u5f39\u7a97",
+      "expectedUrl": "/cn/docs/components/dialog"
+    },
+    {
+      "id": "cn-hz-biaoqianye",
+      "locale": "cn",
+      "query": "\u6807\u7b7e\u9875",
+      "expectedUrl": "/cn/docs/components/tabs"
+    },
+    {
+      "id": "cn-hz-qingtishi",
+      "locale": "cn",
+      "query": "\u8f7b\u63d0\u793a",
+      "expectedUrl": "/cn/docs/components/toast"
+    },
+    {
+      "id": "cn-hz-huadongtiao",
+      "locale": "cn",
+      "query": "\u6ed1\u52a8\u6761",
+      "expectedUrl": "/cn/docs/components/slider"
+    },
+    {
+      "id": "cn-hz-fengexian",
+      "locale": "cn",
+      "query": "\u5206\u5272\u7ebf",
+      "expectedUrl": "/cn/docs/components/separator"
+    },
+    {
+      "id": "cn-hz-jiaobiao",
+      "locale": "cn",
+      "query": "\u89d2\u6807",
+      "expectedUrl": "/cn/docs/components/badge"
+    },
+    {
+      "id": "cn-hz-wenzitishi",
+      "locale": "cn",
+      "query": "\u6587\u5b57\u63d0\u793a",
+      "expectedUrl": "/cn/docs/components/tooltip"
+    },
+    {
+      "id": "cn-hz-shujubiao",
+      "locale": "cn",
+      "query": "\u6570\u636e\u8868",
+      "expectedUrl": "/cn/docs/components/table"
+    },
+    {
+      "id": "cn-hz-tanceng",
+      "locale": "cn",
+      "query": "\u5f39\u5c42",
+      "expectedUrl": "/cn/docs/components/sheet"
+    },
+    {
+      "id": "cn-hz-yanse",
+      "locale": "cn",
+      "query": "\u989c\u8272",
+      "expectedUrl": "/cn/docs/tokens/colors"
+    },
+    {
+      "id": "cn-hz-trad-button",
+      "locale": "cn",
+      "query": "\u6309\u9215",
+      "expectedUrl": "/cn/docs/components/button"
+    },
+    {
+      "id": "cn-hz-trad-color",
+      "locale": "cn",
+      "query": "\u984f\u8272",
+      "expectedUrl": "/cn/docs/tokens/colors"
+    },
+    {
+      "id": "cn-hz-trad-dialog",
+      "locale": "cn",
+      "query": "\u5c0d\u8a71\u6846",
+      "expectedUrl": "/cn/docs/components/dialog"
+    },
+    {
+      "id": "cn-mix-justbutton",
+      "locale": "cn",
+      "query": "JustButton\u7ec4\u4ef6",
+      "expectedUrl": "/cn/docs/components/button"
+    },
+    {
+      "id": "cn-mix-datepicker",
+      "locale": "cn",
+      "query": "DatePicker \u65e5\u671f",
+      "expectedUrl": "/cn/docs/components/date-picker"
+    }
+  ],
+  "prefix_chains": [
+    {
+      "id": "en-pf-d",
+      "locale": "en",
+      "query": "d",
+      "expectedUrl": "/en/docs/components/dialog"
+    },
+    {
+      "id": "en-pf-da",
+      "locale": "en",
+      "query": "da",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-pf-dat",
+      "locale": "en",
+      "query": "dat",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-pf-date",
+      "locale": "en",
+      "query": "date",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-pf-datp",
+      "locale": "en",
+      "query": "datp",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-pf-datpi",
+      "locale": "en",
+      "query": "datpi",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-pf-datpic",
+      "locale": "en",
+      "query": "datpic",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-pf-datpicker",
+      "locale": "en",
+      "query": "datpicker",
+      "expectedUrl": "/en/docs/components/date-picker"
+    },
+    {
+      "id": "en-pf-b",
+      "locale": "en",
+      "query": "b",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-pf-bu",
+      "locale": "en",
+      "query": "bu",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-pf-but",
+      "locale": "en",
+      "query": "but",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-pf-butt",
+      "locale": "en",
+      "query": "butt",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-pf-butto",
+      "locale": "en",
+      "query": "butto",
+      "expectedUrl": "/en/docs/components/button"
+    },
+    {
+      "id": "en-pf-button",
+      "locale": "en",
+      "query": "button",
+      "expectedUrl": "/en/docs/components/button"
+    }
+  ],
+  "short_numeric_traps": [
+    {
+      "id": "en-trap-xs",
+      "locale": "en",
+      "query": "xs",
+      "forbiddenTerms": ["xl", "xxs"]
+    },
+    {
+      "id": "en-trap-sm",
+      "locale": "en",
+      "query": "sm",
+      "forbiddenTerms": ["md"]
+    },
+    {
+      "id": "en-trap-md",
+      "locale": "en",
+      "query": "md",
+      "forbiddenTerms": ["ms"]
+    },
+    {
+      "id": "en-trap-lg",
+      "locale": "en",
+      "query": "lg",
+      "forbiddenTerms": ["xl"]
+    },
+    {
+      "id": "en-trap-xl",
+      "locale": "en",
+      "query": "xl",
+      "forbiddenTerms": ["xs", "xxl", "2xl"]
+    },
+    {
+      "id": "en-trap-2xl",
+      "locale": "en",
+      "query": "2xl",
+      "forbiddenTerms": ["xl", "xxl", "3xl"]
+    },
+    {
+      "id": "en-trap-44",
+      "locale": "en",
+      "query": "44",
+      "forbiddenTerms": ["24", "48"]
+    },
+    {
+      "id": "en-trap-16",
+      "locale": "en",
+      "query": "16",
+      "forbiddenTerms": ["12", "24"]
+    },
+    {
+      "id": "en-trap-cli",
+      "locale": "en",
+      "query": "CLI",
+      "expectedUrl": "/en/docs/cli-setup"
+    },
+    {
+      "id": "en-trap-api",
+      "locale": "en",
+      "query": "API",
+      "forbiddenTerms": ["aria"]
+    },
+    {
+      "id": "en-trap-csp",
+      "locale": "en",
+      "query": "CSP",
+      "forbiddenTerms": ["css"]
+    },
+    {
+      "id": "en-trap-rtl",
+      "locale": "en",
+      "query": "RTL",
+      "forbiddenTerms": ["url"]
+    },
+    {
+      "id": "en-trap-v1",
+      "locale": "en",
+      "query": "v1",
+      "forbiddenTerms": ["v2"]
+    },
+    {
+      "id": "en-trap-id",
+      "locale": "en",
+      "query": "id",
+      "forbiddenTerms": ["is", "in"]
+    }
+  ],
+  "negative_controls": [
+    {
+      "id": "neg-gib-asdfghjkl",
+      "locale": "en",
+      "query": "asdfghjkl",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-zzzzzz",
+      "locale": "en",
+      "query": "zzzzzz",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-qwertyuiop",
+      "locale": "en",
+      "query": "qwertyuiop",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-zqxv",
+      "locale": "en",
+      "query": "zqxvnosuchjustuipart",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-aaaaaaaaaa",
+      "locale": "en",
+      "query": "aaaaaaaaaa",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-xyzzy",
+      "locale": "en",
+      "query": "xyzzy",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-foobarbazq",
+      "locale": "en",
+      "query": "foobarbazq",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-qxzvbnm",
+      "locale": "en",
+      "query": "qxzvbnm",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-multitok",
+      "locale": "en",
+      "query": "zxqjv wqpzm",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-gib-cn-han",
+      "locale": "cn",
+      "query": "\u5361\u94ae",
+      "kind": "gibberish"
+    },
+    {
+      "id": "neg-oov-kubernetes",
+      "locale": "en",
+      "query": "kubernetes",
+      "kind": "oov"
+    },
+    {
+      "id": "neg-oov-graphql",
+      "locale": "en",
+      "query": "graphql",
+      "kind": "oov"
+    },
+    { "id": "neg-oov-redux", "locale": "en", "query": "redux", "kind": "oov" },
+    {
+      "id": "neg-oov-webpack",
+      "locale": "en",
+      "query": "webpack",
+      "kind": "oov"
+    },
+    {
+      "id": "neg-oov-tensorflow",
+      "locale": "en",
+      "query": "tensorflow",
+      "kind": "oov"
+    },
+    {
+      "id": "neg-oov-mongodb",
+      "locale": "en",
+      "query": "mongodb",
+      "kind": "oov"
+    },
+    {
+      "id": "neg-oov-postgresql",
+      "locale": "en",
+      "query": "postgresql",
+      "kind": "oov"
+    },
+    {
+      "id": "neg-oov-docker",
+      "locale": "en",
+      "query": "docker",
+      "kind": "oov"
+    },
+    {
+      "id": "neg-oov-terraform",
+      "locale": "en",
+      "query": "terraform",
+      "kind": "oov"
+    },
+    {
+      "id": "neg-oov-ansible",
+      "locale": "en",
+      "query": "ansible",
+      "kind": "oov"
+    }
+  ]
+}

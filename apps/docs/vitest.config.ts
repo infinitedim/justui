@@ -60,6 +60,8 @@ export default defineConfig({
             'test/non-component-mdx.test.ts',
             'test/part-groups.test.ts',
             'test/parts.test.ts',
+            'test/search-core.test.ts',
+            'test/search-eval.test.ts',
             'test/search-helpers.test.ts',
             'test/shiki-theme.test.ts',
             'test/style-guards.test.ts',
