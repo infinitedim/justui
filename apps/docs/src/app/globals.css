@@ -524,6 +524,12 @@ code.shiki:not(.not-fumadocs-code *)
   outline-color: var(--just-focus-ring);
 }
 
+/* Hide the search dialog input outline visually while keeping focus semantics and forced-colors visibility. */
+[data-search-header] input:focus-visible,
+.fumadocs-theme [data-search-header] input:focus-visible {
+  outline-color: transparent;
+}
+
 /* Underlined MDX prose links; navigation and heading anchors stay clean */
 .prose
   :where(a:not([data-card])):not(

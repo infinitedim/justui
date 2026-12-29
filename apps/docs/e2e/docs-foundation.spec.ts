@@ -53,6 +53,19 @@ async function expectActiveFocusRing(
     });
 }
 
+// Search input hides its ring visually while keeping outline geometry for forced-colors mode.
+async function expectHiddenSearchFocusRing(page: Page): Promise<void> {
+  await expect
+    .poll(() => readActiveFocusRing(page))
+    .toMatchObject({
+      outlineStyle: 'solid',
+      outlineWidth: '2px',
+      outlineOffset: '2px',
+      outlineColor: 'rgba(0, 0, 0, 0)',
+      focusTokenWidth: '2px',
+    });
+}
+
 /*
  * Blink snaps fractional 2.5px outline widths down to 2px at 1x/2x DPR in
  * getComputedStyle(el).outlineWidth while preserving the exact 2.5px token.
@@ -159,7 +172,7 @@ test.describe('V-11 Docs keyboard focus stays clear of sticky chrome', () => {
         await page.keyboard.press('Control+k');
         const search = page.getByRole('dialog').getByRole('combobox');
         await expect(search).toBeFocused();
-        await expectActiveFocusRing(page, '2px', roles[theme].focusRing);
+        await expectHiddenSearchFocusRing(page);
         await expect.poll(() => isActiveFocusUnobscured(page)).toBe(true);
         await page.keyboard.press('Escape');
 
@@ -212,7 +225,7 @@ test.describe('AC-6.5 Focus ring geometry and color', () => {
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('combobox')).toBeFocused();
-      await expectActiveFocusRing(page, '2px', roles[theme].focusRing);
+      await expectHiddenSearchFocusRing(page);
 
       await page.keyboard.press('Tab');
       const inDialog = await page.evaluate(() => {
