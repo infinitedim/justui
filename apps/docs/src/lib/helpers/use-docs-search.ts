@@ -13,7 +13,6 @@ import { stripInlineMd } from '@/lib/helpers/search-highlight';
 import type { SearchIndexTag } from '@/lib/helpers/search-tags';
 import type {
   SearchHighlightSpan,
-  SearchHitItem,
   SearchMatchTier,
   SearchV2Response,
 } from '@/lib/search/types';
@@ -31,7 +30,6 @@ export interface SearchCacheEntry {
   readonly value: SearchV2Response;
   readonly expiresAt: number;
 }
-
 /** Sidecar match metadata keyed by hit ID for safe React highlighting. */
 export interface SearchHitMeta {
   readonly tier: SearchMatchTier;
@@ -40,14 +38,12 @@ export interface SearchHitMeta {
   readonly rawContent: string;
   readonly score: number;
 }
-
 /** Options accepted by `useDocsSearch`. */
 export interface UseDocsSearchOptions {
   readonly locale: Locale;
   readonly tag?: SearchIndexTag;
   readonly delayMs?: number;
 }
-
 /** Return contract exposed by `useDocsSearch`. */
 export interface UseDocsSearchReturn {
   readonly search: string;
@@ -64,13 +60,39 @@ export interface UseDocsSearchReturn {
   readonly getItemMeta: (id: string) => SearchHitMeta | undefined;
 }
 
+const MAX_QUERY_LEN = 400;
+const MAX_URL_LEN = 256;
 const EMPTY_META: ReadonlyMap<string, SearchHitMeta> = new Map();
-const isSafeHitUrl = (value: string): boolean =>
-  value.length > 0 &&
-  value.startsWith('/') &&
-  !value.startsWith('//') &&
-  !value.includes('\\');
 
+function hasControlChar(value: string): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true;
+  }
+  return false;
+}
+
+function isSafeHitUrl(value: string): boolean {
+  if (
+    value.length === 0 ||
+    value.length > MAX_URL_LEN ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    hasControlChar(value)
+  ) {
+    return false;
+  }
+  const [pathname = ''] = value.split(/[?#]/, 1);
+  return (
+    pathname !== '/api' &&
+    !pathname.startsWith('/api/') &&
+    !pathname.startsWith('/install.') &&
+    !pathname.split('/').includes('..')
+  );
+}
+
+const strMax = (max: number) => z.string().check(z.maxLength(max));
 const SearchMatchTierSchema = z.union([
   z.literal(0),
   z.literal(1),
@@ -81,36 +103,40 @@ const SearchMatchTierSchema = z.union([
   z.literal(6),
   z.literal(7),
 ]);
-const SearchHighlightSpanSchema = z.object({
-  start: z.number().check(z.int(), z.gte(0)),
-  end: z.number().check(z.int(), z.gte(0)),
-});
+const SearchHighlightSpanSchema = z
+  .object({
+    start: z.number().check(z.int(), z.gte(0)),
+    end: z.number().check(z.int(), z.gte(0)),
+  })
+  .check(z.refine((s) => s.end >= s.start));
 const SearchHitItemSchema = z.object({
-  id: z.string(),
-  url: z.string().check(z.refine(isSafeHitUrl)),
+  id: z.string().check(z.minLength(1), z.maxLength(256)),
+  url: z
+    .string()
+    .check(z.minLength(1), z.maxLength(MAX_URL_LEN), z.refine(isSafeHitUrl)),
   type: z.enum(['page', 'heading', 'text']),
-  content: z.string(),
-  breadcrumbs: z.optional(z.array(z.string())),
-  table: z.optional(z.string()),
+  content: strMax(8192),
+  breadcrumbs: z.optional(z.array(strMax(256)).check(z.maxLength(16))),
+  table: z.optional(strMax(128)),
   tier: SearchMatchTierSchema,
-  matchedTerms: z.optional(z.array(z.string())),
-  matchSpans: z.optional(z.array(SearchHighlightSpanSchema)),
+  matchedTerms: z.optional(z.array(strMax(128)).check(z.maxLength(32))),
+  matchSpans: z.optional(
+    z.array(SearchHighlightSpanSchema).check(z.maxLength(32))
+  ),
   score: z.number().check(z.refine(Number.isFinite)),
 });
 const SearchV2ResponseSchema = z.object({
-  query: z.string(),
-  correctedQuery: z.nullable(z.string()),
+  query: strMax(MAX_QUERY_LEN),
+  correctedQuery: z.nullable(strMax(MAX_QUERY_LEN)),
   strict: z.boolean(),
   matchTier: z.nullable(SearchMatchTierSchema),
-  suggestion: z.nullable(z.string()),
-  results: z.array(SearchHitItemSchema),
+  suggestion: z.nullable(strMax(MAX_QUERY_LEN)),
+  results: z.array(SearchHitItemSchema).check(z.maxLength(100)),
 });
 
 /** Validates an untrusted JSON payload against the `SearchV2Response` schema. */
-export function parseSearchV2Response(raw: unknown): SearchV2Response | null {
-  const parsed = SearchV2ResponseSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
-}
+export const parseSearchV2Response = (raw: unknown): SearchV2Response | null =>
+  SearchV2ResponseSchema.safeParse(raw).data ?? null;
 
 /** Builds a cache key partitioned by locale, tag, strict mode, and query. */
 export function buildSearchCacheKey(
@@ -178,36 +204,19 @@ function parseTableHeader(content: string): {
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
+  const split = (s: string) => s.split('|').map(stripInlineMd).filter(Boolean);
   const hasHeader = lines.length >= 2 && /^[|\s:-]+$/.test(lines[1] ?? '');
-  const headerCells = hasHeader
-    ? (lines[0] ?? '').split('|').map(stripInlineMd).filter(Boolean)
-    : [];
-  const rowLine = lines.filter((l) => !/^[|\s:-]+$/.test(l)).at(-1) ?? '';
-  const rowCells = rowLine.split('|').map(stripInlineMd).filter(Boolean);
+  const hdr = hasHeader ? split(lines[0] ?? '') : [];
+  const row = split(lines.filter((l) => !/^[|\s:-]+$/.test(l)).at(-1) ?? '');
   return {
-    columns: Math.max(1, headerCells.length, rowCells.length),
-    headerText: headerCells.length > 0 ? headerCells.join(' ') : undefined,
+    columns: Math.max(1, hdr.length, row.length),
+    headerText: hdr.length > 0 ? hdr.join(' ') : undefined,
   };
 }
-
-function toRecord(hit: SearchHitItem): SearchResultRecord {
-  return {
-    id: hit.id,
-    url: hit.url,
-    type: hit.type,
-    content: hit.content,
-    ...(hit.breadcrumbs !== undefined
-      ? { breadcrumbs: [...hit.breadcrumbs] }
-      : {}),
-    ...(hit.table !== undefined ? { table: hit.table } : {}),
-    // Plain-text HAST node only; client never parses HTML or Markdown.
-    hastContent: {
-      type: 'root',
-      children: [{ type: 'text', value: hit.content }],
-    },
-  };
-}
-
+const plainRoot = (value: string) => ({
+  type: 'root' as const,
+  children: [{ type: 'text' as const, value }],
+});
 /** Adapts `SearchV2Response` into Fumadocs `SearchResult` plus sidecar highlight metadata. */
 export function toSearchResultData(response: SearchV2Response): {
   readonly data: SearchResult;
@@ -216,7 +225,6 @@ export function toSearchResultData(response: SearchV2Response): {
   const items: Array<SearchResultItem> = [];
   const tables = new Map<string, SearchResultTable>();
   const itemMeta = new Map<string, SearchHitMeta>();
-
   for (const hit of response.results) {
     if (hit.type === 'page') tables.clear();
     itemMeta.set(hit.id, {
@@ -226,26 +234,28 @@ export function toSearchResultData(response: SearchV2Response): {
       rawContent: hit.content,
       score: hit.score,
     });
-    const record = toRecord(hit);
+    const record: SearchResultRecord = {
+      id: hit.id,
+      url: hit.url,
+      type: hit.type,
+      content: hit.content,
+      ...(hit.breadcrumbs ? { breadcrumbs: [...hit.breadcrumbs] } : {}),
+      ...(hit.table !== undefined ? { table: hit.table } : {}),
+      // Plain-text HAST node only; client never parses HTML or Markdown.
+      hastContent: plainRoot(hit.content),
+    };
     if (hit.table === undefined) {
       items.push(record);
       continue;
     }
     let tableEntry = tables.get(hit.table);
-    if (tableEntry === undefined) {
+    if (!tableEntry) {
       const { columns, headerText } = parseTableHeader(hit.content);
       tableEntry = {
         type: 'table',
         id: hit.id,
         columns,
-        ...(headerText !== undefined
-          ? {
-              header: {
-                type: 'root',
-                children: [{ type: 'text', value: headerText }],
-              },
-            }
-          : {}),
+        ...(headerText ? { header: plainRoot(headerText) } : {}),
         rows: [],
       };
       tables.set(hit.table, tableEntry);
@@ -277,7 +287,6 @@ interface FetchTask {
   onSuccess: (payload: SearchV2Response) => void;
   onError: (message: string) => void;
 }
-
 async function runSearchFetch(t: FetchTask): Promise<void> {
   try {
     const res = await fetch(t.url, { signal: t.signal });
@@ -287,12 +296,11 @@ async function runSearchFetch(t: FetchTask): Promise<void> {
     writeSearchCache(t.cache, t.key, parsed);
     t.onSuccess(parsed);
   } catch (err: unknown) {
-    if (t.signal.aborted) return;
-    if (err instanceof Error && err.name === 'AbortError') return;
+    if (t.signal.aborted || (err instanceof Error && err.name === 'AbortError'))
+      return;
     t.onError(err instanceof Error ? err.message : 'Search failed');
   }
 }
-
 function scheduleSearchEffect(
   cache: Map<string, SearchCacheEntry>,
   url: string,
@@ -305,11 +313,15 @@ function scheduleSearchEffect(
   const onSuccess = (response: SearchV2Response): void => {
     if (cancelled) return;
     const { data, itemMeta } = toSearchResultData(response);
-    setState({ settledKey: key, response, data, itemMeta, error: undefined });
+    setState({ settledKey: key, response, data, itemMeta });
   };
   const onError = (msg: string): void => {
     if (!cancelled)
-      setState((p) => ({ ...p, settledKey: key, error: new Error(msg) }));
+      setState({
+        settledKey: key,
+        itemMeta: EMPTY_META,
+        error: new Error(msg),
+      });
   };
   const cached = readSearchCache(cache, key);
   const run = (): void => {
@@ -346,7 +358,7 @@ export function useDocsSearch({
   const [isComposing, setIsComposing] = useState(false);
   const [state, setState] = useState<SearchFetchState>(INITIAL_STATE);
   const cacheRef = useRef<Map<string, SearchCacheEntry>>(new Map());
-  const trimmed = search.trim();
+  const trimmed = search.trim().slice(0, MAX_QUERY_LEN);
   const isEmpty = trimmed.length === 0;
   const requestKey = buildSearchCacheKey(trimmed, locale, tag, strict);
 
@@ -362,7 +374,9 @@ export function useDocsSearch({
     );
   }, [trimmed, locale, tag, strict, delayMs, isEmpty, isComposing, requestKey]);
 
-  const itemMeta = isEmpty ? EMPTY_META : state.itemMeta;
+  const settled = !isEmpty && !isComposing && state.settledKey === requestKey;
+  const isCurrent = settled && state.error === undefined;
+  const itemMeta = isCurrent ? state.itemMeta : EMPTY_META;
   return {
     search,
     setSearch: (value: string) => {
@@ -373,10 +387,10 @@ export function useDocsSearch({
     setStrict,
     isComposing,
     setIsComposing,
-    response: isEmpty ? undefined : state.response,
-    data: isEmpty ? undefined : state.data,
-    isLoading: !isEmpty && !isComposing && state.settledKey !== requestKey,
-    error: isEmpty ? undefined : state.error,
+    response: isCurrent ? state.response : undefined,
+    data: isCurrent ? state.data : undefined,
+    isLoading: !isEmpty && !isComposing && !settled,
+    error: settled ? state.error : undefined,
     itemMeta,
     getItemMeta: (id: string) => itemMeta.get(id),
   };

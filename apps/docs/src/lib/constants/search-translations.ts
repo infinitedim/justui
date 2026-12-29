@@ -45,6 +45,7 @@ export interface SearchDictionary {
     readonly didYouMean: string;
     readonly matchedLabel: string;
     readonly strictActive: string;
+    readonly resultUpdatedStatusSingular: string;
     readonly resultsUpdatedStatus: string;
     readonly noResultsStatus: string;
   };
@@ -160,6 +161,7 @@ export const searchTranslations = {
       didYouMean: 'Did you mean "{query}"?',
       matchedLabel: 'Matched: {term}',
       strictActive: 'Exact search for "{query}"',
+      resultUpdatedStatusSingular: '1 result for "{query}"',
       resultsUpdatedStatus: '{count} results for "{query}"',
       noResultsStatus: 'No results for "{query}"',
     },
@@ -273,6 +275,7 @@ export const searchTranslations = {
       didYouMean: 'Mungkin maksud kamu "{query}"?',
       matchedLabel: 'Cocok: {term}',
       strictActive: 'Pencarian persis untuk "{query}"',
+      resultUpdatedStatusSingular: '1 hasil untuk "{query}"',
       resultsUpdatedStatus: '{count} hasil untuk "{query}"',
       noResultsStatus: 'Tidak ada hasil untuk "{query}"',
     },
@@ -375,9 +378,10 @@ export const searchTranslations = {
       noResultsFor: '未找到与 "{query}" 相关的结果',
       showingResultsFor: '正在显示 "{query}" 的结果',
       searchInsteadFor: '改为搜索 "{query}"',
-      didYouMean: '你是不是想找 "{query}"?',
-      matchedLabel: '匹配: {term}',
+      didYouMean: '你是不是想找 "{query}"？',
+      matchedLabel: '匹配：{term}',
       strictActive: '精确搜索 "{query}"',
+      resultUpdatedStatusSingular: '找到 1 条 "{query}" 的结果',
       resultsUpdatedStatus: '找到 {count} 条 "{query}" 的结果',
       noResultsStatus: '未找到 "{query}" 的结果',
     },

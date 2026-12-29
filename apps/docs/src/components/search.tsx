@@ -91,13 +91,25 @@ function focusCombobox(container: HTMLDivElement | null): void {
   if (input instanceof HTMLInputElement) input.focus();
 }
 
-export function CustomSearchDialog({ lang, ...props }: SharedProps) {
+function useActiveSearchLocale(lang?: string) {
   const { locale } = useI18n();
   const rawLocale = lang ?? locale ?? 'en';
-  const activeLocale = isLocale(rawLocale) ? rawLocale : 'en';
+  return isLocale(rawLocale) ? rawLocale : 'en';
+}
+
+function useFilteredRecents(open: boolean, activeTag: SearchTag) {
+  const [recents, setRecents] = useRecentsOnOpen(open);
+  const filtered = recents.filter(
+    (entry) => activeTag === 'all' || resolveSearchTag(entry.url) === activeTag
+  );
+  return { filtered, setRecents };
+}
+
+export function CustomSearchDialog({ lang, ...props }: SharedProps) {
+  const activeLocale = useActiveSearchLocale(lang);
   const copy = getSearchDictionary(activeLocale);
   const [activeTag, setActiveTag] = useState<SearchTag>('all');
-  const [recents, setRecents] = useRecentsOnOpen(props.open);
+  const { filtered, setRecents } = useFilteredRecents(props.open, activeTag);
   const opener = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const s = useDocsSearch({
@@ -105,20 +117,16 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
     tag: activeTag === 'all' ? undefined : activeTag,
   });
   const showEmptyState = s.search.trim().length === 0;
-  const filteredRecents = recents.filter(
-    (entry) => activeTag === 'all' || resolveSearchTag(entry.url) === activeTag
-  );
   const empty = buildEmptySearchItems(activeLocale, copy, activeTag);
   const focusSearchInput = (): void => focusCombobox(contentRef.current);
-
-  function handleSelect(item: SearchItemType): void {
+  const handleSelect = (item: SearchItemType): void => {
     if (item.type === 'action' || typeof item.url !== 'string') return;
     const title = extractItemTitle(item);
-    if (title.length === 0) return;
-    setRecents(pushRecentSearch({ id: item.id, title, url: item.url }));
-    s.setSearch('');
-  }
-
+    if (title.length > 0) {
+      setRecents(pushRecentSearch({ id: item.id, title, url: item.url }));
+      s.setSearch('');
+    }
+  };
   return (
     <SearchDialog
       search={s.search}
@@ -147,15 +155,16 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
           correctedQuery={s.response?.correctedQuery ?? null}
           suggestion={s.response?.suggestion ?? null}
           strict={s.strict}
-          resultCount={
-            s.response !== undefined ? s.response.results.length : null
-          }
+          resultCount={s.response ? s.response.results.length : null}
           isLoading={s.isLoading}
           itemMeta={s.itemMeta}
-          filteredRecents={filteredRecents}
+          filteredRecents={filtered}
           empty={empty}
           showEmptyState={showEmptyState}
-          onSearchInstead={() => s.setStrict(true)}
+          onSearchInstead={() => {
+            s.setStrict(true);
+            focusSearchInput();
+          }}
           onApplySuggestion={(next) => {
             s.setSearch(next);
             focusSearchInput();

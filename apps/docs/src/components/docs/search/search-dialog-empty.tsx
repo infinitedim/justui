@@ -148,7 +148,7 @@ export function SearchNoResults({
 
   return (
     <div className="flex flex-col items-center gap-2.5 px-3 py-8 text-center text-sm">
-      <p role="status" className="text-foreground font-medium">
+      <p className="text-foreground max-w-full min-w-0 font-medium wrap-anywhere">
         {formatMessage(copy.actions.noResultsFor, { query: search.trim() })}
         {scopeLabel}
       </p>
@@ -159,7 +159,7 @@ export function SearchNoResults({
             onApplySuggestion(suggestion);
             onFocusInput();
           }}
-          className={CHIP_CLASS}
+          className={`${CHIP_CLASS} max-w-full min-w-0 text-start wrap-anywhere`}
         >
           {formatMessage(copy.actions.didYouMean, { query: suggestion })}
         </button>

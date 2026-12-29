@@ -68,7 +68,7 @@ function hl(text: string, raw: string, meta?: SearchHitMeta): React.ReactNode {
 function RowCrumbs({ crumbs }: { crumbs: readonly string[] }) {
   if (crumbs.length === 0) return null;
   return (
-    <div className="text-tertiary inline-flex items-center truncate text-xs">
+    <div className="text-tertiary flex max-w-full min-w-0 items-center truncate text-xs">
       {crumbs.map((c, i) => (
         <Fragment key={`${c}-${i}`}>
           {i > 0 && (
@@ -77,7 +77,7 @@ function RowCrumbs({ crumbs }: { crumbs: readonly string[] }) {
               aria-hidden="true"
             />
           )}
-          <span>{c}</span>
+          <span className="truncate">{c}</span>
         </Fragment>
       ))}
     </div>
@@ -122,12 +122,6 @@ function SearchHitBody({ item, meta, copy, tableRow }: HitBodyProps) {
           className="bg-border-subtle absolute inset-y-0 inset-s-3 w-px"
         />
       )}
-      {!tableRow && item.type === 'heading' && (
-        <Hash
-          className="text-tertiary absolute inset-s-6 top-2.5 size-4"
-          aria-hidden="true"
-        />
-      )}
       {tableRow ? (
         <div className="flex min-w-0 items-start gap-2">
           <Table2
@@ -144,6 +138,14 @@ function SearchHitBody({ item, meta, copy, tableRow }: HitBodyProps) {
               </div>
             )}
           </div>
+        </div>
+      ) : item.type === 'heading' ? (
+        <div className={`flex min-w-0 items-start gap-2 ps-4 text-sm ${tone}`}>
+          <Hash
+            className="text-tertiary mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <div className="min-w-0 flex-1">{hl(primary, raw, meta)}</div>
         </div>
       ) : (
         <div className={`min-w-0 text-sm ${indent} ${tone}`}>

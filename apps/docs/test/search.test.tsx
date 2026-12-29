@@ -434,6 +434,7 @@ describe('CustomSearchDialog correction banner and suggestions', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Search instead for "butotn"' })
     );
+    expect(screen.getByTestId('search-input')).toHaveFocus();
     await waitFor(() => {
       expect(spy).toHaveBeenLastCalledWith(
         '/api/search?query=butotn&locale=en&format=v2&strict=1',
@@ -529,8 +530,13 @@ describe('CustomSearchDialog table rows and CLI copy', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Components' }));
     await waitFor(() => {
-      expect(hasStatus('No results for "missing"')).toBe(true);
+      expect(
+        screen.getByText('No results for "missing" (Components)')
+      ).toBeInTheDocument();
     });
+    expect(document.querySelectorAll('.sr-only[role="status"]')).toHaveLength(
+      1
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute(
       'aria-pressed',
@@ -637,7 +643,60 @@ describe('CustomSearchDialog aria-live status and IME guard', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(600);
     });
-    expect(liveRegion).toHaveTextContent('button');
+    expect(liveRegion?.textContent).toContain('1');
+    expect(liveRegion?.textContent).toContain('button');
+  });
+});
+
+describe('CustomSearchDialog singular and scoped announcements', () => {
+  beforeEach(resetMocks);
+  afterEach(resetMocks);
+
+  it('announces singular count with correctedQuery and scopes zero results', async () => {
+    vi.useFakeTimers();
+    mockFetchJson((url) =>
+      jsonResponse(
+        url.includes('missing')
+          ? makeEnvelope('missing', [])
+          : makeEnvelope(
+              'butotn',
+              [
+                {
+                  id: 'p-1',
+                  type: 'page',
+                  content: 'Button',
+                  url: '/en/docs/components/button',
+                  tier: 5,
+                  score: 10,
+                },
+              ],
+              { correctedQuery: 'button' }
+            )
+      )
+    );
+    render(
+      <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
+    );
+    const input = screen.getByTestId('search-input');
+    fireEvent.change(input, { target: { value: 'butotn' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    const live = document.querySelector('.sr-only[role="status"]');
+    expect(live).toHaveTextContent('1 result for "button"');
+
+    fireEvent.change(input, { target: { value: 'missing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Components' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    expect(live).toHaveTextContent('No results for "missing" (Components)');
   });
 });
 
@@ -680,6 +739,20 @@ describe('useDocsSearch resilience', () => {
       await vi.advanceTimersByTimeAsync(60);
     });
     expect(result.current.error?.message).toBe('Invalid search response');
+    expect(result.current.response).toBeUndefined();
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.itemMeta.size).toBe(0);
+
+    // Client-side query cap truncates to 400 before fetching.
+    act(() => result.current.setSearch('z'.repeat(450)));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60);
+    });
+    const lastArg = spy.mock.calls.at(-1)?.[0];
+    const lastUrl = typeof lastArg === 'string' ? lastArg : '';
+    expect(
+      new URL(lastUrl, 'http://localhost').searchParams.get('query')
+    ).toHaveLength(400);
 
     spy.mockClear();
     for (let i = 0; i <= SEARCH_CACHE_MAX_ENTRIES; i += 1) {

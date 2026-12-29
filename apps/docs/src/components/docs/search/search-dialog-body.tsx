@@ -115,6 +115,7 @@ export function SearchDialogBody(p: SearchDialogBodyProps) {
         <SearchCorrectionBanner
           query={p.search}
           correctedQuery={p.correctedQuery}
+          scopeLabel={p.activeTag === 'all' ? '' : p.copy.scopes[p.activeTag]}
           strict={p.strict}
           resultCount={p.showEmptyState ? null : p.resultCount}
           isLoading={p.isLoading}

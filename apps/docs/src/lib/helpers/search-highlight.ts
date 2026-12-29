@@ -4,34 +4,8 @@ import type { SearchHighlightSpan, SearchMatchTier } from '@/lib/search/types';
 export const MAX_HIGHLIGHT_SPANS = 32;
 
 const MAX_MATCHED_HINT_LENGTH = 64;
-const LEFT_EMPHASIS_BOUNDARY = new Set([
-  ' ',
-  '\t',
-  '\n',
-  '\r',
-  '(',
-  '[',
-  '{',
-  '"',
-  "'",
-]);
-const RIGHT_EMPHASIS_BOUNDARY = new Set([
-  ' ',
-  '\t',
-  '\n',
-  '\r',
-  ')',
-  ']',
-  '}',
-  '"',
-  "'",
-  '.',
-  ',',
-  ';',
-  ':',
-  '!',
-  '?',
-]);
+const LEFT_EMPHASIS_BOUNDARY = new Set(' \t\n\r([{"\'');
+const RIGHT_EMPHASIS_BOUNDARY = new Set(' \t\n\r)]}"\'.,;:!?');
 
 /** Single plain-text slice produced for React highlight rendering. */
 export interface HighlightSegment {
@@ -104,33 +78,34 @@ function stripLinksLinear(value: string): string {
 
 function stripEmphasisLinear(value: string): string {
   let out = '';
+  let lastChar = '';
   let i = 0;
 
   while (i < value.length) {
     const ch = value[i];
     if (ch !== '_') {
       out += ch;
+      lastChar = ch ?? '';
       i += 1;
       continue;
     }
     let runEnd = i;
     while (runEnd < value.length && value[runEnd] === '_') runEnd += 1;
     const runLen = runEnd - i;
-    const prev = out.length === 0 ? undefined : out[out.length - 1];
-    const leftOk = prev === undefined || LEFT_EMPHASIS_BOUNDARY.has(prev);
+    const leftOk =
+      lastChar.length === 0 || LEFT_EMPHASIS_BOUNDARY.has(lastChar);
 
     if (leftOk) {
       const closeStart = value.indexOf('_', runEnd);
       if (closeStart > runEnd) {
         let closeEnd = closeStart;
-        while (closeEnd < value.length && value[closeEnd] === '_') {
+        while (closeEnd < value.length && value[closeEnd] === '_')
           closeEnd += 1;
-        }
-        const closeLen = closeEnd - closeStart;
         const next = closeEnd < value.length ? value[closeEnd] : undefined;
         const rightOk = next === undefined || RIGHT_EMPHASIS_BOUNDARY.has(next);
-        if (closeLen === runLen && rightOk) {
+        if (closeEnd - closeStart === runLen && rightOk) {
           out += value.slice(runEnd, closeStart);
+          lastChar = value.charAt(closeStart - 1);
           i = closeEnd;
           continue;
         }
@@ -138,6 +113,7 @@ function stripEmphasisLinear(value: string): string {
     }
 
     out += value.slice(i, runEnd);
+    lastChar = '_';
     i = runEnd;
   }
 
@@ -165,11 +141,16 @@ export function normalizeSpans(
   spans: readonly SearchHighlightSpan[],
   maxSpans: number = MAX_HIGHLIGHT_SPANS
 ): Array<SearchHighlightSpan> {
-  if (text.length === 0 || spans.length === 0 || maxSpans <= 0) return [];
+  const safeMax = Number.isFinite(maxSpans) ? Math.floor(maxSpans) : 0;
+  if (text.length === 0 || spans.length === 0 || safeMax <= 0) return [];
   const valid: Array<SearchHighlightSpan> = [];
+  const scanCap = Math.min(spans.length, safeMax * 4);
 
-  for (const span of spans) {
-    if (!Number.isFinite(span.start) || !Number.isFinite(span.end)) continue;
+  for (let i = 0; i < scanCap; i += 1) {
+    const span = spans[i];
+    if (!span || !Number.isFinite(span.start) || !Number.isFinite(span.end)) {
+      continue;
+    }
     let start = Math.max(0, Math.min(text.length, Math.floor(span.start)));
     let end = Math.max(0, Math.min(text.length, Math.floor(span.end)));
     if (isSurrogateSplit(text, start)) start -= 1;
@@ -189,7 +170,7 @@ export function normalizeSpans(
       };
       continue;
     }
-    if (merged.length >= maxSpans) break;
+    if (merged.length >= safeMax) break;
     merged.push(span);
   }
   return merged;
@@ -275,11 +256,12 @@ export function findLiteralTermSpans(
   terms: readonly string[] | undefined,
   maxSpans: number = MAX_HIGHLIGHT_SPANS
 ): Array<SearchHighlightSpan> {
+  const safeMax = Number.isFinite(maxSpans) ? Math.floor(maxSpans) : 0;
   if (
     text.length === 0 ||
     terms === undefined ||
     terms.length === 0 ||
-    maxSpans <= 0
+    safeMax <= 0
   ) {
     return [];
   }
@@ -290,11 +272,12 @@ export function findLiteralTermSpans(
       : buildLowerWithOffsets(text);
   const haystack = mapped ? mapped.lower : simpleLower;
   const raw: Array<SearchHighlightSpan> = [];
-  const rawCap = maxSpans * 4;
+  const rawCap = Math.floor(maxSpans) * 4;
+  const termCap = Math.min(terms.length, MAX_HIGHLIGHT_SPANS);
   const seenNeedles = new Set<string>();
 
-  for (const term of terms) {
-    const needle = term.trim().toLowerCase();
+  for (let t = 0; t < termCap; t += 1) {
+    const needle = (terms[t] ?? '').trim().toLowerCase();
     if (needle.length === 0 || seenNeedles.has(needle)) continue;
     seenNeedles.add(needle);
     const enforceBoundary = needle.length <= 2 && isAsciiToken(needle);
@@ -338,29 +321,31 @@ export function remapSpansForDisplay(
   matchedTerms: readonly string[] | undefined,
   maxSpans: number = MAX_HIGHLIGHT_SPANS
 ): Array<SearchHighlightSpan> {
-  if (displayText.length === 0 || maxSpans <= 0) return [];
+  const safeMax = Number.isFinite(maxSpans) ? Math.floor(maxSpans) : 0;
+  if (displayText.length === 0 || safeMax <= 0) return [];
   if (
     rawText === displayText &&
     rawSpans !== undefined &&
     rawSpans.length > 0
   ) {
-    return normalizeSpans(displayText, rawSpans, maxSpans);
+    return normalizeSpans(displayText, rawSpans, safeMax);
   }
 
   const candidates: Array<string> = [];
   if (rawSpans !== undefined && rawSpans.length > 0) {
-    for (const span of normalizeSpans(rawText, rawSpans, maxSpans)) {
+    for (const span of normalizeSpans(rawText, rawSpans, safeMax)) {
       const clean = stripInlineMd(rawText.slice(span.start, span.end));
       if (clean.length > 0) candidates.push(clean);
     }
   }
   if (matchedTerms !== undefined) {
-    for (const term of matchedTerms) {
-      const clean = stripInlineMd(term);
+    const termCap = Math.min(matchedTerms.length, MAX_HIGHLIGHT_SPANS);
+    for (let i = 0; i < termCap; i += 1) {
+      const clean = stripInlineMd(matchedTerms[i] ?? '');
       if (clean.length > 0) candidates.push(clean);
     }
   }
-  return findLiteralTermSpans(displayText, candidates, maxSpans);
+  return findLiteralTermSpans(displayText, candidates, safeMax);
 }
 
 /**
@@ -374,12 +359,18 @@ export function getMatchedHintTerm(
 ): string | null {
   if (tier === undefined || tier < 4 || matchedTerms === undefined) return null;
   const normalizedQuery = query.trim().toLowerCase();
-  for (const rawTerm of matchedTerms) {
-    const term = rawTerm.trim();
-    if (term.length === 0) continue;
-    if (!normalizedQuery.includes(term.toLowerCase())) {
-      return term.slice(0, MAX_MATCHED_HINT_LENGTH);
-    }
+  const cap = Math.min(matchedTerms.length, MAX_HIGHLIGHT_SPANS);
+  for (let i = 0; i < cap; i += 1) {
+    const term = (matchedTerms[i] ?? '').trim();
+    if (term.length === 0 || normalizedQuery.includes(term.toLowerCase()))
+      continue;
+    if (term.length <= MAX_MATCHED_HINT_LENGTH) return term;
+    const prev = term.charCodeAt(MAX_MATCHED_HINT_LENGTH - 1);
+    const end =
+      prev >= 0xd800 && prev <= 0xdbff
+        ? MAX_MATCHED_HINT_LENGTH - 1
+        : MAX_MATCHED_HINT_LENGTH;
+    return term.slice(0, end);
   }
   return null;
 }

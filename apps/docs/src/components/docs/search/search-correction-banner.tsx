@@ -10,6 +10,7 @@ const STATUS_DEBOUNCE_MS = 600;
 interface SearchCorrectionBannerProps {
   query: string;
   correctedQuery: string | null;
+  scopeLabel?: string;
   strict: boolean;
   resultCount: number | null;
   isLoading: boolean;
@@ -32,23 +33,33 @@ function useDebouncedAnnouncement(nextMessage: string): string {
 
 function buildStatusMessage(
   query: string,
+  correctedQuery: string | null,
+  scopeLabel: string,
   resultCount: number | null,
   isLoading: boolean,
   copy: SearchDictionary
 ): string {
   if (query.length === 0 || isLoading || resultCount === null) return '';
   if (resultCount === 0) {
-    return formatMessage(copy.actions.noResultsStatus, { query });
+    const suffix = scopeLabel.length > 0 ? ` (${scopeLabel})` : '';
+    return `${formatMessage(copy.actions.noResultsStatus, { query })}${suffix}`;
+  }
+  const activeQuery = correctedQuery ?? query;
+  if (resultCount === 1) {
+    return formatMessage(copy.actions.resultUpdatedStatusSingular, {
+      query: activeQuery,
+    });
   }
   return formatMessage(copy.actions.resultsUpdatedStatus, {
     count: resultCount,
-    query,
+    query: activeQuery,
   });
 }
 
 export function SearchCorrectionBanner({
   query,
   correctedQuery,
+  scopeLabel = '',
   strict,
   resultCount,
   isLoading,
@@ -58,6 +69,8 @@ export function SearchCorrectionBanner({
   const trimmedQuery = query.trim();
   const statusMessage = buildStatusMessage(
     trimmedQuery,
+    correctedQuery,
+    scopeLabel,
     resultCount,
     isLoading,
     copy
@@ -70,7 +83,7 @@ export function SearchCorrectionBanner({
     <>
       {showCorrection ? (
         <div className="border-border-subtle bg-sunken text-secondary flex flex-wrap items-center gap-x-2 gap-y-1 border-t px-4 py-2 text-xs">
-          <span>
+          <span className="max-w-full min-w-0 text-start wrap-anywhere">
             {formatMessage(copy.actions.showingResultsFor, {
               query: correctedQuery,
             })}
@@ -78,7 +91,7 @@ export function SearchCorrectionBanner({
           <button
             type="button"
             onClick={onSearchInstead}
-            className="text-foreground hover:bg-hover inline-flex min-h-6 items-center rounded-(--just-radius-sm) px-1.5 font-medium underline underline-offset-2"
+            className="text-foreground hover:text-foreground inline-flex min-h-6 max-w-full min-w-0 items-center rounded-(--just-radius-sm) px-1.5 text-start font-medium wrap-anywhere underline underline-offset-2 hover:bg-(--just-selection)"
           >
             {formatMessage(copy.actions.searchInsteadFor, {
               query: trimmedQuery,
@@ -87,7 +100,7 @@ export function SearchCorrectionBanner({
         </div>
       ) : null}
       {showStrictNotice ? (
-        <div className="border-border-subtle bg-sunken text-secondary border-t px-4 py-2 text-xs">
+        <div className="border-border-subtle bg-sunken text-secondary max-w-full min-w-0 border-t px-4 py-2 text-start text-xs wrap-anywhere">
           {formatMessage(copy.actions.strictActive, { query: trimmedQuery })}
         </div>
       ) : null}

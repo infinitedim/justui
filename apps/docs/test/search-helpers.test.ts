@@ -311,6 +311,9 @@ describe('searchTranslations completeness and MDX coverage', () => {
       expect(placeholders(current.actions.didYouMean)).toEqual(['{query}']);
       expect(placeholders(current.actions.matchedLabel)).toEqual(['{term}']);
       expect(placeholders(current.actions.strictActive)).toEqual(['{query}']);
+      expect(placeholders(current.actions.resultUpdatedStatusSingular)).toEqual(
+        ['{query}']
+      );
       expect(placeholders(current.actions.resultsUpdatedStatus)).toEqual([
         '{count}',
         '{query}',
@@ -375,6 +378,12 @@ describe('search-highlight helpers', () => {
     expect(elapsedMs).toBeLessThan(2);
     expect(stripInlineMd('[a'.repeat(500) + ']()')).toContain('a');
     expect(stripInlineMd('_a '.repeat(500))).toContain('_a');
+
+    // Regression: rope flattening in stripEmphasisLinear must stay linear.
+    const empStart = performance.now();
+    stripInlineMd('_a__ '.repeat(10_000));
+    stripInlineMd('a_b_'.repeat(16_000));
+    expect(performance.now() - empStart).toBeLessThan(50);
   });
 
   it('normalizes, merges, caps, and slices surrogate-safe plain-text segments', () => {
@@ -452,6 +461,18 @@ describe('search-highlight literal matching and hints', () => {
     expect(getMatchedHintTerm('butotn', ['button'], 5)).toBe('button');
     expect(getMatchedHintTerm('button', ['button'], 5)).toBeNull();
     expect(getMatchedHintTerm('tap', ['a'.repeat(100)], 4)?.length).toBe(64);
+    const emojiHint = getMatchedHintTerm(
+      'tap',
+      [`${'a'.repeat(63)}\u{1F600}`],
+      4
+    );
+    expect(emojiHint?.length).toBe(63);
+    expect(
+      normalizeSpans('abcdef', [{ start: 0, end: 3 }], Number.NaN)
+    ).toEqual([]);
+    expect(
+      normalizeSpans('abcdef', [{ start: 0, end: 3 }], Number.POSITIVE_INFINITY)
+    ).toEqual([]);
   });
 });
 
@@ -518,7 +539,77 @@ describe('use-docs-search pure helpers', () => {
       })
     ).toBeNull();
   });
+});
 
+describe('use-docs-search zod bounds and cache', () => {
+  it('rejects control chars, unsafe paths, and oversized fields in zod/mini', () => {
+    const first = sampleSearchPayload.results[0];
+    for (const badUrl of [
+      '/\t/evil.example',
+      '/\n/evil.example',
+      '/\r/evil.example',
+      '/api',
+      '/api/search',
+      '/install.sh',
+      '/install.ps1',
+      '/en/../docs',
+      '//evil.example',
+      '/en\\docs',
+      `/${'a'.repeat(256)}`,
+    ]) {
+      expect(
+        parseSearchV2Response({
+          ...sampleSearchPayload,
+          results: [{ ...first, url: badUrl }],
+        }),
+        badUrl
+      ).toBeNull();
+    }
+    expect(
+      parseSearchV2Response({ ...sampleSearchPayload, query: 'q'.repeat(401) })
+    ).toBeNull();
+    expect(
+      parseSearchV2Response({
+        ...sampleSearchPayload,
+        suggestion: 's'.repeat(401),
+      })
+    ).toBeNull();
+    expect(
+      parseSearchV2Response({
+        ...sampleSearchPayload,
+        results: [{ ...first, content: 'x'.repeat(8193) }],
+      })
+    ).toBeNull();
+    expect(
+      parseSearchV2Response({
+        ...sampleSearchPayload,
+        results: [{ ...first, matchSpans: [{ start: 5, end: 2 }] }],
+      })
+    ).toBeNull();
+    expect(
+      parseSearchV2Response({
+        ...sampleSearchPayload,
+        results: [
+          {
+            ...first,
+            matchSpans: Array.from({ length: 33 }, () => ({
+              start: 0,
+              end: 1,
+            })),
+          },
+        ],
+      })
+    ).toBeNull();
+    expect(
+      parseSearchV2Response({
+        ...sampleSearchPayload,
+        results: Array.from({ length: 101 }, () => first),
+      })
+    ).toBeNull();
+  });
+});
+
+describe('use-docs-search cache and table adaptation', () => {
   it('evicts oldest LRU entry at cap 64 and drops expired TTL entries', () => {
     const cache = new Map<string, SearchCacheEntry>();
     for (let i = 0; i < SEARCH_CACHE_MAX_ENTRIES; i += 1) {
