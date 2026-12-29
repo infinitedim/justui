@@ -2,7 +2,6 @@
 
 // Client leaf: wraps Fumadocs search dialog with scope filters, recent searches, and CLI copy.
 import { useEffect, useRef, useState } from 'react';
-import { useDocsSearch } from 'fumadocs-core/search/client';
 import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import {
   SearchDialog,
@@ -26,6 +25,7 @@ import {
 } from '@/lib/helpers/search-recent';
 import { resolveSearchTag, type SearchTag } from '@/lib/helpers/search-tags';
 import { getSearchDictionary } from '@/lib/helpers/search-translations';
+import { useDocsSearch } from '@/lib/helpers/use-docs-search';
 
 interface SharedProps {
   open: boolean;
@@ -86,6 +86,11 @@ function SearchHighlightMount({
   return null;
 }
 
+function focusCombobox(container: HTMLDivElement | null): void {
+  const input = container?.querySelector('input[role="combobox"]');
+  if (input instanceof HTMLInputElement) input.focus();
+}
+
 export function CustomSearchDialog({ lang, ...props }: SharedProps) {
   const { locale } = useI18n();
   const rawLocale = lang ?? locale ?? 'en';
@@ -95,38 +100,32 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
   const [recents, setRecents] = useRecentsOnOpen(props.open);
   const opener = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const { search, setSearch, data, isLoading, error } = useDocsSearch({
-    type: 'fetch',
+  const s = useDocsSearch({
     locale: activeLocale,
     tag: activeTag === 'all' ? undefined : activeTag,
-    delayMs: 150,
   });
-  const showEmptyState = search.trim().length === 0;
+  const showEmptyState = s.search.trim().length === 0;
   const filteredRecents = recents.filter(
     (entry) => activeTag === 'all' || resolveSearchTag(entry.url) === activeTag
   );
   const empty = buildEmptySearchItems(activeLocale, copy, activeTag);
-
-  function focusSearchInput(): void {
-    const input = contentRef.current?.querySelector('input[role="combobox"]');
-    if (input instanceof HTMLInputElement) input.focus();
-  }
+  const focusSearchInput = (): void => focusCombobox(contentRef.current);
 
   function handleSelect(item: SearchItemType): void {
     if (item.type === 'action' || typeof item.url !== 'string') return;
     const title = extractItemTitle(item);
     if (title.length === 0) return;
     setRecents(pushRecentSearch({ id: item.id, title, url: item.url }));
-    setSearch('');
+    s.setSearch('');
   }
 
   return (
     <SearchDialog
-      search={search}
-      onSearchChange={setSearch}
-      isLoading={isLoading}
-      data={data}
-      error={error}
+      search={s.search}
+      onSearchChange={s.setSearch}
+      isLoading={s.isLoading}
+      data={s.data}
+      error={s.error}
       onSelect={handleSelect}
       {...props}
     >
@@ -141,16 +140,31 @@ export function CustomSearchDialog({ lang, ...props }: SharedProps) {
         <SearchDialogBody
           activeLocale={activeLocale}
           copy={copy}
-          search={search}
-          setSearch={setSearch}
+          search={s.search}
+          setSearch={s.setSearch}
           activeTag={activeTag}
           setActiveTag={setActiveTag}
+          correctedQuery={s.response?.correctedQuery ?? null}
+          suggestion={s.response?.suggestion ?? null}
+          strict={s.strict}
+          resultCount={
+            s.response !== undefined ? s.response.results.length : null
+          }
+          isLoading={s.isLoading}
+          itemMeta={s.itemMeta}
           filteredRecents={filteredRecents}
           empty={empty}
           showEmptyState={showEmptyState}
+          onSearchInstead={() => s.setStrict(true)}
+          onApplySuggestion={(next) => {
+            s.setSearch(next);
+            focusSearchInput();
+          }}
+          onCompositionStart={() => s.setIsComposing(true)}
+          onCompositionEnd={() => s.setIsComposing(false)}
           onSelectRecent={(entry) => {
             setRecents(pushRecentSearch(entry));
-            setSearch('');
+            s.setSearch('');
           }}
           onRemoveRecent={(url) => setRecents(removeRecentSearch(url))}
           onFocusInput={focusSearchInput}

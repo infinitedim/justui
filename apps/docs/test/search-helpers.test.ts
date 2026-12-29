@@ -11,6 +11,26 @@ import {
   resolveComponentSlug,
 } from '@/lib/helpers/search-cli';
 import {
+  MAX_HIGHLIGHT_SPANS,
+  findLiteralTermSpans,
+  getMatchedHintTerm,
+  normalizeSpans,
+  remapSpansForDisplay,
+  sliceHighlightSegments,
+  stripInlineMd,
+} from '@/lib/helpers/search-highlight';
+import {
+  SEARCH_CACHE_MAX_ENTRIES,
+  SEARCH_CACHE_TTL_MS,
+  buildSearchApiUrl,
+  buildSearchCacheKey,
+  parseSearchV2Response,
+  readSearchCache,
+  toSearchResultData,
+  writeSearchCache,
+  type SearchCacheEntry,
+} from '@/lib/helpers/use-docs-search';
+import {
   MAX_RECENT_SEARCHES,
   RECENT_SEARCHES_KEY,
   pushRecentSearch,
@@ -282,6 +302,22 @@ describe('searchTranslations completeness and MDX coverage', () => {
 
       expect(placeholders(current.actions.noResultsFor)).toEqual(['{query}']);
       expect(placeholders(current.actions.removeRecent)).toEqual(['{title}']);
+      expect(placeholders(current.actions.showingResultsFor)).toEqual([
+        '{query}',
+      ]);
+      expect(placeholders(current.actions.searchInsteadFor)).toEqual([
+        '{query}',
+      ]);
+      expect(placeholders(current.actions.didYouMean)).toEqual(['{query}']);
+      expect(placeholders(current.actions.matchedLabel)).toEqual(['{term}']);
+      expect(placeholders(current.actions.strictActive)).toEqual(['{query}']);
+      expect(placeholders(current.actions.resultsUpdatedStatus)).toEqual([
+        '{count}',
+        '{query}',
+      ]);
+      expect(placeholders(current.actions.noResultsStatus)).toEqual([
+        '{query}',
+      ]);
     }
 
     expect(getSearchDictionary('fr')).toBe(searchTranslations.en);
@@ -317,5 +353,202 @@ describe('searchTranslations completeness and MDX coverage', () => {
     expect(groupCounts.components).toBeLessThanOrEqual(3);
     expect(groupCounts.guides).toBeGreaterThan(0);
     expect(groupCounts.guides).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('search-highlight helpers', () => {
+  it('strips inline Markdown linearly and preserves snake_case', () => {
+    expect(stripInlineMd('`onPressed` [_Required_](/docs) **bold**')).toBe(
+      'onPressed Required bold'
+    );
+    expect(stripInlineMd('Use `components_dir` and foo_bar_baz _a_b_')).toBe(
+      'Use components_dir and foo_bar_baz _a_b_'
+    );
+    expect(stripInlineMd('__strong__ (_italic_)')).toBe('strong (italic)');
+
+    const hostile = '[a]('.repeat(4000);
+    stripInlineMd('warmup [x](y)');
+    const start = performance.now();
+    const result = stripInlineMd(hostile);
+    const elapsedMs = performance.now() - start;
+    expect(result).toBe(hostile);
+    expect(elapsedMs).toBeLessThan(2);
+    expect(stripInlineMd('[a'.repeat(500) + ']()')).toContain('a');
+    expect(stripInlineMd('_a '.repeat(500))).toContain('_a');
+  });
+
+  it('normalizes, merges, caps, and slices surrogate-safe plain-text segments', () => {
+    const xss = '<script>alert(1)</script> button';
+    expect(sliceHighlightSegments(xss, [{ start: 26, end: 32 }])).toEqual([
+      { text: '<script>alert(1)</script> ', highlight: false },
+      { text: 'button', highlight: true },
+    ]);
+
+    const emoji = 'Hi \u{1F600} button';
+    const segs = sliceHighlightSegments(emoji, [
+      { start: 4, end: 5 },
+      { start: 7, end: 13 },
+    ]);
+    expect(
+      segs.some((s) =>
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(
+          s.text
+        )
+      )
+    ).toBe(false);
+    expect(segs.map((s) => s.text).join('')).toBe(emoji);
+
+    const many = Array.from({ length: 80 }, (_, i) => ({
+      start: i * 2,
+      end: i * 2 + 1,
+    }));
+    const capped = normalizeSpans('x'.repeat(200), [
+      { start: Number.NaN, end: 2 },
+      { start: 5, end: 2 },
+      ...many,
+    ]);
+    expect(capped).toHaveLength(MAX_HIGHLIGHT_SPANS);
+    expect(
+      normalizeSpans('abcdef', [
+        { start: -5, end: 2 },
+        { start: 2, end: 4 },
+        { start: 3, end: 99 },
+      ])
+    ).toEqual([{ start: 0, end: 6 }]);
+  });
+});
+
+describe('search-highlight literal matching and hints', () => {
+  it('finds literal terms without RegExp, handles Turkish I, remaps tables, and formats hints', () => {
+    const text = 'Use a.*b[0](x)+ with width and id';
+    const spans = findLiteralTermSpans(text, ['a.*b[0](x)+', 'id']);
+    expect(
+      sliceHighlightSegments(text, spans)
+        .filter((s) => s.highlight)
+        .map((s) => s.text)
+    ).toEqual(['a.*b[0](x)+', 'id']);
+
+    const turkish = '\u0130stanbul button';
+    const tSpans = findLiteralTermSpans(turkish, ['button']);
+    expect(turkish.slice(tSpans[0]?.start ?? 0, tSpans[0]?.end ?? 0)).toBe(
+      'button'
+    );
+
+    const rawRow = '| Prop | Desc |\n| --- | --- |\n| `Button` | Tap action |';
+    const remapped = remapSpansForDisplay(rawRow, 'Button', undefined, [
+      'button',
+    ]);
+    expect(remapped).toEqual([{ start: 0, end: 6 }]);
+    expect(
+      remapSpansForDisplay(
+        'Button',
+        'Button',
+        [{ start: 0, end: 6 }],
+        undefined
+      )
+    ).toEqual([{ start: 0, end: 6 }]);
+
+    expect(getMatchedHintTerm('button', ['button'], 0)).toBeNull();
+    expect(getMatchedHintTerm('butotn', ['button'], 5)).toBe('button');
+    expect(getMatchedHintTerm('button', ['button'], 5)).toBeNull();
+    expect(getMatchedHintTerm('tap', ['a'.repeat(100)], 4)?.length).toBe(64);
+  });
+});
+
+const sampleSearchPayload = {
+  query: 'butotn',
+  correctedQuery: 'button',
+  strict: false,
+  matchTier: 5 as const,
+  suggestion: null,
+  results: [
+    {
+      id: 'p-1',
+      url: '/en/docs/components/button',
+      type: 'page' as const,
+      content: 'Button',
+      tier: 5 as const,
+      matchedTerms: ['button'],
+      matchSpans: [{ start: 0, end: 6 }],
+      score: 12.5,
+    },
+    {
+      id: 'r-1',
+      url: '/en/docs/components/button#props',
+      type: 'text' as const,
+      content:
+        '| Prop | Type |\n| --- | --- |\n| `onPressed` | `VoidCallback` |',
+      table: 't-0',
+      tier: 1 as const,
+      score: 5,
+    },
+  ],
+};
+
+describe('use-docs-search pure helpers', () => {
+  it('builds URLs, cache keys, and validates SearchV2Response with zod/mini', () => {
+    expect(buildSearchApiUrl('btn', 'id', 'components', true)).toBe(
+      '/api/search?query=btn&locale=id&format=v2&tag=components&strict=1'
+    );
+    expect(buildSearchCacheKey('btn', 'en', undefined, false)).toBe(
+      'en||0|btn'
+    );
+    expect(parseSearchV2Response(sampleSearchPayload)).toEqual(
+      sampleSearchPayload
+    );
+    expect(parseSearchV2Response({ query: 'x' })).toBeNull();
+    expect(
+      parseSearchV2Response({
+        ...sampleSearchPayload,
+        results: [
+          { ...sampleSearchPayload.results[0], url: 'https://evil.example' },
+        ],
+      })
+    ).toBeNull();
+    expect(
+      parseSearchV2Response({
+        ...sampleSearchPayload,
+        results: [{ ...sampleSearchPayload.results[0], tier: 8 }],
+      })
+    ).toBeNull();
+    expect(
+      parseSearchV2Response({
+        ...sampleSearchPayload,
+        results: [{ ...sampleSearchPayload.results[0], score: Number.NaN }],
+      })
+    ).toBeNull();
+  });
+
+  it('evicts oldest LRU entry at cap 64 and drops expired TTL entries', () => {
+    const cache = new Map<string, SearchCacheEntry>();
+    for (let i = 0; i < SEARCH_CACHE_MAX_ENTRIES; i += 1) {
+      writeSearchCache(
+        cache,
+        `k-${i}`,
+        { ...sampleSearchPayload, query: `q-${i}` },
+        1000
+      );
+    }
+    expect(readSearchCache(cache, 'k-0', 1001)?.query).toBe('q-0');
+    writeSearchCache(
+      cache,
+      'k-64',
+      { ...sampleSearchPayload, query: 'q-64' },
+      1002
+    );
+    expect(cache.size).toBe(SEARCH_CACHE_MAX_ENTRIES);
+    expect(readSearchCache(cache, 'k-0', 1003)?.query).toBe('q-0');
+    expect(readSearchCache(cache, 'k-1', 1003)).toBeUndefined();
+    expect(
+      readSearchCache(cache, 'k-0', 1000 + SEARCH_CACHE_TTL_MS)
+    ).toBeUndefined();
+  });
+
+  it('adapts results into Fumadocs table groups without HTML parsing', () => {
+    const adapted = toSearchResultData(sampleSearchPayload);
+    expect(adapted.data.items).toHaveLength(2);
+    expect(adapted.data.items[1]?.type).toBe('table');
+    expect(adapted.itemMeta.get('p-1')?.matchedTerms).toEqual(['button']);
+    expect(adapted.itemMeta.get('r-1')?.tier).toBe(1);
   });
 });

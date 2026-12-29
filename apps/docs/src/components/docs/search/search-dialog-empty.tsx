@@ -63,24 +63,15 @@ function tokenQuickLinks(
   locale: string,
   copy: SearchDictionary
 ): readonly GroupedEntry[] {
-  const entries: Array<GroupedEntry> = copy.tokenLinks.map((link) => ({
+  const theming = copy.quickLinks.find((link) => link.id === 'quick-theming');
+  const raw = theming ? [...copy.tokenLinks, theming] : [...copy.tokenLinks];
+  return raw.map((link) => ({
     id: link.id,
     label: link.label,
     url: localizedHref(locale, link.path),
     groupKey: 'start',
     groupLabel: copy.scopes.tokens,
   }));
-  const theming = copy.quickLinks.find((link) => link.id === 'quick-theming');
-  if (theming !== undefined) {
-    entries.push({
-      id: theming.id,
-      label: theming.label,
-      url: localizedHref(locale, theming.path),
-      groupKey: 'start',
-      groupLabel: copy.scopes.tokens,
-    });
-  }
-  return entries;
 }
 
 function quickLinksForScope(
@@ -88,12 +79,9 @@ function quickLinksForScope(
   copy: SearchDictionary,
   activeTag: SearchTag
 ): Array<readonly GroupedEntry[]> {
-  if (activeTag === 'tokens') {
-    return [tokenQuickLinks(locale, copy)];
-  }
+  if (activeTag === 'tokens') return [tokenQuickLinks(locale, copy)];
   const groupKeys: readonly SearchLinkGroupKey[] =
     activeTag === 'all' ? ['start', 'components', 'guides'] : [activeTag];
-
   return groupKeys
     .map((groupKey) =>
       copy.quickLinks
@@ -130,14 +118,21 @@ interface SearchNoResultsProps {
   locale: string;
   copy: SearchDictionary;
   activeTag: SearchTag;
+  suggestion?: string | null;
+  onApplySuggestion?: (suggestion: string) => void;
   onClearFilter: () => void;
   onFocusInput: () => void;
 }
+
+const CHIP_CLASS =
+  'border-border-control bg-card text-foreground hover:bg-hover inline-flex min-h-7 items-center rounded-(--just-radius-sm) border px-2.5 py-1 text-xs font-medium';
 
 export function SearchNoResults({
   locale,
   copy,
   activeTag,
+  suggestion = null,
+  onApplySuggestion,
   onClearFilter,
   onFocusInput,
 }: SearchNoResultsProps) {
@@ -146,6 +141,10 @@ export function SearchNoResults({
     copy.quickLinks.find((link) => link.id === 'quick-installation')?.label ??
     copy.groups.start;
   const scopeLabel = activeTag === 'all' ? '' : ` (${copy.scopes[activeTag]})`;
+  const hasSuggestion =
+    suggestion !== null &&
+    suggestion.trim().length > 0 &&
+    onApplySuggestion !== undefined;
 
   return (
     <div className="flex flex-col items-center gap-2.5 px-3 py-8 text-center text-sm">
@@ -153,19 +152,31 @@ export function SearchNoResults({
         {formatMessage(copy.actions.noResultsFor, { query: search.trim() })}
         {scopeLabel}
       </p>
+      {hasSuggestion ? (
+        <button
+          type="button"
+          onClick={() => {
+            onApplySuggestion(suggestion);
+            onFocusInput();
+          }}
+          className={CHIP_CLASS}
+        >
+          {formatMessage(copy.actions.didYouMean, { query: suggestion })}
+        </button>
+      ) : null}
       <p className="text-secondary text-xs">{copy.actions.trySearching}</p>
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
         <Link
           href={localizedHref(locale, '/docs/components')}
           onClick={() => onOpenChange(false)}
-          className="border-border-control bg-card text-foreground hover:bg-hover inline-flex min-h-7 items-center rounded-(--just-radius-sm) border px-2.5 py-1 text-xs font-medium"
+          className={CHIP_CLASS}
         >
           {copy.actions.browseComponents}
         </Link>
         <Link
           href={localizedHref(locale, '/docs/installation')}
           onClick={() => onOpenChange(false)}
-          className="border-border-control bg-card text-foreground hover:bg-hover inline-flex min-h-7 items-center rounded-(--just-radius-sm) border px-2.5 py-1 text-xs font-medium"
+          className={CHIP_CLASS}
         >
           {installLabel}
         </Link>

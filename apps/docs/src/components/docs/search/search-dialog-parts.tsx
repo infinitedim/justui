@@ -1,22 +1,34 @@
 'use client';
 
 // Client leaf: search input header with clear control and focusable scope filter chips.
-import { X } from 'lucide-react';
+import { ArrowRight, BookOpen, Box, X } from 'lucide-react';
 import {
   SearchDialogHeader,
   SearchDialogIcon,
   SearchDialogInput,
+  SearchDialogListItem,
   useSearch,
+  type SearchItemType,
 } from 'fumadocs-ui/components/dialog/search';
 import type { SearchDictionary } from '@/lib/constants/search-translations';
 import { cn } from '@/lib/helpers/cn';
 import { SEARCH_TAGS, type SearchTag } from '@/lib/helpers/search-tags';
+import type { EmptyGroupKey, EmptyItemMeta } from './search-dialog-empty';
+import { ACTIVE_ROW_CLASS } from './search-dialog-item';
+
+const GROUP_ICONS = {
+  start: ArrowRight,
+  components: Box,
+  guides: BookOpen,
+} satisfies Record<Exclude<EmptyGroupKey, 'recent'>, typeof Box>;
 
 interface SearchHeaderBarProps {
   search: string;
   onSearchChange: (value: string) => void;
   copy: SearchDictionary;
   onFocusInput: () => void;
+  onCompositionStart?: () => void;
+  onCompositionEnd?: () => void;
 }
 
 export function SearchHeaderBar({
@@ -24,6 +36,8 @@ export function SearchHeaderBar({
   onSearchChange,
   copy,
   onFocusInput,
+  onCompositionStart,
+  onCompositionEnd,
 }: SearchHeaderBarProps) {
   const { onOpenChange } = useSearch();
 
@@ -38,7 +52,10 @@ export function SearchHeaderBar({
       className="border-border-subtle gap-2.5 border-b px-4 py-3 [&_input]:rounded-(--just-radius-sm) [&_input]:text-base"
     >
       <SearchDialogIcon className="text-tertiary size-4 shrink-0" />
-      <SearchDialogInput />
+      <SearchDialogInput
+        onCompositionStart={onCompositionStart}
+        onCompositionEnd={onCompositionEnd}
+      />
       {search.length > 0 ? (
         <button
           type="button"
@@ -107,5 +124,33 @@ export function SearchScopeBar({
         );
       })}
     </div>
+  );
+}
+
+export function EmptySearchRow(p: {
+  item: SearchItemType;
+  meta: EmptyItemMeta;
+  onClick: () => void;
+}) {
+  const Icon = GROUP_ICONS[p.meta.groupKey];
+  return (
+    <>
+      {p.meta.isFirstInGroup ? (
+        <div
+          role="presentation"
+          className="text-tertiary px-2.5 pt-2 pb-1 text-xs font-medium"
+        >
+          {p.meta.groupLabel}
+        </div>
+      ) : null}
+      <SearchDialogListItem
+        item={p.item}
+        onClick={p.onClick}
+        className={`flex min-w-0 items-center gap-2 text-sm ${ACTIVE_ROW_CLASS}`}
+      >
+        <Icon className="size-4 shrink-0" aria-hidden="true" />
+        <span className="truncate font-medium">{p.meta.label}</span>
+      </SearchDialogListItem>
+    </>
   );
 }

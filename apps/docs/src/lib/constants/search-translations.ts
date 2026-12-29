@@ -40,6 +40,13 @@ export interface SearchDictionary {
     readonly clearFilter: string;
     readonly trySearching: string;
     readonly noResultsFor: string;
+    readonly showingResultsFor: string;
+    readonly searchInsteadFor: string;
+    readonly didYouMean: string;
+    readonly matchedLabel: string;
+    readonly strictActive: string;
+    readonly resultsUpdatedStatus: string;
+    readonly noResultsStatus: string;
   };
   readonly hints: {
     readonly navigate: string;
@@ -148,6 +155,13 @@ export const searchTranslations = {
       clearFilter: 'Clear filter',
       trySearching: 'Try searching for button, dialog, presets, or theming.',
       noResultsFor: 'No results for "{query}"',
+      showingResultsFor: 'Showing results for "{query}"',
+      searchInsteadFor: 'Search instead for "{query}"',
+      didYouMean: 'Did you mean "{query}"?',
+      matchedLabel: 'Matched: {term}',
+      strictActive: 'Exact search for "{query}"',
+      resultsUpdatedStatus: '{count} results for "{query}"',
+      noResultsStatus: 'No results for "{query}"',
     },
     hints: {
       navigate: 'Navigate',
@@ -254,6 +268,13 @@ export const searchTranslations = {
       clearFilter: 'Hapus filter',
       trySearching: 'Coba cari button, dialog, presets, atau theming.',
       noResultsFor: 'Tidak ada hasil untuk "{query}"',
+      showingResultsFor: 'Menampilkan hasil untuk "{query}"',
+      searchInsteadFor: 'Cari "{query}" saja',
+      didYouMean: 'Mungkin maksud kamu "{query}"?',
+      matchedLabel: 'Cocok: {term}',
+      strictActive: 'Pencarian persis untuk "{query}"',
+      resultsUpdatedStatus: '{count} hasil untuk "{query}"',
+      noResultsStatus: 'Tidak ada hasil untuk "{query}"',
     },
     hints: {
       navigate: 'Navigasi',
@@ -352,6 +373,13 @@ export const searchTranslations = {
       clearFilter: '清除筛选',
       trySearching: '尝试搜索 button、dialog、presets 或 theming。',
       noResultsFor: '未找到与 "{query}" 相关的结果',
+      showingResultsFor: '正在显示 "{query}" 的结果',
+      searchInsteadFor: '改为搜索 "{query}"',
+      didYouMean: '你是不是想找 "{query}"?',
+      matchedLabel: '匹配: {term}',
+      strictActive: '精确搜索 "{query}"',
+      resultsUpdatedStatus: '找到 {count} 条 "{query}" 的结果',
+      noResultsStatus: '未找到 "{query}" 的结果',
     },
     hints: {
       navigate: '移动',

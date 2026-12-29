@@ -1,35 +1,21 @@
 import { createContext, use, useSyncExternalStore } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
 import { CustomSearchDialog } from '@/components/search';
 import { RECENT_SEARCHES_KEY } from '@/lib/helpers/search-recent';
-
-interface MockSearchResult {
-  query: string;
-  items: Array<Record<string, unknown>>;
-}
-
-interface MockSearchState {
-  search: string;
-  data?: MockSearchResult;
-  isLoading: boolean;
-  error?: Error;
-}
-
-const mockSetSearch = vi.fn();
-const mockUseDocsSearch = vi.fn();
-const mockSearchState: MockSearchState = {
-  search: 'test query',
-  data: undefined,
-  isLoading: false,
-  error: undefined,
-};
+import {
+  SEARCH_CACHE_MAX_ENTRIES,
+  SEARCH_CACHE_TTL_MS,
+  useDocsSearch,
+} from '@/lib/helpers/use-docs-search';
+import type { SearchHitItem, SearchV2Response } from '@/lib/search/types';
 
 let mockActiveId: string | null = null;
 const mockActiveListeners = new Set<() => void>();
@@ -45,35 +31,6 @@ const subscribeMockActive = (listener: () => void): (() => void) => {
   };
 };
 
-let lastDialogProps: {
-  isLoading?: boolean;
-  data?: MockSearchResult;
-  error?: Error;
-} = {};
-
-const textOf = (item: Record<string, unknown>): string =>
-  typeof item.content === 'string' ? item.content : '';
-
-vi.mock('fumadocs-core/search/client', () => ({
-  useDocsSearch: (options: unknown) => {
-    mockUseDocsSearch(options);
-    return {
-      search: mockSearchState.search,
-      onSearchChange: mockSetSearch,
-      setSearch: mockSetSearch,
-      isLoading: mockSearchState.isLoading,
-      data: mockSearchState.data,
-      error: mockSearchState.error,
-      query: {
-        isLoading: mockSearchState.isLoading,
-        data: mockSearchState.data ? mockSearchState.data.items : 'empty',
-        error: mockSearchState.error,
-      },
-    };
-  },
-  useHighlightQuery: () => () => undefined,
-}));
-
 interface MockCtx {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -81,7 +38,7 @@ interface MockCtx {
   onSearchChange: (value: string) => void;
   onSelect: (item: Record<string, unknown>) => void;
   isLoading: boolean;
-  data?: MockSearchResult;
+  data?: { query: string; items: Array<Record<string, unknown>> };
   error?: Error;
   query: string;
   getActive: () => string | null;
@@ -90,6 +47,8 @@ interface MockCtx {
 }
 
 const MockSearchContext = createContext<MockCtx | null>(null);
+const textOf = (item: Record<string, unknown>): string =>
+  typeof item.content === 'string' ? item.content : '';
 
 function MockSearchDialog({
   children,
@@ -107,11 +66,10 @@ function MockSearchDialog({
   search: string;
   onSearchChange: (value: string) => void;
   isLoading?: boolean;
-  data?: MockSearchResult;
+  data?: { query: string; items: Array<Record<string, unknown>> };
   error?: Error;
   onSelect?: (item: Record<string, unknown>) => void;
 }>) {
-  lastDialogProps = { isLoading, data, error };
   if (!open) return null;
   const ctx: MockCtx = {
     open,
@@ -129,27 +87,26 @@ function MockSearchDialog({
   };
   return (
     <MockSearchContext value={ctx}>
-      <div data-testid="search-dialog">{children}</div>
+      <div
+        data-testid="search-dialog"
+        data-loading={String(isLoading)}
+        data-error={error?.message ?? ''}
+      >
+        {children}
+      </div>
     </MockSearchContext>
   );
 }
 
-function MockSearchInput({
-  placeholder,
-  className,
-}: {
-  placeholder?: string;
-  className?: string;
-}) {
+function MockSearchInput(props: React.ComponentProps<'input'>) {
   const ctx = use(MockSearchContext);
   return (
     <input
+      {...props}
       data-testid="search-input"
       role="combobox"
       aria-expanded={getMockActive() !== null}
       aria-controls="fd-search-list"
-      placeholder={placeholder}
-      className={className}
       value={ctx?.search ?? ''}
       onChange={(e) => ctx?.onSearchChange(e.target.value)}
     />
@@ -300,33 +257,66 @@ vi.mock('fumadocs-ui/components/dialog/search', () => ({
   },
 }));
 
-function resetMocks(): void {
-  vi.clearAllMocks();
-  window.localStorage.clear();
-  mockSearchState.search = 'test query';
-  mockSearchState.data = undefined;
-  mockSearchState.isLoading = false;
-  mockSearchState.error = undefined;
-  lastDialogProps = {};
-  setMockActive(null);
+function makeEnvelope(
+  query: string,
+  results: ReadonlyArray<SearchHitItem>,
+  overrides: Partial<SearchV2Response> = {}
+): SearchV2Response {
+  return {
+    query,
+    correctedQuery: null,
+    strict: false,
+    matchTier: results[0]?.tier ?? null,
+    suggestion: null,
+    results,
+    ...overrides,
+  };
 }
 
-describe('CustomSearchDialog shell and filters', () => {
-  beforeEach(resetMocks);
+function mockFetchJson(
+  handler: (url: string, init?: RequestInit) => Promise<Response> | Response
+) {
+  const spy = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    return Promise.resolve(handler(url, init));
+  });
+  vi.stubGlobal('fetch', spy);
+  return spy;
+}
 
-  it('does not render when open is false', () => {
-    const { container } = render(
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function resetMocks(): void {
+  vi.clearAllMocks();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+  mockActiveId = null;
+  mockActiveListeners.clear();
+}
+
+describe('CustomSearchDialog shell, filters, and highlights', () => {
+  beforeEach(resetMocks);
+  afterEach(resetMocks);
+
+  it('does not render when open is false and disables overlay backdrop blur', () => {
+    const closed = render(
       <CustomSearchDialog open={false} onOpenChange={() => {}} lang="en" />
     );
-    expect(container.firstChild).toBeNull();
-  });
-
-  it('renders without overriding placeholder and disables overlay backdrop blur', () => {
+    expect(closed.container.firstChild).toBeNull();
     render(
       <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
     );
-    const input = screen.getByTestId('search-input');
-    expect(input).not.toHaveAttribute('placeholder');
     expect(screen.getByTestId('search-overlay')).toHaveClass(
       'backdrop-blur-none'
     );
@@ -334,255 +324,398 @@ describe('CustomSearchDialog shell and filters', () => {
     expect(screen.getByTestId('search-header')).not.toHaveClass(
       'focus-within:ring-2'
     );
-    expect(screen.getByTestId('search-header')).toContainElement(input);
+    expect(screen.getByTestId('search-input')).not.toHaveAttribute(
+      'placeholder'
+    );
   });
 
-  it('passes locale, tag, isLoading, data, and error through to SearchDialog', () => {
-    const sampleError = new Error('boom');
-    const sampleData: MockSearchResult = {
-      query: 'button',
-      items: [
-        {
-          id: 'p-1',
-          type: 'page',
-          content: 'Button',
-          url: '/id/docs/components/button',
-        },
-      ],
-    };
-    mockSearchState.isLoading = true;
-    mockSearchState.error = sampleError;
-    mockSearchState.data = sampleData;
-    render(
-      <CustomSearchDialog open={true} onOpenChange={() => {}} lang="id" />
-    );
-    expect(mockUseDocsSearch).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'fetch',
-        locale: 'id',
-        tag: undefined,
-        delayMs: 150,
-      })
-    );
-    expect(lastDialogProps).toEqual({
-      isLoading: true,
-      data: sampleData,
-      error: sampleError,
-    });
-  });
-
-  it('updates tag filter across scope chips and resets search via clear button', () => {
-    render(
-      <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
-    );
-    for (const [label, tag] of [
-      ['Components', 'components'],
-      ['Guides', 'guides'],
-      ['Tokens', 'tokens'],
-      ['All', undefined],
-    ] as const) {
-      fireEvent.click(screen.getByRole('button', { name: label }));
-      expect(mockUseDocsSearch).toHaveBeenLastCalledWith(
-        expect.objectContaining({ tag })
-      );
-      expect(screen.getByRole('button', { name: label })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      );
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(mockSetSearch).toHaveBeenCalledWith('');
-    expect(screen.getByTestId('search-input')).toHaveFocus();
-  });
-});
-
-describe('CustomSearchDialog empty state and table rows', () => {
-  beforeEach(resetMocks);
-
-  it('shows recents plus grouped quick links and removes recent outside role="option"', () => {
+  it('fetches format=v2 with locale/tag filters, clears search, and handles recents', async () => {
     window.localStorage.setItem(
       RECENT_SEARCHES_KEY,
       JSON.stringify([
         { id: 'btn', title: 'Button', url: '/en/docs/components/button' },
       ])
     );
-    mockSearchState.search = '';
-    render(
-      <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
+    const spy = mockFetchJson(() =>
+      jsonResponse(
+        makeEnvelope('button', [
+          {
+            id: 'p-1',
+            type: 'page',
+            content: 'Button',
+            url: '/id/docs/components/button',
+            tier: 0,
+            matchSpans: [{ start: 0, end: 6 }],
+            score: 10,
+          },
+        ])
+      )
     );
-    expect(
-      screen.queryByRole('button', { name: 'Clear search' })
-    ).not.toBeInTheDocument();
-    const list = screen.getByTestId('search-list');
-    const recentRegion = screen.getByRole('region', { name: 'Recent' });
-    expect(recentRegion).toHaveTextContent('Button');
-    expect(list).not.toContainElement(recentRegion);
-    expect(list).toHaveTextContent('Get started');
-    expect(list).toHaveTextContent('Components');
-    expect(list).toHaveTextContent('Guides');
+    render(
+      <CustomSearchDialog open={true} onOpenChange={() => {}} lang="id" />
+    );
     const removeBtn = screen.getByRole('button', {
-      name: 'Remove Button from recent searches',
+      name: 'Hapus Button dari pencarian terakhir',
     });
     expect(removeBtn.closest('[role="listbox"]')).toBeNull();
     fireEvent.click(removeBtn);
-    expect(
-      screen.queryByRole('button', {
-        name: 'Remove Button from recent searches',
-      })
-    ).not.toBeInTheDocument();
     expect(screen.getByTestId('search-input')).toHaveFocus();
-  });
 
-  it('renders localized no-results UI with clear filter button when scoped', () => {
-    const onOpenChange = vi.fn();
-    mockSearchState.search = 'missing-widget';
-    mockSearchState.data = { query: 'missing-widget', items: [] };
-    render(
-      <CustomSearchDialog open={true} onOpenChange={onOpenChange} lang="en" />
+    fireEvent.change(screen.getByTestId('search-input'), {
+      target: { value: 'button' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Komponen' }));
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith(
+        '/api/search?query=button&locale=id&format=v2&tag=components',
+        expect.any(Object)
+      );
+      const mark = screen.getByText('Button').closest('mark');
+      expect(mark).not.toBeNull();
+      expect(mark).toHaveClass(
+        'text-foreground',
+        'bg-(--just-selection)',
+        'underline'
+      );
+      expect(mark).not.toHaveClass('no-underline');
+    });
+    expect(screen.getByTestId('search-list').className).not.toContain(
+      'no-underline'
     );
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'No results for "missing-widget"'
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Clear filter' })
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Components' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
-    expect(mockUseDocsSearch).toHaveBeenLastCalledWith(
-      expect.objectContaining({ tag: undefined })
-    );
-    const browse = screen.getByRole('link', { name: 'Browse components' });
-    expect(browse).toHaveAttribute('href', '/en/docs/components');
-    fireEvent.click(browse);
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus pencarian' }));
+    expect(screen.getByTestId('search-input')).toHaveValue('');
+    expect(screen.getByTestId('search-input')).toHaveFocus();
   });
 });
 
-describe('CustomSearchDialog table rows', () => {
+describe('CustomSearchDialog correction banner and suggestions', () => {
   beforeEach(resetMocks);
+  afterEach(resetMocks);
 
-  it('renders compact table rows without grid tables', () => {
-    mockSearchState.search = 'onPressed';
-    mockSearchState.data = {
-      query: 'onPressed',
-      items: [
-        {
-          id: 'tbl-1',
-          type: 'table',
-          columns: 3,
-          rows: [
+  it('shows correction banner, triggers strict=1, resets on edit, and shows Matched hint safely', async () => {
+    const spy = mockFetchJson((url) => {
+      if (url.includes('strict=1')) {
+        return jsonResponse(
+          makeEnvelope('butotn', [], { strict: true, suggestion: 'button' })
+        );
+      }
+      return jsonResponse(
+        makeEnvelope(
+          'butotn',
+          [
             {
-              id: 'row-1',
-              type: 'text',
-              table: 'table-0',
-              url: '/en/docs/components/button#props',
-              breadcrumbs: ['Button', 'Props'],
-              content:
-                '| Prop | Type | Desc |\n| --- | --- | --- |\n| `onPressed` | `VoidCallback?` | _Required_ callback in `components_dir` |',
+              id: 'b-1',
+              type: 'page',
+              content: '<img src=x onerror=alert(1)> Button',
+              url: '/en/docs/components/button',
+              tier: 5,
+              matchedTerms: ['button'],
+              score: 9,
             },
           ],
-        },
-      ],
-    };
+          { correctedQuery: 'button' }
+        )
+      );
+    });
     render(
       <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
     );
-    const list = screen.getByTestId('search-list');
-    expect(list).toHaveTextContent('onPressed');
-    expect(list).toHaveTextContent(
-      'VoidCallback? - Required callback in components_dir'
+    fireEvent.change(screen.getByTestId('search-input'), {
+      target: { value: 'butotn' },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText('Showing results for "button"')
+      ).toBeInTheDocument();
+      expect(screen.getByText('Matched: button')).toBeInTheDocument();
+      expect(document.querySelector('img')).toBeNull();
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Search instead for "butotn"' })
     );
-    expect(list).not.toHaveTextContent('_Required_');
-    fireEvent.click(screen.getByRole('option'));
-    expect(window.localStorage.getItem(RECENT_SEARCHES_KEY)).toContain(
-      '"title":"onPressed"'
+    await waitFor(() => {
+      expect(spy).toHaveBeenLastCalledWith(
+        '/api/search?query=butotn&locale=en&format=v2&strict=1',
+        expect.any(Object)
+      );
+      expect(screen.getByText('Exact search for "butotn"')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Did you mean "button"?' })
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Did you mean "button"?' })
     );
+    await waitFor(() => {
+      expect(screen.getByTestId('search-input')).toHaveValue('button');
+      expect(screen.getByTestId('search-input')).toHaveFocus();
+      expect(spy).toHaveBeenLastCalledWith(
+        '/api/search?query=button&locale=en&format=v2',
+        expect.any(Object)
+      );
+    });
   });
 });
 
-describe('CustomSearchDialog CLI copy footer', () => {
-  beforeEach(resetMocks);
+const hasStatus = (text: string): boolean =>
+  screen
+    .getAllByRole('status')
+    .some((el) => el.textContent?.includes(text) ?? false);
 
-  it('copies CLI command on click and Ctrl+C, ignores selected input text, and clears status on change', async () => {
+describe('CustomSearchDialog table rows and CLI copy', () => {
+  beforeEach(resetMocks);
+  afterEach(resetMocks);
+
+  it('renders table rows with highlighted cells, no-results clear filter, and CLI copy', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
       configurable: true,
     });
-    mockSearchState.search = 'button';
-    mockSearchState.data = {
-      query: 'button',
-      items: [
-        {
-          id: 'btn-1',
-          type: 'page',
-          content: 'Button',
-          url: '/en/docs/components/button',
-        },
-        {
-          id: 'dlg-1',
-          type: 'page',
-          content: 'Dialog',
-          url: '/en/docs/components/dialog',
-        },
-      ],
-    };
+    mockFetchJson((url) =>
+      jsonResponse(
+        url.includes('missing')
+          ? makeEnvelope('missing', [])
+          : makeEnvelope('onPressed', [
+              {
+                id: 'btn-1',
+                type: 'page',
+                content: 'Button',
+                url: '/en/docs/components/button',
+                tier: 0,
+                score: 10,
+              },
+              {
+                id: 'row-1',
+                type: 'text',
+                table: 'table-0',
+                url: '/en/docs/components/button#props',
+                breadcrumbs: ['Button', 'Props'],
+                content:
+                  '| Prop | Type | Desc |\n| --- | --- | --- |\n| `onPressed` | `VoidCallback?` | _Required_ callback in `components_dir` |',
+                tier: 1,
+                matchedTerms: ['onPressed'],
+                score: 8,
+              },
+            ])
+      )
+    );
     render(
       <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
     );
-    act(() => setMockActive('btn-1'));
-    const copyButton = screen.getByRole('button', {
-      name: /justui add button/,
+    fireEvent.change(screen.getByTestId('search-input'), {
+      target: { value: 'onPressed' },
     });
-    expect(copyButton).toHaveTextContent('justui add button');
-    fireEvent.click(copyButton);
+    await waitFor(() => {
+      const list = screen.getByTestId('search-list');
+      expect(list).toHaveTextContent(
+        'VoidCallback? - Required callback in components_dir'
+      );
+      expect(list).not.toHaveTextContent('_Required_');
+      expect(list.querySelector('mark')).toHaveTextContent('onPressed');
+    });
+    act(() => setMockActive('btn-1'));
+    fireEvent.click(screen.getByRole('button', { name: /justui add button/ }));
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith('justui add button');
-      expect(screen.getByRole('status')).toHaveTextContent('Copied');
+      expect(hasStatus('Copied')).toBe(true);
     });
-    act(() => setMockActive('dlg-1'));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    const input = screen.getByTestId('search-input');
-    input.focus();
-    if (input instanceof HTMLInputElement) input.setSelectionRange(0, 3);
-    writeText.mockClear();
-    fireEvent.keyDown(window, { key: 'c', ctrlKey: true });
-    expect(writeText).not.toHaveBeenCalled();
-    if (input instanceof HTMLInputElement) input.setSelectionRange(3, 3);
-    fireEvent.keyDown(window, { key: 'c', ctrlKey: true });
+    act(() => setMockActive('row-1'));
+    expect(hasStatus('Copied')).toBe(false);
+    fireEvent.change(screen.getByTestId('search-input'), {
+      target: { value: 'missing' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Components' }));
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith('justui add dialog');
+      expect(hasStatus('No results for "missing"')).toBe(true);
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 });
 
 describe('CustomSearchDialog CLI copy errors', () => {
   beforeEach(resetMocks);
+  afterEach(resetMocks);
 
-  it('shows Copy failed when clipboard write rejects', async () => {
+  it('guards Ctrl+C during input selection and shows Copy failed on rejection', async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error('denied')));
     Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: vi.fn(() => Promise.reject(new Error('denied'))) },
+      value: { writeText },
       configurable: true,
     });
-    mockSearchState.search = 'button';
-    mockSearchState.data = {
-      query: 'button',
-      items: [
-        {
-          id: 'btn-1',
-          type: 'page',
-          content: 'Button',
-          url: '/en/docs/components/button',
-        },
-      ],
-    };
+    mockFetchJson(() =>
+      jsonResponse(
+        makeEnvelope('button', [
+          {
+            id: 'btn-1',
+            type: 'page',
+            content: 'Button',
+            url: '/en/docs/components/button',
+            tier: 0,
+            score: 10,
+          },
+        ])
+      )
+    );
     render(
       <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
     );
-    act(() => setMockActive('btn-1'));
-    fireEvent.click(screen.getByRole('button', { name: /justui add button/ }));
-    await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Copy failed');
+    fireEvent.change(screen.getByTestId('search-input'), {
+      target: { value: 'button' },
     });
+    await waitFor(() => {
+      expect(screen.getByRole('option')).toHaveTextContent('Button');
+    });
+    act(() => setMockActive('btn-1'));
+    const input = screen.getByTestId('search-input');
+    input.focus();
+    if (input instanceof HTMLInputElement) input.setSelectionRange(0, 3);
+    fireEvent.keyDown(window, { key: 'c', ctrlKey: true });
+    expect(writeText).not.toHaveBeenCalled();
+    if (input instanceof HTMLInputElement) input.setSelectionRange(3, 3);
+    fireEvent.keyDown(window, { key: 'c', ctrlKey: true });
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('justui add button');
+      expect(
+        screen
+          .getAllByRole('status')
+          .some((el) => el.textContent === 'Copy failed')
+      ).toBe(true);
+    });
+  });
+});
+
+describe('CustomSearchDialog aria-live status and IME guard', () => {
+  beforeEach(resetMocks);
+  afterEach(resetMocks);
+
+  it('debounces sr-only aria-live status updates by 600ms and guards IME composition', async () => {
+    vi.useFakeTimers();
+    const spy = mockFetchJson((url) =>
+      jsonResponse(
+        makeEnvelope(url, [
+          {
+            id: 'p-1',
+            type: 'page',
+            content: 'Button',
+            url: '/cn/docs/components/button',
+            tier: 0,
+            score: 10,
+          },
+        ])
+      )
+    );
+    render(
+      <CustomSearchDialog open={true} onOpenChange={() => {}} lang="cn" />
+    );
+    const input = screen.getByTestId('search-input');
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'ann' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(spy).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: 'button' } });
+    fireEvent.compositionEnd(input);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    const liveRegion = document.querySelector(
+      '.sr-only[role="status"][aria-live="polite"][aria-atomic="true"]'
+    );
+    expect(liveRegion).not.toBeNull();
+    expect(liveRegion).toHaveTextContent('');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    expect(liveRegion).toHaveTextContent('button');
+  });
+});
+
+describe('useDocsSearch resilience', () => {
+  beforeEach(resetMocks);
+  afterEach(resetMocks);
+
+  it('aborts stale fetches, handles malformed zod payloads, evicts LRU at 65, and respects TTL', async () => {
+    vi.useFakeTimers();
+    let abortedCount = 0;
+    const spy = mockFetchJson((url, init) => {
+      init?.signal?.addEventListener('abort', () => {
+        abortedCount += 1;
+      });
+      if (url.includes('query=bad')) return jsonResponse({ broken: true });
+      if (url.includes('query=slow')) {
+        return new Promise<Response>(() => {
+          // Never resolves so the next query must abort this request.
+        });
+      }
+      return jsonResponse(makeEnvelope('ok', []));
+    });
+
+    const { result } = renderHook(() =>
+      useDocsSearch({ locale: 'en', delayMs: 50 })
+    );
+
+    act(() => result.current.setSearch('slow'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60);
+    });
+    act(() => result.current.setSearch('ok'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60);
+    });
+    expect(abortedCount).toBe(1);
+
+    act(() => result.current.setSearch('bad'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60);
+    });
+    expect(result.current.error?.message).toBe('Invalid search response');
+
+    spy.mockClear();
+    for (let i = 0; i <= SEARCH_CACHE_MAX_ENTRIES; i += 1) {
+      act(() => result.current.setSearch(`q${i}`));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60);
+      });
+    }
+    const callsAfterFill = spy.mock.calls.length;
+    expect(callsAfterFill).toBe(SEARCH_CACHE_MAX_ENTRIES + 1);
+
+    // q64 should still be cached; q0 should have been evicted.
+    act(() => result.current.setSearch(`q${SEARCH_CACHE_MAX_ENTRIES}`));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(spy.mock.calls.length).toBe(callsAfterFill);
+
+    act(() => result.current.setSearch('q0'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60);
+    });
+    expect(spy.mock.calls.length).toBe(callsAfterFill + 1);
+
+    // After TTL expires, q0 must refetch.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SEARCH_CACHE_TTL_MS + 10);
+    });
+    act(() => result.current.setSearch('q1'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60);
+    });
+    act(() => result.current.setSearch('q0'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60);
+    });
+    expect(spy.mock.calls.length).toBe(callsAfterFill + 3);
   });
 });

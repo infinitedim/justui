@@ -1,161 +1,160 @@
 'use client';
 
-// Client leaf: renders grouped quick-link rows, compact table rows, and standard search hits.
+// Client leaf: renders quick links, compact table rows, and safe highlighted search hits.
 import { Fragment } from 'react';
-import { ArrowRight, BookOpen, Box, Table2 } from 'lucide-react';
-import {
-  useHighlightQuery,
-  type SearchResultTable,
-} from 'fumadocs-core/search/client';
+import { ChevronRight, Hash, Table2 } from 'lucide-react';
+import type { SearchResultTable } from 'fumadocs-core/search/client';
 import {
   SearchDialogListItem,
   useSearch,
   type SearchItemType,
 } from 'fumadocs-ui/components/dialog/search';
-import type { EmptyGroupKey, EmptyItemMeta } from './search-dialog-empty';
+import type { SearchDictionary } from '@/lib/constants/search-translations';
+import { formatMessage } from '@/lib/helpers/format-message';
+import {
+  getMatchedHintTerm,
+  remapSpansForDisplay,
+  sliceHighlightSegments,
+  stripInlineMd,
+} from '@/lib/helpers/search-highlight';
+import type { SearchHitMeta } from '@/lib/helpers/use-docs-search';
 
-const GROUP_ICONS = {
-  start: ArrowRight,
-  components: Box,
-  guides: BookOpen,
-} satisfies Record<Exclude<EmptyGroupKey, 'recent'>, typeof Box>;
+export { stripInlineMd } from '@/lib/helpers/search-highlight';
 
-/** Strips inline Markdown links, code ticks, and emphasis markers while keeping snake_case intact. */
-export function stripInlineMd(value: string): string {
-  return value
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[`*]/g, '')
-    .replace(/(^|[\s([{"'])(_+)([^_]+)\2(?=$|[\s)\]}"'.,;:!?])/g, '$1$3')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+export const ACTIVE_ROW_CLASS =
+  'rounded-(--just-radius-md) text-secondary aria-selected:bg-hover aria-selected:text-foreground transition-colors duration-150 motion-reduce:transition-none';
+const MARK_CLS =
+  'text-foreground bg-(--just-selection) underline decoration-1 underline-offset-2';
 
 /** Extracts `[primaryCell, remainingCellsSummary]` from a Markdown table row result. */
 export function summarizeTableRow(item: SearchItemType): [string, string] {
   if (!('content' in item) || typeof item.content !== 'string') return ['', ''];
   const lines = item.content
     .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line && !/^[|\s:-]+$/.test(line));
+    .map((l) => l.trim())
+    .filter((l) => l && !/^[|\s:-]+$/.test(l));
   const last = lines.at(-1) ?? '';
   const cells = last.split('|').map(stripInlineMd).filter(Boolean);
   return [cells[0] ?? last, cells.slice(1).join(' - ')];
 }
 
-function readBreadcrumbs(item: SearchItemType): string {
-  if (item.type === 'action' || !item.breadcrumbs) return '';
-  const parts: Array<string> = [];
+function readBreadcrumbs(item: SearchItemType): string[] {
+  if (item.type === 'action' || !item.breadcrumbs) return [];
+  const parts: string[] = [];
   for (const crumb of item.breadcrumbs) {
     if (typeof crumb === 'string') parts.push(crumb);
   }
-  return parts.join(' / ');
+  return parts;
 }
 
-function extractTableHeaderLabel(table: SearchResultTable): string | undefined {
-  if (!table.header || typeof table.header !== 'object') return undefined;
-  const parts: Array<string> = [];
-  const visit = (node: unknown): void => {
-    if (!node || typeof node !== 'object') return;
-    if ('value' in node && typeof node.value === 'string') {
-      parts.push(node.value);
-    }
-    if ('children' in node && Array.isArray(node.children)) {
-      for (const child of node.children) visit(child);
-    }
-  };
-  visit(table.header);
-  const label = parts.join(' ').replace(/\s+/g, ' ').trim();
-  return label.length > 0 ? label : undefined;
-}
-
-function SearchTableRowContent({ item }: { item: SearchItemType }) {
-  const { query } = useSearch();
-  const highlightRef = useHighlightQuery(query);
-  const [primary, secondary] = summarizeTableRow(item);
-  const breadcrumbs = readBreadcrumbs(item);
-
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      {breadcrumbs ? (
-        <span className="text-tertiary truncate text-xs">{breadcrumbs}</span>
-      ) : null}
-      <div ref={highlightRef} className="flex min-w-0 items-start gap-2">
-        <Table2
-          className="text-tertiary mt-0.5 size-4 shrink-0"
-          aria-hidden="true"
-        />
-        <div className="min-w-0 flex-1">
-          <div className="text-foreground truncate text-sm font-medium">
-            {primary}
-          </div>
-          {secondary ? (
-            <div className="text-secondary line-clamp-2 text-xs">
-              {secondary}
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </div>
+function hl(text: string, raw: string, meta?: SearchHitMeta): React.ReactNode {
+  const spans = remapSpansForDisplay(
+    raw,
+    text,
+    meta?.matchSpans,
+    meta?.matchedTerms
+  );
+  return sliceHighlightSegments(text, spans).map((s, i) =>
+    s.highlight ? (
+      <mark key={i} className={MARK_CLS}>
+        {s.text}
+      </mark>
+    ) : (
+      <Fragment key={i}>{s.text}</Fragment>
+    )
   );
 }
 
-const ACTIVE_ROW_CLASS =
-  'rounded-(--just-radius-md) text-secondary aria-selected:bg-hover aria-selected:text-foreground transition-colors duration-150 motion-reduce:transition-none';
-
-function EmptySearchRow(p: {
-  item: SearchItemType;
-  meta: EmptyItemMeta;
-  onClick: () => void;
-}) {
-  const Icon = GROUP_ICONS[p.meta.groupKey];
-  const heading = p.meta.isFirstInGroup ? (
-    <div
-      role="presentation"
-      className="text-tertiary px-2.5 pt-2 pb-1 text-xs font-medium"
-    >
-      {p.meta.groupLabel}
-    </div>
-  ) : null;
+function RowCrumbs({ crumbs }: { crumbs: readonly string[] }) {
+  if (crumbs.length === 0) return null;
   return (
-    <Fragment>
-      {heading}
-      <SearchDialogListItem
-        item={p.item}
-        onClick={p.onClick}
-        className={`flex min-w-0 items-center gap-2 text-sm ${ACTIVE_ROW_CLASS}`}
-      >
-        <Icon className="size-4 shrink-0" aria-hidden="true" />
-        <span className="truncate font-medium">{p.meta.label}</span>
-      </SearchDialogListItem>
-    </Fragment>
-  );
-}
-
-export function SearchCompactTable(p: {
-  table: SearchResultTable;
-  Item: (q: {
-    item: SearchItemType;
-    table?: SearchResultTable;
-    onClick: () => void;
-  }) => React.ReactNode;
-  onSelect: (item: SearchItemType) => void;
-}) {
-  const headerLabel = extractTableHeaderLabel(p.table);
-  return (
-    <div
-      role={headerLabel !== undefined ? 'group' : 'presentation'}
-      aria-label={headerLabel}
-      className="border-border-subtle ms-3 flex flex-col gap-1 border-s py-1 ps-2.5 pe-1"
-    >
-      {p.table.rows.map((row) => (
-        <Fragment key={row.id}>
-          {p.Item({
-            item: row,
-            table: p.table,
-            onClick: () => p.onSelect(row),
-          })}
+    <div className="text-tertiary inline-flex items-center truncate text-xs">
+      {crumbs.map((c, i) => (
+        <Fragment key={`${c}-${i}`}>
+          {i > 0 && (
+            <ChevronRight
+              className="size-3.5 shrink-0 rtl:rotate-180"
+              aria-hidden="true"
+            />
+          )}
+          <span>{c}</span>
         </Fragment>
       ))}
+    </div>
+  );
+}
+
+interface HitBodyProps {
+  item: SearchItemType;
+  meta?: SearchHitMeta;
+  copy?: SearchDictionary;
+  tableRow?: boolean;
+}
+
+function SearchHitBody({ item, meta, copy, tableRow }: HitBodyProps) {
+  const { query } = useSearch();
+  if (item.type === 'action') return null;
+  const content = typeof item.content === 'string' ? item.content : '';
+  const raw = meta?.rawContent ?? content;
+  const hint = copy
+    ? getMatchedHintTerm(query, meta?.matchedTerms, meta?.tier)
+    : null;
+  const indent = tableRow
+    ? 'ps-6'
+    : item.type === 'heading'
+      ? 'ps-8'
+      : item.type === 'text'
+        ? 'ps-4'
+        : '';
+  const tone =
+    item.type === 'text'
+      ? 'text-secondary font-normal'
+      : 'text-foreground font-medium';
+  const [primary, secondary] = tableRow
+    ? summarizeTableRow(item)
+    : [stripInlineMd(content), ''];
+  return (
+    <div className={tableRow ? 'flex min-w-0 flex-col gap-0.5' : undefined}>
+      <RowCrumbs crumbs={readBreadcrumbs(item)} />
+      {!tableRow && item.type !== 'page' && (
+        <div
+          role="none"
+          className="bg-border-subtle absolute inset-y-0 inset-s-3 w-px"
+        />
+      )}
+      {!tableRow && item.type === 'heading' && (
+        <Hash
+          className="text-tertiary absolute inset-s-6 top-2.5 size-4"
+          aria-hidden="true"
+        />
+      )}
+      {tableRow ? (
+        <div className="flex min-w-0 items-start gap-2">
+          <Table2
+            className="text-tertiary mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-foreground truncate text-sm font-medium">
+              {hl(primary, raw, meta)}
+            </div>
+            {secondary && (
+              <div className="text-secondary line-clamp-2 text-xs">
+                {hl(secondary, raw, meta)}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className={`min-w-0 text-sm ${indent} ${tone}`}>
+          {hl(primary, raw, meta)}
+        </div>
+      )}
+      {hint !== null && copy && (
+        <div className={`text-tertiary mt-0.5 text-xs ${indent}`}>
+          {formatMessage(copy.actions.matchedLabel, { term: hint })}
+        </div>
+      )}
     </div>
   );
 }
@@ -164,31 +163,28 @@ export function SearchListRow(p: {
   item: SearchItemType;
   table?: SearchResultTable;
   onClick: () => void;
-  emptyMeta?: ReadonlyMap<string, EmptyItemMeta>;
+  itemMeta?: ReadonlyMap<string, SearchHitMeta>;
+  copy?: SearchDictionary;
 }) {
-  const meta = p.emptyMeta?.get(p.item.id);
-  if (meta !== undefined) {
-    return <EmptySearchRow item={p.item} meta={meta} onClick={p.onClick} />;
-  }
-  if (p.table !== undefined) {
-    return (
-      <SearchDialogListItem
-        item={p.item}
-        table={p.table}
-        onClick={p.onClick}
-        className={`px-2.5 py-1.5 text-sm not-first:border-t-0 ${ACTIVE_ROW_CLASS}`}
-      >
-        <SearchTableRowContent item={p.item} />
-      </SearchDialogListItem>
-    );
-  }
+  const hitMeta = p.itemMeta?.get(p.item.id);
+  const cls = p.table
+    ? `px-2.5 py-1.5 text-sm not-first:border-t-0 ${ACTIVE_ROW_CLASS}`
+    : ACTIVE_ROW_CLASS;
   return (
     <SearchDialogListItem
       item={p.item}
+      table={p.table}
       onClick={p.onClick}
-      className={`${ACTIVE_ROW_CLASS} ${
-        p.item.type === 'text' ? '[&_.prose]:text-secondary' : ''
-      }`}
-    />
+      className={cls}
+    >
+      {p.item.type === 'action' ? undefined : (
+        <SearchHitBody
+          item={p.item}
+          meta={hitMeta}
+          copy={p.copy}
+          tableRow={p.table !== undefined}
+        />
+      )}
+    </SearchDialogListItem>
   );
 }
