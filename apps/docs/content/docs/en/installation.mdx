@@ -28,7 +28,7 @@ irm https://justui-dev.vercel.app/install.ps1 | iex
 
 ## 2. Check the version
 
-On macOS and Linux, `install.sh` installs `justui` to `~/.local/bin` and prints an `export PATH=...` line for you to add to your shell profile manually (it does not edit shell profile files). On Windows, `install.ps1` adds the install directory to your User `PATH`.
+On macOS and Linux, `install.sh` installs `justui` to `~/.local/bin` and prints an `export PATH=...` line to add manually if that directory is not already in `PATH` (it does not edit shell profile files). On Windows, `install.ps1` adds the install directory to your User `PATH` if it is not already there.
 
 Open a new terminal and confirm that it prints the CLI version.
 

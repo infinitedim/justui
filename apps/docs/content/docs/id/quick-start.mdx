@@ -113,7 +113,7 @@ Lihat [Tema](./theming) untuk mengatur mode terang dan gelap.
 
 ## Kalau kamu pakai MaterialApp
 
-Jika proyek kamu memakai `MaterialApp` untuk navigasi atau utilitas bawaan Flutter, ganti `MyApp` dari langkah 2 dengan versi ini (tetap simpan `main()` dan `HomeScreen` di `lib/main.dart`). Contoh ini membungkus `MaterialApp` di dalam `JustThemeProvider` agar `HomeScreen` bisa membaca `context.justColors` dan `context.justSpacing`, serta memetakan tema ke Material `ThemeData` lewat `.toThemeData()`. Jika proyek kamu memakai Flutter &lt; 3.50 atau tidak memakai `material_ui`, ganti `package:material_ui/material_ui.dart` menjadi `package:flutter/material.dart`.
+Jika proyek kamu memakai `MaterialApp` untuk navigasi atau utilitas bawaan Flutter, ganti impor `package:flutter/widgets.dart` dan `MyApp` dari langkah 2 dengan versi ini (tetap simpan import `just_button.dart`, `main()`, dan `HomeScreen` di `lib/main.dart`). Contoh ini membungkus `MaterialApp` di dalam `JustThemeProvider` agar `HomeScreen` bisa membaca `context.justColors` dan `context.justSpacing`, serta memetakan tema ke Material `ThemeData` lewat `.toThemeData()`. Jika proyek kamu memakai Flutter &lt; 3.50 atau tidak memakai `material_ui`, ganti `package:material_ui/material_ui.dart` menjadi `package:flutter/material.dart`.
 
 ```dart
 import 'package:material_ui/material_ui.dart';

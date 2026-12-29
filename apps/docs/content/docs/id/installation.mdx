@@ -28,7 +28,7 @@ irm https://justui-dev.vercel.app/install.ps1 | iex
 
 ## 2. Cek versi
 
-Di macOS dan Linux, `install.sh` memasang `justui` ke `~/.local/bin` lalu mencetak baris `export PATH=...` untuk kamu tambahkan sendiri ke profil shell (skrip tidak mengedit file profil shell). Di Windows, `install.ps1` menambahkan direktori instalasi ke User `PATH` kamu.
+Di macOS dan Linux, `install.sh` memasang `justui` ke `~/.local/bin` lalu mencetak baris `export PATH=...` untuk kamu tambahkan sendiri jika direktori itu belum ada di `PATH` (skrip tidak mengedit file profil shell). Di Windows, `install.ps1` menambahkan direktori instalasi ke User `PATH` jika belum ada.
 
 Jalankan perintah ini di terminal baru untuk melihat versi CLI.
 
@@ -63,7 +63,7 @@ CLI mendaftarkan Plus Jakarta Sans dan IBM Plex Mono dari `assets/fonts/` di `pu
   Contoh kode di seluruh dokumentasi menggunakan `your_app` sebagai placeholder.
   Saat menyalin kode ke dalam proyek, ganti `your_app` dengan nama package
   Flutter kamu dari `pubspec.yaml` (contoh: `import
-  'package:proyek_kamu/core/just_ui_core.dart';`).
+  'package:my_project/core/just_ui_core.dart';`).
 </Callout>
 
 <Callout title="Minimum Flutter 3.47+ & Impor material_ui 3.50+" type="info">
