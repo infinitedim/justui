@@ -1,18 +1,23 @@
 #![expect(
     clippy::case_sensitive_file_extension_comparisons,
-    clippy::manual_let_else,
     clippy::missing_errors_doc,
-    clippy::too_many_lines,
     reason = "legacy: fix when touched"
 )]
 
 use anyhow::{Context, Result};
+use regex::Regex;
 use semver::Version;
 use serde::Deserialize;
 use std::env;
 use std::fs;
+use std::sync::LazyLock;
 
-use crate::utils::logger;
+use crate::utils::{http_client, logger};
+
+static REPO_NAME_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+        .expect("invariant: repo name regex literal is valid")
+});
 
 const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_MANIFEST_BYTES: usize = 1024 * 1024;
@@ -94,11 +99,14 @@ fn ensure_upgrade_target_supported(os: &str, arch: &str) -> Result<()> {
     Ok(())
 }
 
-fn build_api_client() -> Result<reqwest::Client, reqwest::Error> {
-    reqwest::Client::builder()
-        .user_agent("justui-cli")
-        .timeout(VERSION_CHECK_TIMEOUT)
-        .build()
+fn build_api_client() -> Result<reqwest::Client, http_client::HttpClientError> {
+    http_client::make_client_with_timeout(VERSION_CHECK_TIMEOUT, reqwest::redirect::Policy::none())
+}
+
+fn build_redirect_client(
+    timeout: std::time::Duration,
+) -> Result<reqwest::Client, http_client::HttpClientError> {
+    http_client::make_client_with_timeout(timeout, reqwest::redirect::Policy::none())
 }
 
 fn target_triple_for(os: &str, arch: &str) -> &'static str {
@@ -116,8 +124,22 @@ fn get_target_triple() -> &'static str {
     target_triple_for(env::consts::OS, env::consts::ARCH)
 }
 
-fn get_repo_name() -> String {
-    env::var("JUSTUI_REPO").unwrap_or_else(|_| "infinitedim/justui".to_string())
+fn validate_repo_name(repo: &str) -> Result<String> {
+    if !REPO_NAME_REGEX.is_match(repo) {
+        anyhow::bail!("invalid JUSTUI_REPO value '{repo}': expected owner/repo");
+    }
+    let is_dot_segment = repo.split('/').any(|seg| seg == "." || seg == "..");
+    if is_dot_segment {
+        anyhow::bail!("invalid JUSTUI_REPO value '{repo}': expected owner/repo");
+    }
+    Ok(repo.to_string())
+}
+
+fn get_repo_name() -> Result<String> {
+    match env::var("JUSTUI_REPO") {
+        Ok(raw) => validate_repo_name(&raw),
+        Err(_) => Ok("infinitedim/justui".to_string()),
+    }
 }
 
 pub fn parse_tag_from_location(location: &str) -> Option<String> {
@@ -146,8 +168,8 @@ struct VersionCheckOptions<'a> {
 async fn resolve_via_redirect_async(
     redirect_client: &reqwest::Client,
     web_base: &str,
+    repo: &str,
 ) -> Option<GitHubRelease> {
-    let repo = get_repo_name();
     let url = format!("{web_base}/{repo}/releases/latest");
     let resp = match redirect_client.head(&url).send().await {
         Ok(r) if r.status().is_redirection() => Some(r),
@@ -204,6 +226,58 @@ async fn resolve_latest_version_async(client: &reqwest::Client) -> Result<GitHub
     resolve_latest_version_with_options(client, &opts).await
 }
 
+async fn try_authenticated_api(
+    client: &reqwest::Client,
+    api_url: &str,
+    token: &str,
+    timeout: std::time::Duration,
+) -> Result<Option<GitHubRelease>> {
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let Ok(resp) = client
+        .get(api_url)
+        .timeout(timeout)
+        .header(reqwest::header::AUTHORIZATION, format!("Bearer {trimmed}"))
+        .header(reqwest::header::ACCEPT, "application/vnd.github.v3+json")
+        .send()
+        .await
+    else {
+        return Ok(None);
+    };
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        anyhow::bail!("No releases found on GitHub repository yet.");
+    }
+    if resp.status().is_success() {
+        return Ok(resp.json::<GitHubRelease>().await.ok());
+    }
+    Ok(None)
+}
+
+async fn fetch_unauthenticated_api(
+    client: &reqwest::Client,
+    api_url: &str,
+    timeout: std::time::Duration,
+) -> Result<GitHubRelease> {
+    let resp = client
+        .get(api_url)
+        .timeout(timeout)
+        .header(reqwest::header::ACCEPT, "application/vnd.github.v3+json")
+        .send()
+        .await
+        .context("Could not connect to GitHub API to check for updates")?;
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        anyhow::bail!("No releases found on GitHub repository yet.");
+    }
+    if !resp.status().is_success() {
+        anyhow::bail!("GitHub API returned HTTP status {}", resp.status());
+    }
+    resp.json::<GitHubRelease>()
+        .await
+        .context("Failed to parse GitHub release data")
+}
+
 async fn resolve_latest_version_with_options(
     client: &reqwest::Client,
     opts: &VersionCheckOptions<'_>,
@@ -211,70 +285,26 @@ async fn resolve_latest_version_with_options(
     if opts.offline {
         anyhow::bail!("network requests disabled (JUSTUI_OFFLINE is set)");
     }
+    let repo = get_repo_name()?;
 
     // Strategy 1: GitHub Web 302 redirect (rate-limit free)
-    let redirect_client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .user_agent("justui-cli")
-        .timeout(opts.timeout)
-        .build();
-
-    if let Ok(redirect_client) = redirect_client
-        && let Some(rel) = resolve_via_redirect_async(&redirect_client, opts.web_base).await
+    if let Ok(redirect_client) = build_redirect_client(opts.timeout)
+        && let Some(rel) = resolve_via_redirect_async(&redirect_client, opts.web_base, &repo).await
     {
         return Ok(rel);
     }
 
-    let repo = get_repo_name();
     let api_url = format!("{}/repos/{repo}/releases/latest", opts.api_base);
 
     // Strategy 2: Authenticated API if GITHUB_TOKEN or GH_TOKEN is set
-    if let Some(token) = opts.token {
-        let token = token.trim();
-        if !token.is_empty()
-            && let Ok(resp) = client
-                .get(&api_url)
-                .timeout(opts.timeout)
-                .header(reqwest::header::AUTHORIZATION, format!("Bearer {token}"))
-                .header(reqwest::header::USER_AGENT, "justui-cli")
-                .header(reqwest::header::ACCEPT, "application/vnd.github.v3+json")
-                .send()
-                .await
-        {
-            if resp.status().is_success() {
-                if let Ok(rel) = resp.json::<GitHubRelease>().await {
-                    return Ok(rel);
-                }
-            } else if resp.status() == reqwest::StatusCode::NOT_FOUND {
-                anyhow::bail!("No releases found on GitHub repository yet.");
-            }
-        }
+    if let Some(token) = opts.token
+        && let Some(rel) = try_authenticated_api(client, &api_url, token, opts.timeout).await?
+    {
+        return Ok(rel);
     }
 
     // Strategy 3: Unauthenticated API last resort
-    let resp = client
-        .get(&api_url)
-        .timeout(opts.timeout)
-        .header(reqwest::header::USER_AGENT, "justui-cli")
-        .header(reqwest::header::ACCEPT, "application/vnd.github.v3+json")
-        .send()
-        .await
-        .context("Could not connect to GitHub API to check for updates")?;
-
-    if resp.status() == reqwest::StatusCode::NOT_FOUND {
-        anyhow::bail!("No releases found on GitHub repository yet.");
-    }
-
-    if !resp.status().is_success() {
-        anyhow::bail!("GitHub API returned HTTP status {}", resp.status());
-    }
-
-    let rel = resp
-        .json::<GitHubRelease>()
-        .await
-        .context("Failed to parse GitHub release data")?;
-
-    Ok(rel)
+    fetch_unauthenticated_api(client, &api_url, opts.timeout).await
 }
 
 pub fn resolve_latest_version(client: &reqwest::Client) -> Result<GitHubRelease> {
@@ -301,45 +331,14 @@ pub fn plan_upgrade(
     )
 }
 
-fn plan_upgrade_for_target(
-    current_version_str: &str,
-    release: &GitHubRelease,
-    check_only: bool,
-    force: bool,
+fn find_matching_asset<'a>(
+    release: &'a GitHubRelease,
     target_os: &str,
     target_arch: &str,
-) -> Result<UpgradeAction> {
-    let current_version = Version::parse(current_version_str)
-        .with_context(|| format!("Failed to parse local version '{current_version_str}'"))?;
-
-    let clean_tag = release.tag_name.trim_start_matches('v');
-    let latest_version = match Version::parse(clean_tag) {
-        Ok(v) => v,
-        Err(_) => {
-            return Ok(UpgradeAction::InvalidVersion {
-                raw_tag: release.tag_name.clone(),
-            });
-        }
-    };
-
-    if !force && latest_version <= current_version {
-        return Ok(UpgradeAction::AlreadyUpToDate);
-    }
-
-    if check_only {
-        return Ok(UpgradeAction::CheckOnly {
-            target_version: clean_tag.to_string(),
-        });
-    }
-
-    ensure_upgrade_target_supported(target_os, target_arch)?;
-
-    let target_triple = target_triple_for(target_os, target_arch);
-
-    let asset = release.assets.iter().find(|a| {
+    target_triple: &str,
+) -> Option<&'a GitHubAsset> {
+    release.assets.iter().find(|a| {
         let name = a.name.to_lowercase();
-
-        // Avoid non-archive metadata/checksum files
         if name.ends_with(".sha256")
             || name.ends_with(".sha512")
             || name.ends_with(".sig")
@@ -349,14 +348,11 @@ fn plan_upgrade_for_target(
         {
             return false;
         }
-
         if !target_triple.is_empty() && name.contains(target_triple) {
             return true;
         }
-
         let os_match =
             name.contains(target_os) || (target_os == "macos" && name.contains("darwin"));
-
         let arch_match = match target_arch {
             "x86_64" => {
                 (name.contains("x86_64") || name.contains("amd64") || name.contains("x64"))
@@ -368,11 +364,37 @@ fn plan_upgrade_for_target(
             }
             other => name.contains(other),
         };
-
         os_match && arch_match
-    });
+    })
+}
 
-    if let Some(asset) = asset {
+fn plan_upgrade_for_target(
+    current_version_str: &str,
+    release: &GitHubRelease,
+    check_only: bool,
+    force: bool,
+    target_os: &str,
+    target_arch: &str,
+) -> Result<UpgradeAction> {
+    let current_version = Version::parse(current_version_str)
+        .with_context(|| format!("Failed to parse local version '{current_version_str}'"))?;
+    let clean_tag = release.tag_name.trim_start_matches('v');
+    let Ok(latest_version) = Version::parse(clean_tag) else {
+        return Ok(UpgradeAction::InvalidVersion {
+            raw_tag: release.tag_name.clone(),
+        });
+    };
+    if !force && latest_version <= current_version {
+        return Ok(UpgradeAction::AlreadyUpToDate);
+    }
+    if check_only {
+        return Ok(UpgradeAction::CheckOnly {
+            target_version: clean_tag.to_string(),
+        });
+    }
+    ensure_upgrade_target_supported(target_os, target_arch)?;
+    let target_triple = target_triple_for(target_os, target_arch);
+    if let Some(asset) = find_matching_asset(release, target_os, target_arch, target_triple) {
         Ok(UpgradeAction::PerformDownload {
             download_url: asset.browser_download_url.clone(),
             target_version: clean_tag.to_string(),
@@ -536,6 +558,109 @@ pub fn execute_upgrade_to_path(
     Ok(())
 }
 
+fn fetch_and_plan_upgrade(
+    current_version_str: &str,
+    check_only: bool,
+    force: bool,
+) -> Option<(GitHubRelease, UpgradeAction)> {
+    let pb = indicatif::ProgressBar::new_spinner();
+    pb.set_message("Checking GitHub for latest release...");
+    pb.enable_steady_tick(std::time::Duration::from_millis(100));
+
+    let api_client = match build_api_client() {
+        Ok(c) => c,
+        Err(e) => {
+            pb.finish_and_clear();
+            logger::warning(&format!("Failed to initialize HTTP client: {e}"));
+            return None;
+        }
+    };
+    let release = match resolve_latest_version(&api_client) {
+        Ok(rel) => {
+            pb.finish_and_clear();
+            rel
+        }
+        Err(e) => {
+            pb.finish_and_clear();
+            logger::warning(&format!("Could not check for updates: {e}"));
+            return None;
+        }
+    };
+    let plan = match plan_upgrade(current_version_str, &release, check_only, force) {
+        Ok(p) => p,
+        Err(e) => {
+            logger::warning(&format!("Failed to plan upgrade: {e}"));
+            return None;
+        }
+    };
+    Some((release, plan))
+}
+
+fn handle_upgrade_action(
+    current_version_str: &str,
+    release: &GitHubRelease,
+    plan: UpgradeAction,
+) -> Result<()> {
+    match plan {
+        UpgradeAction::AlreadyUpToDate => {
+            logger::success("JustUI CLI is already up to date!");
+        }
+        UpgradeAction::InvalidVersion { raw_tag } => {
+            logger::warning(&format!(
+                "GitHub release tag '{raw_tag}' is not a valid semver."
+            ));
+        }
+        UpgradeAction::CheckOnly { target_version } => {
+            logger::stdout("");
+            logger::info(&format!(
+                "New version available: v{current_version_str} -> v{target_version} ({})",
+                release.html_url
+            ));
+            print_release_notes(release);
+            logger::stdout("\nRun \"justui upgrade\" to download and install the latest version.");
+        }
+        UpgradeAction::NoMatchingAsset { target_version } => {
+            logger::stdout("");
+            logger::info(&format!(
+                "New version available: v{current_version_str} -> v{target_version} ({})",
+                release.html_url
+            ));
+            print_release_notes(release);
+            logger::warning(&format!(
+                "No pre-compiled binary asset matching target ({}-{}) found in release.",
+                env::consts::OS,
+                env::consts::ARCH
+            ));
+            print_fallback_instructions();
+        }
+        UpgradeAction::PerformDownload {
+            download_url,
+            target_version,
+        } => {
+            logger::stdout("");
+            logger::info(&format!(
+                "New version available: v{current_version_str} -> v{target_version} ({})",
+                release.html_url
+            ));
+            print_release_notes(release);
+            if cfg!(test) {
+                let _ = execute_upgrade;
+                logger::info(&format!(
+                    "Downloading update from {download_url} (skipped in test mode)..."
+                ));
+            } else {
+                let download_client = http_client::make_client()?;
+                if let Err(e) = execute_upgrade(&download_client, &download_url, &target_version) {
+                    logger::warning(&format!("Failed to upgrade: {e}"));
+                    print_fallback_instructions();
+                    return Err(e);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn run(check_only: bool, force: bool) -> Result<()> {
     let current_version_str = env!("CARGO_PKG_VERSION");
     let _current_version = Version::parse(current_version_str)
@@ -559,99 +684,11 @@ pub fn run(check_only: bool, force: bool) -> Result<()> {
         return Ok(());
     }
 
-    let pb = indicatif::ProgressBar::new_spinner();
-    pb.set_message("Checking GitHub for latest release...");
-    pb.enable_steady_tick(std::time::Duration::from_millis(100));
-
-    let api_client = match build_api_client() {
-        Ok(c) => c,
-        Err(e) => {
-            pb.finish_and_clear();
-            logger::warning(&format!("Failed to initialize HTTP client: {e}"));
-            return Ok(());
-        }
+    let Some((release, plan)) = fetch_and_plan_upgrade(current_version_str, check_only, force)
+    else {
+        return Ok(());
     };
-
-    let release = match resolve_latest_version(&api_client) {
-        Ok(rel) => {
-            pb.finish_and_clear();
-            rel
-        }
-        Err(e) => {
-            pb.finish_and_clear();
-            logger::warning(&format!("Could not check for updates: {e}"));
-            return Ok(());
-        }
-    };
-
-    let plan = match plan_upgrade(current_version_str, &release, check_only, force) {
-        Ok(p) => p,
-        Err(e) => {
-            logger::warning(&format!("Failed to plan upgrade: {e}"));
-            return Ok(());
-        }
-    };
-
-    match plan {
-        UpgradeAction::AlreadyUpToDate => {
-            logger::success("JustUI CLI is already up to date!");
-        }
-        UpgradeAction::InvalidVersion { raw_tag } => {
-            logger::warning(&format!(
-                "GitHub release tag '{raw_tag}' is not a valid semver."
-            ));
-        }
-        UpgradeAction::CheckOnly { target_version } => {
-            logger::stdout("");
-            logger::info(&format!(
-                "New version available: v{} -> v{} ({})",
-                current_version_str, target_version, release.html_url
-            ));
-            print_release_notes(&release);
-            logger::stdout("\nRun \"justui upgrade\" to download and install the latest version.");
-        }
-        UpgradeAction::NoMatchingAsset { target_version } => {
-            logger::stdout("");
-            logger::info(&format!(
-                "New version available: v{} -> v{} ({})",
-                current_version_str, target_version, release.html_url
-            ));
-            print_release_notes(&release);
-            logger::warning(&format!(
-                "No pre-compiled binary asset matching target ({}-{}) found in release.",
-                env::consts::OS,
-                env::consts::ARCH
-            ));
-            print_fallback_instructions();
-        }
-        UpgradeAction::PerformDownload {
-            download_url,
-            target_version,
-        } => {
-            logger::stdout("");
-            logger::info(&format!(
-                "New version available: v{} -> v{} ({})",
-                current_version_str, target_version, release.html_url
-            ));
-            print_release_notes(&release);
-
-            if cfg!(test) {
-                let _ = execute_upgrade;
-                logger::info(&format!(
-                    "Downloading update from {download_url} (skipped in test mode)..."
-                ));
-            } else {
-                let download_client = crate::utils::http_client::make_client()?;
-                if let Err(e) = execute_upgrade(&download_client, &download_url, &target_version) {
-                    logger::warning(&format!("Failed to upgrade: {e}"));
-                    print_fallback_instructions();
-                    return Err(e);
-                }
-            }
-        }
-    }
-
-    Ok(())
+    handle_upgrade_action(current_version_str, &release, plan)
 }
 
 fn print_release_notes(release: &GitHubRelease) {
@@ -738,6 +775,19 @@ fn unpack_binary_bytes(bytes: &[u8], binary_name: &str) -> Result<Vec<u8>> {
     Ok(bytes.to_vec())
 }
 
+fn parse_tar_header(header: &[u8]) -> (&str, usize) {
+    let name = std::str::from_utf8(&header[0..100])
+        .unwrap_or("")
+        .trim_matches('\0')
+        .trim();
+    let size_str = std::str::from_utf8(&header[124..136])
+        .unwrap_or("")
+        .trim_matches('\0')
+        .trim();
+    let size = usize::from_str_radix(size_str, 8).unwrap_or(0);
+    (name, size)
+}
+
 fn extract_binary_from_tar_gz(gz_bytes: &[u8], binary_name: &str) -> Result<Vec<u8>> {
     use flate2::read::GzDecoder;
     use std::io::Read;
@@ -751,64 +801,46 @@ fn extract_binary_from_tar_gz(gz_bytes: &[u8], binary_name: &str) -> Result<Vec<
         anyhow::bail!("archive extraction size limit exceeded");
     }
 
+    let clean_binary_name = std::path::Path::new(binary_name)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(binary_name);
     let mut cursor = 0;
     let mut entries = 0;
     let mut binary = None;
     while cursor + 512 <= decompressed.len() {
         let header = &decompressed[cursor..cursor + 512];
         if header.iter().all(|&b| b == 0) {
-            break; // End of tar stream
+            break;
         }
         entries += 1;
         if entries > MAX_ARCHIVE_ENTRIES {
             anyhow::bail!("archive entry limit exceeded");
         }
-
-        let name = std::str::from_utf8(&header[0..100])
-            .unwrap_or("")
-            .trim_matches('\0')
-            .trim();
-
-        let size_str = std::str::from_utf8(&header[124..136])
-            .unwrap_or("")
-            .trim_matches('\0')
-            .trim();
-        let size = usize::from_str_radix(size_str, 8).unwrap_or(0);
-
+        let (name, size) = parse_tar_header(header);
         cursor += 512;
-
         let filename = std::path::Path::new(name)
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("");
-
-        let clean_binary_name = std::path::Path::new(binary_name)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(binary_name);
-
         if filename == clean_binary_name || filename == binary_name {
-            if let Some(end) = cursor
+            let Some(end) = cursor
                 .checked_add(size)
                 .filter(|end| *end <= decompressed.len())
-            {
-                if binary.is_some() {
-                    anyhow::bail!("duplicate binary in archive");
-                }
-                binary = Some(decompressed[cursor..end].to_vec());
-            } else {
+            else {
                 anyhow::bail!("Corrupted tar archive entry size");
+            };
+            if binary.is_some() {
+                anyhow::bail!("duplicate binary in archive");
             }
+            binary = Some(decompressed[cursor..end].to_vec());
         }
-
-        let blocks = size.div_ceil(512);
-        cursor = blocks
+        cursor = size
+            .div_ceil(512)
             .checked_mul(512)
             .and_then(|len| cursor.checked_add(len))
+            .filter(|&next| next <= decompressed.len())
             .context("Corrupted tar archive entry size")?;
-        if cursor > decompressed.len() {
-            anyhow::bail!("Corrupted tar archive entry size");
-        }
     }
 
     binary.with_context(|| format!("Binary '{binary_name}' not found inside tar archive"))

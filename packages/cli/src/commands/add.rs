@@ -2,14 +2,12 @@
     clippy::fn_params_excessive_bools,
     clippy::implicit_hasher,
     clippy::missing_errors_doc,
-    clippy::redundant_else,
     clippy::similar_names,
-    clippy::too_many_lines,
     clippy::unwrap_used,
     reason = "legacy: fix when touched"
 )]
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
@@ -558,6 +556,34 @@ pub(crate) fn add_component_with_options(
     add_component_inner(name, index, client, visited, opts, false)
 }
 
+pub(crate) fn add_component_with_overwrite(
+    name: &str,
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    visited: &mut HashSet<String>,
+    opts: &AddComponentOptions<'_>,
+    overwrite: bool,
+) -> Result<(DryRunStats, Vec<OperationDetail>)> {
+    add_component_inner(name, index, client, visited, opts, overwrite)
+}
+
+fn verify_downloaded_checksums(
+    files: &[crate::registry::RegistryFile],
+    contents: &[String],
+) -> Result<()> {
+    for (file, content) in files.iter().zip(contents) {
+        let actual = crate::utils::path_guard::Sha256Hex::from_bytes(content.as_bytes());
+        let expected =
+            crate::utils::path_guard::Sha256Hex::new(file.checksum.replace("sha256:", "").trim())?;
+        anyhow::ensure!(
+            actual == expected,
+            "checksum mismatch for downloaded file {}",
+            file.name
+        );
+    }
+    Ok(())
+}
+
 fn add_component_inner(
     name: &str,
     index: &RegistryIndex,
@@ -595,17 +621,7 @@ fn add_component_inner(
         component.install_dir(opts.dirs.components, opts.dirs.tokens, opts.dirs.shared);
     let files = component.files_for_preset(opts.preset);
     let downloaded_contents = download_component_files(client, &files)?;
-
-    for (file, content) in files.iter().zip(&downloaded_contents) {
-        let actual = crate::utils::path_guard::Sha256Hex::from_bytes(content.as_bytes());
-        let expected =
-            crate::utils::path_guard::Sha256Hex::new(file.checksum.replace("sha256:", "").trim())?;
-        anyhow::ensure!(
-            actual == expected,
-            "checksum mismatch for downloaded file {}",
-            file.name
-        );
-    }
+    verify_downloaded_checksums(&files, &downloaded_contents)?;
 
     for (file, content) in files.iter().zip(downloaded_contents.iter()) {
         if let Some(bar) = opts.pb {
@@ -790,13 +806,86 @@ fn write_overwrite_backup(
 ) -> Result<()> {
     let backup_name = format!("{local_file_name}.bak");
     let backup_path = resolve_component_target_path(target_dir, &backup_name)?;
-    let original_bytes = std::fs::read(target_path)?;
+    let original_bytes =
+        std::fs::read(target_path).with_context(|| format!("reading {}", target_path.display()))?;
     crate::utils::path_guard::atomic_write(&backup_path, &original_bytes)?;
     logger::stdout(&format!(
         "  - Backed up {local_file_name} to {}",
         backup_path.display()
     ));
     Ok(())
+}
+
+struct InstallTarget<'a> {
+    component_name: &'a str,
+    target_dir: &'a str,
+    local_file_name: &'a str,
+    target_path: &'a std::path::Path,
+    file_exists: bool,
+    pkg_name: &'a str,
+}
+
+fn finalize_install_file(
+    target: &InstallTarget<'_>,
+    rewritten_content: &str,
+    final_content: &str,
+    expected_hash: &str,
+    opts: &AddComponentOptions<'_>,
+    overwrite: bool,
+    stats: &mut DryRunStats,
+) -> Result<OperationDetail> {
+    let (should_write, conflict_detected, local_clean_for_diff, status) = decide_file_write(
+        target.target_path,
+        target.local_file_name,
+        expected_hash,
+        rewritten_content,
+        final_content,
+        opts,
+        overwrite,
+    )?;
+
+    if opts.show_diff {
+        print_file_diff(
+            target.file_exists,
+            target.local_file_name,
+            &local_clean_for_diff,
+            rewritten_content,
+        );
+    }
+    if !opts.dry_run && should_write && overwrite && target.file_exists {
+        write_overwrite_backup(
+            target.target_dir,
+            target.local_file_name,
+            target.target_path,
+        )?;
+    }
+    write_or_log_file(
+        target.target_path,
+        target.target_dir,
+        target.local_file_name,
+        final_content,
+        opts.dry_run,
+        should_write,
+        conflict_detected,
+        stats,
+    )?;
+
+    if target.local_file_name.ends_with("_theme.dart") {
+        maybe_register_theme_extension(
+            target.target_path,
+            final_content,
+            opts.dirs.components,
+            target.pkg_name,
+            target.component_name,
+            target.local_file_name,
+            opts.dry_run,
+        )?;
+    }
+    Ok(OperationDetail {
+        file_name: target.local_file_name.to_string(),
+        status,
+        path: format!("{}/{}", target.target_dir, target.local_file_name),
+    })
 }
 
 #[expect(clippy::too_many_arguments, reason = "install pipeline inputs")]
@@ -824,55 +913,23 @@ fn process_and_install_file(
 
     let local_file_name = component.local_file_name(&file.name);
     let target_path = resolve_component_target_path(target_dir, &local_file_name)?;
-    let file_exists = target_path.exists();
-    let (should_write, conflict_detected, local_clean_for_diff, status) = decide_file_write(
-        &target_path,
-        &local_file_name,
-        expected_hash.as_str(),
+    let target = InstallTarget {
+        component_name: &component.name,
+        target_dir,
+        local_file_name: &local_file_name,
+        target_path: &target_path,
+        file_exists: target_path.exists(),
+        pkg_name: &pkg_name,
+    };
+    finalize_install_file(
+        &target,
         &rewritten_content,
         &final_content,
+        expected_hash.as_str(),
         opts,
         overwrite,
-    )?;
-
-    if opts.show_diff {
-        print_file_diff(
-            file_exists,
-            &local_file_name,
-            &local_clean_for_diff,
-            &rewritten_content,
-        );
-    }
-    if !opts.dry_run && should_write && overwrite && file_exists {
-        write_overwrite_backup(target_dir, &local_file_name, &target_path)?;
-    }
-    write_or_log_file(
-        &target_path,
-        target_dir,
-        &local_file_name,
-        &final_content,
-        opts.dry_run,
-        should_write,
-        conflict_detected,
         stats,
-    )?;
-
-    if local_file_name.ends_with("_theme.dart") {
-        maybe_register_theme_extension(
-            &target_path,
-            &final_content,
-            opts.dirs.components,
-            &pkg_name,
-            &component.name,
-            &local_file_name,
-            opts.dry_run,
-        )?;
-    }
-    Ok(OperationDetail {
-        file_name: local_file_name.clone(),
-        status,
-        path: format!("{target_dir}/{local_file_name}"),
-    })
+    )
 }
 
 fn print_file_diff(file_exists: bool, name: &str, local_clean: &str, rewritten: &str) {
@@ -1002,10 +1059,108 @@ fn install_pub_dependencies(pub_deps: &std::collections::HashMap<String, String>
     Ok(())
 }
 
-#[allow(
-    clippy::needless_return,
-    reason = "explicit return for clarity in conflict branch"
-)]
+fn resolve_meta_conflict(
+    local_content: &str,
+    meta: &import_rewriter::JustUIMetadata,
+    local_file_name: &str,
+    expected_hash: &str,
+    rewritten_content: &str,
+    auto_yes: bool,
+    overwrite: bool,
+) -> Result<(bool, OperationStatus)> {
+    let local_clean = import_rewriter::strip_metadata(local_content);
+    let current_local_hash = sha256_hex(local_clean.as_bytes());
+    let mode_prefix = if overwrite { "overwrite" } else { "auto" };
+
+    if current_local_hash == meta.local_hash {
+        if meta.registry_hash == expected_hash && local_clean == rewritten_content {
+            logger::stdout(&format!("  - {local_file_name} is already up-to-date."));
+            return Ok((false, OperationStatus::UpToDate));
+        }
+        let reason = if meta.registry_hash == expected_hash {
+            "updated content generated"
+        } else {
+            "not modified locally"
+        };
+        if auto_yes || overwrite {
+            logger::stdout(&format!(
+                "[{mode_prefix}] Overwriting {local_file_name} ({reason})"
+            ));
+        } else {
+            logger::info(&format!(
+                "  - Updating {local_file_name} to latest registry version."
+            ));
+        }
+        return Ok((true, OperationStatus::Overwritten));
+    }
+
+    if overwrite {
+        logger::stdout(&format!(
+            "[overwrite] Overwriting {local_file_name} (modified locally)"
+        ));
+        return Ok((true, OperationStatus::ConflictResolvedOverwrite));
+    }
+    if meta.registry_hash == expected_hash {
+        let prefix = if auto_yes { "[auto] " } else { "  - " };
+        logger::stdout(&format!(
+            "{prefix}Skipping {local_file_name} (modified locally)"
+        ));
+        return Ok((false, OperationStatus::SkippedLocalCustomization));
+    }
+    if auto_yes {
+        logger::stdout(&format!(
+            "[auto] Skipping {local_file_name} (modified locally)"
+        ));
+        return Ok((false, OperationStatus::ConflictResolvedSkip));
+    }
+    logger::warning(&format!(
+        "Conflict: Local file \"{local_file_name}\" has been modified, and a registry update is available."
+    ));
+    let status = if conflict_prompt(local_file_name, &local_clean, rewritten_content)? {
+        OperationStatus::ConflictResolvedOverwrite
+    } else {
+        OperationStatus::ConflictResolvedSkip
+    };
+    Ok((status == OperationStatus::ConflictResolvedOverwrite, status))
+}
+
+fn resolve_untracked_conflict(
+    local_content: &str,
+    local_file_name: &str,
+    expected_hash: &str,
+    rewritten_content: &str,
+    auto_yes: bool,
+    overwrite: bool,
+) -> Result<(bool, OperationStatus)> {
+    let local_hash = sha256_hex(local_content.as_bytes());
+    if local_hash == expected_hash {
+        logger::stdout(&format!(
+            "  - {local_file_name} is already up-to-date (no metadata)."
+        ));
+        return Ok((false, OperationStatus::UpToDate));
+    }
+    if overwrite {
+        logger::stdout(&format!(
+            "[overwrite] Overwriting {local_file_name} (no metadata)"
+        ));
+        return Ok((true, OperationStatus::ConflictResolvedOverwrite));
+    }
+    if auto_yes {
+        logger::stdout(&format!(
+            "[auto] Skipping {local_file_name} (differs locally, no metadata)"
+        ));
+        return Ok((false, OperationStatus::SkippedLocalCustomization));
+    }
+    logger::warning(&format!(
+        "Conflict: Local file \"{local_file_name}\" exists and differs (no metadata)."
+    ));
+    if conflict_prompt(local_file_name, local_content, rewritten_content)? {
+        Ok((true, OperationStatus::ConflictResolvedOverwrite))
+    } else {
+        Ok((false, OperationStatus::ConflictResolvedSkip))
+    }
+}
+
 fn resolve_conflict(
     target_path: &std::path::Path,
     local_file_name: &str,
@@ -1015,97 +1170,115 @@ fn resolve_conflict(
     auto_yes: bool,
     overwrite: bool,
 ) -> Result<(bool, OperationStatus)> {
-    let raw = std::fs::read_to_string(target_path)?;
+    let raw = std::fs::read_to_string(target_path)
+        .with_context(|| format!("reading {}", target_path.display()))?;
     let local_content = raw.replace("\r\n", "\n");
 
     if let Some(meta) = import_rewriter::parse_metadata(&local_content) {
-        let local_clean = import_rewriter::strip_metadata(&local_content);
-        let current_local_hash = sha256_hex(local_clean.as_bytes());
-
-        if current_local_hash == meta.local_hash {
-            if meta.registry_hash == expected_hash {
-                if local_clean == rewritten_content {
-                    logger::stdout(&format!("  - {local_file_name} is already up-to-date."));
-                    return Ok((false, OperationStatus::UpToDate));
-                } else if auto_yes || overwrite {
-                    logger::stdout(&format!(
-                        "[auto] Overwriting {local_file_name} (updated content generated)"
-                    ));
-                    return Ok((true, OperationStatus::Overwritten));
-                }
-                logger::info(&format!(
-                    "  - Updating {local_file_name} to newly generated version."
-                ));
-                return Ok((true, OperationStatus::Overwritten));
-            }
-            if auto_yes || overwrite {
-                logger::stdout(&format!(
-                    "[auto] Overwriting {local_file_name} (not modified locally)"
-                ));
-                return Ok((true, OperationStatus::Overwritten));
-            }
-            logger::info(&format!(
-                "  - Updating {local_file_name} to latest registry version."
-            ));
-            return Ok((true, OperationStatus::Overwritten));
-        }
-        if overwrite {
-            logger::stdout(&format!(
-                "[overwrite] Overwriting {local_file_name} (modified locally)"
-            ));
-            return Ok((true, OperationStatus::ConflictResolvedOverwrite));
-        }
-        if meta.registry_hash == expected_hash {
-            if auto_yes {
-                logger::stdout(&format!(
-                    "[auto] Skipping {local_file_name} (modified locally)"
-                ));
-                return Ok((false, OperationStatus::SkippedLocalCustomization));
-            }
-            logger::stdout(&format!(
-                "  - {local_file_name} has been customized locally. Skipping."
-            ));
-            return Ok((false, OperationStatus::SkippedLocalCustomization));
-        } else {
-            if auto_yes {
-                logger::stdout(&format!(
-                    "[auto] Skipping {local_file_name} (modified locally)"
-                ));
-                return Ok((false, OperationStatus::ConflictResolvedSkip));
-            }
-            logger::warning(&format!(
-                "Conflict: Local file \"{local_file_name}\" has been modified, and a registry update is available."
-            ));
-            let proceed = conflict_prompt(local_file_name, &local_clean, rewritten_content)?;
-            if proceed {
-                return Ok((true, OperationStatus::ConflictResolvedOverwrite));
-            }
-            return Ok((false, OperationStatus::ConflictResolvedSkip));
-        }
+        resolve_meta_conflict(
+            &local_content,
+            &meta,
+            local_file_name,
+            expected_hash,
+            rewritten_content,
+            auto_yes,
+            overwrite,
+        )
     } else {
-        let local_hash = sha256_hex(local_content.as_bytes());
-        if local_hash == expected_hash {
+        resolve_untracked_conflict(
+            &local_content,
+            local_file_name,
+            expected_hash,
+            rewritten_content,
+            auto_yes,
+            overwrite,
+        )
+    }
+}
+
+fn resolve_meta_conflict_dry(
+    local_content: &str,
+    meta: &import_rewriter::JustUIMetadata,
+    local_file_name: &str,
+    expected_hash: &str,
+    rewritten_content: &str,
+    overwrite: bool,
+) -> (bool, bool, String, OperationStatus) {
+    let local_clean = import_rewriter::strip_metadata(local_content);
+    let current_local_hash = sha256_hex(local_clean.as_bytes());
+
+    if current_local_hash == meta.local_hash {
+        if meta.registry_hash == expected_hash && local_clean == rewritten_content {
             logger::stdout(&format!(
-                "  - {local_file_name} is already up-to-date (no metadata)."
+                "  [dry-run] Already up-to-date: {local_file_name}"
             ));
-            return Ok((false, OperationStatus::UpToDate));
+            (false, false, local_clean, OperationStatus::UpToDate)
         } else {
-            if overwrite || auto_yes {
-                let prefix = if overwrite { "overwrite" } else { "auto" };
-                logger::stdout(&format!(
-                    "[{prefix}] Overwriting {local_file_name} (no metadata)"
-                ));
-                return Ok((true, OperationStatus::ConflictResolvedOverwrite));
-            }
-            logger::warning(&format!(
-                "Conflict: Local file \"{local_file_name}\" exists and differs (no metadata)."
-            ));
-            let proceed = conflict_prompt(local_file_name, &local_content, rewritten_content)?;
-            if proceed {
-                return Ok((true, OperationStatus::ConflictResolvedOverwrite));
-            }
-            return Ok((false, OperationStatus::ConflictResolvedSkip));
+            (true, false, local_clean, OperationStatus::Overwritten)
         }
+    } else if overwrite {
+        logger::stdout(&format!(
+            "  [dry-run] Will overwrite (modified locally): {local_file_name}"
+        ));
+        (
+            true,
+            false,
+            local_clean,
+            OperationStatus::ConflictResolvedOverwrite,
+        )
+    } else if meta.registry_hash == expected_hash {
+        logger::stdout(&format!(
+            "  [dry-run] Skipped (modified locally): {local_file_name}"
+        ));
+        (
+            false,
+            false,
+            local_clean,
+            OperationStatus::SkippedLocalCustomization,
+        )
+    } else {
+        (
+            true,
+            true,
+            local_clean,
+            OperationStatus::ConflictResolvedOverwrite,
+        )
+    }
+}
+
+fn resolve_untracked_conflict_dry(
+    local_content: &str,
+    local_file_name: &str,
+    expected_hash: &str,
+    overwrite: bool,
+) -> (bool, bool, String, OperationStatus) {
+    let local_hash = sha256_hex(local_content.as_bytes());
+    let owned = local_content.to_string();
+    if local_hash == expected_hash {
+        logger::stdout(&format!(
+            "  [dry-run] Already up-to-date: {local_file_name}"
+        ));
+        (false, false, owned, OperationStatus::UpToDate)
+    } else if overwrite {
+        logger::stdout(&format!(
+            "  [dry-run] Will overwrite (no metadata): {local_file_name}"
+        ));
+        (
+            true,
+            false,
+            owned,
+            OperationStatus::ConflictResolvedOverwrite,
+        )
+    } else {
+        logger::stdout(&format!(
+            "  [dry-run] Skipped (modified locally): {local_file_name}"
+        ));
+        (
+            false,
+            false,
+            owned,
+            OperationStatus::SkippedLocalCustomization,
+        )
     }
 }
 
@@ -1117,83 +1290,23 @@ fn resolve_conflict_dry(
     _auto_yes: bool,
     overwrite: bool,
 ) -> Result<(bool, bool, String, OperationStatus)> {
-    let raw = std::fs::read_to_string(target_path)?;
+    let raw = std::fs::read_to_string(target_path)
+        .with_context(|| format!("reading {}", target_path.display()))?;
     let local_content = raw.replace("\r\n", "\n");
 
-    if let Some(meta) = import_rewriter::parse_metadata(&local_content) {
-        let local_clean = import_rewriter::strip_metadata(&local_content);
-        let current_local_hash = sha256_hex(local_clean.as_bytes());
-
-        if current_local_hash == meta.local_hash {
-            if meta.registry_hash == expected_hash {
-                if local_clean == rewritten_content {
-                    logger::stdout(&format!(
-                        "  [dry-run] Already up-to-date: {local_file_name}"
-                    ));
-                    Ok((false, false, local_clean, OperationStatus::UpToDate))
-                } else {
-                    Ok((true, false, local_clean, OperationStatus::Overwritten))
-                }
-            } else {
-                Ok((true, false, local_clean, OperationStatus::Overwritten))
-            }
-        } else if overwrite {
-            logger::stdout(&format!(
-                "  [dry-run] Will overwrite (modified locally): {local_file_name}"
-            ));
-            Ok((
-                true,
-                false,
-                local_clean,
-                OperationStatus::ConflictResolvedOverwrite,
-            ))
-        } else if meta.registry_hash == expected_hash {
-            logger::stdout(&format!(
-                "  [dry-run] Skipped (modified locally): {local_file_name}"
-            ));
-            Ok((
-                false,
-                false,
-                local_clean,
-                OperationStatus::SkippedLocalCustomization,
-            ))
-        } else {
-            Ok((
-                true,
-                true,
-                local_clean,
-                OperationStatus::ConflictResolvedOverwrite,
-            ))
-        }
+    let result = if let Some(meta) = import_rewriter::parse_metadata(&local_content) {
+        resolve_meta_conflict_dry(
+            &local_content,
+            &meta,
+            local_file_name,
+            expected_hash,
+            rewritten_content,
+            overwrite,
+        )
     } else {
-        let local_hash = sha256_hex(local_content.as_bytes());
-        if local_hash == expected_hash {
-            logger::stdout(&format!(
-                "  [dry-run] Already up-to-date: {local_file_name}"
-            ));
-            Ok((false, false, local_content, OperationStatus::UpToDate))
-        } else if overwrite {
-            logger::stdout(&format!(
-                "  [dry-run] Will overwrite (no metadata): {local_file_name}"
-            ));
-            Ok((
-                true,
-                false,
-                local_content,
-                OperationStatus::ConflictResolvedOverwrite,
-            ))
-        } else {
-            logger::stdout(&format!(
-                "  [dry-run] Skipped (modified locally): {local_file_name}"
-            ));
-            Ok((
-                false,
-                false,
-                local_content,
-                OperationStatus::SkippedLocalCustomization,
-            ))
-        }
-    }
+        resolve_untracked_conflict_dry(&local_content, local_file_name, expected_hash, overwrite)
+    };
+    Ok(result)
 }
 
 fn conflict_prompt(

@@ -980,7 +980,7 @@ mod cli_integration {
                             "default": [{
                                 "name": "just_button.dart",
                                 "path": "components/button/just_button.dart",
-                                "checksum": "sha256:111"
+                                "checksum": "sha256:ca890f2270338c2d66e19d5267b5a50bbd5d501cbd6babb8f0495702cea5c2a5"
                             }]
                         }
                     },
@@ -996,7 +996,7 @@ mod cli_integration {
                             "default": [{
                                 "name": "just_input.dart",
                                 "path": "components/input/just_input.dart",
-                                "checksum": "sha256:222"
+                                "checksum": "sha256:b3828c0a8e29e414ff9d8cb1016a1d2fd7eb48578bc5ca118baeaac7fdcf754f"
                             }]
                         }
                     }

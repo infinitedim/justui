@@ -306,3 +306,33 @@ fn test_create_widget_falls_back_when_pubspec_missing_name() {
         "missing pubspec name must emit a warning"
     );
 }
+
+#[test]
+fn test_create_validates_and_trims_pubspec_package_name() {
+    let (trimmed_uri, trimmed_warn) = resolve_core_import_from_name("  sample_app  ");
+    assert_eq!(trimmed_uri, "package:sample_app/core/just_ui_core.dart");
+    assert!(trimmed_warn.is_none());
+
+    for invalid in [
+        "",
+        "   ",
+        "bad name",
+        "bad'name",
+        "bad\"name",
+        "bad\nname",
+        "../evil",
+        "foo/bar",
+        "MyApp",
+        "my-app",
+    ] {
+        let (uri, warning) = resolve_core_import_from_name(invalid);
+        assert_eq!(
+            uri, "package:flutter_app/core/just_ui_core.dart",
+            "expected fallback for invalid package name {invalid:?}"
+        );
+        assert!(
+            warning.is_some(),
+            "expected warning for invalid package name {invalid:?}"
+        );
+    }
+}

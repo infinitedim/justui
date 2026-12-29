@@ -783,3 +783,86 @@ fn test_version_check_timeout_is_ten_seconds_and_client_builds() {
     assert_eq!(VERSION_CHECK_TIMEOUT, std::time::Duration::from_secs(10));
     assert!(build_api_client().is_ok());
 }
+
+#[test]
+fn test_validate_repo_name() {
+    assert_eq!(
+        validate_repo_name("infinitedim/justui").unwrap(),
+        "infinitedim/justui"
+    );
+    assert_eq!(
+        validate_repo_name("org-1/my_repo.rs").unwrap(),
+        "org-1/my_repo.rs"
+    );
+    for invalid in [
+        "",
+        "owner",
+        "owner/",
+        "/repo",
+        "../repo",
+        "owner/..",
+        "./repo",
+        "owner/.",
+        "owner/repo?x=1",
+        "owner/repo#frag",
+        "owner/repo/extra",
+        "owner/repo ",
+        " owner/repo",
+    ] {
+        assert!(
+            validate_repo_name(invalid).is_err(),
+            "expected invalid JUSTUI_REPO rejection for {invalid:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn test_strategy_2_does_not_follow_redirect_or_leak_authorization() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let server = MockServer::start().await;
+    Mock::given(method("HEAD"))
+        .and(path("/infinitedim/justui/releases/latest"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/infinitedim/justui/releases/latest"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/repos/infinitedim/justui/releases/latest"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", format!("{}/leaked", server.uri())),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/leaked"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "tag_name": "v9.9.9",
+            "html_url": "https://example.com/rel9",
+            "assets": []
+        })))
+        .mount(&server)
+        .await;
+
+    let api_client = build_api_client().unwrap();
+    let opts = VersionCheckOptions {
+        web_base: &server.uri(),
+        api_base: &server.uri(),
+        timeout: std::time::Duration::from_secs(2),
+        token: Some("secret-test-token"),
+        offline: false,
+    };
+    let res = resolve_latest_version_with_options(&api_client, &opts).await;
+    assert!(res.is_err(), "redirect response must not be followed");
+    let requests = server.received_requests().await.unwrap();
+    assert!(
+        requests.iter().all(|req| req.url.path() != "/leaked"),
+        "authenticated API client must not follow redirects to /leaked"
+    );
+}

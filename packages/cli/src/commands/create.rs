@@ -151,19 +151,32 @@ fn resolve_component_name(arg: Option<String>) -> Result<String> {
     Ok(name)
 }
 
-fn resolve_core_import_uri(project_root: &std::path::Path) -> (String, Option<String>) {
-    let pubspec_path = project_root.join("pubspec.yaml");
-    match crate::utils::pubspec_editor::get_package_name(&pubspec_path) {
-        Ok(name) if !name.trim().is_empty() => {
-            (format!("package:{name}/core/just_ui_core.dart"), None)
-        }
-        Ok(_) => (
+fn resolve_core_import_from_name(raw_name: &str) -> (String, Option<String>) {
+    let trimmed = raw_name.trim();
+    if trimmed.is_empty() {
+        return (
             "package:flutter_app/core/just_ui_core.dart".to_string(),
             Some(
                 "pubspec.yaml 'name:' is empty; falling back to 'flutter_app' for core import"
                     .to_string(),
             ),
-        ),
+        );
+    }
+    if let Err(e) = crate::utils::pubspec_editor::validate_pub_dependency_name(trimmed) {
+        return (
+            "package:flutter_app/core/just_ui_core.dart".to_string(),
+            Some(format!(
+                "invalid pubspec.yaml package name: {e}; falling back to 'flutter_app' for core import"
+            )),
+        );
+    }
+    (format!("package:{trimmed}/core/just_ui_core.dart"), None)
+}
+
+fn resolve_core_import_uri(project_root: &std::path::Path) -> (String, Option<String>) {
+    let pubspec_path = project_root.join("pubspec.yaml");
+    match crate::utils::pubspec_editor::get_package_name(&pubspec_path) {
+        Ok(name) => resolve_core_import_from_name(&name),
         Err(e) => (
             "package:flutter_app/core/just_ui_core.dart".to_string(),
             Some(format!(

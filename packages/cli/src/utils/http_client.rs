@@ -92,13 +92,8 @@ pub fn resolve_timeout() -> Duration {
     Duration::from_secs(secs)
 }
 
-/// Builds the centralized `reqwest::Client`.
-///
-/// # Errors
-/// Returns `HttpClientError::RequestFailed` if client configuration is invalid.
-pub fn make_client() -> Result<reqwest::Client, HttpClientError> {
-    let user_agent = format!("justui/{}", env!("CARGO_PKG_VERSION"));
-    let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
+fn default_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
         if attempt.previous().len() >= MAX_REDIRECTS {
             return attempt.stop();
         }
@@ -114,14 +109,33 @@ pub fn make_client() -> Result<reqwest::Client, HttpClientError> {
             return attempt.error(err);
         }
         attempt.follow()
-    });
+    })
+}
+
+/// Builds a centralized `reqwest::Client` with an explicit total timeout and redirect policy.
+///
+/// # Errors
+/// Returns `HttpClientError::RequestFailed` if client configuration is invalid.
+pub(crate) fn make_client_with_timeout(
+    timeout: Duration,
+    redirect_policy: reqwest::redirect::Policy,
+) -> Result<reqwest::Client, HttpClientError> {
+    let user_agent = format!("justui/{}", env!("CARGO_PKG_VERSION"));
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
-        .timeout(resolve_timeout())
+        .timeout(timeout)
         .user_agent(user_agent)
         .redirect(redirect_policy)
         .build()
         .map_err(HttpClientError::RequestFailed)
+}
+
+/// Builds the centralized `reqwest::Client`.
+///
+/// # Errors
+/// Returns `HttpClientError::RequestFailed` if client configuration is invalid.
+pub fn make_client() -> Result<reqwest::Client, HttpClientError> {
+    make_client_with_timeout(resolve_timeout(), default_redirect_policy())
 }
 
 /// Executes a GET request with exponential backoff on retryable failures.

@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use std::collections::HashSet;
 
 use crate::commands::add::{
-    AddComponentOptions, InstallDirs, PubDepsPolicy, add_component_with_options,
+    AddComponentOptions, InstallDirs, PubDepsPolicy, add_component_with_overwrite,
     confirm_missing_pub_deps, resolve_all_components, sha256_hex,
 };
 use crate::config::JustUIConfig;
@@ -326,7 +326,7 @@ fn apply_accepted_component(
             PubDepsPolicy::Skip
         },
     };
-    add_component_with_options(component_name, index, client, &mut visited, &opts)?;
+    add_component_with_overwrite(component_name, index, client, &mut visited, &opts, true)?;
     logger::success("All changes applied successfully.");
     Ok(())
 }

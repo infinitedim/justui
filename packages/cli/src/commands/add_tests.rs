@@ -460,7 +460,8 @@ fn test_add_component_all_conflict_branches() {
     assert!(!write2);
     assert_eq!(status2, OperationStatus::ConflictResolvedSkip);
 
-    // Case 3: File without metadata, content differs -> ConflictResolvedOverwrite (returns true)
+    // Case 3 (U2-code-3 / U2-sec-3): File without metadata, content differs, auto_yes=true
+    // without --overwrite -> SkippedLocalCustomization to stay consistent with dry-run.
     std::fs::write(&target, "different content without meta").unwrap();
     let (write3, status3) = resolve_conflict(
         &target,
@@ -472,8 +473,8 @@ fn test_add_component_all_conflict_branches() {
         false,
     )
     .unwrap();
-    assert!(write3);
-    assert_eq!(status3, OperationStatus::ConflictResolvedOverwrite);
+    assert!(!write3);
+    assert_eq!(status3, OperationStatus::SkippedLocalCustomization);
 
     // Case 4: resolve_conflict_dry with metadata modified locally and registry unchanged
     let meta_same_reg =
@@ -1208,7 +1209,8 @@ fn test_add_resolve_conflict_matrix() {
     assert!(write);
     assert_eq!(status, OperationStatus::Overwritten);
 
-    // 4. No metadata present: local file differs from expected_hash -> ConflictResolvedOverwrite (auto_yes=true)
+    // 4. (U2-code-3 / U2-sec-3) No metadata present: local file differs -> SkippedLocalCustomization
+    // when auto_yes=true without --overwrite, matching resolve_conflict_dry.
     std::fs::write(&file_path, "class RawButton {}").unwrap();
     let (write, status) = resolve_conflict(
         &file_path,
@@ -1220,8 +1222,22 @@ fn test_add_resolve_conflict_matrix() {
         false,
     )
     .unwrap();
-    assert!(write);
-    assert_eq!(status, OperationStatus::ConflictResolvedOverwrite);
+    assert!(!write);
+    assert_eq!(status, OperationStatus::SkippedLocalCustomization);
+
+    // 4b. With --overwrite=true, differing file without metadata is overwritten.
+    let (write_ow, status_ow) = resolve_conflict(
+        &file_path,
+        "just_button.dart",
+        reg_hash_new,
+        orig_code,
+        "class RawButton {}",
+        false,
+        true,
+    )
+    .unwrap();
+    assert!(write_ow);
+    assert_eq!(status_ow, OperationStatus::ConflictResolvedOverwrite);
 
     // 5. Dry run conflict resolution for existing modified file
     let (write_dry, _conflict_dry, _, status_dry) = resolve_conflict_dry(
