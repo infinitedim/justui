@@ -162,6 +162,47 @@ function buildVocab(
   };
 }
 
+function indexSinglePage(
+  ctx: IndexBuildCtx,
+  locale: Locale,
+  page: SearchSourcePage,
+  pageIdx: number,
+  totals: Array<number>
+): IndexedPage {
+  const pageId = page.locale ? `${page.locale}:${page.url}` : page.url;
+  const fieldLengths = new Array<number>(FIELD_COUNT).fill(0);
+  const pageRecordIndices: Array<number> = [];
+  const { titleIdx, displayTitle } = indexTitleAndSlug(
+    ctx,
+    page,
+    pageIdx,
+    pageId,
+    fieldLengths,
+    pageRecordIndices
+  );
+  indexPageBody(ctx, page, pageIdx, pageId, fieldLengths, pageRecordIndices);
+  const leafSlug = getLeafSlug(page.url);
+  pushPageKey(ctx.slugToPages, leafSlug, pageIdx);
+  for (let f = 0; f < FIELD_COUNT; f++) {
+    totals[f] = (totals[f] ?? 0) + (fieldLengths[f] ?? 0);
+  }
+  return {
+    pageIdx,
+    pageId,
+    url: page.url,
+    leafSlug,
+    displayTitle,
+    normalizedTitle: normalizeQueryText(displayTitle, locale)
+      .replace(/\s+/g, ' ')
+      .trim(),
+    tag: page.tag,
+    breadcrumbs: page.breadcrumbs,
+    fieldLengths,
+    recordIndices: pageRecordIndices,
+    titleRecordIdx: titleIdx,
+  };
+}
+
 /**
  * Builds an immutable per-locale BM25F inverted index with length-bucketed
  * vocabulary, join keys, and capped IDF for typo-tolerant docs search.
@@ -171,7 +212,6 @@ export function buildLocaleSearchIndex(
   sourcePages: ReadonlyArray<SearchSourcePage>
 ): LocaleSearchIndex {
   const startMs = performance.now();
-  const pages: Array<IndexedPage> = [];
   const ctx: IndexBuildCtx = {
     locale,
     records: [],
@@ -180,41 +220,9 @@ export function buildLocaleSearchIndex(
     joinKeyToPages: new Map<string, Array<number>>(),
   };
   const totals = new Array<number>(FIELD_COUNT).fill(0);
-  for (const page of sourcePages) {
-    const pageIdx = pages.length;
-    const pageId = page.locale ? `${page.locale}:${page.url}` : page.url;
-    const fieldLengths = new Array<number>(FIELD_COUNT).fill(0);
-    const pageRecordIndices: Array<number> = [];
-    const { titleIdx, displayTitle } = indexTitleAndSlug(
-      ctx,
-      page,
-      pageIdx,
-      pageId,
-      fieldLengths,
-      pageRecordIndices
-    );
-    indexPageBody(ctx, page, pageIdx, pageId, fieldLengths, pageRecordIndices);
-    const leafSlug = getLeafSlug(page.url);
-    pushPageKey(ctx.slugToPages, leafSlug, pageIdx);
-    for (let f = 0; f < FIELD_COUNT; f++) {
-      totals[f] = (totals[f] ?? 0) + (fieldLengths[f] ?? 0);
-    }
-    pages.push({
-      pageIdx,
-      pageId,
-      url: page.url,
-      leafSlug,
-      displayTitle,
-      normalizedTitle: normalizeQueryText(displayTitle, locale)
-        .replace(/\s+/g, ' ')
-        .trim(),
-      tag: page.tag,
-      breadcrumbs: page.breadcrumbs,
-      fieldLengths,
-      recordIndices: pageRecordIndices,
-      titleRecordIdx: titleIdx,
-    });
-  }
+  const pages = sourcePages.map((page, pageIdx) =>
+    indexSinglePage(ctx, locale, page, pageIdx, totals)
+  );
   const docCount = Math.max(1, pages.length);
   const vocab = buildVocab(locale, docCount, ctx.postings);
   return {

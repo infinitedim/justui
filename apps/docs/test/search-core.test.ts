@@ -152,6 +152,12 @@ describe('distance', () => {
     expect(
       computeMatchSpans(tr, ['is']).map((s) => tr.slice(s.start, s.end))
     ).toEqual(['is']);
+    const ascii = 'istanbul button';
+    expect(
+      computeMatchSpans(ascii, ['\u0130stanbul']).map((s) =>
+        ascii.slice(s.start, s.end)
+      )
+    ).toEqual(['istanbul']);
   });
 });
 
@@ -193,6 +199,9 @@ describe('tokenize and ReDoS guards', () => {
     ).toEqual(
       expect.arrayContaining(['date', 'range', 'picker', 'daterangepicker'])
     );
+    expect(tokenizeText('caf\u00e9', 'en').map((t) => t.term)).toEqual([
+      'cafe',
+    ]);
     const t0 = performance.now();
     splitIdentifierTokens(`${'A'.repeat(50_000)}!`);
     splitIdentifierTokens(`${')'.repeat(50_000)}a`);
@@ -315,6 +324,10 @@ describe('search engine', () => {
       []
     );
   });
+});
+
+describe('search engine bounds and regressions', () => {
+  const idx = makeSampleIndex();
 
   it('bounds limit, strips untrusted tokens from corrections, and scopes tags', () => {
     expect(
@@ -341,6 +354,29 @@ describe('search engine', () => {
       locale: 'en',
     });
     expect(dirty.correctedQuery ?? '').not.toContain('evil');
+    for (const tok of ['xs', 'md', 'xl', '44', '16', 'id', 'API']) {
+      const hit = searchLocaleIndex(idx, tok, { locale: 'en' });
+      expect(hit.results.length, `Expected hit for ${tok}`).toBeGreaterThan(0);
+      expect(hit.correctedQuery).toBeNull();
+    }
+    const accentIdx = buildLocaleSearchIndex('en', [
+      makePage('/en/docs/resume', 'R\u00e9sum\u00e9 & Caf\u00e9 Guide', 'en'),
+    ]);
+    expect(
+      searchLocaleIndex(accentIdx, 'resume', { locale: 'en' }).results.length
+    ).toBeGreaterThan(0);
+    expect(
+      searchLocaleIndex(accentIdx, 'cafe', { locale: 'en' }).results.length
+    ).toBeGreaterThan(0);
+    const tostIdx = buildLocaleSearchIndex('en', [
+      makePage('/en/docs/components/toast', 'Toast', 'en'),
+      makePage('/en/docs/guides/test-guide', 'Guide', 'en', [
+        { content: 'Run unit test suite.' },
+      ]),
+    ]);
+    expect(
+      searchLocaleIndex(tostIdx, 'tost', { locale: 'en' }).correctedQuery
+    ).toBe('toast');
     expect(
       searchLocaleIndex(idx, 'button', {
         locale: 'en',

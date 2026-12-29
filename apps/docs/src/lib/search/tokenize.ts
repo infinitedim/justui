@@ -6,6 +6,7 @@ import {
   normalizeQueryText,
   stripControlAndBidiChars,
   stripInlineCodeLangMarkers,
+  stripLatinDiacritics,
 } from '@/lib/search/normalize';
 import {
   isNoTypoToken,
@@ -211,13 +212,15 @@ function emitAsciiChunk(
       true
     ).normalize('NFKC')
   );
-  for (const origWord of prepared
-    .split(new RegExp(WORD_SPLIT_RE.source, 'gu'))
-    .filter(Boolean)) {
-    const bare = trimEdgeDelimiters(origWord.toLowerCase());
+  for (const origWord of prepared.split(WORD_SPLIT_RE).filter(Boolean)) {
+    const bare = trimEdgeDelimiters(
+      stripLatinDiacritics(origWord).toLowerCase()
+    );
     if (bare.length === 0) continue;
     const isCode = isLooksLikeCodeIdentifier(origWord);
-    const idTokens = splitIdentifierTokens(origWord);
+    const idTokens = splitIdentifierTokens(origWord).map((tok) =>
+      stripLatinDiacritics(tok)
+    );
     const primary = isCode ? (idTokens[0] ?? bare) : bare;
     out.push({
       term: primary,
@@ -329,9 +332,7 @@ export function tokenizeQuery(
         push(tok, tok, true);
       }
     } else {
-      for (const rawWord of run.text
-        .split(new RegExp(WORD_SPLIT_RE.source, 'gu'))
-        .filter(Boolean)) {
+      for (const rawWord of run.text.split(WORD_SPLIT_RE).filter(Boolean)) {
         push(
           trimEdgeDelimiters(normalizeQueryText(rawWord, locale)),
           rawWord,

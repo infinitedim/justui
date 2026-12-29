@@ -117,13 +117,18 @@ function buildTrustedCorrection(
   index: LocaleSearchIndex,
   tokens: ReadonlyArray<string>,
   replacements: ReadonlyMap<number, string>,
+  topAcc: PageAcc | null,
   sanitized: string
 ): string | null {
   if (replacements.size === 0) return null;
   const aliases = getLocaleAliases(index.locale);
   const trusted: Array<string> = [];
   for (let i = 0; i < tokens.length; i++) {
-    const replaced = replacements.get(i);
+    const winHit = topAcc?.tokenHits.get(i);
+    const replaced =
+      winHit !== undefined && winHit.isFuzzy
+        ? winHit.displayTerm
+        : replacements.get(i);
     if (replaced !== undefined) {
       trusted.push(replaced);
       continue;
@@ -182,11 +187,12 @@ export function searchLocaleIndex(
     : runFuzzyPass(ctx, analyzed.primaryTokens, policy);
   const minCoverage =
     tokenStrings.length <= 1 ? 1 : Math.ceil(0.6 * tokenStrings.length);
-  const { results, bestTier } = groupResults(ctx, minCoverage, limit);
+  const { results, bestTier, topAcc } = groupResults(ctx, minCoverage, limit);
   const corr = buildTrustedCorrection(
     index,
     tokenStrings,
     replacements,
+    topAcc,
     sanitized
   );
   return {

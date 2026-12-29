@@ -172,7 +172,10 @@ export function computeMatchSpans(
     .sort((a, b) => b.length - a.length);
   if (uniqueLower.length === 0) return [];
   const lowerText = text.toLowerCase();
-  if (lowerText.length !== text.length) {
+  const hasExpandingNeedle = uniqueLower.some(
+    (t) => t.includes('\u0307') || t.includes('\u0130')
+  );
+  if (lowerText.length !== text.length || hasExpandingNeedle) {
     return computeUnicodeSafeSpans(text, uniqueLower, maxSpans);
   }
   const raw: Array<SearchHighlightSpan> = [];

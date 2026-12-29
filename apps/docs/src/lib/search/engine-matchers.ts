@@ -168,8 +168,8 @@ export function collectFuzzy(
   }
   out.sort((a, b) => {
     if (a.dist !== b.dist) return a.dist - b.dist;
-    if (a.penalty !== b.penalty) return a.penalty - b.penalty;
     if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.penalty !== b.penalty) return a.penalty - b.penalty;
     return (
       (index.vocabMap.get(b.term)?.titleWeight ?? 0) -
       (index.vocabMap.get(a.term)?.titleWeight ?? 0)
@@ -201,7 +201,12 @@ function tryJoinKeys(ctx: SearchCtx, raw: string, tokenIdx: number): void {
         (3 === prev.tier && 2.6 > prev.delta)
       ) {
         acc.score += prev === undefined ? 2.6 : 2.6 - prev.delta;
-        acc.tokenHits.set(tokenIdx, { tier: 3, delta: 2.6 });
+        acc.tokenHits.set(tokenIdx, {
+          tier: 3,
+          delta: 2.6,
+          displayTerm: page.displayTitle,
+          isFuzzy: false,
+        });
         acc.tokens.add(tokenIdx);
       }
       recordScore(acc, page.titleRecordIdx, 3, 2.6);
@@ -275,7 +280,12 @@ function tryIdentifierSubwords(
         (3 === prev.tier && delta > prev.delta)
       ) {
         acc.score += prev === undefined ? delta : delta - prev.delta;
-        acc.tokenHits.set(tokenIdx, { tier: 3, delta });
+        acc.tokenHits.set(tokenIdx, {
+          tier: 3,
+          delta,
+          displayTerm: part,
+          isFuzzy: false,
+        });
         acc.tokens.add(tokenIdx);
       }
       acc.terms.add(part);

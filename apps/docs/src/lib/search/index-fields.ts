@@ -289,32 +289,14 @@ function indexDescription(
   indexField(ctx, fieldLengths, desc, pageIdx, FIELD_INDEX.description, idx);
 }
 
-/** Indexes a page's description, headings, prose, and Markdown table rows. */
-export function indexPageBody(
+function indexContents(
   ctx: IndexBuildCtx,
   page: SearchSourcePage,
   pageIdx: number,
-  pageId: string,
+  nextId: () => string,
   fieldLengths: Array<number>,
   pageRecordIndices: Array<number>
 ): void {
-  let sub = 0;
-  const nextId = (): string => `${pageId}#${sub++}`;
-  indexDescription(ctx, page, pageIdx, nextId, fieldLengths, pageRecordIndices);
-  for (const h of page.structuredData.headings) {
-    const text = cleanDisplayText(h.content);
-    const idx = pushRecord(ctx, pageRecordIndices, {
-      pageIdx,
-      id: nextId(),
-      url: `${page.url}#${h.id}`,
-      type: 'heading',
-      displayContent: text,
-      breadcrumbs: page.breadcrumbs,
-      table: undefined,
-      isTitleOrSlug: false,
-    });
-    indexField(ctx, fieldLengths, text, pageIdx, FIELD_INDEX.heading, idx);
-  }
   for (const item of page.structuredData.contents) {
     const text = cleanDisplayText(item.content);
     const idx = pushRecord(ctx, pageRecordIndices, {
@@ -349,4 +331,33 @@ export function indexPageBody(
       indexField(ctx, fieldLengths, text, pageIdx, FIELD_INDEX.body, idx);
     }
   }
+}
+
+/** Indexes a page's description, headings, prose, and Markdown table rows. */
+export function indexPageBody(
+  ctx: IndexBuildCtx,
+  page: SearchSourcePage,
+  pageIdx: number,
+  pageId: string,
+  fieldLengths: Array<number>,
+  pageRecordIndices: Array<number>
+): void {
+  let sub = 0;
+  const nextId = (): string => `${pageId}#${sub++}`;
+  indexDescription(ctx, page, pageIdx, nextId, fieldLengths, pageRecordIndices);
+  for (const h of page.structuredData.headings) {
+    const text = cleanDisplayText(h.content);
+    const idx = pushRecord(ctx, pageRecordIndices, {
+      pageIdx,
+      id: nextId(),
+      url: `${page.url}#${h.id}`,
+      type: 'heading',
+      displayContent: text,
+      breadcrumbs: page.breadcrumbs,
+      table: undefined,
+      isTitleOrSlug: false,
+    });
+    indexField(ctx, fieldLengths, text, pageIdx, FIELD_INDEX.heading, idx);
+  }
+  indexContents(ctx, page, pageIdx, nextId, fieldLengths, pageRecordIndices);
 }

@@ -30,6 +30,8 @@ export interface CandidateTerm {
 export interface TokenHit {
   tier: SearchMatchTier;
   delta: number;
+  displayTerm: string;
+  isFuzzy: boolean;
 }
 
 /** Per-page match accumulator used during ranking and grouping. */
@@ -90,11 +92,13 @@ export function applyTokenScore(
   acc: PageAcc,
   tokenIdx: number,
   tier: SearchMatchTier,
-  delta: number
+  delta: number,
+  displayTerm: string,
+  isFuzzy: boolean
 ): void {
   const prev = acc.tokenHits.get(tokenIdx);
   if (prev === undefined) {
-    acc.tokenHits.set(tokenIdx, { tier, delta });
+    acc.tokenHits.set(tokenIdx, { tier, delta, displayTerm, isFuzzy });
     acc.score += delta;
     acc.tokens.add(tokenIdx);
     return;
@@ -103,6 +107,8 @@ export function applyTokenScore(
     acc.score += delta - prev.delta;
     prev.tier = tier;
     prev.delta = delta;
+    prev.displayTerm = displayTerm;
+    prev.isFuzzy = isFuzzy;
   }
 }
 
@@ -183,7 +189,7 @@ export function applySlugs(
       const acc = ensureAcc(ctx, pageIdx, tier);
       acc.bestTier = minTier(acc.bestTier, tier);
       for (const idx of tokenIndices)
-        applyTokenScore(acc, idx, tier, 3 * scale);
+        applyTokenScore(acc, idx, tier, 3 * scale, displayTerm, tier >= 5);
       acc.terms.add(displayTerm);
       recordScore(acc, page.titleRecordIdx, tier, 3 * scale);
       hits += 1;
@@ -221,7 +227,8 @@ export function applyTerm(
     const delta = bm25fDelta(ctx.index, posting, idf, scale);
     const acc = ensureAcc(ctx, posting.pageIdx, tier);
     acc.bestTier = minTier(acc.bestTier, tier);
-    for (const idx of tokenIndices) applyTokenScore(acc, idx, tier, delta);
+    for (const idx of tokenIndices)
+      applyTokenScore(acc, idx, tier, delta, cand.displayTerm, cand.isFuzzy);
     acc.terms.add(cand.displayTerm);
     for (const r of posting.recordIndices) recordScore(acc, r, tier, delta);
     hits += 1;
@@ -255,7 +262,11 @@ export function groupResults(
   ctx: SearchCtx,
   minCoverage: number,
   limit: number
-): { results: Array<SearchHitItem>; bestTier: SearchMatchTier | null } {
+): {
+  results: Array<SearchHitItem>;
+  bestTier: SearchMatchTier | null;
+  topAcc: PageAcc | null;
+} {
   const ranked = [...ctx.pagesAcc.entries()]
     .filter(([, a]) => a.tokens.size >= minCoverage)
     .sort(([ai, a], [bi, b]) => {
@@ -304,5 +315,9 @@ export function groupResults(
       }
     }
   }
-  return { results, bestTier: ranked[0]?.[1].bestTier ?? null };
+  return {
+    results,
+    bestTier: ranked[0]?.[1].bestTier ?? null,
+    topAcc: ranked[0]?.[1] ?? null,
+  };
 }

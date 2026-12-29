@@ -145,6 +145,7 @@ export function loadRealCorpus(): {
       const url = `/${locale}/docs/${rel}`;
       const fm = parseFrontmatter(fs.readFileSync(file, 'utf8'));
       const sd = structure(fm.body, undefined, searchStructureOptions);
+      const tag = resolveSearchTag(url);
       pages.push({
         url,
         locale,
@@ -152,7 +153,7 @@ export function loadRealCorpus(): {
         ...(fm.description !== undefined
           ? { description: fm.description }
           : {}),
-        tag: resolveSearchTag(url),
+        tag,
         structuredData: sd,
       });
       baselineItems.push({
@@ -162,9 +163,7 @@ export function loadRealCorpus(): {
         url,
         locale,
         structuredData: sd,
-        ...(resolveSearchTag(url) !== undefined
-          ? { tag: resolveSearchTag(url) }
-          : {}),
+        ...(tag !== undefined ? { tag } : {}),
       });
     }
     indexes.set(locale, buildLocaleSearchIndex(locale, pages));
