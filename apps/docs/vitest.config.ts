@@ -45,6 +45,7 @@ export default defineConfig({
           include: [
             'test/ascii-purity.test.ts',
             'test/assembly-geometry.test.ts',
+            'test/cn-mdx-entities.test.ts',
             'test/docs-navigation.test.ts',
             'test/expect-type.test.ts',
             'test/flutter-cache-key.test.ts',

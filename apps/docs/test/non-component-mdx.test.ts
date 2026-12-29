@@ -502,7 +502,7 @@ function validateCliInvocation(
 
 const BLOCKQUOTE_PREFIX = /^\s*(?:>\s?)+/;
 const UNSUPPORTED_REMOVE_HEADING =
-  /^###\s+(?:Workaround for|Solusi untuk)\s+`justui remove`|^###\s+`justui remove`\s+&#30340;&#26367;&#20195;&#25805;&#20316;/;
+  /^###\s+(?:Workaround for|Solusi untuk)\s+`justui remove`|^###\s+`justui remove`\s+\u7684\u66ff\u4ee3\u64cd\u4f5c/;
 
 function validateShellCommandLine(
   cmdLine: string,
