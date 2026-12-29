@@ -207,3 +207,115 @@ test.describe('Search dialog mobile and accessibility', () => {
     }
   }
 });
+
+test.describe('Typo tolerance, bilingual aliases, and cn entities', () => {
+  test('corrects transpositions, toggles strict mode, and highlights mark AAA', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en/docs/introduction', { waitUntil: 'networkidle' });
+
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog');
+    const input = dialog.getByRole('combobox');
+
+    await input.fill('butotn');
+    await expect(
+      dialog.getByText(/Showing results for/i).filter({ hasText: 'button' })
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole('option', { name: /Button/ }).first()
+    ).toBeVisible();
+
+    const firstMark = dialog.locator('mark').first();
+    await expect(firstMark).toBeVisible();
+    const markStyle = await firstMark.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        textDecorationLine: style.textDecorationLine,
+        color: style.color,
+        backgroundColor: style.backgroundColor,
+      };
+    });
+    expect(markStyle.textDecorationLine).toContain('underline');
+
+    const insteadBtn = dialog.getByRole('button', {
+      name: /Search instead for/i,
+    });
+    await expect(insteadBtn).toBeVisible();
+    const [strictReq] = await Promise.all([
+      page.waitForRequest(
+        (req) =>
+          req.url().includes('/api/search') &&
+          req.url().includes('strict=1') &&
+          req.url().includes('format=v2')
+      ),
+      insteadBtn.click(),
+    ]);
+    expect(strictReq.url()).toContain('strict=1');
+    await expect(input).toBeFocused();
+    await expect(dialog.getByText(/Exact search for/i)).toBeVisible();
+  });
+
+  test('resolves split/join, Indonesian aliases, cn entities, and gibberish', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en/docs/introduction', { waitUntil: 'networkidle' });
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog');
+    const input = dialog.getByRole('combobox');
+
+    await input.fill('datepicker');
+    await expect(
+      dialog.getByRole('option', { name: /Date Picker/ }).first()
+    ).toBeVisible();
+
+    await input.fill('asdfghjkl');
+    await expect(dialog.getByRole('option')).toHaveCount(0);
+    await expect(dialog.getByText(/No results for/i)).toBeVisible();
+
+    await page.goto('/id/docs/introduction', { waitUntil: 'networkidle' });
+    await page.keyboard.press('Control+k');
+    await dialog.getByRole('combobox').fill('tombol');
+    await expect(
+      dialog.getByRole('option', { name: /Button/ }).first()
+    ).toBeVisible();
+
+    await page.goto('/cn/docs/introduction', { waitUntil: 'networkidle' });
+    await page.keyboard.press('Control+k');
+    await dialog.getByRole('combobox').fill('\u5b89\u88c5');
+    await expect(dialog.getByRole('option').first()).toBeVisible();
+  });
+});
+
+test.describe('Typo banner mobile layout and axe', () => {
+  for (const preset of PRESETS) {
+    for (const theme of THEMES) {
+      test(`typo banner passes axe and fits 360x640 (${preset}, ${theme})`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 360, height: 640 });
+        await visitAs(page, preset, theme);
+        await page.goto('/en/docs/introduction', { waitUntil: 'networkidle' });
+        await page
+          .locator('#nd-subnav')
+          .getByRole('button', { name: 'Open Search' })
+          .click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('combobox').fill('butotn');
+        await expect(dialog.getByText(/Showing results for/i)).toBeVisible();
+        await expect(dialog.locator('mark').first()).toBeVisible();
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth
+          )
+        ).toBe(true);
+        const scan = await new AxeBuilder({ page })
+          .include('[role="dialog"]')
+          .analyze();
+        expect(scan.violations).toEqual([]);
+      });
+    }
+  }
+});
