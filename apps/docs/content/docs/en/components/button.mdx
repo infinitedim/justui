@@ -92,6 +92,14 @@ Widget buildAdvancedButtons(BuildContext context) {
     ],
   );
 }
+
+void _showDeleteDialog(BuildContext context) {
+  // Replace with your confirmation dialog logic.
+}
+
+void _proceedToPayment() {
+  // Replace with your checkout navigation logic.
+}
 ```
 
 ## Advanced usage
@@ -121,11 +129,25 @@ class _CheckoutActionsState extends State<CheckoutActions> {
 
   Future<void> _pay() async {
     setState(() => _paying = true);
-    await api.charge(amount: 49.00);
+    // Replace with your payment API call.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (!mounted) return;
     setState(() {
       _paying = false;
       _paid = true;
     });
+  }
+
+  void _saveDraft() {
+    // Replace with your draft-saving logic.
+  }
+
+  void _confirmDiscard() {
+    // Replace with your discard-confirmation logic.
+  }
+
+  void _openSupport() {
+    // Replace with your support link or dialog logic.
   }
 
   @override

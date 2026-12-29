@@ -114,43 +114,25 @@ bool updateShouldNotifyDependent(
   _JustThemeModel oldWidget,
   Set<JustThemeAspect> dependencies,
 ) {
-  if (dependencies.contains(JustThemeAspect.colors) &&
-      themeData.colors != oldWidget.themeData.colors) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.typography) &&
-      themeData.typography != oldWidget.themeData.typography) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.spacing) &&
-      themeData.spacing != oldWidget.themeData.spacing) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.radius) &&
-      themeData.radius != oldWidget.themeData.radius) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.shadows) &&
-      themeData.shadows != oldWidget.themeData.shadows) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.animations) &&
-      themeData.animations != oldWidget.themeData.animations) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.preset) &&
-      themeData.preset != oldWidget.themeData.preset) {
-    return true;
-  }
-  return false;
+  return dependencies.any(
+    (JustThemeAspect aspect) => switch (aspect) {
+      .colors => themeData.colors != oldWidget.themeData.colors,
+      .typography => themeData.typography != oldWidget.themeData.typography,
+      .spacing => themeData.spacing != oldWidget.themeData.spacing,
+      .radius => themeData.radius != oldWidget.themeData.radius,
+      .shadows => themeData.shadows != oldWidget.themeData.shadows,
+      .animations => themeData.animations != oldWidget.themeData.animations,
+      .preset => themeData.preset != oldWidget.themeData.preset,
+    },
+  );
 }
 ```
 
-**&#30495;&#23454;&#22330;&#26223;&#31034;&#20363;**&#65306;&#24403;&#29992;&#25143;&#23558;&#20027;&#39064;&#27169;&#24335;&#20174;&#27973;&#33394;&#20999;&#25442;&#20026;&#28145;&#33394;&#65288;&#21363; `colors` &#21457;&#29983;&#21464;&#21270;&#65289;&#26102;&#65292;&#20165;&#35835;&#21462;&#38388;&#36317;&#30340;&#32452;&#20214;&#65288;`context.justSpacing`&#65289;**&#19981;&#20250;&#37325;&#24314;**&#12290;&#21482;&#26377;&#27880;&#20876;&#20102;&#39068;&#33394;&#20381;&#36182;&#30340;&#32452;&#20214;&#65288;`context.justColors`&#65289;&#25165;&#20250;&#37325;&#24314;&#12290;&#36825;&#33021;&#22815;&#26174;&#33879;&#33410;&#30465; CPU &#28210;&#26579;&#21608;&#26399;&#65292;&#23588;&#20854;&#26159;&#22312;&#22797;&#26434;&#30340;&#32452;&#20214;&#26641;&#20013;&#12290;
+**&#30495;&#23454;&#22330;&#26223;&#31034;&#20363;**&#65306;&#24403;&#29992;&#25143;&#23558;&#20027;&#39064;&#27169;&#24335;&#20174;&#27973;&#33394;&#20999;&#25442;&#20026;&#28145;&#33394;&#65288;&#21363; `colors` &#21644; `brightness` &#21457;&#29983;&#21464;&#21270;&#65292;&#21516;&#26102;&#20063;&#20250;&#37325;&#24314; `shadows`&#65289;&#26102;&#65292;&#20165;&#35835;&#21462;&#38388;&#36317;&#30340;&#32452;&#20214;&#65288;`context.justSpacing`&#65289;**&#19981;&#20250;&#37325;&#24314;**&#12290;&#21482;&#26377;&#27880;&#20876;&#20102;&#39068;&#33394;&#20381;&#36182;&#65288;`context.justColors`&#65292;&#21253;&#25324; `context.isDarkMode`&#65289;&#25110;&#38452;&#24433;&#20381;&#36182;&#65288;`context.justShadows`&#65289;&#30340;&#32452;&#20214;&#25165;&#20250;&#37325;&#24314;&#12290;&#36825;&#33021;&#22815;&#26174;&#33879;&#33410;&#30465; CPU &#28210;&#26579;&#21608;&#26399;&#65292;&#23588;&#20854;&#26159;&#22312;&#22797;&#26434;&#30340;&#32452;&#20214;&#26641;&#20013;&#12290;
 
 ## Material &#20027;&#39064;&#32531;&#23384; [#3-&#36890;&#36807;-expando-&#24816;&#24615;&#32531;&#23384;-material-themedata]
 
-&#23613;&#31649; JustUI &#32452;&#20214;&#22312;&#26500;&#24314;&#26102;&#19981;&#30452;&#25509;&#20381;&#36182; Flutter &#20869;&#32622;&#30340; Material &#32452;&#20214;&#65292;&#20294; JustUI &#36890;&#36807; `JustThemeData` &#19978;&#30340; `.toThemeData()` &#25193;&#23637;&#26041;&#27861;&#25552;&#20379;&#20102;&#38598;&#25104;&#26725;&#26753;&#12290;
+&#23613;&#31649; JustUI &#20351;&#29992;&#33258;&#26377;&#32452;&#20214;&#32780;&#36991;&#20813;&#20381;&#36182;&#20869;&#32622;&#30340; Material &#32452;&#20214;&#65292;&#20294; `packages/core` &#20381;&#36182; `material_ui: ^1.11.0` &#20197;&#20351;&#29992; `ThemeExtension` &#21644; `Icons`&#65288;&#32780; `packages/tokens` &#27809;&#26377; `material_ui` &#36816;&#34892;&#26102;&#20381;&#36182;&#65289;&#12290;JustUI &#36824;&#36890;&#36807; `JustThemeData` &#19978;&#30340; `.toThemeData()` &#25193;&#23637;&#26041;&#27861;&#25552;&#20379;&#38598;&#25104;&#26725;&#26753;&#12290;
 
 &#22312;&#27599;&#27425;&#28210;&#26579;&#21608;&#26399;&#20013;&#37325;&#26032;&#35745;&#31639;&#20960;&#20309;&#23646;&#24615;&#12289;&#39068;&#33394;&#21644;&#35013;&#39280;&#26469;&#29983;&#25104; Material `ThemeData` &#26159;&#19968;&#39033;&#35745;&#31639;&#24320;&#38144;&#24456;&#22823;&#30340;&#25805;&#20316;&#12290;&#22240;&#27492;&#65292;JustUI &#36890;&#36807; `Expando` &#31867;&#37319;&#29992;&#22522;&#20110;**&#24369;&#24341;&#29992;**&#30340;&#24816;&#24615;&#32531;&#23384;&#25216;&#26415;&#65306;
 
@@ -158,8 +140,16 @@ bool updateShouldNotifyDependent(
 final Expando<ThemeData> _themeDataCache = Expando<ThemeData>();
 
 extension JustThemeDataMaterialExtension on JustThemeData {
-  ThemeData toThemeData() {
-    return _themeDataCache[this] ??= _buildMaterialTheme();
+  ThemeData toThemeData({
+    Iterable<ThemeExtension<dynamic>>? additionalExtensions,
+  }) {
+    if (additionalExtensions == null || additionalExtensions.isEmpty) {
+      return _themeDataCache[this] ??= _buildMaterialTheme();
+    }
+    final ThemeData base = _themeDataCache[this] ??= _buildMaterialTheme();
+    final List<ThemeExtension<dynamic>> combined =
+        base.extensions.values.toList()..addAll(additionalExtensions);
+    return base.copyWith(extensions: combined);
   }
 }
 ```

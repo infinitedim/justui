@@ -57,7 +57,7 @@ Memeriksa dan mengganti preset gaya desain visual (`default`, `neobrutalism`) pa
 - **Subperintah**:
   - `justui preset list`: Menampilkan semua preset yang tersedia di registry dan menandai preset yang aktif.
   - `justui preset info <name>`: Menampilkan komponen mana saja yang mendukung preset tertentu.
-  - `justui preset apply <name>`: Memperbarui komponen terpasang, `lib/core/theme/just_theme.dart`, dan `justui.config.yaml` ke preset target.
+  - `justui preset apply <name>`: Memperbarui `lib/core/theme/just_theme.dart`, `justui.config.yaml`, dan komponen yang sudah terpasang (jika ada) ke preset target.
 
 ### `justui list` (alias: `ls`) [#4-justui-list-alias-ls]
 
@@ -108,7 +108,6 @@ Membuat templat 4-file untuk komponen kustom lokal baru yang mematuhi standar Ju
 
 - **Argumen & Opsi**:
   - `[component_name]`: Nama komponen kustom baru kamu (misalnya `custom_card`). Jika dikosongkan, CLI akan meminta input secara interaktif.
-  - `--category <CATEGORY>`: Argumen metadata kategori opsional.
   - `--dry-run`: Pratinjau direktori target tanpa menulis file.
 - **Kegunaan**: Menghasilkan bundel struktur 4 file di `<components_dir>/<snake_name>/`:
   1. `custom_card.dart`: Widget utama yang sudah terhubung ke context aspect (`context.justColors`, `context.justSpacing`, `context.justRadius`).
@@ -120,7 +119,7 @@ Membuat templat 4-file untuk komponen kustom lokal baru yang mematuhi standar Ju
 
 Menjalankan pemeriksaan kesehatan dan lingkungan terhadap toolchain Flutter/Dart, `pubspec.yaml`, `justui.config.yaml`, direktori lokal (`components_dir`, `tokens_dir`, `shared_dir`), `dart_target`, dan keterjangkauan registry.
 
-Perintah ini juga melaporkan token dari sebelum Ink and Paper dan font bawaan yang belum terdaftar jika tipografi yang disalin memerlukan font tersebut.
+Perintah ini juga memberi peringatan jika SDK Flutter yang terdeteksi lebih lama dari `3.47.0`, serta melaporkan token dari sebelum Ink and Paper dan font bawaan yang belum terdaftar jika tipografi yang disalin memerlukan font tersebut.
 
 ### `justui upgrade` & `justui version` [#12-justui-upgrade--justui-version]
 
@@ -170,7 +169,7 @@ color_space: hsl
 dart_target: standard
 ```
 
-> Tint disimpan dalam tema Dart terang dan gelap yang dibuat di `lib/core/theme/just_theme.dart`. Pilih lewat prompt atau gunakan salah satu opsi tint di bawah.
+> Tint disimpan dalam tema Dart terang dan gelap yang dibuat di `lib/core/theme/just_theme.dart`. Pilih lewat prompt atau gunakan salah satu opsi tint di atas.
 
 ## Mekanisme Kerja Internal CLI [#2-mekanisme-kerja-internal-cli]
 

@@ -114,43 +114,25 @@ bool updateShouldNotifyDependent(
   _JustThemeModel oldWidget,
   Set<JustThemeAspect> dependencies,
 ) {
-  if (dependencies.contains(JustThemeAspect.colors) &&
-      themeData.colors != oldWidget.themeData.colors) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.typography) &&
-      themeData.typography != oldWidget.themeData.typography) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.spacing) &&
-      themeData.spacing != oldWidget.themeData.spacing) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.radius) &&
-      themeData.radius != oldWidget.themeData.radius) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.shadows) &&
-      themeData.shadows != oldWidget.themeData.shadows) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.animations) &&
-      themeData.animations != oldWidget.themeData.animations) {
-    return true;
-  }
-  if (dependencies.contains(JustThemeAspect.preset) &&
-      themeData.preset != oldWidget.themeData.preset) {
-    return true;
-  }
-  return false;
+  return dependencies.any(
+    (JustThemeAspect aspect) => switch (aspect) {
+      .colors => themeData.colors != oldWidget.themeData.colors,
+      .typography => themeData.typography != oldWidget.themeData.typography,
+      .spacing => themeData.spacing != oldWidget.themeData.spacing,
+      .radius => themeData.radius != oldWidget.themeData.radius,
+      .shadows => themeData.shadows != oldWidget.themeData.shadows,
+      .animations => themeData.animations != oldWidget.themeData.animations,
+      .preset => themeData.preset != oldWidget.themeData.preset,
+    },
+  );
 }
 ```
 
-**Real-World Scenario**: If a user switches theme mode from light to dark (changing `colors`), a widget that only consumes spacing (`context.justSpacing`) **will not be rebuilt**. Only widgets that register a dependency on colors (`context.justColors`) will be rebuilt. This saves significant CPU rendering cycles, especially on complex widget trees.
+**Real-World Scenario**: If a user switches theme mode from light to dark (changing `colors` and `brightness`, which also rebuilds `shadows`), a widget that only consumes spacing (`context.justSpacing`) **will not be rebuilt**. Only widgets that register a dependency on colors (`context.justColors`, including `context.isDarkMode`) or shadows (`context.justShadows`) will be rebuilt. This saves significant CPU rendering cycles, especially on complex widget trees.
 
 ## How Material themes are cached [#3-lazy-caching-material-themedata-via-expando]
 
-Although JustUI components are built without direct dependency on built-in Flutter Material widgets, JustUI provides an integration bridge using the `.toThemeData()` extension method on `JustThemeData`.
+Although JustUI avoids built-in Material widgets in favor of its own components, `packages/core` depends on `material_ui: ^1.11.0` for `ThemeExtension` and `Icons` (while `packages/tokens` has no `material_ui` runtime dependency). JustUI also provides an integration bridge using the `.toThemeData()` extension method on `JustThemeData`.
 
 Recalculating geometry, colors, and decorations to produce Material `ThemeData` on every render cycle is a computationally expensive process. Therefore, JustUI uses a lazy caching technique based on **weak references** through the `Expando` class:
 
@@ -158,8 +140,16 @@ Recalculating geometry, colors, and decorations to produce Material `ThemeData` 
 final Expando<ThemeData> _themeDataCache = Expando<ThemeData>();
 
 extension JustThemeDataMaterialExtension on JustThemeData {
-  ThemeData toThemeData() {
-    return _themeDataCache[this] ??= _buildMaterialTheme();
+  ThemeData toThemeData({
+    Iterable<ThemeExtension<dynamic>>? additionalExtensions,
+  }) {
+    if (additionalExtensions == null || additionalExtensions.isEmpty) {
+      return _themeDataCache[this] ??= _buildMaterialTheme();
+    }
+    final ThemeData base = _themeDataCache[this] ??= _buildMaterialTheme();
+    final List<ThemeExtension<dynamic>> combined =
+        base.extensions.values.toList()..addAll(additionalExtensions);
+    return base.copyWith(extensions: combined);
   }
 }
 ```
