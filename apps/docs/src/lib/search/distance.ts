@@ -1,7 +1,6 @@
-import {
-  MAX_HIGHLIGHT_SPANS,
-  type SearchHighlightSpan,
-} from '@/lib/search/types';
+import { computeMatchSpans } from '@/lib/search/distance-spans';
+
+export { computeMatchSpans };
 
 /** Maximum code-point length supported by the reusable Lowrance-Wagner buffer. */
 const MAX_DL_LEN = 48;
@@ -87,7 +86,6 @@ function fillDlMatrix(
   const inf = m + n + 1;
   initDlMatrix(m, n, inf);
   const da = new Map<number, number>();
-
   for (let i = 1; i <= m; i++) {
     const ai = a[i - 1] ?? 0;
     let db = 0;
@@ -98,7 +96,6 @@ function fillDlMatrix(
       const j1 = db;
       const cost = ai === bj ? 0 : 1;
       if (cost === 0) db = j;
-
       const sub = (dlBuffer[i * MATRIX_STRIDE + j] ?? inf) + cost;
       const ins = (dlBuffer[(i + 1) * MATRIX_STRIDE + j] ?? inf) + 1;
       const del = (dlBuffer[i * MATRIX_STRIDE + j + 1] ?? inf) + 1;
@@ -115,7 +112,6 @@ function fillDlMatrix(
     if (!prefixMode && rowMin > maxDist) return maxDist + 1;
     if (prefixMode && rowMin > maxDist && i === m) return maxDist + 1;
   }
-
   if (!prefixMode) {
     const dist = dlBuffer[(m + 1) * MATRIX_STRIDE + n + 1] ?? inf;
     return dist > maxDist ? maxDist + 1 : dist;
@@ -133,22 +129,24 @@ function fillDlMatrix(
  * True unrestricted Damerau-Levenshtein distance (Lowrance & Wagner 1975) with
  * unit costs (`W_I = W_D = W_S = W_T = 1`, satisfying `2 * W_T >= W_I + W_D`).
  *
- * Returns `maxDist + 1` on early bailout or when either token exceeds the
- * pre-allocated buffer cap (48 code points).
+ * Returns `maxDist + 1` on early bailout or when either token exceeds 48 cp.
  */
 export function damerauLevenshtein(
   source: string,
   target: string,
   maxDist = MAX_DL_LEN
 ): number {
+  const cap = Number.isFinite(maxDist)
+    ? Math.max(0, Math.trunc(maxDist))
+    : MAX_DL_LEN;
   if (source === target) return 0;
   const a = toCodePoints(source);
   const b = toCodePoints(target);
-  if (a.length > MAX_DL_LEN || b.length > MAX_DL_LEN) return maxDist + 1;
-  if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
-  if (a.length === 0) return b.length;
-  if (b.length === 0) return a.length;
-  return fillDlMatrix(a, b, maxDist, false);
+  if (a.length > MAX_DL_LEN || b.length > MAX_DL_LEN) return cap + 1;
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  if (a.length === 0) return b.length > cap ? cap + 1 : b.length;
+  if (b.length === 0) return a.length > cap ? cap + 1 : a.length;
+  return fillDlMatrix(a, b, cap, false);
 }
 
 /**
@@ -161,13 +159,16 @@ export function prefixDamerauLevenshtein(
   target: string,
   maxDist = MAX_DL_LEN
 ): number {
+  const cap = Number.isFinite(maxDist)
+    ? Math.max(0, Math.trunc(maxDist))
+    : MAX_DL_LEN;
   if (queryPrefix.length === 0) return 0;
   if (target.startsWith(queryPrefix)) return 0;
   const a = toCodePoints(queryPrefix);
   const b = toCodePoints(target);
-  if (a.length > MAX_DL_LEN || b.length > MAX_DL_LEN) return maxDist + 1;
-  if (a.length - b.length > maxDist) return maxDist + 1;
-  return fillDlMatrix(a, b, maxDist, true);
+  if (a.length > MAX_DL_LEN || b.length > MAX_DL_LEN) return cap + 1;
+  if (a.length - b.length > cap) return cap + 1;
+  return fillDlMatrix(a, b, cap, true);
 }
 
 function charSubPenalty(a: string, b: string): number {
@@ -199,16 +200,12 @@ export function qwertyVisualTieBreakPenalty(
   candidate: string
 ): number {
   if (query === candidate) return 0;
-  const normQ = query.replace(/rn/g, 'm');
-  const normC = candidate.replace(/rn/g, 'm');
-  if (normQ === normC) return 0.7;
-
+  if (query.replace(/rn/g, 'm') === candidate.replace(/rn/g, 'm')) return 0.7;
   const qa = Array.from(query);
   const ca = Array.from(candidate);
   const minLen = Math.min(qa.length, ca.length);
   let penalty = Math.abs(qa.length - ca.length) * 0.85;
   let i = 0;
-
   while (i < minLen) {
     const qc = qa[i] ?? '';
     const cc = ca[i] ?? '';
@@ -227,152 +224,4 @@ export function qwertyVisualTieBreakPenalty(
     i += 1;
   }
   return Number(penalty.toFixed(4));
-}
-
-function isAsciiWordChar(code: number): boolean {
-  if (code >= 0x30 && code <= 0x39) return true;
-  if (code >= 0x41 && code <= 0x5a) return true;
-  if (code >= 0x61 && code <= 0x7a) return true;
-  return code === 0x5f;
-}
-
-function isBoundaryValid(text: string, start: number, end: number): boolean {
-  const firstUnit = text.charCodeAt(start);
-  if (firstUnit > 0x7f) return true;
-  if (start > 0 && isAsciiWordChar(text.charCodeAt(start - 1))) return false;
-  const lastUnit = text.charCodeAt(end - 1);
-  if (lastUnit > 0x7f) return true;
-  if (end < text.length && isAsciiWordChar(text.charCodeAt(end))) return false;
-  return true;
-}
-
-function clampToCodePointBoundary(text: string, index: number): number {
-  const clamped = Math.max(0, Math.min(text.length, index));
-  if (clamped === 0 || clamped === text.length) return clamped;
-  const unit = text.charCodeAt(clamped);
-  const prev = text.charCodeAt(clamped - 1);
-  if (unit >= 0xdc00 && unit <= 0xdfff && prev >= 0xd800 && prev <= 0xdbff) {
-    return clamped - 1;
-  }
-  return clamped;
-}
-
-function collectTermSpans(
-  text: string,
-  lowerText: string,
-  term: string,
-  out: Array<SearchHighlightSpan>
-): void {
-  const needle = term.toLowerCase();
-  if (needle.length === 0) return;
-  let from = 0;
-  while (from <= lowerText.length - needle.length) {
-    const idx = lowerText.indexOf(needle, from);
-    if (idx === -1) break;
-    const end = idx + needle.length;
-    if (isBoundaryValid(lowerText, idx, end) || needle.length >= 4) {
-      const safeStart = clampToCodePointBoundary(text, idx);
-      const safeEnd = clampToCodePointBoundary(text, end);
-      if (safeStart < safeEnd) {
-        out.push({ start: safeStart, end: safeEnd });
-      }
-    }
-    from = idx + Math.max(1, needle.length);
-  }
-}
-
-function mergeSpans(
-  spans: ReadonlyArray<SearchHighlightSpan>,
-  maxSpans: number
-): Array<SearchHighlightSpan> {
-  if (spans.length === 0) return [];
-  const sorted = [...spans].sort((a, b) =>
-    a.start !== b.start ? a.start - b.start : b.end - a.end
-  );
-  const merged: Array<SearchHighlightSpan> = [];
-  for (const span of sorted) {
-    const last = merged[merged.length - 1];
-    if (last !== undefined && span.start <= last.end) {
-      merged[merged.length - 1] = {
-        start: last.start,
-        end: Math.max(last.end, span.end),
-      };
-    } else if (merged.length < maxSpans) {
-      merged.push(span);
-    } else {
-      break;
-    }
-  }
-  return merged;
-}
-
-/**
- * Finds safe, merged, sorted, non-overlapping UTF-16 code-unit highlight spans
- * for matched terms without dynamic `RegExp` construction. Caps output at
- * `MAX_HIGHLIGHT_SPANS` (32) and never splits surrogate pairs.
- */
-export function computeMatchSpans(
-  text: string,
-  matchedTerms: ReadonlyArray<string>,
-  maxSpans: number = MAX_HIGHLIGHT_SPANS
-): Array<SearchHighlightSpan> {
-  if (text.length === 0 || matchedTerms.length === 0 || maxSpans <= 0) {
-    return [];
-  }
-  const lowerText = text.toLowerCase();
-  if (lowerText.length !== text.length) {
-    return computeUnicodeSafeSpans(text, matchedTerms, maxSpans);
-  }
-  const uniqueTerms = [...new Set(matchedTerms)]
-    .map((term) => term.trim())
-    .filter((term) => term.length > 0)
-    .sort((a, b) => b.length - a.length);
-
-  const raw: Array<SearchHighlightSpan> = [];
-  for (const term of uniqueTerms) {
-    collectTermSpans(text, lowerText, term, raw);
-    if (raw.length >= maxSpans * 4) break;
-  }
-  return mergeSpans(raw, maxSpans);
-}
-
-function computeUnicodeSafeSpans(
-  text: string,
-  matchedTerms: ReadonlyArray<string>,
-  maxSpans: number
-): Array<SearchHighlightSpan> {
-  const uniqueLower = [...new Set(matchedTerms)]
-    .map((term) => term.trim().toLowerCase())
-    .filter((term) => term.length > 0)
-    .sort((a, b) => b.length - a.length);
-  const raw: Array<SearchHighlightSpan> = [];
-  const cpOffsets: Array<number> = [];
-  const lowerChars: Array<string> = [];
-  for (let i = 0; i < text.length;) {
-    const code = text.codePointAt(i);
-    if (code === undefined) break;
-    const width = code > 0xffff ? 2 : 1;
-    cpOffsets.push(i);
-    lowerChars.push(text.slice(i, i + width).toLowerCase());
-    i += width;
-  }
-  cpOffsets.push(text.length);
-  for (const needle of uniqueLower) {
-    const nChars = Array.from(needle);
-    for (let i = 0; i <= lowerChars.length - nChars.length; i++) {
-      let ok = true;
-      for (let j = 0; j < nChars.length; j++) {
-        if (lowerChars[i + j] !== nChars[j]) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) {
-        const start = cpOffsets[i] ?? 0;
-        const end = cpOffsets[i + nChars.length] ?? text.length;
-        if (start < end) raw.push({ start, end });
-      }
-    }
-  }
-  return mergeSpans(raw, maxSpans);
 }

@@ -915,7 +915,7 @@
       "expectedUrl": "/en/docs/components/toggle"
     },
     {
-      "id": "en-qw-toolyio",
+      "id": "en-qw-toolyip",
       "locale": "en",
       "query": "toolyip",
       "expectedUrl": "/en/docs/components/tooltip"

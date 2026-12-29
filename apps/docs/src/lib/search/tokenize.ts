@@ -1,179 +1,89 @@
-import { htmlLang } from '@/lib/helpers/i18n';
 import type { Locale } from '@/lib/types';
 import {
   containsHan,
   isHanCodePoint,
-  normalizeText,
+  normalizePunctuation,
+  normalizeQueryText,
+  stripControlAndBidiChars,
+  stripInlineCodeLangMarkers,
 } from '@/lib/search/normalize';
+import {
+  isNoTypoToken,
+  PROTECTED_NO_TYPO_TOKENS,
+  segmentHanRun,
+  stemIndonesianConservative,
+} from '@/lib/search/tokenize-stem';
 
-/**
- * Tokens that must never undergo edit-distance fuzzing or numeric splitting
- * because 1-edit changes alter meaning (`a11y`, `xs/xl`, `aa/aaa`, `v1/v2`).
- */
-export const PROTECTED_NO_TYPO_TOKENS: ReadonlySet<string> = new Set([
-  'a11y',
-  'i18n',
-  'l10n',
-  'aa',
-  'aaa',
-  'am',
-  'pm',
-  'api',
-  'aria',
-  'cli',
-  'cpu',
-  'csp',
-  'css',
-  'dir',
-  'faq',
-  'fps',
-  'hex',
-  'hsl',
-  'http',
-  'ibm',
-  'io',
-  'json',
-  'off',
-  'oklch',
-  'on',
-  'or',
-  'otp',
-  'path',
-  'pr',
-  'rtl',
-  'sdk',
-  'sha',
-  'tint',
-  'tty',
-  'ui',
-  'url',
-  'v1',
-  'v2',
-  'v3',
-  'wai',
-  'wcag',
-  'xs',
-  'sm',
-  'md',
-  'lg',
-  'xl',
-  'xxl',
-  'xxs',
-  'xxxl',
-  '2xl',
-  '3xl',
-  'px',
-  'dp',
-  'sp',
-  'ms',
-  'rem',
-  'em',
-]);
+export {
+  isNoTypoToken,
+  PROTECTED_NO_TYPO_TOKENS,
+  segmentHanRun,
+  stemIndonesianConservative,
+};
 
-/** False-prefix/suffix traps and English UI loanwords guarded from ID stemming. */
-const ID_STEM_STOP_LIST: ReadonlySet<string> = new Set([
-  'accordion',
-  'avatar',
-  'badge',
-  'beberapa',
-  'beranda',
-  'border',
-  'button',
-  'card',
-  'carousel',
-  'checkbox',
-  'color',
-  'component',
-  'components',
-  'dark',
-  'data',
-  'date',
-  'default',
-  'demo',
-  'detail',
-  'dialog',
-  'dimensi',
-  'dinamis',
-  'direction',
-  'direktori',
-  'disabled',
-  'divider',
-  'footer',
-  'hanya',
-  'header',
-  'mengapa',
-  'navigation',
-  'parameter',
-  'performa',
-  'pertama',
-  'preset',
-  'progress',
-  'radio',
-  'scroll',
-  'search',
-  'select',
-  'separator',
-  'shadow',
-  'sheet',
-  'sidebar',
-  'skeleton',
-  'slider',
-  'spacing',
-  'switch',
-  'table',
-  'terbaru',
-  'terhadap',
-  'terkait',
-  'terminal',
-  'theme',
-  'toast',
-  'toggle',
-  'token',
-  'tooltip',
-]);
-
-const PURE_NUMERIC_RE = /^\d+(?:\.\d+)?$/;
-const UNIT_NUMERIC_RE = /^\d+(?:\.\d+)?(?:px|dp|sp|ms|s|rem|em|vw|vh|xl|fr)$/;
-const HEX_COLOR_RE = /^#?[0-9a-f]{3}(?:[0-9a-f]{3}|[0-9a-f]{5})?$/;
-const VERSION_TOKEN_RE = /^v\d+(?:\.\d+)*$/;
 const DELIMITER_SPLIT_RE = /[-_./:\\]+/;
-const CASE_BOUNDARY_RE = /([a-z0-9])([A-Z])|([A-Z]+)([A-Z][a-z])/g;
-const zhSegmenterCache = new Map<string, Intl.Segmenter>();
+const MAX_CAMEL_SPLIT_LEN = 128;
+const WORD_SPLIT_RE = /[^\p{L}\p{N}_#./:-]+/u;
 
-function getZhSegmenter(locale: Locale): Intl.Segmenter | null {
-  if (locale !== 'cn') return null;
-  const bcp47 = htmlLang('cn');
-  const existing = zhSegmenterCache.get(bcp47);
-  if (existing !== undefined) return existing;
-  if (typeof Intl.Segmenter !== 'function') return null;
-  const seg = new Intl.Segmenter(bcp47, { granularity: 'word' });
-  zhSegmenterCache.set(bcp47, seg);
-  return seg;
+const LEADING_TRIM = new Set(['`', "'", '"', '(', '[']);
+const TRAILING_TRIM = new Set([
+  '`',
+  "'",
+  '"',
+  ')',
+  ']',
+  '.',
+  ',',
+  ';',
+  ':',
+  '!',
+  '?',
+]);
+
+function trimEdgePunctuation(raw: string): string {
+  let start = 0;
+  let end = raw.length;
+  while (start < end && LEADING_TRIM.has(raw.charAt(start))) start += 1;
+  while (end > start && TRAILING_TRIM.has(raw.charAt(end - 1))) end -= 1;
+  return raw.slice(start, end);
 }
 
-/**
- * Returns true when a normalized token must NOT be fuzzily edited:
- * length <= 3, Han ideographs, protected acronyms/sizes, pure numbers,
- * unit-attached numerics, hex colors, or version tokens.
- */
-export function isNoTypoToken(token: string): boolean {
+function isLowerOrDigit(code: number): boolean {
+  return (code >= 0x30 && code <= 0x39) || (code >= 0x61 && code <= 0x7a);
+}
+
+function isUpperAscii(code: number): boolean {
+  return code >= 0x41 && code <= 0x5a;
+}
+
+function isLowerAscii(code: number): boolean {
+  return code >= 0x61 && code <= 0x7a;
+}
+
+function splitCamelCaseLinear(raw: string): Array<string> {
+  if (raw.length === 0) return [];
   if (
-    token.length <= 3 ||
-    containsHan(token) ||
-    PROTECTED_NO_TYPO_TOKENS.has(token)
+    raw.length > MAX_CAMEL_SPLIT_LEN ||
+    PROTECTED_NO_TYPO_TOKENS.has(raw.toLowerCase())
   ) {
-    return true;
+    return [raw];
   }
-  if (
-    PURE_NUMERIC_RE.test(token) ||
-    UNIT_NUMERIC_RE.test(token) ||
-    VERSION_TOKEN_RE.test(token)
-  ) {
-    return true;
+  const out: Array<string> = [];
+  let start = 0;
+  for (let i = 1; i < raw.length; i++) {
+    const prev = raw.charCodeAt(i - 1);
+    const curr = raw.charCodeAt(i);
+    const next = i + 1 < raw.length ? raw.charCodeAt(i + 1) : 0;
+    const lowerToUpper = isLowerOrDigit(prev) && isUpperAscii(curr);
+    const acronymEnd =
+      isUpperAscii(prev) && isUpperAscii(curr) && isLowerAscii(next);
+    if (lowerToUpper || acronymEnd) {
+      out.push(raw.slice(start, i));
+      start = i;
+    }
   }
-  return (
-    (token.startsWith('#') && HEX_COLOR_RE.test(token)) || /^\d/.test(token)
-  );
+  out.push(raw.slice(start));
+  return out;
 }
 
 /** Joins alphanumeric parts into one lowercase key without separators. */
@@ -184,21 +94,13 @@ export function buildJoinKey(parts: ReadonlyArray<string>): string {
     .join('');
 }
 
-function splitCamelCase(raw: string): Array<string> {
-  if (PROTECTED_NO_TYPO_TOKENS.has(raw.toLowerCase())) return [raw];
-  return raw
-    .replace(CASE_BOUNDARY_RE, '$1$3 $2$4')
-    .split(/\s+/)
-    .filter(Boolean);
-}
-
 /**
- * `WordDelimiterGraph`-style identifier tokenizer: keeps exact identifier,
- * splits on delimiters (`-`, `_`, `.`, `/`, `:`) and case transitions, strips
+ * `WordDelimiterGraph`-style identifier tokenizer using strictly linear scans:
+ * keeps exact identifier, splits on delimiters and case transitions, strips
  * optional leading `--` and `Just` prefixes, and emits a concatenated join key.
  */
 export function splitIdentifierTokens(raw: string): Array<string> {
-  const cleaned = raw.replace(/^[`'"([]+|[`'")\].,;:!?]+$/g, '');
+  const cleaned = trimEdgePunctuation(raw);
   if (cleaned.length === 0) return [];
   const tokens: Array<string> = [];
   const seen = new Set<string>();
@@ -209,8 +111,12 @@ export function splitIdentifierTokens(raw: string): Array<string> {
       tokens.push(low);
     }
   };
-  const withoutDashes = cleaned.replace(/^-+/, '');
+  let dashIdx = 0;
+  while (dashIdx < cleaned.length && cleaned.charAt(dashIdx) === '-')
+    dashIdx += 1;
+  const withoutDashes = cleaned.slice(dashIdx);
   add(withoutDashes);
+
   const rawParts = withoutDashes.split(DELIMITER_SPLIT_RE).filter(Boolean);
   const subwords: Array<string> = [];
   for (const part of rawParts) {
@@ -219,7 +125,7 @@ export function splitIdentifierTokens(raw: string): Array<string> {
       add(part);
       continue;
     }
-    for (const cp of splitCamelCase(part)) {
+    for (const cp of splitCamelCaseLinear(part)) {
       subwords.push(cp.toLowerCase());
       add(cp);
     }
@@ -236,99 +142,6 @@ export function splitIdentifierTokens(raw: string): Array<string> {
     add(withoutDashes.slice(4));
   }
   return tokens;
-}
-
-/**
- * Splits a Han run using `Intl.Segmenter('zh-Hans', { granularity: 'word' })`
- * plus overlapping bigrams (when run length >= 2); unigram only if length 1.
- */
-export function segmentHanRun(
-  run: string,
-  locale: Locale = 'cn'
-): Array<string> {
-  const chars = Array.from(run);
-  if (chars.length <= 1) return chars.length === 1 ? [run] : [];
-  const out: Array<string> = [];
-  const seen = new Set<string>();
-  const add = (tok: string): void => {
-    if (tok.length > 0 && !seen.has(tok)) {
-      seen.add(tok);
-      out.push(tok);
-    }
-  };
-  const seg = getZhSegmenter(locale);
-  if (seg !== null) {
-    for (const part of seg.segment(run)) {
-      if (part.isWordLike === true) add(part.segment);
-    }
-  }
-  for (let i = 0; i < chars.length - 1; i++) {
-    const first = chars[i];
-    const second = chars[i + 1];
-    if (first !== undefined && second !== undefined) add(first + second);
-  }
-  return out;
-}
-
-function stripIdSuffix(word: string): string | null {
-  for (const suffix of ['kan', 'nya', 'an', 'i']) {
-    if (word.endsWith(suffix)) {
-      const root = word.slice(0, word.length - suffix.length);
-      if (root.length >= 4) return root;
-    }
-  }
-  return null;
-}
-
-function isVowel(ch: string): boolean {
-  return ch === 'a' || ch === 'e' || ch === 'i' || ch === 'o' || ch === 'u';
-}
-
-function stripIdPrefix(word: string): string | null {
-  const rules: ReadonlyArray<readonly [string, string]> = [
-    ['meng', ''],
-    ['meny', 's'],
-    ['men', ''],
-    ['mem', ''],
-    ['peng', ''],
-    ['peny', 's'],
-    ['pen', ''],
-    ['pem', ''],
-    ['per', ''],
-    ['ber', ''],
-    ['ter', ''],
-    ['di', ''],
-    ['me', ''],
-  ];
-  for (const [prefix, baseRestore] of rules) {
-    if (!word.startsWith(prefix)) continue;
-    const rest = word.slice(prefix.length);
-    const first = rest.charAt(0);
-    let restore = baseRestore;
-    if ((prefix === 'men' || prefix === 'pen') && isVowel(first)) restore = 't';
-    else if ((prefix === 'mem' || prefix === 'pem') && isVowel(first))
-      restore = 'p';
-    const root = restore + rest;
-    if (root.length >= 4) return root;
-  }
-  return null;
-}
-
-/**
- * Conservative Indonesian affix stemmer (Adriani et al. 2007 lineage) with
- * false-prefix/loanword protection. Always kept alongside surface tokens.
- */
-export function stemIndonesianConservative(token: string): string | null {
-  if (token.length < 6 || ID_STEM_STOP_LIST.has(token) || isNoTypoToken(token))
-    return null;
-  const afterPrefix = stripIdPrefix(token);
-  if (afterPrefix !== null && !ID_STEM_STOP_LIST.has(afterPrefix)) {
-    return stripIdSuffix(afterPrefix) ?? afterPrefix;
-  }
-  const afterSuffix = stripIdSuffix(token);
-  return afterSuffix !== null && !ID_STEM_STOP_LIST.has(afterSuffix)
-    ? afterSuffix
-    : null;
 }
 
 interface ScriptRun {
@@ -353,8 +166,9 @@ function splitScriptRuns(input: string): Array<ScriptRun> {
       currentHan = han;
     }
   }
-  if (current.length > 0 && currentHan !== null)
+  if (current.length > 0 && currentHan !== null) {
     runs.push({ isHan: currentHan, text: current });
+  }
   return runs;
 }
 
@@ -376,19 +190,32 @@ function isLooksLikeCodeIdentifier(raw: string): boolean {
   );
 }
 
+function trimEdgeDelimiters(word: string): string {
+  let start = 0;
+  let end = word.length;
+  const isDelim = (ch: string): boolean =>
+    ch === '-' || ch === '_' || ch === '.' || ch === '/' || ch === ':';
+  while (start < end && isDelim(word.charAt(start))) start += 1;
+  while (end > start && isDelim(word.charAt(end - 1))) end -= 1;
+  return word.slice(start, end);
+}
+
 function emitAsciiChunk(
   rawChunk: string,
   locale: Locale,
   out: Array<AnalyzedToken>
 ): void {
-  const words = normalizeText(rawChunk, locale)
-    .split(/[^\p{L}\p{N}_#./:-]+/u)
-    .filter(Boolean);
-  const origWords = rawChunk.split(/[^\p{L}\p{N}_#./:-]+/u).filter(Boolean);
-  for (let i = 0; i < words.length; i++) {
-    const bare = (words[i] ?? '').replace(/^[-_./:]+|[-_./:]+$/g, '');
+  const prepared = normalizePunctuation(
+    stripControlAndBidiChars(
+      stripInlineCodeLangMarkers(rawChunk),
+      true
+    ).normalize('NFKC')
+  );
+  for (const origWord of prepared
+    .split(new RegExp(WORD_SPLIT_RE.source, 'gu'))
+    .filter(Boolean)) {
+    const bare = trimEdgeDelimiters(origWord.toLowerCase());
     if (bare.length === 0) continue;
-    const origWord = origWords[i] ?? bare;
     const isCode = isLooksLikeCodeIdentifier(origWord);
     const idTokens = splitIdentifierTokens(origWord);
     const primary = isCode ? (idTokens[0] ?? bare) : bare;
@@ -426,7 +253,8 @@ function emitAsciiChunk(
 
 /**
  * Extracts normalized tokens from document text across `en`, `id`, and `cn`,
- * splitting at Han/ASCII boundaries without stemming code identifiers.
+ * splitting at Han/ASCII boundaries without stemming code identifiers or
+ * re-decoding HTML entities.
  */
 export function tokenizeText(
   raw: string,
@@ -435,10 +263,8 @@ export function tokenizeText(
   const out: Array<AnalyzedToken> = [];
   for (const run of splitScriptRuns(raw)) {
     if (run.isHan) {
-      for (const tok of segmentHanRun(
-        normalizeText(run.text, locale),
-        locale
-      )) {
+      const folded = normalizeQueryText(run.text, locale, run.text.length + 16);
+      for (const tok of segmentHanRun(folded, locale)) {
         out.push({
           term: tok,
           isDerived: false,
@@ -463,7 +289,7 @@ export interface AnalyzedQuery {
 
 /**
  * Tokenizes a sanitized user query into deduplicated ordered primary tokens
- * up to `maxTokens`, preserving the final token for `prefixLast` matching.
+ * up to `maxTokens`, never decoding HTML entities and capping NFKC expansion.
  */
 export function tokenizeQuery(
   sanitized: string,
@@ -473,7 +299,7 @@ export function tokenizeQuery(
   const primaryTokens: Array<AnalyzedToken> = [];
   const rawTokens: Array<string> = [];
   const seen = new Set<string>();
-  const phraseText = normalizeText(sanitized, locale)
+  const phraseText = normalizeQueryText(sanitized, locale)
     .replace(/\s+/g, ' ')
     .trim();
   const push = (term: string, raw: string, isHan: boolean): void => {
@@ -496,14 +322,18 @@ export function tokenizeQuery(
   for (const run of splitScriptRuns(sanitized)) {
     if (primaryTokens.length >= maxTokens) break;
     if (run.isHan) {
-      for (const tok of segmentHanRun(normalizeText(run.text, locale), locale))
+      for (const tok of segmentHanRun(
+        normalizeQueryText(run.text, locale),
+        locale
+      )) {
         push(tok, tok, true);
+      }
     } else {
       for (const rawWord of run.text
-        .split(/[^\p{L}\p{N}_#./:-]+/u)
+        .split(new RegExp(WORD_SPLIT_RE.source, 'gu'))
         .filter(Boolean)) {
         push(
-          normalizeText(rawWord, locale).replace(/^[-_./:]+|[-_./:]+$/g, ''),
+          trimEdgeDelimiters(normalizeQueryText(rawWord, locale)),
           rawWord,
           false
         );

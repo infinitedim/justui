@@ -3,7 +3,6 @@ import { MAX_QUERY_LENGTH } from '@/lib/search/types';
 
 const INLINE_CODE_LANG_RE = /\{:[a-z0-9_-]+\}/gi;
 const NUMERIC_ENTITY_RE = /&#(x[0-9a-f]{1,6}|[0-9]{1,7});/gi;
-const LATIN_DIACRITIC_RE = /[\u0300-\u036f]/g;
 const COMBINING_MARK_RE = /\p{M}/u;
 const HAN_CODE_POINT_RE = /\p{Script=Han}/u;
 
@@ -31,7 +30,6 @@ const TRAD_TO_SIMP: Readonly<Record<string, string>> = {
   '\u8907': '\u590d',
   '\u62bd': '\u62bd',
   '\u5c5c': '\u5c49',
-  '\u5c4e': '\u5c42',
   '\u5c64': '\u5c42',
   '\u5f48': '\u5f39',
   '\u8a0a': '\u8baf',
@@ -173,9 +171,11 @@ function parseNumericEntity(raw: string): number | null {
     raw.startsWith('x') || raw.startsWith('X')
       ? Number.parseInt(raw.slice(1), 16)
       : Number.parseInt(raw, 10);
-  if (!Number.isInteger(value) || value < 0 || value > 0x10ffff) return null;
+  // Reject ASCII (< 0x80) so HTML metacharacters (<, >, quotes) and CR/LF/TAB
+  // stay escaped while non-ASCII entities (e.g. Hanzi in cn MDX) decode cleanly.
+  if (!Number.isInteger(value) || value < 0x80 || value > 0x10ffff) return null;
   if (isSurrogate(value)) return null;
-  if (isControlChar(value) && !isAllowedControl(value)) return null;
+  if (isControlChar(value)) return null;
   return value;
 }
 
@@ -260,10 +260,17 @@ export function capCombiningMarks(input: string, maxMarks = 2): string {
   return out;
 }
 
+function trimTrailingLoneSurrogate(input: string): string {
+  if (input.length === 0) return input;
+  const last = input.charCodeAt(input.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? input.slice(0, -1) : input;
+}
+
 /**
  * Sanitizes a raw user search query: enforces `maxLen` before AND after NFKC
- * normalization (stopping expansion bombs like `U+FDFD`), strips controls,
- * BiDi overrides, and zero-width chars, and caps consecutive combining marks.
+ * normalization (stopping expansion bombs like `U+FDFA`), strips controls,
+ * BiDi overrides, and zero-width chars, caps consecutive combining marks, and
+ * trims any trailing lone high surrogate left by post-NFKC truncation.
  */
 export function sanitizeQuery(
   input: string,
@@ -274,7 +281,10 @@ export function sanitizeQuery(
   const cleaned = stripControlAndBidiChars(preCapped, false);
   const combiningCapped = capCombiningMarks(cleaned, 2);
   const folded = combiningCapped.normalize('NFKC');
-  const postCapped = folded.length > maxLen ? folded.slice(0, maxLen) : folded;
+  const postCapped =
+    folded.length > maxLen
+      ? trimTrailingLoneSurrogate(folded.slice(0, maxLen))
+      : folded;
   return postCapped.replace(/\s+/g, ' ').trim();
 }
 
@@ -317,38 +327,72 @@ export function stripLatinDiacritics(input: string): string {
   return out.normalize('NFC');
 }
 
-function normalizePunctuation(input: string): string {
+/** Applies curly-quote and dash folding so lockstep tokenizers stay aligned. */
+export function normalizePunctuation(input: string): string {
   return input
     .replace(/[\u2013\u2014]/g, '-')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201c\u201d]/g, '"');
 }
 
+/** Options controlling `normalizeText()` entity decoding and bounds. */
+export interface NormalizeTextOptions {
+  readonly decodeEntities?: boolean;
+  readonly keepNewlines?: boolean;
+  readonly maxLen?: number;
+}
+
 /**
- * Normalizes indexed document text or sanitized query text consistently:
- * decodes HTML numeric entities, strips `{:lang}` markers and control/BiDi
- * chars, applies bounded NFKC, folds punctuation, applies Traditional-to-
- * Simplified mapping for `cn`, strips Latin diacritics, and lowercases.
+ * Normalizes document text or query text consistently. Callers indexing text
+ * already passed through `cleanDisplayText()` should pass
+ * `{ decodeEntities: false }` to avoid double-decoding. Query callers should
+ * use `normalizeQueryText()` (which never decodes entities and bounds NFKC).
  */
-export function normalizeText(input: string, locale: Locale): string {
-  const decoded = decodeHtmlNumericEntities(input);
-  const stripped = stripInlineCodeLangMarkers(decoded);
-  const clean = capCombiningMarks(stripControlAndBidiChars(stripped, true), 2);
-  const compat = normalizePunctuation(clean.normalize('NFKC'));
+export function normalizeText(
+  input: string,
+  locale: Locale,
+  options: NormalizeTextOptions = {}
+): string {
+  const { decodeEntities = true, keepNewlines = true, maxLen } = options;
+  const source = decodeEntities ? decodeHtmlNumericEntities(input) : input;
+  const stripped = stripInlineCodeLangMarkers(source);
+  const clean = capCombiningMarks(
+    stripControlAndBidiChars(stripped, keepNewlines),
+    2
+  );
+  const compatRaw = normalizePunctuation(clean.normalize('NFKC'));
+  const compat =
+    maxLen !== undefined && compatRaw.length > maxLen
+      ? trimTrailingLoneSurrogate(compatRaw.slice(0, maxLen))
+      : compatRaw;
   const scriptFolded =
     locale === 'cn' ? foldTraditionalToSimplified(compat) : compat;
-  const noDiacritics = stripLatinDiacritics(scriptFolded);
-  return noDiacritics.toLowerCase();
+  return stripLatinDiacritics(scriptFolded).toLowerCase();
+}
+
+/**
+ * Normalizes an untrusted user query without decoding HTML entities or
+ * keeping newlines, enforcing `maxLen` after NFKC expansion.
+ */
+export function normalizeQueryText(
+  input: string,
+  locale: Locale,
+  maxLen: number = MAX_QUERY_LENGTH
+): string {
+  const preCapped = input.length > maxLen ? input.slice(0, maxLen) : input;
+  return normalizeText(preCapped, locale, {
+    decodeEntities: false,
+    keepNewlines: false,
+    maxLen,
+  });
 }
 
 /**
  * Produces clean display text for returned search snippets without stripping
- * Markdown table pipes or original casing.
+ * Markdown table pipes or original casing. Decodes only non-ASCII entities.
  */
 export function cleanDisplayText(input: string): string {
   const decoded = decodeHtmlNumericEntities(input);
   const stripped = stripInlineCodeLangMarkers(decoded);
   return capCombiningMarks(stripControlAndBidiChars(stripped, true), 2);
 }
-
-export { LATIN_DIACRITIC_RE };

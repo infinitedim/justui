@@ -52,7 +52,12 @@ export interface SearchHighlightSpan {
   readonly end: number;
 }
 
-/** Result item returned by `/api/search` (compatible with Fumadocs `SortedResult`). */
+/**
+ * Result item returned by `/api/search` (compatible with Fumadocs `SortedResult`).
+ *
+ * Security note: `content` is untrusted plain text (never feed into HTML or
+ * Markdown parsers such as `dangerouslySetInnerHTML` or `micromark`).
+ */
 export interface SearchHitItem {
   readonly id: string;
   readonly url: string;
@@ -66,7 +71,12 @@ export interface SearchHitItem {
   readonly score: number;
 }
 
-/** Envelope returned by `/api/search?format=v2`. */
+/**
+ * Envelope returned by `/api/search?format=v2`.
+ *
+ * Security note: `query`, `correctedQuery`, and `suggestion` are untrusted
+ * plain text; always render them via React text nodes, never raw HTML.
+ */
 export interface SearchV2Response {
   readonly query: string;
   readonly correctedQuery: string | null;

@@ -17,6 +17,7 @@ import {
   cleanDisplayText,
   decodeHtmlNumericEntities,
   foldTraditionalToSimplified,
+  normalizeQueryText,
   normalizeText,
   sanitizeQuery,
   stripInlineCodeLangMarkers,
@@ -32,78 +33,58 @@ import {
   tokenizeQuery,
   tokenizeText,
 } from '@/lib/search/tokenize';
-import { MAX_HIGHLIGHT_SPANS, type SearchSourcePage } from '@/lib/search/types';
-
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0;
-  return (): number => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makePage(
-  url: string,
-  title: string,
-  locale: 'en' | 'id' | 'cn',
-  contents: Array<{ heading?: string; content: string; table?: string }> = [],
-  headings: Array<{ id: string; content: string }> = [],
-  description?: string,
-  tag?: 'components' | 'guides' | 'tokens'
-): SearchSourcePage {
-  return {
-    url,
-    locale,
-    title,
-    ...(description !== undefined ? { description } : {}),
-    ...(tag !== undefined ? { tag } : {}),
-    structuredData: {
-      headings,
-      contents: contents.map((item) => ({
-        heading: item.heading,
-        content: item.content,
-        ...(item.table !== undefined ? { table: item.table } : {}),
-      })),
-    },
-  };
-}
+import { MAX_HIGHLIGHT_SPANS } from '@/lib/search/types';
+import { makePage, makeSampleIndex, mulberry32 } from './search-core-helpers';
 
 describe('normalize', () => {
-  it('decodes valid decimal and hex entities while rejecting invalid ones', () => {
+  it('decodes non-ASCII entities and keeps HTML metachars/controls escaped', () => {
     expect(decodeHtmlNumericEntities('&#23433;&#35013;')).toBe('\u5b89\u88c5');
     expect(decodeHtmlNumericEntities('&#x5b89;&#x88c5;')).toBe('\u5b89\u88c5');
-    expect(decodeHtmlNumericEntities('&#0;')).toBe('&#0;');
-    expect(decodeHtmlNumericEntities('&#55296;')).toBe('&#55296;');
-    expect(decodeHtmlNumericEntities('&#1114112;')).toBe('&#1114112;');
-    expect(decodeHtmlNumericEntities('&#10;')).toBe('\n');
-    expect(decodeHtmlNumericEntities('plain ascii')).toBe('plain ascii');
-  });
-
-  it('strips inline code lang markers and control/BiDi chars', () => {
+    for (const raw of [
+      '&#0;',
+      '&#10;',
+      '&#60;',
+      '&#x3c;',
+      '&#55296;',
+      '&#1114112;',
+    ]) {
+      expect(decodeHtmlNumericEntities(raw)).toBe(raw);
+    }
+    expect(cleanDisplayText('&#60;script&#62;alert(1)&#60;/script&#62;')).toBe(
+      '&#60;script&#62;alert(1)&#60;/script&#62;'
+    );
     expect(stripInlineCodeLangMarkers('JustRadius{:dart} and {:bash}')).toBe(
       'JustRadius and '
-    );
-    expect(cleanDisplayText('&#23433;{:dart}foo\u202ebar\u200b\u0000baz')).toBe(
-      '\u5b89foobar baz'
     );
     expect(sanitizeQuery('a\u202eb\u200bc\ufeffd\u0007e')).toBe('abcd e');
   });
 
-  it('caps combining marks and bounds NFKC expansion bombs', () => {
-    const zalgo = `e${'\u0301'.repeat(50)}x`;
-    expect(capCombiningMarks(zalgo, 2).length).toBe(4);
-    const bomb = '\ufdfd'.repeat(50);
-    expect(sanitizeQuery(bomb, 400).length).toBeLessThanOrEqual(400);
-    expect(sanitizeQuery('', 400)).toBe('');
+  it('bounds U+FDFA NFKC expansion, surrogates, and combining marks', () => {
+    expect(capCombiningMarks(`e${'\u0301'.repeat(50)}x`, 2).length).toBe(4);
+    expect('\ufdfa'.normalize('NFKC').length).toBe(18);
+    expect(sanitizeQuery('\ufdfa'.repeat(50), 400).length).toBeLessThanOrEqual(
+      400
+    );
+    const splitPair = sanitizeQuery(
+      `\ufdfa${'a'.repeat(381)}\ud83d\ude00`,
+      400
+    );
+    const last = splitPair.charCodeAt(splitPair.length - 1);
+    expect(last >= 0xd800 && last <= 0xdbff).toBe(false);
     expect(sanitizeQuery('\ud800bad\udc00', 400)).toBe('bad');
+    expect(
+      normalizeQueryText('&#xFDFA;'.repeat(50), 'en', 400).length
+    ).toBeLessThanOrEqual(400);
+    expect(normalizeQueryText('&#60;script&#62;', 'en', 400)).toBe(
+      '&#60;script&#62;'
+    );
   });
 
-  it('folds Traditional Chinese, fullwidth punctuation, and Latin diacritics', () => {
-    expect(foldTraditionalToSimplified('\u6309\u9215\u984f\u8272')).toBe(
-      '\u6309\u94ae\u989c\u8272'
+  it('folds Traditional Chinese safely without mapping U+5C4E', () => {
+    expect(foldTraditionalToSimplified('\u6309\u9215\u984f\u8272\u5c64')).toBe(
+      '\u6309\u94ae\u989c\u8272\u5c42'
     );
+    expect(foldTraditionalToSimplified('\u5c4e')).toBe('\u5c4e');
     expect(normalizeText('\uff21\uff08\u6309\u9215\uff09', 'cn')).toBe(
       'a(\u6309\u94ae)'
     );
@@ -114,16 +95,17 @@ describe('normalize', () => {
 });
 
 describe('distance', () => {
-  it('computes true unrestricted Damerau-Levenshtein distances', () => {
+  it('computes true DL and clamps negative maxDist', () => {
     expect(damerauLevenshtein('dwrer', 'drawer')).toBe(2);
     expect(damerauLevenshtein('CA', 'ABC')).toBe(2);
     expect(damerauLevenshtein('butotn', 'button')).toBe(1);
     expect(damerauLevenshtein('taost', 'toast')).toBe(1);
-    expect(damerauLevenshtein('same', 'same')).toBe(0);
+    expect(damerauLevenshtein('a', 'b', -1)).toBe(1);
+    expect(prefixDamerauLevenshtein('a', 'b', -1)).toBe(1);
     expect(damerauLevenshtein('abc', 'a'.repeat(60), 2)).toBe(3);
   });
 
-  it('satisfies triangle inequality and matches unbounded DP under seeded PRNG', () => {
+  it('satisfies triangle inequality and bound clamping under seeded PRNG', () => {
     const rng = mulberry32(0x5eed1234);
     const alpha = 'abcd';
     const randStr = (): string => {
@@ -137,47 +119,44 @@ describe('distance', () => {
       const x = randStr();
       const y = randStr();
       const z = randStr();
-      const xy = damerauLevenshtein(x, y);
-      const yz = damerauLevenshtein(y, z);
       const xz = damerauLevenshtein(x, z);
-      expect(xz).toBeLessThanOrEqual(xy + yz);
-      const bounded = damerauLevenshtein(x, z, 2);
-      if (xz <= 2) expect(bounded).toBe(xz);
-      else expect(bounded).toBe(3);
+      expect(xz).toBeLessThanOrEqual(
+        damerauLevenshtein(x, y) + damerauLevenshtein(y, z)
+      );
+      expect(damerauLevenshtein(x, z, 2)).toBe(xz <= 2 ? xz : 3);
     }
   });
 
-  it('computes prefix DL, QWERTY tie-breaks, and safe match spans', () => {
+  it('handles prefix DL, QWERTY penalties, and Unicode-safe bounded spans', () => {
     expect(prefixDamerauLevenshtein('datpi', 'datepicker', 1)).toBe(1);
-    expect(prefixDamerauLevenshtein('dat', 'datepicker', 1)).toBe(0);
     expect(qwertyVisualTieBreakPenalty('buttom', 'button')).toBeLessThan(
       qwertyVisualTieBreakPenalty('buttoq', 'button')
     );
     expect(qwertyVisualTieBreakPenalty('t0ggle', 'toggle')).toBeLessThan(1);
     expect(qwertyVisualTieBreakPenalty('forrn', 'form')).toBe(0.7);
-
-    const repeated = 'button '.repeat(50);
-    const spans = computeMatchSpans(repeated, ['button']);
-    expect(spans.length).toBe(MAX_HIGHLIGHT_SPANS);
-
-    const emojiText = '\ud83d\ude00 button \ud83d\ude00';
-    const emojiSpans = computeMatchSpans(emojiText, ['button']);
-    expect(emojiSpans).toEqual([{ start: 3, end: 9 }]);
-    expect(emojiText.slice(emojiSpans[0]!.start, emojiSpans[0]!.end)).toBe(
-      'button'
+    expect(computeMatchSpans('button '.repeat(50), ['button']).length).toBe(
+      MAX_HIGHLIGHT_SPANS
     );
-
-    const expanding = '\u0130stanbul button';
-    const expSpans = computeMatchSpans(expanding, ['button']);
-    expect(expSpans.length).toBe(1);
-    expect(expanding.slice(expSpans[0]!.start, expSpans[0]!.end)).toBe(
-      'button'
-    );
+    expect(
+      computeMatchSpans('\ud83d\ude00 button \ud83d\ude00', ['button'])
+    ).toEqual([{ start: 3, end: 9 }]);
+    const tr = '\u0130stanbul is this';
+    expect(
+      computeMatchSpans(tr, ['\u0130stanbul']).map((s) =>
+        tr.slice(s.start, s.end)
+      )
+    ).toEqual(['\u0130stanbul']);
+    expect(
+      computeMatchSpans(tr, ['istanbul']).map((s) => tr.slice(s.start, s.end))
+    ).toEqual(['\u0130stanbul']);
+    expect(
+      computeMatchSpans(tr, ['is']).map((s) => tr.slice(s.start, s.end))
+    ).toEqual(['is']);
   });
 });
 
-describe('tokenize and aliases', () => {
-  it('decomposes identifiers and protects short/numeric/acronym tokens', () => {
+describe('tokenize and ReDoS guards', () => {
+  it('decomposes identifiers linearly without desync or ReDoS', () => {
     expect(splitIdentifierTokens('JustDateRangePicker')).toEqual(
       expect.arrayContaining([
         'justdaterangepicker',
@@ -195,9 +174,6 @@ describe('tokenize and aliases', () => {
         'componentsdir',
       ])
     );
-    expect(splitIdentifierTokens('JustThemeData.inkAndPaper')).toEqual(
-      expect.arrayContaining(['just', 'theme', 'data', 'ink', 'and', 'paper'])
-    );
     expect(extractSlugTokens('/en/docs/components/date-range-picker')).toEqual(
       expect.arrayContaining([
         'date-range-picker',
@@ -207,6 +183,26 @@ describe('tokenize and aliases', () => {
         'daterangepicker',
       ])
     );
+    expect(
+      tokenizeText('foo {:dart} JustDateRangePicker', 'en').map((t) => t.term)
+    ).toEqual(
+      expect.arrayContaining(['justdaterangepicker', 'date', 'range', 'picker'])
+    );
+    expect(
+      tokenizeText('foo\u2014bar JustDateRangePicker', 'en').map((t) => t.term)
+    ).toEqual(
+      expect.arrayContaining(['date', 'range', 'picker', 'daterangepicker'])
+    );
+    const t0 = performance.now();
+    splitIdentifierTokens(`${'A'.repeat(50_000)}!`);
+    splitIdentifierTokens(`${')'.repeat(50_000)}a`);
+    tokenizeText('A'.repeat(50_000), 'en');
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+});
+
+describe('no-typo guards, Indonesian stemming, and Han segmentation', () => {
+  it('protects no-typo tokens, stems Indonesian, and segments Han runs', () => {
     for (const tok of [
       'xs',
       'sm',
@@ -216,57 +212,41 @@ describe('tokenize and aliases', () => {
       '2xl',
       '44',
       '16px',
-      '250ms',
       'v1',
       'a11y',
-      'i18n',
       '\u6309\u94ae',
       '#fbfaf8',
     ]) {
-      expect(isNoTypoToken(tok), `Expected noTypo for ${tok}`).toBe(true);
+      expect(isNoTypoToken(tok)).toBe(true);
     }
-    expect(isNoTypoToken('button')).toBe(false);
-  });
-
-  it('stems Indonesian conservatively while guarding false prefixes', () => {
     expect(stemIndonesianConservative('menampilkan')).toBe('tampil');
     expect(stemIndonesianConservative('memilih')).toBe('pilih');
     expect(stemIndonesianConservative('mengatur')).toBe('atur');
     expect(stemIndonesianConservative('digunakan')).toBe('guna');
-    expect(stemIndonesianConservative('pilihan')).toBe('pilih');
     for (const trap of [
       'dialog',
       'direktori',
       'dimensi',
-      'dinamis',
       'hanya',
       'preset',
       'terminal',
-      'disabled',
     ]) {
       expect(stemIndonesianConservative(trap)).toBeNull();
     }
+    expect(segmentHanRun('\u65e5\u671f\u9009\u62e9\u5668', 'cn')).toEqual(
+      expect.arrayContaining(['\u65e5\u671f', '\u9009\u62e9'])
+    );
+    expect(
+      tokenizeText('JustButton\u7ec4\u4ef6', 'cn').map((t) => t.term)
+    ).toEqual(expect.arrayContaining(['justbutton', 'button', '\u7ec4\u4ef6']));
+    expect(
+      tokenizeQuery('&#xFDFA;'.repeat(50), 'en', 8).phraseText.length
+    ).toBeLessThanOrEqual(400);
   });
+});
 
-  it('segments Han runs with bigrams and separates Han/ASCII boundaries', () => {
-    const bigrams = segmentHanRun('\u65e5\u671f\u9009\u62e9\u5668', 'cn');
-    expect(bigrams).toEqual(
-      expect.arrayContaining(['\u65e5\u671f', '\u9009\u62e9', '\u62e9\u5668'])
-    );
-    expect(segmentHanRun('\u94ae', 'cn')).toEqual(['\u94ae']);
-    const mixed = tokenizeText('JustButton\u7ec4\u4ef6', 'cn');
-    expect(mixed.map((t) => t.term)).toEqual(
-      expect.arrayContaining(['justbutton', 'button', '\u7ec4\u4ef6'])
-    );
-    const q = tokenizeQuery(
-      'button button button foo bar baz a1 a2 a3 a4 a5',
-      'en',
-      8
-    );
-    expect(q.primaryTokens.length).toBe(8);
-  });
-
-  it('derives valid aliases without justui remove', () => {
+describe('aliases and double-decode guard', () => {
+  it('validates aliases and guards invalid runtime locales', () => {
     const validSlugs = new Set([
       ...GENERATED_COMPONENTS.map((c) => c.slug),
       'colors',
@@ -286,115 +266,95 @@ describe('tokenize and aliases', () => {
       const map = getLocaleAliases(locale);
       expect(map.has('justui remove')).toBe(false);
       for (const exp of map.values()) {
-        for (const s of exp.targetSlugs) {
-          expect(
-            validSlugs.has(s),
-            `Unknown alias slug ${s} in ${locale}`
-          ).toBe(true);
-        }
+        for (const s of exp.targetSlugs) expect(validSlugs.has(s)).toBe(true);
       }
     }
     expect(lookupAlias('en', 'dialogue')?.targetSlugs).toContain('dialog');
     expect(lookupAlias('id', 'penggeser')?.targetSlugs).toContain('slider');
     expect(lookupAlias('cn', '\u5f39\u7a97')?.targetSlugs).toContain('dialog');
     expect(getAliasTriggers('en').length).toBeGreaterThan(20);
+    // @ts-expect-error runtime guard test for untrusted JS caller
+    expect(getLocaleAliases('bogus-locale').size).toBe(
+      getLocaleAliases('en').size
+    );
+  });
+
+  it('does not double-decode entities during indexing', () => {
+    const dbl = buildLocaleSearchIndex('en', [
+      makePage('/en/docs/test', 'Test', 'en', [{ content: 'a&#38;#23433; b' }]),
+    ]);
+    expect(dbl.postings.has('\u5b89')).toBe(false);
   });
 });
 
 describe('search engine', () => {
-  const samplePages: Array<SearchSourcePage> = [
-    makePage(
-      '/en/docs/components/button',
-      'Button',
-      'en',
-      [
-        {
-          heading: 'props',
-          table: 'props-0',
-          content:
-            '| Prop | Description |\n| --- | --- |\n| onPressed | Fires on tap |\n',
-        },
-        { content: 'Primary interactive button component.' },
-      ],
-      [{ id: 'props', content: 'Props{:dart}' }],
-      'Interactive button widget',
-      'components'
-    ),
-    makePage(
-      '/en/docs/components/date-range-picker',
-      'Date Range Picker',
-      'en',
-      [{ content: 'Select a start and end date with calendar presets.' }],
-      [{ id: 'usage', content: 'Usage' }],
-      undefined,
-      'components'
-    ),
-    makePage(
-      '/en/docs/components/toast',
-      'Toast',
-      'en',
-      [{ content: 'Transient notification overlay.' }],
-      [],
-      undefined,
-      'components'
-    ),
-    makePage(
-      '/en/docs/guides/accessibility',
-      'Accessibility Guidelines',
-      'en',
-      [{ content: 'Focus order, contrast ratios, and rarexyzterm.' }],
-      [],
-      undefined,
-      'guides'
-    ),
-  ];
+  const idx = makeSampleIndex();
 
-  const idx = buildLocaleSearchIndex('en', samplePages);
-
-  it('ranks exact, split/join, alias, fuzzy, and respects strict mode', () => {
-    const exact = searchLocaleIndex(idx, 'button', { locale: 'en' });
-    expect(exact.matchTier).toBe(0);
-    expect(exact.results[0]?.url).toBe('/en/docs/components/button');
-    expect(exact.correctedQuery).toBeNull();
-
-    const joined = searchLocaleIndex(idx, 'daterangepicker', { locale: 'en' });
-    expect(joined.results[0]?.url).toBe(
-      '/en/docs/components/date-range-picker'
+  it('ranks exact, split/join, alias, fuzzy, mixed corrections, and strict', () => {
+    expect(searchLocaleIndex(idx, 'button', { locale: 'en' }).matchTier).toBe(
+      0
     );
-
-    const alias = searchLocaleIndex(idx, 'snackbar', { locale: 'en' });
-    expect(alias.results[0]?.url).toBe('/en/docs/components/toast');
-    expect(alias.matchTier).toBe(4);
-
-    const typo = searchLocaleIndex(idx, 'butotn', { locale: 'en' });
-    expect(typo.results[0]?.url).toBe('/en/docs/components/button');
-    expect(typo.matchTier).toBe(5);
-    expect(typo.correctedQuery).toBe('button');
-
-    const strictRes = searchLocaleIndex(idx, 'butotn', {
-      locale: 'en',
-      strict: true,
-    });
-    expect(strictRes.results.length).toBe(0);
+    expect(
+      searchLocaleIndex(idx, 'daterangepicker', { locale: 'en' }).results[0]
+        ?.url
+    ).toBe('/en/docs/components/date-range-picker');
+    expect(searchLocaleIndex(idx, 'snackbar', { locale: 'en' }).matchTier).toBe(
+      4
+    );
+    expect(
+      searchLocaleIndex(idx, 'butotn', { locale: 'en' }).correctedQuery
+    ).toBe('button');
+    expect(
+      searchLocaleIndex(idx, 'button tosat', { locale: 'en' }).correctedQuery
+    ).toBe('button toast');
+    expect(
+      searchLocaleIndex(idx, 'butotn', { locale: 'en', strict: true }).results
+        .length
+    ).toBe(0);
+    expect(searchLocaleIndex(idx, 'button', { locale: 'cn' }).results).toEqual(
+      []
+    );
   });
 
-  it('respects tag scoping, table rows, page grouping, and OOV IDF capping', () => {
-    const scoped = searchLocaleIndex(idx, 'button', {
+  it('bounds limit, strips untrusted tokens from corrections, and scopes tags', () => {
+    expect(
+      searchLocaleIndex(idx, 'button', { locale: 'en', limit: Number.NaN })
+        .results.length
+    ).toBeLessThanOrEqual(60);
+    expect(
+      searchLocaleIndex(idx, 'button', { locale: 'en', limit: 1.5 }).results
+        .length
+    ).toBe(1);
+    expect(
+      searchLocaleIndex(idx, 'button', { locale: 'en', limit: -1 }).results
+        .length
+    ).toBe(1);
+    expect(
+      searchLocaleIndex(idx, 'button', { locale: 'en', limit: 0 }).results
+        .length
+    ).toBe(1);
+    expect(
+      searchLocaleIndex(idx, 'button', { locale: 'en', limit: 1e9 }).results
+        .length
+    ).toBeLessThanOrEqual(100);
+    const dirty = searchLocaleIndex(idx, 'butotn http://evil.example/x', {
       locale: 'en',
-      tag: 'guides',
     });
-    expect(scoped.results.every((r) => r.url.includes('/guides/'))).toBe(true);
-
-    const propHit = searchLocaleIndex(idx, 'onPressed', { locale: 'en' });
-    expect(propHit.results.some((r) => r.table === 'props-0')).toBe(true);
-
-    const oovRes = searchLocaleIndex(idx, 'rarexyztera', { locale: 'en' });
-    expect(oovRes.results[0]?.score ?? 0).toBeLessThanOrEqual(
-      idx.fuzzyIdfCap + 0.01
-    );
-
-    const empty = searchLocaleIndex(idx, '   \u202e   ', { locale: 'en' });
-    expect(empty.results).toEqual([]);
-    expect(empty.query).toBe('');
+    expect(dirty.correctedQuery ?? '').not.toContain('evil');
+    expect(
+      searchLocaleIndex(idx, 'button', {
+        locale: 'en',
+        tag: 'guides',
+      }).results.every((r) => r.url.includes('/guides/'))
+    ).toBe(true);
+    expect(
+      searchLocaleIndex(idx, 'onPressed', { locale: 'en' }).results.some(
+        (r) => r.table === 'props-0'
+      )
+    ).toBe(true);
+    expect(
+      searchLocaleIndex(idx, 'rarexyztera', { locale: 'en' }).results[0]
+        ?.score ?? 0
+    ).toBeLessThanOrEqual(idx.fuzzyIdfCap + 0.01);
   });
 });

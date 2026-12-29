@@ -1,4 +1,5 @@
 import { GENERATED_COMPONENTS } from '@/lib/components.generated';
+import { isLocale } from '@/lib/helpers/i18n';
 import type { Locale } from '@/lib/types';
 import { buildJoinKey, splitIdentifierTokens } from '@/lib/search/tokenize';
 
@@ -224,10 +225,11 @@ const aliasCache = new Map<Locale, ReadonlyMap<string, AliasExpansion>>();
 export function getLocaleAliases(
   locale: Locale
 ): ReadonlyMap<string, AliasExpansion> {
-  const cached = aliasCache.get(locale);
+  const safeLocale: Locale = isLocale(locale) ? locale : 'en';
+  const cached = aliasCache.get(safeLocale);
   if (cached !== undefined) return cached;
-  const built = buildLocaleAliasMap(locale);
-  aliasCache.set(locale, built);
+  const built = buildLocaleAliasMap(safeLocale);
+  aliasCache.set(safeLocale, built);
   return built;
 }
 
