@@ -14,7 +14,7 @@ Edit the label, switch presets and open the Dart code to see what changed.
 ## What goes into your app [#core-design-principles]
 
 - **Component source.** Run `justui add button` to copy the Dart files for JustButton into your project. Edit the layout and behavior in your editor.
-- **Minimal Dependency Footprint**: Targeting Flutter 3.50's decoupled Material package, `just_ui_core` depends on `material_ui` (`^1.11.0`) and `just_ui_tokens` keeps `material_ui` in `dev_dependencies` only. Neither package pulls in other third-party `pub.dev` runtime dependencies.
+- **Minimal Dependency Footprint**: Requires Flutter `>= 3.47.0` (the `material_ui` `^1.11.0` minimum floor). Docs snippets target Flutter `3.50+` with `package:material_ui/material_ui.dart`; the CLI auto-rewrites imports to `package:flutter/material.dart` for Flutter &lt; 3.50 or projects without `material_ui`. `just_ui_core` depends on `material_ui` (`^1.11.0`) and `just_ui_tokens` keeps `material_ui` in `dev_dependencies` only, with no other direct `pub.dev` runtime dependencies.
 - **Ink and Paper Identity**: All components share warm monochrome semantic color roles, `Plus Jakarta Sans` for UI and prose, and `IBM Plex Mono` for code, token names, and commands.
 - **Two Visual Presets**: Switch between `default` (1.0 dp subtle borders, rounded corners, soft ink shadows, scale press) and `neobrutalism` (2.5 dp ink borders, sharp corners, solid offset shadows, translate press) through the same `JustPresetTokens` contract.
 

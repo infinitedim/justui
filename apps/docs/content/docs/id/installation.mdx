@@ -28,11 +28,15 @@ irm https://justui-dev.vercel.app/install.ps1 | iex
 
 ## 2. Cek versi
 
+Di macOS dan Linux, `install.sh` memasang `justui` ke `~/.local/bin` lalu mencetak baris `export PATH=...` untuk kamu tambahkan sendiri ke profil shell (skrip tidak mengedit file profil shell). Di Windows, `install.ps1` menambahkan direktori instalasi ke User `PATH` kamu.
+
 Jalankan perintah ini di terminal baru untuk melihat versi CLI.
 
 ```bash
 justui --version
 ```
+
+`justui --version` juga memeriksa rilis terbaru di GitHub kecuali `JUSTUI_OFFLINE=1` diatur.
 
 ## 3. Siapkan proyek [#langkah-2-inisialisasi-proyek]
 
@@ -62,8 +66,9 @@ CLI mendaftarkan Plus Jakarta Sans dan IBM Plex Mono dari `assets/fonts/` di `pu
   'package:proyek_kamu/core/just_ui_core.dart';`).
 </Callout>
 
-<Callout title="Flutter 3.50+ & Impor material_ui" type="info">
-  Contoh kode di dokumentasi menargetkan Flutter 3.50+
+<Callout title="Minimum Flutter 3.47+ & Impor material_ui 3.50+" type="info">
+  JustUI membutuhkan Flutter `>= 3.47.0` (batas minimum `material_ui`
+  `^1.11.0`). Contoh kode di dokumentasi menargetkan Flutter 3.50+
   (`package:flutter/widgets.dart` untuk kode bebas Material dan
   `package:material_ui/material_ui.dart` saat ikon atau widget Material
   dipakai). CLI `justui` otomatis menulis ulang impor komponen ke

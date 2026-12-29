@@ -43,11 +43,11 @@ Initializes the basic JustUI configuration, local tokens/core files, and bootstr
 Downloads components and copies their source code directly to your local folder.
 
 - **Arguments & Options**:
-  - `[components...]`: Space-separated component names (for example: `justui add button input`). If omitted (without `--all`), the CLI displays an interactive prompt to select components.
+  - `[components...]`: Space-separated component names (for example: `justui add button input`). If omitted (without `--all`), the CLI opens an interactive prompt in a TTY. Passing `-y` or `--overwrite` without component names requires `--all` (otherwise the CLI exits with code `2`).
   - `--dry-run`: Preview component addition without writing files to disk.
-  - `--diff`: Display file diffs before applying changes.
+  - `--diff`: Preview component addition with file diffs and no writes (alias: `--show-diff`).
   - `--all`: Add all available components from the registry.
-  - `--overwrite`: Overwrite existing local components without prompting.
+  - `--overwrite`: Overwrite existing local components (including locally modified files, creating a `.bak` backup before overwriting) without prompting.
 - **Usage**: Recursively copies component files along with their dependencies, applies import rewriting, registers `ThemeExtension`s where needed, and updates `pubspec.yaml`.
 
 ### `justui preset` [#3-justui-preset]

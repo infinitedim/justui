@@ -14,7 +14,7 @@ Ubah label, ganti preset, lalu buka kode Dart untuk melihat perubahannya.
 ## Isi proyek setelah instalasi [#prinsip-desain-utama]
 
 - **Kode komponen.** Jalankan `justui add button` untuk menyalin file Dart JustButton ke proyek kamu. Kamu bisa mengubah tampilan dan perilakunya langsung di editor.
-- **Ketergantungan Minimal**: Mengikuti pemisahan package Material di Flutter 3.50, `just_ui_core` bergantung pada `material_ui` (`^1.11.0`), sementara `just_ui_tokens` hanya menaruh `material_ui` di `dev_dependencies`. Keduanya tidak memakai dependensi runtime `pub.dev` pihak ketiga lainnya.
+- **Ketergantungan Minimal**: Membutuhkan Flutter `>= 3.47.0` (batas minimum `material_ui` `^1.11.0`). Contoh kode di dokumentasi menargetkan Flutter `3.50+` dengan `package:material_ui/material_ui.dart`; CLI otomatis menulis ulang import ke `package:flutter/material.dart` untuk Flutter &lt; 3.50 atau proyek tanpa `material_ui`. `just_ui_core` bergantung pada `material_ui` (`^1.11.0`) dan `just_ui_tokens` hanya menaruh `material_ui` di `dev_dependencies`, tanpa dependensi runtime langsung `pub.dev` lainnya.
 - **Identitas Ink and Paper**: Semua komponen berbagi role warna monokrom hangat, `Plus Jakarta Sans` untuk antarmuka dan teks, serta `IBM Plex Mono` untuk kode, nama token, dan perintah.
 - **Dua Preset Visual**: Beralih antara `default` (border halus 1.0 dp, sudut membulat, bayangan tinta lembut, efek tekan skala) dan `neobrutalism` (border tinta 2.5 dp, sudut tajam, bayangan offset solid, efek tekan geser) lewat kontrak `JustPresetTokens` yang sama.
 

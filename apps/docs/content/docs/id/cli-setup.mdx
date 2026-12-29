@@ -43,11 +43,11 @@ Menginisialisasi konfigurasi dasar JustUI, file lokal tokens/core, dan tema awal
 Mengunduh komponen dan menyalin kode sumbernya langsung ke folder lokal kamu.
 
 - **Argumen & Opsi**:
-  - `[components...]`: Daftar nama komponen (dipisahkan spasi, misal: `justui add button input`). Jika dibiarkan kosong (tanpa `--all`), CLI akan memunculkan prompt interaktif untuk memilih komponen.
+  - `[components...]`: Daftar nama komponen (dipisahkan spasi, misal: `justui add button input`). Jika dikosongkan (tanpa `--all`), CLI membuka prompt interaktif di TTY. Menjalankan `-y` atau `--overwrite` tanpa nama komponen wajib disertai `--all` (kalau tidak, CLI keluar dengan kode `2`).
   - `--dry-run`: Pratinjau penambahan komponen tanpa menulis file ke disk.
-  - `--diff`: Menampilkan diff file sebelum menerapkan perubahan.
+  - `--diff`: Pratinjau penambahan komponen dengan menampilkan diff file tanpa menulis file (alias: `--show-diff`).
   - `--all`: Menambahkan semua komponen yang tersedia di registry.
-  - `--overwrite`: Menimpa komponen lokal yang sudah ada tanpa konfirmasi.
+  - `--overwrite`: Menimpa komponen lokal yang sudah ada (termasuk file yang dimodifikasi lokal, dengan membuat backup `.bak` sebelum menimpa) tanpa konfirmasi.
 - **Kegunaan**: Menyalin berkas komponen secara rekursif beserta dependensinya, menerapkan import rewriting, mendaftarkan `ThemeExtension` bila ada, dan memperbarui `pubspec.yaml`.
 
 ### `justui preset` [#3-justui-preset]

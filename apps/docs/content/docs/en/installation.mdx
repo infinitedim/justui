@@ -28,11 +28,15 @@ irm https://justui-dev.vercel.app/install.ps1 | iex
 
 ## 2. Check the version
 
+On macOS and Linux, `install.sh` installs `justui` to `~/.local/bin` and prints an `export PATH=...` line for you to add to your shell profile manually (it does not edit shell profile files). On Windows, `install.ps1` adds the install directory to your User `PATH`.
+
 Open a new terminal and confirm that it prints the CLI version.
 
 ```bash
 justui --version
 ```
+
+`justui --version` also checks GitHub for a newer release unless `JUSTUI_OFFLINE=1` is set.
 
 ## 3. Initialize your project [#step-2-initialize-your-project]
 
@@ -62,14 +66,16 @@ The CLI registers Plus Jakarta Sans and IBM Plex Mono from `assets/fonts/` in `p
   'package:my_project/core/just_ui_core.dart';`).
 </Callout>
 
-<Callout title="Flutter 3.50+ & material_ui Imports" type="info">
-  Documentation snippets target Flutter 3.50+ (`package:flutter/widgets.dart`
-  for Material-free code and `package:material_ui/material_ui.dart` when
-  Material icons or widgets are used). The `justui` CLI automatically rewrites
-  component imports to `package:flutter/material.dart` if your project is on
-  Flutter &lt; 3.50 or does not depend on `material_ui`. When pasting doc
-  examples into a Flutter &lt; 3.50 app, replace
-  `package:material_ui/material_ui.dart` with `package:flutter/material.dart`.
+<Callout title="Flutter 3.47+ Minimum & 3.50+ material_ui Imports" type="info">
+  JustUI requires Flutter `>= 3.47.0` (the `material_ui` `^1.11.0` minimum
+  floor). Documentation snippets target Flutter 3.50+
+  (`package:flutter/widgets.dart` for Material-free code and
+  `package:material_ui/material_ui.dart` when Material icons or widgets are
+  used). The `justui` CLI automatically rewrites component imports to
+  `package:flutter/material.dart` if your project is on Flutter &lt; 3.50 or does
+  not depend on `material_ui`. When pasting doc examples into a Flutter &lt;
+  3.50 app, replace `package:material_ui/material_ui.dart` with
+  `package:flutter/material.dart`.
 </Callout>
 
 ## Build from source [#build-from-source-zero-trust]
