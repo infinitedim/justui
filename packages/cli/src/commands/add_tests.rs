@@ -1829,3 +1829,35 @@ fn test_add_overwrite_rejects_symlink_backup_target() {
     );
     assert_eq!(std::fs::read_to_string(local_path).unwrap(), modified);
 }
+
+#[test]
+fn test_add_details_respects_no_color_and_new_file_header_is_english() {
+    let _lock = crate::utils::lock_test_mutex();
+    logger::init(false, 0, true);
+    let details = vec![
+        OperationDetail {
+            file_name: "just_button.dart".to_string(),
+            status: OperationStatus::Copied,
+            path: "lib/widgets/button/just_button.dart".to_string(),
+        },
+        OperationDetail {
+            file_name: "just_card.dart".to_string(),
+            status: OperationStatus::UpToDate,
+            path: "lib/widgets/card/just_card.dart".to_string(),
+        },
+    ];
+    let lines = format_add_detail_lines(&details);
+    for line in &lines {
+        assert!(
+            !line.contains("\x1B["),
+            "expected no ANSI escapes when --no-color is enabled, got: {line:?}"
+        );
+    }
+    assert!(lines.iter().any(|l| l.contains("1 file(s) added/updated:")));
+    assert!(lines.iter().any(|l| l.contains("1 file(s) skipped:")));
+
+    assert_eq!(
+        format_new_file_header("just_button.dart"),
+        "[registry] just_button.dart (new file)"
+    );
+}

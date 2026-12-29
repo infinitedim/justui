@@ -35,6 +35,16 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
+fn format_doctor_check_line(check: &DoctorCheck, icon: &colored::ColoredString) -> String {
+    format!(
+        "  {} [{}] {} - {}",
+        icon,
+        check.category.bold(),
+        check.title,
+        check.message
+    )
+}
+
 pub fn print_doctor_report(checks: &[DoctorCheck]) {
     let mut ok_count = 0;
     let mut warn_count = 0;
@@ -58,13 +68,7 @@ pub fn print_doctor_report(checks: &[DoctorCheck]) {
             }
         };
 
-        logger::stdout(&format!(
-            "  {} [{}] {} \u{2014} {}",
-            icon,
-            check.category.bold(),
-            check.title,
-            check.message
-        ));
+        logger::stdout(&format_doctor_check_line(check, &icon));
 
         summary_items.push(logger::SummaryItem {
             label: format!("[{}] {}", check.category, check.title),
@@ -296,11 +300,89 @@ fn find_token_source(dir: &Path, filename: &str, remaining_depth: u8) -> Option<
         .find_map(|path| find_token_source(path, filename, remaining_depth - 1))
 }
 
+fn parse_flutter_version_output(text: &str) -> Option<semver::Version> {
+    text.split_whitespace()
+        .find_map(|word| semver::Version::parse(word.trim_start_matches('v')).ok())
+}
+
+fn read_pubspec_flutter_min_version(pubspec_path: &Path) -> Option<semver::Version> {
+    let content = std::fs::read_to_string(pubspec_path).ok()?;
+    let doc: serde_json::Value = serde_saphyr::from_str(&content).ok()?;
+    let flutter_str = doc.get("environment")?.get("flutter")?.as_str()?;
+    crate::utils::pubspec_editor::parse_min_version(flutter_str)
+}
+
+fn flutter_compat_warning(version: &semver::Version, source: &str) -> DoctorCheck {
+    DoctorCheck {
+        category: "Toolchain".to_string(),
+        title: "Flutter Compatibility".to_string(),
+        status: CheckStatus::Warning,
+        message: format!(
+            "Detected Flutter {version} ({source}) is below 3.47.0. \
+             The CLI stays compatible via the standard target and package:flutter/material.dart, \
+             while packages/core and material_ui require Flutter >= 3.47.0."
+        ),
+    }
+}
+
+fn check_flutter_compatibility(
+    project_root: &Path,
+    flutter_check: &DoctorCheck,
+) -> Option<DoctorCheck> {
+    use crate::utils::fvm_detector::{detect_local_fvm_version, detect_system_flutter_version};
+
+    if let Some(fvm_ver) = detect_local_fvm_version(project_root) {
+        return ((fvm_ver.major, fvm_ver.minor) < (3, 47))
+            .then(|| flutter_compat_warning(&fvm_ver, "FVM"));
+    }
+
+    if let Some(pubspec_ver) = read_pubspec_flutter_min_version(&project_root.join("pubspec.yaml"))
+        && (pubspec_ver.major, pubspec_ver.minor) < (3, 47)
+    {
+        return Some(flutter_compat_warning(&pubspec_ver, "pubspec.yaml"));
+    }
+
+    let system_ver = (flutter_check.status == CheckStatus::Ok)
+        .then(|| parse_flutter_version_output(&flutter_check.message))
+        .flatten()
+        .or_else(detect_system_flutter_version);
+
+    system_ver
+        .filter(|v| (v.major, v.minor) < (3, 47))
+        .map(|v| flutter_compat_warning(&v, "system PATH"))
+}
+
+fn check_justui_packages(pubspec_path: &Path, config_exists: bool) -> Option<DoctorCheck> {
+    let content = std::fs::read_to_string(pubspec_path).ok()?;
+    let has_tokens = content.contains("just_ui_tokens");
+    let has_core = content.contains("just_ui_core");
+    let message = if has_tokens || has_core {
+        "JustUI core/tokens dependencies detected in pubspec.yaml."
+    } else if config_exists {
+        "JustUI uses copy-paste source files (no pub dependency required)."
+    } else {
+        "No pub dependency required; JustUI uses copy-paste source files after \"justui init\"."
+    };
+    Some(DoctorCheck {
+        category: "Dependencies".to_string(),
+        title: "JustUI Packages".to_string(),
+        status: CheckStatus::Ok,
+        message: message.to_string(),
+    })
+}
+
 pub fn perform_checks() -> Vec<DoctorCheck> {
     let mut checks = Vec::new();
+    let config_path = Path::new(JustUIConfig::CONFIG_FILE_NAME);
+    let config_exists = config_path.exists();
 
     // 1. Flutter SDK Check
-    checks.push(check_toolchain("flutter", "Flutter"));
+    let flutter_check = check_toolchain("flutter", "Flutter");
+    let compat_warning = check_flutter_compatibility(Path::new("."), &flutter_check);
+    checks.push(flutter_check);
+    if let Some(warning) = compat_warning {
+        checks.push(warning);
+    }
 
     // 2. Dart SDK Check
     checks.push(check_toolchain("dart", "Dart"));
@@ -315,28 +397,8 @@ pub fn perform_checks() -> Vec<DoctorCheck> {
             message: "Flutter project root detected.".to_string(),
         });
 
-        if let Ok(content) = std::fs::read_to_string(pubspec_path) {
-            let has_tokens = content.contains("just_ui_tokens");
-            let has_core = content.contains("just_ui_core");
-
-            if has_tokens || has_core {
-                checks.push(DoctorCheck {
-                    category: "Dependencies".to_string(),
-                    title: "JustUI Packages".to_string(),
-                    status: CheckStatus::Ok,
-                    message: "JustUI core/tokens dependencies detected in pubspec.yaml."
-                        .to_string(),
-                });
-            } else {
-                checks.push(DoctorCheck {
-                    category: "Dependencies".to_string(),
-                    title: "JustUI Packages".to_string(),
-                    status: CheckStatus::Warning,
-                    message:
-                        "just_ui_tokens or just_ui_core not listed in pubspec.yaml dependencies."
-                            .to_string(),
-                });
-            }
+        if let Some(packages_check) = check_justui_packages(pubspec_path, config_exists) {
+            checks.push(packages_check);
         }
     } else {
         checks.push(DoctorCheck {
@@ -348,8 +410,7 @@ pub fn perform_checks() -> Vec<DoctorCheck> {
     }
 
     // 4. JustUI Config File Check (justui.config.yaml)
-    let config_path = Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    if config_path.exists() {
+    if config_exists {
         checks.push(DoctorCheck {
             category: "Configuration".to_string(),
             title: "justui.config.yaml".to_string(),
@@ -427,7 +488,9 @@ pub fn perform_checks() -> Vec<DoctorCheck> {
 
             // Dart Target Check
             let target_label = match config.dart_target {
-                crate::utils::env_resolver::DartTarget::Primary => "primary (Dart 3.10+)",
+                crate::utils::env_resolver::DartTarget::Primary => {
+                    "primary (Flutter 3.47+ / Dart 3.13+)"
+                }
                 crate::utils::env_resolver::DartTarget::Standard => "standard",
             };
             checks.push(DoctorCheck {

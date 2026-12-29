@@ -29,20 +29,14 @@ struct ScaffoldPlan {
 /// Returns an error if the project is not initialized, config parsing fails,
 /// the component name is invalid, the target path escapes the project or traverses
 /// a symlink, or writing scaffold files fails.
-pub fn run(
-    component_name_arg: Option<String>,
-    category_arg: Option<String>,
-    dry_run: bool,
-    auto_yes: bool,
-) -> Result<()> {
-    run_with_stdout(component_name_arg, category_arg, dry_run, auto_yes, |msg| {
+pub fn run(component_name_arg: Option<String>, dry_run: bool, auto_yes: bool) -> Result<()> {
+    run_with_stdout(component_name_arg, dry_run, auto_yes, |msg| {
         logger::stdout(msg);
     })
 }
 
 fn run_with_stdout(
     component_name_arg: Option<String>,
-    _category_arg: Option<String>,
     dry_run: bool,
     auto_yes: bool,
     mut emit_stdout: impl FnMut(&str),

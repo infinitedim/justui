@@ -183,7 +183,7 @@ fn resolve_components_to_apply(
     config: &JustUIConfig,
     index: &RegistryIndex,
     preset_name: &str,
-) -> Result<Option<Vec<String>>> {
+) -> Result<Vec<String>> {
     let installed: Vec<&crate::registry::RegistryComponent> = index
         .components
         .iter()
@@ -198,8 +198,8 @@ fn resolve_components_to_apply(
         .collect();
 
     if installed.is_empty() {
-        logger::warning("No installed components found. Run \"justui add\" first.");
-        return Ok(None);
+        logger::info("No installed components found yet; updating theme and config only.");
+        return Ok(Vec::new());
     }
 
     let mut to_apply = Vec::new();
@@ -224,10 +224,24 @@ fn resolve_components_to_apply(
         anyhow::bail!("no installed components support preset \"{preset_name}\"");
     }
 
-    Ok(Some(to_apply))
+    Ok(to_apply)
 }
 
 fn confirm_preset_apply(preset_name: &str, to_apply: &[String]) -> Result<bool> {
+    if to_apply.is_empty() {
+        logger::stdout(&format!(
+            "\nApply preset \"{preset_name}\" to theme and config (0 components installed)?"
+        ));
+        logger::stdout("");
+        return prompt::confirm(
+            &format!(
+                "Continue? lib/core/theme/just_theme.dart and {} will be updated to the \"{preset_name}\" preset.",
+                JustUIConfig::CONFIG_FILE_NAME
+            ),
+            false,
+        );
+    }
+
     logger::stdout(&format!(
         "\nApply preset \"{preset_name}\" to {} component(s)?",
         to_apply.len()
@@ -347,17 +361,19 @@ fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
         return Ok(());
     }
 
-    let Some(to_apply) = resolve_components_to_apply(&config, &index, preset_name)? else {
-        return Ok(());
-    };
+    let to_apply = resolve_components_to_apply(&config, &index, preset_name)?;
 
     if !auto_yes && !confirm_preset_apply(preset_name, &to_apply)? {
         logger::info("Cancelled.");
         return Ok(());
     }
 
-    let resolved = resolve_all_components(&to_apply, &index)?;
-    let install_pub_deps = confirm_missing_pub_deps(&resolved, &index, auto_yes)?;
+    let install_pub_deps = if to_apply.is_empty() {
+        false
+    } else {
+        let resolved = resolve_all_components(&to_apply, &index)?;
+        confirm_missing_pub_deps(&resolved, &index, auto_yes)?
+    };
 
     let config_rel = ProjectRelPath::new(JustUIConfig::CONFIG_FILE_NAME)?;
     let safe_config_path = safe_join(Path::new("."), &config_rel)?;
@@ -370,8 +386,11 @@ fn run_apply(preset_name: &str, auto_yes: bool) -> Result<()> {
     };
 
     logger::panel(&format!("Applying preset \"{preset_name}\""));
-    let success_count =
-        apply_components_with_preset(&to_apply, &index, &client, &new_config, install_pub_deps)?;
+    let success_count = if to_apply.is_empty() {
+        0
+    } else {
+        apply_components_with_preset(&to_apply, &index, &client, &new_config, install_pub_deps)?
+    };
 
     sync_bootstrap_theme_preset(&theme_rel, preset_name)?;
     atomic_write(&safe_config_path, new_config.to_yaml_string())

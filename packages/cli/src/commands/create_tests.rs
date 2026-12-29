@@ -18,7 +18,7 @@ fn test_create_run_execution() {
     let _guard = crate::utils::set_dir(temp_dir.path());
 
     // 1. Uninitialized -> returns Err
-    assert!(run(None, None, false, false).is_err());
+    assert!(run(None, false, false).is_err());
 
     // 2. Initialized -> creates component files
     std::fs::write("pubspec.yaml", "name: test_app").unwrap();
@@ -28,7 +28,7 @@ fn test_create_run_execution() {
     )
     .unwrap();
 
-    assert!(run(Some("my_widget".to_string()), None, false, true).is_ok());
+    assert!(run(Some("my_widget".to_string()), false, true).is_ok());
     let theme_src = std::fs::read_to_string("lib/ui/my_widget/my_widget_theme.dart").unwrap();
     assert!(theme_src.contains("import 'package:flutter/material.dart' show ThemeExtension;"));
     assert!(!theme_src.contains("import 'package:flutter/material.dart';"));
@@ -37,7 +37,7 @@ fn test_create_run_execution() {
     assert!(widget_src.contains("context.justThemeExtension<MyWidgetTheme>()"));
 
     // Non-interactive / empty prompt returns Err (Finding #10)
-    assert!(run(None, None, false, false).is_err());
+    assert!(run(None, false, false).is_err());
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn test_create_adapts_material_import_to_project() {
         "name: test_app\nenvironment:\n  flutter: '>=3.50.0'\ndependencies:\n  flutter:\n    sdk: flutter\n  material_ui: ^1.11.0\n",
     )
     .unwrap();
-    assert!(run(Some("modern_widget".to_string()), None, false, true).is_ok());
+    assert!(run(Some("modern_widget".to_string()), false, true).is_ok());
     let modern_theme =
         std::fs::read_to_string("lib/ui/modern_widget/modern_widget_theme.dart").unwrap();
     assert!(
@@ -103,7 +103,7 @@ fn test_create_adapts_material_import_to_project() {
         "name: test_app\nenvironment:\n  flutter: '>=3.50.0'\ndependencies:\n  flutter:\n    sdk: flutter\n",
     )
     .unwrap();
-    assert!(run(Some("fallback_widget".to_string()), None, false, true).is_ok());
+    assert!(run(Some("fallback_widget".to_string()), false, true).is_ok());
     let fallback_theme =
         std::fs::read_to_string("lib/ui/fallback_widget/fallback_widget_theme.dart").unwrap();
     assert!(fallback_theme.contains("import 'package:flutter/material.dart' show ThemeExtension;"));
@@ -124,7 +124,7 @@ fn test_create_rejects_path_escape() {
     )
     .unwrap();
 
-    let res = run(Some("my_widget".to_string()), None, false, true);
+    let res = run(Some("my_widget".to_string()), false, true);
     assert!(
         res.is_err(),
         "create must reject path escape in components_dir"
@@ -150,7 +150,7 @@ fn test_create_dry_run_rejects_path_escape() {
     )
     .unwrap();
 
-    let res = run(Some("my_widget".to_string()), None, true, true);
+    let res = run(Some("my_widget".to_string()), true, true);
     assert!(
         res.is_err(),
         "create --dry-run must reject path escape in components_dir"
@@ -180,13 +180,13 @@ fn test_create_rejects_symlink_in_components_dir() {
     )
     .unwrap();
 
-    let dry_res = run(Some("my_widget".to_string()), None, true, true);
+    let dry_res = run(Some("my_widget".to_string()), true, true);
     assert!(
         dry_res.is_err(),
         "create --dry-run must reject symlink in components_dir"
     );
 
-    let write_res = run(Some("my_widget".to_string()), None, false, true);
+    let write_res = run(Some("my_widget".to_string()), false, true);
     assert!(
         write_res.is_err(),
         "create must reject symlink in components_dir"
@@ -213,7 +213,6 @@ fn test_create_dry_run_uses_target_dir_and_does_not_write() {
     let mut outputs = Vec::new();
     let res = run_with_stdout(
         Some("just_card".to_string()),
-        None,
         true,
         true,
         &mut |msg: &str| outputs.push(msg.to_string()),
@@ -240,7 +239,6 @@ fn test_create_dry_run_uses_target_dir_and_does_not_write() {
     assert!(
         run_with_stdout(
             Some("my_widget".to_string()),
-            None,
             true,
             true,
             &mut |msg: &str| my_widget_outputs.push(msg.to_string()),
@@ -265,7 +263,7 @@ fn test_create_widget_uses_app_core_import_and_non_deprecated_colors() {
     )
     .unwrap();
 
-    assert!(run(Some("my_widget".to_string()), None, false, true).is_ok());
+    assert!(run(Some("my_widget".to_string()), false, true).is_ok());
     let widget_src = std::fs::read_to_string("lib/ui/my_widget/my_widget.dart").unwrap();
     assert!(
         widget_src.contains("import 'package:sample_app/core/just_ui_core.dart';"),
@@ -291,7 +289,7 @@ fn test_create_widget_falls_back_when_pubspec_missing_name() {
     )
     .unwrap();
 
-    assert!(run(Some("fallback_card".to_string()), None, false, true).is_ok());
+    assert!(run(Some("fallback_card".to_string()), false, true).is_ok());
     let widget_src = std::fs::read_to_string("lib/ui/fallback_card/fallback_card.dart").unwrap();
     assert!(
         widget_src.contains("import 'package:flutter_app/core/just_ui_core.dart';"),

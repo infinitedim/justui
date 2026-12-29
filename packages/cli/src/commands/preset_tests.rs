@@ -333,3 +333,105 @@ fn test_preset_apply_preserves_integrity_exit_code_after_prior_error() {
     let err = run_apply("neobrutalism", true).expect_err("expected integrity error");
     assert_eq!(crate::errors::exit_code_for_error(&err), 4);
 }
+
+#[test]
+fn test_preset_apply_with_no_installed_components_updates_theme_and_config() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let registry_dir = temp_dir.path().join("registry");
+    let code = "class JustButton {}";
+    let valid_hash = sha256_prefixed(code);
+    write_local_registry(&registry_dir, code, &valid_hash);
+
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        "justui.config.yaml",
+        format!(
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\nregistry_url: {}\n",
+            registry_dir.display()
+        ),
+    )
+    .unwrap();
+    std::fs::create_dir_all("lib/core/theme").unwrap();
+    std::fs::write(
+        "lib/core/theme/just_theme.dart",
+        "final justThemeLight = JustThemeData.inkAndPaper(\n  brightness: Brightness.light,\n  preset: JustThemePreset.default_,\n);\n",
+    )
+    .unwrap();
+
+    run_apply("neobrutalism", true).unwrap();
+
+    let theme_after = std::fs::read_to_string("lib/core/theme/just_theme.dart").unwrap();
+    assert!(
+        theme_after.contains("preset: JustThemePreset.neobrutalism,"),
+        "expected just_theme.dart to switch to neobrutalism even with 0 components, got:\n{theme_after}"
+    );
+    let config_after = std::fs::read_to_string("justui.config.yaml").unwrap();
+    assert!(
+        config_after.contains("preset: neobrutalism"),
+        "expected justui.config.yaml to switch to neobrutalism even with 0 components, got:\n{config_after}"
+    );
+}
+
+#[test]
+fn test_preset_apply_with_no_installed_components_requires_confirmation() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let registry_dir = temp_dir.path().join("registry");
+    let code = "class JustButton {}";
+    let valid_hash = sha256_prefixed(code);
+    write_local_registry(&registry_dir, code, &valid_hash);
+
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        "justui.config.yaml",
+        format!(
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\nregistry_url: {}\n",
+            registry_dir.display()
+        ),
+    )
+    .unwrap();
+
+    crate::utils::prompt::set_allow_non_interactive_for_test(false);
+    let res = run_apply("neobrutalism", false);
+    crate::utils::prompt::set_allow_non_interactive_for_test(true);
+
+    let err = res.expect_err("non-interactive preset apply without -y must require confirmation");
+    assert_eq!(crate::errors::exit_code_for_error(&err), 2);
+    let config_after = std::fs::read_to_string("justui.config.yaml").unwrap();
+    assert!(config_after.contains("preset: default"));
+}
+
+#[test]
+fn test_preset_apply_with_no_installed_components_and_missing_theme_updates_config() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let registry_dir = temp_dir.path().join("registry");
+    let code = "class JustButton {}";
+    let valid_hash = sha256_prefixed(code);
+    write_local_registry(&registry_dir, code, &valid_hash);
+
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        "justui.config.yaml",
+        format!(
+            "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\nregistry_url: {}\n",
+            registry_dir.display()
+        ),
+    )
+    .unwrap();
+
+    run_apply("neobrutalism", true).unwrap();
+
+    let config_after = std::fs::read_to_string("justui.config.yaml").unwrap();
+    assert!(config_after.contains("preset: neobrutalism"));
+}

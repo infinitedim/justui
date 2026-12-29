@@ -271,7 +271,12 @@ pub fn sanitize_theme_data_material(content: &str) -> String {
             continue;
         }
 
-        if trimmed == "extensions: const [" || trimmed == "extensions: [" {
+        if matches!(
+            trimmed,
+            "extensions: const ["
+                | "extensions: ["
+                | "extensions: const <ThemeExtension<dynamic>>["
+        ) {
             in_extensions = true;
             lines.push(line.to_string());
             lines.push("        // CLI:REGISTER_EXTENSIONS".to_string());
@@ -369,6 +374,23 @@ import 'theme_data.dart';
         let clean = sanitize_theme_data_material(dirty);
         assert!(!clean.contains("just_button_theme.dart"));
         assert!(!clean.contains("JustButtonTheme.defaults"));
+        assert!(clean.contains("// CLI:REGISTER_EXTENSIONS"));
+    }
+
+    #[test]
+    fn test_sanitize_theme_data_material_typed_extensions_list() {
+        let dirty = r"import 'package:flutter/material.dart';
+import '../components/button/just_button_theme.dart';
+import 'theme_data.dart';
+
+      extensions: const <ThemeExtension<dynamic>>[
+        JustButtonTheme.defaults,
+      ],
+";
+        let clean = sanitize_theme_data_material(dirty);
+        assert!(!clean.contains("just_button_theme.dart"));
+        assert!(!clean.contains("JustButtonTheme.defaults"));
+        assert!(clean.contains("extensions: const <ThemeExtension<dynamic>>["));
         assert!(clean.contains("// CLI:REGISTER_EXTENSIONS"));
     }
 

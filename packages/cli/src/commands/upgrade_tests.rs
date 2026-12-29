@@ -208,6 +208,53 @@ fn test_unpack_zip_archive() {
     assert!(extract_binary_from_zip(invalid_zip, "justui").is_err());
 }
 
+fn fake_pe_binary(machine: u16) -> Vec<u8> {
+    let mut bytes = vec![0u8; 0x80];
+    bytes[0..2].copy_from_slice(b"MZ");
+    bytes[0x3c..0x40].copy_from_slice(&0x40u32.to_le_bytes());
+    bytes[0x40..0x44].copy_from_slice(b"PE\0\0");
+    bytes[0x44..0x46].copy_from_slice(&machine.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn test_validate_pe_amd64() {
+    assert!(validate_pe_amd64(&fake_pe_binary(0x8664)).is_ok());
+
+    let arm64_err = validate_pe_amd64(&fake_pe_binary(0xaa64))
+        .expect_err("ARM64 PE must be rejected on x86_64 target");
+    assert!(arm64_err.to_string().contains("0xaa64"));
+
+    let x86_err = validate_pe_amd64(&fake_pe_binary(0x014c))
+        .expect_err("i386 PE must be rejected on x86_64 target");
+    assert!(x86_err.to_string().contains("0x14c"));
+
+    assert!(validate_pe_amd64(b"not_pe").is_err());
+    assert!(validate_pe_amd64(b"MZ_short").is_err());
+
+    let mut bad_sig = fake_pe_binary(0x8664);
+    bad_sig[0x40..0x44].copy_from_slice(b"PE\0X");
+    assert!(validate_pe_amd64(&bad_sig).is_err());
+
+    // Truncated PE/COFF header (only 10 bytes after e_lfanew, needs 24)
+    let mut truncated_pe = vec![0u8; 0x4a];
+    truncated_pe[0..2].copy_from_slice(b"MZ");
+    truncated_pe[0x3c..0x40].copy_from_slice(&0x40u32.to_le_bytes());
+    truncated_pe[0x40..0x44].copy_from_slice(b"PE\0\0");
+    truncated_pe[0x44..0x46].copy_from_slice(&0x8664u16.to_le_bytes());
+    assert!(validate_pe_amd64(&truncated_pe).is_err());
+
+    // Invalid e_lfanew inside DOS header
+    let mut overlapping_pe = fake_pe_binary(0x8664);
+    overlapping_pe[0x3c..0x40].copy_from_slice(&0x10u32.to_le_bytes());
+    assert!(validate_pe_amd64(&overlapping_pe).is_err());
+
+    // Overflowing e_lfanew
+    let mut overflow_pe = fake_pe_binary(0x8664);
+    overflow_pe[0x3c..0x40].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(validate_pe_amd64(&overflow_pe).is_err());
+}
+
 #[test]
 fn test_validate_binary_executable() {
     assert!(validate_binary_executable(&[]).is_err());
@@ -245,7 +292,9 @@ fn test_validate_binary_executable() {
     #[cfg(target_os = "windows")]
     {
         assert!(validate_binary_executable(b"not_pe").is_err());
-        assert!(validate_binary_executable(b"MZ_valid_pe").is_ok());
+        assert!(validate_binary_executable(&fake_pe_binary(0xaa64)).is_err());
+        assert!(validate_binary_executable(b"MZ_truncated").is_err());
+        assert!(validate_binary_executable(&fake_pe_binary(0x8664)).is_ok());
     }
 
     #[cfg(target_os = "macos")]
@@ -472,7 +521,7 @@ fn fake_release_archive() -> (Vec<u8>, Vec<u8>, &'static str) {
         }
         b
     } else if cfg!(target_os = "windows") {
-        b"MZ_fake_windows_binary".to_vec()
+        fake_pe_binary(0x8664)
     } else {
         vec![0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]
     };

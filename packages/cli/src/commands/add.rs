@@ -270,7 +270,9 @@ fn create_add_progress_bar(
     Some(bar)
 }
 
-fn print_add_details(all_details: &[OperationDetail]) {
+fn format_add_detail_lines(all_details: &[OperationDetail]) -> Vec<String> {
+    let ok_mark = logger::paint_stdout("\u{2714}", 32);
+    let warn_mark = logger::paint_stdout("\u{26a0}", 33);
     let mut copied_count = 0usize;
     let mut skipped_count = 0usize;
     let mut success_details = Vec::new();
@@ -287,7 +289,7 @@ fn print_add_details(all_details: &[OperationDetail]) {
                 };
                 copied_count += 1;
                 success_details.push(format!(
-                    "  \x1B[32m✔\x1B[0m {} ({tag}) -> {}",
+                    "  {ok_mark} {} ({tag}) -> {}",
                     detail.file_name, detail.path
                 ));
             }
@@ -299,28 +301,27 @@ fn print_add_details(all_details: &[OperationDetail]) {
                 };
                 skipped_count += 1;
                 skip_details.push(format!(
-                    "  \x1B[33m⚠\x1B[0m {} ({tag}) -> {}",
+                    "  {warn_mark} {} ({tag}) -> {}",
                     detail.file_name, detail.path
                 ));
             }
         }
     }
-    logger::stdout("");
+    let mut lines = vec![String::new()];
     if copied_count > 0 {
-        logger::stdout(&format!(
-            "\x1B[32m✔\x1B[0m {copied_count} file(s) added/updated:"
-        ));
-        for line in &success_details {
-            logger::stdout(line);
-        }
+        lines.push(format!("{ok_mark} {copied_count} file(s) added/updated:"));
+        lines.extend(success_details);
     }
     if skipped_count > 0 {
-        logger::stdout(&format!(
-            "\x1B[33m⚠\x1B[0m {skipped_count} file(s) skipped:"
-        ));
-        for line in &skip_details {
-            logger::stdout(line);
-        }
+        lines.push(format!("{warn_mark} {skipped_count} file(s) skipped:"));
+        lines.extend(skip_details);
+    }
+    lines
+}
+
+fn print_add_details(all_details: &[OperationDetail]) {
+    for line in format_add_detail_lines(all_details) {
+        logger::stdout(&line);
     }
 }
 
@@ -970,12 +971,16 @@ fn process_and_install_file(
     )
 }
 
+fn format_new_file_header(name: &str) -> String {
+    let name = logger::terminal_text(name);
+    format!("[registry] {name} (new file)")
+}
+
 fn print_file_diff(file_exists: bool, name: &str, local_clean: &str, rewritten: &str) {
     if file_exists {
         diff_formatter::print_unified_diff(name, local_clean, rewritten, 3);
     } else {
-        let name = logger::terminal_text(name);
-        logger::stdout(&format!("[registry] {name} (file baru)"));
+        logger::stdout(&format_new_file_header(name));
         for line in rewritten.lines() {
             let line = logger::terminal_text(line);
             logger::stdout(&format!("+ {line}"));

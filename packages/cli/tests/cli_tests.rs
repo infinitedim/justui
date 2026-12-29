@@ -1437,7 +1437,13 @@ mod cli_integration {
             .assert()
             .success();
 
-        // 4. Test `create --dry-run` and custom category
+        // 4. Test `create --dry-run` (without removed --category flag)
+        justui()
+            .current_dir(dir.path())
+            .args(["create", "my_custom_widget", "--dry-run"])
+            .assert()
+            .success();
+
         justui()
             .current_dir(dir.path())
             .args([
@@ -1448,7 +1454,16 @@ mod cli_integration {
                 "--dry-run",
             ])
             .assert()
-            .success();
+            .code(2);
+
+        // 5. Verify `search --help` example includes a query argument
+        justui()
+            .args(["search", "--help"])
+            .assert()
+            .success()
+            .stdout(predicates::str::contains(
+                "justui search button --category primitive",
+            ));
     }
 
     #[test]
@@ -1742,7 +1757,7 @@ mod cli_integration {
             "components_dir: lib/ui\n\n",
             "# Target directory where copied token primitives will be placed\n",
             "tokens_dir: lib/design\n\n",
-            "# Target directory for shared components (used by 2+ other components)\n",
+            "# Target directory for internal shared helpers\n",
             "# All shared files are placed flat inside this directory\n",
             "shared_dir: lib/ui/shared\n\n",
             "# Base registry URL/path to download component sources from\n",
@@ -1751,7 +1766,7 @@ mod cli_integration {
             "/registry\n\n",
             "# Active style preset to use (e.g., 'default', 'neobrutalism')\n",
             "preset: neobrutalism\n\n",
-            "# Active color space engine to use (e.g., 'hsl', 'oklch', 'hsluv')\n",
+            "# Legacy/compatibility color space engine ('hsl', 'oklch', 'hsluv'); Ink and Paper tints always use OKLCH\n",
             "color_space: oklch\n\n",
             "# Target Dart constructor syntax ('primary' or 'standard')\n",
             "dart_target: standard\n",

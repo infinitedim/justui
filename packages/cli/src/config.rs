@@ -124,7 +124,7 @@ impl JustUIConfig {
              # Target directory where copied token primitives will be placed\n\
              tokens_dir: {tok}\n\
              \n\
-             # Target directory for shared components (used by 2+ other components)\n\
+             # Target directory for internal shared helpers\n\
              # All shared files are placed flat inside this directory\n\
              shared_dir: {shared}\n\
              \n\
@@ -134,7 +134,7 @@ impl JustUIConfig {
              # Active style preset to use (e.g., 'default', 'neobrutalism')\n\
              preset: {preset}\n\
              \n\
-             # Active color space engine to use (e.g., 'hsl', 'oklch', 'hsluv')\n\
+             # Legacy/compatibility color space engine ('hsl', 'oklch', 'hsluv'); Ink and Paper tints always use OKLCH\n\
              color_space: {cs}\n\
              \n\
              # Target Dart constructor syntax ('primary' or 'standard')\n\
@@ -185,6 +185,11 @@ mod tests {
 
         let yaml = def.to_yaml_string();
         assert!(yaml.contains("version: 1"));
+        assert!(yaml.contains("for internal shared helpers"));
+        assert!(!yaml.contains("used by 2+ other components"));
+        assert!(yaml.contains("Legacy/compatibility color space engine"));
+        assert!(yaml.contains("always use OKLCH"));
+        assert!(!yaml.contains("# Active color space engine"));
         let parsed = JustUIConfig::from_yaml(&yaml);
         assert_eq!(parsed.version, 1);
         assert_eq!(parsed.components_dir, def.components_dir);

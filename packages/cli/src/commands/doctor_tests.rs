@@ -173,13 +173,18 @@ fn test_doctor_perform_checks_comprehensive() {
             .any(|c| c.status == CheckStatus::Warning && c.title == "justui.config.yaml")
     );
 
-    // 2. Add pubspec without just_ui dependencies
+    // 2. Add pubspec without just_ui dependencies (copy-paste source, no false warning)
     fs::write("pubspec.yaml", "name: my_app\n").unwrap();
     let checks_no_deps = perform_checks();
     assert!(
         checks_no_deps
             .iter()
-            .any(|c| c.status == CheckStatus::Warning && c.title == "JustUI Packages")
+            .any(|c| c.status == CheckStatus::Ok && c.title == "JustUI Packages")
+    );
+    assert!(
+        !checks_no_deps
+            .iter()
+            .any(|c| c.message.contains("not listed in pubspec.yaml"))
     );
 
     // 3. Add pubspec with just_ui_core
@@ -361,11 +366,14 @@ fn test_doctor_warnings_matrix() {
     std::fs::write(temp_dir.path().join("justui.config.yaml"), config_yaml).unwrap();
 
     let checks = perform_checks();
-    assert!(
-        checks
-            .iter()
-            .any(|c| c.title == "JustUI Packages" && c.status == CheckStatus::Warning)
-    );
+    let packages_check = checks
+        .iter()
+        .find(|c| c.title == "JustUI Packages")
+        .unwrap();
+    assert_eq!(packages_check.status, CheckStatus::Ok);
+    assert!(packages_check.message.contains("copy-paste"));
+    let target_check = checks.iter().find(|c| c.title == "Dart Target").unwrap();
+    assert!(target_check.message.contains("standard"));
     assert!(
         checks
             .iter()
@@ -416,6 +424,10 @@ fn test_print_doctor_report_perfect_health() {
         message: "All good".to_string(),
     }];
     print_doctor_report(&checks);
+    let icon = "\u{2714}".green().bold();
+    let line = format_doctor_check_line(&checks[0], &icon);
+    assert!(line.contains("Perfect - All good"));
+    assert!(!line.contains('\u{2014}'));
 }
 
 #[test]
@@ -614,4 +626,105 @@ final justThemeDark = JustThemeData.inkAndPaper(brightness: Brightness.dark, CUS
             .iter()
             .all(|check| check.status == CheckStatus::Warning)
     );
+}
+
+#[test]
+fn doctor_warns_on_flutter_below_3_47_without_error() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+    set_test_toolchain_dir(None);
+    set_test_override_empty_path(true);
+
+    // 1. FVM < 3.47.0 emits Warning with compatibility note
+    fs::create_dir_all(".fvm").unwrap();
+    fs::write(".fvm/version", "3.44.0\n").unwrap();
+    fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        "components_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\ndart_target: primary\n",
+    )
+    .unwrap();
+    let checks_fvm_old = perform_checks();
+    let compat = checks_fvm_old
+        .iter()
+        .find(|c| c.title == "Flutter Compatibility")
+        .expect("expected Flutter Compatibility warning for FVM 3.44.0");
+    assert_eq!(compat.status, CheckStatus::Warning);
+    assert!(compat.message.contains("3.44.0"));
+    assert!(compat.message.contains("3.47.0"));
+    assert!(compat.message.contains("standard"));
+    assert!(compat.message.contains("flutter/material.dart"));
+    assert!(compat.message.contains("material_ui"));
+
+    let target = checks_fvm_old
+        .iter()
+        .find(|c| c.title == "Dart Target")
+        .unwrap();
+    assert!(
+        target
+            .message
+            .contains("primary (Flutter 3.47+ / Dart 3.13+)")
+    );
+
+    // 2. FVM >= 3.47.0 suppresses warning even if system Flutter is older
+    fs::write(".fvm/version", "3.47.0\n").unwrap();
+    crate::utils::fvm_detector::set_test_system_flutter_version(Some(semver::Version::new(
+        3, 24, 0,
+    )));
+    let checks_fvm_ok = perform_checks();
+    assert!(
+        !checks_fvm_ok
+            .iter()
+            .any(|c| c.title == "Flutter Compatibility")
+    );
+
+    // 3. No FVM, pubspec environment.flutter < 3.47.0 emits Warning
+    fs::remove_dir_all(".fvm").unwrap();
+    crate::utils::fvm_detector::set_test_system_flutter_version(None);
+    fs::write(
+        "pubspec.yaml",
+        "name: test_app\nenvironment:\n  flutter: '>=3.41.0'\n",
+    )
+    .unwrap();
+    let checks_pubspec_old = perform_checks();
+    let compat_pubspec = checks_pubspec_old
+        .iter()
+        .find(|c| c.title == "Flutter Compatibility")
+        .expect("expected Flutter Compatibility warning for pubspec >=3.41.0");
+    assert_eq!(compat_pubspec.status, CheckStatus::Warning);
+    assert!(compat_pubspec.message.contains("pubspec.yaml"));
+
+    // 4. No FVM, pubspec >= 3.47.0, system Flutter < 3.47.0 emits Warning
+    fs::write(
+        "pubspec.yaml",
+        "name: test_app\nenvironment:\n  flutter: '>=3.47.0'\n",
+    )
+    .unwrap();
+    crate::utils::fvm_detector::set_test_system_flutter_version(Some(semver::Version::new(
+        3, 41, 0,
+    )));
+    let checks_sys_old = perform_checks();
+    let compat_sys = checks_sys_old
+        .iter()
+        .find(|c| c.title == "Flutter Compatibility")
+        .expect("expected Flutter Compatibility warning for system Flutter 3.41.0");
+    assert_eq!(compat_sys.status, CheckStatus::Warning);
+    assert!(compat_sys.message.contains("3.41.0"));
+
+    // 5. Unparseable / missing versions never error or emit false compatibility warning
+    crate::utils::fvm_detector::set_test_system_flutter_version(None);
+    fs::write(
+        "pubspec.yaml",
+        "name: test_app\nenvironment:\n  flutter: not-a-version\n",
+    )
+    .unwrap();
+    let checks_unparseable = perform_checks();
+    assert!(
+        !checks_unparseable
+            .iter()
+            .any(|c| c.title == "Flutter Compatibility")
+    );
+
+    set_test_override_empty_path(false);
 }

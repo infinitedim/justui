@@ -232,6 +232,33 @@ pub fn registry_timeout(env_value: Option<&str>) -> std::time::Duration {
     std::time::Duration::from_secs(secs)
 }
 
+/// Returns `true` when a `JUSTUI_OFFLINE` value disables network access.
+///
+/// Unset, empty, whitespace-only, `"0"`, and ASCII case-insensitive `"false"`
+/// keep network access enabled; any other non-empty value enables offline mode.
+#[must_use]
+pub(crate) fn is_offline_value(val: Option<&str>) -> bool {
+    val.is_some_and(|raw| {
+        let trimmed = raw.trim();
+        !trimmed.is_empty() && trimmed != "0" && !trimmed.eq_ignore_ascii_case("false")
+    })
+}
+
+/// Checks whether `JUSTUI_OFFLINE` disables network access in the current process.
+#[must_use]
+pub(crate) fn is_offline() -> bool {
+    is_offline_value(std::env::var("JUSTUI_OFFLINE").ok().as_deref())
+}
+
+fn check_not_offline(val: Option<&str>) -> Result<()> {
+    if is_offline_value(val) {
+        return Err(anyhow::anyhow!(
+            "Network requests disabled (JUSTUI_OFFLINE is set)"
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone)]
 pub struct RegistryClient {
     pub base_url: String,
@@ -346,11 +373,7 @@ impl RegistryClient {
             if std::env::var("JUSTUI_ALLOW_NET_TESTS").is_err() {
                 return Err(anyhow::anyhow!("Network requests disabled in test mode"));
             }
-            if std::env::var("JUSTUI_OFFLINE").is_ok() {
-                return Err(anyhow::anyhow!(
-                    "Network requests disabled (JUSTUI_OFFLINE is set)"
-                ));
-            }
+            check_not_offline(std::env::var("JUSTUI_OFFLINE").ok().as_deref())?;
 
             let clean_base = if self.base_url.ends_with('/') {
                 self.base_url.clone()
@@ -494,6 +517,32 @@ mod tests {
         assert_eq!(registry_timeout(Some("0")), Duration::from_secs(15));
         assert_eq!(registry_timeout(Some("-5")), Duration::from_secs(15));
         assert_eq!(registry_timeout(Some(" 42 ")), Duration::from_secs(42));
+    }
+
+    #[test]
+    fn test_is_offline_value_and_check_not_offline() {
+        for online in [
+            None,
+            Some(""),
+            Some("   "),
+            Some("0"),
+            Some("false"),
+            Some("FALSE"),
+        ] {
+            assert!(!is_offline_value(online), "expected online for {online:?}");
+            assert!(
+                check_not_offline(online).is_ok(),
+                "expected Ok for {online:?}"
+            );
+        }
+        for offline in [Some("1"), Some("true"), Some("TRUE"), Some(" yes ")] {
+            assert!(
+                is_offline_value(offline),
+                "expected offline for {offline:?}"
+            );
+            let err = check_not_offline(offline).expect_err("expected offline error");
+            assert!(err.to_string().contains("JUSTUI_OFFLINE"));
+        }
     }
 
     #[test]

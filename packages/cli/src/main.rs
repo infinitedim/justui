@@ -193,9 +193,6 @@ enum Commands {
     Create {
         /// Name of the new component to scaffold
         component_name: Option<String>,
-        /// Category for the component
-        #[arg(long = "category")]
-        category: Option<String>,
         /// Preview component creation without writing files
         #[arg(long = "dry-run")]
         dry_run: bool,
@@ -232,7 +229,7 @@ enum Commands {
     /// Search for components in the registry by keyword or category
     #[command(
         subcommand_help_heading = "Discovery & Inspection",
-        after_help = "EXAMPLES:\n  justui search button\n  justui search --category primitive"
+        after_help = "EXAMPLES:\n  justui search button\n  justui search button --category primitive"
     )]
     Search {
         /// Search keyword query
@@ -434,9 +431,8 @@ async fn main() -> ExitCode {
         Commands::Upgrade { check_only, force } => commands::upgrade::run(check_only, force),
         Commands::Create {
             component_name,
-            category,
             dry_run,
-        } => commands::create::run(component_name, category, dry_run, auto_yes),
+        } => commands::create::run(component_name, dry_run, auto_yes),
         Commands::View {
             component,
             file,

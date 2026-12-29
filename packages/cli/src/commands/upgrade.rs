@@ -75,16 +75,9 @@ pub enum UpgradeAction {
 
 const VERSION_CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
-fn is_offline_value(val: Option<&str>) -> bool {
-    val.is_some_and(|raw| {
-        let trimmed = raw.trim();
-        !trimmed.is_empty() && trimmed != "0" && !trimmed.eq_ignore_ascii_case("false")
-    })
-}
-
-fn is_offline() -> bool {
-    is_offline_value(env::var("JUSTUI_OFFLINE").ok().as_deref())
-}
+use crate::registry::is_offline;
+#[cfg(test)]
+use crate::registry::is_offline_value;
 
 fn is_unsupported_windows_arm64(os: &str, arch: &str) -> bool {
     os == "windows" && arch == "aarch64"
@@ -710,6 +703,45 @@ pub fn print_fallback_instructions() {
     );
 }
 
+fn validate_pe_amd64(bytes: &[u8]) -> Result<()> {
+    const IMAGE_FILE_MACHINE_AMD64: u16 = 0x8664;
+    const DOS_HEADER_MIN_LEN: usize = 0x40;
+    const PE_HEADER_MIN_LEN: usize = 24; // 4-byte "PE\0\0" signature + 20-byte COFF header
+
+    if bytes.get(0..2) != Some(b"MZ".as_slice()) {
+        anyhow::bail!("Extracted binary is not a valid Windows PE executable");
+    }
+    let Some(e_lfanew_slice) = bytes.get(0x3c..DOS_HEADER_MIN_LEN) else {
+        anyhow::bail!("Extracted binary is truncated (missing PE header offset)");
+    };
+    let e_lfanew_array: [u8; 4] = e_lfanew_slice
+        .try_into()
+        .context("Extracted binary is truncated (missing PE header offset)")?;
+    let pe_offset = usize::try_from(u32::from_le_bytes(e_lfanew_array))
+        .ok()
+        .filter(|&offset| offset >= DOS_HEADER_MIN_LEN)
+        .context("Extracted binary has invalid PE header offset")?;
+    let pe_end = pe_offset
+        .checked_add(PE_HEADER_MIN_LEN)
+        .context("Extracted binary PE header offset overflows")?;
+    let Some(pe_header) = bytes.get(pe_offset..pe_end) else {
+        anyhow::bail!("Extracted binary is truncated (missing PE/COFF header)");
+    };
+    if pe_header.get(0..4) != Some(b"PE\0\0".as_slice()) {
+        anyhow::bail!("Extracted binary is not a valid Windows PE executable");
+    }
+    let (Some(&m0), Some(&m1)) = (pe_header.get(4), pe_header.get(5)) else {
+        anyhow::bail!("Extracted binary is truncated (missing COFF Machine field)");
+    };
+    let machine = u16::from_le_bytes([m0, m1]);
+    if machine != IMAGE_FILE_MACHINE_AMD64 {
+        anyhow::bail!(
+            "Downloaded binary architecture (PE Machine: {machine:#x}) does not match system x86_64 architecture"
+        );
+    }
+    Ok(())
+}
+
 fn validate_binary_executable(bytes: &[u8]) -> Result<()> {
     if bytes.is_empty() {
         anyhow::bail!("Extracted binary is empty (0 bytes)");
@@ -737,9 +769,7 @@ fn validate_binary_executable(bytes: &[u8]) -> Result<()> {
             _ => {}
         }
     } else if target_os == "windows" {
-        if bytes.len() < 2 || &bytes[0..2] != b"MZ" {
-            anyhow::bail!("Extracted binary is not a valid Windows PE executable");
-        }
+        validate_pe_amd64(bytes)?;
     } else if target_os == "macos" {
         if bytes.len() < 4 {
             anyhow::bail!("Extracted binary is too small to be a Mach-O executable");
