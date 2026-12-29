@@ -34,15 +34,13 @@ final class OklchColor {
 /// Pure-Dart OKLCH conversion engine with analytical gamut mapping and
 /// perceptual color interpolation.
 ///
-/// ## Gamut Mapping — Analytical Halley's Method
+/// ## Gamut Mapping - Closed-Form Cubic Solver
 ///
-/// Uses Halley's method (cubic convergence) to analytically find the
-/// maximum in-gamut chroma for any lightness/hue pair, replacing the
-/// previous 16-iteration binary search approach.
+/// Analytically solves the cubic RGB channel boundary polynomials
+/// (Cardano / trigonometric method) to find the maximum in-gamut chroma
+/// for any lightness/hue pair.
 ///
-/// Based on Björn Ottosson's OKLab research and CSS Color Level 4 §12:
-/// - ~2.5x fewer FP ops per gamut map (vs binary search)
-/// - ~10⁻⁸ precision (vs ~10⁻⁵ for 16-step binary search)
+/// Based on Bjorn Ottosson's OKLab research and CSS Color Level 4 Section 12.
 ///
 /// ## Interpolation — Premultiplied Alpha
 ///
@@ -122,13 +120,12 @@ abstract final class OklchEngine {
   /// Gamut mapping: reduces chroma while preserving lightness and hue
   /// until the color fits within the sRGB gamut.
   ///
-  /// Uses Halley's method (cubic convergence) to analytically solve for
-  /// the maximum in-gamut chroma per RGB channel boundary, achieving
-  /// ~10⁻⁸ precision in 2 iterations.
+  /// Solves the exact cubic RGB channel boundary equations in closed form
+  /// (Cardano / trigonometric method) to find the maximum in-gamut chroma.
   ///
   /// Based on:
-  /// - CSS Color Level 4 §12 (chroma reduction preserving L & H)
-  /// - Ottosson, "sRGB gamut clipping" (Halley refinement)
+  /// - CSS Color Level 4 Section 12 (chroma reduction preserving L & H)
+  /// - Ottosson, "sRGB gamut clipping"
   static Color gamutMap(OklchColor oklch, {double alpha = 1.0}) {
     // Fast path: achromatic colors are always in gamut
     if (oklch.c < 1e-6) {
@@ -156,15 +153,12 @@ abstract final class OklchEngine {
   }
 
   /// Calculates the maximum sRGB-safe chroma for a given [lightness] and [hue]
-  /// using Halley's method for analytical convergence.
+  /// using a closed-form cubic root solver.
   ///
-  /// For each RGB channel, determines whether increasing chroma pushes the
-  /// channel toward 0 or 1, then solves the cubic boundary equation using
-  /// a linear initial guess refined by 2 iterations of Halley's method
-  /// (cubic convergence rate: error ∝ error³ per iteration).
-  ///
-  /// Achieves ~10⁻⁸ precision — approximately 1000× more precise than the
-  /// previous 16-iteration binary search approach, with ~2.5× fewer FP ops.
+  /// For each RGB channel, solves both cubic boundary equations
+  /// (`channel(C) == 0` and `channel(C) == 1`) analytically via the Cardano /
+  /// trigonometric method in [_channelMaxChroma] and [_findMinPositiveCubicRoot],
+  /// then returns the smallest positive root across all three channels.
   ///
   /// Returns 0.0 at extreme lightness values (pure black/white).
   static double maxChromaForLH(double lightness, double hue) {
@@ -336,7 +330,7 @@ abstract final class OklchEngine {
   }
 
   // ---------------------------------------------------------------------------
-  // Analytical gamut boundary solver (Halley's method)
+  // Analytical gamut boundary solver (closed-form cubic roots)
   // ---------------------------------------------------------------------------
 
   /// Finds the chroma at which a single RGB channel exits [0, 1] for the

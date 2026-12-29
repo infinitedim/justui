@@ -28,23 +28,10 @@ class AnalysisUnit {
 
 const List<String> locales = <String>['en', 'id', 'cn'];
 
-// Pre-existing placeholder callbacks/widgets in component doc snippets.
+// Allowlisted placeholder callbacks/widgets in component doc snippets (empty).
 // Format: (suffix, errorCode, symbol). No wildcards; stale/dup hits fail.
-const List<(String, String, String)> _placeholders = <(String, String, String)>[
-  ('components/button.mdx', 'UNDEFINED_FUNCTION', '_showDeleteDialog'),
-  ('components/button.mdx', 'UNDEFINED_FUNCTION', '_proceedToPayment'),
-  ('components/button.mdx', 'UNDEFINED_IDENTIFIER', 'api'),
-  ('components/button.mdx', 'UNDEFINED_IDENTIFIER', '_saveDraft'),
-  ('components/button.mdx', 'UNDEFINED_IDENTIFIER', '_confirmDiscard'),
-  ('components/button.mdx', 'UNDEFINED_IDENTIFIER', '_openSupport'),
-  ('components/dialog.mdx', 'CREATION_WITH_NON_TYPE', 'MyAppHome'),
-  ('components/sheet.mdx', 'CREATION_WITH_NON_TYPE', 'MyAppHome'),
-  ('components/tabs.mdx', 'CREATION_WITH_NON_TYPE', 'AccountSettingsView'),
-  ('components/tabs.mdx', 'CREATION_WITH_NON_TYPE', 'SecuritySettingsView'),
-  ('components/tabs.mdx', 'CREATION_WITH_NON_TYPE', 'NotificationSettingsView'),
-  ('components/tabs.mdx', 'CREATION_WITH_NON_TYPE', 'TransactionHistoryView'),
-  ('components/toast.mdx', 'CREATION_WITH_NON_TYPE', 'MyAppHome'),
-];
+const List<(String, String, String)> _placeholders =
+    <(String, String, String)>[];
 
 Map<String, int> initialAllowlistHits() => <String, int>{
   for (final String locale in locales)
@@ -248,7 +235,7 @@ void scaffoldCoreAndTokens(String root, String appDir) {
   writeFileSafe(
     appDir,
     p.join(appDir, 'pubspec.yaml'),
-    'name: your_app\nenvironment:\n  sdk: ">=3.13.0 <4.0.0"\n',
+    'name: your_app\nenvironment:\n  sdk: ">=3.13.0 <4.0.0"\n  flutter: ">=3.47.0"\n',
   );
   writeFileSafe(
     appDir,
