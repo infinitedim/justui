@@ -61,7 +61,7 @@ interface ToggleProps {
 
 export function BooleanField({ label, checked, onChange }: ToggleProps) {
   return (
-    <label className="hover:bg-hover flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-(--just-radius-sm) text-sm">
+    <label className="hover:bg-hover -mx-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-(--just-radius-sm) px-1.5 text-sm transition-colors duration-150 motion-reduce:transition-none">
       <span>{label}</span>
       <input
         type="checkbox"
