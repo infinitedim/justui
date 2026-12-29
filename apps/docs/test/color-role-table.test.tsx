@@ -238,7 +238,7 @@ describe('ColorRoleTable copy actions', () => {
   });
 });
 
-describe('ColorRoleTable translucency and locales', () => {
+describe('ColorRoleTable translucency', () => {
   it('renders a checkerboard on scrim and transparent swatches only', () => {
     render(<ColorRoleTable />);
     const headers = rowHeadersByRole(
@@ -282,7 +282,9 @@ describe('ColorRoleTable translucency and locales', () => {
     );
     expect(opaqueSwatch).toHaveClass('border-border-subtle');
   });
+});
 
+describe('ColorRoleTable locales', () => {
   it('supports id and cn locale copy and legacy labels override', () => {
     const { rerender } = render(<ColorRoleTable lang="id" />);
     const idCopy = tokenDocsTranslations.id.colors;
