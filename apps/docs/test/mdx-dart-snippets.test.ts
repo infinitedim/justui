@@ -56,6 +56,28 @@ function isCommentOnlySnippet(code: string): boolean {
   return true;
 }
 
+function skipDartBlockComment(
+  code: string,
+  startIndex: number,
+  out: Array<string>
+): number {
+  let i = startIndex + 2;
+  let depth = 1;
+  while (i < code.length && depth > 0) {
+    if (code[i] === '/' && code[i + 1] === '*') {
+      depth++;
+      i += 2;
+    } else if (code[i] === '*' && code[i + 1] === '/') {
+      depth--;
+      i += 2;
+    } else {
+      if (code[i] === '\n') out.push('\n');
+      i++;
+    }
+  }
+  return i;
+}
+
 function skipDartQuotedString(
   code: string,
   startIndex: number,
@@ -97,6 +119,9 @@ function skipDartInterpolation(
   let depth = 1;
   while (i < code.length && depth > 0) {
     const inner = code[i] ?? '';
+    const next = code[i + 1] ?? '';
+    const prev = i > 0 ? (code[i - 1] ?? '') : '';
+    const prevIsWord = /[A-Za-z0-9_]/.test(prev);
     if (inner === '{') {
       depth++;
       out.push('{');
@@ -105,17 +130,14 @@ function skipDartInterpolation(
       depth--;
       out.push(depth === 0 ? ' ' : '}');
       i++;
+    } else if (!prevIsWord && inner === 'r' && (next === "'" || next === '"')) {
+      i = skipDartQuotedString(code, i + 1, next, true, out);
     } else if (inner === "'" || inner === '"') {
       i = skipDartQuotedString(code, i, inner, false, out);
-    } else if (inner === '/' && code[i + 1] === '/') {
+    } else if (inner === '/' && next === '/') {
       while (i < code.length && code[i] !== '\n') i++;
-    } else if (inner === '/' && code[i + 1] === '*') {
-      i += 2;
-      while (i + 1 < code.length && !(code[i] === '*' && code[i + 1] === '/')) {
-        if (code[i] === '\n') out.push('\n');
-        i++;
-      }
-      i += 2;
+    } else if (inner === '/' && next === '*') {
+      i = skipDartBlockComment(code, i, out);
     } else {
       out.push(inner);
       i++;
@@ -135,12 +157,7 @@ function stripDartCommentsAndStrings(code: string): string {
       continue;
     }
     if (ch === '/' && next === '*') {
-      i += 2;
-      while (i + 1 < code.length && !(code[i] === '*' && code[i + 1] === '/')) {
-        if (code[i] === '\n') out.push('\n');
-        i++;
-      }
-      i += 2;
+      i = skipDartBlockComment(code, i, out);
       out.push(' ');
       continue;
     }
@@ -207,12 +224,26 @@ const registryIndexSchema = z.object({
   components: z
     .array(
       z.object({
-        name: z.string(),
+        name: z.string().regex(/^_?[a-z][a-z0-9_-]*$/),
         internal: z.boolean().optional(),
         files: z
           .record(
             z.string(),
-            z.array(z.object({ name: z.string(), path: z.string() }))
+            z.array(
+              z.object({
+                name: z.string().regex(/^[a-z0-9_]+\.dart$/),
+                path: z
+                  .string()
+                  .refine(
+                    (p) =>
+                      !p.startsWith('/') &&
+                      !p.includes('\\') &&
+                      !p.split('/').includes('..') &&
+                      p.endsWith('.dart'),
+                    'registry file path must be relative POSIX .dart without ..'
+                  ),
+              })
+            )
           )
           .optional(),
       })
@@ -379,7 +410,11 @@ function buildRegistryImportLookup(): RegistryImportLookup {
         fileNameToImports.set(fileEntry.name, list);
         importToRegRelPath.set(importPath, fileEntry.path);
 
-        const regFilePath = path.join(repoRoot, 'registry', fileEntry.path);
+        const registryDir = path.resolve(repoRoot, 'registry');
+        const regFilePath = path.resolve(registryDir, fileEntry.path);
+        if (!regFilePath.startsWith(`${registryDir}${path.sep}`)) {
+          throw new Error(`Registry path escapes root: ${fileEntry.path}`);
+        }
         const content = readFileSync(regFilePath, 'utf-8');
         let match: RegExpExecArray | null = symbolRegex.exec(content);
         while (match !== null) {
@@ -432,13 +467,49 @@ function buildRegistryImportLookup(): RegistryImportLookup {
 
 function extractDartImports(snippet: string): Set<string> {
   const imports = new Set<string>();
-  const importRegex = /^\s*import\s+['"]([^'"]+)['"]/gm;
-  let match: RegExpExecArray | null = importRegex.exec(snippet);
-  while (match !== null) {
-    if (match[1]) {
-      imports.add(match[1]);
+  const importLine = /^\s*import\s+['"]([^'"]+)['"]/;
+  const sink: Array<string> = [];
+  let i = 0;
+  let atLineStart = true;
+
+  while (i < snippet.length) {
+    const ch = snippet[i] ?? '';
+    const next = snippet[i + 1] ?? '';
+    if (ch === '/' && next === '/') {
+      while (i < snippet.length && snippet[i] !== '\n') i++;
+      continue;
     }
-    match = importRegex.exec(snippet);
+    if (ch === '/' && next === '*') {
+      i = skipDartBlockComment(snippet, i, sink);
+      atLineStart = false;
+      continue;
+    }
+    if (atLineStart) {
+      const lineEnd = snippet.indexOf('\n', i);
+      const line =
+        lineEnd === -1 ? snippet.slice(i) : snippet.slice(i, lineEnd);
+      const m = importLine.exec(line);
+      if (m?.[1] !== undefined) {
+        imports.add(m[1]);
+        i = lineEnd === -1 ? snippet.length : lineEnd + 1;
+        atLineStart = true;
+        continue;
+      }
+    }
+    const prev = i > 0 ? (snippet[i - 1] ?? '') : '';
+    const prevIsWord = /[A-Za-z0-9_]/.test(prev);
+    if (!prevIsWord && ch === 'r' && (next === "'" || next === '"')) {
+      i = skipDartQuotedString(snippet, i + 1, next, true, sink);
+      atLineStart = false;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      i = skipDartQuotedString(snippet, i, ch, false, sink);
+      atLineStart = false;
+      continue;
+    }
+    atLineStart = ch === '\n';
+    i++;
   }
   return imports;
 }
@@ -539,6 +610,40 @@ describe('MDX and Generated Dart Snippets Validation', () => {
         declaredJustSymbols
       )
     ).toEqual([]);
+
+    expect(
+      findUnknownJustSymbols(
+        "/* outer /* inner */ JustFakeInComment */ final a = '${r'JustFakeRawInInterp'} ${JustFakeRealInInterp()}';",
+        declaredJustSymbols
+      )
+    ).toEqual(['JustFakeRealInInterp']);
+  });
+});
+
+describe('MDX Dart Snippet Lexer and Registry Schema', () => {
+  it('ignores imports inside triple-quoted strings and rejects unsafe registry paths', () => {
+    const fakeImport =
+      "const doc = '''\nimport 'package:your_app/widgets/button/just_button.dart';\n''';\nimport 'package:flutter/widgets.dart';\n";
+    expect(Array.from(extractDartImports(fakeImport))).toEqual([
+      'package:flutter/widgets.dart',
+    ]);
+    expect(
+      registryIndexSchema.safeParse({
+        components: [
+          {
+            name: 'button',
+            files: {
+              common: [{ name: 'just_button.dart', path: '../escape.dart' }],
+            },
+          },
+        ],
+      }).success
+    ).toBe(false);
+    expect(
+      registryIndexSchema.safeParse({
+        components: [{ name: '../bad', files: {} }],
+      }).success
+    ).toBe(false);
   });
 });
 

@@ -107,71 +107,96 @@ bool isCommentOnlySnippet(String code) {
   return true;
 }
 
-String stripDartCommentsAndStrings(String code) {
-  final StringBuffer out = StringBuffer();
-  int i = 0;
-
-  void skipQuoted(String quote, bool isRaw) {
-    final bool isTriple =
-        i + 2 < code.length && code.substring(i, i + 3) == quote * 3;
-    final String delimiter = isTriple ? quote * 3 : quote;
-    i += delimiter.length;
-    out.write(' ');
-    while (i < code.length) {
-      if (!isRaw && code[i] == r'\') {
-        i += 2;
-        continue;
-      }
-      if (!isRaw &&
-          code[i] == r'$' &&
-          i + 1 < code.length &&
-          code[i + 1] == '{') {
-        i += 2;
-        out.write(' ');
-        int depth = 1;
-        while (i < code.length && depth > 0) {
-          if (code[i] == '{') {
-            depth++;
-            out.write('{');
-            i++;
-          } else if (code[i] == '}') {
-            depth--;
-            out.write(depth == 0 ? ' ' : '}');
-            i++;
-          } else if (code[i] == "'" || code[i] == '"') {
-            skipQuoted(code[i], false);
-          } else if (code[i] == '/' &&
-              i + 1 < code.length &&
-              code[i + 1] == '/') {
-            while (i < code.length && code[i] != '\n') {
-              i++;
-            }
-          } else if (code[i] == '/' &&
-              i + 1 < code.length &&
-              code[i + 1] == '*') {
-            i += 2;
-            while (i + 1 < code.length &&
-                !(code[i] == '*' && code[i + 1] == '/')) {
-              if (code[i] == '\n') out.write('\n');
-              i++;
-            }
-            i += 2;
-          } else {
-            out.write(code[i]);
-            i++;
-          }
-        }
-        continue;
-      }
-      if (code.startsWith(delimiter, i)) {
-        i += delimiter.length;
-        return;
-      }
-      if (code[i] == '\n') out.write('\n');
+int skipBlockComment(String code, int startIndex, StringBuffer? out) {
+  int i = startIndex + 2;
+  int depth = 1;
+  while (i < code.length && depth > 0) {
+    if (i + 1 < code.length && code[i] == '/' && code[i + 1] == '*') {
+      depth++;
+      i += 2;
+    } else if (i + 1 < code.length && code[i] == '*' && code[i + 1] == '/') {
+      depth--;
+      i += 2;
+    } else {
+      if (out != null && code[i] == '\n') out.write('\n');
       i++;
     }
   }
+  return i;
+}
 
+int skipQuotedString(
+  String code,
+  int startIndex,
+  String quote,
+  bool isRaw,
+  StringBuffer out,
+) {
+  final bool isTriple =
+      startIndex + 2 < code.length &&
+      code.substring(startIndex, startIndex + 3) == quote * 3;
+  final String delimiter = isTriple ? quote * 3 : quote;
+  int i = startIndex + delimiter.length;
+  out.write(' ');
+  while (i < code.length) {
+    if (!isRaw && code[i] == r'\') {
+      i += 2;
+      continue;
+    }
+    if (!isRaw &&
+        code[i] == r'$' &&
+        i + 1 < code.length &&
+        code[i + 1] == '{') {
+      i = skipInterpolation(code, i + 2, out);
+      continue;
+    }
+    if (code.startsWith(delimiter, i)) {
+      return i + delimiter.length;
+    }
+    if (code[i] == '\n') out.write('\n');
+    i++;
+  }
+  return i;
+}
+
+int skipInterpolation(String code, int startIndex, StringBuffer out) {
+  int i = startIndex;
+  out.write(' ');
+  int depth = 1;
+  while (i < code.length && depth > 0) {
+    final String ch = code[i];
+    final String next = i + 1 < code.length ? code[i + 1] : '';
+    final bool prevIsWord =
+        i > 0 && RegExp(r'[A-Za-z0-9_]').hasMatch(code[i - 1]);
+    if (ch == '{') {
+      depth++;
+      out.write('{');
+      i++;
+    } else if (ch == '}') {
+      depth--;
+      out.write(depth == 0 ? ' ' : '}');
+      i++;
+    } else if (!prevIsWord && ch == 'r' && (next == "'" || next == '"')) {
+      i = skipQuotedString(code, i + 1, next, true, out);
+    } else if (ch == "'" || ch == '"') {
+      i = skipQuotedString(code, i, ch, false, out);
+    } else if (ch == '/' && next == '/') {
+      while (i < code.length && code[i] != '\n') {
+        i++;
+      }
+    } else if (ch == '/' && next == '*') {
+      i = skipBlockComment(code, i, out);
+    } else {
+      out.write(ch);
+      i++;
+    }
+  }
+  return i;
+}
+
+String stripDartCommentsAndStrings(String code) {
+  final StringBuffer out = StringBuffer();
+  int i = 0;
   while (i < code.length) {
     final String ch = code[i];
     final String next = i + 1 < code.length ? code[i + 1] : '';
@@ -182,24 +207,18 @@ String stripDartCommentsAndStrings(String code) {
       continue;
     }
     if (ch == '/' && next == '*') {
-      i += 2;
-      while (i + 1 < code.length && !(code[i] == '*' && code[i + 1] == '/')) {
-        if (code[i] == '\n') out.write('\n');
-        i++;
-      }
-      i += 2;
+      i = skipBlockComment(code, i, out);
       out.write(' ');
       continue;
     }
     final bool prevIsWord =
         i > 0 && RegExp(r'[A-Za-z0-9_]').hasMatch(code[i - 1]);
     if (!prevIsWord && ch == 'r' && (next == "'" || next == '"')) {
-      i++;
-      skipQuoted(next, true);
+      i = skipQuotedString(code, i + 1, next, true, out);
       continue;
     }
     if (ch == "'" || ch == '"') {
-      skipQuoted(ch, false);
+      i = skipQuotedString(code, i, ch, false, out);
       continue;
     }
     out.write(ch);
@@ -419,12 +438,52 @@ RegistryImportMap buildRegistryImportMap(String projectRoot) {
 
 Set<String> extractDartImports(String code) {
   final Set<String> imports = <String>{};
-  final RegExp importRegex = RegExp(
-    r'''^\s*import\s+['"]([^'"]+)['"]''',
-    multiLine: true,
-  );
-  for (final RegExpMatch match in importRegex.allMatches(code)) {
-    imports.add(match.group(1)!);
+  final RegExp importLine = RegExp(r'''^\s*import\s+['"]([^'"]+)['"]''');
+  final StringBuffer buffer = StringBuffer();
+  int i = 0;
+  bool atLineStart = true;
+
+  while (i < code.length) {
+    final String ch = code[i];
+    final String next = i + 1 < code.length ? code[i + 1] : '';
+    if (ch == '/' && next == '/') {
+      while (i < code.length && code[i] != '\n') {
+        i++;
+      }
+      continue;
+    }
+    if (ch == '/' && next == '*') {
+      i = skipBlockComment(code, i, buffer);
+      atLineStart = false;
+      continue;
+    }
+    if (atLineStart) {
+      final int lineEnd = code.indexOf('\n', i);
+      final String line = lineEnd == -1
+          ? code.substring(i)
+          : code.substring(i, lineEnd);
+      final RegExpMatch? m = importLine.firstMatch(line);
+      if (m != null) {
+        imports.add(m.group(1)!);
+        i = lineEnd == -1 ? code.length : lineEnd + 1;
+        atLineStart = true;
+        continue;
+      }
+    }
+    final bool prevIsWord =
+        i > 0 && RegExp(r'[A-Za-z0-9_]').hasMatch(code[i - 1]);
+    if (!prevIsWord && ch == 'r' && (next == "'" || next == '"')) {
+      i = skipQuotedString(code, i + 1, next, true, buffer);
+      atLineStart = false;
+      continue;
+    }
+    if (ch == "'" || ch == '"') {
+      i = skipQuotedString(code, i, ch, false, buffer);
+      atLineStart = false;
+      continue;
+    }
+    atLineStart = ch == '\n';
+    i++;
   }
   return imports;
 }
@@ -498,7 +557,7 @@ void main(List<String> args) {
     exit(1);
   }
 
-  final RegExp justSymbolRegex = RegExp(r'\bJust[A-Z][a-zA-Z0-9]+\b');
+  final RegExp justSymbolRegex = RegExp(r'\bJust[A-Z][a-zA-Z0-9_]+\b');
   int totalSnippets = 0;
   int errorCount = 0;
 

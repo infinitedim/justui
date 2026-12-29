@@ -31,6 +31,7 @@ interface CliCommandSpec {
 interface CliSpec {
   globalLongFlags: Set<string>;
   globalShortFlags: Set<string>;
+  globalValueFlags: Set<string>;
   commands: Map<string, CliCommandSpec>;
 }
 
@@ -158,33 +159,49 @@ function extractAttributes(
 function parseFlagsFromBlock(block: string): {
   longFlags: Set<string>;
   shortFlags: Set<string>;
+  valueFlags: Set<string>;
 } {
   const longFlags = new Set<string>();
   const shortFlags = new Set<string>();
+  const valueFlags = new Set<string>();
   for (const attr of extractAttributes(block, 'arg')) {
+    const argsNoStrings = attr.args.replace(/"(?:\\.|[^"\\])*"/g, '""');
     const longMatch = /\blong\s*=\s*"([^"]+)"/.exec(attr.args);
+    const after = block.slice(attr.endIndex);
+    const fieldMatch = /^\s*([a-z_][a-z0-9_]*)\s*:\s*([^,\n]+)/.exec(after);
+    const fieldType = (fieldMatch?.[2] ?? '').trim();
+    const takesValue =
+      /\bvalue_name\b/.test(argsNoStrings) || fieldType.startsWith('Option<');
+    let flagLong: string | undefined;
     if (longMatch?.[1] !== undefined) {
-      longFlags.add(`--${longMatch[1]}`);
-    } else if (/\blong\b/.test(attr.args)) {
-      const after = block.slice(attr.endIndex);
-      const fieldMatch = /^\s*([a-z_][a-z0-9_]*)\s*:/.exec(after);
-      if (fieldMatch?.[1] !== undefined) {
-        longFlags.add(`--${fieldMatch[1].replaceAll('_', '-')}`);
-      }
+      flagLong = `--${longMatch[1]}`;
+    } else if (
+      /\blong\b/.test(argsNoStrings) &&
+      fieldMatch?.[1] !== undefined
+    ) {
+      flagLong = `--${fieldMatch[1].replaceAll('_', '-')}`;
+    }
+    if (flagLong !== undefined) {
+      longFlags.add(flagLong);
+      if (takesValue) valueFlags.add(flagLong);
     }
     for (const aliasMatch of attr.args.matchAll(
       /\b(?:visible_alias|alias)\s*=\s*"([^"]+)"/g
     )) {
       if (aliasMatch[1] !== undefined) {
-        longFlags.add(`--${aliasMatch[1]}`);
+        const aliasFlag = `--${aliasMatch[1]}`;
+        longFlags.add(aliasFlag);
+        if (takesValue) valueFlags.add(aliasFlag);
       }
     }
     const shortMatch = /\bshort\s*=\s*'([A-Za-z])'/.exec(attr.args);
     if (shortMatch?.[1] !== undefined) {
-      shortFlags.add(`-${shortMatch[1]}`);
+      const shortFlag = `-${shortMatch[1]}`;
+      shortFlags.add(shortFlag);
+      if (takesValue) valueFlags.add(shortFlag);
     }
   }
-  return { longFlags, shortFlags };
+  return { longFlags, shortFlags, valueFlags };
 }
 
 function parseEnumVariants(source: string, enumMarker: string): Array<string> {
@@ -363,6 +380,7 @@ function parseCliSpecFromRust(): CliSpec {
   return {
     globalLongFlags: globalFlags.longFlags,
     globalShortFlags: globalFlags.shortFlags,
+    globalValueFlags: globalFlags.valueFlags,
     commands,
   };
 }
@@ -385,6 +403,32 @@ function tokenizeCliInvocation(invocation: string): Array<string> {
   return tokens;
 }
 
+function validateFlagToken(
+  tok: string,
+  longAllowed: Set<string>,
+  shortAllowed: Set<string>,
+  globalLong: Set<string>,
+  globalShort: Set<string>,
+  sourceLabel: string,
+  cmdLabel: string
+): Array<string> {
+  const errors: Array<string> = [];
+  if (tok.startsWith('--')) {
+    const flag = tok.split('=')[0] ?? tok;
+    if (!longAllowed.has(flag) && !globalLong.has(flag)) {
+      errors.push(`${sourceLabel}: unknown flag ${flag} ${cmdLabel}`);
+    }
+  } else if (!/^-[0-9]+$/.test(tok)) {
+    for (const ch of tok.slice(1)) {
+      const short = `-${ch}`;
+      if (!shortAllowed.has(short) && !globalShort.has(short)) {
+        errors.push(`${sourceLabel}: unknown short flag ${short} ${cmdLabel}`);
+      }
+    }
+  }
+  return errors;
+}
+
 function validateCliInvocation(
   invocation: string,
   spec: CliSpec,
@@ -394,56 +438,56 @@ function validateCliInvocation(
   const tokens = tokenizeCliInvocation(invocation);
   if (tokens[0] !== 'justui' || tokens.length < 2) return errors;
 
-  const first = tokens[1] ?? '';
-  if (first.startsWith('-')) {
-    const flagName = first.split('=')[0] ?? first;
-    if (flagName.startsWith('--')) {
-      if (!spec.globalLongFlags.has(flagName)) {
-        errors.push(`${sourceLabel}: unknown global flag ${flagName}`);
-      }
-    } else if (!/^-[0-9]+$/.test(flagName)) {
-      for (const ch of flagName.slice(1)) {
-        if (!spec.globalShortFlags.has(`-${ch}`)) {
-          errors.push(`${sourceLabel}: unknown global short flag -${ch}`);
-        }
-      }
-    }
-    return errors;
+  let i = 1;
+  while (i < tokens.length) {
+    const tok = tokens[i] ?? '';
+    if (tok === '--') return errors;
+    if (!tok.startsWith('-')) break;
+    errors.push(
+      ...validateFlagToken(
+        tok,
+        spec.globalLongFlags,
+        spec.globalShortFlags,
+        spec.globalLongFlags,
+        spec.globalShortFlags,
+        sourceLabel,
+        '(global)'
+      )
+    );
+    const bare = tok.split('=')[0] ?? tok;
+    if (!tok.includes('=') && spec.globalValueFlags.has(bare)) i++;
+    i++;
   }
+  if (i >= tokens.length) return errors;
 
-  const cmd = spec.commands.get(first);
+  const subName = tokens[i] ?? '';
+  const cmd = spec.commands.get(subName);
   if (cmd === undefined) {
-    errors.push(`${sourceLabel}: unknown subcommand "justui ${first}"`);
+    errors.push(`${sourceLabel}: unknown subcommand "justui ${subName}"`);
     return errors;
   }
 
   let checkedSub2 = false;
-  for (let i = 2; i < tokens.length; i++) {
+  for (i++; i < tokens.length; i++) {
     const tok = tokens[i] ?? '';
     if (tok === '--') break;
     if (tok.length === 0 || tok.startsWith('<') || tok.startsWith('[')) {
       continue;
     }
-    if (tok.startsWith('--')) {
-      const flag = tok.split('=')[0] ?? tok;
-      if (!cmd.longFlags.has(flag) && !spec.globalLongFlags.has(flag)) {
-        errors.push(
-          `${sourceLabel}: unknown flag ${flag} for "justui ${cmd.name}"`
-        );
-      }
-    } else if (
-      tok.startsWith('-') &&
-      tok.length > 1 &&
-      !/^-[0-9]+$/.test(tok)
-    ) {
-      for (const ch of tok.slice(1)) {
-        const short = `-${ch}`;
-        if (!cmd.shortFlags.has(short) && !spec.globalShortFlags.has(short)) {
-          errors.push(
-            `${sourceLabel}: unknown short flag ${short} for "justui ${cmd.name}"`
-          );
-        }
-      }
+    if (tok.startsWith('-') && tok.length > 1) {
+      errors.push(
+        ...validateFlagToken(
+          tok,
+          cmd.longFlags,
+          cmd.shortFlags,
+          spec.globalLongFlags,
+          spec.globalShortFlags,
+          sourceLabel,
+          `for "justui ${cmd.name}"`
+        )
+      );
+      const bare = tok.split('=')[0] ?? tok;
+      if (!tok.includes('=') && spec.globalValueFlags.has(bare)) i++;
     } else if (!checkedSub2 && cmd.subcommands.size > 0) {
       checkedSub2 = true;
       if (!cmd.subcommands.has(tok)) {
@@ -456,8 +500,30 @@ function validateCliInvocation(
   return errors;
 }
 
+const BLOCKQUOTE_PREFIX = /^\s*(?:>\s?)+/;
 const UNSUPPORTED_REMOVE_HEADING =
   /^###\s+(?:Workaround for|Solusi untuk)\s+`justui remove`|^###\s+`justui remove`\s+&#30340;&#26367;&#20195;&#25805;&#20316;/;
+
+function validateShellCommandLine(
+  cmdLine: string,
+  spec: CliSpec,
+  label: string
+): Array<string> {
+  const errors: Array<string> = [];
+  for (const segment of cmdLine.split(/&&|\|\||;|\|/)) {
+    const part = segment.trim().replace(/^(?:\$|PS>|>)\s+/, '');
+    if (part.startsWith('justui ')) {
+      errors.push(...validateCliInvocation(part, spec, label));
+    }
+  }
+  return errors;
+}
+
+function extractBulletLongFlag(line: string): string | undefined {
+  const span = /^\s*-\s+`([^`]+)`/.exec(line)?.[1];
+  if (span === undefined) return undefined;
+  return /^(--[a-z][a-z0-9-]*)(?:\s|$)/.exec(span)?.[1];
+}
 
 function findInvalidCliUsageInMdx(
   content: string,
@@ -471,51 +537,36 @@ function findInvalidCliUsageInMdx(
   let activeCmd: CliCommandSpec | undefined;
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
+    const line = (lines[i] ?? '').replace(BLOCKQUOTE_PREFIX, '');
     const trimmed = line.trim();
     const label = `${sourceLabel}:${i + 1}`;
     if (trimmed.startsWith('```')) {
-      if (!inAnyFence) {
-        inAnyFence = true;
-        inShellBlock = /^```(?:bash|sh|shell|zsh|powershell)\b/.test(trimmed);
-      } else {
-        inAnyFence = false;
-        inShellBlock = false;
-      }
+      inShellBlock =
+        !inAnyFence && /^```(?:bash|sh|shell|zsh|powershell)\b/.test(trimmed);
+      inAnyFence = !inAnyFence;
       continue;
     }
-
     if (inShellBlock) {
-      const cmdLine = trimmed.replace(/^(?:\$|PS>|>)\s+/, '');
-      if (cmdLine.startsWith('justui ')) {
-        errors.push(...validateCliInvocation(cmdLine, spec, label));
-      }
+      errors.push(...validateShellCommandLine(trimmed, spec, label));
       continue;
     }
+    if (inAnyFence || UNSUPPORTED_REMOVE_HEADING.test(trimmed)) continue;
 
-    if (inAnyFence) continue;
-    if (UNSUPPORTED_REMOVE_HEADING.test(trimmed)) continue;
-
-    if (trimmed.startsWith('### ')) {
-      const headingCmd = /^###\s+`justui\s+([a-z0-9-]+)\b/.exec(trimmed);
+    if (trimmed.startsWith('## ')) {
+      activeCmd = undefined;
+    } else if (trimmed.startsWith('### ')) {
+      const headingCmd = /^###\s+`justui\s+([a-z0-9-]+)\b/.exec(trimmed)?.[1];
       activeCmd =
-        headingCmd?.[1] !== undefined
-          ? spec.commands.get(headingCmd[1])
-          : undefined;
+        headingCmd !== undefined ? spec.commands.get(headingCmd) : undefined;
     }
-
     for (const span of line.matchAll(/`([^`]+)`/g)) {
       const inner = (span[1] ?? '').trim();
       if (inner.startsWith('justui ')) {
-        errors.push(...validateCliInvocation(inner, spec, label));
+        errors.push(...validateShellCommandLine(inner, spec, label));
       }
     }
-
     if (activeCmd !== undefined && !/upgrade.*version/.test(trimmed)) {
-      const bulletFlag = /^\s*-\s+`(--[a-z][a-z0-9-]*)(?:\s+[^`]*)?`/.exec(
-        line
-      );
-      const flag = bulletFlag?.[1];
+      const flag = extractBulletLongFlag(line);
       if (
         flag !== undefined &&
         !activeCmd.longFlags.has(flag) &&
@@ -583,6 +634,33 @@ function extractHeadingIds(content: string): Set<string> {
   return ids;
 }
 
+function extractRelativeLinks(content: string): Array<string> {
+  const withoutFences = content.replace(/```[^\n]*\n[\s\S]*?```/g, '');
+  const relLinkPattern =
+    /(?:\]\((\.\.?\/[^)#?\s]+)(?:#([^)\s]*))?\)|href="(\.\.?\/[^"#?\s]+)(?:#([^"\s]*))?")/g;
+  const links: Array<string> = [];
+  for (const match of withoutFences.matchAll(relLinkPattern)) {
+    const target = match[1] ?? match[3];
+    const anchor = match[2] ?? match[4];
+    if (target !== undefined) {
+      links.push(anchor !== undefined ? `${target}#${anchor}` : target);
+    }
+  }
+  return links.sort();
+}
+
+function extractSamePageAnchors(content: string): Array<string> {
+  const withoutFences = content.replace(/```[^\n]*\n[\s\S]*?```/g, '');
+  const anchors: Array<string> = [];
+  for (const match of withoutFences.matchAll(
+    /(?:\]\(#([^)\s]+)\)|href="#([^"\s]+)")/g
+  )) {
+    const anchor = match[1] ?? match[2];
+    if (anchor !== undefined) anchors.push(anchor);
+  }
+  return anchors.sort();
+}
+
 function findBrokenLinksAndAnchors(
   content: string,
   pageFilePath: string,
@@ -599,6 +677,7 @@ function findBrokenLinksAndAnchors(
     /(?:\]\((\.\.?\/[^)#?\s]+)(?:#([^)\s]*))?\)|href="(\.\.?\/[^"#?\s]+)(?:#([^"\s]*))?")/g;
   for (const match of withoutFences.matchAll(relLinkPattern)) {
     const target = match[1] ?? match[3];
+    const anchor = match[2] ?? match[4];
     if (target === undefined) continue;
     const candidateMdx = path.resolve(mdxDir, `${target}.mdx`);
     const candidateIndex = path.resolve(mdxDir, target, 'index.mdx');
@@ -607,19 +686,25 @@ function findBrokenLinksAndAnchors(
       path.resolve(mdxDir, target)
     );
     const candidateRoute = path.resolve(routesRoot, relFromDocs, 'page.tsx');
-    if (
-      !fs.existsSync(candidateMdx) &&
-      !fs.existsSync(candidateIndex) &&
-      !fs.existsSync(candidateRoute)
-    ) {
+    const resolvedMdx = fs.existsSync(candidateMdx)
+      ? candidateMdx
+      : fs.existsSync(candidateIndex)
+        ? candidateIndex
+        : undefined;
+    if (resolvedMdx === undefined && !fs.existsSync(candidateRoute)) {
       errors.push(`${sourceLabel}: broken relative link target "${target}"`);
+    } else if (anchor !== undefined && anchor.length > 0 && resolvedMdx) {
+      const targetIds = extractHeadingIds(fs.readFileSync(resolvedMdx, 'utf8'));
+      if (!targetIds.has(anchor)) {
+        errors.push(
+          `${sourceLabel}: broken relative anchor "${target}#${anchor}"`
+        );
+      }
     }
   }
 
-  const anchorPattern = /(?:\]\(#([^)\s]+)\)|href="#([^"\s]+)")/g;
-  for (const match of withoutFences.matchAll(anchorPattern)) {
-    const anchor = match[1] ?? match[2];
-    if (anchor !== undefined && !headingIds.has(anchor)) {
+  for (const anchor of extractSamePageAnchors(content)) {
+    if (!headingIds.has(anchor)) {
       errors.push(`${sourceLabel}: broken anchor link "#${anchor}"`);
     }
   }
@@ -629,23 +714,42 @@ function findBrokenLinksAndAnchors(
 function checkGetStartedLocaleParity(
   enContent: string,
   otherContent: string,
-  otherLabel: string
+  otherLabel: string,
+  locale: 'id' | 'cn'
 ): Array<string> {
   const errors: Array<string> = [];
-  const enFences = extractFencedBlocks(enContent);
-  const otherFences = extractFencedBlocks(otherContent);
-  if (JSON.stringify(enFences) !== JSON.stringify(otherFences)) {
+  if (
+    JSON.stringify(extractFencedBlocks(enContent)) !==
+    JSON.stringify(extractFencedBlocks(otherContent))
+  ) {
     errors.push(`${otherLabel}: fenced code blocks differ from en`);
   }
-  const enInline = extractInlineCodeTokens(enContent);
-  const otherInline = extractInlineCodeTokens(otherContent);
-  if (JSON.stringify(enInline) !== JSON.stringify(otherInline)) {
+  if (
+    JSON.stringify(extractInlineCodeTokens(enContent)) !==
+    JSON.stringify(extractInlineCodeTokens(otherContent))
+  ) {
     errors.push(`${otherLabel}: inline code tokens differ from en`);
   }
-  const enUrls = extractUrls(enContent);
-  const otherUrls = extractUrls(otherContent);
-  if (JSON.stringify(enUrls) !== JSON.stringify(otherUrls)) {
+  if (
+    JSON.stringify(extractUrls(enContent)) !==
+    JSON.stringify(extractUrls(otherContent))
+  ) {
     errors.push(`${otherLabel}: external URLs differ from en`);
+  }
+  if (
+    JSON.stringify(extractRelativeLinks(enContent)) !==
+    JSON.stringify(extractRelativeLinks(otherContent))
+  ) {
+    errors.push(`${otherLabel}: relative links differ from en`);
+  }
+  const enAnchors = extractSamePageAnchors(enContent);
+  const otherAnchors = extractSamePageAnchors(otherContent);
+  if (locale === 'id') {
+    if (JSON.stringify(enAnchors) !== JSON.stringify(otherAnchors)) {
+      errors.push(`${otherLabel}: anchor links differ from en`);
+    }
+  } else if (enAnchors.length !== otherAnchors.length) {
+    errors.push(`${otherLabel}: anchor link count differs from en`);
   }
   return errors;
 }
@@ -757,6 +861,10 @@ describe('non-component MDX CLI validation against main.rs', () => {
     }
     expect(errors).toEqual([]);
   });
+});
+
+describe('non-component MDX CLI validator negative cases', () => {
+  const cliSpec = parseCliSpecFromRust();
 
   it('rejects invalid CLI subcommands, sub-subcommands, and flags in negative cases', () => {
     expect(validateCliInvocation('justui nonexistent', cliSpec, 't')).toEqual([
@@ -792,17 +900,40 @@ describe('non-component MDX CLI validation against main.rs', () => {
       validateCliInvocation('justui preset apply neobrutalism', cliSpec, 't')
     ).toEqual([]);
     expect(
+      validateCliInvocation('justui -y add --bogus', cliSpec, 't')
+    ).toEqual(['t: unknown flag --bogus for "justui add"']);
+    expect(
+      validateCliInvocation(
+        'justui -c /tmp add button --overwrite',
+        cliSpec,
+        't'
+      )
+    ).toEqual([]);
+    expect(
+      findInvalidCliUsageInMdx(
+        '```bash\ncd app && justui add --bogus\n```\n> ```bash\n> justui bogus\n> ```\n### `justui add`\n## Next\n- `--bogus`',
+        cliSpec,
+        't'
+      )
+    ).toEqual([
+      't:2: unknown flag --bogus for "justui add"',
+      't:5: unknown subcommand "justui bogus"',
+    ]);
+    expect(
       findInvalidCliUsageInMdx(
         'CSS uses `--just-part-shadow-color` and `--color-fd-border`.',
         cliSpec,
         't'
       )
     ).toEqual([]);
+    expect(extractBulletLongFlag(`- \`--foo ${' '.repeat(20000)}\``)).toBe(
+      '--foo'
+    );
   });
 });
 
 describe('Get Started cross-locale parity and link checks', () => {
-  it('keeps fenced code blocks, inline code tokens, and URLs in parity across en, id, and cn', () => {
+  it('keeps fenced code blocks, inline code tokens, URLs, and links in parity across en, id, and cn', () => {
     const errors: Array<string> = [];
     for (const page of GET_STARTED_PAGES) {
       const enContent = readMdx('en', page);
@@ -811,7 +942,8 @@ describe('Get Started cross-locale parity and link checks', () => {
           ...checkGetStartedLocaleParity(
             enContent,
             readMdx(locale, page),
-            `${locale}/${page}`
+            `${locale}/${page}`,
+            locale
           )
         );
       }
@@ -838,23 +970,26 @@ describe('Get Started cross-locale parity and link checks', () => {
     expect(errors).toEqual([]);
   });
 
-  it('catches divergent code/inline/URL parity, broken links, and anchor mismatches in negative cases', () => {
+  it('catches divergent code/inline/URL/link parity, broken links, and anchor mismatches in negative cases', () => {
     expect(
       checkGetStartedLocaleParity(
-        '```bash\njustui add button\n```\n`my_project` https://example.com/a',
-        '```bash\njustui add card\n```\n`proyek_kamu` https://example.com/b',
-        'id/sample.mdx'
+        '```bash\njustui add button\n```\n`my_project` https://example.com/a [x](./a) [y](#s1)',
+        '```bash\njustui add card\n```\n`proyek_kamu` https://example.com/b [x](./b) [y](#s2)',
+        'id/sample.mdx',
+        'id'
       )
     ).toEqual([
       'id/sample.mdx: fenced code blocks differ from en',
       'id/sample.mdx: inline code tokens differ from en',
       'id/sample.mdx: external URLs differ from en',
+      'id/sample.mdx: relative links differ from en',
+      'id/sample.mdx: anchor links differ from en',
     ]);
 
     const enPath = path.join(DOCS_ROOT, 'en', 'cli-setup.mdx');
     expect(
       findBrokenLinksAndAnchors(
-        '### Title [#1-justui-init&#21035;&#21517;i]\n[a](./does-not-exist) [b](#1-justui-init\u522b\u540di)',
+        '### Title [#1-justui-init&#21035;&#21517;i]\n[a](./does-not-exist) [b](#1-justui-init\u522b\u540di) [c](./installation#missing-anchor)',
         enPath,
         DOCS_ROOT,
         DOCS_ROUTES_ROOT,
@@ -862,6 +997,7 @@ describe('Get Started cross-locale parity and link checks', () => {
       )
     ).toEqual([
       'sample.mdx: broken relative link target "./does-not-exist"',
+      'sample.mdx: broken relative anchor "./installation#missing-anchor"',
       'sample.mdx: broken anchor link "#1-justui-init\u522b\u540di"',
     ]);
   });
