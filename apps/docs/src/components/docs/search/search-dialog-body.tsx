@@ -157,6 +157,7 @@ export function SearchDialogBody(p: SearchDialogBodyProps) {
               onClick={onClick}
               itemMeta={p.showEmptyState ? undefined : p.itemMeta}
               copy={p.copy}
+              correctedQuery={p.showEmptyState ? null : p.correctedQuery}
             />
           );
         }}

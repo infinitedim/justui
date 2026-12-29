@@ -7,6 +7,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { CustomSearchDialog } from '@/components/search';
 import { RECENT_SEARCHES_KEY } from '@/lib/helpers/search-recent';
@@ -427,7 +428,7 @@ describe('CustomSearchDialog correction banner and suggestions', () => {
       expect(
         screen.getByText('Showing results for "button"')
       ).toBeInTheDocument();
-      expect(screen.getByText('Matched: button')).toBeInTheDocument();
+      expect(screen.queryByText('Matched: button')).not.toBeInTheDocument();
       expect(document.querySelector('img')).toBeNull();
     });
 
@@ -790,5 +791,168 @@ describe('useDocsSearch resilience', () => {
       await vi.advanceTimersByTimeAsync(60);
     });
     expect(spy.mock.calls.length).toBe(callsAfterFill + 3);
+  });
+});
+
+describe('CustomSearchDialog hint dedupe and alignment', () => {
+  beforeEach(resetMocks);
+  afterEach(resetMocks);
+
+  it('shows Matched hint for alias hits, aligns heading hints, and dedupes table rows', async () => {
+    mockFetchJson((url) => {
+      if (url.includes('dialgo')) {
+        return jsonResponse(
+          makeEnvelope(
+            'dialgo tombol',
+            [
+              {
+                id: 't-row-1',
+                type: 'text',
+                table: 't-0',
+                content: '| Prop | Desc |\n| --- | --- |\n| `open` | Toggle |',
+                url: '/en/docs/components/dialog#props',
+                tier: 5,
+                matchedTerms: ['dialog', 'button'],
+                score: 8,
+              },
+            ],
+            { correctedQuery: 'dialog tombol' }
+          )
+        );
+      }
+      return jsonResponse(
+        makeEnvelope('tombol', [
+          {
+            id: 'alias-1',
+            type: 'page',
+            content: 'Button',
+            url: '/en/docs/components/button',
+            tier: 4,
+            matchedTerms: ['button'],
+            score: 10,
+          },
+          {
+            id: 'alias-2',
+            type: 'heading',
+            breadcrumbs: ['Components', 'Button'],
+            content: 'Variants',
+            url: '/en/docs/components/button#variants',
+            tier: 4,
+            matchedTerms: ['button'],
+            score: 9,
+          },
+        ])
+      );
+    });
+
+    render(
+      <CustomSearchDialog open={true} onOpenChange={() => {}} lang="en" />
+    );
+    const input = screen.getByTestId('search-input');
+    fireEvent.change(input, { target: { value: 'tombol' } });
+
+    await waitFor(() => {
+      const hints = screen.getAllByText('Matched: button');
+      expect(hints).toHaveLength(2);
+      expect(hints[1]).toHaveClass('ps-10');
+      const list = screen.getByTestId('search-list');
+      const crumb = within(list).getByText('Components').parentElement;
+      expect(crumb).toHaveClass('ps-4');
+    });
+
+    fireEvent.change(input, { target: { value: 'dialgo tombol' } });
+    await waitFor(() => {
+      expect(
+        screen.getByText('Showing results for "dialog tombol"')
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Matched: dialog')).not.toBeInTheDocument();
+      expect(screen.getByText('Matched: button')).toHaveClass('ps-6');
+    });
+  });
+});
+
+describe('useDocsSearch fetch hardening', () => {
+  beforeEach(resetMocks);
+  afterEach(resetMocks);
+
+  it('fails gracefully on non-JSON content-type, oversized payloads, and invalid JSON', async () => {
+    vi.useFakeTimers();
+    const oversized = 'x'.repeat(512 * 1024 + 1);
+    const makeRes = (
+      body: string,
+      headers: Record<string, string>
+    ): Response => {
+      const res = new Response(body, { status: 200, headers });
+      if (!('Content-Type' in headers)) res.headers.delete('content-type');
+      return res;
+    };
+
+    mockFetchJson((url) => {
+      if (url.includes('query=nonjson')) {
+        return makeRes('<html>error</html>', { 'Content-Type': 'text/html' });
+      }
+      if (url.includes('query=missingctype')) {
+        return makeRes('{}', {});
+      }
+      if (url.includes('query=bigheader')) {
+        return makeRes('{}', {
+          'Content-Type': 'application/json',
+          'Content-Length': String(512 * 1024 + 1),
+        });
+      }
+      if (url.includes('query=negheader')) {
+        return makeRes('{}', {
+          'Content-Type': 'application/json',
+          'Content-Length': '-5',
+        });
+      }
+      if (url.includes('query=bigbody')) {
+        return makeRes(oversized, { 'Content-Type': 'application/json' });
+      }
+      if (url.includes('query=badjson')) {
+        return makeRes('{broken', { 'Content-Type': 'application/json' });
+      }
+      return jsonResponse(
+        makeEnvelope('seed', [
+          {
+            id: 'p-1',
+            type: 'page',
+            content: 'Button',
+            url: '/en/docs/components/button',
+            tier: 0,
+            score: 10,
+          },
+        ])
+      );
+    });
+
+    const { result } = renderHook(() =>
+      useDocsSearch({ locale: 'en', delayMs: 20 })
+    );
+    const runQuery = async (q: string) => {
+      act(() => result.current.setSearch(q));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30);
+      });
+    };
+
+    await runQuery('seed');
+    expect(result.current.data?.items).toHaveLength(1);
+    expect(result.current.itemMeta.size).toBe(1);
+
+    for (const [query, expectedError] of [
+      ['nonjson', 'Invalid search response'],
+      ['missingctype', 'Invalid search response'],
+      ['bigheader', 'Search response too large'],
+      ['negheader', 'Search response too large'],
+      ['bigbody', 'Search response too large'],
+      ['badjson', 'Invalid search response'],
+    ] as const) {
+      await runQuery(query);
+      expect(result.current.error?.message, query).toBe(expectedError);
+      expect(result.current.response, query).toBeUndefined();
+      expect(result.current.data, query).toBeUndefined();
+      expect(result.current.itemMeta.size, query).toBe(0);
+    }
   });
 });

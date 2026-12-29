@@ -24,6 +24,7 @@ import {
   SEARCH_CACHE_TTL_MS,
   buildSearchApiUrl,
   buildSearchCacheKey,
+  isSafeHitUrl,
   parseSearchV2Response,
   readSearchCache,
   toSearchResultData,
@@ -459,6 +460,17 @@ describe('search-highlight literal matching and hints', () => {
 
     expect(getMatchedHintTerm('button', ['button'], 0)).toBeNull();
     expect(getMatchedHintTerm('butotn', ['button'], 5)).toBe('button');
+    expect(getMatchedHintTerm('butotn', ['button'], 5, 'button')).toBeNull();
+    expect(
+      getMatchedHintTerm('butotn', ['button'], 5, '  Button  ')
+    ).toBeNull();
+    expect(
+      getMatchedHintTerm('butotn', ['button', 'dialog'], 5, 'floating button')
+    ).toBe('dialog');
+    expect(getMatchedHintTerm('tombol', ['button'], 4, null)).toBe('button');
+    expect(getMatchedHintTerm('tombol', ['btn'], 4, 'button widget')).toBe(
+      'btn'
+    );
     expect(getMatchedHintTerm('button', ['button'], 5)).toBeNull();
     expect(getMatchedHintTerm('tap', ['a'.repeat(100)], 4)?.length).toBe(64);
     const emojiHint = getMatchedHintTerm(
@@ -606,6 +618,41 @@ describe('use-docs-search zod bounds and cache', () => {
         results: Array.from({ length: 101 }, () => first),
       })
     ).toBeNull();
+  });
+});
+
+describe('isSafeHitUrl hardening', () => {
+  it('blocks encoded traversal, case-variants of reserved routes, and malformed encoding', () => {
+    const first = sampleSearchPayload.results[0];
+    expect(isSafeHitUrl('/en/docs/components/button')).toBe(true);
+    expect(isSafeHitUrl('/en/docs/components/button?tab=api#props')).toBe(true);
+    expect(isSafeHitUrl('/api-reference')).toBe(true);
+    for (const unsafeUrl of [
+      '/%2e%2e/secret',
+      '/en/%2e%2e/secret',
+      '/en/..%2fsecret',
+      '/API',
+      '/API/search',
+      '/Install.sh',
+      '/Install.ps1',
+      '/%61pi/search',
+      '/%49nstall.sh',
+      '/en/%5csecret',
+      '/en/%0asecret',
+      '/%2f%2fevil.example',
+      '/en//docs',
+      '/%E0%A4%A',
+      '/en/docs/foo%c2%80bar',
+    ]) {
+      expect(isSafeHitUrl(unsafeUrl), unsafeUrl).toBe(false);
+      expect(
+        parseSearchV2Response({
+          ...sampleSearchPayload,
+          results: [{ ...first, url: unsafeUrl }],
+        }),
+        unsafeUrl
+      ).toBeNull();
+    }
   });
 });
 

@@ -350,20 +350,35 @@ export function remapSpansForDisplay(
 
 /**
  * Returns the matched canonical term to display as a subtle hint only when a
- * row came from an alias or fuzzy match (tier >= 4) absent from the query.
+ * row came from an alias or fuzzy match (tier >= 4) absent from the query and
+ * from any already-displayed `correctedQuery` banner tokens.
  */
 export function getMatchedHintTerm(
   query: string,
   matchedTerms: readonly string[] | undefined,
-  tier: SearchMatchTier | undefined
+  tier: SearchMatchTier | undefined,
+  correctedQuery?: string | null
 ): string | null {
   if (tier === undefined || tier < 4 || matchedTerms === undefined) return null;
   const normalizedQuery = query.trim().toLowerCase();
+  const correctedTokens = new Set(
+    (correctedQuery ?? '')
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((token) => token.length > 0)
+  );
   const cap = Math.min(matchedTerms.length, MAX_HIGHLIGHT_SPANS);
   for (let i = 0; i < cap; i += 1) {
     const term = (matchedTerms[i] ?? '').trim();
-    if (term.length === 0 || normalizedQuery.includes(term.toLowerCase()))
+    const lowerTerm = term.toLowerCase();
+    if (
+      term.length === 0 ||
+      normalizedQuery.includes(lowerTerm) ||
+      correctedTokens.has(lowerTerm)
+    ) {
       continue;
+    }
     if (term.length <= MAX_MATCHED_HINT_LENGTH) return term;
     const prev = term.charCodeAt(MAX_MATCHED_HINT_LENGTH - 1);
     const end =

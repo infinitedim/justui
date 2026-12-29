@@ -62,6 +62,7 @@ export interface UseDocsSearchReturn {
 
 const MAX_QUERY_LEN = 400;
 const MAX_URL_LEN = 256;
+const MAX_RESPONSE_BYTES = 512 * 1024;
 const EMPTY_META: ReadonlyMap<string, SearchHitMeta> = new Map();
 
 function hasControlChar(value: string): boolean {
@@ -72,7 +73,21 @@ function hasControlChar(value: string): boolean {
   return false;
 }
 
-function isSafeHitUrl(value: string): boolean {
+function isUnsafePathname(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  return (
+    pathname.includes('\\') ||
+    pathname.includes('//') ||
+    hasControlChar(pathname) ||
+    lower === '/api' ||
+    lower.startsWith('/api/') ||
+    lower.startsWith('/install.') ||
+    pathname.split('/').includes('..')
+  );
+}
+
+/** Validates that a search hit URL is a safe relative docs pathname. */
+export function isSafeHitUrl(value: string): boolean {
   if (
     value.length === 0 ||
     value.length > MAX_URL_LEN ||
@@ -84,25 +99,17 @@ function isSafeHitUrl(value: string): boolean {
     return false;
   }
   const [pathname = ''] = value.split(/[?#]/, 1);
-  return (
-    pathname !== '/api' &&
-    !pathname.startsWith('/api/') &&
-    !pathname.startsWith('/install.') &&
-    !pathname.split('/').includes('..')
-  );
+  if (isUnsafePathname(pathname)) return false;
+  try {
+    return !isUnsafePathname(decodeURIComponent(pathname));
+  } catch {
+    // Reject malformed percent-encoding instead of trusting raw text.
+    return false;
+  }
 }
 
 const strMax = (max: number) => z.string().check(z.maxLength(max));
-const SearchMatchTierSchema = z.union([
-  z.literal(0),
-  z.literal(1),
-  z.literal(2),
-  z.literal(3),
-  z.literal(4),
-  z.literal(5),
-  z.literal(6),
-  z.literal(7),
-]);
+const SearchMatchTierSchema = z.literal([0, 1, 2, 3, 4, 5, 6, 7]);
 const SearchHighlightSpanSchema = z
   .object({
     start: z.number().check(z.int(), z.gte(0)),
@@ -196,10 +203,7 @@ export function writeSearchCache(
   cache.set(key, { value, expiresAt: now + ttlMs });
 }
 
-function parseTableHeader(content: string): {
-  columns: number;
-  headerText: string | undefined;
-} {
+function parseTableHeader(content: string) {
   const lines = content
     .split('\n')
     .map((l) => l.trim())
@@ -279,26 +283,35 @@ const INITIAL_STATE: SearchFetchState = {
   itemMeta: EMPTY_META,
 };
 
-interface FetchTask {
-  url: string;
-  key: string;
-  signal: AbortSignal;
-  cache: Map<string, SearchCacheEntry>;
-  onSuccess: (payload: SearchV2Response) => void;
-  onError: (message: string) => void;
-}
-async function runSearchFetch(t: FetchTask): Promise<void> {
+async function fetchSearchV2(
+  url: string,
+  signal: AbortSignal
+): Promise<SearchV2Response | Error | null> {
   try {
-    const res = await fetch(t.url, { signal: t.signal });
-    if (!res.ok) return t.onError(`Search request failed (${res.status})`);
-    const parsed = parseSearchV2Response(await res.json());
-    if (parsed === null) return t.onError('Invalid search response');
-    writeSearchCache(t.cache, t.key, parsed);
-    t.onSuccess(parsed);
+    const res = await fetch(url, { signal });
+    if (!res.ok) return new Error(`Search request failed (${res.status})`);
+    const ctype = res.headers.get('content-type')?.toLowerCase() ?? '';
+    if (!ctype.includes('application/json'))
+      return new Error('Invalid search response');
+    const rawLen = res.headers.get('content-length')?.trim();
+    const len = rawLen ? Number(rawLen) : 0;
+    if (!Number.isFinite(len) || len < 0 || len > MAX_RESPONSE_BYTES)
+      return new Error('Search response too large');
+    const rawText = await res.text();
+    if (rawText.length > MAX_RESPONSE_BYTES)
+      return new Error('Search response too large');
+    let json: unknown;
+    try {
+      json = JSON.parse(rawText);
+    } catch {
+      // Malformed JSON fails safe into the error state.
+      return new Error('Invalid search response');
+    }
+    return parseSearchV2Response(json) ?? new Error('Invalid search response');
   } catch (err: unknown) {
-    if (t.signal.aborted || (err instanceof Error && err.name === 'AbortError'))
-      return;
-    t.onError(err instanceof Error ? err.message : 'Search failed');
+    if (signal.aborted || (err instanceof Error && err.name === 'AbortError'))
+      return null;
+    return err instanceof Error ? err : new Error('Search failed');
   }
 }
 function scheduleSearchEffect(
@@ -310,33 +323,23 @@ function scheduleSearchEffect(
 ): () => void {
   let cancelled = false;
   const controller = new AbortController();
-  const onSuccess = (response: SearchV2Response): void => {
-    if (cancelled) return;
-    const { data, itemMeta } = toSearchResultData(response);
-    setState({ settledKey: key, response, data, itemMeta });
-  };
-  const onError = (msg: string): void => {
-    if (!cancelled)
-      setState({
-        settledKey: key,
-        itemMeta: EMPTY_META,
-        error: new Error(msg),
-      });
+  const apply = (res: SearchV2Response | Error | null, save = false): void => {
+    if (cancelled || res === null) return;
+    if (res instanceof Error)
+      return setState({ settledKey: key, itemMeta: EMPTY_META, error: res });
+    if (save) writeSearchCache(cache, key, res);
+    setState({ settledKey: key, response: res, ...toSearchResultData(res) });
   };
   const cached = readSearchCache(cache, key);
-  const run = (): void => {
-    if (cached !== undefined) onSuccess(cached);
-    else
-      void runSearchFetch({
-        url,
-        key,
-        signal: controller.signal,
-        cache,
-        onSuccess,
-        onError,
-      });
-  };
-  const timer = setTimeout(run, cached !== undefined ? 0 : delayMs);
+  const timer = setTimeout(
+    () => {
+      if (cached !== undefined) return apply(cached);
+      void fetchSearchV2(url, controller.signal).then((out) =>
+        apply(out, true)
+      );
+    },
+    cached !== undefined ? 0 : delayMs
+  );
   return () => {
     cancelled = true;
     clearTimeout(timer);
@@ -344,10 +347,7 @@ function scheduleSearchEffect(
   };
 }
 
-/**
- * Queries `/api/search?format=v2` with debouncing, `AbortController`,
- * bounded LRU+TTL caching, `zod/mini` validation, and IME composition guard.
- */
+/** Queries `/api/search?format=v2` with debounce, abort, LRU+TTL cache, zod/mini, and IME guard. */
 export function useDocsSearch({
   locale,
   tag,

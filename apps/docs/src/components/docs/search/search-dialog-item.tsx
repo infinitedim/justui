@@ -40,11 +40,7 @@ export function summarizeTableRow(item: SearchItemType): [string, string] {
 
 function readBreadcrumbs(item: SearchItemType): string[] {
   if (item.type === 'action' || !item.breadcrumbs) return [];
-  const parts: string[] = [];
-  for (const crumb of item.breadcrumbs) {
-    if (typeof crumb === 'string') parts.push(crumb);
-  }
-  return parts;
+  return item.breadcrumbs.flatMap((c) => (typeof c === 'string' ? [c] : []));
 }
 
 function hl(text: string, raw: string, meta?: SearchHitMeta): React.ReactNode {
@@ -65,11 +61,13 @@ function hl(text: string, raw: string, meta?: SearchHitMeta): React.ReactNode {
   );
 }
 
-function RowCrumbs({ crumbs }: { crumbs: readonly string[] }) {
-  if (crumbs.length === 0) return null;
+function RowCrumbs(p: { crumbs: readonly string[]; indent: string }) {
+  if (p.crumbs.length === 0) return null;
+  const cls =
+    'text-tertiary flex max-w-full min-w-0 items-center truncate text-xs';
   return (
-    <div className="text-tertiary flex max-w-full min-w-0 items-center truncate text-xs">
-      {crumbs.map((c, i) => (
+    <div className={p.indent ? `${cls} ${p.indent}` : cls}>
+      {p.crumbs.map((c, i) => (
         <Fragment key={`${c}-${i}`}>
           {i > 0 && (
             <ChevronRight
@@ -88,41 +86,46 @@ interface HitBodyProps {
   item: SearchItemType;
   meta?: SearchHitMeta;
   copy?: SearchDictionary;
+  correctedQuery?: string | null;
   tableRow?: boolean;
 }
 
-function SearchHitBody({ item, meta, copy, tableRow }: HitBodyProps) {
+function SearchHitBody(p: HitBodyProps) {
   const { query } = useSearch();
-  if (item.type === 'action') return null;
-  const content = typeof item.content === 'string' ? item.content : '';
-  const raw = meta?.rawContent ?? content;
-  const hint = copy
-    ? getMatchedHintTerm(query, meta?.matchedTerms, meta?.tier)
+  if (p.item.type === 'action') return null;
+  const content = typeof p.item.content === 'string' ? p.item.content : '';
+  const raw = p.meta?.rawContent ?? content;
+  const hint = p.copy
+    ? getMatchedHintTerm(
+        query,
+        p.meta?.matchedTerms,
+        p.meta?.tier,
+        p.correctedQuery
+      )
     : null;
-  const indent = tableRow
+  const rowIndent = !p.tableRow && p.item.type !== 'page' ? 'ps-4' : '';
+  const hintIndent = p.tableRow
     ? 'ps-6'
-    : item.type === 'heading'
-      ? 'ps-8'
-      : item.type === 'text'
-        ? 'ps-4'
-        : '';
+    : p.item.type === 'heading'
+      ? 'ps-10'
+      : rowIndent;
   const tone =
-    item.type === 'text'
+    p.item.type === 'text'
       ? 'text-secondary font-normal'
       : 'text-foreground font-medium';
-  const [primary, secondary] = tableRow
-    ? summarizeTableRow(item)
+  const [primary, secondary] = p.tableRow
+    ? summarizeTableRow(p.item)
     : [stripInlineMd(content), ''];
   return (
-    <div className={tableRow ? 'flex min-w-0 flex-col gap-0.5' : undefined}>
-      <RowCrumbs crumbs={readBreadcrumbs(item)} />
-      {!tableRow && item.type !== 'page' && (
+    <div className={p.tableRow ? 'flex min-w-0 flex-col gap-0.5' : undefined}>
+      <RowCrumbs crumbs={readBreadcrumbs(p.item)} indent={rowIndent} />
+      {rowIndent && (
         <div
           role="none"
           className="bg-border-subtle absolute inset-y-0 inset-s-3 w-px"
         />
       )}
-      {tableRow ? (
+      {p.tableRow ? (
         <div className="flex min-w-0 items-start gap-2">
           <Table2
             className="text-tertiary mt-0.5 size-4 shrink-0"
@@ -130,31 +133,31 @@ function SearchHitBody({ item, meta, copy, tableRow }: HitBodyProps) {
           />
           <div className="min-w-0 flex-1">
             <div className="text-foreground truncate text-sm font-medium">
-              {hl(primary, raw, meta)}
+              {hl(primary, raw, p.meta)}
             </div>
             {secondary && (
               <div className="text-secondary line-clamp-2 text-xs">
-                {hl(secondary, raw, meta)}
+                {hl(secondary, raw, p.meta)}
               </div>
             )}
           </div>
         </div>
-      ) : item.type === 'heading' ? (
+      ) : p.item.type === 'heading' ? (
         <div className={`flex min-w-0 items-start gap-2 ps-4 text-sm ${tone}`}>
           <Hash
             className="text-tertiary mt-0.5 size-4 shrink-0"
             aria-hidden="true"
           />
-          <div className="min-w-0 flex-1">{hl(primary, raw, meta)}</div>
+          <div className="min-w-0 flex-1">{hl(primary, raw, p.meta)}</div>
         </div>
       ) : (
-        <div className={`min-w-0 text-sm ${indent} ${tone}`}>
-          {hl(primary, raw, meta)}
+        <div className={`min-w-0 text-sm ${rowIndent} ${tone}`}>
+          {hl(primary, raw, p.meta)}
         </div>
       )}
-      {hint !== null && copy && (
-        <div className={`text-tertiary mt-0.5 text-xs ${indent}`}>
-          {formatMessage(copy.actions.matchedLabel, { term: hint })}
+      {hint !== null && p.copy && (
+        <div className={`text-tertiary mt-0.5 text-xs ${hintIndent}`}>
+          {formatMessage(p.copy.actions.matchedLabel, { term: hint })}
         </div>
       )}
     </div>
@@ -167,6 +170,7 @@ export function SearchListRow(p: {
   onClick: () => void;
   itemMeta?: ReadonlyMap<string, SearchHitMeta>;
   copy?: SearchDictionary;
+  correctedQuery?: string | null;
 }) {
   const hitMeta = p.itemMeta?.get(p.item.id);
   const cls = p.table
@@ -184,6 +188,7 @@ export function SearchListRow(p: {
           item={p.item}
           meta={hitMeta}
           copy={p.copy}
+          correctedQuery={p.correctedQuery}
           tableRow={p.table !== undefined}
         />
       )}
