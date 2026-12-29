@@ -167,8 +167,7 @@ function fixtureMdxJsxPlugin() {
   };
 }
 
-interface CapturedIndexInput {
-  id: string;
+interface MockSourcePage {
   locale?: string;
   url: string;
   data: {
@@ -176,30 +175,129 @@ interface CapturedIndexInput {
     description?: string;
     structuredData: {
       headings: Array<{ id: string; content: string }>;
-      contents: Array<{ heading: string | undefined; content: string }>;
+      contents: Array<{
+        heading: string | undefined;
+        content: string;
+        table?: string;
+      }>;
     };
   };
 }
 
-type BuildIndexFn = (page: CapturedIndexInput) => Record<string, unknown>;
+const MOCK_PAGES: ReadonlyArray<MockSourcePage> = [
+  {
+    locale: 'en',
+    url: '/en/docs/components/button',
+    data: {
+      title: 'Button',
+      description: 'Action button for primary user triggers.',
+      structuredData: {
+        headings: [{ id: 'api-reference', content: 'API Reference' }],
+        contents: [
+          {
+            heading: 'api-reference',
+            content:
+              '| Prop | Type | Description |\n| --- | --- | --- |\n| onPressed | VoidCallback? | Tap callback |',
+            table: 'api',
+          },
+        ],
+      },
+    },
+  },
+  {
+    locale: 'en',
+    url: '/en/docs/guides/accessibility',
+    data: {
+      title: 'Accessibility',
+      description: 'Keyboard navigation and contrast guidance.',
+      structuredData: {
+        headings: [{ id: 'contrast', content: 'Contrast' }],
+        contents: [
+          {
+            heading: 'contrast',
+            content: 'Keep button contrast above WCAG AA thresholds.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    locale: 'en',
+    url: '/en/docs/tokens/colors',
+    data: {
+      title: 'Colors',
+      description: 'Semantic color tokens and button contrast roles.',
+      structuredData: {
+        headings: [],
+        contents: [
+          {
+            heading: undefined,
+            content: 'Use color tokens for surfaces and actions.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    locale: 'en',
+    url: '/en/docs/installation',
+    data: {
+      title: 'Installation',
+      description: 'Install the JustUI CLI and initialize a project.',
+      structuredData: {
+        headings: [],
+        contents: [
+          {
+            heading: undefined,
+            content: 'Run justui init in your Flutter app.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    locale: 'id',
+    url: '/id/docs/components/button',
+    data: {
+      title: 'Tombol',
+      description: 'Komponen tombol aksi utama.',
+      structuredData: {
+        headings: [],
+        contents: [
+          {
+            heading: undefined,
+            content: 'Gunakan tombol untuk aksi utama.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    locale: 'cn',
+    url: '/cn/docs/components/button',
+    data: {
+      title: '&#25353;&#38062;',
+      description:
+        '&#25353;&#38062;&#32452;&#20214;&#25805;&#20316;&#35828;&#26126;',
+      structuredData: {
+        headings: [],
+        contents: [
+          {
+            heading: undefined,
+            content:
+              '&#28857;&#20987;&#25353;&#38062;&#35302;&#21457;&#25805;&#20316;',
+          },
+        ],
+      },
+    },
+  },
+];
 
-const capturedBuildIndex: { fn: BuildIndexFn | undefined } = {
-  fn: undefined,
-};
-const mockSearchGet = vi.fn(async (req: Request) => {
-  const url = new URL(req.url);
-  return Response.json({ tag: url.searchParams.get('tag') });
-});
+const mockGetPages = vi.fn(() => MOCK_PAGES);
 
-vi.mock('fumadocs-core/search/server', () => ({
-  createFromSource: (
-    _source: unknown,
-    options?: { buildIndex?: BuildIndexFn }
-  ) => {
-    capturedBuildIndex.fn = options?.buildIndex;
-    return {
-      GET: mockSearchGet,
-    };
+vi.mock('@/lib/constants/source', () => ({
+  source: {
+    getPages: mockGetPages,
   },
 }));
 
@@ -301,112 +399,228 @@ describe('searchStructureOptions', () => {
   });
 });
 
-describe('/api/search route tag indexing and validation', () => {
+async function loadRouteGet() {
+  vi.resetModules();
+  const { GET } = await import('@/app/api/search/route');
+  return GET;
+}
+
+describe('/api/search route indexing and caching', () => {
   beforeEach(() => {
-    capturedBuildIndex.fn = undefined;
-    mockSearchGet.mockClear();
+    mockGetPages.mockClear();
   });
 
-  it('passes buildIndex that attaches scope tags and keeps locale-prefixed ids', async () => {
-    vi.resetModules();
-    await import('@/app/api/search/route');
-    expect(capturedBuildIndex.fn).toBeTypeOf('function');
+  it('returns plain SortedResult array by default and caches per locale', async () => {
+    const GET = await loadRouteGet();
+    const res = await GET(
+      new NextRequest('https://justui-dev.vercel.app/api/search?query=button')
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe(
+      'public, s-maxage=60, stale-while-revalidate=300'
+    );
+    expect(res.headers.get('Content-Type')).toBe('application/json');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
 
-    const emptyData = { headings: [], contents: [] };
-    const componentEntry = capturedBuildIndex.fn?.({
-      id: 'unused',
-      locale: 'en',
-      url: '/en/docs/components/button',
-      data: {
-        title: 'Button',
-        description: 'Action button',
-        structuredData: emptyData,
-      },
-    });
-    expect(componentEntry).toEqual({
+    const items: unknown = await res.json();
+    const list = Array.isArray(items) ? items : [];
+    expect(list.length).toBeGreaterThan(0);
+    expect(list[0]).toEqual({
       id: 'en:/en/docs/components/button',
-      title: 'Button',
-      description: 'Action button',
       url: '/en/docs/components/button',
-      structuredData: emptyData,
-      tag: 'components',
+      type: 'page',
+      content: 'Button',
     });
-
-    const installEntry = capturedBuildIndex.fn?.({
-      id: 'unused',
-      locale: 'id',
-      url: '/id/docs/installation',
-      data: {
-        title: 'Installation',
-        description: 'Setup guide',
-        structuredData: emptyData,
-      },
-    });
-    expect(installEntry).toEqual({
-      id: 'id:/id/docs/installation',
-      title: 'Installation',
-      description: 'Setup guide',
-      url: '/id/docs/installation',
-      structuredData: emptyData,
-    });
-    expect(installEntry).not.toHaveProperty('tag');
-  });
-
-  it('rejects unknown or aggregate tag query params with 400', async () => {
-    vi.resetModules();
-    const { GET } = await import('@/app/api/search/route');
-
-    for (const badTag of ['bogus', 'all', 'components,guides']) {
-      const req = new NextRequest(
-        `https://justui-dev.vercel.app/api/search?query=button&tag=${encodeURIComponent(badTag)}`
-      );
-      const res = await GET(req);
-      expect(res.status).toBe(400);
-      expect(res.headers.get('Content-Type')).toContain('application/json');
+    for (const item of list) {
+      expect(item).not.toHaveProperty('tier');
+      expect(item).not.toHaveProperty('score');
+      expect(item).not.toHaveProperty('matchedTerms');
+      expect(item).not.toHaveProperty('matchSpans');
     }
-    expect(mockSearchGet).not.toHaveBeenCalled();
-  });
 
-  it('accepts valid scope tag query params and preserves response headers', async () => {
-    vi.resetModules();
-    const { GET } = await import('@/app/api/search/route');
-
-    for (const validTag of SEARCH_INDEX_TAGS) {
-      const req = new NextRequest(
-        `https://justui-dev.vercel.app/api/search?query=button&tag=${validTag}`
-      );
-      const res = await GET(req);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('Cache-Control')).toBe(
-        'public, s-maxage=60, stale-while-revalidate=300'
-      );
-      expect(res.headers.get('Content-Type')).toBe('application/json');
-      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
-    }
-    expect(mockSearchGet).toHaveBeenCalledTimes(3);
+    await GET(
+      new NextRequest(
+        'https://justui-dev.vercel.app/api/search?query=installation'
+      )
+    );
+    expect(mockGetPages).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('/api/search duplicate and mode validation', () => {
+describe('/api/search tag scoping and locale isolation', () => {
   beforeEach(() => {
-    mockSearchGet.mockClear();
+    mockGetPages.mockClear();
   });
 
-  it('rejects duplicate query params and unsupported mode with 400 and nosniff', async () => {
+  it('scopes results by tag and preserves locale-prefixed ids', async () => {
+    const GET = await loadRouteGet();
+    const compRes = await GET(
+      new NextRequest(
+        'https://justui-dev.vercel.app/api/search?query=button&tag=components'
+      )
+    );
+    const compData: unknown = await compRes.json();
+    const compList = Array.isArray(compData) ? compData : [];
+    expect(compList.length).toBeGreaterThan(0);
+    expect(
+      compList.every(
+        (row: { url: string }) => row.url === '/en/docs/components/button'
+      )
+    ).toBe(true);
+
+    const tokenRes = await GET(
+      new NextRequest(
+        'https://justui-dev.vercel.app/api/search?query=button&tag=tokens'
+      )
+    );
+    const tokenData: unknown = await tokenRes.json();
+    const tokenList = Array.isArray(tokenData) ? tokenData : [];
+    expect(tokenList.length).toBeGreaterThan(0);
+    expect(
+      tokenList.every((row: { url: string }) =>
+        row.url.startsWith('/en/docs/tokens/')
+      )
+    ).toBe(true);
+
+    const idRes = await GET(
+      new NextRequest(
+        'https://justui-dev.vercel.app/api/search?query=tombol&locale=id'
+      )
+    );
+    const idData: unknown = await idRes.json();
+    const idList = Array.isArray(idData) ? idData : [];
+    expect(idList[0]).toMatchObject({
+      id: 'id:/id/docs/components/button',
+      url: '/id/docs/components/button',
+    });
+  });
+});
+
+describe('/api/search v2 engine modes and empty queries', () => {
+  beforeEach(() => {
+    mockGetPages.mockClear();
+  });
+
+  it('handles empty and whitespace-only queries without building an index', async () => {
+    const GET = await loadRouteGet();
+    const emptyDefault = await GET(
+      new NextRequest('https://justui-dev.vercel.app/api/search?query=%20%20')
+    );
+    expect(emptyDefault.status).toBe(200);
+    expect(await emptyDefault.json()).toEqual([]);
+
+    const emptyV2 = await GET(
+      new NextRequest(
+        'https://justui-dev.vercel.app/api/search?query=%20%20&format=v2&strict=1'
+      )
+    );
+    expect(emptyV2.status).toBe(200);
+    expect(await emptyV2.json()).toEqual({
+      query: '',
+      correctedQuery: null,
+      strict: true,
+      matchTier: null,
+      suggestion: null,
+      results: [],
+    });
+    expect(mockGetPages).not.toHaveBeenCalled();
+  });
+
+  it('supports format=v2 typo correction, matchSpans, and strict=1', async () => {
+    const GET = await loadRouteGet();
+    const typoRes = await GET(
+      new NextRequest(
+        'https://justui-dev.vercel.app/api/search?query=butotn&format=v2'
+      )
+    );
+    expect(typoRes.status).toBe(200);
+    const typoBody: {
+      query: string;
+      correctedQuery: string | null;
+      strict: boolean;
+      matchTier: number | null;
+      suggestion: string | null;
+      results: Array<{
+        url: string;
+        matchSpans?: Array<{ start: number; end: number }>;
+      }>;
+    } = await typoRes.json();
+    expect(typoBody.query).toBe('butotn');
+    expect(typoBody.correctedQuery).toBe('button');
+    expect(typoBody.strict).toBe(false);
+    expect(typoBody.matchTier).toBe(5);
+    expect(typoBody.suggestion).toBeNull();
+    expect(typoBody.results[0]?.url).toBe('/en/docs/components/button');
+    expect(typoBody.results[0]?.matchSpans?.length).toBeGreaterThan(0);
+
+    const strictRes = await GET(
+      new NextRequest(
+        'https://justui-dev.vercel.app/api/search?query=butotn&format=v2&strict=1'
+      )
+    );
+    expect(strictRes.status).toBe(200);
+    expect(await strictRes.json()).toEqual({
+      query: 'butotn',
+      correctedQuery: null,
+      strict: true,
+      matchTier: null,
+      suggestion: null,
+      results: [],
+    });
+  });
+});
+
+describe('/api/search cn entity-encoded page search', () => {
+  it('decodes entity-encoded cn pages through /api/search?locale=cn&format=v2', async () => {
+    const GET = await loadRouteGet();
+    const cnQuery = encodeURIComponent('\u6309\u94ae');
+    const cnRes = await GET(
+      new NextRequest(
+        `https://justui-dev.vercel.app/api/search?query=${cnQuery}&locale=cn&format=v2`
+      )
+    );
+    expect(cnRes.status).toBe(200);
+    const cnBody: {
+      results: Array<{ id: string; content: string; url: string }>;
+    } = await cnRes.json();
+    expect(cnBody.results[0]).toMatchObject({
+      id: 'cn:/cn/docs/components/button',
+      url: '/cn/docs/components/button',
+      content: '\u6309\u94ae',
+    });
+  });
+});
+
+describe('/api/search query validation hardening', () => {
+  beforeEach(() => {
+    mockGetPages.mockClear();
+  });
+
+  it('rejects invalid tag, locale, format, strict, mode, long query, and duplicates with 400 and no-store', async () => {
     vi.resetModules();
     const { GET } = await import('@/app/api/search/route');
-    const longQuery = 'a'.repeat(500);
+    const longQuery = 'a'.repeat(401);
     const badUrls = [
+      'https://justui-dev.vercel.app/api/search?query=button&tag=bogus',
+      'https://justui-dev.vercel.app/api/search?query=button&tag=all',
+      'https://justui-dev.vercel.app/api/search?query=button&tag=components%2Cguides',
+      'https://justui-dev.vercel.app/api/search?query=button&locale=fr',
+      'https://justui-dev.vercel.app/api/search?query=button&format=v1',
+      'https://justui-dev.vercel.app/api/search?query=button&strict=yes',
+      'https://justui-dev.vercel.app/api/search?query=button&mode=vector',
+      `https://justui-dev.vercel.app/api/search?query=${longQuery}`,
       'https://justui-dev.vercel.app/api/search?query=button&tag=bogus&tag=components',
       `https://justui-dev.vercel.app/api/search?query=${longQuery}&query=ok`,
       'https://justui-dev.vercel.app/api/search?query=button&limit=999999&limit=10',
-      'https://justui-dev.vercel.app/api/search?query=button&mode=vector',
     ];
     for (const url of badUrls) {
       const res = await GET(new NextRequest(url));
       expect(res.status, url).toBe(400);
+      expect(res.headers.get('Content-Type')).toContain('application/json');
       expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+      expect(res.headers.get('Cache-Control')).not.toContain('s-maxage');
     }
-    expect(mockSearchGet).not.toHaveBeenCalled();
+    expect(mockGetPages).not.toHaveBeenCalled();
   });
 });

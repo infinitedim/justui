@@ -2,11 +2,20 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-vi.mock('fumadocs-core/search/server', () => ({
-  createFromSource: () => ({
-    GET: async (_req: unknown) =>
-      Response.json([{ title: 'Button', url: '/docs/components/button' }]),
-  }),
+vi.mock('@/lib/constants/source', () => ({
+  source: {
+    getPages: () => [
+      {
+        locale: 'en',
+        url: '/en/docs/components/button',
+        data: {
+          title: 'Button',
+          description: 'Action button',
+          structuredData: { headings: [], contents: [] },
+        },
+      },
+    ],
+  },
 }));
 
 import nextConfig from '../next.config';
@@ -306,6 +315,9 @@ describe('search API route security (/api/search)', () => {
     const res = await searchGet(req);
     expect(res.status).toBe(400);
     expect(res.headers.get('Content-Type')).toContain('application/json');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('Cache-Control')).not.toContain('s-maxage');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
 
     const data = (await res.json()) as { error: string };
     expect(data.error).toBe('Query length exceeds 400 characters');
@@ -347,6 +359,9 @@ describe('search API route security (/api/search)', () => {
     expect(blockedRes.headers.get('Content-Type')).toContain(
       'application/json'
     );
+    expect(blockedRes.headers.get('Cache-Control')).toBe('no-store');
+    expect(blockedRes.headers.get('Cache-Control')).not.toContain('s-maxage');
+    expect(blockedRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(blockedRes.headers.get('Retry-After')).toBeDefined();
 
     const retryAfter = Number(blockedRes.headers.get('Retry-After'));
