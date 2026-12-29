@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { GENERATED_COMPONENTS } from '@/lib/components.generated';
 
 function findMdxFiles(dir: string): Array<string> {
@@ -18,42 +19,146 @@ function findMdxFiles(dir: string): Array<string> {
   return results;
 }
 
+const BLOCKQUOTE_PREFIX = /^\s*(?:>\s?)+/;
+
 function extractDartSnippets(mdxContent: string): Array<string> {
   const snippets: Array<string> = [];
-  const regex = /```dart\s*([\s\S]*?)```/g;
-  let match: RegExpExecArray | null = regex.exec(mdxContent);
-  while (match !== null) {
-    if (match[1]) {
-      snippets.push(match[1]);
+  const lines = mdxContent.split(/\r?\n/);
+  let inSnippet = false;
+  let buffer: Array<string> = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(BLOCKQUOTE_PREFIX, '');
+    const trimmed = line.trim();
+    if (!inSnippet) {
+      if (trimmed === '```dart' || trimmed.startsWith('```dart ')) {
+        inSnippet = true;
+        buffer = [];
+      }
+    } else if (trimmed === '```') {
+      inSnippet = false;
+      snippets.push(buffer.join('\n'));
+      buffer = [];
+    } else {
+      buffer.push(line);
     }
-    match = regex.exec(mdxContent);
   }
   return snippets;
 }
 
-const FOUNDATION_OR_TOKEN_PREFIXES = [
-  'JustUI',
-  'JustTheme',
-  'JustPreset',
-  'JustTint',
-  'JustColor',
-  'JustMotion',
-  'JustRadius',
-  'JustShadow',
-  'JustSpacing',
-  'JustTypo',
-  'JustFluidTypo',
-  'JustBreakpoints',
-  'JustCurves',
-  'JustDuration',
-  'JustGap',
-  'JustOverlay',
-  'JustRangeValues',
-  'JustCalendarView',
-  'JustFormInput',
-  'JustTimeOfDay',
-  'JustDayPeriod',
-];
+function isCommentOnlySnippet(code: string): boolean {
+  for (const line of code.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed.length > 0 && !trimmed.startsWith('//')) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function skipDartQuotedString(
+  code: string,
+  startIndex: number,
+  quote: string,
+  isRaw: boolean,
+  out: Array<string>
+): number {
+  let i = startIndex;
+  const triple = quote.repeat(3);
+  const delimiter = code.slice(i, i + 3) === triple ? triple : quote;
+  i += delimiter.length;
+  out.push(' ');
+  while (i < code.length) {
+    const ch = code[i] ?? '';
+    if (!isRaw && ch === '\\') {
+      i += 2;
+      continue;
+    }
+    if (!isRaw && ch === '$' && code[i + 1] === '{') {
+      i = skipDartInterpolation(code, i + 2, out);
+      continue;
+    }
+    if (code.startsWith(delimiter, i)) {
+      return i + delimiter.length;
+    }
+    if (ch === '\n') out.push('\n');
+    i++;
+  }
+  return i;
+}
+
+function skipDartInterpolation(
+  code: string,
+  startIndex: number,
+  out: Array<string>
+): number {
+  let i = startIndex;
+  out.push(' ');
+  let depth = 1;
+  while (i < code.length && depth > 0) {
+    const inner = code[i] ?? '';
+    if (inner === '{') {
+      depth++;
+      out.push('{');
+      i++;
+    } else if (inner === '}') {
+      depth--;
+      out.push(depth === 0 ? ' ' : '}');
+      i++;
+    } else if (inner === "'" || inner === '"') {
+      i = skipDartQuotedString(code, i, inner, false, out);
+    } else if (inner === '/' && code[i + 1] === '/') {
+      while (i < code.length && code[i] !== '\n') i++;
+    } else if (inner === '/' && code[i + 1] === '*') {
+      i += 2;
+      while (i + 1 < code.length && !(code[i] === '*' && code[i + 1] === '/')) {
+        if (code[i] === '\n') out.push('\n');
+        i++;
+      }
+      i += 2;
+    } else {
+      out.push(inner);
+      i++;
+    }
+  }
+  return i;
+}
+
+function stripDartCommentsAndStrings(code: string): string {
+  const out: Array<string> = [];
+  let i = 0;
+  while (i < code.length) {
+    const ch = code[i] ?? '';
+    const next = code[i + 1] ?? '';
+    if (ch === '/' && next === '/') {
+      while (i < code.length && code[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i + 1 < code.length && !(code[i] === '*' && code[i + 1] === '/')) {
+        if (code[i] === '\n') out.push('\n');
+        i++;
+      }
+      i += 2;
+      out.push(' ');
+      continue;
+    }
+    const prev = i > 0 ? (code[i - 1] ?? '') : '';
+    const prevIsWord = /[A-Za-z0-9_]/.test(prev);
+    if (!prevIsWord && ch === 'r' && (next === "'" || next === '"')) {
+      i = skipDartQuotedString(code, i + 1, next, true, out);
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      i = skipDartQuotedString(code, i, ch, false, out);
+      continue;
+    }
+    out.push(ch);
+    i++;
+  }
+  return out.join('');
+}
 
 const BANNED_PATTERNS = [
   {
@@ -98,17 +203,126 @@ const mdxDir = path.resolve(import.meta.dirname, '../content/docs');
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const mdxFiles = findMdxFiles(mdxDir);
 
-interface RegistryIndexJson {
-  components?: Array<{
-    name: string;
-    internal?: boolean;
-    files?: Record<string, Array<{ name: string; path: string }>>;
-  }>;
-}
+const registryIndexSchema = z.object({
+  components: z
+    .array(
+      z.object({
+        name: z.string(),
+        internal: z.boolean().optional(),
+        files: z
+          .record(
+            z.string(),
+            z.array(z.object({ name: z.string(), path: z.string() }))
+          )
+          .optional(),
+      })
+    )
+    .optional(),
+});
 
 interface RegistryImportLookup {
   symbolToImports: Map<string, Set<string>>;
   reexportsByImport: Map<string, Set<string>>;
+}
+
+function collectDeclaredJustSymbols(dir: string): Set<string> {
+  const symbols = new Set<string>();
+  const symbolRegex =
+    /\b(?:(?:abstract|base|final|interface|sealed|mixin)\s+)*(?:class|enum|mixin|extension(?:\s+type)?|typedef)\s+(?:const\s+)?(Just[A-Za-z0-9_]+)\b/g;
+
+  const walk = (currentDir: string): void => {
+    for (const entry of readdirSync(currentDir)) {
+      const fullPath = path.join(currentDir, entry);
+      const stat = statSync(fullPath);
+      if (stat.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.endsWith('.dart')) {
+        const content = readFileSync(fullPath, 'utf-8');
+        symbolRegex.lastIndex = 0;
+        let match: RegExpExecArray | null = symbolRegex.exec(content);
+        while (match !== null) {
+          if (match[1]) {
+            symbols.add(match[1]);
+          }
+          match = symbolRegex.exec(content);
+        }
+      }
+    }
+  };
+
+  walk(dir);
+  return symbols;
+}
+
+function findUnknownJustSymbols(
+  snippet: string,
+  knownSymbols: Set<string>
+): Array<string> {
+  const stripped = stripDartCommentsAndStrings(snippet);
+  const justSymbolRegex = /\bJust[A-Z][a-zA-Z0-9_]+\b/g;
+  const unknown: Array<string> = [];
+  let match: RegExpExecArray | null = justSymbolRegex.exec(stripped);
+  while (match !== null) {
+    const sym = match[0];
+    if (!knownSymbols.has(sym)) {
+      unknown.push(sym);
+    }
+    match = justSymbolRegex.exec(stripped);
+  }
+  return unknown;
+}
+
+function checkSnippetImports(
+  snippet: string,
+  lookup: RegistryImportLookup,
+  coreAndTokenSymbols: Set<string>,
+  requireImports: boolean
+): Array<string> {
+  const errors: Array<string> = [];
+  if (isCommentOnlySnippet(snippet)) return errors;
+  const imports = extractDartImports(snippet);
+  if (imports.size === 0) {
+    if (requireImports) {
+      errors.push('missing Dart imports');
+    }
+    return errors;
+  }
+
+  const effectiveImports = new Set<string>(imports);
+  for (const imp of imports) {
+    for (const reexport of lookup.reexportsByImport.get(imp) ?? []) {
+      effectiveImports.add(reexport);
+    }
+  }
+
+  const stripped = stripDartCommentsAndStrings(snippet);
+  const justSymbolRegex = /\bJust[A-Z][a-zA-Z0-9_]+\b/g;
+  let match: RegExpExecArray | null = justSymbolRegex.exec(stripped);
+  while (match !== null) {
+    const sym = match[0];
+    const candidates = lookup.symbolToImports.get(sym);
+    if (candidates && candidates.size > 0) {
+      const satisfied = Array.from(candidates).some((c) =>
+        effectiveImports.has(c)
+      );
+      if (!satisfied) {
+        errors.push(
+          `uses ${sym} without importing one of [${Array.from(candidates).join(', ')}]`
+        );
+      }
+    }
+    match = justSymbolRegex.exec(stripped);
+  }
+
+  if (
+    imports.has('package:your_app/core/just_ui_core.dart') &&
+    !usesCoreOrTokenApi(stripped, coreAndTokenSymbols)
+  ) {
+    errors.push(
+      'imports package:your_app/core/just_ui_core.dart without using any core/token API'
+    );
+  }
+  return errors;
 }
 
 function collectDeclaredUppercaseSymbols(dir: string): Set<string> {
@@ -145,10 +359,7 @@ function buildRegistryImportLookup(): RegistryImportLookup {
     'utf-8'
   );
   const parsed: unknown = JSON.parse(raw);
-  const index =
-    typeof parsed === 'object' && parsed !== null
-      ? (parsed as RegistryIndexJson)
-      : {};
+  const index = registryIndexSchema.parse(parsed);
   const symbolRegex =
     /\b(?:(?:abstract|base|final|interface|sealed|mixin)\s+)*(?:class|enum|mixin|extension(?:\s+type)?|typedef)\s+(?:const\s+)?(Just[A-Za-z0-9_]+)\b/g;
   const exportRegex = /^export\s+'([^']+)';/gm;
@@ -255,10 +466,18 @@ function usesCoreOrTokenApi(
 }
 
 describe('MDX and Generated Dart Snippets Validation', () => {
-  const knownComponentNames = new Set(GENERATED_COMPONENTS.map((c) => c.name));
+  const declaredJustSymbols = new Set<string>([
+    ...collectDeclaredJustSymbols(
+      path.join(repoRoot, 'packages', 'core', 'lib')
+    ),
+    ...collectDeclaredJustSymbols(
+      path.join(repoRoot, 'packages', 'tokens', 'lib')
+    ),
+  ]);
 
   it('finds MDX files in content/docs', () => {
     expect(mdxFiles.length).toBeGreaterThan(0);
+    expect(declaredJustSymbols.size).toBeGreaterThan(100);
   });
 
   it('ensures no Dart snippets import banned packages', () => {
@@ -281,8 +500,8 @@ describe('MDX and Generated Dart Snippets Validation', () => {
     }
   });
 
-  it('ensures all Just* components used in snippets exist in registry or relate to them', () => {
-    const justComponentRegex = /\bJust[A-Z][a-zA-Z0-9]+\b/g;
+  it('ensures all Just* symbols used in Dart code exist in packages/core or packages/tokens', () => {
+    const violations: Array<string> = [];
 
     for (const filePath of mdxFiles) {
       const content = readFileSync(filePath, 'utf-8');
@@ -290,32 +509,36 @@ describe('MDX and Generated Dart Snippets Validation', () => {
       const relative = path.relative(mdxDir, filePath);
 
       for (const snippet of snippets) {
-        let match: RegExpExecArray | null = justComponentRegex.exec(snippet);
-        while (match !== null) {
-          const compName = match[0];
-          const isFoundation = FOUNDATION_OR_TOKEN_PREFIXES.some((prefix) =>
-            compName.startsWith(prefix)
-          );
-
-          if (!isFoundation) {
-            const matchesRegistered =
-              knownComponentNames.has(compName) ||
-              compName.startsWith('JustScroll') ||
-              compName.startsWith('JustTab') ||
-              compName.startsWith('JustDate') ||
-              Array.from(knownComponentNames).some((name) =>
-                compName.startsWith(name)
-              );
-
-            expect(
-              matchesRegistered,
-              `Component ${compName} in ${relative} must relate to a registered component in GENERATED_COMPONENTS`
-            ).toBe(true);
-          }
-          match = justComponentRegex.exec(snippet);
+        for (const sym of findUnknownJustSymbols(
+          snippet,
+          declaredJustSymbols
+        )) {
+          violations.push(`${relative}: ${sym}`);
         }
       }
     }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('rejects invented Just* symbols while ignoring comments and plain string literals', () => {
+    expect(
+      findUnknownJustSymbols(
+        "final x = JustThemeNonExistent(); final y = JustButtonFakeWidget(); final z = '${JustFakeInterpolated()}';",
+        declaredJustSymbols
+      )
+    ).toEqual([
+      'JustThemeNonExistent',
+      'JustButtonFakeWidget',
+      'JustFakeInterpolated',
+    ]);
+
+    expect(
+      findUnknownJustSymbols(
+        "// JustUI comment\nfinal label = Text('JustUI');\nfinal raw = r'JustFakeRaw';",
+        declaredJustSymbols
+      )
+    ).toEqual([]);
   });
 });
 
@@ -350,9 +573,36 @@ describe('MDX Material and Preset Cleanliness', () => {
   });
 });
 
-describe('Component MDX Widget Imports', () => {
+function collectImportViolationsForFiles(
+  files: Array<string>,
+  lookup: RegistryImportLookup,
+  coreAndTokenSymbols: Set<string>,
+  requireImports: boolean
+): Array<string> {
+  const violations: Array<string> = [];
+  for (const filePath of files) {
+    const snippets = extractDartSnippets(readFileSync(filePath, 'utf-8'));
+    const relative = path.relative(mdxDir, filePath);
+    for (const snippet of snippets) {
+      for (const err of checkSnippetImports(
+        snippet,
+        lookup,
+        coreAndTokenSymbols,
+        requireImports
+      )) {
+        violations.push(`${relative}: ${err}`);
+      }
+    }
+  }
+  return violations;
+}
+
+describe('MDX Dart Snippet Imports', () => {
   const componentMdxFiles = mdxFiles.filter((filePath) =>
     filePath.split(path.sep).includes('components')
+  );
+  const nonComponentMdxFiles = mdxFiles.filter(
+    (filePath) => !filePath.split(path.sep).includes('components')
   );
   const lookup = buildRegistryImportLookup();
   const coreAndTokenSymbols = new Set<string>([
@@ -367,63 +617,60 @@ describe('Component MDX Widget Imports', () => {
     ),
   ]);
 
-  it('requires every component MDX Dart snippet to import its widget files', () => {
-    const justSymbolRegex = /\bJust[A-Z][a-zA-Z0-9]+\b/g;
-
-    for (const filePath of componentMdxFiles) {
-      const content = readFileSync(filePath, 'utf-8');
-      const snippets = extractDartSnippets(content);
-      const relative = path.relative(mdxDir, filePath);
-
-      for (const snippet of snippets) {
-        const imports = extractDartImports(snippet);
-        expect(
-          imports.size,
-          `Component snippet in ${relative} must include Dart imports`
-        ).toBeGreaterThan(0);
-
-        const effectiveImports = new Set<string>(imports);
-        for (const imp of imports) {
-          for (const reexport of lookup.reexportsByImport.get(imp) ?? []) {
-            effectiveImports.add(reexport);
-          }
-        }
-
-        let match: RegExpExecArray | null = justSymbolRegex.exec(snippet);
-        while (match !== null) {
-          const sym = match[0];
-          const candidates = lookup.symbolToImports.get(sym);
-          if (candidates && candidates.size > 0) {
-            const satisfied = Array.from(candidates).some((c) =>
-              effectiveImports.has(c)
-            );
-            expect(
-              satisfied,
-              `Snippet in ${relative} uses ${sym} without importing one of [${Array.from(candidates).join(', ')}]`
-            ).toBe(true);
-          }
-          match = justSymbolRegex.exec(snippet);
-        }
-      }
-    }
+  it('requires every component MDX Dart snippet to import its widget files without unused core imports', () => {
+    expect(
+      collectImportViolationsForFiles(
+        componentMdxFiles,
+        lookup,
+        coreAndTokenSymbols,
+        true
+      )
+    ).toEqual([]);
   });
 
-  it('forbids unused just_ui_core.dart imports in component MDX snippets', () => {
-    for (const filePath of componentMdxFiles) {
-      const content = readFileSync(filePath, 'utf-8');
-      const snippets = extractDartSnippets(content);
-      const relative = path.relative(mdxDir, filePath);
+  it('enforces symbol-to-import and unused core import checks on non-component MDX snippets with imports', () => {
+    expect(
+      collectImportViolationsForFiles(
+        nonComponentMdxFiles,
+        lookup,
+        coreAndTokenSymbols,
+        false
+      )
+    ).toEqual([]);
+  });
 
-      for (const snippet of snippets) {
-        const imports = extractDartImports(snippet);
-        if (imports.has('package:your_app/core/just_ui_core.dart')) {
-          expect(
-            usesCoreOrTokenApi(snippet, coreAndTokenSymbols),
-            `Snippet in ${relative} imports just_ui_core.dart without using any core/token API`
-          ).toBe(true);
-        }
-      }
-    }
+  it('catches missing widget imports, unused core imports, and blockquote-prefixed Dart snippets', () => {
+    const missingWidget =
+      "import 'package:flutter/widgets.dart';\nfinal w = JustButton(label: 'Go', onPressed: () {});";
+    expect(
+      checkSnippetImports(missingWidget, lookup, coreAndTokenSymbols, false)
+    ).toEqual([
+      expect.stringContaining('uses JustButton without importing one of'),
+    ]);
+
+    const unusedCore =
+      "import 'package:your_app/core/just_ui_core.dart';\nfinal x = 1;";
+    expect(
+      checkSnippetImports(unusedCore, lookup, coreAndTokenSymbols, false)
+    ).toEqual([
+      'imports package:your_app/core/just_ui_core.dart without using any core/token API',
+    ]);
+
+    const blockquoted =
+      "> ```dart\n> import 'package:your_app/core/just_ui_core.dart';\n> final w = JustButton(label: 'Go', onPressed: () {});\n> ```";
+    const extracted = extractDartSnippets(blockquoted);
+    expect(extracted).toHaveLength(1);
+    expect(
+      checkSnippetImports(
+        extracted[0] ?? '',
+        lookup,
+        coreAndTokenSymbols,
+        false
+      )
+    ).toEqual([
+      expect.stringContaining('uses JustButton without importing one of'),
+      'imports package:your_app/core/just_ui_core.dart without using any core/token API',
+    ]);
   });
 });
 

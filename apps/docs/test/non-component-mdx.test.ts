@@ -3,9 +3,38 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const DOCS_ROOT = path.resolve(import.meta.dirname, '../content/docs');
+const DOCS_ROUTES_ROOT = path.resolve(
+  import.meta.dirname,
+  '../src/app/[lang]/docs'
+);
+const LOCALES = ['en', 'id', 'cn'] as const;
+const GET_STARTED_PAGES = [
+  'introduction.mdx',
+  'installation.mdx',
+  'quick-start.mdx',
+  'cli-setup.mdx',
+  'theming.mdx',
+] as const;
 
-function collectNonComponentMdx(locale: 'en' | 'id' | 'cn'): Array<string> {
+type Locale = (typeof LOCALES)[number];
+
+interface CliCommandSpec {
+  name: string;
+  aliases: Set<string>;
+  subcommands: Set<string>;
+  longFlags: Set<string>;
+  shortFlags: Set<string>;
+}
+
+interface CliSpec {
+  globalLongFlags: Set<string>;
+  globalShortFlags: Set<string>;
+  commands: Map<string, CliCommandSpec>;
+}
+
+function collectNonComponentMdx(locale: Locale): Array<string> {
   const baseDir = path.join(DOCS_ROOT, locale);
   const results: Array<string> = [];
 
@@ -26,7 +55,7 @@ function collectNonComponentMdx(locale: 'en' | 'id' | 'cn'): Array<string> {
   return results.sort();
 }
 
-function readMdx(locale: 'en' | 'id' | 'cn', relPath: string): string {
+function readMdx(locale: Locale, relPath: string): string {
   return fs.readFileSync(path.join(DOCS_ROOT, locale, relPath), 'utf8');
 }
 
@@ -35,62 +64,590 @@ function extractDartCodeBlocks(content: string): Array<string> {
   const regex = /```dart[^\n]*\n([\s\S]*?)```/g;
   let match = regex.exec(content);
   while (match !== null) {
-    if (match[1] !== undefined) {
-      blocks.push(match[1]);
-    }
+    if (match[1] !== undefined) blocks.push(match[1]);
     match = regex.exec(content);
   }
   return blocks;
 }
 
-function findInvalidCliCommands(
-  localeFiles: Record<'en' | 'id' | 'cn', Array<string>>
-): Array<string> {
-  const validSubcommands = new Set([
-    'version',
-    'init',
-    'ai',
-    'i',
-    'preset',
-    'add',
-    'a',
-    'update',
-    'up',
-    'create',
-    'diff',
-    'list',
-    'ls',
-    'search',
-    'view',
-    'info',
-    'upgrade',
-    'doctor',
-    'sign-registry',
-    '--version',
-    '-V',
-    '--help',
-    '-h',
-    'help',
-  ]);
-  const invalidCmds: Array<string> = [];
-  const cmdPattern = /(?:^|\s)justui\s+([a-zA-Z0-9_-]+)/gm;
-
-  for (const locale of ['en', 'id', 'cn'] as const) {
-    const files = localeFiles[locale];
-    for (const relPath of files) {
-      const content = readMdx(locale, relPath);
-      let match = cmdPattern.exec(content);
-      while (match !== null) {
-        const sub = match[1];
-        if (sub !== undefined && !validSubcommands.has(sub)) {
-          invalidCmds.push(`${locale}/${relPath}: justui ${sub}`);
-        }
-        match = cmdPattern.exec(content);
+function extractBalancedBlock(
+  source: string,
+  marker: string,
+  openChar: string,
+  closeChar: string
+): string {
+  const markerIdx = source.indexOf(marker);
+  if (markerIdx === -1) {
+    throw new Error(`Could not find marker "${marker}"`);
+  }
+  const startIdx = source.indexOf(openChar, markerIdx);
+  if (startIdx === -1) {
+    throw new Error(`Could not find "${openChar}" after "${marker}"`);
+  }
+  let depth = 0;
+  let inString = false;
+  for (let i = startIdx; i < source.length; i++) {
+    const ch = source[i] ?? '';
+    if (inString) {
+      if (ch === '\\') {
+        i++;
+      } else if (ch === '"') {
+        inString = false;
       }
-      cmdPattern.lastIndex = 0;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === openChar) {
+      depth++;
+    } else if (ch === closeChar) {
+      depth--;
+      if (depth === 0) {
+        return source.slice(startIdx + 1, i);
+      }
     }
   }
-  return invalidCmds;
+  throw new Error(`Unbalanced "${openChar}${closeChar}" after "${marker}"`);
+}
+
+function camelToKebab(value: string): string {
+  return value.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+function extractAttributes(
+  block: string,
+  attrName: string
+): Array<{ args: string; endIndex: number }> {
+  const results: Array<{ args: string; endIndex: number }> = [];
+  const needle = `#[${attrName}(`;
+  let cursor = 0;
+  while (cursor < block.length) {
+    const idx = block.indexOf(needle, cursor);
+    if (idx === -1) break;
+    const openIdx = idx + needle.length - 1;
+    let depth = 0;
+    let inString = false;
+    let closeIdx = -1;
+    for (let i = openIdx; i < block.length; i++) {
+      const ch = block[i] ?? '';
+      if (inString) {
+        if (ch === '\\') i++;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '(') depth++;
+      else if (ch === ')') {
+        depth--;
+        if (depth === 0) {
+          closeIdx = i;
+          break;
+        }
+      }
+    }
+    if (closeIdx === -1) break;
+    results.push({
+      args: block.slice(openIdx + 1, closeIdx),
+      endIndex: closeIdx + 2,
+    });
+    cursor = closeIdx + 2;
+  }
+  return results;
+}
+
+function parseFlagsFromBlock(block: string): {
+  longFlags: Set<string>;
+  shortFlags: Set<string>;
+} {
+  const longFlags = new Set<string>();
+  const shortFlags = new Set<string>();
+  for (const attr of extractAttributes(block, 'arg')) {
+    const longMatch = /\blong\s*=\s*"([^"]+)"/.exec(attr.args);
+    if (longMatch?.[1] !== undefined) {
+      longFlags.add(`--${longMatch[1]}`);
+    } else if (/\blong\b/.test(attr.args)) {
+      const after = block.slice(attr.endIndex);
+      const fieldMatch = /^\s*([a-z_][a-z0-9_]*)\s*:/.exec(after);
+      if (fieldMatch?.[1] !== undefined) {
+        longFlags.add(`--${fieldMatch[1].replaceAll('_', '-')}`);
+      }
+    }
+    for (const aliasMatch of attr.args.matchAll(
+      /\b(?:visible_alias|alias)\s*=\s*"([^"]+)"/g
+    )) {
+      if (aliasMatch[1] !== undefined) {
+        longFlags.add(`--${aliasMatch[1]}`);
+      }
+    }
+    const shortMatch = /\bshort\s*=\s*'([A-Za-z])'/.exec(attr.args);
+    if (shortMatch?.[1] !== undefined) {
+      shortFlags.add(`-${shortMatch[1]}`);
+    }
+  }
+  return { longFlags, shortFlags };
+}
+
+function parseEnumVariants(source: string, enumMarker: string): Array<string> {
+  const body = extractBalancedBlock(source, enumMarker, '{', '}');
+  const names: Array<string> = [];
+  for (const line of body.split('\n')) {
+    const trimmed = line.trim();
+    if (
+      trimmed.startsWith('//') ||
+      trimmed.startsWith('#[') ||
+      trimmed.length === 0
+    ) {
+      continue;
+    }
+    const m = /^([A-Z][A-Za-z0-9]*)\b/.exec(trimmed);
+    if (m?.[1] !== undefined) names.push(camelToKebab(m[1]));
+  }
+  return names;
+}
+
+function readBracketedSegment(
+  source: string,
+  startIndex: number,
+  openChar: string,
+  closeChar: string
+): { segment: string; nextIndex: number } {
+  let depth = 0;
+  let inString = false;
+  for (let i = startIndex; i < source.length; i++) {
+    const ch = source[i] ?? '';
+    if (inString) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') {
+      inString = true;
+    } else if (ch === openChar) {
+      depth++;
+    } else if (ch === closeChar) {
+      depth--;
+      if (depth === 0) {
+        return { segment: source.slice(startIndex + 1, i), nextIndex: i + 1 };
+      }
+    }
+  }
+  return { segment: '', nextIndex: source.length };
+}
+
+function buildCommandSpec(
+  variantName: string,
+  variantBody: string,
+  attrText: string,
+  aiSubcommands: Array<string>,
+  presetSubcommands: Array<string>
+): CliCommandSpec {
+  const nameOverride = /\bname\s*=\s*"([^"]+)"/.exec(attrText);
+  const cmdName = nameOverride?.[1] ?? camelToKebab(variantName);
+  const aliases = new Set<string>();
+  for (const aliasMatch of attrText.matchAll(
+    /\b(?:alias|visible_alias)\s*=\s*"([^"]+)"/g
+  )) {
+    if (aliasMatch[1] !== undefined) aliases.add(aliasMatch[1]);
+  }
+  const parsedFlags = parseFlagsFromBlock(variantBody);
+  const subcommands = new Set<string>();
+  if (cmdName === 'ai') {
+    for (const sub of aiSubcommands) subcommands.add(sub);
+  } else if (cmdName === 'preset') {
+    for (const sub of presetSubcommands) subcommands.add(sub);
+  }
+  return {
+    name: cmdName,
+    aliases,
+    subcommands,
+    longFlags: parsedFlags.longFlags,
+    shortFlags: parsedFlags.shortFlags,
+  };
+}
+
+function parseCommandsEnum(
+  commandsBody: string,
+  aiSubcommands: Array<string>,
+  presetSubcommands: Array<string>
+): Map<string, CliCommandSpec> {
+  const commands = new Map<string, CliCommandSpec>();
+  const register = (spec: CliCommandSpec): void => {
+    commands.set(spec.name, spec);
+    for (const alias of spec.aliases) commands.set(alias, spec);
+  };
+
+  let i = 0;
+  let pendingAttrs: Array<string> = [];
+  while (i < commandsBody.length) {
+    while (i < commandsBody.length && /\s/.test(commandsBody[i] ?? '')) i++;
+    if (i >= commandsBody.length) break;
+    if (commandsBody.startsWith('//', i)) {
+      while (i < commandsBody.length && commandsBody[i] !== '\n') i++;
+      continue;
+    }
+    if (commandsBody.startsWith('#[', i)) {
+      const attr = readBracketedSegment(commandsBody, i + 1, '[', ']');
+      pendingAttrs.push(commandsBody.slice(i, attr.nextIndex));
+      i = attr.nextIndex;
+      continue;
+    }
+    const nameMatch = /^([A-Z][A-Za-z0-9]*)/.exec(commandsBody.slice(i));
+    if (nameMatch?.[1] === undefined) {
+      i++;
+      continue;
+    }
+    const variantName = nameMatch[1];
+    i += variantName.length;
+    while (i < commandsBody.length && /\s/.test(commandsBody[i] ?? '')) i++;
+
+    let variantBody = '';
+    const nextChar = commandsBody[i] ?? '';
+    if (nextChar === '{' || nextChar === '(') {
+      const body = readBracketedSegment(
+        commandsBody,
+        i,
+        nextChar,
+        nextChar === '{' ? '}' : ')'
+      );
+      variantBody = body.segment;
+      i = body.nextIndex;
+    }
+    while (i < commandsBody.length && commandsBody[i] !== ',') i++;
+    if (commandsBody[i] === ',') i++;
+
+    register(
+      buildCommandSpec(
+        variantName,
+        variantBody,
+        pendingAttrs.join('\n'),
+        aiSubcommands,
+        presetSubcommands
+      )
+    );
+    pendingAttrs = [];
+  }
+
+  register({
+    name: 'help',
+    aliases: new Set(),
+    subcommands: new Set(),
+    longFlags: new Set(),
+    shortFlags: new Set(),
+  });
+  return commands;
+}
+
+function parseCliSpecFromRust(): CliSpec {
+  const mainRs = fs.readFileSync(
+    path.join(REPO_ROOT, 'packages/cli/src/main.rs'),
+    'utf8'
+  );
+  const aiRs = fs.readFileSync(
+    path.join(REPO_ROOT, 'packages/cli/src/commands/ai/mod.rs'),
+    'utf8'
+  );
+  const presetRs = fs.readFileSync(
+    path.join(REPO_ROOT, 'packages/cli/src/commands/preset.rs'),
+    'utf8'
+  );
+
+  const cliBody = extractBalancedBlock(mainRs, 'struct Cli', '{', '}');
+  const globalFlags = parseFlagsFromBlock(cliBody);
+  globalFlags.longFlags.add('--help');
+  globalFlags.shortFlags.add('-h');
+
+  const commandsBody = extractBalancedBlock(mainRs, 'enum Commands', '{', '}');
+  const commands = parseCommandsEnum(
+    commandsBody,
+    parseEnumVariants(aiRs, 'pub enum AiCommand'),
+    parseEnumVariants(presetRs, 'pub enum PresetSubcommands')
+  );
+  return {
+    globalLongFlags: globalFlags.longFlags,
+    globalShortFlags: globalFlags.shortFlags,
+    commands,
+  };
+}
+
+function tokenizeCliInvocation(invocation: string): Array<string> {
+  const tokens: Array<string> = [];
+  for (const tok of invocation.trim().split(/\s+/)) {
+    if (
+      tok === '|' ||
+      tok === '&&' ||
+      tok === '||' ||
+      tok === ';' ||
+      tok === '2>&1' ||
+      tok.startsWith('#')
+    ) {
+      break;
+    }
+    tokens.push(tok.replace(/[),.;:]+$/, ''));
+  }
+  return tokens;
+}
+
+function validateCliInvocation(
+  invocation: string,
+  spec: CliSpec,
+  sourceLabel: string
+): Array<string> {
+  const errors: Array<string> = [];
+  const tokens = tokenizeCliInvocation(invocation);
+  if (tokens[0] !== 'justui' || tokens.length < 2) return errors;
+
+  const first = tokens[1] ?? '';
+  if (first.startsWith('-')) {
+    const flagName = first.split('=')[0] ?? first;
+    if (flagName.startsWith('--')) {
+      if (!spec.globalLongFlags.has(flagName)) {
+        errors.push(`${sourceLabel}: unknown global flag ${flagName}`);
+      }
+    } else if (!/^-[0-9]+$/.test(flagName)) {
+      for (const ch of flagName.slice(1)) {
+        if (!spec.globalShortFlags.has(`-${ch}`)) {
+          errors.push(`${sourceLabel}: unknown global short flag -${ch}`);
+        }
+      }
+    }
+    return errors;
+  }
+
+  const cmd = spec.commands.get(first);
+  if (cmd === undefined) {
+    errors.push(`${sourceLabel}: unknown subcommand "justui ${first}"`);
+    return errors;
+  }
+
+  let checkedSub2 = false;
+  for (let i = 2; i < tokens.length; i++) {
+    const tok = tokens[i] ?? '';
+    if (tok === '--') break;
+    if (tok.length === 0 || tok.startsWith('<') || tok.startsWith('[')) {
+      continue;
+    }
+    if (tok.startsWith('--')) {
+      const flag = tok.split('=')[0] ?? tok;
+      if (!cmd.longFlags.has(flag) && !spec.globalLongFlags.has(flag)) {
+        errors.push(
+          `${sourceLabel}: unknown flag ${flag} for "justui ${cmd.name}"`
+        );
+      }
+    } else if (
+      tok.startsWith('-') &&
+      tok.length > 1 &&
+      !/^-[0-9]+$/.test(tok)
+    ) {
+      for (const ch of tok.slice(1)) {
+        const short = `-${ch}`;
+        if (!cmd.shortFlags.has(short) && !spec.globalShortFlags.has(short)) {
+          errors.push(
+            `${sourceLabel}: unknown short flag ${short} for "justui ${cmd.name}"`
+          );
+        }
+      }
+    } else if (!checkedSub2 && cmd.subcommands.size > 0) {
+      checkedSub2 = true;
+      if (!cmd.subcommands.has(tok)) {
+        errors.push(
+          `${sourceLabel}: unknown subcommand "justui ${cmd.name} ${tok}"`
+        );
+      }
+    }
+  }
+  return errors;
+}
+
+const UNSUPPORTED_REMOVE_HEADING =
+  /^###\s+(?:Workaround for|Solusi untuk)\s+`justui remove`|^###\s+`justui remove`\s+&#30340;&#26367;&#20195;&#25805;&#20316;/;
+
+function findInvalidCliUsageInMdx(
+  content: string,
+  spec: CliSpec,
+  sourceLabel: string
+): Array<string> {
+  const errors: Array<string> = [];
+  const lines = content.split(/\r?\n/);
+  let inShellBlock = false;
+  let inAnyFence = false;
+  let activeCmd: CliCommandSpec | undefined;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    const trimmed = line.trim();
+    const label = `${sourceLabel}:${i + 1}`;
+    if (trimmed.startsWith('```')) {
+      if (!inAnyFence) {
+        inAnyFence = true;
+        inShellBlock = /^```(?:bash|sh|shell|zsh|powershell)\b/.test(trimmed);
+      } else {
+        inAnyFence = false;
+        inShellBlock = false;
+      }
+      continue;
+    }
+
+    if (inShellBlock) {
+      const cmdLine = trimmed.replace(/^(?:\$|PS>|>)\s+/, '');
+      if (cmdLine.startsWith('justui ')) {
+        errors.push(...validateCliInvocation(cmdLine, spec, label));
+      }
+      continue;
+    }
+
+    if (inAnyFence) continue;
+    if (UNSUPPORTED_REMOVE_HEADING.test(trimmed)) continue;
+
+    if (trimmed.startsWith('### ')) {
+      const headingCmd = /^###\s+`justui\s+([a-z0-9-]+)\b/.exec(trimmed);
+      activeCmd =
+        headingCmd?.[1] !== undefined
+          ? spec.commands.get(headingCmd[1])
+          : undefined;
+    }
+
+    for (const span of line.matchAll(/`([^`]+)`/g)) {
+      const inner = (span[1] ?? '').trim();
+      if (inner.startsWith('justui ')) {
+        errors.push(...validateCliInvocation(inner, spec, label));
+      }
+    }
+
+    if (activeCmd !== undefined && !/upgrade.*version/.test(trimmed)) {
+      const bulletFlag = /^\s*-\s+`(--[a-z][a-z0-9-]*)(?:\s+[^`]*)?`/.exec(
+        line
+      );
+      const flag = bulletFlag?.[1];
+      if (
+        flag !== undefined &&
+        !activeCmd.longFlags.has(flag) &&
+        !spec.globalLongFlags.has(flag)
+      ) {
+        errors.push(
+          `${label}: unknown documented flag ${flag} under "justui ${activeCmd.name}"`
+        );
+      }
+    }
+  }
+  return errors;
+}
+
+function extractFencedBlocks(content: string): Array<string> {
+  const blocks: Array<string> = [];
+  const regex = /```[^\n]*\n[\s\S]*?```/g;
+  let match = regex.exec(content);
+  while (match !== null) {
+    blocks.push(match[0].replace(/\r\n/g, '\n'));
+    match = regex.exec(content);
+  }
+  return blocks;
+}
+
+function extractInlineCodeTokens(content: string): Array<string> {
+  const withoutFences = content.replace(/```[^\n]*\n[\s\S]*?```/g, '');
+  const tokens: Array<string> = [];
+  for (const match of withoutFences.matchAll(/`([^`]+)`/g)) {
+    const val = match[1];
+    if (val !== undefined) {
+      tokens.push(val.replace(/\s+/g, ' ').trim());
+    }
+  }
+  return tokens.sort();
+}
+
+function extractUrls(content: string): Array<string> {
+  const urls: Array<string> = [];
+  for (const match of content.matchAll(/https?:\/\/[^\s)"'`>]+/g)) {
+    urls.push(match[0]);
+  }
+  return urls.sort();
+}
+
+function extractHeadingIds(content: string): Set<string> {
+  const ids = new Set<string>();
+  const withoutFences = content.replace(/```[^\n]*\n[\s\S]*?```/g, '');
+  for (const line of withoutFences.split(/\r?\n/)) {
+    const headingMatch = /^#{1,6}\s+(.+)$/.exec(line);
+    if (headingMatch?.[1] === undefined) continue;
+    const text = headingMatch[1].trim();
+    const customMatch = /\[#([^\]]+)\]\s*$/.exec(text);
+    if (customMatch?.[1] !== undefined) {
+      ids.add(customMatch[1]);
+    } else {
+      const slug = text
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-');
+      ids.add(slug);
+    }
+  }
+  return ids;
+}
+
+function findBrokenLinksAndAnchors(
+  content: string,
+  pageFilePath: string,
+  docsRoot: string,
+  routesRoot: string,
+  sourceLabel: string
+): Array<string> {
+  const errors: Array<string> = [];
+  const headingIds = extractHeadingIds(content);
+  const withoutFences = content.replace(/```[^\n]*\n[\s\S]*?```/g, '');
+  const mdxDir = path.dirname(pageFilePath);
+
+  const relLinkPattern =
+    /(?:\]\((\.\.?\/[^)#?\s]+)(?:#([^)\s]*))?\)|href="(\.\.?\/[^"#?\s]+)(?:#([^"\s]*))?")/g;
+  for (const match of withoutFences.matchAll(relLinkPattern)) {
+    const target = match[1] ?? match[3];
+    if (target === undefined) continue;
+    const candidateMdx = path.resolve(mdxDir, `${target}.mdx`);
+    const candidateIndex = path.resolve(mdxDir, target, 'index.mdx');
+    const relFromDocs = path.relative(
+      path.join(docsRoot, path.basename(mdxDir)),
+      path.resolve(mdxDir, target)
+    );
+    const candidateRoute = path.resolve(routesRoot, relFromDocs, 'page.tsx');
+    if (
+      !fs.existsSync(candidateMdx) &&
+      !fs.existsSync(candidateIndex) &&
+      !fs.existsSync(candidateRoute)
+    ) {
+      errors.push(`${sourceLabel}: broken relative link target "${target}"`);
+    }
+  }
+
+  const anchorPattern = /(?:\]\(#([^)\s]+)\)|href="#([^"\s]+)")/g;
+  for (const match of withoutFences.matchAll(anchorPattern)) {
+    const anchor = match[1] ?? match[2];
+    if (anchor !== undefined && !headingIds.has(anchor)) {
+      errors.push(`${sourceLabel}: broken anchor link "#${anchor}"`);
+    }
+  }
+  return errors;
+}
+
+function checkGetStartedLocaleParity(
+  enContent: string,
+  otherContent: string,
+  otherLabel: string
+): Array<string> {
+  const errors: Array<string> = [];
+  const enFences = extractFencedBlocks(enContent);
+  const otherFences = extractFencedBlocks(otherContent);
+  if (JSON.stringify(enFences) !== JSON.stringify(otherFences)) {
+    errors.push(`${otherLabel}: fenced code blocks differ from en`);
+  }
+  const enInline = extractInlineCodeTokens(enContent);
+  const otherInline = extractInlineCodeTokens(otherContent);
+  if (JSON.stringify(enInline) !== JSON.stringify(otherInline)) {
+    errors.push(`${otherLabel}: inline code tokens differ from en`);
+  }
+  const enUrls = extractUrls(enContent);
+  const otherUrls = extractUrls(otherContent);
+  if (JSON.stringify(enUrls) !== JSON.stringify(otherUrls)) {
+    errors.push(`${otherLabel}: external URLs differ from en`);
+  }
+  return errors;
 }
 
 describe('non-component MDX content guards', () => {
@@ -116,12 +673,14 @@ describe('non-component MDX content guards', () => {
       if (fillerPattern.test(content)) fillerMatches.push(`id/${relPath}`);
     }
     for (const relPath of enFiles) {
-      const content = readMdx('en', relPath);
-      if (fillerPattern.test(content)) fillerMatches.push(`en/${relPath}`);
+      if (fillerPattern.test(readMdx('en', relPath))) {
+        fillerMatches.push(`en/${relPath}`);
+      }
     }
     for (const relPath of cnFiles) {
-      const content = readMdx('cn', relPath);
-      if (fillerPattern.test(content)) fillerMatches.push(`cn/${relPath}`);
+      if (fillerPattern.test(readMdx('cn', relPath))) {
+        fillerMatches.push(`cn/${relPath}`);
+      }
     }
 
     expect(andaMatches).toEqual([]);
@@ -134,13 +693,14 @@ describe('non-component MDX content guards', () => {
     const badDoctorPattern =
       /doctor[^.\n]*(not yet supported|not supported|unsupported|belum didukung|tidak didukung)/i;
 
-    for (const locale of ['en', 'id', 'cn'] as const) {
+    for (const locale of LOCALES) {
       const files =
         locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles;
       for (const relPath of files) {
         const content = readMdx(locale, relPath);
-        if (/seed_color/.test(content))
+        if (/seed_color/.test(content)) {
           staleMatches.push(`${locale}/${relPath}`);
+        }
         if (badDoctorPattern.test(content)) {
           unsupportedClaims.push(`${locale}/${relPath}`);
         }
@@ -155,7 +715,7 @@ describe('non-component MDX content guards', () => {
     const forbiddenImportViolations: Array<string> = [];
     const forbiddenImport = /package:just_ui_(core|tokens)\b/;
 
-    for (const locale of ['en', 'id', 'cn'] as const) {
+    for (const locale of LOCALES) {
       const files =
         locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles;
       for (const relPath of files) {
@@ -171,11 +731,139 @@ describe('non-component MDX content guards', () => {
 
     expect(forbiddenImportViolations).toEqual([]);
   });
+});
 
-  it('documents CLI subcommands that exist in packages/cli/src/main.rs', () => {
+describe('non-component MDX CLI validation against main.rs', () => {
+  const enFiles = collectNonComponentMdx('en');
+  const idFiles = collectNonComponentMdx('id');
+  const cnFiles = collectNonComponentMdx('cn');
+  const cliSpec = parseCliSpecFromRust();
+
+  it('documents CLI subcommands, sub-subcommands, and flags matching packages/cli/src/main.rs', () => {
+    expect(cliSpec.commands.size).toBeGreaterThan(10);
+    const errors: Array<string> = [];
+    for (const locale of LOCALES) {
+      const files =
+        locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles;
+      for (const relPath of files) {
+        errors.push(
+          ...findInvalidCliUsageInMdx(
+            readMdx(locale, relPath),
+            cliSpec,
+            `${locale}/${relPath}`
+          )
+        );
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it('rejects invalid CLI subcommands, sub-subcommands, and flags in negative cases', () => {
+    expect(validateCliInvocation('justui nonexistent', cliSpec, 't')).toEqual([
+      't: unknown subcommand "justui nonexistent"',
+    ]);
+    expect(validateCliInvocation('justui preset bogus', cliSpec, 't')).toEqual([
+      't: unknown subcommand "justui preset bogus"',
+    ]);
+    expect(validateCliInvocation('justui ai bogus', cliSpec, 't')).toEqual([
+      't: unknown subcommand "justui ai bogus"',
+    ]);
     expect(
-      findInvalidCliCommands({ en: enFiles, id: idFiles, cn: cnFiles })
+      validateCliInvocation(
+        'justui add button --nonexistent-flag',
+        cliSpec,
+        't'
+      )
+    ).toEqual(['t: unknown flag --nonexistent-flag for "justui add"']);
+    expect(validateCliInvocation('justui add -Z', cliSpec, 't')).toEqual([
+      't: unknown short flag -Z for "justui add"',
+    ]);
+    expect(validateCliInvocation('justui init --raw', cliSpec, 't')).toEqual([
+      't: unknown flag --raw for "justui init"',
+    ]);
+    expect(
+      validateCliInvocation(
+        'justui add button --overwrite --diff',
+        cliSpec,
+        't'
+      )
     ).toEqual([]);
+    expect(
+      validateCliInvocation('justui preset apply neobrutalism', cliSpec, 't')
+    ).toEqual([]);
+    expect(
+      findInvalidCliUsageInMdx(
+        'CSS uses `--just-part-shadow-color` and `--color-fd-border`.',
+        cliSpec,
+        't'
+      )
+    ).toEqual([]);
+  });
+});
+
+describe('Get Started cross-locale parity and link checks', () => {
+  it('keeps fenced code blocks, inline code tokens, and URLs in parity across en, id, and cn', () => {
+    const errors: Array<string> = [];
+    for (const page of GET_STARTED_PAGES) {
+      const enContent = readMdx('en', page);
+      for (const locale of ['id', 'cn'] as const) {
+        errors.push(
+          ...checkGetStartedLocaleParity(
+            enContent,
+            readMdx(locale, page),
+            `${locale}/${page}`
+          )
+        );
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it('resolves all relative links and #anchor links across Get Started pages', () => {
+    const errors: Array<string> = [];
+    for (const locale of LOCALES) {
+      for (const page of GET_STARTED_PAGES) {
+        const pagePath = path.join(DOCS_ROOT, locale, page);
+        errors.push(
+          ...findBrokenLinksAndAnchors(
+            fs.readFileSync(pagePath, 'utf8'),
+            pagePath,
+            DOCS_ROOT,
+            DOCS_ROUTES_ROOT,
+            `${locale}/${page}`
+          )
+        );
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it('catches divergent code/inline/URL parity, broken links, and anchor mismatches in negative cases', () => {
+    expect(
+      checkGetStartedLocaleParity(
+        '```bash\njustui add button\n```\n`my_project` https://example.com/a',
+        '```bash\njustui add card\n```\n`proyek_kamu` https://example.com/b',
+        'id/sample.mdx'
+      )
+    ).toEqual([
+      'id/sample.mdx: fenced code blocks differ from en',
+      'id/sample.mdx: inline code tokens differ from en',
+      'id/sample.mdx: external URLs differ from en',
+    ]);
+
+    const enPath = path.join(DOCS_ROOT, 'en', 'cli-setup.mdx');
+    expect(
+      findBrokenLinksAndAnchors(
+        '### Title [#1-justui-init&#21035;&#21517;i]\n[a](./does-not-exist) [b](#1-justui-init\u522b\u540di)',
+        enPath,
+        DOCS_ROOT,
+        DOCS_ROUTES_ROOT,
+        'sample.mdx'
+      )
+    ).toEqual([
+      'sample.mdx: broken relative link target "./does-not-exist"',
+      'sample.mdx: broken anchor link "#1-justui-init\u522b\u540di"',
+    ]);
   });
 });
 
@@ -194,7 +882,7 @@ describe('guides MDX and metadata guards', () => {
     const latexMatches: Array<string> = [];
     const latexPattern = /\$\\[a-z]+\$/;
 
-    for (const locale of ['en', 'id', 'cn'] as const) {
+    for (const locale of LOCALES) {
       const files =
         locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles;
       for (const relPath of files) {
@@ -212,7 +900,7 @@ describe('guides MDX and metadata guards', () => {
       defaultOpen: z.boolean(),
       pages: z.array(z.string()),
     });
-    const metas = (['en', 'id', 'cn'] as const).map((locale) => ({
+    const metas = LOCALES.map((locale) => ({
       locale,
       data: guidesMetaSchema.parse(
         JSON.parse(
@@ -251,7 +939,7 @@ describe('guides MDX and metadata guards', () => {
       /(?:\]\((\.\.?\/[^)#?\s]+)(?:#[^)\s]*)?\)|href="(\.\.?\/[^"#?\s]+)(?:#[^"\s]*)?")/g;
     const underlinked: Array<string> = [];
 
-    for (const locale of ['en', 'id', 'cn'] as const) {
+    for (const locale of LOCALES) {
       const files = (
         locale === 'en' ? enFiles : locale === 'id' ? idFiles : cnFiles
       ).filter((relPath) => relPath.startsWith('guides/'));
@@ -276,7 +964,7 @@ describe('guides MDX and metadata guards', () => {
 });
 
 it('documents both AI operations in every CLI setup guide', () => {
-  for (const locale of ['en', 'id', 'cn'] as const) {
+  for (const locale of LOCALES) {
     const page = readMdx(locale, 'cli-setup.mdx');
     expect(page).toContain('`justui ai init`');
     expect(page).toContain('`justui ai refresh`');

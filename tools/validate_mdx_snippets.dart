@@ -5,31 +5,6 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-const Set<String> knownPrefixesOrFoundations = <String>{
-  'JustUI',
-  'JustTheme',
-  'JustColor',
-  'JustMotion',
-  'JustRadius',
-  'JustShadow',
-  'JustSpacing',
-  'JustTypo',
-  'JustFluidTypo',
-  'JustBreakpoints',
-  'JustCurves',
-  'JustDuration',
-  'JustGap',
-  'JustOverlay',
-  'JustRangeValues',
-  'JustCalendarView',
-  'JustFormInput',
-  'JustScroll',
-  'JustTab',
-  'JustDate',
-  'JustTime',
-  'JustDayPeriod',
-};
-
 Set<String> collectDeclaredSymbols(String dirPath) {
   final Set<String> symbols = <String>{};
   final Directory dir = Directory(dirPath);
@@ -82,6 +57,8 @@ class DartSnippet {
   });
 }
 
+final RegExp _blockquotePrefix = RegExp(r'^\s*(?:>\s?)+');
+
 List<DartSnippet> extractSnippets(File file) {
   final List<DartSnippet> snippets = <DartSnippet>[];
   final List<String> lines = file.readAsLinesSync();
@@ -91,19 +68,17 @@ List<DartSnippet> extractSnippets(File file) {
   final StringBuffer buffer = StringBuffer();
 
   for (int i = 0; i < lines.length; i++) {
-    final String line = lines[i];
+    final String line = lines[i].replaceFirst(_blockquotePrefix, '');
     final String trimmed = line.trim();
 
     if (!inSnippet) {
-      if (trimmed == '```dart' ||
-          trimmed.startsWith('```dart ') ||
-          trimmed.endsWith('```dart')) {
+      if (trimmed == '```dart' || trimmed.startsWith('```dart ')) {
         inSnippet = true;
         startLine = i + 1;
         buffer.clear();
       }
     } else {
-      if (trimmed == '```' || trimmed.endsWith('```')) {
+      if (trimmed == '```') {
         inSnippet = false;
         snippets.add(
           DartSnippet(
@@ -120,6 +95,117 @@ List<DartSnippet> extractSnippets(File file) {
   }
 
   return snippets;
+}
+
+bool isCommentOnlySnippet(String code) {
+  for (final String line in code.split('\n')) {
+    final String trimmed = line.trim();
+    if (trimmed.isNotEmpty && !trimmed.startsWith('//')) {
+      return false;
+    }
+  }
+  return true;
+}
+
+String stripDartCommentsAndStrings(String code) {
+  final StringBuffer out = StringBuffer();
+  int i = 0;
+
+  void skipQuoted(String quote, bool isRaw) {
+    final bool isTriple =
+        i + 2 < code.length && code.substring(i, i + 3) == quote * 3;
+    final String delimiter = isTriple ? quote * 3 : quote;
+    i += delimiter.length;
+    out.write(' ');
+    while (i < code.length) {
+      if (!isRaw && code[i] == r'\') {
+        i += 2;
+        continue;
+      }
+      if (!isRaw &&
+          code[i] == r'$' &&
+          i + 1 < code.length &&
+          code[i + 1] == '{') {
+        i += 2;
+        out.write(' ');
+        int depth = 1;
+        while (i < code.length && depth > 0) {
+          if (code[i] == '{') {
+            depth++;
+            out.write('{');
+            i++;
+          } else if (code[i] == '}') {
+            depth--;
+            out.write(depth == 0 ? ' ' : '}');
+            i++;
+          } else if (code[i] == "'" || code[i] == '"') {
+            skipQuoted(code[i], false);
+          } else if (code[i] == '/' &&
+              i + 1 < code.length &&
+              code[i + 1] == '/') {
+            while (i < code.length && code[i] != '\n') {
+              i++;
+            }
+          } else if (code[i] == '/' &&
+              i + 1 < code.length &&
+              code[i + 1] == '*') {
+            i += 2;
+            while (i + 1 < code.length &&
+                !(code[i] == '*' && code[i + 1] == '/')) {
+              if (code[i] == '\n') out.write('\n');
+              i++;
+            }
+            i += 2;
+          } else {
+            out.write(code[i]);
+            i++;
+          }
+        }
+        continue;
+      }
+      if (code.startsWith(delimiter, i)) {
+        i += delimiter.length;
+        return;
+      }
+      if (code[i] == '\n') out.write('\n');
+      i++;
+    }
+  }
+
+  while (i < code.length) {
+    final String ch = code[i];
+    final String next = i + 1 < code.length ? code[i + 1] : '';
+    if (ch == '/' && next == '/') {
+      while (i < code.length && code[i] != '\n') {
+        i++;
+      }
+      continue;
+    }
+    if (ch == '/' && next == '*') {
+      i += 2;
+      while (i + 1 < code.length && !(code[i] == '*' && code[i + 1] == '/')) {
+        if (code[i] == '\n') out.write('\n');
+        i++;
+      }
+      i += 2;
+      out.write(' ');
+      continue;
+    }
+    final bool prevIsWord =
+        i > 0 && RegExp(r'[A-Za-z0-9_]').hasMatch(code[i - 1]);
+    if (!prevIsWord && ch == 'r' && (next == "'" || next == '"')) {
+      i++;
+      skipQuoted(next, true);
+      continue;
+    }
+    if (ch == "'" || ch == '"') {
+      skipQuoted(ch, false);
+      continue;
+    }
+    out.write(ch);
+    i++;
+  }
+  return out.toString();
 }
 
 bool checkBalancedBrackets(String code) {
@@ -447,17 +533,13 @@ void main(List<String> args) {
         );
       }
 
-      // 3. Verify Just* symbols against core/tokens declarations
+      // 3. Verify Just* symbols against exact core/tokens declarations
+      final String codeOnly = stripDartCommentsAndStrings(snippet.code);
       final Set<String> usedJustSymbols = <String>{};
-      for (final RegExpMatch match in justSymbolRegex.allMatches(
-        snippet.code,
-      )) {
+      for (final RegExpMatch match in justSymbolRegex.allMatches(codeOnly)) {
         final String symbol = match.group(0)!;
         usedJustSymbols.add(symbol);
-        final bool isPrefixMatch = knownPrefixOrFoundation(symbol);
-        final bool isKnown = knownSymbols.contains(symbol) || isPrefixMatch;
-
-        if (!isKnown) {
+        if (!knownSymbols.contains(symbol)) {
           stderr.writeln(
             'Error in $relPath:${snippet.startLine}: unknown symbol "$symbol" not found in packages/core or packages/tokens',
           );
@@ -465,15 +547,15 @@ void main(List<String> args) {
         }
       }
 
-      // 4. Component MDX docs must import widget files (never core-only)
-      if (isComponentDoc) {
+      // 4. Import checks: required on component MDX, enforced when present on non-component MDX
+      if (!isCommentOnlySnippet(snippet.code)) {
         final Set<String> imports = extractDartImports(snippet.code);
-        if (imports.isEmpty) {
+        if (isComponentDoc && imports.isEmpty) {
           stderr.writeln(
             'Error in $relPath:${snippet.startLine}: component snippet is missing Dart import statements',
           );
           errorCount++;
-        } else {
+        } else if (imports.isNotEmpty) {
           final Set<String> effectiveImports = <String>{...imports};
           for (final String imp in imports) {
             final Set<String>? reexports =
@@ -504,7 +586,7 @@ void main(List<String> args) {
           }
 
           if (imports.contains('package:your_app/core/just_ui_core.dart') &&
-              !snippetUsesCoreApi(snippet.code, coreAndTokenSymbols)) {
+              !snippetUsesCoreApi(codeOnly, coreAndTokenSymbols)) {
             stderr.writeln(
               'Error in $relPath:${snippet.startLine}: unused import of package:your_app/core/just_ui_core.dart',
             );
@@ -565,13 +647,4 @@ void main(List<String> args) {
     'Successfully validated $totalSnippets Dart snippets across ${mdxFiles.length} MDX files.',
   );
   exit(0);
-}
-
-bool knownPrefixOrFoundation(String symbol) {
-  for (final String prefix in knownPrefixesOrFoundations) {
-    if (symbol.startsWith(prefix)) {
-      return true;
-    }
-  }
-  return false;
 }

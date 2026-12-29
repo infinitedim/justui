@@ -284,6 +284,11 @@ jobs:
         run: |
           dart run tools/validate_mdx_snippets.dart
 
+      - name: Analyze MDX Dart Snippets
+        if: needs.changes.outputs.dart == 'true'
+        run: |
+          dart run tools/analyze_mdx_snippets.dart
+
       - name: Verify Tools Shell Scripts
         if: needs.changes.outputs.dart == 'true'
         run: |
