@@ -152,7 +152,7 @@ components_dir: lib/widgets
 # Target directory where copied token primitives will be placed
 tokens_dir: lib/tokens
 
-# Target directory for shared components (used by 2+ other components)
+# Target directory for internal shared helpers
 # All shared files are placed flat inside this directory
 shared_dir: lib/widgets/shared
 
@@ -162,7 +162,7 @@ registry_url: https://raw.githubusercontent.com/infinitedim/justui/v0.16.0/regis
 # Active style preset to use (e.g., 'default', 'neobrutalism')
 preset: default
 
-# Active color space engine to use (e.g., 'hsl', 'oklch', 'hsluv')
+# Legacy/compatibility color space engine ('hsl', 'oklch', 'hsluv'); Ink and Paper tints always use OKLCH
 color_space: hsl
 
 # Target Dart constructor syntax ('primary' or 'standard')
