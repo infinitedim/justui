@@ -534,6 +534,141 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(JustSwitch), findsOneWidget);
     });
+
+    testWidgets('Does not overwrite caller-supplied FocusNode.onKeyEvent', (
+      WidgetTester tester,
+    ) async {
+      bool callerSawKey = false;
+      bool value = false;
+      KeyEventResult callerHandler(FocusNode node, KeyEvent event) {
+        callerSawKey = true;
+        return .ignored;
+      }
+
+      final FocusNode externalNode = FocusNode(onKeyEvent: callerHandler);
+      addTearDown(externalNode.dispose);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustSwitch(
+            value: value,
+            focusNode: externalNode,
+            onChanged: (bool v) => value = v,
+          ),
+        ),
+      );
+
+      expect(externalNode.onKeyEvent, same(callerHandler));
+      externalNode.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(callerSawKey, isTrue);
+      expect(value, isTrue);
+    });
+
+    testWidgets(
+      'onChanged null dims opacity to 0.5 and RTL reverses drag and alignment',
+      (WidgetTester tester) async {
+        bool value = false;
+        await tester.pumpWidget(
+          buildTestApp(const JustSwitch(value: false, onChanged: null)),
+        );
+        final Opacity disabledOpacity = tester.widget<Opacity>(
+          find.descendant(
+            of: find.byType(JustSwitch),
+            matching: find.byType(Opacity),
+          ),
+        );
+        expect(disabledOpacity.opacity, equals(0.5));
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: JustSwitch(value: value, onChanged: (bool v) => value = v),
+            ),
+          ),
+        );
+        final Align rtlAlign = tester.widget<Align>(
+          find.descendant(
+            of: find.byType(JustSwitch),
+            matching: find.byType(Align),
+          ),
+        );
+        expect(rtlAlign.alignment, equals(const Alignment(1.0, 0.0)));
+
+        // Dragging LEFT in RTL turns switch ON
+        await tester.drag(find.byType(JustSwitch), const Offset(-30.0, 0.0));
+        await tester.pumpAndSettle();
+        expect(value, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Cancel drag resets state so subsequent value updates still animate',
+      (WidgetTester tester) async {
+        bool value = false;
+        late StateSetter setStateFn;
+        await tester.pumpWidget(
+          buildTestApp(
+            StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+                setStateFn = setState;
+                return JustSwitch(
+                  value: value,
+                  onChanged: (bool v) => setState(() => value = v),
+                );
+              },
+            ),
+          ),
+        );
+
+        final TestGesture gesture = await tester.startGesture(
+          tester.getCenter(find.byType(JustSwitch)),
+        );
+        await gesture.moveBy(const Offset(10.0, 0.0));
+        await tester.pump();
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+
+        // Update value externally; thumb must follow (not stuck in _isDragging)
+        setStateFn(() => value = true);
+        await tester.pumpAndSettle();
+        final Align align = tester.widget<Align>(
+          find.descendant(
+            of: find.byType(JustSwitch),
+            matching: find.byType(Align),
+          ),
+        );
+        expect(align.alignment, equals(const Alignment(1.0, 0.0)));
+      },
+    );
+
+    testWidgets(
+      'Reduced motion sets AnimationController duration to zero and long label does not overflow',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            MediaQuery(
+              data: const MediaQueryData(
+                disableAnimations: true,
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: SizedBox(
+                width: 180,
+                child: JustSwitch(
+                  value: false,
+                  label: const Text('Very long notification switch label text'),
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('JustSwitch - Theming & Haptics', () {

@@ -135,31 +135,35 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
   int _focusedOptionIndex =
       -1; // Keyboard navigation index within filtered options
   bool _isInlineOpen = false;
+  double _lastOptionHeight = 40.0;
+  double _lastDividerHeight = 9.0;
 
   bool get _isOpen =>
       widget.inlineDropdown ? _isInlineOpen : _overlayController.isShowing;
+
+  bool get _hasInternalFocus =>
+      _triggerFocusNode.hasFocus ||
+      _searchFocusNode.hasFocus ||
+      _searchEditableFocusNode.hasFocus;
 
   @override
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
-    _triggerFocusNode.addListener(_onTriggerFocusChanged);
+    _triggerFocusNode.addListener(_onFocusChanged);
+    _searchFocusNode.addListener(_onFocusChanged);
+    _searchEditableFocusNode.addListener(_onFocusChanged);
   }
 
-  void _onTriggerFocusChanged() {
-    if (!mounted ||
-        _triggerFocusNode.hasFocus ||
-        widget.searchable ||
-        !_isOpen) {
-      return;
-    }
+  void _onFocusChanged() {
+    if (!mounted || !_isOpen || _hasInternalFocus) return;
+    // Always defer to post-frame so open->search focus transfers and
+    // persistent-callback focus updates never prematurely close the menu.
     if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
+            SchedulerPhase.persistentCallbacks ||
+        widget.searchable) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted &&
-            !_triggerFocusNode.hasFocus &&
-            !widget.searchable &&
-            _isOpen) {
+        if (mounted && _isOpen && !_hasInternalFocus) {
           _closeDropdown(restoreFocus: false);
         }
       });
@@ -183,11 +187,24 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
         });
       }
     }
+    if (oldWidget.enabled && !widget.enabled && _isOpen) {
+      _isInlineOpen = false;
+      _focusedOptionIndex = -1;
+      if (_overlayController.isShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !widget.enabled && _overlayController.isShowing) {
+            _overlayController.hide();
+          }
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
-    _triggerFocusNode.removeListener(_onTriggerFocusChanged);
+    _triggerFocusNode.removeListener(_onFocusChanged);
+    _searchFocusNode.removeListener(_onFocusChanged);
+    _searchEditableFocusNode.removeListener(_onFocusChanged);
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     _triggerFocusNode.dispose();
@@ -340,8 +357,17 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
   void _scrollToFocusedOption() {
     if (!_optionScrollController.hasClients || _focusedOptionIndex < 0) return;
-    const double itemHeight = 36.0;
-    final double targetOffset = _focusedOptionIndex * itemHeight;
+    final List<JustSelectOption<T>> filtered = _filteredOptions;
+    if (_focusedOptionIndex >= filtered.length) return;
+    double targetOffset = 0.0;
+    for (int i = 0; i < _focusedOptionIndex; i++) {
+      targetOffset += filtered[i].isDivider
+          ? _lastDividerHeight
+          : _lastOptionHeight;
+    }
+    final double itemHeight = filtered[_focusedOptionIndex].isDivider
+        ? _lastDividerHeight
+        : _lastOptionHeight;
     final double viewportHeight =
         _optionScrollController.position.viewportDimension;
     final double currentScroll = _optionScrollController.offset;
@@ -366,13 +392,15 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     final JustRadiusScheme radius = context.justRadius;
     final JustTypographyScheme typography = context.justTypo;
     final JustShadowScheme shadows = context.justShadows;
-    final JustMotionProfile animations = context.justAnimations;
+    final JustMotionProfile animations = context.justMotion;
     final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final (double height, TextStyle textStyle) = _selectSizeMetrics(
       widget.size,
       typography,
     );
+    _lastOptionHeight = height - 4.0;
+    _lastDividerHeight = 1.0 + 2 * spacing.xs;
     final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(radius);
 
     final _SelectVisuals visuals = (
@@ -460,19 +488,23 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
           ),
         if (hasError) ...<Widget>[
           SizedBox(height: spacing.xs),
-          Text(
-            widget.errorText!,
-            style: typography.caption.copyWith(color: colors.error),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              widget.errorText!,
+              style: typography.caption.copyWith(color: colors.error),
+            ),
           ),
         ],
       ],
     );
   }
 
-  Duration _resolveDropdownDuration(BuildContext context, _SelectVisuals v) {
-    final JustMotionProfile motion = v.animations.resolve(context);
-    return motion.fast == .zero ? .zero : v.presetTokens.dropdownOpenDuration;
-  }
+  Duration _resolveDropdownDuration(_SelectVisuals v) =>
+      v.presetTokens.resolveDropdownDuration(v.animations);
+
+  Curve _resolveDropdownCurve(_SelectVisuals v) =>
+      v.presetTokens.resolveDropdownCurve(v.animations);
 
   /// The always-visible trigger showing the selected option or placeholder.
   Widget _buildTrigger(
@@ -503,7 +535,8 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
       enabled: widget.enabled,
       onTap: _toggleDropdown,
       builder: (BuildContext context, JustInteractionState state) {
-        final Duration dropdownDuration = _resolveDropdownDuration(context, v);
+        final Duration dropdownDuration = _resolveDropdownDuration(v);
+        final Curve dropdownCurve = _resolveDropdownCurve(v);
         Widget inner = Container(
           height: v.height,
           padding: .symmetric(horizontal: spacing.md),
@@ -552,7 +585,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
               AnimatedRotation(
                 turns: _isOpen ? 0.5 : 0.0,
                 duration: dropdownDuration,
-                curve: presetTokens.dropdownOpenCurve,
+                curve: dropdownCurve,
                 child: Icon(
                   Icons.expand_more,
                   size: widget.size == .sm ? 16 : 20,
@@ -572,7 +605,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
               presetTokens.secondaryShadowDepth,
               presetTokens.secondaryShadowDepth,
             ),
-            animations: v.animations.resolve(context),
+            animations: v.animations,
             child: Container(
               decoration: BoxDecoration(
                 boxShadow: presetTokens.resolveShadow(
@@ -646,11 +679,11 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
           v.themeStyle?.dropdownBackgroundColor ??
           colors.raised,
       border: .all(
-        color: colors.borderSubtle,
+        color: presetTokens.resolveContainerBorderColor(colors),
         width: presetTokens.containerBorderWidth,
       ),
       borderRadius: v.borderRadius,
-      boxShadow: v.shadows.lg,
+      boxShadow: presetTokens.resolveShadow(v.shadows, .lg, isPressed: false),
     );
     return Container(
       width: triggerWidth,
@@ -725,7 +758,6 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     _SelectVisuals v,
   ) {
     final JustSpacingScheme spacing = v.spacing;
-    final JustPresetTokens presetTokens = v.presetTokens;
 
     final Offset targetOffset = MatrixUtils.transformPoint(
       info.childPaintTransform,
@@ -733,20 +765,54 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     );
     final double triggerHeight = info.childSize.height;
     final double triggerWidth = info.childSize.width;
-    final double screenHeight = MediaQuery.sizeOf(context).height;
+    final Size screenSize = MediaQuery.sizeOf(context);
+    final EdgeInsets viewPadding = MediaQuery.paddingOf(context);
+    final double edgeMargin = spacing.xs;
+    final double maxAllowedWidth = math.max(
+      0.0,
+      screenSize.width - 2 * edgeMargin,
+    );
+    final double effectiveWidth = math.min(triggerWidth, maxAllowedWidth);
 
-    final double dropdownHeight = _computeIntrinsicDropdownHeight(
+    final TextDirection textDirection = Directionality.of(context);
+    final double preferredLeft = textDirection == .rtl
+        ? targetOffset.dx + triggerWidth - effectiveWidth
+        : targetOffset.dx;
+    final double maxLeft = math.max(
+      edgeMargin,
+      screenSize.width - effectiveWidth - edgeMargin,
+    );
+    final double leftPosition = preferredLeft.clamp(edgeMargin, maxLeft);
+
+    final double spaceBelow = math.max(
+      0.0,
+      screenSize.height -
+          viewPadding.bottom -
+          (targetOffset.dy + triggerHeight + spacing.xs) -
+          edgeMargin,
+    );
+    final double spaceAbove = math.max(
+      0.0,
+      targetOffset.dy - viewPadding.top - spacing.xs - edgeMargin,
+    );
+    final double intrinsicHeight = _computeIntrinsicDropdownHeight(
       v,
       _filteredOptions,
     );
-    final double totalDropdownHeightNeeded = dropdownHeight + spacing.xs;
-    final bool fitsBelow =
-        targetOffset.dy + triggerHeight + totalDropdownHeightNeeded <=
-        screenHeight;
-    final bool fitsAbove = targetOffset.dy - totalDropdownHeightNeeded >= 0;
-    final double topPosition = (fitsBelow || !fitsAbove)
+    final bool fitsBelow = intrinsicHeight <= spaceBelow;
+    final bool fitsAbove = intrinsicHeight <= spaceAbove;
+    final bool openBelow =
+        fitsBelow || (!fitsAbove && spaceBelow >= spaceAbove);
+    final double availableHeight = openBelow ? spaceBelow : spaceAbove;
+    final double dropdownHeight = availableHeight > 0.0
+        ? math.min(intrinsicHeight, availableHeight)
+        : intrinsicHeight;
+    final double topPosition = openBelow
         ? targetOffset.dy + triggerHeight + spacing.xs
-        : targetOffset.dy - dropdownHeight - spacing.xs;
+        : math.max(
+            viewPadding.top + edgeMargin,
+            targetOffset.dy - dropdownHeight - spacing.xs,
+          );
 
     return Stack(
       children: <Widget>[
@@ -756,12 +822,12 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
           child: const SizedBox.expand(),
         ),
         Positioned(
-          left: targetOffset.dx,
+          left: leftPosition,
           top: topPosition,
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: 0.0, end: 1.0),
-            duration: _resolveDropdownDuration(context, v),
-            curve: presetTokens.dropdownOpenCurve,
+            duration: _resolveDropdownDuration(v),
+            curve: _resolveDropdownCurve(v),
             builder: (BuildContext context, double val, Widget? child) {
               return Opacity(
                 opacity: val,
@@ -771,7 +837,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
                 ),
               );
             },
-            child: _buildDropdownBox(v, triggerWidth, dropdownHeight),
+            child: _buildDropdownBox(v, effectiveWidth, dropdownHeight),
           ),
         ),
       ],
@@ -834,7 +900,7 @@ class const _SelectSearchField({
           decoration: BoxDecoration(
             color: colors.surface,
             border: .all(
-              color: colors.borderSubtle,
+              color: presetTokens.resolveControlBorderColor(colors),
               width: presetTokens.containerBorderWidth,
             ),
             borderRadius: presetTokens.resolveBorderRadius(visuals.radius),
@@ -845,14 +911,19 @@ class const _SelectSearchField({
               Icon(Icons.search, size: 16, color: colors.textSecondary),
               SizedBox(width: spacing.xs),
               Expanded(
-                child: EditableText(
-                  controller: controller,
-                  focusNode: editableFocusNode, // internal dummy focus
-                  style: visuals.textStyle.copyWith(color: colors.textPrimary),
-                  cursorColor: colors.textPrimary,
-                  backgroundCursorColor: colors.borderControl,
-                  textInputAction: TextInputAction.search,
-                  keyboardType: TextInputType.text,
+                child: Semantics(
+                  label: 'Search options',
+                  child: EditableText(
+                    controller: controller,
+                    focusNode: editableFocusNode, // internal dummy focus
+                    style: visuals.textStyle.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                    cursorColor: colors.textPrimary,
+                    backgroundCursorColor: colors.borderControl,
+                    textInputAction: TextInputAction.search,
+                    keyboardType: TextInputType.text,
+                  ),
                 ),
               ),
             ],

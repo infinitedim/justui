@@ -361,6 +361,198 @@ void main() {
         node1.dispose();
       },
     );
+
+    testWidgets(
+      'didUpdateWidget disposes internal controller/focusNode only when oldWidget owned them',
+      (WidgetTester tester) async {
+        final TextEditingController extController = TextEditingController(
+          text: 'External',
+        );
+        final FocusNode extNode = FocusNode();
+        addTearDown(extController.dispose);
+        addTearDown(extNode.dispose);
+
+        // Start with externally provided controller & focusNode
+        await tester.pumpWidget(
+          buildTestApp(
+            JustInput(controller: extController, focusNode: extNode),
+          ),
+        );
+
+        // Switch to null (widget creates internal ones); external ones MUST NOT be disposed
+        await tester.pumpWidget(buildTestApp(const JustInput()));
+        await tester.pump();
+
+        expect(() => extController.text = 'Still alive', returnsNormally);
+        expect(() => extNode.addListener(() {}), returnsNormally);
+        expect(extController.text, equals('Still alive'));
+
+        // Switch back to external ones (disposes internal ones cleanly)
+        await tester.pumpWidget(
+          buildTestApp(
+            JustInput(controller: extController, focusNode: extNode),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Still alive'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Error text uses Semantics liveRegion instead of build-time announce',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildTestApp(
+              const JustInput(label: 'Email', errorText: 'Invalid email'),
+            ),
+          );
+          final Finder errorFinder = find.text('Invalid email');
+          expect(errorFinder, findsOneWidget);
+          final bool isLive = tester
+              .getSemantics(errorFinder)
+              .getSemanticsData()
+              .flagsCollection
+              .isLiveRegion;
+          expect(isLive, isTrue);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'Password toggle, clear button, and number steppers are focusable buttons >= 24x24 with keyboard activation',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        try {
+          final TextEditingController pwController = TextEditingController(
+            text: 'secret',
+          );
+          final TextEditingController numController = TextEditingController(
+            text: '5',
+          );
+          final TextEditingController clearController = TextEditingController(
+            text: 'hello',
+          );
+          addTearDown(pwController.dispose);
+          addTearDown(numController.dispose);
+          addTearDown(clearController.dispose);
+
+          await tester.pumpWidget(
+            buildTestApp(
+              Column(
+                children: <Widget>[
+                  JustInput.password(controller: pwController),
+                  JustInput.number(controller: numController),
+                  JustInput(controller: clearController, showClearButton: true),
+                ],
+              ),
+            ),
+          );
+
+          for (final IconData icon in <IconData>[
+            Icons.visibility_off_rounded,
+            Icons.remove_rounded,
+            Icons.add_rounded,
+            Icons.close_rounded,
+          ]) {
+            final Finder btn = find.byIcon(icon);
+            final Size hitSize = tester.getSize(
+              find
+                  .ancestor(of: btn, matching: find.byType(GestureDetector))
+                  .first,
+            );
+            expect(hitSize.width, greaterThanOrEqualTo(24.0));
+            expect(hitSize.height, greaterThanOrEqualTo(24.0));
+          }
+
+          // Focus password toggle via Semantics label and press Space
+          final Finder showPwSemantics = find.bySemanticsLabel('Show password');
+          expect(showPwSemantics, findsOneWidget);
+          final FocusNode? pwBtnFocus = Focus.of(
+            tester.element(find.byIcon(Icons.visibility_off_rounded)),
+            scopeOk: false,
+          );
+          expect(pwBtnFocus?.canRequestFocus, isTrue);
+          pwBtnFocus!.requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          await tester.pump();
+          expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
+
+          // Keyboard activate increment
+          final FocusNode? incFocus = Focus.of(
+            tester.element(find.byIcon(Icons.add_rounded)),
+            scopeOk: false,
+          );
+          incFocus!.requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
+          expect(numController.text, equals('6'));
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'Number stepper guards maxLength, inputFormatters, and non-finite input',
+      (WidgetTester tester) async {
+        final TextEditingController controller = TextEditingController(
+          text: '9',
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildTestApp(JustInput.number(controller: controller, maxLength: 1)),
+        );
+        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.pump();
+        expect(controller.text, equals('9'));
+
+        // Non-finite input must never produce NaN or Infinity
+        controller.text = 'NaN';
+        await tester.pumpWidget(
+          buildTestApp(JustInput.number(controller: controller)),
+        );
+        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.pump();
+        expect(controller.text, equals('1'));
+
+        controller.text = 'Infinity';
+        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.pump();
+        expect(controller.text, equals('1'));
+      },
+    );
+
+    testWidgets('JustInput respects reduced motion and RTL alignment/padding', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          const Directionality(
+            textDirection: .rtl,
+            child: MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: JustInput(
+                hint: 'Search',
+                prefixIcon: Icons.search_rounded,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final AnimatedContainer container = tester.widget<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
+      expect(container.duration, equals(Duration.zero));
+      expect(container.alignment, equals(AlignmentDirectional.centerStart));
+    });
   });
 
   group('JustInput - Password Variant', () {
@@ -619,6 +811,45 @@ void main() {
         expect(find.text('6'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'OTP does not spawn empty error helper icons under each digit and handles length/controller updates',
+      (WidgetTester tester) async {
+        final TextEditingController c1 = TextEditingController(text: '12');
+        final TextEditingController c2 = TextEditingController(text: '3456');
+        addTearDown(c1.dispose);
+        addTearDown(c2.dispose);
+
+        await tester.pumpWidget(
+          buildTestApp(
+            JustInput.otp(length: 4, controller: c1, errorText: 'Wrong code'),
+          ),
+        );
+
+        expect(find.text('Wrong code'), findsOneWidget);
+        expect(find.byIcon(Icons.cancel_outlined), findsNothing);
+        expect(
+          find.byWidgetPredicate((Widget w) => w is Text && w.data == ''),
+          findsNothing,
+        );
+
+        // Increase length and swap controller
+        await tester.pumpWidget(
+          buildTestApp(JustInput.otp(length: 6, controller: c2)),
+        );
+        await tester.pump();
+        expect(find.byType(EditableText), findsNWidgets(6));
+        expect(find.text('3'), findsOneWidget);
+        expect(find.text('6'), findsOneWidget);
+
+        // Decrease length
+        await tester.pumpWidget(
+          buildTestApp(JustInput.otp(length: 3, controller: c2)),
+        );
+        await tester.pump();
+        expect(find.byType(EditableText), findsNWidgets(3));
+      },
+    );
   });
 
   group('JustFormInput Tests', () {
@@ -839,6 +1070,42 @@ void main() {
       formKey.currentState!.save();
       expect(savedOtp, equals('123456'));
     });
+
+    testWidgets(
+      'JustFormInput seeds internal controller from initialValue and stays synced',
+      (WidgetTester tester) async {
+        final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+        String? savedValue;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Form(
+              key: formKey,
+              child: JustFormInput(
+                label: 'Name',
+                initialValue: 'Alice',
+                validator: (String? val) =>
+                    (val == null || val.length < 3) ? 'Too short' : null,
+                onSaved: (String? val) => savedValue = val,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('Alice'), findsOneWidget);
+        expect(formKey.currentState!.validate(), isTrue);
+        formKey.currentState!.save();
+        expect(savedValue, equals('Alice'));
+
+        await tester.enterText(find.byType(EditableText), 'Al');
+        await tester.pump();
+        expect(formKey.currentState!.validate(), isFalse);
+
+        formKey.currentState!.reset();
+        await tester.pump();
+        expect(find.text('Alice'), findsOneWidget);
+      },
+    );
   });
 
   group('JustInput - Neobrutalism & Preset Tests', () {

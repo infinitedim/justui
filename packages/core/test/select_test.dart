@@ -1062,5 +1062,219 @@ void main() {
         }
       },
     );
+
+    testWidgets('Closes open dropdown when enabled flips to false', (
+      WidgetTester tester,
+    ) async {
+      const List<JustSelectOption<String>> options = <JustSelectOption<String>>[
+        JustSelectOption<String>(value: 'a', label: 'Alpha'),
+        JustSelectOption<String>(value: 'b', label: 'Beta'),
+      ];
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustSelect<String>(
+            value: 'a',
+            enabled: true,
+            options: options,
+            onChanged: (_) {},
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(JustSelect<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('Beta'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustSelect<String>(
+            value: 'a',
+            enabled: false,
+            options: options,
+            onChanged: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Beta'), findsNothing);
+    });
+
+    testWidgets('Searchable dropdown closes when focus leaves input and menu', (
+      WidgetTester tester,
+    ) async {
+      final FocusNode outsideFocus = FocusNode();
+      addTearDown(outsideFocus.dispose);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              JustSelect<String>(
+                value: null,
+                searchable: true,
+                placeholder: 'Search item',
+                options: const <JustSelectOption<String>>[
+                  JustSelectOption<String>(value: 'a', label: 'Alpha'),
+                  JustSelectOption<String>(value: 'b', label: 'Beta'),
+                ],
+                onChanged: (_) {},
+              ),
+              TextButton(
+                focusNode: outsideFocus,
+                onPressed: () {},
+                child: const Text('Outside'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Search item'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alpha'), findsOneWidget);
+
+      outsideFocus.requestFocus();
+      await tester.pumpAndSettle();
+      expect(find.text('Alpha'), findsNothing);
+    });
+
+    testWidgets(
+      'Overlay clamps horizontally inside viewport and caps height to available vertical space',
+      (WidgetTester tester) async {
+        final List<JustSelectOption<int>> manyOptions =
+            List<JustSelectOption<int>>.generate(
+              20,
+              (int i) => JustSelectOption<int>(value: i, label: 'Opt $i'),
+            );
+
+        // Short viewport: 400x200
+        tester.view.physicalSize = const Size(400, 200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: JustThemeProvider(
+              lightTheme: .light,
+              child: Scaffold(
+                body: Stack(
+                  children: <Widget>[
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      child: SizedBox(
+                        width: 320,
+                        child: JustSelect<int>(
+                          value: 0,
+                          maxDropdownHeight: 300,
+                          options: manyOptions,
+                          onChanged: (_) {},
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byType(JustSelect<int>));
+        await tester.pumpAndSettle();
+
+        final Finder menuBox = find
+            .ancestor(
+              of: find.byType(ListView),
+              matching: find.byType(Container),
+            )
+            .first;
+        final Rect rect = tester.getRect(menuBox);
+        expect(rect.left, greaterThanOrEqualTo(0.0));
+        expect(rect.right, lessThanOrEqualTo(400.0));
+        expect(rect.bottom, lessThanOrEqualTo(200.0));
+      },
+    );
+
+    testWidgets(
+      'Error text is liveRegion and search EditableText has semantic label',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildTestApp(
+              JustSelect<String>(
+                value: null,
+                searchable: true,
+                errorText: 'Required field',
+                options: const <JustSelectOption<String>>[
+                  JustSelectOption<String>(value: 'a', label: 'Alpha'),
+                ],
+                onChanged: (_) {},
+              ),
+            ),
+          );
+
+          expect(
+            tester
+                .getSemantics(find.text('Required field'))
+                .getSemanticsData()
+                .flagsCollection
+                .isLiveRegion,
+            isTrue,
+          );
+
+          await tester.tap(find.byType(JustSelect<String>));
+          await tester.pumpAndSettle();
+          expect(find.bySemanticsLabel('Search options'), findsOneWidget);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'Neobrutalism dropdown uses container border color and preset shadow',
+      (WidgetTester tester) async {
+        final JustThemeData neo = JustThemeData.neobrutalismLight;
+        await tester.pumpWidget(
+          buildTestApp(
+            theme: neo,
+            JustSelect<String>(
+              value: 'a',
+              options: const <JustSelectOption<String>>[
+                JustSelectOption<String>(value: 'a', label: 'Alpha'),
+              ],
+              onChanged: (_) {},
+            ),
+          ),
+        );
+
+        await tester.tap(find.byType(JustSelect<String>));
+        await tester.pumpAndSettle();
+
+        final Container menuBox = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.byType(ListView),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final BoxDecoration deco = menuBox.decoration! as BoxDecoration;
+        expect(
+          (deco.border! as Border).top.color,
+          equals(neo.presetTokens.resolveContainerBorderColor(neo.colors)),
+        );
+        expect(
+          deco.boxShadow,
+          equals(
+            neo.presetTokens.resolveShadow(neo.shadows, .lg, isPressed: false),
+          ),
+        );
+      },
+    );
   });
 }
