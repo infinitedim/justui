@@ -74,8 +74,10 @@ design-reviewer, probe). `orchestration.md` says when to use them.
 1. Never remove, rename or reformat `// CLI:REGISTER_EXTENSIONS` in
    `packages/core/lib/src/theme/theme_data_material.dart`. The CLI uses it as
    an anchor to register component themes.
-2. `packages/core` and `packages/tokens` have zero third-party pub
-   dependencies. Flutter SDK only.
+2. `packages/tokens` has zero third-party runtime pub dependencies (Flutter
+   SDK only). `packages/core` depends only on the Flutter SDK,
+   `just_ui_tokens`, and `material_ui` (no other third-party pub
+   dependencies).
 3. Never export component files from `packages/core/lib/just_ui_core.dart`.
    `CONTRIBUTING.md` step 4 says otherwise; it is wrong, do not follow it.
 4. `registry/` is generated from `packages/core` by
