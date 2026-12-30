@@ -24,5 +24,16 @@ class OklchColorTween extends Tween<Color> {
   OklchColorTween({super.begin, super.end});
 
   @override
-  Color lerp(double t) => OklchEngine.lerp(begin!, end!, t);
+  Color lerp(double t) {
+    final Color? start = begin;
+    final Color? finish = end;
+    if (start == null && finish == null) {
+      throw StateError(
+        'OklchColorTween.lerp requires at least one of begin or end to be non-null.',
+      );
+    }
+    if (start == null) return finish!;
+    if (finish == null) return start;
+    return OklchEngine.lerp(start, finish, t);
+  }
 }

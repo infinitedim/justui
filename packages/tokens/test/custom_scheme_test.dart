@@ -219,6 +219,79 @@ void main() {
       );
     });
 
+    test('roles constructor defaults scrim to dark ink on dark canvas', () {
+      const CustomColorScheme omittedDarkScrim = CustomColorScheme.roles(
+        canvas: JustBrandPalette.n155,
+        surface: JustBrandPalette.n192,
+        raised: JustBrandPalette.n227,
+        sunken: JustBrandPalette.n135,
+        hoverFill: JustBrandPalette.n227,
+        selection: JustBrandPalette.n349,
+        textPrimary: JustBrandPalette.n955,
+        textSecondary: JustBrandPalette.n815,
+        textTertiary: JustBrandPalette.n745,
+        textDisabled: JustBrandPalette.n500,
+        onInverse: JustBrandPalette.n155,
+        borderSubtle: JustBrandPalette.n285,
+        borderControl: JustBrandPalette.n560,
+        focusRing: JustBrandPalette.n955,
+        inverse: JustBrandPalette.n955,
+        inverseHover: JustBrandPalette.n861,
+        inversePressed: JustBrandPalette.n799,
+        error: JustBrandPalette.errorDark,
+        errorHover: JustBrandPalette.errorHoverDark,
+        errorTint: JustBrandPalette.errorTintDark,
+        success: JustBrandPalette.successDark,
+        successTint: JustBrandPalette.successTintDark,
+        warning: JustBrandPalette.warningDark,
+        warningTint: JustBrandPalette.warningTintDark,
+      );
+      expect(omittedDarkScrim.scrim, equals(JustColorSemanticDark.scrim));
+    });
+
+    test('copyWith recomputes derived roles on legacy scheme', () {
+      const Color newCanvas = Color(0xFF102030);
+      const Color newError = Color(0xFFCC3344);
+      final CustomColorScheme updated = _constLegacyLight.copyWith(
+        canvas: newCanvas,
+        error: newError,
+      );
+
+      expect(
+        updated.errorTint,
+        equals(Color.alphaBlend(newError.withValues(alpha: 0.08), newCanvas)),
+      );
+      expect(
+        updated.successTint,
+        equals(
+          Color.alphaBlend(
+            JustBrandPalette.successLight.withValues(alpha: 0.08),
+            newCanvas,
+          ),
+        ),
+      );
+      expect(
+        updated.warningTint,
+        equals(
+          Color.alphaBlend(
+            JustBrandPalette.warningLight.withValues(alpha: 0.08),
+            newCanvas,
+          ),
+        ),
+      );
+      expect(updated.errorHover, isNot(equals(_constLegacyLight.errorHover)));
+      expect(
+        updated.inverseHover,
+        isNot(equals(_constLegacyLight.inverseHover)),
+      );
+    });
+
+    test('toString returns ASCII summary', () {
+      final String s = _constRolesLight.toString();
+      expect(s, contains('CustomColorScheme('));
+      expect(s.codeUnits.every((int unit) => unit <= 127), isTrue);
+    });
+
     test('copyWith updates any individual role and preserves all others', () {
       const Color override = Color(0xFF234567);
       expect(_constRolesLight.copyWith(), equals(_constRolesLight));

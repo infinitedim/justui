@@ -53,6 +53,22 @@ void main() {
       'analytical maxChromaForLH is symmetric at achromatic boundaries',
       _testAnalyticalMaxChromaSymmetry,
     );
+    test(
+      'near-black maxChromaForLH and gamutMap do not explode',
+      _testNearBlackGamutSolver,
+    );
+    test(
+      'maxChromaForLH stays strictly in-gamut across L in [1e-5, 1.0] and H in 0..359',
+      _testMaxChromaGridInGamut,
+    );
+    test(
+      'OklchEngine guards NaN and Infinity across entry points',
+      _testOklchNonFiniteGuards,
+    );
+    test(
+      'OklchColor equality, hashCode, and ASCII toString contract',
+      _testOklchColorContract,
+    );
   });
 }
 
@@ -304,4 +320,114 @@ void _expectGamutBoundaryPoint(double l, double h) {
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
     -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
   );
+}
+
+void _testNearBlackGamutSolver() {
+  final double maxC = OklchEngine.maxChromaForLH(0.001, 338.0);
+  expect(maxC, closeTo(0.000438, 1e-5));
+
+  final Color mapped = OklchEngine.gamutMap(const OklchColor(0.001, 0.35, 338));
+  expect(mapped.r, lessThan(0.02));
+  expect(mapped.g, lessThan(0.02));
+  expect(mapped.b, lessThan(0.02));
+}
+
+void _testMaxChromaGridInGamut() {
+  const List<double> lightnesses = <double>[
+    1e-5,
+    5e-5,
+    1e-4,
+    5e-4,
+    1e-3,
+    5e-3,
+    0.01,
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    0.75,
+    0.9,
+    0.95,
+    0.99,
+    0.999,
+    0.9999,
+    1.0,
+  ];
+  for (final double l in lightnesses) {
+    for (int h = 0; h < 360; h++) {
+      final double maxC = OklchEngine.maxChromaForLH(l, h.toDouble());
+      expect(maxC.isFinite, isTrue, reason: 'non-finite at L=$l, H=$h');
+      expect(maxC, greaterThanOrEqualTo(0.0), reason: 'negative at L=$l, H=$h');
+      final (double rL, double gL, double bL) = _oklchToLinearRgbForTest(
+        l,
+        maxC,
+        h.toDouble(),
+      );
+      final double overshoot = math.max(
+        math.max(math.max(-rL, rL - 1.0), math.max(-gL, gL - 1.0)),
+        math.max(-bL, bL - 1.0),
+      );
+      expect(
+        overshoot,
+        lessThanOrEqualTo(1e-6),
+        reason:
+            'overshoot=$overshoot at L=$l, H=$h, maxC=$maxC, rgb=($rL,$gL,$bL)',
+      );
+    }
+  }
+}
+
+void _testOklchNonFiniteGuards() {
+  const Color a = Color(0xFF112233);
+  const Color b = Color(0xFF445566);
+
+  expect(OklchEngine.lerp(a, b, double.nan), equals(a));
+  expect(OklchEngine.lerp(a, b, double.negativeInfinity), equals(a));
+  expect(OklchEngine.lerp(a, b, double.infinity), equals(b));
+
+  expect(OklchEngine.maxChromaForLH(double.nan, 120.0), equals(0.0));
+  expect(OklchEngine.maxChromaForLH(0.5, double.nan), equals(0.0));
+  expect(OklchEngine.maxChromaForLH(double.infinity, 120.0), equals(0.0));
+  expect(OklchEngine.maxChromaForLH(0.5, double.infinity), equals(0.0));
+
+  for (final OklchColor bad in const <OklchColor>[
+    OklchColor(double.nan, 0.1, 120.0),
+    OklchColor(0.5, double.nan, 120.0),
+    OklchColor(0.5, 0.1, double.nan),
+    OklchColor(double.infinity, double.infinity, double.infinity),
+    OklchColor(double.negativeInfinity, double.negativeInfinity, -10.0),
+  ]) {
+    final Color c = OklchEngine.toColor(bad, alpha: double.nan);
+    expect(c.r.isFinite, isTrue);
+    expect(c.g.isFinite, isTrue);
+    expect(c.b.isFinite, isTrue);
+    expect(c.a.isFinite, isTrue);
+  }
+
+  final OklchColor fromNan = OklchEngine.fromColor(
+    const Color.from(alpha: 1.0, red: double.nan, green: 0.5, blue: 0.5),
+  );
+  expect(fromNan.l.isFinite, isTrue);
+  expect(fromNan.c.isFinite, isTrue);
+  expect(fromNan.h.isFinite, isTrue);
+}
+
+void _testOklchColorContract() {
+  const OklchColor zero = OklchColor(0.5, 0.0, 0.0);
+  const OklchColor negZero = OklchColor(0.5, -0.0, -0.0);
+  const OklchColor wrap360 = OklchColor(0.5, 0.0, 360.0);
+  const OklchColor hueNeg10 = OklchColor(0.5, 0.1, -10.0);
+  const OklchColor hue350 = OklchColor(0.5, 0.1, 350.0);
+  const OklchColor closeButDistinct = OklchColor(0.5 + 5e-7, 0.0, 0.0);
+
+  expect(zero, equals(negZero));
+  expect(zero.hashCode, equals(negZero.hashCode));
+  expect(zero, equals(wrap360));
+  expect(zero.hashCode, equals(wrap360.hashCode));
+  expect(hueNeg10, equals(hue350));
+  expect(hueNeg10.hashCode, equals(hue350.hashCode));
+  expect(zero == closeButDistinct, isFalse);
+
+  final String s = const OklchColor(0.5, 0.1, 120.5).toString();
+  expect(s.codeUnits.every((int unit) => unit <= 127), isTrue);
 }

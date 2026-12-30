@@ -47,8 +47,16 @@ final class CustomColorScheme extends JustColorScheme {
   final Color? _successTint;
   final Color? _warningTint;
 
+  /// Relative luminance crossover where white and black share equal contrast:
+  /// `sqrt(1.05 * 0.05) - 0.05`.
+  static const double _wcagEqualContrastLuminance = 0.179128784747792;
+
   @override
-  Color get scrim => _scrim ?? textPrimary.withValues(alpha: 0.48);
+  Color get scrim =>
+      _scrim ??
+      (canvas.computeLuminance() < _wcagEqualContrastLuminance
+          ? JustColorSemanticDark.scrim
+          : textPrimary.withValues(alpha: 0.48));
 
   @override
   Color get inverseHover => _inverseHover ?? _shiftTowardCanvas(inverse, 0.10);
@@ -99,8 +107,9 @@ final class CustomColorScheme extends JustColorScheme {
 
   /// Creates a custom color scheme from explicit Ink and Paper roles.
   ///
-  /// All 25 roles are required except [scrim], which defaults to [textPrimary]
-  /// at 48% alpha when omitted.
+  /// All 25 roles are required except [scrim], which defaults to
+  /// [JustColorSemanticDark.scrim] on dark canvases (relative luminance
+  /// `< 0.179128784747792`) or [textPrimary] at 48% alpha on light canvases.
   const CustomColorScheme.roles({
     required Color canvas,
     required Color surface,
@@ -251,34 +260,41 @@ final class CustomColorScheme extends JustColorScheme {
     Color? warning,
     Color? warningTint,
   }) {
-    return CustomColorScheme.roles(
-      canvas: canvas ?? this.canvas,
-      surface: surface ?? this.surface,
-      raised: raised ?? this.raised,
-      sunken: sunken ?? this.sunken,
-      hoverFill: hoverFill ?? this.hoverFill,
-      scrim: scrim ?? this.scrim,
-      selection: selection ?? this.selection,
-      textPrimary: textPrimary ?? this.textPrimary,
-      textSecondary: textSecondary ?? this.textSecondary,
-      textTertiary: textTertiary ?? this.textTertiary,
-      textDisabled: textDisabled ?? this.textDisabled,
-      onInverse: onInverse ?? this.onInverse,
-      borderSubtle: borderSubtle ?? this.borderSubtle,
-      borderControl: borderControl ?? this.borderControl,
-      focusRing: focusRing ?? this.focusRing,
-      inverse: inverse ?? this.inverse,
-      inverseHover: inverseHover ?? this.inverseHover,
-      inversePressed: inversePressed ?? this.inversePressed,
-      error: error ?? this.error,
-      errorHover: errorHover ?? this.errorHover,
-      errorTint: errorTint ?? this.errorTint,
-      success: success ?? this.success,
-      successTint: successTint ?? this.successTint,
-      warning: warning ?? this.warning,
-      warningTint: warningTint ?? this.warningTint,
+    // Preserve private nullable overrides so derived roles recompute when
+    // base roles (for example canvas or error) change on a legacy scheme.
+    return CustomColorScheme._(
+      canvas ?? this.canvas,
+      surface ?? this.surface,
+      raised ?? this.raised,
+      sunken ?? this.sunken,
+      hoverFill ?? this.hoverFill,
+      scrim ?? _scrim,
+      selection ?? this.selection,
+      textPrimary ?? this.textPrimary,
+      textSecondary ?? this.textSecondary,
+      textTertiary ?? this.textTertiary,
+      textDisabled ?? this.textDisabled,
+      onInverse ?? this.onInverse,
+      borderSubtle ?? this.borderSubtle,
+      borderControl ?? this.borderControl,
+      focusRing ?? this.focusRing,
+      inverse ?? this.inverse,
+      inverseHover ?? _inverseHover,
+      inversePressed ?? _inversePressed,
+      error ?? this.error,
+      errorHover ?? _errorHover,
+      errorTint ?? _errorTint,
+      success ?? this.success,
+      successTint ?? _successTint,
+      warning ?? this.warning,
+      warningTint ?? _warningTint,
     );
   }
+
+  @override
+  String toString() =>
+      'CustomColorScheme(canvas: $canvas, surface: $surface, '
+      'textPrimary: $textPrimary, inverse: $inverse, error: $error)';
 
   /// Legacy semantic resolver that ignores [preset] and builds Ink and Paper
   /// roles from its inputs through the legacy constructor.

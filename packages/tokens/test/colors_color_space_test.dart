@@ -9,6 +9,7 @@ void main() {
 
   group('OKLCH Interpolation & Premultiplied Alpha', _registerOklchLerpTests);
   group('HSLuv Engine & Interpolation Validation', _registerHsluvTests);
+  group('ColorSpaceOps & Value Contracts', _registerColorSpaceTests);
 }
 
 void _registerOklchLerpTests() {
@@ -82,6 +83,29 @@ void _registerHsluvTests() {
     _testColorLerpToHsluvExtension,
   );
   test('HsluvColorTween produces correct interpolation', _testHsluvColorTween);
+  test(
+    'HsluvEngine guards NaN, Infinity, saturation clamping, and white boundary',
+    _testHsluvEdgeGuards,
+  );
+  test(
+    'HsluvColor equality, hashCode, and ASCII toString contract',
+    _testHsluvColorContract,
+  );
+}
+
+void _registerColorSpaceTests() {
+  test(
+    'PerceptualColor equality, hashCode, and ASCII toString contract',
+    _testPerceptualColorContract,
+  );
+  test(
+    'ColorSpaceOps toPerceptual, fromPerceptual, and dampChroma work across engines',
+    _testColorSpaceOps,
+  );
+  test(
+    'OklchColorTween and HsluvColorTween handle nullable endpoints safely',
+    _testColorTweensNullable,
+  );
 }
 
 void _testOklchLerpNoDeadGray() {
@@ -373,4 +397,122 @@ void _testHsluvColorTween() {
   expect(atMid.r, inInclusiveRange(0.0, 1.0));
   expect(atMid.g, inInclusiveRange(0.0, 1.0));
   expect(atMid.b, inInclusiveRange(0.0, 1.0));
+}
+
+void _testHsluvEdgeGuards() {
+  const Color a = Color(0xFF112233);
+  const Color b = Color(0xFF445566);
+
+  expect(HsluvEngine.lerp(a, b, double.nan), equals(a));
+  expect(HsluvEngine.lerp(a, b, double.negativeInfinity), equals(a));
+  expect(HsluvEngine.lerp(a, b, double.infinity), equals(b));
+
+  final Color whiteBoundary = HsluvEngine.toColor(
+    const HsluvColor(120.0, 100.0, 99.999999),
+  );
+  expect(whiteBoundary.r, equals(1.0));
+  expect(whiteBoundary.g, equals(1.0));
+  expect(whiteBoundary.b, equals(1.0));
+
+  final Color clampedSat = HsluvEngine.toColor(
+    const HsluvColor(120.0, 250.0, 50.0),
+  );
+  final Color maxSat = HsluvEngine.toColor(
+    const HsluvColor(120.0, 100.0, 50.0),
+  );
+  expect(clampedSat.toARGB32(), equals(maxSat.toARGB32()));
+
+  final Color negSat = HsluvEngine.toColor(
+    const HsluvColor(120.0, -50.0, 50.0),
+  );
+  final Color zeroSat = HsluvEngine.toColor(const HsluvColor(120.0, 0.0, 50.0));
+  expect(negSat.toARGB32(), equals(zeroSat.toARGB32()));
+
+  for (final HsluvColor bad in const <HsluvColor>[
+    HsluvColor(double.nan, 50.0, 50.0),
+    HsluvColor(120.0, double.nan, 50.0),
+    HsluvColor(120.0, 50.0, double.nan),
+    HsluvColor(double.infinity, double.infinity, double.infinity),
+    HsluvColor(double.negativeInfinity, double.negativeInfinity, -10.0),
+  ]) {
+    final Color c = HsluvEngine.toColor(bad, alpha: double.nan);
+    expect(c.r.isFinite, isTrue);
+    expect(c.g.isFinite, isTrue);
+    expect(c.b.isFinite, isTrue);
+    expect(c.a.isFinite, isTrue);
+  }
+}
+
+void _testHsluvColorContract() {
+  const HsluvColor zero = HsluvColor(0.0, 0.0, 50.0);
+  const HsluvColor negZero = HsluvColor(-0.0, -0.0, 50.0);
+  const HsluvColor wrap360 = HsluvColor(360.0, 0.0, 50.0);
+  const HsluvColor hueNeg10 = HsluvColor(-10.0, 40.0, 50.0);
+  const HsluvColor hue350 = HsluvColor(350.0, 40.0, 50.0);
+  const HsluvColor distinct = HsluvColor(0.0, 0.0, 50.0 + 5e-7);
+
+  expect(zero, equals(negZero));
+  expect(zero.hashCode, equals(negZero.hashCode));
+  expect(zero, equals(wrap360));
+  expect(zero.hashCode, equals(wrap360.hashCode));
+  expect(hueNeg10, equals(hue350));
+  expect(hueNeg10.hashCode, equals(hue350.hashCode));
+  expect(zero == distinct, isFalse);
+
+  final String s = const HsluvColor(120.0, 50.0, 60.0).toString();
+  expect(s.codeUnits.every((int unit) => unit <= 127), isTrue);
+}
+
+void _testPerceptualColorContract() {
+  const PerceptualColor zero = PerceptualColor(0.5, 0.0, 0.0);
+  const PerceptualColor negZero = PerceptualColor(0.5, -0.0, -0.0);
+  const PerceptualColor wrap360 = PerceptualColor(0.5, 0.0, 360.0);
+  const PerceptualColor hueNeg15 = PerceptualColor(0.5, 0.2, -15.0);
+  const PerceptualColor hue345 = PerceptualColor(0.5, 0.2, 345.0);
+  const PerceptualColor distinct = PerceptualColor(0.5 + 5e-7, 0.0, 0.0);
+
+  expect(zero, equals(negZero));
+  expect(zero.hashCode, equals(negZero.hashCode));
+  expect(zero, equals(wrap360));
+  expect(zero.hashCode, equals(wrap360.hashCode));
+  expect(hueNeg15, equals(hue345));
+  expect(hueNeg15.hashCode, equals(hue345.hashCode));
+  expect(zero == distinct, isFalse);
+
+  final String s = const PerceptualColor(0.5, 0.1, 220.0).toString();
+  expect(s.codeUnits.every((int unit) => unit <= 127), isTrue);
+}
+
+void _testColorSpaceOps() {
+  const Color seed = Color(0xFF3B82F6);
+  for (final JustColorSpaceEngine engine in JustColorSpaceEngine.values) {
+    final PerceptualColor pc = ColorSpaceOps.toPerceptual(seed, engine);
+    expect(pc.l, inInclusiveRange(0.0, 1.0));
+    expect(pc.c, greaterThanOrEqualTo(0.0));
+    expect(pc.h, inInclusiveRange(0.0, 360.0));
+
+    final Color roundtrip = ColorSpaceOps.fromPerceptual(pc, engine);
+    expect(roundtrip.r, closeTo(seed.r, 0.02));
+    expect(roundtrip.g, closeTo(seed.g, 0.02));
+    expect(roundtrip.b, closeTo(seed.b, 0.02));
+  }
+
+  expect(ColorSpaceOps.dampChroma(0.4, 0.5, .hsl), equals(0.4));
+  expect(ColorSpaceOps.dampChroma(0.4, 0.5, .hsluv), equals(0.4));
+  expect(
+    ColorSpaceOps.dampChroma(0.4, 0.9, .oklch, hue: 260.0),
+    equals(OklchEngine.dampChromaHueAware(0.4, 0.9, 260.0)),
+  );
+}
+
+void _testColorTweensNullable() {
+  const Color color = Color(0xFF2563EB);
+
+  expect(OklchColorTween(begin: color).lerp(0.5), equals(color));
+  expect(OklchColorTween(end: color).lerp(0.5), equals(color));
+  expect(() => OklchColorTween().lerp(0.5), throwsStateError);
+
+  expect(HsluvColorTween(begin: color).lerp(0.5), equals(color));
+  expect(HsluvColorTween(end: color).lerp(0.5), equals(color));
+  expect(() => HsluvColorTween().lerp(0.5), throwsStateError);
 }
