@@ -201,10 +201,30 @@ class _JustTooltipState extends State<JustTooltip>
     if (widget.controller != oldWidget.controller) {
       _showTimer?.cancel();
       _hideTimer?.cancel();
-      if (_overlayController.isShowing) {
-        _overlayController.hide();
+      final OverlayPortalController previous = _overlayController;
+      final bool wasShowing = previous.isShowing;
+      final OverlayPortalController next =
+          widget.controller ?? OverlayPortalController();
+      final bool nextWasShowing = next.isShowing;
+      _overlayController = next;
+      if (wasShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (previous != _overlayController && previous.isShowing) {
+            previous.hide();
+          }
+          if (mounted &&
+              next == _overlayController &&
+              !nextWasShowing &&
+              next.isShowing &&
+              !_isHovered &&
+              !_isBubbleHovered &&
+              !_isFocused &&
+              !_isLongPressed) {
+            _animController.value = 0.0;
+            next.hide();
+          }
+        });
       }
-      _overlayController = widget.controller ?? OverlayPortalController();
     }
   }
 

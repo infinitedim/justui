@@ -656,5 +656,42 @@ void main() {
         await tester.pump();
       },
     );
+
+    testWidgets(
+      'JustTooltip safely hides previous controller when swapped while showing',
+      (WidgetTester tester) async {
+        final OverlayPortalController first = OverlayPortalController();
+        final OverlayPortalController second = OverlayPortalController();
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            JustTooltip(
+              message: 'Swapped Tip',
+              controller: first,
+              child: const Text('Target'),
+            ),
+          ),
+        );
+        first.show();
+        await tester.pumpAndSettle();
+        expect(first.isShowing, isTrue);
+        expect(find.byType(JustTooltipBubble), findsOneWidget);
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            JustTooltip(
+              message: 'Swapped Tip',
+              controller: second,
+              child: const Text('Target'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(first.isShowing, isFalse);
+        expect(find.byType(JustTooltipBubble), findsNothing);
+      },
+    );
   });
 }
