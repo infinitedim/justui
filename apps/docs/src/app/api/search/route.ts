@@ -1,5 +1,6 @@
 import { defaultLocale, locales } from '@/lib/constants/i18n';
 import { source } from '@/lib/constants/source';
+import { getClientIp } from '@/lib/helpers/client-ip';
 import { SEARCH_INDEX_TAGS, resolveSearchTag } from '@/lib/helpers/search-tags';
 import { searchLocaleIndex } from '@/lib/search/engine';
 import {
@@ -21,6 +22,7 @@ export const dynamic = 'force-dynamic';
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 60;
 const MAX_RATE_LIMIT_STORE_ENTRIES = 5_000;
+const RATE_LIMIT_PRUNE_COOLDOWN_MS = 1_000;
 
 const SUCCESS_HEADERS = {
   'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
@@ -35,10 +37,6 @@ const NO_STORE_HEADERS = {
 };
 
 const CANONICAL_LIMIT_RE = /^[1-9]\d{0,2}$/;
-const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
-const IPV6_CHARS_RE = /^[0-9a-fA-F:.]+$/;
-const IPV6_GROUP_RE = /^[0-9a-fA-F]{1,4}$/;
-const MAX_IP_LENGTH = 45;
 
 const searchParamsSchema = z.strictObject({
   query: z
@@ -144,79 +142,18 @@ interface RateLimitRecord {
 }
 
 const rateLimitStore = new Map<string, RateLimitRecord>();
-
-function isValidIpv4(value: string): boolean {
-  if (!IPV4_RE.test(value)) return false;
-  for (const part of value.split('.')) {
-    if (part.length > 1 && part.startsWith('0')) return false;
-    if (Number(part) > 255) return false;
-  }
-  return true;
-}
-
-function countIpv6Groups(segment: string, allowIpv4Tail: boolean): number {
-  if (segment.length === 0) return 0;
-  const parts = segment.split(':');
-  let count = 0;
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i] ?? '';
-    if (allowIpv4Tail && i === parts.length - 1 && part.includes('.')) {
-      if (!isValidIpv4(part)) return -1;
-      count += 2;
-      continue;
-    }
-    if (!IPV6_GROUP_RE.test(part)) return -1;
-    count += 1;
-  }
-  return count;
-}
-
-function isValidIp(value: string): boolean {
-  if (value.length === 0 || value.length > MAX_IP_LENGTH) return false;
-  if (isValidIpv4(value)) return true;
-  if (!value.includes(':') || !IPV6_CHARS_RE.test(value)) return false;
-  const halves = value.split('::');
-  if (halves.length > 2) return false;
-  const left = countIpv6Groups(halves[0] ?? '', halves.length === 1);
-  if (left < 0) return false;
-  if (halves.length === 1) return left === 8;
-  const right = countIpv6Groups(halves[1] ?? '', true);
-  return right >= 0 && left + right < 8;
-}
-
-function parseCandidateIp(raw: string | null | undefined): string | null {
-  if (raw === null || raw === undefined) return null;
-  const trimmed = raw.trim();
-  return isValidIp(trimmed) ? trimmed.toLowerCase() : null;
-}
-
-/**
- * Extracts and validates a client IP from hosting-edge headers or socket info.
- * Reverse-proxy headers (`x-real-ip`, `x-forwarded-for`) are only trustworthy
- * behind the hosting edge (Vercel); invalid values fall back to `'unknown'`.
- */
-function getClientIp(request: Request | NextRequest): string {
-  const directIp =
-    'ip' in request && typeof request.ip === 'string' ? request.ip : undefined;
-  const fromDirect = parseCandidateIp(directIp);
-  if (fromDirect !== null) return fromDirect;
-
-  const fromReal = parseCandidateIp(request.headers.get('x-real-ip'));
-  if (fromReal !== null) return fromReal;
-
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded !== null) {
-    const fromForwarded = parseCandidateIp(forwarded.split(',')[0]);
-    if (fromForwarded !== null) return fromForwarded;
-  }
-
-  return 'unknown';
-}
+let lastRateLimitPruneAt = 0;
 
 function pruneOrEvictRateLimit(now: number): void {
-  for (const [key, value] of rateLimitStore.entries()) {
-    if (now >= value.resetAt) {
-      rateLimitStore.delete(key);
+  if (
+    now - lastRateLimitPruneAt >= RATE_LIMIT_PRUNE_COOLDOWN_MS ||
+    now < lastRateLimitPruneAt
+  ) {
+    lastRateLimitPruneAt = now;
+    for (const [key, value] of rateLimitStore.entries()) {
+      if (now >= value.resetAt) {
+        rateLimitStore.delete(key);
+      }
     }
   }
   if (rateLimitStore.size >= MAX_RATE_LIMIT_STORE_ENTRIES) {
@@ -323,8 +260,11 @@ export function GET(request: NextRequest): Promise<Response> {
   const parsed = searchParamsSchema.safeParse(rawParams);
 
   if (!parsed.success) {
+    const issue = parsed.error.issues[0];
     const message =
-      parsed.error.issues[0]?.message ?? 'Invalid query parameters';
+      issue?.code === 'unrecognized_keys'
+        ? 'Unknown query parameter'
+        : (issue?.message ?? 'Invalid query parameters');
     return jsonResponse({ error: message }, 400, NO_STORE_HEADERS);
   }
 

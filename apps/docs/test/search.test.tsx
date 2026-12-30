@@ -871,61 +871,76 @@ describe('CustomSearchDialog hint dedupe and alignment', () => {
   });
 });
 
+function makeFetchHardeningResponse(url: string): Response {
+  const oversized = 'x'.repeat(512 * 1024 + 1);
+  const bigUtf8Cjk = '\u6309'.repeat(200_000);
+  const makeRes = (body: string, headers: Record<string, string>): Response => {
+    const res = new Response(body, { status: 200, headers });
+    if (!('Content-Type' in headers)) res.headers.delete('content-type');
+    return res;
+  };
+  const makeStreamRes = (payload: string): Response => {
+    const encoded = new TextEncoder().encode(payload);
+    const mid = Math.floor(encoded.length / 2);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoded.subarray(0, mid));
+        controller.enqueue(encoded.subarray(mid));
+        controller.close();
+      },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    });
+  };
+  const cases: Record<string, () => Response> = {
+    nonjson: () =>
+      makeRes('<html>error</html>', { 'Content-Type': 'text/html' }),
+    jsonish: () => makeRes('{}', { 'Content-Type': 'application/jsonish' }),
+    notejson: () =>
+      makeRes('{}', { 'Content-Type': 'text/html; note=application/json' }),
+    missingctype: () => makeRes('{}', {}),
+    bigheader: () =>
+      makeRes('{}', {
+        'Content-Type': 'application/json',
+        'Content-Length': String(512 * 1024 + 1),
+      }),
+    negheader: () =>
+      makeRes('{}', {
+        'Content-Type': 'application/json',
+        'Content-Length': '-5',
+      }),
+    bigbody: () => makeRes(oversized, { 'Content-Type': 'application/json' }),
+    bigutf8: () => makeStreamRes(bigUtf8Cjk),
+    badjson: () => makeRes('{broken', { 'Content-Type': 'application/json' }),
+  };
+  for (const [key, factory] of Object.entries(cases)) {
+    if (url.includes(`query=${key}`)) return factory();
+  }
+  return makeStreamRes(
+    JSON.stringify(
+      makeEnvelope('seed', [
+        {
+          id: 'p-1',
+          type: 'page',
+          content: 'Button',
+          url: '/en/docs/components/button',
+          tier: 0,
+          score: 10,
+        },
+      ])
+    )
+  );
+}
+
 describe('useDocsSearch fetch hardening', () => {
   beforeEach(resetMocks);
   afterEach(resetMocks);
 
   it('fails gracefully on non-JSON content-type, oversized payloads, and invalid JSON', async () => {
     vi.useFakeTimers();
-    const oversized = 'x'.repeat(512 * 1024 + 1);
-    const makeRes = (
-      body: string,
-      headers: Record<string, string>
-    ): Response => {
-      const res = new Response(body, { status: 200, headers });
-      if (!('Content-Type' in headers)) res.headers.delete('content-type');
-      return res;
-    };
-
-    mockFetchJson((url) => {
-      if (url.includes('query=nonjson')) {
-        return makeRes('<html>error</html>', { 'Content-Type': 'text/html' });
-      }
-      if (url.includes('query=missingctype')) {
-        return makeRes('{}', {});
-      }
-      if (url.includes('query=bigheader')) {
-        return makeRes('{}', {
-          'Content-Type': 'application/json',
-          'Content-Length': String(512 * 1024 + 1),
-        });
-      }
-      if (url.includes('query=negheader')) {
-        return makeRes('{}', {
-          'Content-Type': 'application/json',
-          'Content-Length': '-5',
-        });
-      }
-      if (url.includes('query=bigbody')) {
-        return makeRes(oversized, { 'Content-Type': 'application/json' });
-      }
-      if (url.includes('query=badjson')) {
-        return makeRes('{broken', { 'Content-Type': 'application/json' });
-      }
-      return jsonResponse(
-        makeEnvelope('seed', [
-          {
-            id: 'p-1',
-            type: 'page',
-            content: 'Button',
-            url: '/en/docs/components/button',
-            tier: 0,
-            score: 10,
-          },
-        ])
-      );
-    });
-
+    mockFetchJson(makeFetchHardeningResponse);
     const { result } = renderHook(() =>
       useDocsSearch({ locale: 'en', delayMs: 20 })
     );
@@ -942,10 +957,13 @@ describe('useDocsSearch fetch hardening', () => {
 
     for (const [query, expectedError] of [
       ['nonjson', 'Invalid search response'],
+      ['jsonish', 'Invalid search response'],
+      ['notejson', 'Invalid search response'],
       ['missingctype', 'Invalid search response'],
       ['bigheader', 'Search response too large'],
       ['negheader', 'Search response too large'],
       ['bigbody', 'Search response too large'],
+      ['bigutf8', 'Search response too large'],
       ['badjson', 'Invalid search response'],
     ] as const) {
       await runQuery(query);

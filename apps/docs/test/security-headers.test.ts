@@ -424,6 +424,21 @@ describe('/api/search URL and IP validation hardening', () => {
     expect(unknownRes.status).toBe(400);
     expect(unknownRes.headers.get('Cache-Control')).toBe('no-store');
     expect(unknownRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(await unknownRes.json()).toEqual({
+      error: 'Unknown query parameter',
+    });
+
+    for (const key of ['<script>', '__proto__', 'constructor']) {
+      const res = await searchGet(
+        createSearchRequest(
+          `https://justui-dev.vercel.app/api/search?query=button&${encodeURIComponent(key)}=1`
+        )
+      );
+      expect(res.status, key).toBe(400);
+      expect(await res.json(), key).toEqual({
+        error: 'Unknown query parameter',
+      });
+    }
   });
 
   it('falls back invalid IP headers to shared unknown bucket and normalizes IPv6 casing', async () => {
@@ -433,7 +448,7 @@ describe('/api/search URL and IP validation hardening', () => {
       '198.51.100.1;drop',
       'a'.repeat(64),
     ];
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 59; i++) {
       const spoofed = garbageHeaders[i % garbageHeaders.length]!;
       const res = await searchGet(
         createSearchRequest('https://justui-dev.vercel.app/api/search', {
@@ -442,15 +457,40 @@ describe('/api/search URL and IP validation hardening', () => {
       );
       expect(res.status).toBe(200);
     }
+    const rawNewlineReq = {
+      url: 'https://justui-dev.vercel.app/api/search',
+      headers: {
+        get: (name: string) =>
+          name.toLowerCase() === 'x-forwarded-for' ? '1.2.3.4\n' : null,
+      },
+    } as unknown as NextRequest;
+    expect((await searchGet(rawNewlineReq)).status).toBe(200);
     const blockedUnknown = await searchGet(
       createSearchRequest('https://justui-dev.vercel.app/api/search', {
         'x-real-ip': '::g',
       })
     );
     expect(blockedUnknown.status).toBe(429);
+  });
+});
 
+describe('/api/search IPv6 canonicalization', () => {
+  let searchGet: typeof SearchGet;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ GET: searchGet } = await import('@/app/api/search/route'));
+  });
+
+  it('collapses equivalent IPv6 encodings into one rate-limit bucket', async () => {
+    const ipv6Forms = [
+      '2001:DB8::1',
+      '2001:0db8::1',
+      '2001:db8:0::1',
+      '2001:db8:0:0:0:0:0:1',
+    ];
     for (let i = 0; i < 60; i++) {
-      const ip = i % 2 === 0 ? '2001:DB8::1' : '2001:db8::1';
+      const ip = ipv6Forms[i % ipv6Forms.length]!;
       const res = await searchGet(
         createSearchRequest('https://justui-dev.vercel.app/api/search', {
           'x-forwarded-for': ip,
@@ -460,10 +500,37 @@ describe('/api/search URL and IP validation hardening', () => {
     }
     const blockedIpv6 = await searchGet(
       createSearchRequest('https://justui-dev.vercel.app/api/search', {
-        'x-forwarded-for': '2001:db8::1',
+        'x-forwarded-for': '2001:0db8:0000:0000:0000:0000:0000:0001',
       })
     );
     expect(blockedIpv6.status).toBe(429);
+  });
+});
+
+describe('/api/search IPv4-mapped IPv6 canonicalization', () => {
+  let searchGet: typeof SearchGet;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ GET: searchGet } = await import('@/app/api/search/route'));
+  });
+
+  it('maps IPv4-mapped IPv6 encodings into one rate-limit bucket', async () => {
+    for (let i = 0; i < 60; i++) {
+      const ip = i % 2 === 0 ? '::ffff:192.0.2.1' : '0:0:0:0:0:ffff:c000:0201';
+      const res = await searchGet(
+        createSearchRequest('https://justui-dev.vercel.app/api/search', {
+          'x-forwarded-for': ip,
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+    const blockedMapped = await searchGet(
+      createSearchRequest('https://justui-dev.vercel.app/api/search', {
+        'x-forwarded-for': '::FFFF:c000:201',
+      })
+    );
+    expect(blockedMapped.status).toBe(429);
   });
 });
 

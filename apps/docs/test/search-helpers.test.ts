@@ -643,6 +643,14 @@ describe('isSafeHitUrl hardening', () => {
       '/en//docs',
       '/%E0%A4%A',
       '/en/docs/foo%c2%80bar',
+      '/%252e%252e/secret',
+      '/en/%252e%252e/secret',
+      '/%2561pi/search',
+      '/%252f%252fevil.example',
+      '/en/%255csecret',
+      '/en/docs/foo%250abar',
+      '/api%3fx=1',
+      '/%25252e%25252e/secret',
     ]) {
       expect(isSafeHitUrl(unsafeUrl), unsafeUrl).toBe(false);
       expect(

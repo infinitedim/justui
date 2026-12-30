@@ -2,13 +2,19 @@
 
 // Client hook: debounced, abortable, zod/mini-validated fetch client with LRU cache and IME guard.
 import { useEffect, useRef, useState } from 'react';
-import * as z from 'zod/mini';
 import type {
   SearchResult,
   SearchResultItem,
   SearchResultRecord,
   SearchResultTable,
 } from 'fumadocs-core/search/client';
+import {
+  MAX_QUERY_LEN,
+  MAX_RESPONSE_BYTES,
+  isSafeHitUrl,
+  parseSearchV2Response,
+  readCappedText,
+} from '@/lib/helpers/search-client-guards';
 import { stripInlineMd } from '@/lib/helpers/search-highlight';
 import type { SearchIndexTag } from '@/lib/helpers/search-tags';
 import type {
@@ -60,90 +66,9 @@ export interface UseDocsSearchReturn {
   readonly getItemMeta: (id: string) => SearchHitMeta | undefined;
 }
 
-const MAX_QUERY_LEN = 400;
-const MAX_URL_LEN = 256;
-const MAX_RESPONSE_BYTES = 512 * 1024;
+export { isSafeHitUrl, parseSearchV2Response };
+
 const EMPTY_META: ReadonlyMap<string, SearchHitMeta> = new Map();
-
-function hasControlChar(value: string): boolean {
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true;
-  }
-  return false;
-}
-
-function isUnsafePathname(pathname: string): boolean {
-  const lower = pathname.toLowerCase();
-  return (
-    pathname.includes('\\') ||
-    pathname.includes('//') ||
-    hasControlChar(pathname) ||
-    lower === '/api' ||
-    lower.startsWith('/api/') ||
-    lower.startsWith('/install.') ||
-    pathname.split('/').includes('..')
-  );
-}
-
-/** Validates that a search hit URL is a safe relative docs pathname. */
-export function isSafeHitUrl(value: string): boolean {
-  if (
-    value.length === 0 ||
-    value.length > MAX_URL_LEN ||
-    !value.startsWith('/') ||
-    value.startsWith('//') ||
-    value.includes('\\') ||
-    hasControlChar(value)
-  ) {
-    return false;
-  }
-  const [pathname = ''] = value.split(/[?#]/, 1);
-  if (isUnsafePathname(pathname)) return false;
-  try {
-    return !isUnsafePathname(decodeURIComponent(pathname));
-  } catch {
-    // Reject malformed percent-encoding instead of trusting raw text.
-    return false;
-  }
-}
-
-const strMax = (max: number) => z.string().check(z.maxLength(max));
-const SearchMatchTierSchema = z.literal([0, 1, 2, 3, 4, 5, 6, 7]);
-const SearchHighlightSpanSchema = z
-  .object({
-    start: z.number().check(z.int(), z.gte(0)),
-    end: z.number().check(z.int(), z.gte(0)),
-  })
-  .check(z.refine((s) => s.end >= s.start));
-const SearchHitItemSchema = z.object({
-  id: z.string().check(z.minLength(1), z.maxLength(256)),
-  url: z
-    .string()
-    .check(z.minLength(1), z.maxLength(MAX_URL_LEN), z.refine(isSafeHitUrl)),
-  type: z.enum(['page', 'heading', 'text']),
-  content: strMax(8192),
-  breadcrumbs: z.optional(z.array(strMax(256)).check(z.maxLength(16))),
-  table: z.optional(strMax(128)),
-  tier: SearchMatchTierSchema,
-  matchedTerms: z.optional(z.array(strMax(128)).check(z.maxLength(32))),
-  matchSpans: z.optional(
-    z.array(SearchHighlightSpanSchema).check(z.maxLength(32))
-  ),
-  score: z.number().check(z.refine(Number.isFinite)),
-});
-const SearchV2ResponseSchema = z.object({
-  query: strMax(MAX_QUERY_LEN),
-  correctedQuery: z.nullable(strMax(MAX_QUERY_LEN)),
-  strict: z.boolean(),
-  matchTier: z.nullable(SearchMatchTierSchema),
-  suggestion: z.nullable(strMax(MAX_QUERY_LEN)),
-  results: z.array(SearchHitItemSchema).check(z.maxLength(100)),
-});
-
-/** Validates an untrusted JSON payload against the `SearchV2Response` schema. */
-export const parseSearchV2Response = (raw: unknown): SearchV2Response | null =>
-  SearchV2ResponseSchema.safeParse(raw).data ?? null;
 
 /** Builds a cache key partitioned by locale, tag, strict mode, and query. */
 export function buildSearchCacheKey(
@@ -291,15 +216,15 @@ async function fetchSearchV2(
     const res = await fetch(url, { signal });
     if (!res.ok) return new Error(`Search request failed (${res.status})`);
     const ctype = res.headers.get('content-type')?.toLowerCase() ?? '';
-    if (!ctype.includes('application/json'))
+    const mediaType = ctype.split(';', 1)[0]?.trim() ?? '';
+    if (mediaType !== 'application/json')
       return new Error('Invalid search response');
     const rawLen = res.headers.get('content-length')?.trim();
     const len = rawLen ? Number(rawLen) : 0;
     if (!Number.isFinite(len) || len < 0 || len > MAX_RESPONSE_BYTES)
       return new Error('Search response too large');
-    const rawText = await res.text();
-    if (rawText.length > MAX_RESPONSE_BYTES)
-      return new Error('Search response too large');
+    const rawText = await readCappedText(res);
+    if (rawText === null) return new Error('Search response too large');
     let json: unknown;
     try {
       json = JSON.parse(rawText);
