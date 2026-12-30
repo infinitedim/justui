@@ -471,23 +471,23 @@ void main() {
           // Focus password toggle via Semantics label and press Space
           final Finder showPwSemantics = find.bySemanticsLabel('Show password');
           expect(showPwSemantics, findsOneWidget);
-          final FocusNode? pwBtnFocus = Focus.of(
+          final FocusNode pwBtnFocus = Focus.of(
             tester.element(find.byIcon(Icons.visibility_off_rounded)),
             scopeOk: false,
           );
-          expect(pwBtnFocus?.canRequestFocus, isTrue);
-          pwBtnFocus!.requestFocus();
+          expect(pwBtnFocus.canRequestFocus, isTrue);
+          pwBtnFocus.requestFocus();
           await tester.pump();
           await tester.sendKeyEvent(LogicalKeyboardKey.space);
           await tester.pump();
           expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
 
           // Keyboard activate increment
-          final FocusNode? incFocus = Focus.of(
+          final FocusNode incFocus = Focus.of(
             tester.element(find.byIcon(Icons.add_rounded)),
             scopeOk: false,
           );
-          incFocus!.requestFocus();
+          incFocus.requestFocus();
           await tester.pump();
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
           await tester.pump();
