@@ -3,7 +3,6 @@
     clippy::implicit_hasher,
     clippy::missing_errors_doc,
     clippy::similar_names,
-    clippy::unwrap_used,
     reason = "legacy: fix when touched"
 )]
 
@@ -79,22 +78,52 @@ pub(crate) struct AddComponentOptions<'a> {
     pub pub_deps_policy: PubDepsPolicy,
 }
 
-fn load_add_config() -> Result<JustUIConfig> {
+pub(crate) fn load_config_strict() -> Result<JustUIConfig> {
     let config_path = std::path::Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    if !config_path.exists() {
-        anyhow::bail!(
-            "Project not initialized. Please run \"justui init\" in the root directory first."
-        );
-    }
-
-    let config = match std::fs::read_to_string(config_path) {
-        Ok(content) => JustUIConfig::from_yaml(&content),
-        Err(e) => {
-            anyhow::bail!("Failed to parse {}: {}", JustUIConfig::CONFIG_FILE_NAME, e);
+    match JustUIConfig::try_load_from_path(config_path) {
+        Ok(config) => Ok(config),
+        Err(crate::errors::ConfigError::NotFound(_)) => {
+            anyhow::bail!(
+                "Project not initialized. Please run \"justui init\" in the root directory first."
+            );
         }
-    };
+        Err(e) => Err(anyhow::Error::new(e)
+            .context(format!("failed to load {}", JustUIConfig::CONFIG_FILE_NAME))),
+    }
+}
 
-    if !config.shared_dir.starts_with(&config.components_dir) {
+fn normalize_lexical(path: &std::path::Path) -> std::path::PathBuf {
+    use std::path::Component;
+
+    let mut out = std::path::PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if out.as_os_str().is_empty()
+                    || matches!(out.components().next_back(), Some(Component::ParentDir))
+                {
+                    out.push(comp);
+                } else {
+                    out.pop();
+                }
+            }
+            _ => out.push(comp),
+        }
+    }
+    out
+}
+
+fn is_dir_nested(parent: &str, child: &str) -> bool {
+    let parent_norm = normalize_lexical(std::path::Path::new(parent));
+    let child_norm = normalize_lexical(std::path::Path::new(child));
+    child_norm.starts_with(parent_norm)
+}
+
+fn load_add_config() -> Result<JustUIConfig> {
+    let config = load_config_strict()?;
+
+    if !is_dir_nested(&config.components_dir, &config.shared_dir) {
         logger::warning(&format!(
             "shared_dir ('{}') is not nested under components_dir ('{}').\n\
              This is unusual and may cause shared component imports to resolve incorrectly.\n\
@@ -132,7 +161,7 @@ fn fetch_trusted_index(
         }
         Err(e) => {
             pb_index.finish_and_clear();
-            anyhow::bail!("Failed to add components: {e}");
+            return Err(e.context("failed to add components"));
         }
     };
     Ok((client, index))
@@ -204,8 +233,22 @@ pub(crate) fn confirm_missing_pub_deps(
     index: &RegistryIndex,
     auto_yes: bool,
 ) -> Result<bool> {
-    let content = std::fs::read_to_string("pubspec.yaml").unwrap_or_default();
-    let doc: Option<serde_json::Value> = serde_saphyr::from_str(&content).ok();
+    let (_, pubspec_path) = resolve_safe_project_path(std::path::Path::new("pubspec.yaml"))?;
+    let doc: Option<serde_json::Value> = match std::fs::read_to_string(&pubspec_path) {
+        Ok(content) if content.trim().is_empty() => None,
+        Ok(content) => {
+            let parsed: serde_json::Value = serde_saphyr::from_str(&content)
+                .with_context(|| format!("parsing {}", pubspec_path.display()))?;
+            anyhow::ensure!(
+                parsed.is_object() || parsed.is_null(),
+                "expected a mapping in {}",
+                pubspec_path.display()
+            );
+            Some(parsed)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e).with_context(|| format!("reading {}", pubspec_path.display())),
+    };
     let existing_deps = doc.as_ref().and_then(|d| d.get("dependencies"));
 
     let mut missing_pub_deps: Vec<(String, String)> = Vec::new();
@@ -341,7 +384,7 @@ fn print_add_summary(
             );
             summary_items.push(SummaryItem {
                 label: name.clone(),
-                value: format!("v{}  {}/", component.version, target_dir),
+                value: format!("v{}  {}", component.version, target_dir),
             });
         }
     }
@@ -351,6 +394,23 @@ fn print_add_summary(
             &format!("{} component(s) added successfully", summary_items.len()),
             &summary_items,
         );
+    }
+}
+
+fn format_batch_error(dry_run: bool, failed_name: &str, succeeded: &[&str]) -> String {
+    let verb = if dry_run { "plan" } else { "add" };
+    let suffix = if dry_run {
+        ""
+    } else {
+        "; some files or dependencies may already have changed"
+    };
+    if succeeded.is_empty() {
+        format!("failed to {verb} component {failed_name}{suffix}")
+    } else {
+        format!(
+            "failed to {verb} component {failed_name} (succeeded: {}){suffix}",
+            succeeded.join(", ")
+        )
     }
 }
 
@@ -366,7 +426,9 @@ fn execute_add_batch(
     let mut visited = HashSet::new();
     let mut total_stats = DryRunStats::new();
     let mut all_details = Vec::new();
-    let mut last_error: Option<anyhow::Error> = None;
+    let mut succeeded: Vec<&str> = Vec::new();
+    let mut pubspec_backup_origin: Option<Vec<u8>> = None;
+    let mut failure: Option<(&str, anyhow::Error)> = None;
 
     for comp_name in components_to_add {
         match add_component_inner(
@@ -377,13 +439,15 @@ fn execute_add_batch(
             opts,
             overwrite,
             overwrite,
+            &mut pubspec_backup_origin,
         ) {
             Ok((stats, details)) => {
                 total_stats.merge(&stats);
                 all_details.extend(details);
+                succeeded.push(comp_name.as_str());
             }
             Err(e) => {
-                last_error = Some(e);
+                failure = Some((comp_name.as_str(), e));
                 break;
             }
         }
@@ -392,13 +456,8 @@ fn execute_add_batch(
     if let Some(bar) = pb_files {
         bar.finish_with_message("Done!");
     }
-    if let Some(e) = last_error {
-        if opts.dry_run {
-            anyhow::bail!("Failed to plan components: {e}");
-        }
-        return Err(e.context(
-            "failed to add components; some files or dependencies may already have changed",
-        ));
+    if let Some((failed_name, e)) = failure {
+        return Err(e.context(format_batch_error(opts.dry_run, failed_name, &succeeded)));
     }
     if opts.dry_run {
         logger::stdout(&format!(
@@ -562,7 +621,37 @@ pub(crate) fn add_component_with_options(
     visited: &mut HashSet<String>,
     opts: &AddComponentOptions<'_>,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
-    add_component_inner(name, index, client, visited, opts, false, false)
+    let mut pubspec_backup_origin: Option<Vec<u8>> = None;
+    add_component_inner(
+        name,
+        index,
+        client,
+        visited,
+        opts,
+        false,
+        false,
+        &mut pubspec_backup_origin,
+    )
+}
+
+pub(crate) fn add_component_with_options_with_backup(
+    name: &str,
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    visited: &mut HashSet<String>,
+    opts: &AddComponentOptions<'_>,
+    pubspec_backup_origin: &mut Option<Vec<u8>>,
+) -> Result<(DryRunStats, Vec<OperationDetail>)> {
+    add_component_inner(
+        name,
+        index,
+        client,
+        visited,
+        opts,
+        false,
+        false,
+        pubspec_backup_origin,
+    )
 }
 
 /// Installs `name` with `overwrite` applied only to `name`, never to transitive `registryDependencies`.
@@ -574,26 +663,51 @@ pub(crate) fn add_component_with_overwrite_root_only(
     opts: &AddComponentOptions<'_>,
     overwrite: bool,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
-    add_component_inner(name, index, client, visited, opts, overwrite, false)
+    let mut pubspec_backup_origin: Option<Vec<u8>> = None;
+    add_component_inner(
+        name,
+        index,
+        client,
+        visited,
+        opts,
+        overwrite,
+        false,
+        &mut pubspec_backup_origin,
+    )
+}
+
+pub(crate) fn parse_expected_sha256(
+    file: &crate::registry::RegistryFile,
+) -> Result<crate::utils::path_guard::Sha256Hex> {
+    let raw = file
+        .checksum
+        .strip_prefix("sha256:")
+        .unwrap_or(&file.checksum);
+    crate::utils::path_guard::Sha256Hex::new(raw.trim())
+        .map_err(|e| anyhow::anyhow!("Invalid registry checksum for \"{}\": {e}", file.name))
 }
 
 fn verify_downloaded_checksums(
     files: &[crate::registry::RegistryFile],
     contents: &[String],
-) -> Result<()> {
+) -> Result<Vec<crate::utils::path_guard::Sha256Hex>> {
+    let mut expected_hashes = Vec::with_capacity(files.len());
     for (file, content) in files.iter().zip(contents) {
         let actual = crate::utils::path_guard::Sha256Hex::from_bytes(content.as_bytes());
-        let expected =
-            crate::utils::path_guard::Sha256Hex::new(file.checksum.replace("sha256:", "").trim())?;
-        anyhow::ensure!(
-            actual == expected,
-            "checksum mismatch for downloaded file {}",
-            file.name
-        );
+        let expected = parse_expected_sha256(file)?;
+        if actual != expected {
+            return Err(anyhow::Error::new(crate::errors::CliError::Integrity {
+                target: file.name.clone(),
+                expected: expected.to_string(),
+                actual: actual.to_string(),
+            }));
+        }
+        expected_hashes.push(expected);
     }
-    Ok(())
+    Ok(expected_hashes)
 }
 
+#[expect(clippy::too_many_arguments, reason = "recursive dependency installer")]
 fn install_component_deps(
     deps: &[String],
     index: &RegistryIndex,
@@ -602,6 +716,7 @@ fn install_component_deps(
     opts: &AddComponentOptions<'_>,
     dep_overwrite: bool,
     overwrite_deps: bool,
+    pubspec_backup_origin: &mut Option<Vec<u8>>,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
     let mut stats = DryRunStats::new();
     let mut details = Vec::new();
@@ -614,6 +729,7 @@ fn install_component_deps(
             opts,
             dep_overwrite,
             overwrite_deps,
+            pubspec_backup_origin,
         )?;
         stats.merge(&dep_stats);
         details.extend(dep_details);
@@ -621,6 +737,46 @@ fn install_component_deps(
     Ok((stats, details))
 }
 
+fn install_component_files(
+    component: &crate::registry::RegistryComponent,
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    opts: &AddComponentOptions<'_>,
+    overwrite: bool,
+    stats: &mut DryRunStats,
+) -> Result<Vec<OperationDetail>> {
+    let target_dir =
+        component.install_dir(opts.dirs.components, opts.dirs.tokens, opts.dirs.shared);
+    let files = component.files_for_preset(opts.preset);
+    let downloaded_contents = download_component_files(client, &files)?;
+    let expected_hashes = verify_downloaded_checksums(&files, &downloaded_contents)?;
+    let mut details = Vec::with_capacity(files.len());
+    for ((file, content), expected_hash) in files
+        .iter()
+        .zip(downloaded_contents.iter())
+        .zip(expected_hashes.iter())
+    {
+        if let Some(bar) = opts.pb {
+            bar.inc(1);
+            bar.set_message(format!("Processing {}...", file.name));
+        }
+        let detail = process_and_install_file(
+            component,
+            file,
+            content,
+            expected_hash,
+            index,
+            &target_dir,
+            opts,
+            overwrite,
+            stats,
+        )?;
+        details.push(detail);
+    }
+    Ok(details)
+}
+
+#[expect(clippy::too_many_arguments, reason = "component installer pipeline")]
 fn add_component_inner(
     name: &str,
     index: &RegistryIndex,
@@ -629,6 +785,7 @@ fn add_component_inner(
     opts: &AddComponentOptions<'_>,
     overwrite: bool,
     overwrite_deps: bool,
+    pubspec_backup_origin: &mut Option<Vec<u8>>,
 ) -> Result<(DryRunStats, Vec<OperationDetail>)> {
     if visited.contains(name) {
         return Ok((DryRunStats::new(), Vec::new()));
@@ -649,42 +806,22 @@ fn add_component_inner(
         opts,
         overwrite && overwrite_deps,
         overwrite_deps,
+        pubspec_backup_origin,
     )?;
 
     logger::info(&format!(
         "Adding component \"{}\" (v{})...",
         component.name, component.version
     ));
-
-    let target_dir =
-        component.install_dir(opts.dirs.components, opts.dirs.tokens, opts.dirs.shared);
-    let files = component.files_for_preset(opts.preset);
-    let downloaded_contents = download_component_files(client, &files)?;
-    verify_downloaded_checksums(&files, &downloaded_contents)?;
-
-    for (file, content) in files.iter().zip(downloaded_contents.iter()) {
-        if let Some(bar) = opts.pb {
-            bar.inc(1);
-            bar.set_message(format!("Processing {}...", file.name));
-        }
-        let detail = process_and_install_file(
-            component,
-            file,
-            content,
-            index,
-            &target_dir,
-            opts,
-            overwrite,
-            &mut stats,
-        )?;
-        details.push(detail);
-    }
+    details.extend(install_component_files(
+        component, index, client, opts, overwrite, &mut stats,
+    )?);
 
     if opts.pub_deps_policy == PubDepsPolicy::Install
         && !component.pub_dependencies.is_empty()
         && !opts.dry_run
     {
-        install_pub_dependencies(&component.pub_dependencies)?;
+        install_pub_dependencies_tracked(&component.pub_dependencies, pubspec_backup_origin)?;
     }
     if !opts.dry_run {
         logger::success(&format!(
@@ -695,40 +832,58 @@ fn add_component_inner(
     Ok((stats, details))
 }
 
+async fn fetch_files_async(
+    client: &RegistryClient,
+    files: &[crate::registry::RegistryFile],
+) -> Result<Vec<String>> {
+    use std::sync::Arc;
+    use tokio::sync::Semaphore;
+    use tokio::task::JoinSet;
+
+    let semaphore = Arc::new(Semaphore::new(4));
+    let mut join_set = JoinSet::new();
+    for (idx, file) in files.iter().enumerate() {
+        let sem = Arc::clone(&semaphore);
+        let client_ref = client.clone();
+        let path = file.path.clone();
+        let name = file.name.clone();
+        join_set.spawn(async move {
+            let _permit = sem.acquire().await.map_err(|e| anyhow::anyhow!("{e}"))?;
+            let body = client_ref
+                .fetch_file_content_async(&path)
+                .await
+                .with_context(|| format!("failed to fetch \"{name}\""))?;
+            Ok::<(usize, String), anyhow::Error>((idx, body))
+        });
+    }
+    let mut results = vec![String::new(); files.len()];
+    while let Some(res) = join_set.join_next().await {
+        let (idx, content) = res.map_err(|e| anyhow::anyhow!("{e}"))??;
+        results[idx] = content;
+    }
+    Ok(results)
+}
+
 fn download_component_files(
     client: &RegistryClient,
     files: &[crate::registry::RegistryFile],
 ) -> Result<Vec<String>> {
     if let Ok(handle) = tokio::runtime::Handle::try_current() {
-        return tokio::task::block_in_place(|| {
-            handle.block_on(async {
-                use std::sync::Arc;
-                use tokio::sync::Semaphore;
-                use tokio::task::JoinSet;
-
-                let semaphore = Arc::new(Semaphore::new(4));
-                let mut join_set = JoinSet::new();
-                for (idx, file) in files.iter().enumerate() {
-                    let sem = Arc::clone(&semaphore);
-                    let client_ref = client.clone();
-                    let path = file.path.clone();
-                    let name = file.name.clone();
-                    join_set.spawn(async move {
-                        let _permit = sem.acquire().await.map_err(|e| anyhow::anyhow!("{e}"))?;
-                        let body = client_ref
-                            .fetch_file_content_async(&path)
-                            .await
-                            .map_err(|e| anyhow::anyhow!("Failed to fetch \"{name}\": {e}"))?;
-                        Ok::<(usize, String), anyhow::Error>((idx, body))
-                    });
-                }
-                let mut results = vec![String::new(); files.len()];
-                while let Some(res) = join_set.join_next().await {
-                    let (idx, content) = res.map_err(|e| anyhow::anyhow!("{e}"))??;
-                    results[idx] = content;
-                }
-                Ok(results)
+        if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread {
+            return tokio::task::block_in_place(|| {
+                handle.block_on(fetch_files_async(client, files))
+            });
+        }
+        return std::thread::scope(|s| {
+            s.spawn(|| {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|e| anyhow::anyhow!("{e}"))?
+                    .block_on(fetch_files_async(client, files))
             })
+            .join()
+            .unwrap_or_else(|_| Err(anyhow::anyhow!("worker thread panicked")))
         });
     }
     files
@@ -736,42 +891,28 @@ fn download_component_files(
         .map(|file| {
             client
                 .fetch_file_content(&file.path)
-                .map_err(|e| anyhow::anyhow!("Failed to fetch \"{}\": {e}", file.name))
+                .with_context(|| format!("failed to fetch \"{}\"", file.name))
         })
         .collect()
 }
 
-fn verify_and_rewrite_file(
+fn rewrite_verified_file(
     file: &crate::registry::RegistryFile,
     content: &str,
+    expected_hash: &crate::utils::path_guard::Sha256Hex,
     comp_name: &str,
     index: &RegistryIndex,
-    dirs: (&str, &str, &str),
     pkg_name: &str,
     opts: &AddComponentOptions<'_>,
-) -> Result<(String, String, crate::utils::path_guard::Sha256Hex)> {
-    let downloaded_hash = crate::utils::path_guard::Sha256Hex::from_bytes(content.as_bytes());
-    let expected_hash_str = file.checksum.replace("sha256:", "");
-    let expected_hash = crate::utils::path_guard::Sha256Hex::new(expected_hash_str.trim())
-        .map_err(|e| anyhow::anyhow!("Invalid registry checksum for \"{}\": {}", file.name, e))?;
-
-    if downloaded_hash != expected_hash {
-        anyhow::bail!(
-            "Security check failed: Checksum mismatch for downloaded file \"{}\".\n  \
-             Expected: {expected_hash}\n  Got:      {downloaded_hash}\n\
-             The download might be corrupted or tampered with.",
-            file.name
-        );
-    }
-
+) -> (String, String) {
     let mut rewritten = import_rewriter::rewrite(
         content,
         &file.path,
         comp_name,
         index,
-        dirs.0,
-        dirs.1,
-        dirs.2,
+        opts.dirs.components,
+        opts.dirs.tokens,
+        opts.dirs.shared,
         opts.preset,
         pkg_name,
     );
@@ -784,7 +925,23 @@ fn verify_and_rewrite_file(
     let local_hash = sha256_hex(rewritten.as_bytes());
     let final_content =
         import_rewriter::inject_metadata(&rewritten, expected_hash.as_str(), &local_hash);
-    Ok((rewritten, final_content, expected_hash))
+    (rewritten, final_content)
+}
+
+pub(crate) fn resolve_safe_project_path(
+    target_path: &std::path::Path,
+) -> Result<(crate::utils::path_guard::ProjectRelPath, std::path::PathBuf)> {
+    let project_rel = if target_path.is_absolute() {
+        let cwd = std::env::current_dir().context("determining current working directory")?;
+        crate::utils::path_guard::ProjectRelPath::from_project_root(&cwd, target_path)
+            .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+    } else {
+        crate::utils::path_guard::ProjectRelPath::new(target_path)
+            .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+    };
+    let joined = crate::utils::path_guard::safe_join(std::path::Path::new("."), &project_rel)
+        .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
+    Ok((project_rel, joined))
 }
 
 fn resolve_component_target_path(
@@ -792,16 +949,8 @@ fn resolve_component_target_path(
     local_file_name: &str,
 ) -> Result<std::path::PathBuf> {
     let raw_dest = std::path::Path::new(target_dir).join(local_file_name);
-    let project_rel = if raw_dest.is_absolute() {
-        let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-        crate::utils::path_guard::ProjectRelPath::from_project_root(&cwd, &raw_dest)
-            .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
-    } else {
-        crate::utils::path_guard::ProjectRelPath::new(&raw_dest)
-            .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
-    };
-    crate::utils::path_guard::safe_join(std::path::Path::new("."), &project_rel)
-        .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))
+    let (_, joined) = resolve_safe_project_path(&raw_dest)?;
+    Ok(joined)
 }
 
 fn decide_file_write(
@@ -838,16 +987,14 @@ fn decide_file_write(
     Ok((sw, false, String::new(), st))
 }
 
-fn write_overwrite_backup(
-    target_dir: &str,
-    local_file_name: &str,
+pub(crate) fn write_file_backup(
     target_path: &std::path::Path,
+    backup_path: &std::path::Path,
+    local_file_name: &str,
 ) -> Result<()> {
-    let backup_name = format!("{local_file_name}.bak");
-    let backup_path = resolve_component_target_path(target_dir, &backup_name)?;
     let original_bytes =
         std::fs::read(target_path).with_context(|| format!("reading {}", target_path.display()))?;
-    crate::utils::path_guard::atomic_write(&backup_path, &original_bytes)?;
+    crate::utils::path_guard::atomic_write(backup_path, &original_bytes)?;
     logger::stdout(&format!(
         "  - Backed up {local_file_name} to {}",
         backup_path.display()
@@ -855,8 +1002,17 @@ fn write_overwrite_backup(
     Ok(())
 }
 
+fn write_overwrite_backup(
+    target_dir: &str,
+    local_file_name: &str,
+    target_path: &std::path::Path,
+) -> Result<()> {
+    let backup_name = format!("{local_file_name}.bak");
+    let backup_path = resolve_component_target_path(target_dir, &backup_name)?;
+    write_file_backup(target_path, &backup_path, local_file_name)
+}
+
 struct InstallTarget<'a> {
-    component_name: &'a str,
     target_dir: &'a str,
     local_file_name: &'a str,
     target_path: &'a std::path::Path,
@@ -891,7 +1047,7 @@ fn finalize_install_file(
             rewritten_content,
         );
     }
-    if !opts.dry_run && should_write && overwrite && target.file_exists {
+    if !opts.dry_run && should_write && target.file_exists {
         write_overwrite_backup(
             target.target_dir,
             target.local_file_name,
@@ -913,9 +1069,9 @@ fn finalize_install_file(
         maybe_register_theme_extension(
             target.target_path,
             final_content,
-            opts.dirs.components,
+            target.target_dir,
+            opts.dirs.tokens,
             target.pkg_name,
-            target.component_name,
             target.local_file_name,
             opts.dry_run,
         )?;
@@ -923,7 +1079,10 @@ fn finalize_install_file(
     Ok(OperationDetail {
         file_name: target.local_file_name.to_string(),
         status,
-        path: format!("{}/{}", target.target_dir, target.local_file_name),
+        path: std::path::Path::new(target.target_dir)
+            .join(target.local_file_name)
+            .display()
+            .to_string(),
     })
 }
 
@@ -932,6 +1091,7 @@ fn process_and_install_file(
     component: &crate::registry::RegistryComponent,
     file: &crate::registry::RegistryFile,
     content: &str,
+    expected_hash: &crate::utils::path_guard::Sha256Hex,
     index: &RegistryIndex,
     target_dir: &str,
     opts: &AddComponentOptions<'_>,
@@ -940,20 +1100,19 @@ fn process_and_install_file(
 ) -> Result<OperationDetail> {
     let pkg_name = pubspec_editor::get_package_name(std::path::Path::new("pubspec.yaml"))
         .unwrap_or_else(|_| "flutter_app".to_string());
-    let (rewritten_content, final_content, expected_hash) = verify_and_rewrite_file(
+    let (rewritten_content, final_content) = rewrite_verified_file(
         file,
         content,
+        expected_hash,
         &component.name,
         index,
-        (opts.dirs.components, opts.dirs.tokens, opts.dirs.shared),
         &pkg_name,
         opts,
-    )?;
+    );
 
     let local_file_name = component.local_file_name(&file.name);
     let target_path = resolve_component_target_path(target_dir, &local_file_name)?;
     let target = InstallTarget {
-        component_name: &component.name,
         target_dir,
         local_file_name: &local_file_name,
         target_path: &target_path,
@@ -1017,29 +1176,16 @@ fn write_or_log_file(
     } else if should_write {
         crate::utils::path_guard::atomic_write(target_path, final_content)?;
         crate::utils::dart_formatter::format_and_refresh_metadata(target_path)?;
-        logger::stdout(&format!("  - Copied {local_file_name} to {target_dir}/"));
+        logger::stdout(&format!(
+            "  - Copied {local_file_name} to {}",
+            std::path::Path::new(target_dir).display()
+        ));
     }
     Ok(())
 }
 
-fn maybe_register_theme_extension(
-    target_path: &std::path::Path,
-    final_content: &str,
-    components_dir: &str,
-    pkg_name: &str,
-    component_name: &str,
-    local_file_name: &str,
-    dry_run: bool,
-) -> Result<()> {
-    let theme_content = if target_path.exists() {
-        std::fs::read_to_string(target_path).unwrap_or_else(|_| final_content.to_string())
-    } else {
-        final_content.to_string()
-    };
-    let Some(theme_class) = extract_theme_class_name(&theme_content) else {
-        return Ok(());
-    };
-    let normalized = components_dir.replace('\\', "/");
+fn dart_import_uri(pkg_name: &str, target_dir: &str, local_file_name: &str) -> String {
+    let normalized = target_dir.replace('\\', "/");
     let trimmed = normalized.trim_matches('/');
     let clean_dir = if trimmed == "lib" {
         ""
@@ -1048,18 +1194,57 @@ fn maybe_register_theme_extension(
             .strip_prefix("lib/")
             .map_or(trimmed, |r| r.trim_matches('/'))
     };
-    let import_uri = if clean_dir.is_empty() {
-        format!("package:{pkg_name}/{component_name}/{local_file_name}")
+    if clean_dir.is_empty() {
+        format!("package:{pkg_name}/{local_file_name}")
     } else {
-        format!("package:{pkg_name}/{clean_dir}/{component_name}/{local_file_name}")
-    };
-    let candidates = [
-        std::path::Path::new("lib/core/theme/theme_data_material.dart"),
-        std::path::Path::new("lib/core/theme_data_material.dart"),
+        format!("package:{pkg_name}/{clean_dir}/{local_file_name}")
+    }
+}
+
+fn theme_material_candidates(tokens_dir: &str) -> Vec<std::path::PathBuf> {
+    let tokens_path = std::path::Path::new(tokens_dir);
+    let raw = [
+        tokens_path.join("theme").join("theme_data_material.dart"),
+        tokens_path.join("theme_data_material.dart"),
+        std::path::Path::new("lib")
+            .join("core")
+            .join("theme")
+            .join("theme_data_material.dart"),
+        std::path::Path::new("lib")
+            .join("core")
+            .join("theme_data_material.dart"),
     ];
-    for theme_file in candidates {
-        let relative = crate::utils::path_guard::ProjectRelPath::new(theme_file)?;
-        let theme_file = crate::utils::path_guard::safe_join(std::path::Path::new("."), &relative)?;
+    let mut unique = Vec::new();
+    for path in raw {
+        if !unique.contains(&path) {
+            unique.push(path);
+        }
+    }
+    unique
+}
+
+pub(crate) fn maybe_register_theme_extension(
+    target_path: &std::path::Path,
+    final_content: &str,
+    target_dir: &str,
+    tokens_dir: &str,
+    pkg_name: &str,
+    local_file_name: &str,
+    dry_run: bool,
+) -> Result<()> {
+    let theme_content = match std::fs::read_to_string(target_path) {
+        Ok(content) => content,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => final_content.to_string(),
+        Err(e) => {
+            return Err(e).with_context(|| format!("reading theme file {}", target_path.display()));
+        }
+    };
+    let Some(theme_class) = extract_theme_class_name(&theme_content) else {
+        return Ok(());
+    };
+    let import_uri = dart_import_uri(pkg_name, target_dir, local_file_name);
+    for candidate in theme_material_candidates(tokens_dir) {
+        let (_, theme_file) = resolve_safe_project_path(&candidate)?;
         if !theme_file.exists() {
             continue;
         }
@@ -1085,19 +1270,60 @@ fn maybe_register_theme_extension(
     Ok(())
 }
 
-fn install_pub_dependencies(pub_deps: &std::collections::HashMap<String, String>) -> Result<()> {
-    let pubspec_path = std::path::Path::new("pubspec.yaml");
-    let relative = crate::utils::path_guard::ProjectRelPath::new(pubspec_path)?;
-    crate::utils::path_guard::safe_join(std::path::Path::new("."), &relative)?;
-    let backup = crate::utils::path_guard::ProjectRelPath::new("pubspec.yaml.bak")?;
-    crate::utils::path_guard::safe_join(std::path::Path::new("."), &backup)?;
-    for (dep, version) in pub_deps {
-        match pubspec_editor::add_dependency(pubspec_path, dep, version) {
-            Ok(()) => logger::success(&format!(
-                "Added dependency \"{dep}: {version}\" to pubspec.yaml."
-            )),
-            Err(e) => return Err(e.context(format!("could not add dependency {dep}"))),
+pub(crate) fn install_pub_dependencies(
+    pub_deps: &std::collections::HashMap<String, String>,
+) -> Result<()> {
+    let mut origin = None;
+    install_pub_dependencies_tracked(pub_deps, &mut origin)
+}
+
+fn install_pub_dependencies_tracked(
+    pub_deps: &std::collections::HashMap<String, String>,
+    backup_origin: &mut Option<Vec<u8>>,
+) -> Result<()> {
+    let (_, safe_pubspec) = resolve_safe_project_path(std::path::Path::new("pubspec.yaml"))?;
+    let (_, safe_backup) = resolve_safe_project_path(std::path::Path::new("pubspec.yaml.bak"))?;
+    let original_bytes = match backup_origin.as_ref() {
+        Some(bytes) => bytes.clone(),
+        None => std::fs::read(&safe_pubspec)
+            .with_context(|| format!("reading {}", safe_pubspec.display()))?,
+    };
+    let mut backup_written = backup_origin.is_some();
+    let mut deps: Vec<(&String, &String)> = pub_deps.iter().collect();
+    deps.sort_by_key(|(a, _)| *a);
+
+    let mut first_err: Option<anyhow::Error> = None;
+    for (dep, version) in deps {
+        pubspec_editor::validate_pub_dependency(dep, version)?;
+        if pubspec_editor::has_dependency(&safe_pubspec, dep) {
+            continue;
         }
+        if !backup_written {
+            crate::utils::path_guard::atomic_write(&safe_backup, &original_bytes)
+                .with_context(|| format!("writing backup {}", safe_backup.display()))?;
+            *backup_origin = Some(original_bytes.clone());
+            backup_written = true;
+        }
+        match pubspec_editor::add_dependency(&safe_pubspec, dep, version) {
+            Ok(()) => {
+                logger::success(&format!(
+                    "Added dependency \"{dep}: {version}\" to pubspec.yaml."
+                ));
+            }
+            Err(e) => {
+                first_err = Some(e.context(format!("could not add dependency {dep}")));
+                break;
+            }
+        }
+    }
+    if backup_written {
+        // pubspec_editor::add_dependency rewrites pubspec.yaml.bak on every call;
+        // restore the pre-command bytes so adding 2+ deps never clobbers the original backup.
+        crate::utils::path_guard::atomic_write(&safe_backup, &original_bytes)
+            .with_context(|| format!("writing backup {}", safe_backup.display()))?;
+    }
+    if let Some(err) = first_err {
+        return Err(err);
     }
     Ok(())
 }
@@ -1116,15 +1342,11 @@ fn resolve_meta_conflict(
     let mode_prefix = if overwrite { "overwrite" } else { "auto" };
 
     if current_local_hash == meta.local_hash {
-        if meta.registry_hash == expected_hash && local_clean == rewritten_content {
+        if meta.registry_hash == expected_hash {
             logger::stdout(&format!("  - {local_file_name} is already up-to-date."));
             return Ok((false, OperationStatus::UpToDate));
         }
-        let reason = if meta.registry_hash == expected_hash {
-            "updated content generated"
-        } else {
-            "not modified locally"
-        };
+        let reason = "not modified locally";
         if auto_yes || overwrite {
             logger::stdout(&format!(
                 "[{mode_prefix}] Overwriting {local_file_name} ({reason})"
@@ -1244,14 +1466,14 @@ fn resolve_meta_conflict_dry(
     meta: &import_rewriter::JustUIMetadata,
     local_file_name: &str,
     expected_hash: &str,
-    rewritten_content: &str,
+    auto_yes: bool,
     overwrite: bool,
 ) -> (bool, bool, String, OperationStatus) {
     let local_clean = import_rewriter::strip_metadata(local_content);
     let current_local_hash = sha256_hex(local_clean.as_bytes());
 
     if current_local_hash == meta.local_hash {
-        if meta.registry_hash == expected_hash && local_clean == rewritten_content {
+        if meta.registry_hash == expected_hash {
             logger::stdout(&format!(
                 "  [dry-run] Already up-to-date: {local_file_name}"
             ));
@@ -1278,6 +1500,16 @@ fn resolve_meta_conflict_dry(
             false,
             local_clean,
             OperationStatus::SkippedLocalCustomization,
+        )
+    } else if auto_yes {
+        logger::stdout(&format!(
+            "  [dry-run] Skipped (modified locally): {local_file_name}"
+        ));
+        (
+            false,
+            false,
+            local_clean,
+            OperationStatus::ConflictResolvedSkip,
         )
     } else {
         (
@@ -1329,8 +1561,8 @@ fn resolve_conflict_dry(
     target_path: &std::path::Path,
     local_file_name: &str,
     expected_hash: &str,
-    rewritten_content: &str,
-    _auto_yes: bool,
+    _rewritten_content: &str,
+    auto_yes: bool,
     overwrite: bool,
 ) -> Result<(bool, bool, String, OperationStatus)> {
     let raw = std::fs::read_to_string(target_path)
@@ -1343,7 +1575,7 @@ fn resolve_conflict_dry(
             &meta,
             local_file_name,
             expected_hash,
-            rewritten_content,
+            auto_yes,
             overwrite,
         )
     } else {
@@ -1388,12 +1620,18 @@ pub fn sha256_hex(data: &[u8]) -> String {
     hex::encode(hasher.finalize())
 }
 
+static THEME_CLASS_REGEX: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+    Regex::new(r"class\s+(?:const\s+)?([A-Za-z0-9_]+Theme(?:Data)?)")
+        .expect("invariant: theme class regex is valid")
+});
+
 fn extract_theme_class_name(content: &str) -> Option<String> {
     if !content.contains("extends ThemeExtension") {
         return None;
     }
-    let re = Regex::new(r"class\s+(?:const\s+)?([A-Za-z0-9_]+Theme(?:Data)?)").unwrap();
-    re.captures(content).map(|cap| cap[1].to_string())
+    THEME_CLASS_REGEX
+        .captures(content)
+        .map(|cap| cap[1].to_string())
 }
 
 #[cfg(test)]

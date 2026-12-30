@@ -1,0 +1,7 @@
+---
+source: packages/cli/src/commands/diff_tests.rs
+expression: rendered
+---
+
+--- Line-by-line diff for just_button.dart ---
++ [Line 3]   final bool disabled;
