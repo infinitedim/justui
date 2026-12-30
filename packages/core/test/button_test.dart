@@ -1093,5 +1093,104 @@ void main() {
         equals(const BorderRadius.all(Radius.circular(20))),
       );
     });
+
+    testWidgets(
+      'Long label with icons does not overflow and full 48x48 box is tappable',
+      (WidgetTester tester) async {
+        int taps = 0;
+        int iconTaps = 0;
+        await tester.pumpWidget(
+          buildTestApp(
+            Column(
+              mainAxisSize: .min,
+              children: <Widget>[
+                SizedBox(
+                  width: 140.0,
+                  child: JustButton(
+                    label: 'Very long button label that should ellipsize',
+                    leading: const Icon(Icons.star),
+                    trailing: const Icon(Icons.arrow_forward),
+                    onPressed: () {},
+                  ),
+                ),
+                JustButton(
+                  key: const ValueKey<String>('xs-btn'),
+                  label: 'Go',
+                  size: .xs,
+                  onPressed: () => taps++,
+                ),
+                JustIconButton(
+                  key: const ValueKey<String>('xs-icon'),
+                  icon: const Icon(Icons.add),
+                  tooltip: 'Add',
+                  size: .xs,
+                  onPressed: () => iconTaps++,
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+
+        // Tap near the outer corner of the 48x48 touch target.
+        final Rect btnRect = tester.getRect(
+          find.byKey(const ValueKey<String>('xs-btn')),
+        );
+        await tester.tapAt(btnRect.topLeft + const Offset(2.0, 2.0));
+        await tester.pump();
+        expect(taps, 1);
+
+        final Rect iconRect = tester.getRect(
+          find.byKey(const ValueKey<String>('xs-icon')),
+        );
+        await tester.tapAt(iconRect.topLeft + const Offset(2.0, 2.0));
+        await tester.pump();
+        expect(iconTaps, 1);
+      },
+    );
+
+    testWidgets(
+      'JustButtonGroup overlaps by containerBorderWidth and flips RTL corners',
+      (WidgetTester tester) async {
+        final JustThemeData neo = JustThemeData.neobrutalismLight;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: .rtl,
+              child: JustThemeProvider(
+                lightTheme: neo,
+                child: Scaffold(
+                  body: Center(
+                    child: JustButtonGroup(
+                      children: <JustButton>[
+                        JustButton(label: 'First', onPressed: () {}),
+                        JustButton(label: 'Second', onPressed: () {}),
+                        JustButton(label: 'Third', onPressed: () {}),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final List<Transform> transforms = tester
+            .widgetList<Transform>(
+              find.descendant(
+                of: find.byType(JustButtonGroup),
+                matching: find.byWidgetPredicate(
+                  (Widget w) =>
+                      w is Transform && w.child is JustButtonGroupInfo,
+                ),
+              ),
+            )
+            .toList();
+        expect(transforms.length, 2);
+        expect(transforms[0].transform.getTranslation().x, 2.5);
+        expect(transforms[1].transform.getTranslation().x, 5.0);
+      },
+    );
   });
 }

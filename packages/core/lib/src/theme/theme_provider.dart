@@ -234,7 +234,13 @@ class JustThemeProviderState extends State<JustThemeProvider>
 
   /// Toggles between light and dark themes.
   void toggleTheme() {
-    setThemeMode(_themeMode == .light ? .dark : .light);
+    final bool isCurrentlyDark = switch (_themeMode) {
+      .dark => true,
+      .light => false,
+      .system =>
+        WidgetsBinding.instance.platformDispatcher.platformBrightness == .dark,
+    };
+    setThemeMode(isCurrentlyDark ? .light : .dark);
   }
 
   /// Replaces the active light/dark themes dynamically.

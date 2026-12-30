@@ -132,7 +132,7 @@ class const JustAvatar({
     // Resolve shape border radius
     final BorderRadius borderRadius = shape == .circle
         ? .all(radius.full)
-        : .all(radius.xl);
+        : presetTokens.resolveBorderRadius(radius);
 
     // Resolve colors & overrides
     final String initials = _generateInitials(name);
@@ -149,6 +149,11 @@ class const JustAvatar({
         style?.borderColor ??
         border?.color ??
         presetTokens.resolveContainerBorderColor(colors);
+    final double innerDiameter = math.max(0.0, diameter - borderWidth * 2);
+    final BorderRadius innerRadius = _deflateBorderRadius(
+      borderRadius,
+      borderWidth,
+    );
 
     // Build core content: Network Image -> Initials -> Icon
     Widget content;
@@ -156,20 +161,20 @@ class const JustAvatar({
       content = Image.network(
         imageUrl!,
         fit: .cover,
-        width: diameter,
-        height: diameter,
+        width: innerDiameter,
+        height: innerDiameter,
         errorBuilder: (_, _, _) =>
-            _buildFallback(initials, fg, diameter, fontSize),
+            _buildFallback(initials, fg, innerDiameter, fontSize),
         loadingBuilder: (_, Widget child, ImageChunkEvent? progress) {
           if (progress == null) return child;
-          return _buildFallback(initials, fg, diameter, fontSize);
+          return _buildFallback(initials, fg, innerDiameter, fontSize);
         },
       );
     } else {
-      content = _buildFallback(initials, fg, diameter, fontSize);
+      content = _buildFallback(initials, fg, innerDiameter, fontSize);
     }
 
-    // Wrap with clip to follow shape radius boundaries
+    // Wrap with clip to follow inner shape radius boundaries inside the border
     Widget avatarBody = Container(
       width: diameter,
       height: diameter,
@@ -180,7 +185,7 @@ class const JustAvatar({
             ? .all(color: borderColor, width: borderWidth)
             : null,
       ),
-      child: ClipRRect(borderRadius: borderRadius, child: content),
+      child: ClipRRect(borderRadius: innerRadius, child: content),
     );
 
     // Wrap with status indicator if present
@@ -192,8 +197,8 @@ class const JustAvatar({
           clipBehavior: .none,
           children: <Widget>[
             avatarBody,
-            Positioned(
-              right: 0.0,
+            PositionedDirectional(
+              end: 0.0,
               bottom: 0.0,
               child: Semantics(
                 label: statusDot!.name,
@@ -279,6 +284,18 @@ class const JustAvatar({
       ),
     );
   }
+}
+
+BorderRadius _deflateBorderRadius(BorderRadius radius, double delta) {
+  if (delta <= 0.0) return radius;
+  Radius shrink(Radius r) =>
+      .elliptical(math.max(0.0, r.x - delta), math.max(0.0, r.y - delta));
+  return .only(
+    topLeft: shrink(radius.topLeft),
+    topRight: shrink(radius.topRight),
+    bottomLeft: shrink(radius.bottomLeft),
+    bottomRight: shrink(radius.bottomRight),
+  );
 }
 
 class const _PresencePainter({

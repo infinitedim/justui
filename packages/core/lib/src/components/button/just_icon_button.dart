@@ -101,81 +101,80 @@ class JustIconButton extends StatelessWidget {
           minHeight: needsMinTargetSize ? 48.0 : sizeDimension,
           minWidth: needsMinTargetSize ? 48.0 : sizeDimension,
         ),
-        child: Center(
-          widthFactor: 1.0,
-          heightFactor: 1.0,
-          child: JustPressable(
-            enabled: isInteractive,
-            onTap: onPressed == null
-                ? null
-                : () {
-                    if (finalEnableHaptic) {
-                      HapticFeedback.lightImpact();
-                    }
-                    onPressed?.call();
-                  },
-            builder: (BuildContext context, JustInteractionState state) {
-              final bool isHovered = state.isHovered;
-              final bool isPressed = state.isPressed;
-              final JustButtonColors resolved = resolveJustButtonColors(
-                variant: variant,
-                colors: colors,
-                presetTokens: presetTokens,
-                isInteractive: isInteractive,
-                isPressed: isPressed,
-                isHovered: isHovered,
+        child: JustPressable(
+          enabled: isInteractive,
+          onTap: onPressed == null
+              ? null
+              : () {
+                  if (finalEnableHaptic) {
+                    HapticFeedback.lightImpact();
+                  }
+                  onPressed?.call();
+                },
+          builder: (BuildContext context, JustInteractionState state) {
+            final bool isHovered = state.isHovered;
+            final bool isPressed = state.isPressed;
+            final JustButtonColors resolved = resolveJustButtonColors(
+              variant: variant,
+              colors: colors,
+              presetTokens: presetTokens,
+              isInteractive: isInteractive,
+              isPressed: isPressed,
+              isHovered: isHovered,
+            );
+            final Color bg = resolved.bg;
+            final Color text = resolved.text;
+            final Color border = resolved.border;
+
+            final Color finalBg =
+                style?.backgroundColor ?? themeStyle?.backgroundColor ?? bg;
+            final Color finalFg =
+                style?.foregroundColor ?? themeStyle?.foregroundColor ?? text;
+            final Color finalBorder =
+                style?.borderColor ?? themeStyle?.borderColor ?? border;
+            final BorderRadius resolvedRadius =
+                style?.borderRadius ??
+                themeStyle?.borderRadius ??
+                defaultRadius;
+
+            Widget content;
+            if (isLoading) {
+              content = JustProgressSpinner(
+                size: iconSize,
+                color: finalFg,
+                excludeSemantics: true,
               );
-              final Color bg = resolved.bg;
-              final Color text = resolved.text;
-              final Color border = resolved.border;
-
-              final Color finalBg =
-                  style?.backgroundColor ?? themeStyle?.backgroundColor ?? bg;
-              final Color finalFg =
-                  style?.foregroundColor ?? themeStyle?.foregroundColor ?? text;
-              final Color finalBorder =
-                  style?.borderColor ?? themeStyle?.borderColor ?? border;
-              final BorderRadius resolvedRadius =
-                  style?.borderRadius ??
-                  themeStyle?.borderRadius ??
-                  defaultRadius;
-
-              Widget content;
-              if (isLoading) {
-                content = JustProgressSpinner(
-                  size: iconSize,
-                  color: finalFg,
-                  excludeSemantics: true,
-                );
-              } else {
-                content = IconTheme.merge(
-                  data: IconThemeData(size: iconSize, color: finalFg),
-                  child: icon,
-                );
-              }
-
-              final bool raised =
-                  presetTokens.primaryEmphasis == .elevatedSurface;
-              final double? elevation =
-                  style?.elevation ?? themeStyle?.elevation;
-              final List<BoxShadow> baseShadows = resolveJustButtonBaseShadows(
-                variant: variant,
-                colors: colors,
-                shadows: shadows,
-                presetTokens: presetTokens,
-                elevation: elevation,
-                isInteractive: isInteractive,
+            } else {
+              content = IconTheme.merge(
+                data: IconThemeData(size: iconSize, color: finalFg),
+                child: icon,
               );
-              final Offset pressOffset = baseShadows.isEmpty
-                  ? .zero
-                  : baseShadows.last.offset;
-              final List<BoxShadow> resolvedShadows = presetTokens
-                  .resolvePressedShadows(baseShadows, isPressed: isPressed);
-              final double finalBorderWidth = presetTokens.containerBorderWidth;
-              final bool paintOutside =
-                  finalBg.a < 1 && resolvedShadows.isNotEmpty;
+            }
 
-              return presetTokens.buildPressEffect(
+            final bool raised =
+                presetTokens.primaryEmphasis == .elevatedSurface;
+            final double? elevation = style?.elevation ?? themeStyle?.elevation;
+            final List<BoxShadow> baseShadows = resolveJustButtonBaseShadows(
+              variant: variant,
+              colors: colors,
+              shadows: shadows,
+              presetTokens: presetTokens,
+              elevation: elevation,
+              isInteractive: isInteractive,
+            );
+            final Offset pressOffset = baseShadows.isEmpty
+                ? .zero
+                : baseShadows.last.offset;
+            final List<BoxShadow> resolvedShadows = presetTokens
+                .resolvePressedShadows(baseShadows, isPressed: isPressed);
+            final double finalBorderWidth = presetTokens.containerBorderWidth;
+            final bool paintOutside =
+                finalBg.a < 1 && resolvedShadows.isNotEmpty;
+
+            return Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: presetTokens.buildPressEffect(
                 isPressed: isPressed,
                 animations: animations,
                 customOffset: pressOffset,
@@ -211,9 +210,9 @@ class JustIconButton extends StatelessWidget {
                     ),
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

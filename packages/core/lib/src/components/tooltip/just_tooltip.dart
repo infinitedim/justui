@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show KeyDownEvent;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart'
-    show JustColorScheme, JustMotionProfile;
+    show JustColorScheme, JustDuration, JustMotionProfile;
 
 import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
@@ -140,7 +141,7 @@ class const JustTooltip({
   final bool triggerOnHover = true,
   final bool triggerOnLongPress = true,
   final Duration showDelay = .zero,
-  final Duration hideDelay = const Duration(milliseconds: 150),
+  final Duration hideDelay = JustDuration.fast,
   final JustTooltipStyle? style,
   final bool showArrow = false,
   final OverlayPortalController? controller,
@@ -163,6 +164,7 @@ class _JustTooltipState extends State<JustTooltip>
   Timer? _showTimer;
   Timer? _hideTimer;
   bool _isHovered = false;
+  bool _isBubbleHovered = false;
   bool _isFocused = false;
   bool _isLongPressed = false;
 
@@ -172,7 +174,7 @@ class _JustTooltipState extends State<JustTooltip>
     _overlayController = widget.controller ?? OverlayPortalController();
     _localAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 150),
+      duration: JustDuration.fast,
     );
     _focusNode.addListener(_onFocusChanged);
     FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
@@ -190,13 +192,18 @@ class _JustTooltipState extends State<JustTooltip>
         (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     _localAnimController.duration = disableAnimations
         ? .zero
-        : (motion?.fast ?? const Duration(milliseconds: 150));
+        : (motion?.fast ?? JustDuration.fast);
   }
 
   @override
   void didUpdateWidget(covariant JustTooltip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != oldWidget.controller) {
+      _showTimer?.cancel();
+      _hideTimer?.cancel();
+      if (_overlayController.isShowing) {
+        _overlayController.hide();
+      }
       _overlayController = widget.controller ?? OverlayPortalController();
     }
   }
@@ -225,7 +232,7 @@ class _JustTooltipState extends State<JustTooltip>
   }
 
   void _updateTooltipVisibility() {
-    if (_isHovered || _isFocused || _isLongPressed) {
+    if (_isHovered || _isBubbleHovered || _isFocused || _isLongPressed) {
       _showTooltip();
     } else {
       _hideTooltip();
@@ -251,7 +258,11 @@ class _JustTooltipState extends State<JustTooltip>
     _hideTimer = Timer(widget.hideDelay, () {
       if (mounted) {
         _animController.reverse().then((_) {
-          if (mounted && !_isHovered && !_isFocused && !_isLongPressed) {
+          if (mounted &&
+              !_isHovered &&
+              !_isBubbleHovered &&
+              !_isFocused &&
+              !_isLongPressed) {
             _overlayController.hide();
           }
         });
@@ -259,8 +270,19 @@ class _JustTooltipState extends State<JustTooltip>
     });
   }
 
-  TooltipPosition _resolvePosition(Size screenSize, Rect childRect) {
+  TooltipPosition _resolvePosition(
+    Size screenSize,
+    Rect childRect,
+    TextDirection textDirection,
+  ) {
     if (widget.preferredPosition != .auto) {
+      if (textDirection == .rtl) {
+        return switch (widget.preferredPosition) {
+          .left => .right,
+          .right => .left,
+          _ => widget.preferredPosition,
+        };
+      }
       return widget.preferredPosition;
     }
 
@@ -287,9 +309,13 @@ class _JustTooltipState extends State<JustTooltip>
         if (event is KeyDownEvent &&
             event.logicalKey == .escape &&
             _overlayController.isShowing) {
+          _showTimer?.cancel();
+          _hideTimer?.cancel();
           _isHovered = false;
+          _isBubbleHovered = false;
           _isFocused = false;
           _isLongPressed = false;
+          _animController.value = 0.0;
           _overlayController.hide();
           return .handled;
         }
@@ -336,41 +362,17 @@ class _JustTooltipState extends State<JustTooltip>
         );
         final Size childSize = info.childSize;
         final Rect childRect = targetOffset & childSize;
-        final Size screenSize = MediaQuery.of(context).size;
+        final Size screenSize = MediaQuery.sizeOf(context);
+        final TextDirection textDirection = Directionality.of(context);
+        final double margin = context.justSpacing.xs;
 
         final TooltipPosition resolvedPos = _resolvePosition(
           screenSize,
           childRect,
+          textDirection,
         );
 
-        double left = 0.0;
-        double top = 0.0;
-        const double gap = 6.0;
-
-        switch (resolvedPos) {
-          case .top:
-            left = childRect.left + (childRect.width / 2);
-            top = childRect.top - gap;
-            break;
-          case .bottom:
-            left = childRect.left + (childRect.width / 2);
-            top = childRect.bottom + gap;
-            break;
-          case .left:
-            left = childRect.left - gap;
-            top = childRect.top + (childRect.height / 2);
-            break;
-          case .right:
-            left = childRect.right + gap;
-            top = childRect.top + (childRect.height / 2);
-            break;
-          case .auto:
-            left = childRect.left + (childRect.width / 2);
-            top = childRect.top - gap;
-            break;
-        }
-
-        final AnimatedBuilder animatedTooltip = AnimatedBuilder(
+        Widget bubble = AnimatedBuilder(
           animation: _animController,
           builder: (BuildContext context, Widget? child) {
             return Transform.scale(
@@ -384,24 +386,83 @@ class _JustTooltipState extends State<JustTooltip>
           ),
         );
 
-        return Positioned(
-          left: left,
-          top: top,
-          child: FractionalTranslation(
-            translation: switch (resolvedPos) {
-              .top => const Offset(-0.5, -1.0),
-              .bottom => const Offset(-0.5, 0.0),
-              .left => const Offset(-1.0, -0.5),
-              .right => const Offset(0.0, -0.5),
-              .auto => const Offset(-0.5, -1.0),
+        if (widget.triggerOnHover) {
+          bubble = MouseRegion(
+            onEnter: (_) {
+              _isBubbleHovered = true;
+              _updateTooltipVisibility();
             },
-            child: IgnorePointer(
-              child: Semantics(tooltip: widget.message, child: animatedTooltip),
-            ),
+            onExit: (_) {
+              _isBubbleHovered = false;
+              _updateTooltipVisibility();
+            },
+            child: bubble,
+          );
+        }
+
+        return CustomSingleChildLayout(
+          delegate: _TooltipLayoutDelegate(
+            targetRect: childRect,
+            position: resolvedPos,
+            gap: 6.0,
+            margin: margin,
           ),
+          child: bubble,
         );
       },
       child: Semantics(tooltip: widget.message, child: target),
     );
+  }
+}
+
+class _TooltipLayoutDelegate extends SingleChildLayoutDelegate {
+  final Rect targetRect;
+  final TooltipPosition position;
+  final double gap;
+  final double margin;
+
+  const _TooltipLayoutDelegate({
+    required this.targetRect,
+    required this.position,
+    required this.gap,
+    required this.margin,
+  });
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final double maxW = math.max(0.0, constraints.maxWidth - margin * 2);
+    final double maxH = math.max(0.0, constraints.maxHeight - margin * 2);
+    return BoxConstraints(maxWidth: maxW, maxHeight: maxH);
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final double rawX = switch (position) {
+      .top ||
+      .bottom ||
+      .auto => targetRect.left + (targetRect.width - childSize.width) / 2,
+      .left => targetRect.left - gap - childSize.width,
+      .right => targetRect.right + gap,
+    };
+    final double rawY = switch (position) {
+      .top || .auto => targetRect.top - gap - childSize.height,
+      .bottom => targetRect.bottom + gap,
+      .left ||
+      .right => targetRect.top + (targetRect.height - childSize.height) / 2,
+    };
+    final double maxX = math.max(margin, size.width - childSize.width - margin);
+    final double maxY = math.max(
+      margin,
+      size.height - childSize.height - margin,
+    );
+    return Offset(rawX.clamp(margin, maxX), rawY.clamp(margin, maxY));
+  }
+
+  @override
+  bool shouldRelayout(covariant _TooltipLayoutDelegate oldDelegate) {
+    return targetRect != oldDelegate.targetRect ||
+        position != oldDelegate.position ||
+        gap != oldDelegate.gap ||
+        margin != oldDelegate.margin;
   }
 }

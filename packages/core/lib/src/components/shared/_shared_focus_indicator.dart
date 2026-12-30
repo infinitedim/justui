@@ -20,9 +20,11 @@ class const FocusIndicator({
     final JustColorScheme colors = context.justColors;
     final JustMotionProfile animations = context.justMotion;
     final JustPresetTokens presetTokens = context.justPresetTokens;
-    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final bool disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    final double strokeWidth = MediaQuery.highContrastOf(context)
+    final double strokeWidth =
+        (MediaQuery.maybeHighContrastOf(context) ?? false)
         ? 3.0
         : presetTokens.focusRingWidth;
 

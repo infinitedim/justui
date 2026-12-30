@@ -852,5 +852,66 @@ void main() {
         expect(find.text('Unbounded Custom'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Neobrutalism dark mode keeps 2.5px textPrimary border and dialog scrolls tall content',
+      (WidgetTester tester) async {
+        final JustThemeData neoDark = JustThemeData.neobrutalismDark;
+        final JustDialogController controller = JustDialogController();
+        await tester.pumpWidget(
+          JustThemeProvider(
+            darkTheme: neoDark,
+            initialThemeMode: .dark,
+            child: MaterialApp(
+              home: MediaQuery(
+                data: const MediaQueryData(size: Size(400, 400)),
+                child: JustDialogScope(
+                  controller: controller,
+                  child: const Scaffold(body: Text('Behind Dialog')),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        unawaited(
+          controller.show<void>(
+            content: const SizedBox(height: 900, child: Text('Tall Dialog')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.ancestor(
+            of: find.byType(ModalBarrier),
+            matching: find.byType(BlockSemantics),
+          ),
+          findsWidgets,
+        );
+        expect(find.byType(SingleChildScrollView), findsOneWidget);
+        final FocusScopeNode scopeNode = FocusScope.of(
+          tester.element(find.text('Tall Dialog')),
+        );
+        expect(
+          scopeNode.traversalEdgeBehavior,
+          TraversalEdgeBehavior.closedLoop,
+        );
+
+        final BoxDecoration deco =
+            surfaceContainer(tester).decoration! as BoxDecoration;
+        expect(
+          deco.border,
+          Border.all(
+            color: neoDark.colors.textPrimary,
+            width: neoDark.presetTokens.containerBorderWidth,
+          ),
+        );
+
+        controller.dispose();
+        expect(controller.isVisible, isFalse);
+        await tester.pump();
+      },
+    );
   });
 }

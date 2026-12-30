@@ -501,5 +501,160 @@ void main() {
         expect(tooltipFocus.skipTraversal, isTrue);
       },
     );
+
+    testWidgets(
+      'JustTooltip is hoverable, clamps to viewport, avoids duplicate tooltip semantics, and resets on Escape',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        final FocusNode childNode = FocusNode();
+        addTearDown(childNode.dispose);
+        try {
+          await tester.pumpWidget(
+            JustThemeProvider(
+              lightTheme: .light,
+              child: MaterialApp(
+                home: Scaffold(
+                  body: Align(
+                    alignment: .topRight,
+                    child: JustTooltip(
+                      message: 'A very long tooltip label near the edge',
+                      showDelay: .zero,
+                      hideDelay: const Duration(milliseconds: 200),
+                      child: Focus(
+                        focusNode: childNode,
+                        child: const SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Text('Edge'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          final TestGesture mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer();
+          addTearDown(mouse.removePointer);
+
+          await mouse.moveTo(tester.getCenter(find.text('Edge')));
+          await tester.pumpAndSettle();
+          expect(find.byType(JustTooltipBubble), findsOneWidget);
+
+          final Rect bubbleRect = tester.getRect(
+            find.byType(JustTooltipBubble),
+          );
+          expect(bubbleRect.left, greaterThanOrEqualTo(0.0));
+          expect(bubbleRect.right, lessThanOrEqualTo(360.0));
+          expect(bubbleRect.top, greaterThanOrEqualTo(0.0));
+          expect(bubbleRect.bottom, lessThanOrEqualTo(200.0));
+
+          // Moving onto the bubble keeps it open (WCAG 1.4.13).
+          await mouse.moveTo(bubbleRect.center);
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pumpAndSettle();
+          expect(find.byType(JustTooltipBubble), findsOneWidget);
+
+          // No duplicate Semantics(tooltip: ...) wrapping the overlay bubble.
+          final Finder bubbleTooltipSemantics = find.ancestor(
+            of: find.byType(JustTooltipBubble),
+            matching: find.byWidgetPredicate(
+              (Widget w) =>
+                  w is Semantics &&
+                  w.properties.tooltip ==
+                      'A very long tooltip label near the edge',
+            ),
+          );
+          expect(bubbleTooltipSemantics, findsNothing);
+
+          // Escape hides and resets animation value to 0.
+          childNode.requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pump();
+          expect(find.byType(JustTooltipBubble), findsNothing);
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'JustToastController stacks without overlap, bounds width on 360px, pauses on hover, and uses preset shadow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final JustToastController controller = JustToastController(
+          position: .bottomLeft,
+          limit: 3,
+        );
+        await tester.pumpWidget(
+          JustThemeProvider(
+            lightTheme: JustThemeData.neobrutalismLight,
+            child: MaterialApp(
+              home: JustToastScope(
+                controller: controller,
+                child: const Scaffold(body: SizedBox.shrink()),
+              ),
+            ),
+          ),
+        );
+
+        controller.show(
+          message: 'First multi-line toast message that wraps across lines',
+          description: 'Extra description line to push height past 56px.',
+          duration: const Duration(seconds: 3),
+        );
+        controller.show(
+          message: 'Second toast',
+          duration: const Duration(seconds: 3),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final Finder surfaces = find.byType(JustToastSurface);
+        expect(surfaces, findsNWidgets(2));
+        final Rect firstRect = tester.getRect(surfaces.at(0));
+        final Rect secondRect = tester.getRect(surfaces.at(1));
+        expect(firstRect.right, lessThanOrEqualTo(360.0));
+        expect(secondRect.right, lessThanOrEqualTo(360.0));
+        expect(firstRect.bottom, lessThanOrEqualTo(secondRect.top));
+
+        // Pause auto-dismiss timer while hovered.
+        final TestGesture mouse = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await mouse.addPointer();
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(secondRect.center);
+        await tester.pump(const Duration(seconds: 4));
+        expect(find.text('Second toast'), findsOneWidget);
+
+        final BoxDecoration box = _findBoxDecoration(
+          tester,
+          scope: surfaces.first,
+        );
+        expect(
+          box.boxShadow,
+          equals(JustThemeData.neobrutalismLight.shadows.md),
+        );
+
+        controller.dispose();
+        expect(controller.isVisible, isFalse);
+        await tester.pump();
+      },
+    );
   });
 }
