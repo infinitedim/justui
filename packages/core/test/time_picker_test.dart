@@ -2178,5 +2178,40 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'JustTimePicker hides open dropdown safely when switching variant to modal',
+      (WidgetTester tester) async {
+        JustTimePickerVariant variant = .dropdown;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuterState = setState;
+              return buildTestApp(
+                JustTimePicker(
+                  variant: variant,
+                  value: const JustTimeOfDay(hour: 10, minute: 0),
+                  onChanged: (_) {},
+                ),
+              );
+            },
+          ),
+        );
+
+        await tester.tap(find.text('10:00 AM'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TimePickerDial), findsOneWidget);
+
+        setOuterState(() {
+          variant = .modal;
+        });
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TimePickerDial), findsNothing);
+      },
+    );
   });
 }

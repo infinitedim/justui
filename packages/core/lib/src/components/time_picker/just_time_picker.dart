@@ -320,7 +320,12 @@ class _JustTimePickerState extends State<JustTimePicker> {
         widget.variant != .dropdown &&
         widget.variant != .responsive &&
         _overlayController.isShowing) {
-      _overlayController.hide();
+      final OverlayPortalController controller = _overlayController;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && controller.isShowing) {
+          controller.hide();
+        }
+      });
     }
   }
 

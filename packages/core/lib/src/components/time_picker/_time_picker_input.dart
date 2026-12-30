@@ -318,12 +318,12 @@ class _TimePickerInputState extends State<TimePickerInput> {
           builder: (BuildContext context, BoxConstraints constraints) {
             final double maxFieldWidth = constraints.maxWidth.isFinite
                 ? ((constraints.maxWidth - spacing.xs * 2 - 20.0) / 2).clamp(
-                    64.0,
                     112.0,
+                    160.0,
                   )
-                : 112.0;
-            final double fieldWidth = (80.0 * textScale).clamp(
-              64.0,
+                : 160.0;
+            final double fieldWidth = (116.0 * textScale).clamp(
+              112.0,
               maxFieldWidth,
             );
 
@@ -333,9 +333,11 @@ class _TimePickerInputState extends State<TimePickerInput> {
               spacing: spacing.sm,
               runSpacing: spacing.sm,
               children: <Widget>[
-                Row(
-                  mainAxisSize: .min,
+                Wrap(
+                  alignment: .center,
                   crossAxisAlignment: .center,
+                  spacing: spacing.xs,
+                  runSpacing: spacing.sm,
                   children: <Widget>[
                     SizedBox(
                       width: fieldWidth,

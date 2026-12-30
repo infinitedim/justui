@@ -640,5 +640,40 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'JustDatePicker hides open dropdown safely when switching variant to modal',
+      (WidgetTester tester) async {
+        JustDatePickerVariant variant = .dropdown;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuterState = setState;
+              return buildTestApp(
+                JustDatePicker(
+                  variant: variant,
+                  value: DateTime(2026, 8, 15),
+                  onChanged: (_) {},
+                ),
+              );
+            },
+          ),
+        );
+
+        await tester.tap(find.text('15 Aug 2026'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DatePickerCalendar), findsOneWidget);
+
+        setOuterState(() {
+          variant = .modal;
+        });
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(DatePickerCalendar), findsNothing);
+      },
+    );
   });
 }
