@@ -13,7 +13,32 @@ use crate::registry::RegistryIndex;
 use crate::utils::import_rewriter;
 use crossterm::event::{Event, KeyCode};
 use ratatui::backend::TestBackend;
-use std::collections::HashMap;
+use ratatui::widgets::ListState;
+use std::collections::{HashMap, HashSet};
+
+struct TestTrustConfigGuard;
+
+impl TestTrustConfigGuard {
+    fn new(dir: &Path) -> Self {
+        trust_store::set_test_config_dir(Some(dir.to_path_buf()));
+        Self
+    }
+}
+
+impl Drop for TestTrustConfigGuard {
+    fn drop(&mut self) {
+        trust_store::set_test_config_dir(None);
+    }
+}
+
+fn buffer_text(backend: &TestBackend) -> String {
+    backend
+        .buffer()
+        .content()
+        .iter()
+        .map(ratatui::buffer::Cell::symbol)
+        .collect()
+}
 
 #[test]
 fn test_handle_key_code_normal_and_search_modes() {
@@ -421,6 +446,8 @@ fn test_run_interactive_tui_mock() {
 
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
+    let _cfg = TestTrustConfigGuard::new(&temp_dir.path().join("user-config"));
+    let _trust = trust_store::TestTrustGuard::new();
     let reg_dir = temp_dir.path().join("registry");
     std::fs::create_dir_all(&reg_dir).unwrap();
     let file_content = "// button source";
@@ -515,7 +542,9 @@ fn test_run_interactive_tui_mock() {
         &mut dummy_guard,
     );
 
-    assert!(result.is_ok());
+    assert!(temp_dir.path().join("button/just_button.dart").exists());
+    let err = result.unwrap_err();
+    assert!(err.to_string().contains("invalid_comp"));
 }
 
 #[test]
@@ -643,9 +672,11 @@ fn test_get_component_status_matrix() {
     );
 
     // Temporary directory for file checks
+    let _lock = crate::utils::lock_test_mutex();
     let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
     let config_installed = JustUIConfig {
-        components_dir: temp_dir.path().to_string_lossy().to_string(),
+        components_dir: ".".to_string(),
         ..Default::default()
     };
 
@@ -722,9 +753,11 @@ fn test_get_component_status_uses_metadata_header_not_raw_registry_hash() {
     // written to disk, so the on-disk content never matches the registry's
     // raw checksum even when nothing has been modified by the user since
     // install. Only the `justui-meta` header's hashes should decide status.
+    let _lock = crate::utils::lock_test_mutex();
     let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
     let config = JustUIConfig {
-        components_dir: temp_dir.path().to_string_lossy().to_string(),
+        components_dir: ".".to_string(),
         ..Default::default()
     };
 
@@ -802,12 +835,22 @@ fn test_run_command_execution() {
     std::fs::write(&config_file, config_yaml).unwrap();
 
     let _guard = crate::utils::set_dir(temp_dir.path());
+    let _cfg = TestTrustConfigGuard::new(&temp_dir.path().join("user-config"));
+    trust_store::set_trust_registry_flag(false);
+
+    let untrusted_err = run(None, true).unwrap_err();
+    assert!(matches!(
+        untrusted_err.downcast_ref::<crate::errors::CliError>(),
+        Some(crate::errors::CliError::Usage(_))
+    ));
+
+    let _trust = trust_store::TestTrustGuard::new();
 
     // 1. JSON output
     assert!(run(None, true).is_ok());
 
-    // 2. Category filter JSON output
-    assert!(run(Some("primitive".to_string()), true).is_ok());
+    // 2. Category filter JSON output (case-insensitive)
+    assert!(run(Some("PRIMITIVE".to_string()), true).is_ok());
 
     // 3. Non-existent category
     assert!(run(Some("nonexistent".to_string()), false).is_ok());
@@ -920,6 +963,8 @@ fn test_bulk_installation_flow_with_shared_deps() {
 
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
+    let _cfg = TestTrustConfigGuard::new(&temp_dir.path().join("user-config"));
+    let _trust = trust_store::TestTrustGuard::new();
     let reg_dir = temp_dir.path().join("registry");
     std::fs::create_dir_all(&reg_dir).unwrap();
 
@@ -1038,4 +1083,256 @@ fn test_bulk_installation_flow_with_shared_deps() {
     );
 
     assert!(result.is_ok());
+    assert!(temp_dir.path().join("button/just_button.dart").exists());
+    assert!(temp_dir.path().join("card/just_card.dart").exists());
+    assert!(temp_dir.path().join("just_pressable.dart").exists());
+}
+
+#[test]
+fn test_draw_ui_sanitizes_control_chars_and_uses_preset_dep_files() {
+    let _lock = crate::utils::lock_test_mutex();
+    logger::init(false, 0, true);
+    let backend = TestBackend::new(120, 30);
+    let mut terminal = Terminal::new(backend).unwrap();
+
+    let helper = RegistryComponent {
+        name: "helper".to_string(),
+        version: "1.0.0".to_string(),
+        description: "Helper\x1b[31m\nline".to_string(),
+        category: "util".to_string(),
+        internal: false,
+        supported_presets: vec!["default".to_string()],
+        registry_dependencies: vec![],
+        pub_dependencies: HashMap::new(),
+        files: HashMap::from([(
+            "default".to_string(),
+            vec![crate::registry::RegistryFile {
+                name: "custom_helper.dart".to_string(),
+                path: "helpers/custom\x1b[32m.dart".to_string(),
+                checksum: format!("sha256:{}", sha256_hex(b"// helper")),
+            }],
+        )]),
+    };
+    let widget = RegistryComponent {
+        name: "widget\nname".to_string(),
+        version: "1.0.0".to_string(),
+        description: "Desc\x1b[2Jclean".to_string(),
+        category: "ui".to_string(),
+        internal: false,
+        supported_presets: vec!["default".to_string()],
+        registry_dependencies: vec!["helper".to_string()],
+        pub_dependencies: HashMap::new(),
+        files: HashMap::from([(
+            "default".to_string(),
+            vec![crate::registry::RegistryFile {
+                name: "widget.dart".to_string(),
+                path: "ui/widget.dart".to_string(),
+                checksum: format!("sha256:{}", sha256_hex(b"// widget")),
+            }],
+        )]),
+    };
+    let index = RegistryIndex {
+        version: "1.0.0".to_string(),
+        presets: vec!["default".to_string()],
+        components: vec![widget.clone(), helper.clone()],
+    };
+    let filtered = vec![&widget, &helper];
+    let selected = HashSet::from([widget.name.clone()]);
+    let mut state = ListState::default();
+    state.select(Some(0));
+    let config = JustUIConfig::default();
+
+    terminal
+        .draw(|f| {
+            draw_ui(
+                f,
+                &mut state,
+                "q\x1b[33m",
+                InputMode::Searching,
+                &filtered,
+                &config,
+                &selected,
+                &index,
+            );
+        })
+        .unwrap();
+
+    let rendered = buffer_text(terminal.backend());
+    assert!(!rendered.contains('\x1b'));
+    assert!(rendered.contains("custom_helper.dart"));
+    assert!(!rendered.contains("-> helper.dart"));
+    assert!(rendered.contains(r"\u{1b}[2Jclean"));
+    for cell in terminal.backend().buffer().content() {
+        assert_eq!(cell.fg, ratatui::style::Color::Reset);
+        assert_eq!(cell.bg, ratatui::style::Color::Reset);
+    }
+}
+
+#[test]
+fn test_bulk_install_enforces_trust_deps_and_pub_deps_confirmation() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+    let _cfg = TestTrustConfigGuard::new(&temp_dir.path().join("user-config"));
+    trust_store::set_trust_registry_flag(false);
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(&reg_dir).unwrap();
+    let src = "// widget";
+    std::fs::write(reg_dir.join("widget.dart"), src).unwrap();
+    let config = JustUIConfig {
+        registry_url: reg_dir.to_string_lossy().to_string(),
+        components_dir: "ui".to_string(),
+        tokens_dir: "tokens".to_string(),
+        shared_dir: "ui/shared".to_string(),
+        ..Default::default()
+    };
+
+    let with_pub_dep = RegistryComponent {
+        name: "widget".to_string(),
+        version: "1.0.0".to_string(),
+        description: "Widget".to_string(),
+        category: "primitive".to_string(),
+        internal: false,
+        supported_presets: vec!["default".to_string()],
+        registry_dependencies: vec![],
+        pub_dependencies: HashMap::from([("http".to_string(), "^1.0.0".to_string())]),
+        files: HashMap::from([(
+            "default".to_string(),
+            vec![crate::registry::RegistryFile {
+                name: "widget.dart".to_string(),
+                path: "widget.dart".to_string(),
+                checksum: format!("sha256:{}", sha256_hex(src.as_bytes())),
+            }],
+        )]),
+    };
+
+    let run_once = |index: &RegistryIndex| {
+        let backend = CrosstermBackend::new(Vec::<u8>::new());
+        let options = ratatui::TerminalOptions {
+            viewport: ratatui::Viewport::Fixed(ratatui::layout::Rect::new(0, 0, 80, 24)),
+        };
+        let mut terminal = Terminal::with_options(backend, options).unwrap();
+        let mut events = vec![
+            Event::Key(crossterm::event::KeyEvent::from(KeyCode::Enter)),
+            Event::Key(crossterm::event::KeyEvent::from(KeyCode::Char('q'))),
+        ];
+        let mut dummy_guard = crate::utils::terminal_guard::TerminalGuard::dummy();
+        run_interactive_tui(
+            &mut terminal,
+            || Ok(Some(events.remove(0))),
+            index,
+            &config,
+            &mut dummy_guard,
+        )
+    };
+
+    let index_pub = RegistryIndex {
+        version: "1.0.0".to_string(),
+        presets: vec!["default".to_string()],
+        components: vec![with_pub_dep],
+    };
+    let untrusted_err = run_once(&index_pub).unwrap_err();
+    assert!(matches!(
+        untrusted_err.downcast_ref::<crate::errors::CliError>(),
+        Some(crate::errors::CliError::Usage(_))
+    ));
+    assert!(!temp_dir.path().join("ui/widget/widget.dart").exists());
+
+    let _trust = trust_store::TestTrustGuard::new();
+    std::fs::write("pubspec.yaml", "name: test_app\ndependencies:\n").unwrap();
+    let pub_err = run_once(&index_pub).unwrap_err();
+    assert!(matches!(
+        pub_err.downcast_ref::<crate::errors::CliError>(),
+        Some(crate::errors::CliError::Usage(_))
+    ));
+    assert!(
+        !std::fs::read_to_string("pubspec.yaml")
+            .unwrap()
+            .contains("http")
+    );
+
+    let missing_dep_index = RegistryIndex {
+        version: "1.0.0".to_string(),
+        presets: vec!["default".to_string()],
+        components: vec![RegistryComponent {
+            name: "broken".to_string(),
+            version: "1.0.0".to_string(),
+            description: "Broken".to_string(),
+            category: "primitive".to_string(),
+            internal: false,
+            supported_presets: vec!["default".to_string()],
+            registry_dependencies: vec!["missing_dep".to_string()],
+            pub_dependencies: HashMap::new(),
+            files: HashMap::new(),
+        }],
+    };
+    let dep_err = run_once(&missing_dep_index).unwrap_err();
+    assert!(dep_err.to_string().contains("Dependency resolution error"));
+}
+
+#[test]
+fn test_get_component_status_guards_paths_and_read_errors() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+    let config = JustUIConfig {
+        components_dir: "ui".to_string(),
+        ..Default::default()
+    };
+
+    let escape = RegistryComponent {
+        name: "../escape".to_string(),
+        version: "1.0.0".to_string(),
+        description: String::new(),
+        category: "general".to_string(),
+        internal: false,
+        supported_presets: vec![],
+        registry_dependencies: vec![],
+        pub_dependencies: HashMap::new(),
+        files: HashMap::from([(
+            "default".to_string(),
+            vec![crate::registry::RegistryFile {
+                name: "a.dart".to_string(),
+                path: "a.dart".to_string(),
+                checksum: format!("sha256:{}", sha256_hex(b"a")),
+            }],
+        )]),
+    };
+    assert_eq!(get_component_status(&escape, &config), "Invalid Path");
+    assert!(matches!(
+        inspect_component_status(&escape, &config),
+        Err(StatusError::UnsafePath(_))
+    ));
+
+    let dir_target = temp_dir.path().join("ui/dir_comp/a.dart");
+    std::fs::create_dir_all(&dir_target).unwrap();
+    let dir_comp = RegistryComponent {
+        name: "dir_comp".to_string(),
+        ..escape.clone()
+    };
+    assert_eq!(get_component_status(&dir_comp, &config), "Read Error");
+    assert!(matches!(
+        inspect_component_status(&dir_comp, &config),
+        Err(StatusError::ReadFailed(_))
+    ));
+    assert!(print_component_table(&[dir_comp], &config).is_err());
+
+    #[cfg(unix)]
+    {
+        let link_dir = temp_dir.path().join("ui/sym_comp");
+        std::fs::create_dir_all(&link_dir).unwrap();
+        let outside = temp_dir.path().join("outside.dart");
+        std::fs::write(&outside, "secret").unwrap();
+        std::os::unix::fs::symlink(&outside, link_dir.join("a.dart")).unwrap();
+        let sym_comp = RegistryComponent {
+            name: "sym_comp".to_string(),
+            ..escape
+        };
+        assert_eq!(get_component_status(&sym_comp, &config), "Invalid Path");
+        assert!(matches!(
+            inspect_component_status(&sym_comp, &config),
+            Err(StatusError::UnsafePath(_))
+        ));
+    }
 }
