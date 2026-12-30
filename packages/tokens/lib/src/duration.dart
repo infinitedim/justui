@@ -25,18 +25,52 @@ abstract final class JustDuration {
   ///
   /// Uses a physics-based velocity constant (pixels per millisecond) to compute
   /// the ideal duration, clamped between [min] and [max] values.
+  ///
+  /// Edge cases:
+  /// - If [min] is greater than [max], the bounds are swapped so the effective
+  ///   minimum is always less than or equal to the effective maximum.
+  /// - `NaN`, non-positive, or `-Infinity` [distancePixels] returns the
+  ///   effective minimum.
+  /// - `+Infinity` [distancePixels] returns the effective maximum.
+  /// - `NaN`, non-positive, or `-Infinity` [speedPixelsPerMs] returns the
+  ///   effective maximum when [distancePixels] is positive.
+  /// - `+Infinity` [speedPixelsPerMs] returns the effective minimum for finite
+  ///   positive [distancePixels].
+  /// - If `distancePixels / speedPixelsPerMs` overflows to non-finite, returns
+  ///   the effective maximum.
   static Duration scaleForDistance(
     double distancePixels, {
     double speedPixelsPerMs = 1.5,
     Duration min = JustDuration.fast,
     Duration max = JustDuration.slow,
   }) {
-    if (distancePixels <= 0) return min;
-    final int durationMs = (distancePixels / speedPixelsPerMs).round();
-    final int minMs = min.inMilliseconds;
-    final int maxMs = max.inMilliseconds;
-    final int clampedMs = durationMs.clamp(minMs, maxMs);
-    return Duration(milliseconds: clampedMs);
+    final bool swapped = min > max;
+    final Duration effectiveMin = swapped ? max : min;
+    final Duration effectiveMax = swapped ? min : max;
+
+    if (distancePixels.isNaN || distancePixels <= 0) {
+      return effectiveMin;
+    }
+    if (distancePixels.isInfinite) {
+      return effectiveMax;
+    }
+    if (speedPixelsPerMs.isNaN || speedPixelsPerMs <= 0) {
+      return effectiveMax;
+    }
+    if (speedPixelsPerMs.isInfinite) {
+      return effectiveMin;
+    }
+
+    final double rawMs = distancePixels / speedPixelsPerMs;
+    final int minMs = effectiveMin.inMilliseconds;
+    final int maxMs = effectiveMax.inMilliseconds;
+    if (!rawMs.isFinite || rawMs >= maxMs) {
+      return effectiveMax;
+    }
+    if (rawMs <= minMs) {
+      return effectiveMin;
+    }
+    return Duration(milliseconds: rawMs.round().clamp(minMs, maxMs));
   }
 }
 
@@ -67,7 +101,7 @@ abstract final class JustCurves {
   /// Sharp exit curve for quick dismissals.
   static const Curve sharp = Cubic(0.4, 0.0, 0.6, 1.0);
 
-  /// Controlled, enterprise-friendly low-overshoot spring curve.
+  /// Spring easing curve with ~9.8% overshoot (Cubic(0.34, 1.56, 0.64, 1.0)).
   static const Curve spring = Cubic(0.34, 1.56, 0.64, 1.0);
 
   /// Mechanical / Snappy linear curve for Neobrutalism transitions.

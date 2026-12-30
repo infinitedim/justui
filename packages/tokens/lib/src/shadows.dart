@@ -112,12 +112,21 @@ abstract final class JustShadows {
   /// Generates a dynamic dual-layer brand-tinted shadow for a given brand seed color.
   ///
   /// Composes a crisp key shadow and a soft, tinted ambient shadow.
+  /// `NaN` or `-Infinity` [elevation] maps to the lowest elevation tier (`<= 1`);
+  /// `+Infinity` maps to the highest tier (`> 16`).
   static List<BoxShadow> generate({
     required Color seedColor,
     required double elevation,
     bool isDark = false,
   }) {
-    final int elev = elevation.round();
+    final int elev;
+    if (elevation.isNaN || elevation <= 1) {
+      elev = 1;
+    } else if (elevation.isInfinite || elevation >= 17) {
+      elev = 17;
+    } else {
+      elev = elevation.round();
+    }
 
     final double ambientOpacity;
     final Color keyColor;

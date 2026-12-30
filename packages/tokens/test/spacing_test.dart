@@ -22,6 +22,22 @@ void main() {
       final EdgeInsets all = JustSpacing.insets(all: JustSpacing.md);
       expect(all, equals(const EdgeInsets.all(12.0)));
 
+      final EdgeInsets allOverrides = JustSpacing.insets(
+        all: JustSpacing.md,
+        h: JustSpacing.lg,
+        v: JustSpacing.sm,
+      );
+      expect(allOverrides, equals(const EdgeInsets.all(12.0)));
+
+      final EdgeInsets horizontalOnly = JustSpacing.insets(h: JustSpacing.lg);
+      expect(
+        horizontalOnly,
+        equals(const EdgeInsets.symmetric(horizontal: 16.0)),
+      );
+
+      final EdgeInsets verticalOnly = JustSpacing.insets(v: JustSpacing.sm);
+      expect(verticalOnly, equals(const EdgeInsets.symmetric(vertical: 8.0)));
+
       final EdgeInsets symmetric = JustSpacing.insets(
         h: JustSpacing.lg,
         v: JustSpacing.sm,

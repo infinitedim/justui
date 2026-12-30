@@ -32,6 +32,7 @@ abstract final class JustTypo {
   /// Large display text for hero headlines (48px / line-height: 1.2)
   static const TextStyle displayLg = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 48.0,
     fontWeight: .w700,
     height: 1.2,
@@ -41,6 +42,7 @@ abstract final class JustTypo {
   /// Medium display text for section headlines (36px / line-height: 1.2)
   static const TextStyle displayMd = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 36.0,
     fontWeight: .w700,
     height: 1.2,
@@ -50,6 +52,7 @@ abstract final class JustTypo {
   /// Small display text for sub-headlines (30px / line-height: 1.3)
   static const TextStyle displaySm = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 30.0,
     fontWeight: .w600,
     height: 1.3,
@@ -60,6 +63,7 @@ abstract final class JustTypo {
   /// Large heading text for page titles (24px / line-height: 1.3)
   static const TextStyle headingLg = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 24.0,
     fontWeight: .w600,
     height: 1.3,
@@ -69,6 +73,7 @@ abstract final class JustTypo {
   /// Medium heading text for cards (20px / line-height: 1.4)
   static const TextStyle headingMd = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 20.0,
     fontWeight: .w600,
     height: 1.4,
@@ -78,6 +83,7 @@ abstract final class JustTypo {
   /// Small heading text for subsections (16px / line-height: 1.4)
   static const TextStyle headingSm = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 16.0,
     fontWeight: .w600,
     height: 1.4,
@@ -88,6 +94,7 @@ abstract final class JustTypo {
   /// Large body text for prominent paragraphs (18px / line-height: 1.6)
   static const TextStyle bodyLg = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 18.0,
     fontWeight: .w400,
     height: 1.6,
@@ -97,6 +104,7 @@ abstract final class JustTypo {
   /// Default body copy text (16px / line-height: 1.6)
   static const TextStyle bodyMd = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 16.0,
     fontWeight: .w400,
     height: 1.6,
@@ -106,6 +114,7 @@ abstract final class JustTypo {
   /// Small body copy text for details (14px / line-height: 1.5)
   static const TextStyle bodySm = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 14.0,
     fontWeight: .w400,
     height: 1.5,
@@ -116,6 +125,7 @@ abstract final class JustTypo {
   /// Caption text for secondary annotations (12px / line-height: 1.4)
   static const TextStyle caption = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 12.0,
     fontWeight: .w400,
     height: 1.4,
@@ -125,6 +135,7 @@ abstract final class JustTypo {
   /// Overline text for small header labels (11px / line-height: 1.5)
   static const TextStyle overline = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 11.0,
     fontWeight: .w500,
     height: 1.5,
