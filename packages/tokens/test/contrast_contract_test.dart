@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -191,5 +192,187 @@ void main() {
     const Color midGray = Color(0xFF737270);
     expect(midGray.isAccessibleAaaWith(canvas), isFalse);
     expect(midGray.isAccessibleAaaWith(canvas, largeText: true), isTrue);
+  });
+
+  test('selection keeps textPrimary >= 7.0 and locks warning ratios', () {
+    final Map<String, JustColorScheme> schemes = <String, JustColorScheme>{
+      'light': JustColors.light(),
+      'dark': JustColors.dark(),
+    };
+    for (final JustThemePreset preset in JustThemePreset.values) {
+      final String presetKey = _presetKey(preset);
+      for (final MapEntry<String, JustColorScheme> entry in schemes.entries) {
+        final JustColorScheme scheme = entry.value;
+        expect(
+          scheme.textPrimary.contrastRatioWith(scheme.selection),
+          greaterThanOrEqualTo(7.0),
+          reason: '$presetKey/${entry.key}: textPrimary on selection >= 7.0',
+        );
+      }
+    }
+    final JustColorScheme light = JustColors.light();
+    final JustColorScheme dark = JustColors.dark();
+    expect(
+      light.textPrimary.contrastRatioWith(light.selection).toStringAsFixed(2),
+      '14.30',
+    );
+    expect(
+      dark.textPrimary.contrastRatioWith(dark.selection).toStringAsFixed(2),
+      '9.98',
+    );
+    expect(
+      dark.textSecondary.contrastRatioWith(dark.selection).toStringAsFixed(2),
+      '6.40',
+    );
+    expect(
+      light.textTertiary.contrastRatioWith(light.selection).toStringAsFixed(2),
+      '6.07',
+    );
+    expect(
+      dark.textTertiary.contrastRatioWith(dark.selection).toStringAsFixed(2),
+      '5.02',
+    );
+    for (final (JustColorScheme scheme, String label)
+        in <(JustColorScheme, String)>[(light, 'light'), (dark, 'dark')]) {
+      for (final Color status in <Color>[
+        scheme.error,
+        scheme.success,
+        scheme.warning,
+      ]) {
+        final double ratio = status.contrastRatioWith(scheme.selection);
+        expect(ratio, inInclusiveRange(5.86, 6.95), reason: '$label status');
+      }
+    }
+    expect(
+      light.borderControl.contrastRatioWith(light.selection).toStringAsFixed(2),
+      '2.97',
+    );
+    expect(
+      dark.borderControl.contrastRatioWith(dark.selection).toStringAsFixed(2),
+      '2.44',
+    );
+  });
+
+  test('translucent scrim composite contrast ratios hold across surfaces', () {
+    final JustColorScheme light = JustColors.light();
+    final JustColorScheme dark = JustColors.dark();
+    final List<Color> lightSurfaces = <Color>[
+      light.canvas,
+      light.surface,
+      light.sunken,
+      light.raised,
+      light.hoverFill,
+    ];
+    for (final Color backdrop in lightSurfaces) {
+      final Color composited = Color.alphaBlend(light.scrim, backdrop);
+      final double raisedRatio = light.raised.contrastRatioWith(composited);
+      expect(
+        raisedRatio,
+        greaterThanOrEqualTo(3.0),
+        reason: 'light raised on scrim over $backdrop',
+      );
+      expect(raisedRatio, inInclusiveRange(3.34, 3.69));
+    }
+
+    final Map<String, Color> darkSurfaces = <String, Color>{
+      'canvas': dark.canvas,
+      'surface': dark.surface,
+      'sunken': dark.sunken,
+      'raised': dark.raised,
+      'hoverFill': dark.hoverFill,
+    };
+    for (final MapEntry<String, Color> entry in darkSurfaces.entries) {
+      final Color composited = Color.alphaBlend(dark.scrim, entry.value);
+      expect(
+        dark.raised.contrastRatioWith(composited),
+        inInclusiveRange(1.13, 1.19),
+        reason: 'dark raised on scrim over ${entry.key}',
+      );
+      final double subtleRatio = dark.borderSubtle.contrastRatioWith(
+        composited,
+      );
+      final double expectedMax = entry.key == 'sunken' ? 1.41 : 1.40;
+      expect(
+        subtleRatio,
+        inInclusiveRange(1.34, expectedMax),
+        reason: 'dark borderSubtle on scrim over ${entry.key}',
+      );
+      expect(
+        dark.borderControl.contrastRatioWith(composited),
+        inInclusiveRange(4.13, 4.31),
+        reason: 'dark borderControl on scrim over ${entry.key}',
+      );
+    }
+  });
+
+  test('prefers-contrast: more preserves textPrimary and borderControl', () {
+    final String css = File('../../apps/docs/src/app/tokens.generated.css')
+        .readAsStringSync();
+    final int mediaStart = css.indexOf('@media (prefers-contrast: more)');
+    expect(mediaStart, isNonNegative);
+    final String mediaBlock = css.substring(mediaStart);
+    expect(
+      mediaBlock,
+      contains('--just-text-secondary: var(--just-text-primary);'),
+    );
+    expect(
+      mediaBlock,
+      contains('--just-text-tertiary: var(--just-text-primary);'),
+    );
+    expect(
+      mediaBlock,
+      contains('--just-border-control: var(--just-text-primary);'),
+    );
+    expect(mediaBlock, contains('--just-border-subtle: #81807d;'));
+    expect(mediaBlock, contains('--just-border-subtle: #767472;'));
+
+    for (final (JustColorScheme scheme, String mode)
+        in <(JustColorScheme, String)>[
+          (JustColors.light(), 'light'),
+          (JustColors.dark(), 'dark'),
+        ]) {
+      final Color hcTextSecondary = scheme.textPrimary;
+      final Color hcTextTertiary = scheme.textPrimary;
+      final Color hcBorderControl = scheme.textPrimary;
+      final Color hcBorderSubtle = scheme.borderControl;
+      final List<Color> backgrounds = <Color>[
+        scheme.canvas,
+        scheme.surface,
+        scheme.sunken,
+        scheme.raised,
+        scheme.hoverFill,
+        scheme.selection,
+      ];
+      for (final Color bg in backgrounds) {
+        expect(
+          hcTextSecondary.contrastRatioWith(bg),
+          greaterThanOrEqualTo(7.0),
+          reason: '$mode high-contrast textSecondary on $bg',
+        );
+        expect(
+          hcTextTertiary.contrastRatioWith(bg),
+          greaterThanOrEqualTo(7.0),
+          reason: '$mode high-contrast textTertiary on $bg',
+        );
+        expect(
+          hcBorderControl.contrastRatioWith(bg),
+          greaterThanOrEqualTo(3.0),
+          reason: '$mode high-contrast borderControl on $bg',
+        );
+      }
+      for (final Color bg in <Color>[
+        scheme.canvas,
+        scheme.surface,
+        scheme.sunken,
+        scheme.raised,
+        scheme.hoverFill,
+      ]) {
+        expect(
+          hcBorderSubtle.contrastRatioWith(bg),
+          greaterThanOrEqualTo(3.0),
+          reason: '$mode high-contrast borderSubtle on $bg',
+        );
+      }
+    }
   });
 }

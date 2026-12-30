@@ -2,7 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../tokens/render.dart'
-    show renderContract, renderFlutterParts, renderFlutterRoles;
+    show
+        renderContract,
+        renderCss,
+        renderFlutterParts,
+        renderFlutterRoles,
+        renderTs;
 import '../tokens/source.dart';
 
 const String sourcePath = 'packages/tokens/design/ink_and_paper.tokens.json';
@@ -139,6 +144,169 @@ void testSource(TokenSource source) {
     'CONTRAST FAIL default/light: textDisabled on canvas',
     'contrast failure names pair',
   );
+
+  final Map<String, dynamic> missingDarkRole = clone(source.data);
+  ((missingDarkRole['roles'] as Map<String, dynamic>)['dark']
+          as Map<String, dynamic>)
+      .remove('selection');
+  rejects(
+    () => TokenSource(missingDarkRole).validate(),
+    'missing in dark: selection',
+    'mismatched roles.dark key rejected naming missing key',
+  );
+
+  final Map<String, dynamic> missingLightRole = clone(source.data);
+  ((missingLightRole['roles'] as Map<String, dynamic>)['light']
+          as Map<String, dynamic>)
+      .remove('hoverFill');
+  rejects(
+    () => TokenSource(missingLightRole).validate(),
+    'missing in light: hoverFill',
+    'mismatched roles.light key rejected naming missing key',
+  );
+
+  void expectBadTint(String tintName, String field, Object value, String desc) {
+    final Map<String, dynamic> copy = clone(source.data);
+    ((copy['tint'] as Map<String, dynamic>)[tintName]
+            as Map<String, dynamic>)[field] =
+        value;
+    rejects(
+      () => TokenSource(copy).validate(),
+      'Invalid tint.$tintName.$field',
+      desc,
+    );
+  }
+
+  expectBadTint('default', 'hue', -1, 'negative tint.default.hue rejected');
+  expectBadTint('default', 'hue', 361, 'tint.default.hue > 360 rejected');
+  expectBadTint(
+    'graphite',
+    'hue',
+    double.nan,
+    'NaN tint.graphite.hue rejected',
+  );
+  expectBadTint('default', 'chroma', -0.01, 'negative tint chroma rejected');
+  expectBadTint('graphite', 'chroma', 0.41, 'tint chroma > 0.4 rejected');
+  expectBadTint(
+    'default',
+    'chroma',
+    double.infinity,
+    'infinite tint chroma rejected',
+  );
+
+  final Map<String, dynamic> noDefaultTint = clone(source.data);
+  (noDefaultTint['tint'] as Map<String, dynamic>).remove('default');
+  rejects(
+    () => TokenSource(noDefaultTint).validate(),
+    'Missing tint.default',
+    'missing tint.default rejected',
+  );
+
+  final Map<String, dynamic> missingMono = clone(source.data);
+  (missingMono['fonts'] as Map<String, dynamic>).remove('mono');
+  rejects(
+    () => TokenSource(missingMono).validate(),
+    'Missing fonts.mono',
+    'missing fonts.mono rejected',
+  );
+
+  final Map<String, dynamic> emptyCssFont = clone(source.data);
+  ((emptyCssFont['fonts'] as Map<String, dynamic>)['sans']
+          as Map<String, dynamic>)['css'] =
+      '   ';
+  rejects(
+    () => TokenSource(emptyCssFont).validate(),
+    'Invalid fonts.sans.css',
+    'whitespace fonts.sans.css rejected',
+  );
+
+  final Map<String, dynamic> emptyFlutterFont = clone(source.data);
+  ((emptyFlutterFont['fonts'] as Map<String, dynamic>)['mono']
+          as Map<String, dynamic>)['flutter'] =
+      '';
+  rejects(
+    () => TokenSource(emptyFlutterFont).validate(),
+    'Invalid fonts.mono.flutter',
+    'empty optional fonts.mono.flutter rejected',
+  );
+}
+
+void testOklchAndAlpha() {
+  final RegExp hexPattern = RegExp(r'^#[0-9a-f]{6}$');
+  for (final (double l, double c, double h) in <(double, double, double)>[
+    (0.05, 0.4, 260),
+    (0.01, 0.4, 150),
+    (0.0, 0.4, 30),
+    (0.1, 0.35, 290),
+  ]) {
+    final String hex = oklchHex(l, c, h);
+    check(
+      hexPattern.hasMatch(hex),
+      'oklchHex($l, $c, $h) returns valid hex ($hex)',
+    );
+  }
+  rejects(
+    () => oklchHex(double.nan, 0.01, 80),
+    'Non-finite OKLCH input',
+    'oklchHex rejects NaN input',
+  );
+
+  check(
+    compositeOver('rgba(17, 16, 15, 0.48)', '#fbfaf8') == '#8b8a88',
+    'compositeOver light scrim on canvas',
+  );
+  check(
+    compositeOver('rgba(9, 8, 7, 0.72)', '#0d0c0a') == '#0a0908',
+    'compositeOver dark scrim on canvas',
+  );
+  check(
+    compositeOver('transparent', '#fbfaf8') == '#fbfaf8',
+    'compositeOver transparent preserves opaque background',
+  );
+  check(
+    compositeOver('#ffffff', 'rgba(17, 16, 15, 0.48)') == '#ffffff',
+    'compositeOver opaque foreground over translucent background',
+  );
+  check(
+    compositeOver(
+      'rgba(17, 16, 15, 0.5)',
+      'rgba(255, 255, 255, 0.5)',
+    ).startsWith('rgba('),
+    'compositeOver translucent over translucent stays rgba',
+  );
+  check(
+    contrastWithAlpha(
+          '#ffffff',
+          'rgba(17, 16, 15, 0.48)',
+          backdrop: '#fbfaf8',
+        ).toStringAsFixed(2) ==
+        '3.45',
+    'contrastWithAlpha light raised over scrim on canvas',
+  );
+  check(
+    contrastWithAlpha(
+          '#1d1c1a',
+          'rgba(9, 8, 7, 0.72)',
+          backdrop: '#0d0c0a',
+        ).toStringAsFixed(2) ==
+        '1.17',
+    'contrastWithAlpha dark raised over scrim on canvas',
+  );
+  check(
+    contrastWithAlpha('rgba(17, 16, 15, 0.48)', '#fbfaf8').toStringAsFixed(2) ==
+        '3.31',
+    'contrastWithAlpha translucent fg over opaque bg',
+  );
+  rejects(
+    () => contrastWithAlpha('#ffffff', 'rgba(17, 16, 15, 0.48)'),
+    'Translucent background requires backdrop',
+    'contrastWithAlpha requires backdrop for translucent background',
+  );
+  rejects(
+    () => contrastRatio('rgba(17, 16, 15, 0.48)', '#fbfaf8'),
+    'contrastWithAlpha',
+    'contrastRatio directs translucent inputs to contrastWithAlpha',
+  );
 }
 
 void testContrast() {
@@ -243,6 +411,69 @@ void testContrastRulesEmission(TokenSource source) {
     scopedContract.contains("'modes': <String>['light'],") &&
         scopedContract.contains("'presets': <String>['default'],"),
     'renderContract emits optional modes and presets when present',
+  );
+
+  final String baseTs = renderTs(source);
+  check(
+    !baseTs.contains('modes:') && !baseTs.contains('presets:'),
+    'renderTs omits optional modes and presets when absent',
+  );
+
+  final Map<String, dynamic> preciseTsSource = clone(source.data);
+  (preciseTsSource['contrast'] as List<Object?>).add(<String, Object>{
+    'fg': 'focusRing',
+    'on': <String>['canvas'],
+    'min': 14.95,
+    'modes': <String>['light'],
+    'presets': <String>['default'],
+  });
+  final String preciseTs = renderTs(TokenSource(preciseTsSource)..validate());
+  check(
+    preciseTs.contains('min: 14.95,') &&
+        preciseTs.contains("modes: ['light'],") &&
+        preciseTs.contains("presets: ['default'],"),
+    'renderTs emits modes, presets, and exact 2-decimal min precision',
+  );
+}
+
+void testCssOppositeTokens(TokenSource source) {
+  String blockFor(String css, String header) {
+    final int start = css.indexOf(header);
+    if (start < 0) throw StateError('Missing CSS block: $header');
+    return css.substring(start, css.indexOf('}', start));
+  }
+
+  final String css = renderCss(source);
+  final String neoLight = blockFor(css, '.theme-neobrutalism {');
+  final String neoDark = blockFor(css, '.dark.theme-neobrutalism,');
+  check(
+    neoLight.contains('--just-opposite-canvas: #0d0c0a;') &&
+        neoLight.contains('--just-opposite-ink: #f1f0ee;') &&
+        neoDark.contains('--just-opposite-canvas: #fbfaf8;') &&
+        neoDark.contains('--just-opposite-ink: #11100f;'),
+    'renderCss emits --just-opposite-* on neobrutalism blocks',
+  );
+
+  final Map<String, dynamic> expanded = clone(source.data);
+  final Map<String, dynamic> presetMap =
+      expanded['presets'] as Map<String, dynamic>;
+  final Map<String, dynamic> extra = clone(
+    presetMap['default'] as Map<String, dynamic>,
+  );
+  (extra['roleOverrides'] as Map<String, dynamic>)['canvas'] = '{neutral.n959}';
+  (extra['roleOverrides'] as Map<String, dynamic>)['textPrimary'] =
+      '{neutral.n135}';
+  presetMap['paper'] = extra;
+  final TokenSource withPaper = TokenSource(expanded);
+  final String paperCss = renderCss(withPaper);
+  final String paperLight = blockFor(paperCss, '.theme-paper {');
+  final String paperDark = blockFor(paperCss, '.dark.theme-paper,');
+  check(
+    paperLight.contains('--just-opposite-canvas: #f3f1ef;') &&
+        paperLight.contains('--just-opposite-ink: #090807;') &&
+        paperDark.contains('--just-opposite-canvas: #f3f1ef;') &&
+        paperDark.contains('--just-opposite-ink: #090807;'),
+    'renderCss emits --just-opposite-* on extra presets',
   );
 }
 
@@ -401,11 +632,13 @@ void main() {
     File(sourcePath).readAsStringSync(),
   );
   testSource(source);
+  testOklchAndAlpha();
   testShadowColorParity(source);
   testModeSpecificPartsValidation(source);
   testAlphaValidation(source);
   testContrast();
   testContrastRulesEmission(source);
+  testCssOppositeTokens(source);
   testCheckMode();
   final String css = File('apps/docs/src/app/tokens.generated.css')
       .readAsStringSync();

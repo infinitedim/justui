@@ -201,18 +201,24 @@ String renderCss(TokenSource source) {
     'default',
     oppositeMode: 'light',
   );
-  block('.theme-neobrutalism', 'light', 'neobrutalism');
+  block('.theme-neobrutalism', 'light', 'neobrutalism', oppositeMode: 'dark');
   block(
     '.dark.theme-neobrutalism, .dark .theme-neobrutalism',
     'dark',
     'neobrutalism',
+    oppositeMode: 'light',
   );
   final Iterable<String> extraPresets = source.presets.where(
     (String preset) => preset != 'default' && preset != 'neobrutalism',
   );
   for (final String preset in extraPresets) {
-    block('.theme-$preset', 'light', preset);
-    block('.dark.theme-$preset, .dark .theme-$preset', 'dark', preset);
+    block('.theme-$preset', 'light', preset, oppositeMode: 'dark');
+    block(
+      '.dark.theme-$preset, .dark .theme-$preset',
+      'dark',
+      preset,
+      oppositeMode: 'light',
+    );
   }
   buffer.writeln('@media (prefers-contrast: more) {');
   for (final String mode in modes) {
@@ -270,12 +276,31 @@ String renderTs(TokenSource source) {
   for (final Object? rule in source.data['contrast'] as List<Object?>) {
     final Map<String, dynamic> item = rule as Map<String, dynamic>;
     final List<String> names = (item['on'] as List<Object?>).cast<String>();
+    final num rawMin = item['min'] as num;
+    final double min = rawMin.toDouble();
+    final String minText = rawMin is int || min == min.roundToDouble()
+        ? min.toStringAsFixed(1)
+        : min.toString();
+    final List<String>? ruleModes = (item['modes'] as List<Object?>?)
+        ?.cast<String>();
+    final List<String>? rulePresets = (item['presets'] as List<Object?>?)
+        ?.cast<String>();
     buffer.writeln('  {');
     buffer.writeln("    fg: '${item['fg']}',");
     buffer.writeln(
       "    on: [${names.map((String name) => "'$name'").join(', ')}],",
     );
-    buffer.writeln("    min: ${(item['min'] as num).toStringAsFixed(1)},");
+    buffer.writeln('    min: $minText,');
+    if (ruleModes != null) {
+      buffer.writeln(
+        "    modes: [${ruleModes.map((String mode) => "'$mode'").join(', ')}],",
+      );
+    }
+    if (rulePresets != null) {
+      buffer.writeln(
+        "    presets: [${rulePresets.map((String preset) => "'$preset'").join(', ')}],",
+      );
+    }
     buffer.writeln('  },');
   }
   buffer.writeln('] as const;');

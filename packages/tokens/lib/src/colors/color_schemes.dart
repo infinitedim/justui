@@ -24,7 +24,11 @@ abstract final class JustColorScheme {
   /// Elevated host surface for dialogs, popovers, menus, sheets, and tooltips.
   ///
   /// Must maintain >= 7:1 contrast with body text roles and >= 3:1 with
-  /// [borderControl]. Dark mode adds a [borderSubtle] edge against [scrim].
+  /// [borderControl]. Against composited [scrim], light [raised] achieves
+  /// 3.35-3.68:1 across surfaces, while dark [raised] sits at 1.13-1.18:1 and
+  /// pairs with a [borderSubtle] edge (1.35-1.39:1 over canvas/surface/raised/
+  /// hoverFill, 1.40:1 over sunken), upgrading to [borderControl] (4.14-4.30:1)
+  /// in high contrast mode.
   Color get raised;
 
   /// Recessed surface for inputs, code blocks, and tracks.
@@ -41,14 +45,20 @@ abstract final class JustColorScheme {
 
   /// Modal backdrop overlay color.
   ///
-  /// Translucent ink (48% light, 72% dark). Light dialogs remain visible
-  /// against it (>= 3:1); dark dialogs pair with a [borderSubtle] edge.
+  /// Translucent ink (48% light, 72% dark). Light [raised] dialogs remain
+  /// visible against composited scrim (3.35-3.68:1 across surfaces). Dark
+  /// [raised] dialogs sit at 1.13-1.18:1 and pair with a [borderSubtle] edge
+  /// (1.35-1.39:1 over canvas/surface/raised/hoverFill, 1.40:1 over sunken),
+  /// upgrading to [borderControl] (4.14-4.30:1) in high contrast mode.
   Color get scrim;
 
   /// Text selection highlight background.
   ///
-  /// Must maintain >= 7:1 contrast with [textPrimary]; never pair with
-  /// [textTertiary].
+  /// Maintains >= 7:1 contrast with [textPrimary] (14.30:1 light, 9.98:1 dark).
+  /// Avoid pairing other roles on [selection]: [textSecondary] dark (6.40:1),
+  /// [textTertiary] (6.07:1 light, 5.02:1 dark), and status roles
+  /// [error]/[success]/[warning] (5.87-6.94:1 across modes) fall below 7:1,
+  /// and [borderControl] (2.97:1 light, 2.44:1 dark) falls below 3:1.
   Color get selection;
 
   // --- Text Colors ---

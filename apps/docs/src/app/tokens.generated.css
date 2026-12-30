@@ -109,6 +109,8 @@
   --just-text-tertiary: #51504d;
   --just-warning: #723f00;
   --just-warning-tint: #faf2e9;
+  --just-opposite-canvas: #0d0c0a;
+  --just-opposite-ink: #f1f0ee;
   --just-part-container-border: #11100f;
   --just-part-control-border: #11100f;
   --just-part-primary-bg: #ffffff;
@@ -148,6 +150,8 @@
   --just-text-tertiary: #aeaca9;
   --just-warning: #e3b47d;
   --just-warning-tint: #21170c;
+  --just-opposite-canvas: #fbfaf8;
+  --just-opposite-ink: #11100f;
   --just-part-container-border: #f1f0ee;
   --just-part-control-border: #f1f0ee;
   --just-part-primary-bg: #151412;

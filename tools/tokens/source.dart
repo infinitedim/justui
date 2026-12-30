@@ -138,13 +138,111 @@ class TokenSource {
     _validateColors();
     _validatePresets();
     _validateContrast();
+    _validateFonts();
+  }
+
+  (double, double) _validateTint() {
+    final Map<String, dynamic> tints = section('tint');
+    if (tints['default'] is! Map<String, dynamic>) {
+      throw TokenFailure('Missing tint.default');
+    }
+    for (final MapEntry<String, dynamic> entry in tints.entries) {
+      if (entry.value is! Map<String, dynamic>) {
+        throw TokenFailure('Invalid tint.${entry.key}: must be an object');
+      }
+      final Map<String, dynamic> spec = entry.value as Map<String, dynamic>;
+      final Object? rawHue = spec['hue'];
+      final Object? rawChroma = spec['chroma'];
+      final double hue = rawHue is num ? rawHue.toDouble() : double.nan;
+      final double chroma = rawChroma is num
+          ? rawChroma.toDouble()
+          : double.nan;
+      if (!hue.isFinite || hue < 0 || hue > 360) {
+        throw TokenFailure('Invalid tint.${entry.key}.hue: $rawHue');
+      }
+      if (!chroma.isFinite || chroma < 0 || chroma > 0.4) {
+        throw TokenFailure('Invalid tint.${entry.key}.chroma: $rawChroma');
+      }
+    }
+    final Map<String, dynamic> defaultTint =
+        tints['default'] as Map<String, dynamic>;
+    return (
+      (defaultTint['hue'] as num).toDouble(),
+      (defaultTint['chroma'] as num).toDouble(),
+    );
+  }
+
+  void _validateRoles() {
+    final Map<String, dynamic> rolesSection = section('roles');
+    for (final String mode in modes) {
+      if (rolesSection[mode] is! Map<String, dynamic>) {
+        throw TokenFailure('roles.$mode must be an object');
+      }
+    }
+    final Map<String, dynamic> lightRoles =
+        rolesSection['light'] as Map<String, dynamic>;
+    final Map<String, dynamic> darkRoles =
+        rolesSection['dark'] as Map<String, dynamic>;
+    final List<String> missingInDark =
+        lightRoles.keys.toSet().difference(darkRoles.keys.toSet()).toList()
+          ..sort();
+    final List<String> missingInLight =
+        darkRoles.keys.toSet().difference(lightRoles.keys.toSet()).toList()
+          ..sort();
+    if (missingInDark.isNotEmpty || missingInLight.isNotEmpty) {
+      final List<String> details = <String>[];
+      if (missingInDark.isNotEmpty) {
+        details.add('missing in dark: ${missingInDark.join(', ')}');
+      }
+      if (missingInLight.isNotEmpty) {
+        details.add('missing in light: ${missingInLight.join(', ')}');
+      }
+      throw TokenFailure('Role key mismatch (${details.join('; ')})');
+    }
+    for (final String mode in modes) {
+      for (final MapEntry<String, dynamic> entry
+          in (rolesSection[mode] as Map<String, dynamic>).entries) {
+        if (entry.value is! String) {
+          throw TokenFailure('Invalid role ${entry.key}');
+        }
+        resolve(entry.value as String);
+      }
+    }
+  }
+
+  void _validateFonts() {
+    final Map<String, dynamic> fonts = section('fonts');
+    for (final String family in <String>['sans', 'mono']) {
+      if (!fonts.containsKey(family)) {
+        throw TokenFailure('Missing fonts.$family');
+      }
+    }
+    for (final MapEntry<String, dynamic> entry in fonts.entries) {
+      if (entry.value is! Map<String, dynamic>) {
+        throw TokenFailure('Invalid fonts.${entry.key}: must be an object');
+      }
+      final Map<String, dynamic> spec = entry.value as Map<String, dynamic>;
+      final Object? css = spec['css'];
+      if (css is! String || css.trim().isEmpty) {
+        throw TokenFailure(
+          'Invalid fonts.${entry.key}.css: must be a non-empty string',
+        );
+      }
+      if (spec.containsKey('flutter')) {
+        final Object? flutter = spec['flutter'];
+        if (flutter is! String || flutter.trim().isEmpty) {
+          throw TokenFailure(
+            'Invalid fonts.${entry.key}.flutter: must be a non-empty string',
+          );
+        }
+      }
+    }
   }
 
   void _validateColors() {
-    final Map<String, dynamic> tint =
-        section('tint')['default'] as Map<String, dynamic>;
-    final double hue = (tint['hue'] as num).toDouble();
-    final double chroma = (tint['chroma'] as num).toDouble();
+    // Only tint.default matches the stored neutral.* hex scale; alternate
+    // tints such as graphite are applied at runtime from neutralLightness.
+    final (double hue, double chroma) = _validateTint();
     for (final MapEntry<String, dynamic> entry in section('neutral').entries) {
       final Map<String, dynamic> color = entry.value as Map<String, dynamic>;
       final Object? hex = color['\$value'];
@@ -195,15 +293,7 @@ class TokenSource {
       _validateAlphaRef('{alpha.scrim.$mode}');
     }
     _validateAlphaRef('{alpha.inkShadow.dark}');
-    for (final String mode in modes) {
-      for (final MapEntry<String, dynamic> entry
-          in (section('roles')[mode] as Map<String, dynamic>).entries) {
-        if (entry.value is! String) {
-          throw TokenFailure('Invalid role ${entry.key}');
-        }
-        resolve(entry.value as String);
-      }
-    }
+    _validateRoles();
   }
 
   void _validatePresets() {
@@ -351,8 +441,104 @@ String rgba(String hex, double alpha) {
   return 'rgba(${channels.join(', ')}, $alpha)';
 }
 
+(int, int, int, double) _parseColor(String value) {
+  if (value == 'transparent') return (0, 0, 0, 0.0);
+  if (RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value)) {
+    return (
+      int.parse(value.substring(1, 3), radix: 16),
+      int.parse(value.substring(3, 5), radix: 16),
+      int.parse(value.substring(5, 7), radix: 16),
+      1.0,
+    );
+  }
+  final RegExpMatch? match = RegExp(
+    r'^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([0-9.eE+-]+)\)$',
+  ).firstMatch(value);
+  if (match == null) {
+    throw TokenFailure('Unsupported color format: $value');
+  }
+  final int r = int.parse(match.group(1)!);
+  final int g = int.parse(match.group(2)!);
+  final int b = int.parse(match.group(3)!);
+  final double? alpha = double.tryParse(match.group(4)!);
+  if (r > 255 ||
+      g > 255 ||
+      b > 255 ||
+      alpha == null ||
+      !alpha.isFinite ||
+      alpha < 0 ||
+      alpha > 1) {
+    throw TokenFailure('Invalid rgba color: $value');
+  }
+  return (r, g, b, alpha);
+}
+
+String _hexFromRgb(int r, int g, int b) =>
+    '#'
+    '${r.clamp(0, 255).toRadixString(16).padLeft(2, '0')}'
+    '${g.clamp(0, 255).toRadixString(16).padLeft(2, '0')}'
+    '${b.clamp(0, 255).toRadixString(16).padLeft(2, '0')}';
+
+/// Composites [foreground] over [background] using Porter-Duff source-over.
+///
+/// Returns `#rrggbb` when the resulting alpha is opaque, otherwise `rgba(...)`.
+String compositeOver(String foreground, String background) {
+  final (int fr, int fg, int fb, double fa) = _parseColor(foreground);
+  final (int br, int bg, int bb, double ba) = _parseColor(background);
+  final double outA = fa + ba * (1 - fa);
+  if (outA <= 0) return 'rgba(0, 0, 0, 0.0)';
+  final double invOutA = 1 / outA;
+  final int r = ((fr * fa + br * ba * (1 - fa)) * invOutA).round().clamp(
+    0,
+    255,
+  );
+  final int g = ((fg * fa + bg * ba * (1 - fa)) * invOutA).round().clamp(
+    0,
+    255,
+  );
+  final int b = ((fb * fa + bb * ba * (1 - fa)) * invOutA).round().clamp(
+    0,
+    255,
+  );
+  if (outA >= 1.0 - 1e-12) return _hexFromRgb(r, g, b);
+  return 'rgba($r, $g, $b, $outA)';
+}
+
+/// Calculates contrast ratio while compositing translucent colors.
+///
+/// If [background] has alpha < 1, [backdrop] must be provided (and opaque) so
+/// the effective background color is well defined.
+double contrastWithAlpha(
+  String foreground,
+  String background, {
+  String? backdrop,
+}) {
+  final (int _, int _, int _, double bgA) = _parseColor(background);
+  String effectiveBg = background;
+  if (bgA < 1.0) {
+    if (backdrop == null) {
+      throw TokenFailure(
+        'Translucent background requires backdrop: $background',
+      );
+    }
+    effectiveBg = compositeOver(background, backdrop);
+    final (int _, int _, int _, double resolvedBgA) = _parseColor(effectiveBg);
+    if (resolvedBgA < 1.0) {
+      throw TokenFailure('Resolved background is not opaque: $effectiveBg');
+    }
+  }
+  final String effectiveFg = compositeOver(foreground, effectiveBg);
+  return contrastRatio(effectiveFg, effectiveBg);
+}
+
 double contrastRatio(String foreground, String background) {
   double luminance(String hex) {
+    if (!RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)) {
+      throw TokenFailure(
+        'Expected opaque hex color for contrastRatio (use contrastWithAlpha '
+        'for translucent colors): $hex',
+      );
+    }
     final List<double> channels = <int>[1, 3, 5].map((int i) {
       final double channel =
           int.parse(hex.substring(i, i + 2), radix: 16) / 255;
@@ -369,18 +555,20 @@ double contrastRatio(String foreground, String background) {
 }
 
 String oklchHex(double lightness, double chroma, double hue) {
+  if (!lightness.isFinite || !chroma.isFinite || !hue.isFinite) {
+    throw TokenFailure('Non-finite OKLCH input: ($lightness, $chroma, $hue)');
+  }
   final double angle = hue * math.pi / 180;
   final double a = chroma * math.cos(angle);
   final double b = chroma * math.sin(angle);
-  final double l = math
-      .pow(lightness + 0.3963377774 * a + 0.2158037573 * b, 3)
-      .toDouble();
-  final double m = math
-      .pow(lightness - 0.1055613458 * a - 0.0638541728 * b, 3)
-      .toDouble();
-  final double s = math
-      .pow(lightness - 0.0894841775 * a - 1.2914855480 * b, 3)
-      .toDouble();
+  // Multiply directly instead of math.pow(x, 3), which yields NaN for negative
+  // cone responses under floating-point pow implementations.
+  final double lRoot = lightness + 0.3963377774 * a + 0.2158037573 * b;
+  final double mRoot = lightness - 0.1055613458 * a - 0.0638541728 * b;
+  final double sRoot = lightness - 0.0894841775 * a - 1.2914855480 * b;
+  final double l = lRoot * lRoot * lRoot;
+  final double m = mRoot * mRoot * mRoot;
+  final double s = sRoot * sRoot * sRoot;
   final List<double> linear = <double>[
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
@@ -389,8 +577,13 @@ String oklchHex(double lightness, double chroma, double hue) {
   final Iterable<String> channels = linear.map((double channel) {
     final double srgb = channel <= 0.0031308
         ? 12.92 * channel
-        : 1.055 * math.pow(channel, 1 / 2.4) - 0.055;
-    return ((srgb.toDouble().clamp(0, 1) * 255).round())
+        : 1.055 * math.pow(channel, 1 / 2.4).toDouble() - 0.055;
+    if (!srgb.isFinite) {
+      throw TokenFailure(
+        'Non-finite sRGB channel from OKLCH ($lightness, $chroma, $hue)',
+      );
+    }
+    return ((srgb.clamp(0.0, 1.0) * 255).round())
         .toRadixString(16)
         .padLeft(2, '0');
   });
