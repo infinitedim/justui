@@ -626,14 +626,28 @@ void main() {
         enableHaptic: false,
       );
 
-      // Lerp t < 0.5
+      // Lerp endpoints
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+
+      // Lerp t < 0.5 interpolates style, keeps bool at t < 0.5
       final JustSliderTheme lerpLow = theme1.lerp(theme2, 0.3);
-      expect(lerpLow.style, equals(style1));
+      expect(
+        lerpLow.style?.activeTrackColor,
+        equals(
+          Color.lerp(const Color(0xFF111111), const Color(0xFF222222), 0.3),
+        ),
+      );
       expect(lerpLow.enableHaptic, isTrue);
 
-      // Lerp t >= 0.5
+      // Lerp t >= 0.5 interpolates style, switches bool at t >= 0.5
       final JustSliderTheme lerpHigh = theme1.lerp(theme2, 0.8);
-      expect(lerpHigh.style, equals(style2));
+      expect(
+        lerpHigh.style?.activeTrackColor,
+        equals(
+          Color.lerp(const Color(0xFF111111), const Color(0xFF222222), 0.8),
+        ),
+      );
       expect(lerpHigh.enableHaptic, isFalse);
 
       // Lerp with null or incompatible

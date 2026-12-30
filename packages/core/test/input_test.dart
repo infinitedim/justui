@@ -1266,13 +1266,26 @@ void main() {
 
       const JustInputTheme theme2 = JustInputTheme(inputStyle: style2);
 
-      // Lerp t < 0.5 returns theme1
-      final JustInputTheme lerpLow = theme1.lerp(theme2, 0.2);
-      expect(lerpLow.inputStyle, equals(style1));
+      // Lerp endpoints
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
 
-      // Lerp t >= 0.5 returns theme2
+      // Lerp interpolates style fields
+      final JustInputTheme lerpLow = theme1.lerp(theme2, 0.2);
+      expect(
+        lerpLow.inputStyle?.borderColor,
+        equals(
+          Color.lerp(const Color(0xFF111111), const Color(0xFF222222), 0.2),
+        ),
+      );
+
       final JustInputTheme lerpHigh = theme1.lerp(theme2, 0.7);
-      expect(lerpHigh.inputStyle, equals(style2));
+      expect(
+        lerpHigh.inputStyle?.borderColor,
+        equals(
+          Color.lerp(const Color(0xFF111111), const Color(0xFF222222), 0.7),
+        ),
+      );
 
       // Lerp with incompatible other returns this
       final JustInputTheme lerpNull = theme1.lerp(null, 0.5);

@@ -165,8 +165,16 @@ void main() {
       );
       expect(copied.style?.backgroundColor, equals(Colors.green));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.backgroundColor,
+        equals(Color.lerp(Colors.red, Colors.blue, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.backgroundColor,
+        equals(Color.lerp(Colors.red, Colors.blue, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustCardTheme.defaults.style, isNull);
     });
@@ -263,8 +271,10 @@ void main() {
       );
       expect(copied.style?.thickness, equals(2.0));
 
-      expect(theme1.lerp(theme2, 0.3), equals(theme1));
-      expect(theme1.lerp(theme2, 0.7), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(theme1.lerp(theme2, 0.3).style?.thickness, closeTo(1.6, 1e-6));
+      expect(theme1.lerp(theme2, 0.7).style?.thickness, closeTo(2.4, 1e-6));
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustSeparatorTheme.defaults.style, isNull);
     });
@@ -632,8 +642,16 @@ void main() {
       );
       expect(copied.style?.backgroundColor, equals(Colors.black38));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.backgroundColor,
+        equals(Color.lerp(Colors.black12, Colors.black26, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.backgroundColor,
+        equals(Color.lerp(Colors.black12, Colors.black26, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustSkeletonTheme.defaults.style, isNull);
     });
@@ -741,8 +759,16 @@ void main() {
       );
       expect(copied.style?.fillColor, equals(Colors.amber));
 
-      expect(theme1.lerp(theme2, 0.4), equals(theme1));
-      expect(theme1.lerp(theme2, 0.6), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.4).style?.fillColor,
+        equals(Color.lerp(Colors.blue, Colors.purple, 0.4)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.6).style?.fillColor,
+        equals(Color.lerp(Colors.blue, Colors.purple, 0.6)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustProgressTheme.defaults.style, isNull);
     });

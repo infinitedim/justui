@@ -104,11 +104,13 @@ void main() {
       // Non-JustDialogTheme returns this
       expect(themeA.lerp(null, 0.5), equals(themeA));
 
-      // t < 0.5 returns this
-      expect(themeA.lerp(themeB, 0.2), equals(themeA));
+      // Endpoints return exact theme values
+      expect(themeA.lerp(themeB, 0.0), equals(themeA));
+      expect(themeA.lerp(themeB, 1.0), equals(themeB));
 
-      // t >= 0.5 returns other
-      expect(themeA.lerp(themeB, 0.7), equals(themeB));
+      // Intermediate t interpolates fields linearly
+      expect(themeA.lerp(themeB, 0.2).centerStyle?.maxWidth, equals(360.0));
+      expect(themeA.lerp(themeB, 0.7).centerStyle?.maxWidth, equals(510.0));
     });
 
     test('DialogPosition enum values', () {

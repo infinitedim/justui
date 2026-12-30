@@ -855,13 +855,26 @@ void main() {
 
       const JustSelectTheme theme2 = JustSelectTheme(style: style2);
 
-      // Lerp t < 0.5
-      final JustSelectTheme lerpLow = theme1.lerp(theme2, 0.2);
-      expect(lerpLow.style, equals(style1));
+      // Lerp endpoints
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
 
-      // Lerp t >= 0.5
+      // Lerp interpolates style fields
+      final JustSelectTheme lerpLow = theme1.lerp(theme2, 0.2);
+      expect(
+        lerpLow.style?.triggerBackgroundColor,
+        equals(
+          Color.lerp(const Color(0xFF111111), const Color(0xFF222222), 0.2),
+        ),
+      );
+
       final JustSelectTheme lerpHigh = theme1.lerp(theme2, 0.7);
-      expect(lerpHigh.style, equals(style2));
+      expect(
+        lerpHigh.style?.triggerBackgroundColor,
+        equals(
+          Color.lerp(const Color(0xFF111111), const Color(0xFF222222), 0.7),
+        ),
+      );
 
       // Lerp with null / incompatible
       final JustSelectTheme lerpNull = theme1.lerp(null, 0.5);

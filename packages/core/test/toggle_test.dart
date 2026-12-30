@@ -275,10 +275,12 @@ void main() {
         themeB.style?.selectedBackgroundColor,
         equals(const Color(0xFF111111)),
       );
+      expect(themeA.lerp(themeB, 0.0), equals(themeA));
+      expect(themeA.lerp(themeB, 1.0), equals(themeB));
       final JustToggleTheme lerped = themeA.lerp(themeB, 0.6);
       expect(
         lerped.style?.selectedBackgroundColor,
-        equals(const Color(0xFF111111)),
+        equals(Color.lerp(null, const Color(0xFF111111), 0.6)),
       );
     });
   });

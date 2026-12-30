@@ -228,8 +228,16 @@ void main() {
       expect(copied.lineStyle?.activeColor, equals(Colors.blue));
       expect(copied.pillStyle?.activeColor, equals(Colors.green));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).lineStyle?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.red, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).lineStyle?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.red, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustTabsTheme.defaults.lineStyle, isNull);
     });
@@ -302,8 +310,16 @@ void main() {
       expect(copied.defaultStyle?.backgroundColor, equals(Colors.white));
       expect(copied.floatingStyle?.backgroundColor, equals(Colors.grey));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).defaultStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).defaultStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustSidebarTheme.defaults.defaultStyle, isNull);
     });
@@ -361,8 +377,16 @@ void main() {
       expect(copied.fixedStyle?.backgroundColor, equals(Colors.white));
       expect(copied.floatingStyle?.backgroundColor, equals(Colors.blue));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).fixedStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).fixedStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustBottomNavTheme.defaults.fixedStyle, isNull);
     });
@@ -461,8 +485,16 @@ void main() {
       );
       expect(copied.style?.activeColor, equals(Colors.green));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.red, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.red, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustBreadcrumbTheme.defaults.style, isNull);
     });
@@ -611,8 +643,16 @@ void main() {
       expect(copied.bottomStyle?.backgroundColor, equals(Colors.white));
       expect(copied.topStyle?.backgroundColor, equals(Colors.grey));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).bottomStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).bottomStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustSheetTheme.defaults.bottomStyle, isNull);
     });
@@ -1040,8 +1080,16 @@ void main() {
       expect(copied.infoStyle?.backgroundColor, equals(Colors.blue));
       expect(copied.successStyle?.backgroundColor, equals(Colors.green));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).infoStyle?.backgroundColor,
+        equals(Color.lerp(Colors.blue, Colors.indigo, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).infoStyle?.backgroundColor,
+        equals(Color.lerp(Colors.blue, Colors.indigo, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustToastTheme.defaults.infoStyle, isNull);
     });
@@ -1089,8 +1137,16 @@ void main() {
       );
       expect(copied.style?.backgroundColor, equals(Colors.blueGrey));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.backgroundColor,
+        equals(Color.lerp(Colors.black87, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.backgroundColor,
+        equals(Color.lerp(Colors.black87, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustTooltipTheme.defaults.style, isNull);
     });
@@ -1162,8 +1218,16 @@ void main() {
       );
       expect(copied.style?.borderColor, equals(Colors.blue));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.borderColor,
+        equals(Color.lerp(Colors.grey, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.borderColor,
+        equals(Color.lerp(Colors.grey, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustAccordionTheme.defaults.style, isNull);
     });
@@ -1269,8 +1333,20 @@ void main() {
       expect(copied.style?.activeColor, equals(Colors.purple));
       expect(copied.enableHaptic, isTrue);
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      final JustRadioTheme lerpLow = theme1.lerp(theme2, 0.2);
+      expect(
+        lerpLow.style?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.green, 0.2)),
+      );
+      expect(lerpLow.enableHaptic, isFalse);
+      final JustRadioTheme lerpHigh = theme1.lerp(theme2, 0.8);
+      expect(
+        lerpHigh.style?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.green, 0.8)),
+      );
+      expect(lerpHigh.enableHaptic, isTrue);
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustRadioTheme.defaults.style, isNull);
     });
@@ -1357,8 +1433,16 @@ void main() {
       );
       expect(copied.style?.headerBackgroundColor, equals(Colors.blue));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.headerBackgroundColor,
+        equals(Color.lerp(Colors.grey, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.headerBackgroundColor,
+        equals(Color.lerp(Colors.grey, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustTableTheme.defaults.style, isNull);
     });
@@ -1454,8 +1538,16 @@ void main() {
       );
       expect(copied.style?.selectedBackgroundColor, equals(Colors.amber));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.selectedBackgroundColor,
+        equals(Color.lerp(Colors.blue, Colors.green, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.selectedBackgroundColor,
+        equals(Color.lerp(Colors.blue, Colors.green, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustToggleTheme.defaults.style, isNull);
     });

@@ -153,8 +153,16 @@ void main() {
 
       // lerp
       expect(updated.lerp(null, 0.5), equals(updated));
-      expect(defaults.lerp(updated, 0.3), equals(defaults));
-      expect(defaults.lerp(updated, 0.7), equals(updated));
+      expect(defaults.lerp(updated, 0.0), equals(defaults));
+      expect(defaults.lerp(updated, 1.0), equals(updated));
+      expect(
+        defaults.lerp(updated, 0.3).style?.fadeHeight,
+        closeTo(12.0, 1e-6),
+      );
+      expect(
+        defaults.lerp(updated, 0.7).style?.fadeHeight,
+        closeTo(28.0, 1e-6),
+      );
     });
 
     test('JustScrollFadeMode enum values', () {
