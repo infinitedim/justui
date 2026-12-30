@@ -1,9 +1,5 @@
-#![expect(
-    clippy::needless_raw_string_hashes,
-    reason = "legacy: fix when touched"
-)]
-
 use super::*;
+use proptest::prelude::*;
 
 #[test]
 fn test_transpile_badge_widget() {
@@ -354,4 +350,207 @@ fn test_apply_dart_target_round_trip() {
     assert!(back.contains("class const Chip({"));
     assert!(back.contains("required final String label,"));
     assert_eq!(apply_dart_target(primary, DartTarget::Primary), primary);
+}
+
+#[test]
+fn test_primary_preserves_map_generic_docs_annotations_and_this_prefix() {
+    let input = r#"class TagWidget extends StatelessWidget {
+  /// The display title.
+  @deprecated
+  final String title;
+
+  /// Extra metadata.
+  final Map<String, int> data;
+
+  const TagWidget({
+    super.key,
+    required this.title,
+    this.data = const {'a': 1, 'b': 2},
+  });
+}
+"#;
+    let output = transpile_to_primary_constructor(input);
+    assert!(
+        output.contains("/// The display title."),
+        "missing doc: {output}"
+    );
+    assert!(
+        output.contains("@deprecated"),
+        "missing annotation: {output}"
+    );
+    assert!(
+        output.contains("final Map<String, int> data = const {'a': 1, 'b': 2},"),
+        "Map generic split or corrupted: {output}"
+    );
+}
+
+#[test]
+fn test_primary_fails_safe_on_unknown_param_and_preserves_untouched_blank_lines() {
+    let input = "class Odd {\n  final int x;\n\n  const Odd({\n    @visibleForTesting this.x = 0,\n  });\n}\n\n\nclass Untouched {\n}\n";
+    let output = transpile_to_primary_constructor(input);
+    assert_eq!(output, input);
+}
+
+#[test]
+fn test_primary_ignores_fake_class_in_comment_and_string() {
+    let input = r#"// class Fake { final int a; const Fake({this.a = 0}); }
+final s = '''
+class FakeStr {
+  final int b;
+  const FakeStr({this.b = 0});
+}
+''';
+
+class Real {
+  final String title;
+
+  const Real({
+    this.title = r'raw } string',
+  });
+}
+"#;
+    let output = transpile_to_primary_constructor(input);
+    assert!(output.contains("// class Fake { final int a; const Fake({this.a = 0}); }"));
+    assert!(output.contains("class FakeStr {\n  final int b;\n  const FakeStr({this.b = 0});\n}"));
+    assert!(output.contains("class const Real({"));
+    assert!(output.contains("final String title = r'raw } string',"));
+}
+
+#[test]
+fn test_standard_handles_map_generic_trailing_comment_block_comment_and_annotation() {
+    let input = r#"class const DataBox({
+  /* block doc */
+  @deprecated
+  final Map<String, int> items = const {'x': 1},
+  final String note = "hi ${a > 0 ? '}' : 'x'}",
+} // trailing comment
+) {}
+"#;
+    let (output, skipped) = transpile_to_standard_constructor(input);
+    assert!(skipped.is_empty(), "unexpectedly skipped: {skipped:?}");
+    assert!(output.contains("final Map<String, int> items;"), "{output}");
+    assert!(output.contains("/* block doc */"), "{output}");
+    assert!(output.contains("@deprecated"), "{output}");
+    assert!(
+        output.contains("this.note = \"hi ${a > 0 ? '}' : 'x'}\","),
+        "{output}"
+    );
+}
+
+#[test]
+fn test_snapshot_primary_with_map_docs_annotations_raw_and_triple_strings() {
+    let input = r#"class RichCard extends StatelessWidget {
+  /// Card heading.
+  @deprecated
+  final String title;
+
+  /// Key-value metadata.
+  final Map<String, int> counts;
+
+  final String pattern;
+  final String multiline;
+
+  const RichCard({
+    super.key,
+    required this.title,
+    this.counts = const {'a': 1, 'b': 2},
+    this.pattern = r'a, b } c',
+    this.multiline = '''line 1
+line 2 }''',
+  });
+
+  Widget build(BuildContext context) {
+    final s = "nested ${'a' + /* } */ r'}'}";
+    return Text(s);
+  }
+}
+"#;
+    let output = transpile_to_primary_constructor(input);
+    insta::assert_snapshot!("constructor_to_primary_rich", output);
+}
+
+#[test]
+fn test_snapshot_standard_with_map_docs_annotations_raw_and_triple_strings() {
+    let input = r#"/// Card widget.
+class const RichCard({
+  super.key,
+  /// Card heading.
+  @deprecated
+  required final String title,
+  /* metadata map */
+  final Map<String, int> counts = const {'a': 1, 'b': 2},
+  final String pattern = r'a, b } c',
+  final String multiline = '''line 1
+line 2 }''',
+  final String interp = "v=${x > 0 ? '}' : '{'}",
+} // trailing comment
+) extends StatelessWidget {
+  Widget build(BuildContext context) => Container();
+}
+"#;
+    let (output, skipped) = transpile_to_standard_constructor(input);
+    assert!(skipped.is_empty(), "skipped: {skipped:?}");
+    insta::assert_snapshot!("constructor_to_standard_rich", output);
+}
+
+#[test]
+fn test_static_regexes_initialize() {
+    assert!(FIELD_REGEX.is_match("  final String label;"));
+    assert!(CLASS_HEADER_REGEX.is_match("class const Demo({"));
+    assert!(NEW_CTOR_REGEX.is_match("  const new named("));
+}
+
+#[test]
+fn test_nested_block_comment_and_interp_scanner() {
+    let src = "/* outer /* inner */ still comment class Fake {} */\nclass Real {\n  final String s;\n  const Real({this.s = \"${\"inner ${r'}'}\"} }\"});\n}\n";
+    let primary = transpile_to_primary_constructor(src);
+    assert!(primary.contains("/* outer /* inner */ still comment class Fake {} */"));
+    assert!(primary.contains("class const Real({"));
+}
+
+#[test]
+fn test_primary_fails_safe_on_duplicate_field_param_and_double_default() {
+    let dup = "class Dup {\n  final int x;\n  const Dup({this.x = 1, this.x = 2});\n}\n";
+    assert_eq!(transpile_to_primary_constructor(dup), dup);
+    let both_defaults = "class Both {\n  final int x = 1;\n  const Both({this.x = 2});\n}\n";
+    assert_eq!(
+        transpile_to_primary_constructor(both_defaults),
+        both_defaults
+    );
+}
+
+#[test]
+fn test_primary_leaves_double_blank_lines_untouched_when_unmodified() {
+    let input = "class Plain {\n  const Plain();\n}\n\n\nclass Other {}\n";
+    assert_eq!(transpile_to_primary_constructor(input), input);
+}
+
+proptest! {
+    #[test]
+    fn proptest_transpilers_never_panic_on_arbitrary_input(
+        raw in "[a-zA-Z0-9_ \r\n(){}\\[\\]<>:;=.,'\"/*$\\\\@]{0,160}"
+    ) {
+        let p = transpile_to_primary_constructor(&raw);
+        let (s, _skipped) = transpile_to_standard_constructor(&raw);
+        if !raw.contains("class ") && !raw.contains("class\t") && !raw.contains("class\n") {
+            prop_assert_eq!(p.as_str(), raw.as_str());
+            prop_assert_eq!(s.as_str(), raw.as_str());
+        }
+    }
+
+    #[test]
+    fn proptest_deeply_nested_interp_never_overflows(depth in 1usize..120) {
+        let mut s = String::new();
+        for _ in 0..depth {
+            s.push_str("\"${");
+        }
+        s.push('x');
+        for _ in 0..depth {
+            s.push_str("}\"");
+        }
+        let _ = scan_non_code_ranges(&s);
+        let (out, skipped) = transpile_to_standard_constructor(&s);
+        prop_assert!(skipped.is_empty());
+        prop_assert_eq!(out, s);
+    }
 }

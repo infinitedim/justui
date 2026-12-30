@@ -1,7 +1,6 @@
 #![expect(
-    clippy::manual_let_else,
     clippy::missing_errors_doc,
-    reason = "legacy: fix when touched"
+    reason = "legacy: add_dependency and get_package_name keep existing doc surface"
 )]
 
 use anyhow::{Context, Result};
@@ -62,11 +61,182 @@ pub fn validate_semver_constraint(constraint: &str) -> Result<()> {
         }
     }
 
-    let normalized = trimmed.split_whitespace().collect::<Vec<_>>().join(",");
+    let collapsed = OP_SPACE_REGEX.replace_all(trimmed, "$1");
+    if collapsed.split(',').any(|part| part.trim().is_empty()) {
+        anyhow::bail!("invalid semver constraint '{trimmed}': empty comma segment");
+    }
+    let normalized = collapsed
+        .replace(',', " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(",");
     semver::VersionReq::parse(&normalized)
         .map_err(|e| anyhow::anyhow!("invalid semver constraint '{trimmed}': {e}"))?;
 
     Ok(())
+}
+
+fn resolve_pubspec_and_backup(
+    pubspec_path: &Path,
+) -> Result<(std::path::PathBuf, std::path::PathBuf)> {
+    use crate::utils::path_guard::{PathGuardError, ProjectRelPath, safe_join};
+    use std::path::Component;
+
+    let (root, relative) = if pubspec_path.is_relative() {
+        (std::env::current_dir()?, ProjectRelPath::new(pubspec_path)?)
+    } else {
+        if pubspec_path
+            .components()
+            .any(|c| matches!(c, Component::ParentDir))
+        {
+            return Err(PathGuardError::PathEscape(pubspec_path.display().to_string()).into());
+        }
+        let parent = pubspec_path
+            .parent()
+            .ok_or_else(|| anyhow::anyhow!("invalid pubspec path: {}", pubspec_path.display()))?;
+        let file_name = pubspec_path
+            .file_name()
+            .ok_or_else(|| anyhow::anyhow!("invalid pubspec path: {}", pubspec_path.display()))?;
+        (parent.to_path_buf(), ProjectRelPath::new(file_name)?)
+    };
+
+    let safe_pubspec = safe_join(&root, &relative)?;
+    let mut backup_os = relative.as_path().as_os_str().to_os_string();
+    backup_os.push(".bak");
+    let backup_rel = ProjectRelPath::new(backup_os)?;
+    let safe_backup = safe_join(&root, &backup_rel)?;
+    Ok((safe_pubspec, safe_backup))
+}
+
+fn find_root_mapping_key_span(content: &str, target_key: &str) -> Option<std::ops::Range<usize>> {
+    use serde_saphyr::granit_parser::{Event, Parser};
+
+    #[derive(Clone, Copy)]
+    enum Container {
+        Map { expect_key: bool },
+        Seq,
+    }
+
+    let mut stack: Vec<Container> = Vec::new();
+    for item in Parser::new_from_str(content) {
+        let (event, span) = item.ok()?;
+        let is_root_key = matches!(stack.as_slice(), [Container::Map { expect_key: true }]);
+        match event {
+            Event::MappingStart(..) => {
+                if let Some(Container::Map { expect_key }) = stack.last_mut() {
+                    *expect_key = !*expect_key;
+                }
+                stack.push(Container::Map { expect_key: true });
+            }
+            Event::SequenceStart(..) => {
+                if let Some(Container::Map { expect_key }) = stack.last_mut() {
+                    *expect_key = !*expect_key;
+                }
+                stack.push(Container::Seq);
+            }
+            Event::MappingEnd | Event::SequenceEnd => {
+                stack.pop();
+            }
+            Event::Scalar(val, ..) => {
+                if is_root_key && val == target_key {
+                    return span.byte_range();
+                }
+                if let Some(Container::Map { expect_key }) = stack.last_mut() {
+                    *expect_key = !*expect_key;
+                }
+            }
+            Event::Alias(..) => {
+                if let Some(Container::Map { expect_key }) = stack.last_mut() {
+                    *expect_key = !*expect_key;
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn byte_offset_to_line_index(lines: &[String], offset: usize) -> Option<usize> {
+    let mut cursor = 0usize;
+    for (idx, line) in lines.iter().enumerate() {
+        let end = cursor + line.len();
+        if offset < end || (offset == end && line.is_empty()) {
+            return Some(idx);
+        }
+        cursor = end;
+    }
+    None
+}
+
+fn insert_dependency_into_yaml(
+    content: &str,
+    dependency_name: &str,
+    version_constraint: &str,
+    expected: &serde_json::Value,
+) -> Result<String> {
+    let newline = if content.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let key_range = find_root_mapping_key_span(content, "dependencies")
+        .ok_or_else(|| anyhow::anyhow!("Root \"dependencies:\" key not found in pubspec.yaml."))?;
+    let mut lines: Vec<String> = content.split_inclusive('\n').map(str::to_string).collect();
+    let dep_idx = byte_offset_to_line_index(&lines, key_range.start)
+        .ok_or_else(|| anyhow::anyhow!("Root \"dependencies:\" key not found in pubspec.yaml."))?;
+
+    if yaml_key_suffix(&lines[dep_idx], "dependencies").is_some()
+        && yaml_indent(&lines[dep_idx]) == 0
+        && open_yaml_block(&mut lines[dep_idx], "dependencies", "{}", newline).is_ok()
+    {
+        let child_indent = (dep_idx + 1..lines.len())
+            .find(|&idx| yaml_has_value(&lines[idx]))
+            .map(|idx| yaml_indent(&lines[idx]))
+            .filter(|&indent| indent > 0)
+            .unwrap_or(2);
+        let dependency_line = format!(
+            "{:child_indent$}{dependency_name}: \"{version_constraint}\"{newline}",
+            ""
+        );
+        insert_yaml_line(&mut lines, dep_idx + 1, dependency_line, newline);
+        return Ok(lines.concat());
+    }
+
+    if let Some(updated) =
+        rewrite_deps_flow_value(content, key_range.end, &expected["dependencies"])?
+    {
+        return Ok(updated);
+    }
+
+    anyhow::bail!("use block syntax for dependencies in pubspec.yaml before adding packages")
+}
+
+fn rewrite_deps_flow_value(
+    original: &str,
+    after_key_offset: usize,
+    expected_deps: &serde_json::Value,
+) -> Result<Option<String>> {
+    let Some(tail) = original.get(after_key_offset..) else {
+        return Ok(None);
+    };
+    let Some(colon_rel) = tail.find(':') else {
+        return Ok(None);
+    };
+    let after_colon = &tail[colon_rel + 1..];
+    let ws_len = after_colon.len() - after_colon.trim_start().len();
+    let start = after_key_offset + colon_rel + 1 + ws_len;
+    if !original
+        .get(start..)
+        .is_some_and(|rest| rest.starts_with('{'))
+    {
+        return Ok(None);
+    }
+    let Some(end) = flow_value_end(original, start) else {
+        return Ok(None);
+    };
+    let mut updated = original.to_owned();
+    updated.replace_range(start..end, &serde_json::to_string(expected_deps)?);
+    Ok(Some(updated))
 }
 
 /// Validates both dependency name and semver constraint before modifying pubspec.yaml.
@@ -85,47 +255,48 @@ pub fn add_dependency(
     version_constraint: &str,
 ) -> Result<()> {
     validate_pub_dependency(dependency_name, version_constraint)?;
-    let content = std::fs::read_to_string(pubspec_path).with_context(|| {
+    let (safe_pubspec, safe_backup) = resolve_pubspec_and_backup(pubspec_path)?;
+    let content = std::fs::read_to_string(&safe_pubspec).with_context(|| {
         format!(
             "Target project pubspec.yaml not found at: {}",
-            pubspec_path.display()
+            safe_pubspec.display()
         )
     })?;
 
-    if let Ok(doc) = serde_saphyr::from_str::<serde_json::Value>(&content)
-        && let Some(deps) = doc.get("dependencies")
-        && deps.get(dependency_name).is_some()
-    {
+    let mut expected: serde_json::Value =
+        serde_saphyr::from_str(&content).context("invalid pubspec.yaml")?;
+    let root_obj = expected
+        .as_object_mut()
+        .context("expected a mapping in pubspec.yaml")?;
+    let deps_entry = root_obj
+        .get_mut("dependencies")
+        .ok_or_else(|| anyhow::anyhow!("Root \"dependencies:\" key not found in pubspec.yaml."))?;
+    if deps_entry.is_null() {
+        *deps_entry = serde_json::json!({});
+    }
+    let deps_map = deps_entry
+        .as_object_mut()
+        .context("expected a mapping under dependencies in pubspec.yaml")?;
+    if deps_map.contains_key(dependency_name) {
         return Ok(());
     }
+    deps_map.insert(
+        dependency_name.to_string(),
+        serde_json::Value::String(version_constraint.to_string()),
+    );
 
-    let mut backup_name = pubspec_path.as_os_str().to_os_string();
-    backup_name.push(".bak");
-    let backup_path = std::path::PathBuf::from(backup_name);
-    crate::utils::path_guard::atomic_write(&backup_path, &content)
-        .with_context(|| format!("Failed to write backup to {}", backup_path.display()))?;
+    let updated =
+        insert_dependency_into_yaml(&content, dependency_name, version_constraint, &expected)?;
+    let actual: serde_json::Value =
+        serde_saphyr::from_str(&updated).context("invalid pubspec.yaml after adding dependency")?;
+    anyhow::ensure!(
+        actual == expected,
+        "adding dependency would change existing pubspec keys"
+    );
 
-    let lines: Vec<&str> = content.split('\n').collect();
-    let mut dependencies_line_index: Option<usize> = None;
-
-    for (i, line) in lines.iter().enumerate() {
-        if line.trim() == "dependencies:" {
-            let spaces = line.find("dependencies:").unwrap_or(1);
-            if spaces == 0 {
-                dependencies_line_index = Some(i);
-                break;
-            }
-        }
-    }
-
-    let dep_idx = dependencies_line_index
-        .ok_or_else(|| anyhow::anyhow!("Root \"dependencies:\" key not found in pubspec.yaml."))?;
-
-    let dependency_line = format!("  {dependency_name}: \"{version_constraint}\"");
-    let mut new_lines: Vec<String> = lines.iter().map(std::string::ToString::to_string).collect();
-    new_lines.insert(dep_idx + 1, dependency_line);
-
-    crate::utils::path_guard::atomic_write(pubspec_path, new_lines.join("\n"))
+    crate::utils::path_guard::atomic_write(&safe_backup, content.as_bytes())
+        .with_context(|| format!("Failed to write backup to {}", safe_backup.display()))?;
+    crate::utils::path_guard::atomic_write(&safe_pubspec, updated.as_bytes())
         .context("Failed to write modified pubspec.yaml")?;
 
     Ok(())
@@ -517,19 +688,16 @@ pub fn parse_min_version(constraint_str: &str) -> Option<semver::Version> {
 }
 
 pub fn supports_primary_constructors(pubspec_path: &Path) -> Result<bool> {
-    let content = match std::fs::read_to_string(pubspec_path) {
-        Ok(c) => c,
-        Err(_) => return Ok(false),
+    let Ok(content) = std::fs::read_to_string(pubspec_path) else {
+        return Ok(false);
     };
 
-    let doc: serde_json::Value = match serde_saphyr::from_str(&content) {
-        Ok(d) => d,
-        Err(_) => return Ok(false),
+    let Ok(doc) = serde_saphyr::from_str::<serde_json::Value>(&content) else {
+        return Ok(false);
     };
 
-    let env = match doc.get("environment") {
-        Some(e) if e.is_object() => e,
-        _ => return Ok(false),
+    let Some(env) = doc.get("environment").filter(|e| e.is_object()) else {
+        return Ok(false);
     };
 
     let mut dart_supported = false;
@@ -644,3 +812,150 @@ pub(crate) fn supports_material_ui(pubspec_path: &Path) -> bool {
 #[cfg(test)]
 #[path = "pubspec_editor_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod hardening_tests {
+    use super::*;
+    use proptest::prelude::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn add_dependency_fails_closed_on_invalid_yaml() {
+        let dir = tempdir().unwrap();
+        let pubspec = dir.path().join("pubspec.yaml");
+        let invalid = "name: app\ndependencies: [broken\n";
+        std::fs::write(&pubspec, invalid).unwrap();
+
+        assert!(add_dependency(&pubspec, "http", "^1.0.0").is_err());
+        assert_eq!(std::fs::read_to_string(&pubspec).unwrap(), invalid);
+        assert!(!dir.path().join("pubspec.yaml.bak").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn add_dependency_rejects_symlink_pubspec_and_backup() {
+        let dir = tempdir().unwrap();
+        let outside = tempdir().unwrap();
+        let real = outside.path().join("pubspec.yaml");
+        let original = "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n";
+        std::fs::write(&real, original).unwrap();
+
+        let link = dir.path().join("pubspec.yaml");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        assert!(add_dependency(&link, "http", "^1.0.0").is_err());
+        assert_eq!(std::fs::read_to_string(&real).unwrap(), original);
+
+        let local = dir.path().join("real_pubspec.yaml");
+        std::fs::write(&local, original).unwrap();
+        let bak_target = outside.path().join("victim.txt");
+        std::fs::write(&bak_target, "keep").unwrap();
+        let bak_link = dir.path().join("real_pubspec.yaml.bak");
+        std::os::unix::fs::symlink(&bak_target, &bak_link).unwrap();
+        assert!(add_dependency(&local, "http", "^1.0.0").is_err());
+        assert_eq!(std::fs::read_to_string(&local).unwrap(), original);
+        assert_eq!(std::fs::read_to_string(&bak_target).unwrap(), "keep");
+    }
+
+    #[test]
+    fn add_dependency_handles_empty_comment_flow_and_crlf() {
+        let dir = tempdir().unwrap();
+        let cases = [
+            "name: app\r\ndependencies: {}\r\n",
+            "name: app\r\ndependencies: {} # keep\r\n",
+            "name: app\r\ndependencies: # keep\r\n",
+            "name: app\r\ndependencies:",
+            "name: app\r\ndependencies: {flutter: {sdk: flutter}}\r\n",
+        ];
+        for (i, original) in cases.iter().enumerate() {
+            let pubspec = dir.path().join(format!("p{i}.yaml"));
+            std::fs::write(&pubspec, original).unwrap();
+            add_dependency(&pubspec, "http", "^1.0.0").unwrap();
+            let updated = std::fs::read_to_string(&pubspec).unwrap();
+            let doc: serde_json::Value = serde_saphyr::from_str(&updated).unwrap();
+            assert_eq!(doc["dependencies"]["http"], "^1.0.0", "case {i}: {updated}");
+            if original.contains("\r\n") {
+                assert!(
+                    !updated.replace("\r\n", "").contains('\n'),
+                    "case {i} lost CRLF: {updated:?}"
+                );
+            }
+            if original.contains("# keep") {
+                assert!(
+                    updated.contains("# keep"),
+                    "case {i} lost comment: {updated}"
+                );
+            }
+            let bak = std::fs::read_to_string(dir.path().join(format!("p{i}.yaml.bak"))).unwrap();
+            assert_eq!(bak, *original);
+        }
+    }
+
+    #[test]
+    fn add_dependency_avoids_block_scalar_dependencies_trap() {
+        let dir = tempdir().unwrap();
+        let trap_only = dir.path().join("trap_only.yaml");
+        let trap_only_src = "name: app\ndescription: |\n  dependencies:\n    fake: true\n";
+        std::fs::write(&trap_only, trap_only_src).unwrap();
+        assert!(add_dependency(&trap_only, "http", "^1.0.0").is_err());
+        assert_eq!(std::fs::read_to_string(&trap_only).unwrap(), trap_only_src);
+        assert!(!dir.path().join("trap_only.yaml.bak").exists());
+
+        let with_real = dir.path().join("with_real.yaml");
+        let with_real_src = "name: app\ndescription: |\n  dependencies:\n    fake: true\ndependencies:\n  flutter:\n    sdk: flutter\n";
+        std::fs::write(&with_real, with_real_src).unwrap();
+        add_dependency(&with_real, "http", "^1.0.0").unwrap();
+        let updated = std::fs::read_to_string(&with_real).unwrap();
+        let doc: serde_json::Value = serde_saphyr::from_str(&updated).unwrap();
+        assert_eq!(doc["dependencies"]["http"], "^1.0.0");
+        assert_eq!(doc["description"], "dependencies:\n  fake: true\n");
+    }
+
+    #[test]
+    fn add_dependency_rejects_parent_dir_escape() {
+        let dir = tempdir().unwrap();
+        let escaped = dir.path().join("sub/../pubspec.yaml");
+        assert!(add_dependency(&escaped, "http", "^1.0.0").is_err());
+        let rel_escaped = Path::new("../pubspec.yaml");
+        assert!(add_dependency(rel_escaped, "http", "^1.0.0").is_err());
+    }
+
+    #[test]
+    fn validate_semver_constraint_aligns_with_op_space_regex() {
+        assert!(validate_semver_constraint(">= 1.0.0 < 2.0.0").is_ok());
+        assert!(validate_semver_constraint(">= 1.0.0, < 2.0.0").is_ok());
+        assert!(validate_semver_constraint("^ 1.2.3").is_ok());
+        assert!(validate_semver_constraint("any").is_ok());
+        assert!(validate_semver_constraint(",^1.0.0").is_err());
+        assert!(validate_semver_constraint("^1.0.0,").is_err());
+        assert!(validate_semver_constraint(">=1.0.0,,<2.0.0").is_err());
+        assert!(validate_semver_constraint(">=1.0.0\n  evil: true").is_err());
+    }
+
+    proptest! {
+        #[test]
+        fn proptest_validate_semver_constraint_never_panics_and_blocks_yaml_chars(
+            raw in "[\\x00-\\x7f]{0,80}"
+        ) {
+            if validate_semver_constraint(&raw).is_ok() {
+                let trimmed = raw.trim();
+                prop_assert!(!trimmed.is_empty());
+                prop_assert!(!trimmed.contains('\n'));
+                prop_assert!(!trimmed.contains('\r'));
+                prop_assert!(!trimmed.contains('"'));
+                prop_assert!(!trimmed.contains('\''));
+                prop_assert!(!trimmed.contains(':'));
+                let has_brace = trimmed.contains(['{', '}']);
+                prop_assert!(!has_brace);
+                if trimmed != "any" {
+                    let collapsed = OP_SPACE_REGEX.replace_all(trimmed, "$1");
+                    let normalized = collapsed
+                        .replace(',', " ")
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    prop_assert!(semver::VersionReq::parse(&normalized).is_ok());
+                }
+            }
+        }
+    }
+}

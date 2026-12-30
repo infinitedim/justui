@@ -6,18 +6,13 @@
 //!   through `path_guard::atomic_write`.
 //! - Preset names are validated as safe Dart identifiers before rewriting `just_theme.dart`.
 
-#![expect(
-    clippy::missing_errors_doc,
-    clippy::too_many_lines,
-    reason = "legacy: register_theme_extension untouched"
-)]
-
 use anyhow::{Context, Result};
 use regex::Regex;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
 use thiserror::Error;
 
+use crate::utils::logger;
 use crate::utils::path_guard::{PathGuardError, ProjectRelPath, atomic_write, safe_join};
 
 static PRESET_VALUE_REGEX: LazyLock<Regex> = LazyLock::new(|| {
@@ -457,98 +452,292 @@ pub(crate) fn update_bootstrap_preset(
     Ok(ThemeUpdateOutcome::Updated)
 }
 
+fn resolve_theme_path(theme_file_path: &Path) -> Result<PathBuf> {
+    let (root, relative) = if theme_file_path.is_relative() {
+        (
+            std::env::current_dir()?,
+            ProjectRelPath::new(theme_file_path)?,
+        )
+    } else {
+        if theme_file_path
+            .components()
+            .any(|c| matches!(c, Component::ParentDir))
+        {
+            return Err(PathGuardError::PathEscape(theme_file_path.display().to_string()).into());
+        }
+        let parent = theme_file_path.parent().ok_or_else(|| {
+            anyhow::anyhow!("invalid theme file path: {}", theme_file_path.display())
+        })?;
+        let file_name = theme_file_path.file_name().ok_or_else(|| {
+            anyhow::anyhow!("invalid theme file path: {}", theme_file_path.display())
+        })?;
+        (parent.to_path_buf(), ProjectRelPath::new(file_name)?)
+    };
+    Ok(safe_join(&root, &relative)?)
+}
+
+fn line_end_after(content: &str, idx: usize) -> usize {
+    match content[idx..].find('\n') {
+        Some(rel) => idx + rel + 1,
+        None => content.len(),
+    }
+}
+
+fn has_extension_registration(content: &str, theme_class_name: &str) -> bool {
+    let bytes = content.as_bytes();
+    let defaults_pat = format!("{theme_class_name}.defaults");
+    let legacy_pat = format!("const {theme_class_name}()");
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_non_code(bytes, i) {
+            i = next_i;
+            continue;
+        }
+        let prev_is_ident = i > 0 && is_ident_byte(bytes[i - 1]);
+        if !prev_is_ident {
+            if let Some(after) = content[i..].strip_prefix(&defaults_pat)
+                && !after.bytes().next().is_some_and(is_ident_byte)
+            {
+                return true;
+            }
+            if content[i..].starts_with(&legacy_pat) {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn find_register_anchor(content: &str, marker: &str) -> Option<(usize, usize, String)> {
+    let bytes = content.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i..].starts_with(b"//") {
+            let line_start = content[..i].rfind('\n').map_or(0, |n| n + 1);
+            let before = &content[line_start..i];
+            let comment_end = content[i..]
+                .find(['\r', '\n'])
+                .map_or(content.len(), |rel| i + rel);
+            if before.bytes().all(|b| b == b' ' || b == b'\t')
+                && content[i..comment_end].trim() == marker
+            {
+                return Some((line_start, comment_end, before.to_string()));
+            }
+            i = comment_end;
+            continue;
+        }
+        if let Some(next_i) = advance_non_code(bytes, i) {
+            i = next_i;
+            continue;
+        }
+        i += 1;
+    }
+    None
+}
+
+fn parse_import_directive(content: &str, start: usize) -> Option<(String, usize)> {
+    let rest = content[start..].strip_prefix("import")?;
+    let first_after = rest.bytes().next()?;
+    if !first_after.is_ascii_whitespace() {
+        return None;
+    }
+    let after_ws = rest.trim_start();
+    let quote_offset = start + "import".len() + (rest.len() - after_ws.len());
+    let quote = content.as_bytes().get(quote_offset).copied()?;
+    if quote != b'\'' && quote != b'"' {
+        return None;
+    }
+    let uri_start = quote_offset + 1;
+    let bytes = content.as_bytes();
+    let mut j = uri_start;
+    while j < bytes.len() && bytes[j] != quote && bytes[j] != b'\n' && bytes[j] != b'\r' {
+        if bytes[j] == b'\\' {
+            j = (j + 2).min(bytes.len());
+            continue;
+        }
+        j += 1;
+    }
+    if bytes.get(j) != Some(&quote) {
+        return None;
+    }
+    let uri = content[uri_start..j].to_string();
+    let mut k = j + 1;
+    while k < bytes.len() {
+        if let Some(next_k) = advance_non_code(bytes, k) {
+            k = next_k;
+            continue;
+        }
+        if bytes[k] == b';' {
+            return Some((uri, k + 1));
+        }
+        k += 1;
+    }
+    None
+}
+
+fn collect_import_insert_points(content: &str) -> (Option<usize>, Option<usize>) {
+    let bytes = content.as_bytes();
+    let mut brace_depth = 0usize;
+    let mut at_stmt_boundary = true;
+    let mut last_pkg_end: Option<usize> = None;
+    let mut last_import_end: Option<usize> = None;
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        if bytes[i..].starts_with(b"//") || bytes[i..].starts_with(b"/*") {
+            i = advance_non_code(bytes, i).unwrap_or(bytes.len());
+            continue;
+        }
+        if let Some(next_i) = advance_non_code(bytes, i) {
+            at_stmt_boundary = false;
+            i = next_i;
+            continue;
+        }
+        match bytes[i] {
+            b'{' => {
+                brace_depth += 1;
+                at_stmt_boundary = false;
+            }
+            b'}' => {
+                brace_depth = brace_depth.saturating_sub(1);
+                at_stmt_boundary = false;
+            }
+            b';' => at_stmt_boundary = true,
+            b'i' if brace_depth == 0
+                && at_stmt_boundary
+                && let Some((uri, semi_end)) = parse_import_directive(content, i) =>
+            {
+                let line_end = line_end_after(content, semi_end);
+                if uri.starts_with("package:") {
+                    last_pkg_end = Some(line_end);
+                }
+                last_import_end = Some(line_end);
+                at_stmt_boundary = true;
+                i = semi_end;
+                continue;
+            }
+            _ => at_stmt_boundary = false,
+        }
+        i += 1;
+    }
+    (last_pkg_end, last_import_end)
+}
+
+fn find_import_insertion(content: &str, target_uri: &str, eol: &str) -> Option<(usize, String)> {
+    let bytes = content.as_bytes();
+    let mut brace_depth = 0usize;
+    let mut at_stmt_boundary = true;
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        if bytes[i..].starts_with(b"//") || bytes[i..].starts_with(b"/*") {
+            i = advance_non_code(bytes, i).unwrap_or(bytes.len());
+            continue;
+        }
+        if let Some(next_i) = advance_non_code(bytes, i) {
+            at_stmt_boundary = false;
+            i = next_i;
+            continue;
+        }
+        match bytes[i] {
+            b'{' => {
+                brace_depth += 1;
+                at_stmt_boundary = false;
+            }
+            b'}' => {
+                brace_depth = brace_depth.saturating_sub(1);
+                at_stmt_boundary = false;
+            }
+            b';' => at_stmt_boundary = true,
+            b'i' if brace_depth == 0
+                && at_stmt_boundary
+                && let Some((uri, semi_end)) = parse_import_directive(content, i) =>
+            {
+                if uri == target_uri {
+                    return None;
+                }
+                at_stmt_boundary = true;
+                i = semi_end;
+                continue;
+            }
+            _ => at_stmt_boundary = false,
+        }
+        i += 1;
+    }
+    let (last_pkg_end, last_import_end) = collect_import_insert_points(content);
+    let insert_at = if target_uri.starts_with("package:") {
+        last_pkg_end.or(last_import_end).unwrap_or(0)
+    } else {
+        last_import_end.unwrap_or(0)
+    };
+    let line = if insert_at == content.len() && insert_at > 0 && !content.ends_with('\n') {
+        format!("{eol}import '{target_uri}';{eol}")
+    } else {
+        format!("import '{target_uri}';{eol}")
+    };
+    Some((insert_at, line))
+}
+
 /// Registers a component's `ThemeExtension` class inside `lib/core/theme/theme_data_material.dart`.
+///
+/// # Errors
+/// Returns an error if the target path fails `safe_join` validation or if reading or writing fails.
 pub fn register_theme_extension(
     theme_file_path: &Path,
     _package_name: &str,
     component_import_path: &str,
     theme_class_name: &str,
 ) -> Result<bool> {
-    if !theme_file_path.exists() {
+    let safe_path = resolve_theme_path(theme_file_path)?;
+    if !safe_path.exists() {
         return Ok(false);
     }
 
-    let content = std::fs::read_to_string(theme_file_path)
-        .with_context(|| format!("Failed to read theme file at {}", theme_file_path.display()))?;
+    let content = std::fs::read_to_string(&safe_path)
+        .with_context(|| format!("Failed to read theme file at {}", safe_path.display()))?;
 
-    // Check if the theme class instance or defaults is already registered
-    let class_instance_pattern = format!("{theme_class_name}.defaults");
-    let legacy_instance_pattern = format!("const {theme_class_name}()");
-    if content.contains(&class_instance_pattern) || content.contains(&legacy_instance_pattern) {
+    if has_extension_registration(&content, theme_class_name) {
         return Ok(false);
     }
 
     let reg_marker = "// CLI:REGISTER_EXTENSIONS";
-
-    if !content.contains(reg_marker) {
+    let Some((anchor_start, anchor_end, indent)) = find_register_anchor(&content, reg_marker)
+    else {
+        logger::warning(&format!(
+            "missing '{reg_marker}' anchor in {}; skipping {theme_class_name}.defaults registration",
+            safe_path.display()
+        ));
         return Ok(false);
-    }
-
-    let import_line = format!("import '{component_import_path}';");
-    let mut lines: Vec<String> = content
-        .lines()
-        .map(std::string::ToString::to_string)
-        .collect();
-
-    // Insert import statement respecting Dart directives_ordering:
-    // package: imports are placed with existing package imports and before relative imports
-    if !lines.iter().any(|l| l.contains(component_import_path)) {
-        let mut last_pkg_import_idx = None;
-        let mut last_import_idx = 0;
-
-        for (idx, line) in lines.iter().enumerate() {
-            let trimmed = line.trim();
-            if trimmed.starts_with("import ") {
-                last_import_idx = idx + 1;
-                if trimmed.starts_with("import 'package:")
-                    || trimmed.starts_with("import \"package:")
-                {
-                    last_pkg_import_idx = Some(idx + 1);
-                }
-            }
-        }
-
-        let insert_idx = if component_import_path.starts_with("package:") {
-            last_pkg_import_idx.unwrap_or(last_import_idx)
-        } else {
-            last_import_idx
-        };
-        lines.insert(insert_idx, import_line);
-    }
-
-    let updated_content = lines.join("\n");
-
-    let indent = updated_content
-        .lines()
-        .find(|l| l.contains(reg_marker))
-        .map_or_else(
-            || "        ".to_string(),
-            |l| {
-                l.chars()
-                    .take_while(|c| c.is_whitespace())
-                    .collect::<String>()
-            },
-        );
-
-    let search = format!("{indent}{reg_marker}");
-    let replacement = format!("{indent}{theme_class_name}.defaults,\n{indent}{reg_marker}");
-    let final_content = if updated_content.contains(&search) {
-        updated_content.replace(&search, &replacement)
-    } else {
-        updated_content.replace(reg_marker, &replacement)
     };
 
-    if final_content == content {
-        Ok(false)
+    let eol = if content.contains("\r\n") {
+        "\r\n"
     } else {
-        atomic_write(theme_file_path, &final_content).with_context(|| {
-            format!(
-                "Failed to update theme file at {}",
-                theme_file_path.display()
-            )
-        })?;
-        Ok(true)
+        "\n"
+    };
+    let mut final_content = content.clone();
+    let replacement = format!("{indent}{theme_class_name}.defaults,{eol}{indent}{reg_marker}");
+    final_content.replace_range(anchor_start..anchor_end, &replacement);
+
+    if let Some((insert_at, import_stmt)) =
+        find_import_insertion(&final_content, component_import_path, eol)
+    {
+        final_content.insert_str(insert_at, &import_stmt);
     }
+
+    if final_content == content {
+        return Ok(false);
+    }
+    atomic_write(&safe_path, &final_content)
+        .with_context(|| format!("Failed to update theme file at {}", safe_path.display()))?;
+    Ok(true)
 }
 
 #[cfg(test)]

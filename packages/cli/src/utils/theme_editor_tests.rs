@@ -388,3 +388,145 @@ fn preset_updates_ink_and_paper_bootstrap_and_preserves_tint() {
     let retry = update_bootstrap_preset(dir.path(), &theme_rel(), "neobrutalism").unwrap();
     assert_eq!(retry, ThemeUpdateOutcome::AlreadySynced);
 }
+
+#[test]
+fn test_register_theme_extension_multiline_import_not_split() {
+    let dir = tempdir().unwrap();
+    let theme_path = dir.path().join("theme_data_material.dart");
+    let src = "import 'package:flutter/material.dart'\n  show ThemeData, ThemeExtension;\n\nclass T {\n  static const list = [\n    // CLI:REGISTER_EXTENSIONS\n  ];\n}\n";
+    std::fs::write(&theme_path, src).unwrap();
+
+    assert!(
+        register_theme_extension(
+            &theme_path,
+            "my_app",
+            "package:my_app/widgets/button/just_button_theme.dart",
+            "JustButtonTheme",
+        )
+        .unwrap()
+    );
+    let updated = std::fs::read_to_string(&theme_path).unwrap();
+    assert!(
+        updated.contains(
+            "import 'package:flutter/material.dart'\n  show ThemeData, ThemeExtension;\nimport 'package:my_app/widgets/button/just_button_theme.dart';"
+        ),
+        "multiline import was split:\n{updated}"
+    );
+}
+
+#[test]
+fn test_register_theme_extension_comment_and_string_anchor_traps() {
+    let dir = tempdir().unwrap();
+    let theme_path = dir.path().join("theme_data_material.dart");
+    let src = "const hint = '// CLI:REGISTER_EXTENSIONS';\n/* // CLI:REGISTER_EXTENSIONS */\n// note // CLI:REGISTER_EXTENSIONS\nfinal ext = [\n  // CLI:REGISTER_EXTENSIONS\n];\n// CLI:REGISTER_EXTENSIONS\n";
+    std::fs::write(&theme_path, src).unwrap();
+
+    assert!(
+        register_theme_extension(
+            &theme_path,
+            "my_app",
+            "package:my_app/widgets/button/just_button_theme.dart",
+            "JustButtonTheme",
+        )
+        .unwrap()
+    );
+    let updated = std::fs::read_to_string(&theme_path).unwrap();
+    assert_eq!(
+        updated.matches("JustButtonTheme.defaults,").count(),
+        1,
+        "must replace exactly one real anchor:\n{updated}"
+    );
+    assert!(
+        updated.contains("const hint = '// CLI:REGISTER_EXTENSIONS';"),
+        "{updated}"
+    );
+    assert!(
+        updated.contains("/* // CLI:REGISTER_EXTENSIONS */"),
+        "{updated}"
+    );
+    assert!(
+        updated.contains("  JustButtonTheme.defaults,\n  // CLI:REGISTER_EXTENSIONS"),
+        "{updated}"
+    );
+}
+
+#[test]
+fn test_register_theme_extension_substring_and_comment_import_traps() {
+    let dir = tempdir().unwrap();
+    let theme_path = dir.path().join("theme_data_material.dart");
+    let src = concat!(
+        "// import 'package:my_app/widgets/button/just_button_theme.dart';\n",
+        "// JustButtonTheme.defaults,\n",
+        "import 'package:my_app/widgets/button/my_just_button_theme.dart';\n",
+        "final list = [\n",
+        "  MyJustButtonTheme.defaults,\n",
+        "  // CLI:REGISTER_EXTENSIONS\n",
+        "];\n",
+    );
+    std::fs::write(&theme_path, src).unwrap();
+
+    assert!(
+        register_theme_extension(
+            &theme_path,
+            "my_app",
+            "package:my_app/widgets/button/just_button_theme.dart",
+            "JustButtonTheme",
+        )
+        .unwrap()
+    );
+    let updated = std::fs::read_to_string(&theme_path).unwrap();
+    assert!(
+        updated.contains("\nimport 'package:my_app/widgets/button/just_button_theme.dart';\n"),
+        "missing real import:\n{updated}"
+    );
+    assert!(
+        updated.contains("  JustButtonTheme.defaults,\n  // CLI:REGISTER_EXTENSIONS"),
+        "missing real registration:\n{updated}"
+    );
+}
+
+#[test]
+fn test_register_theme_extension_preserves_crlf_and_trailing_newline() {
+    let dir = tempdir().unwrap();
+    let theme_path = dir.path().join("theme_data_material.dart");
+    let src = "import 'package:flutter/material.dart';\r\n\r\nfinal list = [\r\n  // CLI:REGISTER_EXTENSIONS\r\n];";
+    std::fs::write(&theme_path, src).unwrap();
+
+    assert!(
+        register_theme_extension(
+            &theme_path,
+            "my_app",
+            "package:my_app/widgets/button/just_button_theme.dart",
+            "JustButtonTheme",
+        )
+        .unwrap()
+    );
+    let updated = std::fs::read_to_string(&theme_path).unwrap();
+    assert!(!updated.ends_with('\n'), "must not add trailing newline");
+    let stripped = updated.replace("\r\n", "");
+    assert!(
+        !stripped.contains('\n'),
+        "found bare LF in CRLF file:\n{updated:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn test_register_theme_extension_rejects_symlink() {
+    let dir = tempdir().unwrap();
+    let outside = tempdir().unwrap();
+    let real_file = outside.path().join("theme_data_material.dart");
+    std::fs::write(&real_file, "// CLI:REGISTER_EXTENSIONS\n").unwrap();
+    let link = dir.path().join("theme_data_material.dart");
+    std::os::unix::fs::symlink(&real_file, &link).unwrap();
+
+    assert!(
+        register_theme_extension(
+            &link,
+            "my_app",
+            "package:my_app/widgets/button/just_button_theme.dart",
+            "JustButtonTheme",
+        )
+        .is_err()
+    );
+}

@@ -1,0 +1,22 @@
+---
+source: packages/cli/src/utils/import_rewriter.rs
+assertion_line: 1036
+expression: rewritten
+---
+// import 'package:just_ui_tokens/src/ignored.dart';
+import 'package:my_app/core/just_ui_core.dart' show JustTheme;
+import 'package:my_app/core/just_ui_core.dart' hide Foo;
+import 'package:my_app/core/just_ui_core.dart' as core;
+import 'package:my_app/core/just_ui_core.dart' deferred as lazy_core;
+import 'package:my_app/tokens/just_ui_tokens.dart';
+import 'package:my_app/core/my_theme_data.dart';
+import '../custom/theme_data.dart';
+import 'bad_quote";
+export 'just_widget_style.dart';
+
+const snippet = '''
+import 'package:just_ui_tokens/src/in_string.dart';
+''';
+
+
+class Demo {}
