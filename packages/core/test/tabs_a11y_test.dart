@@ -393,5 +393,164 @@ void main() {
         controller.dispose();
       },
     );
+
+    testWidgets(
+      'scrollable tabs keep indicator inside SingleChildScrollView and swipe calls onChanged',
+      (WidgetTester tester) async {
+        int? lastChanged;
+        final List<JustTab> tabs = <JustTab>[
+          for (int i = 0; i < 6; i++)
+            JustTab(label: 'Long Tab $i', content: Text('Body $i')),
+        ];
+        await tester.pumpWidget(
+          _wrapTabs(
+            JustTabs.line(
+              tabs: tabs,
+              isScrollable: true,
+              onChanged: (int idx) => lastChanged = idx,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: find.byType(JustTabIndicator),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.drag(find.text('Body 0'), const Offset(-400.0, 0.0));
+        await tester.pumpAndSettle();
+        expect(lastChanged, equals(1));
+      },
+    );
+
+    testWidgets(
+      'controller animateTo honors duration, swaps cleanly in didUpdateWidget, and preserves badge semantics',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        final JustTabController c1 = JustTabController(length: 3);
+        final JustTabController c2 = JustTabController(
+          length: 3,
+          initialIndex: 2,
+        );
+        JustTabController active = c1;
+        late StateSetter rebuild;
+
+        await tester.pumpWidget(
+          _wrapTabs(
+            StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+                rebuild = setState;
+                return JustTabs.line(
+                  controller: active,
+                  showContent: false,
+                  tabs: const <JustTab>[
+                    JustTab(
+                      label: 'Inbox',
+                      badge: Text('5'),
+                      content: Text('Inbox body'),
+                    ),
+                    JustTab(label: 'Sent', content: Text('Sent body')),
+                    JustTab(label: 'Archive', content: Text('Archive body')),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final SemanticsNode tabBarNode = tester.getSemantics(
+          find.byType(JustTabs),
+        );
+        final SemanticsNode inboxNode = _collectSemanticsNodes(tabBarNode)
+            .firstWhere(
+              (SemanticsNode n) =>
+                  n.getSemanticsData().role == SemanticsRole.tab,
+            );
+        expect(inboxNode.label, contains('5'));
+
+        c1.animateTo(
+          2,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.linear,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(c1.animationValue, greaterThan(0.1));
+        expect(c1.animationValue, lessThan(1.9));
+        await tester.pumpAndSettle();
+        expect(c1.animationValue, closeTo(2.0, 0.001));
+
+        // Swap to a new controller cleanly.
+        rebuild(() => active = c2);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        c1.dispose();
+        c2.dispose();
+        handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'clamps vertical tab bar width on 360px screen and reverses arrows in RTL',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: JustThemeProvider(
+              lightTheme: .light,
+              child: const Scaffold(
+                body: SizedBox(
+                  width: 360.0,
+                  height: 300.0,
+                  child: JustTabs.vertical(tabs: _sampleTabs),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final double verticalWidth = tester
+            .getSize(find.byType(SizedBox).at(1))
+            .width;
+        expect(verticalWidth, lessThanOrEqualTo(160.0));
+        expect(tester.takeException(), isNull);
+
+        int activeIndex = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: JustThemeProvider(
+              lightTheme: .light,
+              child: Directionality(
+                textDirection: .rtl,
+                child: Scaffold(
+                  body: SizedBox(
+                    width: 400.0,
+                    height: 300.0,
+                    child: JustTabs(
+                      tabs: _sampleTabs,
+                      onChanged: (int i) => activeIndex = i,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(activeIndex, equals(1));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(activeIndex, equals(0));
+      },
+    );
   });
 }

@@ -503,7 +503,7 @@ void main() {
     test('JustResizableTheme.defaults properties verified', () {
       const JustResizableTheme theme = JustResizableTheme.defaults;
       expect(theme.dividerThickness, equals(1.0));
-      expect(theme.handleHitSize, equals(8.0));
+      expect(theme.handleHitSize, equals(24.0));
       expect(theme.handleVariant, equals(JustResizableHandleVariant.line));
       expect(theme.style, isNull);
     });
@@ -1216,6 +1216,71 @@ void main() {
         final BoxDecoration box = pill.decoration! as BoxDecoration;
         expect(box.color, equals(expectedColor));
         expect(box.borderRadius, equals(expectedRadius));
+      },
+    );
+
+    testWidgets(
+      'RTL aligns horizontal splitter hit-box with Flex gap and reverses arrow keys',
+      (WidgetTester tester) async {
+        final JustResizableController controller = JustResizableController(
+          initialFractions: <double>[0.25, 0.75],
+        );
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: SizedBox(
+                width: 400.0,
+                height: 120.0,
+                child: JustResizable(
+                  controller: controller,
+                  keyboardStep: 20.0,
+                  children: const <JustResizablePanel>[
+                    JustResizablePanel(child: Text('First')),
+                    JustResizablePanel(child: Text('Second')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          const JustResizable(children: <JustResizablePanel>[]).handleHitSize,
+          equals(24.0),
+        );
+
+        // In RTL, panel 0 (25% = ~100px) is on the right side, so the splitter
+        // sits near x = 300.
+        final Offset topLeft = tester.getTopLeft(find.byType(JustResizable));
+        final Offset rtlSplitter = Offset(
+          topLeft.dx + 300.0,
+          topLeft.dy + 60.0,
+        );
+        await tester.dragFrom(rtlSplitter, const Offset(-40.0, 0.0));
+        await tester.pumpAndSettle();
+        expect(controller.fractions[0], greaterThan(0.3));
+
+        // ArrowLeft grows panel 0 in RTL; ArrowRight shrinks it.
+        final double beforeKeys = controller.fractions[0];
+        final Focus focusWidget = tester.widget<Focus>(
+          find
+              .descendant(
+                of: find.byType(JustResizable),
+                matching: find.byType(Focus),
+              )
+              .first,
+        );
+        focusWidget.focusNode?.requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(controller.fractions[0], greaterThan(beforeKeys));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(controller.fractions[0], closeTo(beforeKeys, 0.01));
       },
     );
   });

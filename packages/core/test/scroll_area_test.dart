@@ -1310,5 +1310,106 @@ void main() {
         expect(find.byType(RawScrollbar), findsNothing);
       },
     );
+
+    testWidgets(
+      'scroll-to-top animates out before unmounting, uses 48x48 pressable target, token radius, and reverses RTL arrow keys',
+      (WidgetTester tester) async {
+        final ScrollController c1 = ScrollController();
+        final ScrollController c2 = ScrollController();
+        addTearDown(c1.dispose);
+        addTearDown(c2.dispose);
+        ScrollController active = c1;
+        late StateSetter rebuild;
+
+        await tester.pumpWidget(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              rebuild = setState;
+              return buildTestScrollArea(
+                controller: active,
+                smoothScroll: false,
+                scrollToTopButton: true,
+                scrollToTopThreshold: 100.0,
+                child: SizedBox(
+                  height: 1200,
+                  child: Text('Active ${active.hashCode}'),
+                ),
+              );
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(JustPressable), findsNothing);
+
+        c1.jumpTo(300.0);
+        await tester.pumpAndSettle();
+        final Size pressableSize = tester.getSize(find.byType(JustPressable));
+        expect(pressableSize.width, greaterThanOrEqualTo(48.0));
+        expect(pressableSize.height, greaterThanOrEqualTo(48.0));
+
+        final FocusIndicator ring = tester.widget<FocusIndicator>(
+          find.descendant(
+            of: find.byType(JustPressable),
+            matching: find.byType(FocusIndicator),
+          ),
+        );
+        expect(
+          ring.borderRadius,
+          equals(BorderRadius.all(JustThemeData.light.radius.full)),
+        );
+
+        // Jumping back above threshold animates out instead of vanishing immediately.
+        c1.jumpTo(0.0);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(JustPressable), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.byType(JustPressable), findsNothing);
+
+        // Replace controller cleanly.
+        rebuild(() => active = c2);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Horizontal RTL arrow keys reverse scroll direction.
+        final ScrollController hCtrl = ScrollController();
+        addTearDown(hCtrl.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: JustThemeProvider(
+              lightTheme: .light,
+              child: Directionality(
+                textDirection: .rtl,
+                child: Scaffold(
+                  body: JustScrollArea(
+                    direction: Axis.horizontal,
+                    controller: hCtrl,
+                    smoothScroll: false,
+                    keyboardScrollStep: 60.0,
+                    child: const SizedBox(width: 2000, height: 100),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final Focus focusWidget = tester.widget<Focus>(
+          find
+              .descendant(
+                of: find.byType(JustScrollArea),
+                matching: find.byType(Focus),
+              )
+              .first,
+        );
+        focusWidget.focusNode?.requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(hCtrl.offset, equals(60.0));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(hCtrl.offset, equals(0.0));
+      },
+    );
   });
 }

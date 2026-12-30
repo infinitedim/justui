@@ -224,14 +224,17 @@ class _JustCarouselState extends State<JustCarousel> {
 
   bool get _isLooping => widget.loop && widget.children.length > 1;
 
-  JustCarouselTheme get _theme =>
-      context.justThemeExtension<JustCarouselTheme>() ?? .defaults;
+  JustCarouselTheme _cachedTheme = .defaults;
+  JustMotionProfile _cachedMotion = .standard;
+  bool _isRtl = false;
+
+  bool get _isReducedMotion => _cachedMotion.fast == .zero;
 
   JustCarouselAutoScroll? get _resolvedAutoScroll =>
       widget.autoScroll ??
       widget.style?.autoScroll ??
-      _theme.style?.autoScroll ??
-      _theme.autoScroll;
+      _cachedTheme.style?.autoScroll ??
+      _cachedTheme.autoScroll;
 
   int _calculateVirtualPage(int realIndex) {
     if (!_isLooping) {
@@ -244,7 +247,7 @@ class _JustCarouselState extends State<JustCarousel> {
   void _initPageController() {
     final double effectiveFraction =
         widget.style?.viewportFraction ??
-        _theme.style?.viewportFraction ??
+        _cachedTheme.style?.viewportFraction ??
         widget.viewportFraction;
     final int initialVirtual = _calculateVirtualPage(widget.initialPage);
     _pageController = PageController(
@@ -259,9 +262,18 @@ class _JustCarouselState extends State<JustCarousel> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final JustCarouselTheme prevTheme = _cachedTheme;
+    final bool prevReduced = _isReducedMotion;
+    _cachedTheme = context.justThemeExtension<JustCarouselTheme>() ?? .defaults;
+    _cachedMotion = context.justAnimations.resolve(context);
+    _isRtl = Directionality.of(context) == .rtl;
     if (!_controllerInitialized) {
       _controllerInitialized = true;
       _initPageController();
+    } else if (prevTheme.autoScroll != _cachedTheme.autoScroll ||
+        prevTheme.style?.autoScroll != _cachedTheme.style?.autoScroll ||
+        prevReduced != _isReducedMotion) {
+      _resetAutoScroll();
     }
   }
 
@@ -298,6 +310,11 @@ class _JustCarouselState extends State<JustCarousel> {
 
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?._detach(this);
+      if (widget.controller != null) {
+        _internalController?._detach(this);
+        _internalController?.dispose();
+        _internalController = null;
+      }
       _effectiveController._attach(this);
     }
 
@@ -334,7 +351,7 @@ class _JustCarouselState extends State<JustCarousel> {
 
     final double effectiveFraction =
         widget.style?.viewportFraction ??
-        _theme.style?.viewportFraction ??
+        _cachedTheme.style?.viewportFraction ??
         widget.viewportFraction;
     final int initialVirtual = _calculateVirtualPage(effectiveIndex);
 
@@ -362,7 +379,9 @@ class _JustCarouselState extends State<JustCarousel> {
   void _startAutoScroll() {
     _stopAutoScroll();
     final JustCarouselAutoScroll? config = _resolvedAutoScroll;
-    if (config == null || widget.children.length <= 1) return;
+    if (config == null || widget.children.length <= 1 || _isReducedMotion) {
+      return;
+    }
 
     _autoScrollTimer = .periodic(config.interval, (_) {
       _onAutoScrollTick();
@@ -375,7 +394,10 @@ class _JustCarouselState extends State<JustCarousel> {
   }
 
   void _resetAutoScroll() {
-    if (_resolvedAutoScroll == null) return;
+    if (_resolvedAutoScroll == null || _isReducedMotion) {
+      _stopAutoScroll();
+      return;
+    }
     _startAutoScroll();
   }
 
@@ -430,12 +452,13 @@ class _JustCarouselState extends State<JustCarousel> {
       return;
     }
 
-    final JustCarouselTheme theme = _theme;
-    final Duration animDuration =
-        duration ??
-        widget.style?.animationDuration ??
-        theme.style?.animationDuration ??
-        theme.animationDuration;
+    final JustCarouselTheme theme = _cachedTheme;
+    final Duration animDuration = _isReducedMotion
+        ? .zero
+        : (duration ??
+              widget.style?.animationDuration ??
+              theme.style?.animationDuration ??
+              theme.animationDuration);
     final Curve animCurve =
         curve ??
         widget.style?.animationCurve ??
@@ -445,25 +468,33 @@ class _JustCarouselState extends State<JustCarousel> {
     if (_isLooping) {
       final int currentV =
           _pageController.page?.round() ?? _pageController.initialPage;
-      unawaited(
-        _pageController.animateToPage(
-          currentV + 1,
-          duration: animDuration,
-          curve: animCurve,
-        ),
-      );
+      if (animDuration == .zero) {
+        _pageController.jumpToPage(currentV + 1);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            currentV + 1,
+            duration: animDuration,
+            curve: animCurve,
+          ),
+        );
+      }
       return;
     }
 
     final int currentReal = _effectiveController.currentIndex;
     if (currentReal < widget.children.length - 1) {
-      unawaited(
-        _pageController.animateToPage(
-          currentReal + 1,
-          duration: animDuration,
-          curve: animCurve,
-        ),
-      );
+      if (animDuration == .zero) {
+        _pageController.jumpToPage(currentReal + 1);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            currentReal + 1,
+            duration: animDuration,
+            curve: animCurve,
+          ),
+        );
+      }
     }
   }
 
@@ -474,12 +505,13 @@ class _JustCarouselState extends State<JustCarousel> {
       return;
     }
 
-    final JustCarouselTheme theme = _theme;
-    final Duration animDuration =
-        duration ??
-        widget.style?.animationDuration ??
-        theme.style?.animationDuration ??
-        theme.animationDuration;
+    final JustCarouselTheme theme = _cachedTheme;
+    final Duration animDuration = _isReducedMotion
+        ? .zero
+        : (duration ??
+              widget.style?.animationDuration ??
+              theme.style?.animationDuration ??
+              theme.animationDuration);
     final Curve animCurve =
         curve ??
         widget.style?.animationCurve ??
@@ -489,25 +521,33 @@ class _JustCarouselState extends State<JustCarousel> {
     if (_isLooping) {
       final int currentV =
           _pageController.page?.round() ?? _pageController.initialPage;
-      unawaited(
-        _pageController.animateToPage(
-          currentV - 1,
-          duration: animDuration,
-          curve: animCurve,
-        ),
-      );
+      if (animDuration == .zero) {
+        _pageController.jumpToPage(currentV - 1);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            currentV - 1,
+            duration: animDuration,
+            curve: animCurve,
+          ),
+        );
+      }
       return;
     }
 
     final int currentReal = _effectiveController.currentIndex;
     if (currentReal > 0) {
-      unawaited(
-        _pageController.animateToPage(
-          currentReal - 1,
-          duration: animDuration,
-          curve: animCurve,
-        ),
-      );
+      if (animDuration == .zero) {
+        _pageController.jumpToPage(currentReal - 1);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            currentReal - 1,
+            duration: animDuration,
+            curve: animCurve,
+          ),
+        );
+      }
     }
   }
 
@@ -544,12 +584,13 @@ class _JustCarouselState extends State<JustCarousel> {
       return;
     }
 
-    final JustCarouselTheme theme = _theme;
-    final Duration animDuration =
-        duration ??
-        widget.style?.animationDuration ??
-        theme.style?.animationDuration ??
-        theme.animationDuration;
+    final JustCarouselTheme theme = _cachedTheme;
+    final Duration animDuration = _isReducedMotion
+        ? .zero
+        : (duration ??
+              widget.style?.animationDuration ??
+              theme.style?.animationDuration ??
+              theme.animationDuration);
     final Curve animCurve =
         curve ??
         widget.style?.animationCurve ??
@@ -557,13 +598,17 @@ class _JustCarouselState extends State<JustCarousel> {
         theme.animationCurve;
 
     final int targetV = _calculateTargetVirtualPage(page);
-    unawaited(
-      _pageController.animateToPage(
-        targetV,
-        duration: animDuration,
-        curve: animCurve,
-      ),
-    );
+    if (animDuration == .zero) {
+      _pageController.jumpToPage(targetV);
+    } else {
+      unawaited(
+        _pageController.animateToPage(
+          targetV,
+          duration: animDuration,
+          curve: animCurve,
+        ),
+      );
+    }
   }
 
   void _handleJumpToPage(int page) {
@@ -581,8 +626,8 @@ class _JustCarouselState extends State<JustCarousel> {
     final bool effectiveMouseWheel =
         widget.enableMouseWheel ??
         widget.style?.enableMouseWheel ??
-        _theme.style?.enableMouseWheel ??
-        _theme.enableMouseWheel;
+        _cachedTheme.style?.enableMouseWheel ??
+        _cachedTheme.enableMouseWheel;
     if (!effectiveMouseWheel) return;
     if (event is! PointerScrollEvent) return;
 
@@ -608,8 +653,8 @@ class _JustCarouselState extends State<JustCarousel> {
     final bool effectiveKeyboard =
         widget.enableKeyboardNavigation ??
         widget.style?.enableKeyboardNavigation ??
-        _theme.style?.enableKeyboardNavigation ??
-        _theme.enableKeyboardNavigation;
+        _cachedTheme.style?.enableKeyboardNavigation ??
+        _cachedTheme.enableKeyboardNavigation;
     if (!effectiveKeyboard) return .ignored;
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return .ignored;
@@ -623,11 +668,19 @@ class _JustCarouselState extends State<JustCarousel> {
 
     if (widget.orientation == .horizontal) {
       if (key == .arrowLeft) {
-        _handlePrevious();
+        if (_isRtl) {
+          _handleNext();
+        } else {
+          _handlePrevious();
+        }
         return .handled;
       }
       if (key == .arrowRight) {
-        _handleNext();
+        if (_isRtl) {
+          _handlePrevious();
+        } else {
+          _handleNext();
+        }
         return .handled;
       }
     } else {
@@ -920,10 +973,21 @@ class _JustCarouselState extends State<JustCarousel> {
         preset.resolveBorderRadius(context.justRadius);
 
     final IconData iconData = widget.orientation == Axis.horizontal
-        ? (isNext ? Icons.chevron_right_rounded : Icons.chevron_left_rounded)
+        ? ((isNext != _isRtl)
+              ? Icons.chevron_right_rounded
+              : Icons.chevron_left_rounded)
         : (isNext
               ? Icons.keyboard_arrow_down_rounded
               : Icons.keyboard_arrow_up_rounded);
+
+    final List<BoxShadow> baseShadow = preset.resolveShadow(
+      context.justShadows,
+      .xs,
+      isPressed: false,
+    );
+    final Offset pressOffset = baseShadow.isNotEmpty
+        ? baseShadow.first.offset
+        : .zero;
 
     return JustPressable(
       onTap: isNext ? _handleNext : _handlePrevious,
@@ -962,13 +1026,99 @@ class _JustCarouselState extends State<JustCarousel> {
           ),
         );
 
-        return FocusIndicator(
-          isFocused: state.isFocusVisible,
-          borderRadius: arrowRadius,
-          child: preset.buildPressEffect(
-            child: arrow,
-            isPressed: isPressed,
-            animations: context.justMotion,
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44.0, minHeight: 44.0),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: arrowRadius,
+              child: preset.buildPressEffect(
+                child: arrow,
+                isPressed: isPressed,
+                animations: _cachedMotion,
+                customOffset: pressOffset,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAutoScrollPauseButton(JustCarouselTheme theme) {
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens preset = context.justPresetTokens;
+    final BorderRadius buttonRadius = preset.resolveBorderRadius(
+      context.justRadius,
+    );
+    final List<BoxShadow> baseShadow = preset.resolveShadow(
+      context.justShadows,
+      .xs,
+      isPressed: false,
+    );
+    final Offset pressOffset = baseShadow.isNotEmpty
+        ? baseShadow.first.offset
+        : .zero;
+    final Color base =
+        widget.style?.arrowColor ??
+        theme.style?.arrowColor ??
+        theme.arrowColor ??
+        colors.surface;
+    final Color fg =
+        widget.style?.activeArrowColor ??
+        theme.style?.activeArrowColor ??
+        theme.activeArrowColor ??
+        colors.textPrimary;
+
+    return JustPressable(
+      onTap: _toggleAutoScrollPause,
+      semanticLabel: _isPausedManually
+          ? 'Resume auto-scroll'
+          : 'Pause auto-scroll',
+      builder: (BuildContext context, JustInteractionState state) {
+        final Widget button = Container(
+          width: 32.0,
+          height: 32.0,
+          decoration: BoxDecoration(
+            color: state.isPressed || state.isHovered ? colors.hoverFill : base,
+            borderRadius: buttonRadius,
+            border: .all(
+              width: preset.containerBorderWidth,
+              color: preset.resolveControlBorderColor(colors),
+            ),
+            boxShadow: preset.resolveShadow(
+              context.justShadows,
+              .xs,
+              isPressed: state.isPressed,
+            ),
+          ),
+          child: Center(
+            child: Icon(
+              _isPausedManually
+                  ? Icons.play_arrow_rounded
+                  : Icons.pause_rounded,
+              size: 18.0,
+              color: fg,
+            ),
+          ),
+        );
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44.0, minHeight: 44.0),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: buttonRadius,
+              child: preset.buildPressEffect(
+                child: button,
+                isPressed: state.isPressed,
+                animations: _cachedMotion,
+                customOffset: pressOffset,
+              ),
+            ),
           ),
         );
       },
@@ -981,7 +1131,7 @@ class _JustCarouselState extends State<JustCarousel> {
       return const SizedBox.shrink();
     }
 
-    final JustCarouselTheme theme = _theme;
+    final JustCarouselTheme theme = _cachedTheme;
     final JustCarouselTransition effectiveTransition =
         widget.transition ??
         widget.style?.transition ??
@@ -1058,9 +1208,9 @@ class _JustCarouselState extends State<JustCarousel> {
             child: Center(child: _buildIndicators(theme)),
           ),
         if (effectiveShowArrows && widget.children.length > 1) ...<Widget>[
-          Positioned(
-            left: widget.orientation == .horizontal ? 8.0 : 0.0,
-            right: widget.orientation == .horizontal ? null : 0.0,
+          PositionedDirectional(
+            start: widget.orientation == .horizontal ? 8.0 : 0.0,
+            end: widget.orientation == .horizontal ? null : 0.0,
             top: widget.orientation == .horizontal ? 0.0 : 8.0,
             bottom: widget.orientation == .horizontal ? 0.0 : null,
             child: Center(
@@ -1068,9 +1218,9 @@ class _JustCarouselState extends State<JustCarousel> {
               child: _buildArrowButton(isNext: false, theme: theme),
             ),
           ),
-          Positioned(
-            right: widget.orientation == .horizontal ? 8.0 : 0.0,
-            left: widget.orientation == .horizontal ? null : 0.0,
+          PositionedDirectional(
+            end: widget.orientation == .horizontal ? 8.0 : 0.0,
+            start: widget.orientation == .horizontal ? null : 0.0,
             top: widget.orientation == .horizontal ? 0.0 : null,
             bottom: widget.orientation == .horizontal ? 0.0 : 8.0,
             child: Center(
@@ -1079,6 +1229,13 @@ class _JustCarouselState extends State<JustCarousel> {
             ),
           ),
         ],
+        if (_resolvedAutoScroll != null && widget.children.length > 1)
+          PositionedDirectional(
+            top: 8.0,
+            start: widget.orientation == .vertical ? 8.0 : null,
+            end: widget.orientation == .horizontal ? 8.0 : null,
+            child: _buildAutoScrollPauseButton(theme),
+          ),
       ],
     );
 

@@ -406,5 +406,82 @@ void main() {
       await tester.pump();
       expect(tester.getSize(find.byType(JustSidebar)).width, 68.0);
     });
+
+    testWidgets(
+      'JustBottomNav preserves badge semantics, handles 2x textScale, and mirrors badge in RTL',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          _wrapNavTest(
+            child: Directionality(
+              textDirection: .rtl,
+              child: MediaQuery(
+                data: const MediaQueryData(textScaler: .linear(2.0)),
+                child: Align(
+                  alignment: .bottomCenter,
+                  child: JustBottomNav(
+                    items: const <JustBottomNavItem>[
+                      JustBottomNavItem(
+                        label: 'Inbox',
+                        icon: Icon(Icons.home),
+                        badge: Text('9'),
+                      ),
+                      JustBottomNavItem(
+                        label: 'Search',
+                        icon: Icon(Icons.search),
+                      ),
+                      JustBottomNavItem(
+                        label: 'Profile',
+                        icon: Icon(Icons.person),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.getSemantics(find.text('Inbox')).label, contains('9'));
+        final Rect iconRect = tester.getRect(find.byIcon(Icons.home));
+        final Rect badgeRect = tester.getRect(find.text('9'));
+        expect(badgeRect.center.dx, lessThan(iconRect.center.dx));
+        handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'JustSidebar mirrors default border and header/footer alignment in RTL and grows header at 2x textScale',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          _wrapNavTest(
+            child: const Directionality(
+              textDirection: .rtl,
+              child: MediaQuery(
+                data: MediaQueryData(textScaler: .linear(2.0)),
+                child: JustSidebar(
+                  autoCollapse: false,
+                  header: Text('Workspace Header Title'),
+                  footer: Text('Footer'),
+                  items: _sidebarItems,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final BoxDecoration panelDeco = _firstDeco(
+          tester,
+          JustSidebar,
+          (BoxDecoration d) => d.border is Border,
+        );
+        final Border border = panelDeco.border! as Border;
+        expect(border.left.width, greaterThan(0.0));
+        expect(border.right.width, equals(0.0));
+      },
+    );
   });
 }

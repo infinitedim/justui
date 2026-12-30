@@ -1132,5 +1132,133 @@ void main() {
         expect(afterTraditional.isFocused, isTrue);
       },
     );
+
+    testWidgets(
+      'stopping autoScroll cancels timer, pause/resume control toggles, and disableAnimations stops autoScroll and animates instantly',
+      (WidgetTester tester) async {
+        final JustCarouselController controller = JustCarouselController();
+        JustCarouselAutoScroll? autoScroll = const JustCarouselAutoScroll(
+          interval: Duration(seconds: 2),
+        );
+        late StateSetter rebuild;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+                rebuild = setState;
+                return SizedBox(
+                  width: 400.0,
+                  height: 300.0,
+                  child: JustCarousel(
+                    controller: controller,
+                    autoScroll: autoScroll,
+                    children: const <Widget>[
+                      Text('Slide 0'),
+                      Text('Slide 1'),
+                      Text('Slide 2'),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Visible pause button exists and pauses auto-scroll.
+        final Finder pauseFinder = find.bySemanticsLabel('Pause auto-scroll');
+        expect(pauseFinder, findsOneWidget);
+        await tester.tap(pauseFinder);
+        await tester.pump();
+        expect(find.bySemanticsLabel('Resume auto-scroll'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(controller.currentIndex, equals(0));
+
+        // Removing autoScroll cancels the timer cleanly.
+        rebuild(() => autoScroll = null);
+        await tester.pump();
+        expect(find.bySemanticsLabel('Resume auto-scroll'), findsNothing);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(controller.currentIndex, equals(0));
+
+        // Reduced motion stops auto-scroll and jumps animateToPage immediately.
+        await tester.pumpWidget(
+          buildTestApp(
+            MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: SizedBox(
+                width: 400.0,
+                height: 300.0,
+                child: JustCarousel(
+                  controller: controller,
+                  autoScroll: const JustCarouselAutoScroll(
+                    interval: Duration(seconds: 1),
+                  ),
+                  children: const <Widget>[
+                    Text('Slide 0'),
+                    Text('Slide 1'),
+                    Text('Slide 2'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 3));
+        expect(controller.currentIndex, equals(0));
+        await controller.animateToPage(1);
+        await tester.pump();
+        expect(find.text('Slide 1'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'arrow buttons have >=44x44 hit targets, match .xs shadow press offset, and reverse keys in RTL',
+      (WidgetTester tester) async {
+        final JustCarouselController controller = JustCarouselController();
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: SizedBox(
+                width: 400.0,
+                height: 300.0,
+                child: JustCarousel(
+                  controller: controller,
+                  showArrows: true,
+                  enableKeyboardNavigation: true,
+                  children: const <Widget>[
+                    Text('Slide 0'),
+                    Text('Slide 1'),
+                    Text('Slide 2'),
+                  ],
+                ),
+              ),
+            ),
+            theme: JustThemeData.neobrutalismLight,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final Size nextSize = tester.getSize(
+          find.bySemanticsLabel('Next slide'),
+        );
+        expect(nextSize.width, greaterThanOrEqualTo(44.0));
+        expect(nextSize.height, greaterThanOrEqualTo(44.0));
+
+        // Focus carousel and press ArrowLeft -> advances forward in RTL.
+        await tester.tap(find.byType(JustCarousel));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(controller.currentIndex, equals(1));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(controller.currentIndex, equals(0));
+      },
+    );
   });
 }

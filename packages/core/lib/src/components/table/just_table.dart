@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
@@ -128,17 +130,26 @@ class _JustTableState<T> extends State<JustTable<T>> {
     super.didUpdateWidget(oldWidget);
     if (widget.selectedRows != null) {
       _internalSelectedRows = Set<int>.from(widget.selectedRows!);
+    } else if (oldWidget.selectedRows != null) {
+      _internalSelectedRows = <int>{};
     }
+  }
+
+  int _selectedCountInRange() {
+    int count = 0;
+    for (final int idx in _internalSelectedRows) {
+      if (idx >= 0 && idx < widget.rows.length) {
+        count++;
+      }
+    }
+    return count;
   }
 
   void _toggleSelectAll() {
     if (widget.onSelectionChanged == null) return;
 
-    final Set<int> newSelection = Set<int>.from(_internalSelectedRows);
-    if (newSelection.length == widget.rows.length) {
-      newSelection.clear();
-    } else {
-      newSelection.clear();
+    final Set<int> newSelection = <int>{};
+    if (_selectedCountInRange() != widget.rows.length) {
       for (int i = 0; i < widget.rows.length; i++) {
         newSelection.add(i);
       }
@@ -231,10 +242,14 @@ class _JustTableState<T> extends State<JustTable<T>> {
         themeStyle?.cellTextStyle ??
         typography.bodySm.copyWith(color: colors.textPrimary);
 
-    final BorderRadius defaultBorderRadius = presetTokens.resolveBorderRadius(
-      radius,
-    );
-    final BorderRadius finalRadius = defaultBorderRadius;
+    final BorderRadius finalRadius = presetTokens.resolveBorderRadius(radius);
+    final double dividerThickness = presetTokens.resolveSeparatorThickness(1.0);
+    final bool isRtl = Directionality.of(context) == .rtl;
+    final double textScale =
+        MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
+    final double effectiveScale = math.max(1.0, textScale);
+    final double effectiveHeaderHeight = 44.0 * effectiveScale;
+    final double effectiveRowHeight = widget.rowHeight * effectiveScale;
 
     // Outer Container Border
     final BoxDecoration tableDecoration = BoxDecoration(
@@ -243,19 +258,21 @@ class _JustTableState<T> extends State<JustTable<T>> {
     );
 
     // Build Column Widgets
-
     Widget buildCell(
       Widget content,
       double? width,
       MainAxisAlignment alignment, {
       bool isHeader = false,
+      double? horizontalPaddingOverride,
     }) {
       final Widget cellChild = Container(
-        height: isHeader ? 44.0 : widget.rowHeight,
-        padding: .symmetric(horizontal: cellPadding),
+        height: isHeader ? effectiveHeaderHeight : effectiveRowHeight,
+        padding: .symmetric(
+          horizontal: horizontalPaddingOverride ?? cellPadding,
+        ),
         alignment: alignment == .start
-            ? .centerLeft
-            : (alignment == .end ? .centerRight : .center),
+            ? AlignmentDirectional.centerStart
+            : (alignment == .end ? AlignmentDirectional.centerEnd : .center),
         child: content,
       );
 
@@ -271,20 +288,24 @@ class _JustTableState<T> extends State<JustTable<T>> {
 
     // Optional Checkbox Column
     if (widget.selectable) {
-      final bool isAllSelected =
-          widget.rows.isNotEmpty &&
-          _internalSelectedRows.length == widget.rows.length;
+      final int validSelected = _selectedCountInRange();
+      final bool? headerCheckboxValue =
+          widget.rows.isEmpty || validSelected == 0
+          ? false
+          : (validSelected == widget.rows.length ? true : null);
       headerCells.add(
         buildCell(
           _CustomCheckbox(
-            value: isAllSelected,
+            value: headerCheckboxValue,
             onChanged: (_) => _toggleSelectAll(),
             presetTokens: presetTokens,
             colors: colors,
+            semanticLabel: 'Select all',
           ),
           48.0,
           .center,
           isHeader: true,
+          horizontalPaddingOverride: 0.0,
         ),
       );
     }
@@ -293,7 +314,7 @@ class _JustTableState<T> extends State<JustTable<T>> {
       final JustTableColumn<T> col = widget.columns[i];
       final bool isSorted = widget.sortColumnIndex == i;
 
-      Widget headerContent = Row(
+      final Widget headerInner = Row(
         mainAxisSize: .min,
         children: <Widget>[
           Flexible(
@@ -318,11 +339,35 @@ class _JustTableState<T> extends State<JustTable<T>> {
         ],
       );
 
+      Widget headerContent = headerInner;
       if (col.sortable && widget.onSort != null) {
-        headerContent = GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => widget.onSort!(i),
-          child: headerContent,
+        final String sortState = isSorted
+            ? (widget.sortAscending ? 'ascending' : 'descending')
+            : 'not sorted';
+        headerContent = Semantics(
+          button: true,
+          label: '${col.header}, $sortState',
+          excludeSemantics: true,
+          child: JustPressable(
+            onTap: () => widget.onSort!(i),
+            builder: (BuildContext context, JustInteractionState state) =>
+                FocusIndicator(
+                  isFocused: state.isFocusVisible,
+                  borderRadius: finalRadius,
+                  drawInside: true,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 24.0,
+                      minHeight: 24.0,
+                    ),
+                    child: Center(
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: headerInner,
+                    ),
+                  ),
+                ),
+          ),
         );
       }
 
@@ -336,34 +381,14 @@ class _JustTableState<T> extends State<JustTable<T>> {
       child: Row(children: headerCells),
     );
 
-    // Body Rows
-    Widget bodyContent;
-
-    if (widget.rows.isEmpty) {
-      bodyContent =
-          widget.emptyState ??
-          Container(
-            height: 150,
-            alignment: .center,
-            child: Text(
-              'No data available',
-              style: typography.bodyMd.copyWith(color: colors.textSecondary),
-            ),
-          );
-    } else {
-      bodyContent = ListView.builder(
-        shrinkWrap: true,
-        // Every row is built at a fixed widget.rowHeight (see buildCell
-        // above), so itemExtent lets the sliver layout compute the list's
-        // total scroll extent as `itemCount * rowHeight` without needing to
-        // build every row first. Without this, a shrink-wrapped list nested
-        // in an unbounded ancestor (the stickyHeader: false path below) has
-        // no other way to size itself and must eagerly build every row,
-        // which can freeze the UI thread for large datasets.
-        itemExtent: widget.rowHeight,
-        physics: widget.stickyHeader
-            ? const ClampingScrollPhysics()
-            : const NeverScrollableScrollPhysics(),
+    Widget buildBodyList({
+      required bool shrinkWrap,
+      required ScrollPhysics physics,
+    }) {
+      return ListView.builder(
+        shrinkWrap: shrinkWrap,
+        itemExtent: effectiveRowHeight,
+        physics: physics,
         itemCount: widget.rows.length,
         itemBuilder: (BuildContext context, int rowIndex) {
           final T rowData = widget.rows[rowIndex];
@@ -373,7 +398,8 @@ class _JustTableState<T> extends State<JustTable<T>> {
 
           final List<Widget> rowCells = <Widget>[];
 
-          // Optional Checkbox Cell
+          // Optional Checkbox Cell (visual only: row JustPressable handles
+          // interaction and focus so selectable rows have a single Tab stop).
           if (widget.selectable) {
             rowCells.add(
               buildCell(
@@ -382,9 +408,11 @@ class _JustTableState<T> extends State<JustTable<T>> {
                   onChanged: (_) => _toggleRow(rowIndex),
                   presetTokens: presetTokens,
                   colors: colors,
+                  interactive: false,
                 ),
                 48.0,
                 .center,
+                horizontalPaddingOverride: 0.0,
               ),
             );
           }
@@ -410,17 +438,24 @@ class _JustTableState<T> extends State<JustTable<T>> {
               ? selectedBg
               : (isAlternate ? alternateRowBg : rowBg);
 
+          final BorderSide selectedBar =
+              presetTokens.shadowOffset != Offset.zero && isSelected
+              ? BorderSide(
+                  color: colors.inverse,
+                  width: presetTokens.emphasizedBorderWidth,
+                )
+              : .none;
+
           Widget rowSurface(bool isHovered) => Container(
             decoration: BoxDecoration(
               color: isHovered && !isSelected ? hoverBg : currentBg,
               border: Border(
-                bottom: BorderSide(color: colors.borderSubtle),
-                left: presetTokens.shadowOffset != Offset.zero && isSelected
-                    ? BorderSide(
-                        color: colors.inverse,
-                        width: presetTokens.emphasizedBorderWidth,
-                      )
-                    : .none,
+                bottom: BorderSide(
+                  color: colors.borderSubtle,
+                  width: dividerThickness,
+                ),
+                left: isRtl ? .none : selectedBar,
+                right: isRtl ? selectedBar : .none,
               ),
             ),
             child: Row(children: rowCells),
@@ -441,39 +476,27 @@ class _JustTableState<T> extends State<JustTable<T>> {
 
           return Semantics(
             selected: widget.selectable ? isSelected : null,
+            label: widget.selectable ? 'Select row ${rowIndex + 1}' : null,
             child: rowWidget,
           );
         },
       );
     }
 
-    Widget tableContent;
+    // Empty state body
+    final Widget emptyBody =
+        widget.emptyState ??
+        Container(
+          height: 150,
+          alignment: .center,
+          child: Text(
+            'No data available',
+            style: typography.bodyMd.copyWith(color: colors.textSecondary),
+          ),
+        );
 
-    if (widget.stickyHeader) {
-      tableContent = Column(
-        mainAxisSize: .min,
-        crossAxisAlignment: .stretch,
-        children: <Widget>[
-          headerRow,
-          Container(height: 1.0, color: colors.borderSubtle),
-          Flexible(child: SingleChildScrollView(child: bodyContent)),
-        ],
-      );
-    } else {
-      tableContent = SingleChildScrollView(
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: <Widget>[
-            headerRow,
-            Container(height: 1.0, color: colors.borderSubtle),
-            bodyContent,
-          ],
-        ),
-      );
-    }
-
-    // Support horizontal scrolling if table is wider than the viewport
+    // Support horizontal scrolling if table is wider than viewport, and fill
+    // wider parents cleanly.
     return Semantics(
       container: true,
       label:
@@ -481,13 +504,72 @@ class _JustTableState<T> extends State<JustTable<T>> {
       child: Container(
         decoration: tableDecoration,
         clipBehavior: .antiAlias,
-        child: SingleChildScrollView(
-          scrollDirection: .horizontal,
-          child: SizedBox(
-            // Estimate total table width
-            width: _estimateTableWidth(widget.columns, widget.selectable),
-            child: tableContent,
-          ),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final bool hasBoundedHeight = constraints.maxHeight.isFinite;
+            final Widget tableContent;
+
+            if (widget.stickyHeader) {
+              final Widget bodySection = widget.rows.isEmpty
+                  ? Flexible(child: SingleChildScrollView(child: emptyBody))
+                  : (hasBoundedHeight
+                        ? Flexible(
+                            child: buildBodyList(
+                              shrinkWrap: false,
+                              physics: const ClampingScrollPhysics(),
+                            ),
+                          )
+                        : buildBodyList(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                          ));
+              tableContent = Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .stretch,
+                children: <Widget>[
+                  headerRow,
+                  Container(
+                    height: dividerThickness,
+                    color: colors.borderSubtle,
+                  ),
+                  bodySection,
+                ],
+              );
+            } else {
+              tableContent = SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: .min,
+                  crossAxisAlignment: .stretch,
+                  children: <Widget>[
+                    headerRow,
+                    Container(
+                      height: dividerThickness,
+                      color: colors.borderSubtle,
+                    ),
+                    widget.rows.isEmpty
+                        ? emptyBody
+                        : buildBodyList(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                          ),
+                  ],
+                ),
+              );
+            }
+
+            final double estimatedWidth = _estimateTableWidth(
+              widget.columns,
+              widget.selectable,
+            );
+            final double tableWidth = constraints.maxWidth.isFinite
+                ? math.max(constraints.maxWidth, estimatedWidth)
+                : estimatedWidth;
+
+            return SingleChildScrollView(
+              scrollDirection: .horizontal,
+              child: SizedBox(width: tableWidth, child: tableContent),
+            );
+          },
         ),
       ),
     );
@@ -534,43 +616,72 @@ class _TableHoverRowState extends State<_TableHoverRow> {
 
 /// A lightweight checkbox for selecting table rows.
 class const _CustomCheckbox({
-  required final bool value,
+  required final bool? value,
   required final ValueChanged<bool?> onChanged,
   required final JustPresetTokens presetTokens,
   required final JustColorScheme colors,
+  final String? semanticLabel,
+  final bool interactive = true,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final BorderRadius radius = presetTokens.resolveBorderRadius(
       context.justRadius,
     );
+    final bool isMixed = value == null;
+    final bool isFilled = value == true || isMixed;
+    final double borderWidth = presetTokens.containerBorderWidth;
+    const double boxSize = 20.0;
+    final double iconSize = math.min(
+      14.0,
+      math.max(10.0, boxSize - 2.0 * borderWidth),
+    );
+
+    final Widget box = Container(
+      width: boxSize,
+      height: boxSize,
+      decoration: BoxDecoration(
+        color: isFilled ? colors.inverse : colors.surface,
+        border: .all(
+          color: isFilled
+              ? colors.inverse
+              : presetTokens.resolveControlBorderColor(colors),
+          width: borderWidth,
+        ),
+        borderRadius: radius,
+      ),
+      alignment: .center,
+      child: isFilled
+          ? Icon(
+              isMixed ? Icons.remove : Icons.check,
+              size: iconSize,
+              color: colors.onInverse,
+            )
+          : null,
+    );
+
+    if (!interactive) {
+      return ExcludeSemantics(child: box);
+    }
+
     return Semantics(
-      checked: value,
+      checked: value == true,
+      mixed: isMixed,
+      label: semanticLabel,
       child: JustPressable(
-        onTap: () => onChanged(!value),
+        onTap: () => onChanged(value != true),
         builder: (BuildContext context, JustInteractionState state) {
-          final Widget box = Container(
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              color: value ? colors.inverse : colors.surface,
-              border: .all(
-                color: value
-                    ? colors.inverse
-                    : presetTokens.resolveControlBorderColor(colors),
-                width: presetTokens.containerBorderWidth,
+          return ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: FocusIndicator(
+                isFocused: state.isFocusVisible,
+                borderRadius: radius,
+                child: box,
               ),
-              borderRadius: radius,
             ),
-            alignment: .center,
-            child: value
-                ? Icon(Icons.check, size: 14, color: colors.onInverse)
-                : null,
-          );
-          return FocusIndicator(
-            isFocused: state.isFocusVisible,
-            borderRadius: radius,
-            child: box,
           );
         },
       ),

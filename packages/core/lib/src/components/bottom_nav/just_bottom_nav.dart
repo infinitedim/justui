@@ -220,18 +220,20 @@ class _JustBottomNavState extends State<JustBottomNav> {
                 : item.icon,
           ),
           if (item.badge != null)
-            Positioned(top: -4, right: -4, child: item.badge!),
+            PositionedDirectional(top: -4, end: -4, child: item.badge!),
         ],
       );
 
-      final Widget labelContent = AnimatedDefaultTextStyle(
-        style: finalTextStyle.copyWith(
-          color: isSelected ? activeColor : inactiveColor,
-          fontWeight: isSelected ? .w600 : finalTextStyle.fontWeight,
+      final Widget labelContent = ExcludeSemantics(
+        child: AnimatedDefaultTextStyle(
+          style: finalTextStyle.copyWith(
+            color: isSelected ? activeColor : inactiveColor,
+            fontWeight: isSelected ? .w600 : finalTextStyle.fontWeight,
+          ),
+          duration: resolvedDuration,
+          curve: resolvedCurve,
+          child: Text(item.label, maxLines: 1, overflow: .ellipsis),
         ),
-        duration: resolvedDuration,
-        curve: resolvedCurve,
-        child: Text(item.label, maxLines: 1, overflow: .ellipsis),
       );
 
       final Widget itemWidget = JustPressable(
@@ -254,7 +256,6 @@ class _JustBottomNavState extends State<JustBottomNav> {
             label: item.label,
             selected: isSelected,
             button: true,
-            excludeSemantics: true,
             child: FocusIndicator(
               isFocused: state.isFocusVisible,
               borderRadius: itemFocusRadius,
@@ -304,7 +305,7 @@ class _JustBottomNavState extends State<JustBottomNav> {
           );
 
     final Widget contentBar = Container(
-      height: height,
+      constraints: BoxConstraints(minHeight: height),
       padding: widget.style?.padding ?? themeStyle?.padding,
       decoration: BoxDecoration(
         color: containerBg,
@@ -314,10 +315,12 @@ class _JustBottomNavState extends State<JustBottomNav> {
             ? presetTokens.resolveShadow(shadows, .md, isPressed: false)
             : null,
       ),
-      child: Row(
-        mainAxisAlignment: .spaceEvenly,
-        crossAxisAlignment: .stretch,
-        children: navItems,
+      child: IntrinsicHeight(
+        child: Row(
+          mainAxisAlignment: .spaceEvenly,
+          crossAxisAlignment: .stretch,
+          children: navItems,
+        ),
       ),
     );
 

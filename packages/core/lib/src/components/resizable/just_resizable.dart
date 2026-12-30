@@ -523,8 +523,8 @@ class const JustResizable({
   /// Callback triggered when a resize drag concludes.
   final ValueChanged<List<double>>? onResizeEnd,
 
-  /// Interactive touch and mouse hit box size for the splitter handles. Defaults to 8.0.
-  final double handleHitSize = 8.0,
+  /// Interactive touch and mouse hit box size for the splitter handles. Defaults to 24.0.
+  final double handleHitSize = 24.0,
 
   /// Custom thickness for the visible splitter divider line.
   final double? dividerThickness,
@@ -567,9 +567,17 @@ class _JustResizableState extends State<JustResizable> {
   final List<double> _pixelSizes = <double>[];
   final List<Widget> _flexChildren = <Widget>[];
   double _lastAvailableSpace = 0.0;
+  JustResizableTheme _cachedTheme = .defaults;
 
   JustResizableController get _effectiveController =>
       widget.controller ?? _internalController!;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cachedTheme =
+        context.justThemeExtension<JustResizableTheme>() ?? .defaults;
+  }
 
   @override
   void initState() {
@@ -637,8 +645,7 @@ class _JustResizableState extends State<JustResizable> {
   }
 
   void _onSplitterDoubleTap(int index) {
-    final JustResizableTheme theme =
-        context.justThemeExtension<JustResizableTheme>() ?? .defaults;
+    final JustResizableTheme theme = _cachedTheme;
     final JustResizableDoubleTapBehavior behavior =
         widget.doubleTapBehavior ??
         widget.style?.doubleTapBehavior ??
@@ -766,9 +773,9 @@ class _JustResizableState extends State<JustResizable> {
                 : 0.0;
             final double overlayStart = splitterOffset - halfOverlay;
             splitterOverlays.add(
-              Positioned(
-                left: isHorizontal ? overlayStart : 0.0,
-                right: isHorizontal ? null : 0.0,
+              PositionedDirectional(
+                start: isHorizontal ? overlayStart : 0.0,
+                end: isHorizontal ? null : 0.0,
                 top: isHorizontal ? 0.0 : overlayStart,
                 bottom: isHorizontal ? 0.0 : null,
                 width: isHorizontal ? overlayExtent : null,
@@ -871,6 +878,13 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
   bool _isHovered = false;
   bool _isDragging = false;
   bool _isFocused = false;
+  bool _isRtl = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isRtl = Directionality.of(context) == .rtl;
+  }
 
   @override
   void initState() {
@@ -908,13 +922,20 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
         ? widget.keyboardShiftStep
         : widget.keyboardStep;
     final bool isHorizontal = widget.direction == .horizontal;
+    final bool reverseHorizontal = isHorizontal && _isRtl;
     final LogicalKeyboardKey key = event.logicalKey;
+    final LogicalKeyboardKey negativeKey = reverseHorizontal
+        ? .arrowRight
+        : .arrowLeft;
+    final LogicalKeyboardKey positiveKey = reverseHorizontal
+        ? .arrowLeft
+        : .arrowRight;
 
     final bool isNegative = isHorizontal
-        ? (key == .arrowLeft)
+        ? (key == negativeKey)
         : (key == .arrowUp);
     final bool isPositive = isHorizontal
-        ? (key == .arrowRight)
+        ? (key == positiveKey)
         : (key == .arrowDown);
 
     if (isNegative) {
@@ -959,10 +980,8 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
   }
 
   void _handleHorizontalDragUpdate(DragUpdateDetails details) {
-    widget.onDragUpdate?.call(
-      widget.index,
-      details.primaryDelta ?? details.delta.dx,
-    );
+    final double rawDelta = details.primaryDelta ?? details.delta.dx;
+    widget.onDragUpdate?.call(widget.index, _isRtl ? -rawDelta : rawDelta);
   }
 
   void _handleVerticalDragUpdate(DragUpdateDetails details) {

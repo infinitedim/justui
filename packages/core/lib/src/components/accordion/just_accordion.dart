@@ -77,6 +77,17 @@ class _JustAccordionState extends State<JustAccordion> {
     }
   }
 
+  @override
+  void didUpdateWidget(covariant JustAccordion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.items.length < oldWidget.items.length) {
+      _expandedIndices.removeWhere((int i) => i >= widget.items.length);
+    }
+    if (!widget.allowMultiple && _expandedIndices.length > 1) {
+      _expandedIndices = <int>{_expandedIndices.first};
+    }
+  }
+
   void _toggleItem(int index) {
     if (!widget.items[index].enabled) return;
 
@@ -250,6 +261,14 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
       vsync: this,
       duration: widget.animations.normal,
     );
+    _updateAnimations();
+
+    if (widget.isExpanded) {
+      _controller.value = 1.0;
+    }
+  }
+
+  void _updateAnimations() {
     _expandAnimation = _controller.drive(
       CurveTween(curve: widget.animations.defaultCurve),
     );
@@ -259,17 +278,19 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
         end: 0.5,
       ).chain(CurveTween(curve: widget.animations.defaultCurve)),
     );
-
-    if (widget.isExpanded) {
-      _controller.value = 1.0;
-    }
   }
 
   @override
   void didUpdateWidget(covariant _JustAccordionItemWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.animations != oldWidget.animations) {
+      _controller.duration = widget.animations.normal;
+      _updateAnimations();
+    }
     if (widget.isExpanded != oldWidget.isExpanded) {
-      if (widget.isExpanded) {
+      if (_controller.duration == .zero) {
+        _controller.value = widget.isExpanded ? 1.0 : 0.0;
+      } else if (widget.isExpanded) {
         _controller.forward();
       } else {
         _controller.reverse();
@@ -422,28 +443,34 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
 
     Widget contentArea = SizeTransition(
       sizeFactor: _expandAnimation,
-      child: Column(
-        mainAxisSize: .min,
-        crossAxisAlignment: .stretch,
-        children: <Widget>[
-          Container(
-            height: widget.presetTokens.resolveSeparatorThickness(1.0),
-            color: borderColor,
-          ),
-          Container(
-            padding: contentPadding,
-            color: contentBg,
-            child: DefaultTextStyle(
-              style: widget.typography.bodyMd.copyWith(
-                color: widget.colors.textPrimary,
+      child: ExcludeFocus(
+        excluding: !widget.isExpanded,
+        child: ExcludeSemantics(
+          excluding: !widget.isExpanded,
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
+            children: <Widget>[
+              Container(
+                height: widget.presetTokens.resolveSeparatorThickness(1.0),
+                color: borderColor,
               ),
-              child: IconTheme.merge(
-                data: IconThemeData(color: widget.colors.textPrimary),
-                child: widget.item.content,
+              Container(
+                padding: contentPadding,
+                color: contentBg,
+                child: DefaultTextStyle(
+                  style: widget.typography.bodyMd.copyWith(
+                    color: widget.colors.textPrimary,
+                  ),
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: widget.colors.textPrimary),
+                    child: widget.item.content,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
     if (roundBottom) {
@@ -462,15 +489,8 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
       children: <Widget>[headerButton, contentArea],
     );
 
-    // The title inside the header names the panel; the expanded flag lets
-    // each screen reader announce the state in the user's language.
-    final Semantics semanticItemWidget = Semantics(
-      container: true,
-      expanded: widget.isExpanded,
-      enabled: widget.item.enabled,
-      child: itemWidget,
-    );
-
-    return semanticItemWidget;
+    // Keep the panel container semantic without duplicating headerButton's
+    // expanded/enabled flags.
+    return Semantics(container: true, child: itemWidget);
   }
 }

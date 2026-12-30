@@ -186,6 +186,11 @@ class _JustScrollAreaState extends State<JustScrollArea>
   double _lastDeltaMag = 0.0;
   bool _isTrackpadSignal = false;
 
+  // --- Cached Environment State ---
+  JustScrollAreaTheme? _cachedTheme;
+  JustMotionProfile _cachedMotion = .standard;
+  bool _isRtl = false;
+
   ScrollController get _resolvedController =>
       widget.controller ?? _internalController;
 
@@ -197,10 +202,8 @@ class _JustScrollAreaState extends State<JustScrollArea>
   bool get _isSmoothEnabled {
     if (widget.smoothScroll != null) return widget.smoothScroll!;
 
-    final JustScrollAreaTheme? globalTheme = context
-        .justThemeExtension<JustScrollAreaTheme>();
     final bool? themeSetting =
-        widget.style?.smoothScroll ?? globalTheme?.style?.smoothScroll;
+        widget.style?.smoothScroll ?? _cachedTheme?.style?.smoothScroll;
     if (themeSetting != null) return themeSetting;
 
     final TargetPlatform platform = defaultTargetPlatform;
@@ -236,9 +239,32 @@ class _JustScrollAreaState extends State<JustScrollArea>
     _smoothTicker = createTicker(_onSmoothTick);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _updateScrollMetrics();
       _syncOffsets();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cachedTheme = context.justThemeExtension<JustScrollAreaTheme>();
+    _cachedMotion = context.justAnimations.resolve(context);
+    _isRtl = Directionality.of(context) == .rtl;
+  }
+
+  @override
+  void didUpdateWidget(covariant JustScrollArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      _stopSmoothing();
+      _reachedBottomFlag = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _syncOffsets();
+        _updateScrollMetrics();
+      });
+    }
   }
 
   @override
@@ -406,8 +432,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
 
     // Respect reduced motion: jump directly to the clamped offset instead of
     // running the multi-frame smooth lerp ticker.
-    final bool isReducedMotion =
-        context.readTheme().animations.resolve(context).fast == .zero;
+    final bool isReducedMotion = _cachedMotion.fast == .zero;
     if (isReducedMotion) {
       final double clamped = (_resolvedController.offset + delta).clamp(
         0.0,
@@ -442,10 +467,8 @@ class _JustScrollAreaState extends State<JustScrollArea>
     final double offset = metrics.pixels;
     final double maxScroll = metrics.maxScrollExtent;
 
-    // Resolve theme variables
-    final JustScrollAreaTheme? globalTheme = context
-        .justThemeExtension<JustScrollAreaTheme>();
-    final JustScrollAreaStyle? themeStyle = globalTheme?.style;
+    // Resolve cached theme variables without Theme.of inside notifications/callbacks.
+    final JustScrollAreaStyle? themeStyle = _cachedTheme?.style;
     final double resolvedFadeHeight =
         widget.style?.fadeHeight ?? themeStyle?.fadeHeight ?? 24.0;
 
@@ -550,11 +573,18 @@ class _JustScrollAreaState extends State<JustScrollArea>
         return (baseOffset - widget.keyboardScrollStep).clamp(0.0, maxScroll);
       }
     } else {
+      final double dir = _isRtl ? -1.0 : 1.0;
       if (key == .arrowRight) {
-        return (baseOffset + widget.keyboardScrollStep).clamp(0.0, maxScroll);
+        return (baseOffset + widget.keyboardScrollStep * dir).clamp(
+          0.0,
+          maxScroll,
+        );
       }
       if (key == .arrowLeft) {
-        return (baseOffset - widget.keyboardScrollStep).clamp(0.0, maxScroll);
+        return (baseOffset - widget.keyboardScrollStep * dir).clamp(
+          0.0,
+          maxScroll,
+        );
       }
     }
     return null;
@@ -591,9 +621,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return .ignored;
     if (!_resolvedController.hasClients) return .ignored;
 
-    final JustMotionProfile animations = context.readTheme().animations.resolve(
-      context,
-    );
+    final JustMotionProfile animations = _cachedMotion;
     final bool isReducedMotion = animations.fast == .zero;
     final double maxScroll = _resolvedController.position.maxScrollExtent;
     final double viewportDimension =
@@ -898,103 +926,50 @@ class _JustScrollAreaState extends State<JustScrollArea>
         color: presetTokens.resolveControlBorderColor(colors),
         width: presetTokens.containerBorderWidth,
       );
+      final BorderRadius buttonRadius = presetTokens.resolveBorderRadius(
+        radius,
+        isCircle: true,
+      );
+      final EdgeInsetsGeometry buttonPadding = widget.scrollToTopOffset != null
+          ? .only(
+              left: widget.scrollToTopOffset!.dx >= 0
+                  ? widget.scrollToTopOffset!.dx
+                  : 0.0,
+              top: widget.scrollToTopOffset!.dy >= 0
+                  ? widget.scrollToTopOffset!.dy
+                  : 0.0,
+              right: widget.scrollToTopOffset!.dx < 0
+                  ? -widget.scrollToTopOffset!.dx
+                  : 0.0,
+              bottom: widget.scrollToTopOffset!.dy < 0
+                  ? -widget.scrollToTopOffset!.dy
+                  : 0.0,
+            )
+          : .all(spacing.lg);
       result = Stack(
         children: <Widget>[
           result,
           ValueListenableBuilder<bool>(
             valueListenable: _showScrollToTop,
             builder: (BuildContext context, bool visible, Widget? child) {
-              if (!visible) return const SizedBox.shrink();
               return Align(
                 alignment: widget.scrollToTopAlignment,
                 child: Padding(
-                  padding: widget.scrollToTopOffset != null
-                      ? .only(
-                          left: widget.scrollToTopOffset!.dx >= 0
-                              ? widget.scrollToTopOffset!.dx
-                              : 0.0,
-                          top: widget.scrollToTopOffset!.dy >= 0
-                              ? widget.scrollToTopOffset!.dy
-                              : 0.0,
-                          right: widget.scrollToTopOffset!.dx < 0
-                              ? -widget.scrollToTopOffset!.dx
-                              : 0.0,
-                          bottom: widget.scrollToTopOffset!.dy < 0
-                              ? -widget.scrollToTopOffset!.dy
-                              : 0.0,
-                        )
-                      : .all(spacing.lg),
-                  child: AnimatedOpacity(
-                    opacity: visible ? 1.0 : 0.0,
-                    duration: animations.fast,
-                    curve: animations.defaultCurve,
-                    child: AnimatedScale(
-                      scale: visible ? 1.0 : 0.0,
-                      duration: animations.fast,
-                      curve: animations.defaultCurve,
-                      child: Semantics(
-                        button: true,
-                        label: 'Scroll to top',
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minWidth: 48.0,
-                            minHeight: 48.0,
-                          ),
-                          child: Center(
-                            child: JustPressable(
-                              enabled: visible,
-                              onTap: () {
-                                final JustMotionProfile resolvedAnimations =
-                                    context.readTheme().animations.resolve(
-                                      context,
-                                    );
-                                _scrollToOffset(
-                                  0.0,
-                                  animations: resolvedAnimations,
-                                  duration: resolvedAnimations.normal,
-                                );
-                              },
-                              builder:
-                                  (
-                                    BuildContext context,
-                                    JustInteractionState state,
-                                  ) {
-                                    return FocusIndicator(
-                                      isFocused: state.isFocusVisible,
-                                      borderRadius: const .all(.circular(20.0)),
-                                      child: Container(
-                                        width: 40.0,
-                                        height: 40.0,
-                                        decoration: BoxDecoration(
-                                          color: state.isPressed
-                                              ? colors.selection
-                                              : (state.isHovered
-                                                    ? colors.hoverFill
-                                                    : colors.surface),
-                                          shape: .circle,
-                                          border: buttonBorder,
-                                          boxShadow: shadows.md,
-                                        ),
-                                        child: Center(
-                                          child: SizedBox(
-                                            width: 16.0,
-                                            height: 16.0,
-                                            child: CustomPaint(
-                                              painter: _ChevronUpPainter(
-                                                color: colors.textPrimary,
-                                                strokeWidth: 2.0,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  padding: buttonPadding,
+                  child: _ScrollToTopButton(
+                    visible: visible,
+                    animations: animations,
+                    buttonBorder: buttonBorder,
+                    buttonRadius: buttonRadius,
+                    colors: colors,
+                    shadows: shadows,
+                    onTap: () {
+                      _scrollToOffset(
+                        0.0,
+                        animations: _cachedMotion,
+                        duration: _cachedMotion.normal,
+                      );
+                    },
                   ),
                 ),
               );
@@ -1022,6 +997,144 @@ class _JustScrollAreaState extends State<JustScrollArea>
           child: NotificationListener<ScrollNotification>(
             onNotification: _handleScrollNotification,
             child: RepaintBoundary(child: result),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class const _ScrollToTopButton({
+  required final bool visible,
+  required final JustMotionProfile animations,
+  required final Border buttonBorder,
+  required final BorderRadius buttonRadius,
+  required final JustColorScheme colors,
+  required final JustShadowScheme shadows,
+  required final VoidCallback onTap,
+}) extends StatefulWidget {
+  @override
+  State<_ScrollToTopButton> createState() => _ScrollToTopButtonState();
+}
+
+class _ScrollToTopButtonState extends State<_ScrollToTopButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.animations.fast,
+      value: widget.visible ? 1.0 : 0.0,
+    );
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: widget.animations.defaultCurve,
+    );
+    _controller.addStatusListener(_onStatusChanged);
+  }
+
+  void _onStatusChanged(AnimationStatus status) {
+    if (status == .dismissed && mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _ScrollToTopButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.animations != oldWidget.animations) {
+      _controller.duration = widget.animations.fast;
+      _curved.curve = widget.animations.defaultCurve;
+    }
+    if (widget.visible != oldWidget.visible) {
+      if (_controller.duration == .zero) {
+        _controller.value = widget.visible ? 1.0 : 0.0;
+        setState(() {});
+      } else if (widget.visible) {
+        setState(() {});
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeStatusListener(_onStatusChanged);
+    _curved.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.visible && _controller.isDismissed) {
+      return const SizedBox.shrink();
+    }
+    return IgnorePointer(
+      ignoring: !widget.visible,
+      child: ExcludeFocus(
+        excluding: !widget.visible,
+        child: ExcludeSemantics(
+          excluding: !widget.visible,
+          child: FadeTransition(
+            opacity: _curved,
+            child: ScaleTransition(
+              scale: _curved,
+              child: Semantics(
+                button: true,
+                label: 'Scroll to top',
+                child: JustPressable(
+                  enabled: widget.visible,
+                  onTap: widget.onTap,
+                  builder: (BuildContext context, JustInteractionState state) {
+                    return ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48.0,
+                        minHeight: 48.0,
+                      ),
+                      child: Center(
+                        child: FocusIndicator(
+                          isFocused: state.isFocusVisible,
+                          borderRadius: widget.buttonRadius,
+                          child: Container(
+                            width: 40.0,
+                            height: 40.0,
+                            decoration: BoxDecoration(
+                              color: state.isPressed
+                                  ? widget.colors.selection
+                                  : (state.isHovered
+                                        ? widget.colors.hoverFill
+                                        : widget.colors.surface),
+                              shape: .circle,
+                              border: widget.buttonBorder,
+                              boxShadow: widget.shadows.md,
+                            ),
+                            child: Center(
+                              child: SizedBox(
+                                width: 16.0,
+                                height: 16.0,
+                                child: CustomPaint(
+                                  painter: _ChevronUpPainter(
+                                    color: widget.colors.textPrimary,
+                                    strokeWidth: 2.0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
           ),
         ),
       ),
