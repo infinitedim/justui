@@ -220,7 +220,18 @@ fn is_safe_plain_yaml_scalar(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
     if matches!(
         lower.as_str(),
-        "true" | "false" | "null" | "yes" | "no" | "on" | "off" | "~"
+        "true"
+            | "false"
+            | "null"
+            | "yes"
+            | "no"
+            | "on"
+            | "off"
+            | "~"
+            | ".inf"
+            | "+.inf"
+            | "-.inf"
+            | ".nan"
     ) {
         return false;
     }
@@ -405,5 +416,13 @@ mod tests {
         );
         let reparsed = JustUIConfig::try_from_yaml(&yaml).unwrap();
         assert_eq!(reparsed, cfg);
+
+        for special in [".inf", ".INF", "+.inf", "-.inf", ".nan", ".NaN"] {
+            let quoted = yaml_scalar(special);
+            assert!(
+                quoted.starts_with('"') && quoted.ends_with('"'),
+                "expected quoted YAML scalar for {special}, got {quoted}"
+            );
+        }
     }
 }

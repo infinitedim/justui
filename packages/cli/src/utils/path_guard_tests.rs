@@ -162,7 +162,6 @@ proptest! {
     fn proptest_valid_rel_paths_stay_under_root(
         segs in proptest::collection::vec("[a-z][a-z0-9_]{0,10}", 1..5)
     ) {
-        let segs = segs;
         prop_assume!(!segs.iter().any(|s| is_windows_reserved_name(s)));
         let joined_str = segs.join("/");
         let rel = ProjectRelPath::new(&joined_str).unwrap();
