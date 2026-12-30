@@ -858,8 +858,7 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
         );
     }
 
-    #[test]
-    fn test_cross_preset_shared_resolution_neobrutalism() {
+    fn make_cross_preset_index() -> RegistryIndex {
         let mut shared_files = HashMap::new();
         shared_files.insert(
             "default".to_string(),
@@ -907,11 +906,16 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
             pub_dependencies: HashMap::new(),
             files: accordion_files,
         };
-        let index = RegistryIndex {
+        RegistryIndex {
             version: "1.0".to_string(),
             presets: vec!["default".to_string(), "neobrutalism".to_string()],
             components: vec![shared_comp, accordion_comp],
-        };
+        }
+    }
+
+    #[test]
+    fn test_cross_preset_shared_resolution_neobrutalism() {
+        let index = make_cross_preset_index();
 
         let rewritten_a = rewrite(
             "import '../shared/_shared_pressable.dart';\n",

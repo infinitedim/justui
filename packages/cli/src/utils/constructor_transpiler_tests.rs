@@ -3,7 +3,7 @@ use proptest::prelude::*;
 
 #[test]
 fn test_transpile_badge_widget() {
-    let input = r#"
+    let input = r"
 class JustBadge extends StatelessWidget {
   final String label;
   final JustBadgeVariant variant;
@@ -19,7 +19,7 @@ class JustBadge extends StatelessWidget {
     return Container();
   }
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
 
@@ -33,7 +33,7 @@ class JustBadge extends StatelessWidget {
 
 #[test]
 fn test_transpile_data_class() {
-    let input = r#"
+    let input = r"
 class JustBreadcrumbItem {
   final String label;
   final VoidCallback? onTap;
@@ -43,7 +43,7 @@ class JustBreadcrumbItem {
     this.onTap,
   });
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
 
@@ -55,7 +55,7 @@ class JustBreadcrumbItem {
 
 #[test]
 fn test_transpile_complex_function_signature_field() {
-    let input = r#"
+    let input = r"
 class JustCarousel extends StatefulWidget {
   final List<Widget> children;
   final Widget Function(BuildContext context, Widget child, double progress)?
@@ -70,7 +70,7 @@ class JustCarousel extends StatefulWidget {
   @override
   State<JustCarousel> createState() => _JustCarouselState();
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
 
@@ -82,7 +82,7 @@ class JustCarousel extends StatefulWidget {
 
 #[test]
 fn test_transpile_generic_class() {
-    let input = r#"
+    let input = r"
 class JustDropdown<T> extends StatelessWidget {
   final List<T> items;
   final ValueChanged<T?>? onChanged;
@@ -93,7 +93,7 @@ class JustDropdown<T> extends StatelessWidget {
     this.onChanged,
   });
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
 
@@ -105,7 +105,7 @@ class JustDropdown<T> extends StatelessWidget {
 
 #[test]
 fn test_transpile_string_with_comma_in_default() {
-    let input = r#"
+    let input = r"
 class Greeter extends StatelessWidget {
   final String greeting;
 
@@ -114,7 +114,7 @@ class Greeter extends StatelessWidget {
     this.greeting = 'Hello, world!',
   });
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
 
@@ -125,7 +125,7 @@ class Greeter extends StatelessWidget {
 
 #[test]
 fn test_local_variable_with_same_name_not_removed() {
-    let input = r#"
+    let input = r"
 class CounterWidget extends StatelessWidget {
   final int count;
 
@@ -138,7 +138,7 @@ class CounterWidget extends StatelessWidget {
     final int count = 10;
   }
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
 
@@ -149,7 +149,7 @@ class CounterWidget extends StatelessWidget {
 
 #[test]
 fn test_class_instantiation_in_method_not_confused_for_constructor() {
-    let input = r#"
+    let input = r"
 class Item extends StatelessWidget {
   final String title;
 
@@ -165,7 +165,7 @@ class Item extends StatelessWidget {
     ];
   }
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
 
@@ -176,7 +176,7 @@ class Item extends StatelessWidget {
 
 #[test]
 fn test_fail_safe_on_initializer_assert() {
-    let input = r#"
+    let input = r"
 class TimePickerSpinner extends StatefulWidget {
   final int minuteInterval;
 
@@ -188,7 +188,7 @@ class TimePickerSpinner extends StatefulWidget {
   @override
   State<TimePickerSpinner> createState() => _TimePickerSpinnerState();
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
     assert_eq!(input, output);
@@ -196,7 +196,7 @@ class TimePickerSpinner extends StatefulWidget {
 
 #[test]
 fn test_fail_safe_on_multiple_generative_constructors() {
-    let input = r#"
+    let input = r"
 class JustSlider extends StatefulWidget {
   final double? value;
   final JustRangeValues? rangeValues;
@@ -211,7 +211,7 @@ class JustSlider extends StatefulWidget {
     required this.rangeValues,
   }) : value = null;
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
     assert_eq!(input, output);
@@ -219,7 +219,7 @@ class JustSlider extends StatefulWidget {
 
 #[test]
 fn test_sibling_class_fields_preserved() {
-    let input = r#"
+    let input = r"
 class TimePickerDial extends StatelessWidget {
   final TimeOfDay value;
 
@@ -238,7 +238,7 @@ class _ClockFacePainter extends CustomPainter {
     required this.color,
   });
 }
-"#;
+";
 
     let output = transpile_to_primary_constructor(input);
 
@@ -259,7 +259,7 @@ fn test_transpile_fail_safe_unmatched_code() {
 
 #[test]
 fn test_standard_named_params_with_docs_defaults_and_super() {
-    let input = r#"/// Doc for the widget.
+    let input = r"/// Doc for the widget.
 class const JustThing({
   super.key,
 
@@ -272,8 +272,8 @@ class const JustThing({
   @override
   bool updateShouldNotify(JustThing old) => label != old.label;
 }
-"#;
-    let expected = r#"/// Doc for the widget.
+";
+    let expected = r"/// Doc for the widget.
 class JustThing extends InheritedWidget {
   /// The label.
   final String label;
@@ -293,7 +293,7 @@ class JustThing extends InheritedWidget {
   @override
   bool updateShouldNotify(JustThing old) => label != old.label;
 }
-"#;
+";
     let (output, skipped) = transpile_to_standard_constructor(input);
     assert!(skipped.is_empty());
     assert_eq!(output, expected);
@@ -310,7 +310,7 @@ fn test_standard_positional_semicolon_body_and_generic() {
 
 #[test]
 fn test_standard_rewrites_new_constructors_only_at_member_level() {
-    let input = r#"class const Tabs({final int index = 0}) extends StatelessWidget {
+    let input = r"class const Tabs({final int index = 0}) extends StatelessWidget {
   const new pill({int index = 0}) : this(index: index);
 
   Widget build(BuildContext context) {
@@ -324,7 +324,7 @@ class Plain {
   const Plain();
   factory new empty() => const Plain();
 }
-"#;
+";
     let (output, skipped) = transpile_to_standard_constructor(input);
     assert!(skipped.is_empty());
     assert!(output.contains("  const Tabs.pill({int index = 0}) : this(index: index);"));
@@ -354,7 +354,7 @@ fn test_apply_dart_target_round_trip() {
 
 #[test]
 fn test_primary_preserves_map_generic_docs_annotations_and_this_prefix() {
-    let input = r#"class TagWidget extends StatelessWidget {
+    let input = r"class TagWidget extends StatelessWidget {
   /// The display title.
   @deprecated
   final String title;
@@ -368,7 +368,7 @@ fn test_primary_preserves_map_generic_docs_annotations_and_this_prefix() {
     this.data = const {'a': 1, 'b': 2},
   });
 }
-"#;
+";
     let output = transpile_to_primary_constructor(input);
     assert!(
         output.contains("/// The display title."),
@@ -393,7 +393,7 @@ fn test_primary_fails_safe_on_unknown_param_and_preserves_untouched_blank_lines(
 
 #[test]
 fn test_primary_ignores_fake_class_in_comment_and_string() {
-    let input = r#"// class Fake { final int a; const Fake({this.a = 0}); }
+    let input = r"// class Fake { final int a; const Fake({this.a = 0}); }
 final s = '''
 class FakeStr {
   final int b;
@@ -408,7 +408,7 @@ class Real {
     this.title = r'raw } string',
   });
 }
-"#;
+";
     let output = transpile_to_primary_constructor(input);
     assert!(output.contains("// class Fake { final int a; const Fake({this.a = 0}); }"));
     assert!(output.contains("class FakeStr {\n  final int b;\n  const FakeStr({this.b = 0});\n}"));

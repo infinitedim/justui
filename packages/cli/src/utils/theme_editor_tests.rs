@@ -115,7 +115,11 @@ import 'theme_data.dart';
     assert!(second_updated.contains(
         "        JustButtonTheme.defaults,\n        JustCardTheme.defaults,\n        // CLI:REGISTER_EXTENSIONS"
     ));
+}
 
+#[test]
+fn test_register_theme_extension_legacy_and_missing_anchor() {
+    let dir = tempdir().unwrap();
     let legacy_path = dir.path().join("legacy_theme.dart");
     std::fs::write(
         &legacy_path,
