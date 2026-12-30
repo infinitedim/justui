@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
@@ -269,9 +273,131 @@ class const _JustBreadcrumbCollapsed({
 class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
   final OverlayPortalController _controller = OverlayPortalController();
   final FocusNode _focusNode = FocusNode();
+  final List<FocusNode> _itemFocusNodes = <FocusNode>[];
+  bool _isMenuOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncItemFocusNodes();
+  }
+
+  @override
+  void didUpdateWidget(covariant _JustBreadcrumbCollapsed oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.collapsedItems.length != oldWidget.collapsedItems.length) {
+      _syncItemFocusNodes();
+    }
+  }
+
+  void _syncItemFocusNodes() {
+    final int target = widget.collapsedItems.length;
+    while (_itemFocusNodes.length < target) {
+      final int idx = _itemFocusNodes.length;
+      _itemFocusNodes.add(FocusNode(debugLabel: 'breadcrumb_menu_item_$idx'));
+    }
+    while (_itemFocusNodes.length > target) {
+      _itemFocusNodes.removeLast().dispose();
+    }
+  }
+
+  int _findEnabledItem({required bool fromStart}) {
+    if (fromStart) {
+      for (int i = 0; i < widget.collapsedItems.length; i++) {
+        if (widget.collapsedItems[i].onTap != null) return i;
+      }
+    } else {
+      for (int i = widget.collapsedItems.length - 1; i >= 0; i--) {
+        if (widget.collapsedItems[i].onTap != null) return i;
+      }
+    }
+    return -1;
+  }
+
+  int _findNextEnabledItem(int fromIndex, int step) {
+    final int count = widget.collapsedItems.length;
+    if (count == 0) return -1;
+    for (int offset = 1; offset <= count; offset++) {
+      final int candidate = (fromIndex + step * offset) % count;
+      if (widget.collapsedItems[candidate].onTap != null) {
+        return candidate;
+      }
+    }
+    return -1;
+  }
+
+  void _openMenu() {
+    _controller.show();
+    setState(() => _isMenuOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isMenuOpen) return;
+      final int firstEnabled = _findEnabledItem(fromStart: true);
+      if (firstEnabled != -1 && firstEnabled < _itemFocusNodes.length) {
+        _itemFocusNodes[firstEnabled].requestFocus();
+      }
+    });
+  }
+
+  void _closeMenu({bool restoreFocus = false}) {
+    if (!_controller.isShowing && !_isMenuOpen) return;
+    _controller.hide();
+    if (mounted) {
+      setState(() => _isMenuOpen = false);
+    }
+    if (restoreFocus && mounted && _focusNode.canRequestFocus) {
+      _focusNode.requestFocus();
+    }
+  }
+
+  void _toggleMenu() {
+    if (_isMenuOpen) {
+      _closeMenu(restoreFocus: true);
+    } else {
+      _openMenu();
+    }
+  }
+
+  KeyEventResult _handleMenuItemKey(int index, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return .ignored;
+    }
+    final LogicalKeyboardKey key = event.logicalKey;
+    if (key == .escape) {
+      _closeMenu(restoreFocus: true);
+      return .handled;
+    }
+    if (key == .enter || key == .space) {
+      final JustBreadcrumbItem item = widget.collapsedItems[index];
+      if (event is KeyDownEvent && item.onTap != null) {
+        _closeMenu(restoreFocus: true);
+        item.onTap?.call();
+        return .handled;
+      }
+      return .ignored;
+    }
+    int target = -1;
+    if (key == .arrowDown) {
+      target = _findNextEnabledItem(index, 1);
+    } else if (key == .arrowUp) {
+      target = _findNextEnabledItem(index, -1);
+    } else if (key == .home) {
+      target = _findEnabledItem(fromStart: true);
+    } else if (key == .end) {
+      target = _findEnabledItem(fromStart: false);
+    }
+    if (target == -1 || target >= _itemFocusNodes.length) {
+      return .ignored;
+    }
+    _itemFocusNodes[target].requestFocus();
+    return .handled;
+  }
 
   @override
   void dispose() {
+    for (final FocusNode node in _itemFocusNodes) {
+      node.dispose();
+    }
+    _itemFocusNodes.clear();
     _focusNode.dispose();
     super.dispose();
   }
@@ -285,6 +411,12 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
     final JustShadowScheme shadows = context.justShadows;
     final JustPresetTokens presetTokens = context.justPresetTokens;
     final JustMotionProfile animations = context.justAnimations;
+    final BorderRadius menuRadius = presetTokens.resolveBorderRadius(radius);
+    final List<BoxShadow> menuShadows = presetTokens.resolveShadow(
+      shadows,
+      .md,
+      isPressed: false,
+    );
 
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _controller,
@@ -295,112 +427,172 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
           .zero,
         );
 
-        final double viewportWidth = MediaQuery.sizeOf(context).width;
+        final Size viewportSize = MediaQuery.sizeOf(context);
+        final double viewportWidth = viewportSize.width;
+        final double viewportHeight = viewportSize.height;
         final double horizontalMargin = spacing.sm;
+        final bool isRtl = Directionality.of(context) == .rtl;
         final double maxMenuWidth = (viewportWidth - horizontalMargin * 2.0)
             .clamp(0.0, 240.0);
         final double minMenuWidth = maxMenuWidth < 160.0 ? maxMenuWidth : 160.0;
-        final double maxLeft = (viewportWidth - maxMenuWidth - horizontalMargin)
-            .clamp(horizontalMargin, viewportWidth);
+        final double maxOffset =
+            (viewportWidth - maxMenuWidth - horizontalMargin).clamp(
+              horizontalMargin,
+              viewportWidth,
+            );
         final double clampedLeft = targetOffset.dx.clamp(
           horizontalMargin,
-          maxLeft,
+          maxOffset,
+        );
+        final double triggerRight =
+            viewportWidth - (targetOffset.dx + info.childSize.width);
+        final double clampedRight = triggerRight.clamp(
+          horizontalMargin,
+          maxOffset,
+        );
+
+        final double shadowBottom = menuShadows.fold<double>(
+          0.0,
+          (double maxB, BoxShadow s) =>
+              math.max(maxB, s.offset.dy + s.blurRadius),
+        );
+        final double estimatedMenuHeight =
+            widget.collapsedItems.length * 36.0 + spacing.xs * 2.0;
+        final double belowTop =
+            targetOffset.dy + info.childSize.height + spacing.xs;
+        final double spaceBelow =
+            viewportHeight - belowTop - spacing.sm - shadowBottom;
+        final double spaceAbove = targetOffset.dy - spacing.xs - spacing.sm;
+        final bool openUpward =
+            spaceBelow < estimatedMenuHeight && spaceAbove > spaceBelow;
+        final double maxMenuHeight = math.max(
+          0.0,
+          openUpward ? spaceAbove : spaceBelow,
         );
 
         return Stack(
           children: <Widget>[
             GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onTap: () => _controller.hide(),
+              onTap: () => _closeMenu(),
               child: const SizedBox.expand(),
             ),
             Positioned(
-              left: clampedLeft,
-              top: targetOffset.dy + info.childSize.height + spacing.xs,
+              left: isRtl ? null : clampedLeft,
+              right: isRtl ? clampedRight : null,
+              top: openUpward ? null : belowTop,
+              bottom: openUpward
+                  ? (viewportHeight - targetOffset.dy + spacing.xs).clamp(
+                      spacing.sm,
+                      viewportHeight,
+                    )
+                  : null,
               child: TapRegion(
-                onTapOutside: (_) => _controller.hide(),
+                onTapOutside: (_) => _closeMenu(),
                 child: Container(
                   constraints: BoxConstraints(
                     minWidth: minMenuWidth,
                     maxWidth: maxMenuWidth,
+                    maxHeight: maxMenuHeight,
                   ),
                   decoration: BoxDecoration(
                     color: colors.raised,
-                    borderRadius: presetTokens.resolveBorderRadius(radius),
+                    borderRadius: menuRadius,
                     border: .all(
                       color: presetTokens.resolveContainerBorderColor(colors),
                       width: presetTokens.containerBorderWidth,
                     ),
-                    boxShadow: shadows.md,
+                    boxShadow: menuShadows,
                   ),
                   padding: .symmetric(vertical: spacing.xs),
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: .min,
                       crossAxisAlignment: .stretch,
-                      children: widget.collapsedItems.map((
-                        JustBreadcrumbItem item,
-                      ) {
-                        return JustPressable(
-                          onTap: () {
-                            _controller.hide();
-                            item.onTap?.call();
-                          },
-                          builder:
-                              (
-                                BuildContext context,
-                                JustInteractionState state,
-                              ) {
-                                final bool isHovered = state.isHovered;
-                                final bool isPressed = state.isPressed;
-                                final Color itemBg = isPressed || isHovered
-                                    ? colors.hoverFill
-                                    : const Color(0x00000000);
-                                final Color itemFg = item.onTap != null
-                                    ? colors.textSecondary
-                                    : colors.textDisabled;
+                      children: List<Widget>.generate(
+                        widget.collapsedItems.length,
+                        (int index) {
+                          final JustBreadcrumbItem item =
+                              widget.collapsedItems[index];
+                          final bool isEnabled = item.onTap != null;
+                          return Semantics(
+                            button: isEnabled,
+                            enabled: isEnabled,
+                            label: item.label,
+                            excludeSemantics: true,
+                            child: JustPressable(
+                              enabled: isEnabled,
+                              focusNode: _itemFocusNodes[index],
+                              onKeyEvent: (FocusNode node, KeyEvent event) =>
+                                  _handleMenuItemKey(index, event),
+                              onTap: isEnabled
+                                  ? () {
+                                      _closeMenu(restoreFocus: true);
+                                      item.onTap?.call();
+                                    }
+                                  : null,
+                              builder:
+                                  (
+                                    BuildContext context,
+                                    JustInteractionState state,
+                                  ) {
+                                    final bool isHovered = state.isHovered;
+                                    final bool isPressed = state.isPressed;
+                                    final Color itemBg = isPressed || isHovered
+                                        ? colors.hoverFill
+                                        : const Color(0x00000000);
+                                    final Color itemFg = isEnabled
+                                        ? colors.textSecondary
+                                        : colors.textDisabled;
 
-                                return Container(
-                                  color: itemBg,
-                                  padding: .symmetric(
-                                    horizontal: spacing.md,
-                                    vertical: spacing.sm,
-                                  ),
-                                  child: Row(
-                                    children: <Widget>[
-                                      if (item.icon != null) ...<Widget>[
-                                        IconTheme.merge(
-                                          data: IconThemeData(
-                                            size: 16.0,
-                                            color: itemFg,
-                                          ),
-                                          child: item.icon!,
+                                    return FocusIndicator(
+                                      isFocused: state.isFocusVisible,
+                                      borderRadius: menuRadius,
+                                      drawInside: true,
+                                      child: Container(
+                                        color: itemBg,
+                                        padding: .symmetric(
+                                          horizontal: spacing.md,
+                                          vertical: spacing.sm,
                                         ),
-                                        SizedBox(width: spacing.sm),
-                                      ],
-                                      Expanded(
-                                        child: Text(
-                                          item.label,
-                                          style:
-                                              (widget.style?.textStyle ??
-                                                      widget
-                                                          .themeStyle
-                                                          ?.textStyle ??
-                                                      typography.bodySm)
-                                                  .copyWith(
-                                                    color: itemFg,
-                                                    fontWeight: .w400,
-                                                  ),
-                                          maxLines: 1,
-                                          overflow: .ellipsis,
+                                        child: Row(
+                                          children: <Widget>[
+                                            if (item.icon != null) ...<Widget>[
+                                              IconTheme.merge(
+                                                data: IconThemeData(
+                                                  size: 16.0,
+                                                  color: itemFg,
+                                                ),
+                                                child: item.icon!,
+                                              ),
+                                              SizedBox(width: spacing.sm),
+                                            ],
+                                            Expanded(
+                                              child: Text(
+                                                item.label,
+                                                style:
+                                                    (widget.style?.textStyle ??
+                                                            widget
+                                                                .themeStyle
+                                                                ?.textStyle ??
+                                                            typography.bodySm)
+                                                        .copyWith(
+                                                          color: itemFg,
+                                                          fontWeight: .w400,
+                                                        ),
+                                                maxLines: 1,
+                                                overflow: .ellipsis,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                );
-                              },
-                        );
-                      }).toList(),
+                                    );
+                                  },
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -411,38 +603,47 @@ class _JustBreadcrumbCollapsedState extends State<_JustBreadcrumbCollapsed> {
       },
       child: JustPressable(
         focusNode: _focusNode,
-        onTap: () => _controller.toggle(),
+        onTap: _toggleMenu,
         builder: (BuildContext context, JustInteractionState state) {
           final bool isHovered = state.isHovered;
           final bool isPressed = state.isPressed;
-          final Widget collapsedIndicatorWidget = Container(
-            padding:
-                widget.style?.itemPadding ??
-                widget.themeStyle?.itemPadding ??
-                .symmetric(horizontal: spacing.xs),
-            child: DefaultTextStyle(
-              style:
-                  (widget.style?.textStyle ??
-                          widget.themeStyle?.textStyle ??
-                          typography.bodyMd)
-                      .copyWith(
-                        color: isHovered || isPressed
-                            ? colors.textPrimary
-                            : colors.textSecondary,
-                      ),
-              child: widget.collapsedIndicator,
+          final Widget collapsedIndicatorWidget = ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: Container(
+                padding:
+                    widget.style?.itemPadding ??
+                    widget.themeStyle?.itemPadding ??
+                    .symmetric(horizontal: spacing.xs),
+                child: DefaultTextStyle(
+                  style:
+                      (widget.style?.textStyle ??
+                              widget.themeStyle?.textStyle ??
+                              typography.bodyMd)
+                          .copyWith(
+                            color: isHovered || isPressed
+                                ? colors.textPrimary
+                                : colors.textSecondary,
+                          ),
+                  child: widget.collapsedIndicator,
+                ),
+              ),
             ),
           );
 
           return Semantics(
             label: 'Show collapsed breadcrumbs',
             button: true,
+            expanded: _isMenuOpen,
+            excludeSemantics: true,
             child: presetTokens.buildPressEffect(
               isPressed: isPressed,
               animations: animations,
               child: FocusIndicator(
                 isFocused: state.isFocusVisible,
-                borderRadius: presetTokens.resolveBorderRadius(radius),
+                borderRadius: menuRadius,
                 child: collapsedIndicatorWidget,
               ),
             ),

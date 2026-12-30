@@ -253,6 +253,7 @@ class const JustButton({
     final BorderRadius resolvedRadius = _attachedGroupRadius(
       style?.borderRadius ?? themeStyle?.borderRadius ?? defaultRadius,
       JustButtonGroupInfo.of(context),
+      Directionality.of(context),
     );
 
     // Accessibility Target enforcement
@@ -268,151 +269,150 @@ class const JustButton({
           minHeight: needsMinTargetSize ? 48.0 : height,
           minWidth: isFullWidth ? .infinity : (needsMinTargetSize ? 48.0 : 0.0),
         ),
-        child: Center(
-          widthFactor: isFullWidth ? null : 1.0,
-          heightFactor: 1.0,
-          child: JustPressable(
-            enabled: isInteractive,
-            onTap: onPressed == null
-                ? null
-                : () {
-                    if (finalEnableHaptic) {
-                      HapticFeedback.lightImpact();
-                    }
-                    onPressed?.call();
-                  },
-            builder: (BuildContext context, JustInteractionState state) {
-              final bool isHovered = state.isHovered;
-              final bool isPressed = state.isPressed;
+        child: JustPressable(
+          enabled: isInteractive,
+          onTap: onPressed == null
+              ? null
+              : () {
+                  if (finalEnableHaptic) {
+                    HapticFeedback.lightImpact();
+                  }
+                  onPressed?.call();
+                },
+          builder: (BuildContext context, JustInteractionState state) {
+            final bool isHovered = state.isHovered;
+            final bool isPressed = state.isPressed;
 
-              final JustButtonColors resolved = resolveJustButtonColors(
-                variant: variant,
-                colors: colors,
-                presetTokens: presetTokens,
-                isInteractive: isInteractive,
-                isPressed: isPressed,
-                isHovered: isHovered,
-              );
-              final Color bg = resolved.bg;
-              final Color text = resolved.text;
-              final Color border = resolved.border;
+            final JustButtonColors resolved = resolveJustButtonColors(
+              variant: variant,
+              colors: colors,
+              presetTokens: presetTokens,
+              isInteractive: isInteractive,
+              isPressed: isPressed,
+              isHovered: isHovered,
+            );
+            final Color bg = resolved.bg;
+            final Color text = resolved.text;
+            final Color border = resolved.border;
 
-              // Apply theme & manual instance styles if provided
-              final Color finalBg =
-                  style?.backgroundColor ?? themeStyle?.backgroundColor ?? bg;
-              final Color finalFg =
-                  style?.foregroundColor ?? themeStyle?.foregroundColor ?? text;
-              final Color finalBorder =
-                  style?.borderColor ?? themeStyle?.borderColor ?? border;
-              final EdgeInsets finalPadding =
-                  style?.padding ??
-                  themeStyle?.padding ??
-                  (variant == .link ? .zero : .symmetric(horizontal: paddingH));
-              final TextStyle rawTextStyle =
-                  style?.textStyle ??
-                  themeStyle?.textStyle ??
-                  textStyle.copyWith(
+            // Apply theme & manual instance styles if provided
+            final Color finalBg =
+                style?.backgroundColor ?? themeStyle?.backgroundColor ?? bg;
+            final Color finalFg =
+                style?.foregroundColor ?? themeStyle?.foregroundColor ?? text;
+            final Color finalBorder =
+                style?.borderColor ?? themeStyle?.borderColor ?? border;
+            final EdgeInsets finalPadding =
+                style?.padding ??
+                themeStyle?.padding ??
+                (variant == .link ? .zero : .symmetric(horizontal: paddingH));
+            final TextStyle rawTextStyle =
+                style?.textStyle ??
+                themeStyle?.textStyle ??
+                textStyle.copyWith(
+                  color: finalFg,
+                  fontWeight: variant == .primary || variant == .destructive
+                      ? presetTokens.primaryLabelWeight
+                      : .w500,
+                );
+            // Keep button labels optically centered with icons and container height.
+            final TextStyle finalTextStyle =
+                rawTextStyle.leadingDistribution == null
+                ? rawTextStyle.copyWith(leadingDistribution: .even)
+                : rawTextStyle;
+
+            // Link decoration
+            final bool isLinkWithHover = variant == .link && isHovered;
+
+            final Widget labelWidget = ExcludeSemantics(
+              child: Text(
+                label,
+                style: variant == .link
+                    ? finalTextStyle.copyWith(
+                        decoration: .underline,
+                        decorationThickness: isLinkWithHover ? 2.0 : 1.0,
+                      )
+                    : finalTextStyle,
+                maxLines: 1,
+                overflow: .ellipsis,
+              ),
+            );
+
+            // Layout children inside button
+            Widget content;
+            if (isLoading) {
+              content = Row(
+                mainAxisSize: .min,
+                mainAxisAlignment: .center,
+                children: <Widget>[
+                  JustProgressSpinner(
+                    size: iconSize,
                     color: finalFg,
-                    fontWeight: variant == .primary || variant == .destructive
-                        ? presetTokens.primaryLabelWeight
-                        : .w500,
-                  );
-              // Keep button labels optically centered with icons and container height.
-              final TextStyle finalTextStyle =
-                  rawTextStyle.leadingDistribution == null
-                  ? rawTextStyle.copyWith(leadingDistribution: .even)
-                  : rawTextStyle;
-
-              // Link decoration
-              final bool isLinkWithHover = variant == .link && isHovered;
-
-              final Widget labelWidget = ExcludeSemantics(
-                child: Text(
-                  label,
-                  style: variant == .link
-                      ? finalTextStyle.copyWith(
-                          decoration: .underline,
-                          decorationThickness: isLinkWithHover ? 2.0 : 1.0,
-                        )
-                      : finalTextStyle,
-                  maxLines: 1,
-                  overflow: .ellipsis,
-                ),
+                    excludeSemantics: true,
+                  ),
+                ],
               );
+            } else {
+              final Widget? leadingContent =
+                  leading ??
+                  (variant == .destructive
+                      ? const ExcludeSemantics(
+                          child: Icon(Icons.cancel_outlined),
+                        )
+                      : null);
+              final bool hasTrailing = trailing != null;
 
-              // Layout children inside button
-              Widget content;
-              if (isLoading) {
+              if (leadingContent != null || hasTrailing) {
                 content = Row(
                   mainAxisSize: .min,
                   mainAxisAlignment: .center,
                   children: <Widget>[
-                    JustProgressSpinner(
-                      size: iconSize,
-                      color: finalFg,
-                      excludeSemantics: true,
-                    ),
+                    if (leadingContent != null) ...<Widget>[
+                      IconTheme.merge(
+                        data: IconThemeData(size: iconSize, color: finalFg),
+                        child: leadingContent,
+                      ),
+                      SizedBox(width: spacing.sm),
+                    ],
+                    Flexible(child: labelWidget),
+                    if (hasTrailing) ...<Widget>[
+                      SizedBox(width: spacing.sm),
+                      IconTheme.merge(
+                        data: IconThemeData(size: iconSize, color: finalFg),
+                        child: trailing!,
+                      ),
+                    ],
                   ],
                 );
               } else {
-                final Widget? leadingContent =
-                    leading ??
-                    (variant == .destructive
-                        ? const ExcludeSemantics(
-                            child: Icon(Icons.cancel_outlined),
-                          )
-                        : null);
-                final bool hasTrailing = trailing != null;
-
-                if (leadingContent != null || hasTrailing) {
-                  content = Row(
-                    mainAxisSize: .min,
-                    mainAxisAlignment: .center,
-                    children: <Widget>[
-                      if (leadingContent != null) ...<Widget>[
-                        IconTheme.merge(
-                          data: IconThemeData(size: iconSize, color: finalFg),
-                          child: leadingContent,
-                        ),
-                        SizedBox(width: spacing.sm),
-                      ],
-                      labelWidget,
-                      if (hasTrailing) ...<Widget>[
-                        SizedBox(width: spacing.sm),
-                        IconTheme.merge(
-                          data: IconThemeData(size: iconSize, color: finalFg),
-                          child: trailing!,
-                        ),
-                      ],
-                    ],
-                  );
-                } else {
-                  content = labelWidget;
-                }
+                content = labelWidget;
               }
+            }
 
-              final bool raised =
-                  presetTokens.primaryEmphasis == .elevatedSurface;
-              final double? elevation =
-                  style?.elevation ?? themeStyle?.elevation;
-              final List<BoxShadow> baseShadows = resolveJustButtonBaseShadows(
-                variant: variant,
-                colors: colors,
-                shadows: shadows,
-                presetTokens: presetTokens,
-                elevation: elevation,
-                isInteractive: isInteractive,
-              );
-              final Offset pressOffset = baseShadows.isEmpty
-                  ? .zero
-                  : baseShadows.last.offset;
-              final List<BoxShadow> resolvedShadows = presetTokens
-                  .resolvePressedShadows(baseShadows, isPressed: isPressed);
-              final double finalBorderWidth = presetTokens.containerBorderWidth;
-              final bool paintOutside =
-                  finalBg.a < 1 && resolvedShadows.isNotEmpty;
+            final bool raised =
+                presetTokens.primaryEmphasis == .elevatedSurface;
+            final double? elevation = style?.elevation ?? themeStyle?.elevation;
+            final List<BoxShadow> baseShadows = resolveJustButtonBaseShadows(
+              variant: variant,
+              colors: colors,
+              shadows: shadows,
+              presetTokens: presetTokens,
+              elevation: elevation,
+              isInteractive: isInteractive,
+            );
+            final Offset pressOffset = baseShadows.isEmpty
+                ? .zero
+                : baseShadows.last.offset;
+            final List<BoxShadow> resolvedShadows = presetTokens
+                .resolvePressedShadows(baseShadows, isPressed: isPressed);
+            final double finalBorderWidth = presetTokens.containerBorderWidth;
+            final bool paintOutside =
+                finalBg.a < 1 && resolvedShadows.isNotEmpty;
 
-              return presetTokens.buildPressEffect(
+            return Center(
+              widthFactor: isFullWidth ? null : 1.0,
+              heightFactor: 1.0,
+              child: presetTokens.buildPressEffect(
                 isPressed: isPressed,
                 animations: animations,
                 customOffset: pressOffset,
@@ -431,7 +431,7 @@ class const JustButton({
                           ? animations.instant
                           : animations.fast,
                       curve: animations.defaultCurve,
-                      height: height,
+                      constraints: BoxConstraints(minHeight: height),
                       padding: finalPadding,
                       decoration: BoxDecoration(
                         color: finalBg,
@@ -445,13 +445,17 @@ class const JustButton({
                             ? resolvedShadows
                             : null,
                       ),
-                      child: Center(child: content),
+                      child: Center(
+                        widthFactor: isFullWidth ? null : 1.0,
+                        heightFactor: 1.0,
+                        child: content,
+                      ),
                     ),
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -497,23 +501,26 @@ _ButtonMetrics _buttonMetrics(
 BorderRadius _attachedGroupRadius(
   BorderRadius radius,
   JustButtonGroupInfo? groupInfo,
+  TextDirection textDirection,
 ) {
   if (groupInfo == null) return radius;
 
   final bool isFirst = groupInfo.index == 0;
   final bool isLast = groupInfo.index == groupInfo.totalCount - 1;
+  if (isFirst && isLast) return radius;
   if (!isFirst && !isLast) return .zero;
 
   final bool horizontal = groupInfo.direction == .horizontal;
+  final bool isRtl = textDirection == .rtl;
   return switch ((horizontal, isFirst)) {
-    (true, true) => .only(
-      topLeft: radius.topLeft,
-      bottomLeft: radius.bottomLeft,
-    ),
-    (true, false) => .only(
-      topRight: radius.topRight,
-      bottomRight: radius.bottomRight,
-    ),
+    (true, true) =>
+      isRtl
+          ? .only(topRight: radius.topRight, bottomRight: radius.bottomRight)
+          : .only(topLeft: radius.topLeft, bottomLeft: radius.bottomLeft),
+    (true, false) =>
+      isRtl
+          ? .only(topLeft: radius.topLeft, bottomLeft: radius.bottomLeft)
+          : .only(topRight: radius.topRight, bottomRight: radius.bottomRight),
     (false, true) => .only(topLeft: radius.topLeft, topRight: radius.topRight),
     (false, false) => .only(
       bottomLeft: radius.bottomLeft,
@@ -522,7 +529,6 @@ BorderRadius _attachedGroupRadius(
   };
 }
 
-/// A layout component to group multiple buttons together.
 /// A layout component to group multiple buttons together.
 class const JustButtonGroup({
   super.key,
@@ -550,12 +556,17 @@ class const JustButtonGroup({
       );
     }
 
+    final double borderOverlap = context.justPresetTokens.containerBorderWidth;
+    final TextDirection textDirection = Directionality.of(context);
+    final double horizontalStep = textDirection == .rtl
+        ? borderOverlap
+        : -borderOverlap;
+
     return Flex(
       direction: direction,
       mainAxisSize: .min,
       children: <Widget>[
         for (int i = 0; i < children.length; i++) ...<Widget>[
-          // Translate subsequent items to overlap their 1px borders
           Builder(
             builder: (BuildContext context) {
               Widget button = JustButtonGroupInfo(
@@ -566,8 +577,8 @@ class const JustButtonGroup({
               );
               if (i > 0) {
                 final Offset offset = direction == .horizontal
-                    ? const Offset(-1.0, 0.0)
-                    : const Offset(0.0, -1.0);
+                    ? Offset(i * horizontalStep, 0.0)
+                    : Offset(0.0, i * -borderOverlap);
                 button = Transform.translate(offset: offset, child: button);
               }
               return button;

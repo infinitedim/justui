@@ -14,8 +14,8 @@ class const JustResizableTheme({
   /// Default divider line thickness. Defaults to 1.0.
   final double dividerThickness = 1.0,
 
-  /// Default hit target area size for splitters. Defaults to 8.0.
-  final double handleHitSize = 8.0,
+  /// Default hit target area size for splitters. Defaults to 24.0.
+  final double handleHitSize = 24.0,
 
   /// Default visual variant for handles. Defaults to [JustResizableHandleVariant.line].
   final JustResizableHandleVariant handleVariant = .line,

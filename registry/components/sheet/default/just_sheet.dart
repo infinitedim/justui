@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -108,15 +109,17 @@ class JustSheetController extends JustOverlayController {
             style?.barrierColor ?? barrierColor ?? colors.scrim;
 
         return FadeTransition(
-          opacity: CurvedAnimation(
-            parent: animController,
-            curve: Curves.linear,
-          ),
-          child: GestureDetector(
-            onTap: barrierDismissable
-                ? () => _dismissSheet(instance, null)
-                : null,
-            child: Container(color: resolvedBarrierColor),
+          opacity: animController,
+          child: BlockSemantics(
+            child: ModalBarrier(
+              color: resolvedBarrierColor,
+              dismissible: barrierDismissable,
+              semanticsLabel: 'Dismiss',
+              barrierSemanticsDismissible: barrierDismissable,
+              onDismiss: barrierDismissable
+                  ? () => _dismissSheet(instance, null)
+                  : null,
+            ),
           ),
         );
       },
@@ -167,6 +170,7 @@ class JustSheetController extends JustOverlayController {
     instance._dismissRequested = true;
 
     instance.animationController.reverse().then((_) {
+      if (!_activeSheets.contains(instance)) return;
       _cleanupSheetInstance(instance, result);
     });
   }
@@ -224,7 +228,7 @@ class JustSheetController extends JustOverlayController {
 
   @override
   void dispose() {
-    dismiss();
+    forceDismissAll();
   }
 }
 
@@ -238,7 +242,6 @@ class const _ResolvedSheetStyle({
 });
 
 BoxBorder? _resolveSheetBorder(
-  BuildContext context,
   JustColorScheme colors,
   JustPresetTokens presetTokens,
   JustSheetStyle? style,
@@ -247,13 +250,11 @@ BoxBorder? _resolveSheetBorder(
   final Color borderColor =
       style?.borderColor ??
       themeStyle?.borderColor ??
-      (context.isDarkMode
-          ? colors.borderSubtle
-          : presetTokens.resolveContainerBorderColor(colors));
+      presetTokens.resolveContainerBorderColor(colors);
   final double borderWidth =
       style?.borderWidth ??
       themeStyle?.borderWidth ??
-      (context.isDarkMode ? 1.0 : presetTokens.containerBorderWidth);
+      presetTokens.containerBorderWidth;
   return borderWidth > 0.0
       ? .fromBorderSide(BorderSide(color: borderColor, width: borderWidth))
       : null;
@@ -305,7 +306,6 @@ _ResolvedSheetStyle _resolveSheetStyle(
         directionThemeStyle?.borderRadius ??
         defaultRadius,
     border: _resolveSheetBorder(
-      context,
       colors,
       presetTokens,
       style,
@@ -407,6 +407,7 @@ class const JustSheetSurface({
     _ResolvedSheetStyle resolved,
     bool isVertical,
     bool hasMaxConstraint,
+    double effectiveBottomInset,
   ) {
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
@@ -451,8 +452,8 @@ class const JustSheetSurface({
             ),
           ),
         bodyChild,
-        if (direction == .bottom && (bottomInset ?? 0.0) > 0.0)
-          SizedBox(height: bottomInset),
+        if (direction == .bottom && effectiveBottomInset > 0.0)
+          SizedBox(height: effectiveBottomInset),
       ],
     );
   }
@@ -463,6 +464,14 @@ class const JustSheetSurface({
     _ResolvedSheetStyle resolved,
   ) {
     final bool isVertical = direction == .bottom || direction == .top;
+    final bool hasBottomInset =
+        direction == .bottom && (bottomInset ?? 0.0) > 0.0;
+    final double effectiveBottomInset = hasBottomInset
+        ? math.max(
+            bottomInset!,
+            useSafeArea ? MediaQuery.paddingOf(context).bottom : 0.0,
+          )
+        : 0.0;
     final (double? width, double? height, BoxConstraints? boxConstraints) =
         _resolveDimensions(context, constraints, isVertical);
     final Widget column = _buildColumn(
@@ -471,6 +480,7 @@ class const JustSheetSurface({
       resolved,
       isVertical,
       isVertical && boxConstraints != null,
+      effectiveBottomInset,
     );
 
     return Container(
@@ -487,7 +497,7 @@ class const JustSheetSurface({
       child: useSafeArea
           ? SafeArea(
               top: direction == .top,
-              bottom: direction == .bottom,
+              bottom: direction == .bottom && !hasBottomInset,
               left: direction == .left,
               right: direction == .right,
               child: column,
@@ -529,21 +539,94 @@ class const _JustSheetWidget({
 }
 
 class _JustSheetWidgetState extends State<_JustSheetWidget> {
-  final FocusNode _focusNode = FocusNode();
+  static const double _dismissVelocityThreshold = 500.0;
+
+  late final FocusScopeNode _scopeNode;
+  CurvedAnimation? _curvedAnimation;
+  Animation<Offset>? _slideAnimation;
+  Curve? _lastEnter;
+  Curve? _lastExit;
+  SheetDirection? _lastDirection;
+  AnimationController? _lastController;
+  Size _screenSize = .zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _scopeNode = FocusScopeNode(
+      canRequestFocus: true,
+      traversalEdgeBehavior: .closedLoop,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _scopeNode.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _screenSize = MediaQuery.sizeOf(context);
+    _syncAnimations(context.justMotion);
+  }
+
+  @override
+  void didUpdateWidget(covariant _JustSheetWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.instance.animationController !=
+            oldWidget.instance.animationController ||
+        widget.direction != oldWidget.direction) {
+      _syncAnimations(context.justMotion);
+    }
+  }
+
+  void _syncAnimations(JustMotionProfile motion) {
+    final AnimationController controller = widget.instance.animationController;
+    if (_curvedAnimation != null &&
+        _lastController == controller &&
+        _lastEnter == motion.enter &&
+        _lastExit == motion.exit &&
+        _lastDirection == widget.direction) {
+      return;
+    }
+    _curvedAnimation?.dispose();
+    _lastController = controller;
+    _lastEnter = motion.enter;
+    _lastExit = motion.exit;
+    _lastDirection = widget.direction;
+    final CurvedAnimation curved = CurvedAnimation(
+      parent: controller,
+      curve: motion.enter,
+      reverseCurve: motion.exit,
+    );
+    _curvedAnimation = curved;
+    _slideAnimation = Tween<Offset>(
+      begin: _sheetSlideBeginOffset(widget.direction),
+      end: .zero,
+    ).animate(curved);
+  }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    _curvedAnimation?.dispose();
+    _scopeNode.dispose();
+    final FocusNode? previousFocus = widget.previousFocus;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.previousFocus?.requestFocus();
+      final BuildContext? focusContext = previousFocus?.context;
+      if (previousFocus != null &&
+          focusContext != null &&
+          focusContext.mounted &&
+          previousFocus.canRequestFocus) {
+        previousFocus.requestFocus();
+      }
     });
     super.dispose();
   }
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
-    if (!widget.draggable) return;
-    final double screenHeight = MediaQuery.of(context).size.height;
-    final double delta = details.primaryDelta! / screenHeight;
+    if (!widget.draggable || _screenSize.height <= 0.0) return;
+    final double delta = (details.primaryDelta ?? 0.0) / _screenSize.height;
 
     // For bottom: dragging down (positive delta) reduces animation value.
     // For top: dragging up (negative delta) reduces animation value.
@@ -557,9 +640,8 @@ class _JustSheetWidgetState extends State<_JustSheetWidget> {
   }
 
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    if (!widget.draggable) return;
-    final double screenWidth = MediaQuery.of(context).size.width;
-    final double delta = details.primaryDelta! / screenWidth;
+    if (!widget.draggable || _screenSize.width <= 0.0) return;
+    final double delta = (details.primaryDelta ?? 0.0) / _screenSize.width;
 
     // For right: dragging right (positive delta) reduces animation value.
     // For left: dragging left (negative delta) reduces animation value.
@@ -574,18 +656,26 @@ class _JustSheetWidgetState extends State<_JustSheetWidget> {
 
   void _onDragEnd(DragEndDetails details) {
     if (!widget.draggable) return;
-    if (widget.instance.animationController.value < 0.5) {
+    final double velocity = details.primaryVelocity ?? 0.0;
+    final bool flingDismiss = switch (widget.direction) {
+      .bottom => velocity > _dismissVelocityThreshold,
+      .top => velocity < -_dismissVelocityThreshold,
+      .right => velocity > _dismissVelocityThreshold,
+      .left => velocity < -_dismissVelocityThreshold,
+    };
+    if (flingDismiss || widget.instance.animationController.value < 0.5) {
       widget.onDismiss(null);
     } else {
       widget.instance.animationController.forward();
     }
   }
 
-  Widget _buildAnimatedCard(
-    BuildContext context,
-    JustMotionProfile motion,
-    Widget card,
-  ) {
+  void _onDragCancel() {
+    if (!widget.draggable || widget.instance._dismissRequested) return;
+    widget.instance.animationController.forward();
+  }
+
+  Widget _buildAnimatedCard(BuildContext context, Widget card) {
     if (widget.animationBuilder != null) {
       return widget.animationBuilder!(
         context,
@@ -593,23 +683,11 @@ class _JustSheetWidgetState extends State<_JustSheetWidget> {
         card,
       );
     }
-    final CurvedAnimation curved = CurvedAnimation(
-      parent: widget.instance.animationController,
-      curve: motion.enter,
-      reverseCurve: motion.exit,
-    );
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: _sheetSlideBeginOffset(widget.direction),
-        end: .zero,
-      ).animate(curved),
-      child: card,
-    );
+    return SlideTransition(position: _slideAnimation!, child: card);
   }
 
   @override
   Widget build(BuildContext context) {
-    final JustMotionProfile motion = context.justMotion;
     final bool isVertical =
         widget.direction == .bottom || widget.direction == .top;
     final double bottomInset = widget.direction == .bottom
@@ -631,36 +709,39 @@ class _JustSheetWidgetState extends State<_JustSheetWidget> {
       card = GestureDetector(
         onVerticalDragUpdate: isVertical ? _onVerticalDragUpdate : null,
         onVerticalDragEnd: isVertical ? _onDragEnd : null,
+        onVerticalDragCancel: isVertical ? _onDragCancel : null,
         onHorizontalDragUpdate: !isVertical ? _onHorizontalDragUpdate : null,
         onHorizontalDragEnd: !isVertical ? _onDragEnd : null,
+        onHorizontalDragCancel: !isVertical ? _onDragCancel : null,
         child: card,
       );
     }
 
     return RepaintBoundary(
       child: FocusScope(
+        node: _scopeNode,
         autofocus: true,
-        child: KeyboardListener(
-          focusNode: _focusNode,
-          onKeyEvent: (KeyEvent event) {
-            if (event is KeyDownEvent && event.logicalKey == .escape) {
-              widget.onDismiss(null);
-            }
-          },
-          child: Stack(
-            children: <Widget>[
-              Align(
-                alignment: _sheetAlignment(widget.direction),
-                child: Semantics(
-                  scopesRoute: true,
-                  namesRoute: true,
-                  explicitChildNodes: true,
-                  label: 'Sheet',
-                  child: _buildAnimatedCard(context, motion, card),
-                ),
+        canRequestFocus: true,
+        onKeyEvent: (FocusNode node, KeyEvent event) {
+          if (event is KeyDownEvent && event.logicalKey == .escape) {
+            widget.onDismiss(null);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Stack(
+          children: <Widget>[
+            Align(
+              alignment: _sheetAlignment(widget.direction),
+              child: Semantics(
+                scopesRoute: true,
+                namesRoute: true,
+                explicitChildNodes: true,
+                label: 'Sheet',
+                child: _buildAnimatedCard(context, card),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -764,22 +845,72 @@ extension JustSheetContextExtension on BuildContext {
   JustSheetController get justSheet => JustSheetScope.of(this);
 }
 
+class const _SheetRouteTransition({
+  required final SheetDirection direction,
+  required final JustMotionProfile motion,
+  required final Animation<double> animation,
+  required final Widget child,
+}) extends StatefulWidget {
+  @override
+  State<_SheetRouteTransition> createState() => _SheetRouteTransitionState();
+}
+
+class _SheetRouteTransitionState extends State<_SheetRouteTransition> {
+  late CurvedAnimation _curved;
+  late Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _initAnimation();
+  }
+
+  void _initAnimation() {
+    _curved = CurvedAnimation(
+      parent: widget.animation,
+      curve: widget.motion.enter,
+      reverseCurve: widget.motion.exit,
+    );
+    _slide = Tween<Offset>(
+      begin: _sheetSlideBeginOffset(widget.direction),
+      end: .zero,
+    ).animate(_curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SheetRouteTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.animation != oldWidget.animation ||
+        widget.motion.enter != oldWidget.motion.enter ||
+        widget.motion.exit != oldWidget.motion.exit ||
+        widget.direction != oldWidget.direction) {
+      _curved.dispose();
+      _initAnimation();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SlideTransition(position: _slide, child: widget.child);
+  }
+}
+
 Widget _buildSheetRouteTransition(
   SheetDirection direction,
   JustMotionProfile motion,
   Animation<double> animation,
   Widget child,
 ) {
-  final CurvedAnimation curved = CurvedAnimation(
-    parent: animation,
-    curve: motion.enter,
-    reverseCurve: motion.exit,
-  );
-  return SlideTransition(
-    position: Tween<Offset>(
-      begin: _sheetSlideBeginOffset(direction),
-      end: .zero,
-    ).animate(curved),
+  return _SheetRouteTransition(
+    direction: direction,
+    motion: motion,
+    animation: animation,
     child: child,
   );
 }

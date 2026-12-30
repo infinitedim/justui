@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart'
     show HapticFeedback, KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter/widgets.dart';
@@ -48,6 +50,11 @@ class JustTabController extends ChangeNotifier {
 
   int _index;
   double _animationValue;
+  AnimationController? _animController;
+  TickerProvider? _vsync;
+  Duration _defaultDuration = JustDuration.normal;
+  Duration? _pendingPageDuration;
+  Curve? _pendingPageCurve;
 
   /// Creates a [JustTabController].
   JustTabController({required this.length, int initialIndex = 0})
@@ -67,6 +74,10 @@ class JustTabController extends ChangeNotifier {
     if (value == _index) return;
     assert(length == 0 || (value >= 0 && value < length));
     if (length == 0) return;
+    _animController?.stop();
+    _animController?.value = value.toDouble();
+    _pendingPageDuration = null;
+    _pendingPageCurve = null;
     _index = value;
     _animationValue = value.toDouble();
     notifyListeners();
@@ -75,9 +86,21 @@ class JustTabController extends ChangeNotifier {
   /// The current fractional position of the tabs (e.g. 0.0 during page 0, 0.5 mid-swipe).
   double get animationValue => _animationValue;
 
+  void _handleAnimTick() {
+    final AnimationController? controller = _animController;
+    if (controller == null) return;
+    if (controller.value == _animationValue) return;
+    _animationValue = controller.value;
+    notifyListeners();
+  }
+
   /// Updates the fractional position value, typically called by scroll/swipe listeners.
   void updateAnimationValue(double value) {
     if (value == _animationValue) return;
+    if (_animController?.isAnimating ?? false) {
+      _animController!.stop();
+    }
+    _animController?.value = value;
     _animationValue = value;
     final int newIndex = length == 0 ? 0 : value.round().clamp(0, length - 1);
     if (newIndex != _index) {
@@ -86,18 +109,81 @@ class JustTabController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _bindVsync(TickerProvider vsync, {Duration? defaultDuration}) {}
+  void _setVisualAnimationValue(double value) {
+    if (value == _animationValue) return;
+    if (_animController?.isAnimating ?? false) {
+      _animController!.stop();
+    }
+    _animController?.value = value;
+    _animationValue = value;
+    notifyListeners();
+  }
+
+  void _bindVsync(TickerProvider vsync, {Duration? defaultDuration}) {
+    if (defaultDuration != null) {
+      _defaultDuration = defaultDuration;
+    }
+    if (identical(_vsync, vsync) && _animController != null) return;
+    _animController?.removeListener(_handleAnimTick);
+    _animController?.dispose();
+    _vsync = vsync;
+    _animController = AnimationController.unbounded(
+      vsync: vsync,
+      value: _animationValue,
+    )..addListener(_handleAnimTick);
+  }
+
+  void _unbindVsync(TickerProvider vsync) {
+    if (!identical(_vsync, vsync)) return;
+    _animController?.removeListener(_handleAnimTick);
+    _animController?.dispose();
+    _animController = null;
+    _vsync = null;
+  }
 
   /// Updates the default duration of the tab transition animation.
-  void updateDuration(Duration duration) {}
+  void updateDuration(Duration duration) {
+    _defaultDuration = duration;
+  }
 
   /// Animates the controller to the target index.
   void animateTo(int targetIndex, {Duration? duration, Curve? curve}) {
     if (length == 0) return;
     assert(targetIndex >= 0 && targetIndex < length);
+    final Duration effectiveDuration = _defaultDuration == .zero
+        ? .zero
+        : (duration ?? _defaultDuration);
+    final Curve effectiveCurve = curve ?? JustCurves.default_;
     _index = targetIndex;
-    _animationValue = targetIndex.toDouble();
+    final AnimationController? controller = _animController;
+    if (controller == null || effectiveDuration == .zero) {
+      controller?.stop();
+      controller?.value = targetIndex.toDouble();
+      _pendingPageDuration = .zero;
+      _pendingPageCurve = effectiveCurve;
+      _animationValue = targetIndex.toDouble();
+      notifyListeners();
+      return;
+    }
+    _pendingPageDuration = effectiveDuration;
+    _pendingPageCurve = effectiveCurve;
     notifyListeners();
+    controller.stop();
+    controller.value = _animationValue;
+    controller.animateTo(
+      targetIndex.toDouble(),
+      duration: effectiveDuration,
+      curve: effectiveCurve,
+    );
+  }
+
+  @override
+  void dispose() {
+    _animController?.removeListener(_handleAnimTick);
+    _animController?.dispose();
+    _animController = null;
+    _vsync = null;
+    super.dispose();
   }
 }
 
@@ -234,7 +320,8 @@ class const JustTabs({
 
 class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
   late JustTabController _tabController;
-  late final PageController _pageController;
+  late PageController _pageController;
+  final GlobalKey _tabContentKey = GlobalKey(debugLabel: 'tab_bar_content');
   final List<GlobalKey> _tabKeys = <GlobalKey<State<StatefulWidget>>>[];
   final List<FocusNode> _tabFocusNodes = <FocusNode>[];
 
@@ -244,6 +331,12 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
   List<double> _tabWidths = <double>[];
   List<double> _tabOffsets = <double>[];
   bool _isLocalController = false;
+  JustMotionProfile _resolvedAnimations = .standard;
+  bool _isRtl = false;
+  bool _needsMeasure = true;
+  bool _measureScheduled = false;
+  double? _lastBarMaxWidth;
+  int? _programmaticTargetIndex;
 
   @override
   void initState() {
@@ -260,10 +353,6 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       _isLocalController = true;
     }
 
-    final JustMotionProfile animations = JustThemeProvider.read(context)
-        .theme
-        .animations;
-    _tabController._bindVsync(this, defaultDuration: animations.normal);
     _tabController.addListener(_onControllerChanged);
 
     _pageController = PageController(initialPage: _tabController.index);
@@ -277,6 +366,34 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolvedAnimations = JustThemeProvider.of(
+      context,
+      aspect: .animations,
+    ).theme.animations.resolve(context);
+    _isRtl = Directionality.of(context) == .rtl;
+    _tabController._bindVsync(
+      this,
+      defaultDuration: _resolvedAnimations.normal,
+    );
+    _tabController.updateDuration(_resolvedAnimations.normal);
+    _needsMeasure = true;
+  }
+
+  bool _tabLabelsEqual(List<JustTab> a, List<JustTab> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].label != b[i].label ||
+          a[i].icon != b[i].icon ||
+          a[i].badge != b[i].badge) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @override
   void didUpdateWidget(covariant JustTabs oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.tabs.length != oldWidget.tabs.length) {
@@ -284,13 +401,22 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       for (int i = 0; i < widget.tabs.length; i++) {
         _tabKeys.add(GlobalKey(debugLabel: 'tab_header_$i'));
       }
+      _visitedIndices.removeWhere((int i) => i >= widget.tabs.length);
       _syncTabFocusNodes();
+      _needsMeasure = true;
+    } else if (widget.variant != oldWidget.variant ||
+        widget.isScrollable != oldWidget.isScrollable ||
+        widget.style != oldWidget.style ||
+        widget.showContent != oldWidget.showContent ||
+        !_tabLabelsEqual(oldWidget.tabs, widget.tabs)) {
+      _needsMeasure = true;
     }
     if (widget.controller != oldWidget.controller) {
+      _tabController.removeListener(_onControllerChanged);
       if (_isLocalController) {
         _tabController.dispose();
       } else {
-        _tabController.removeListener(_onControllerChanged);
+        _tabController._unbindVsync(this);
       }
 
       if (widget.controller != null) {
@@ -303,11 +429,22 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
         );
         _isLocalController = true;
       }
-      final JustMotionProfile animations = JustThemeProvider.read(context)
-          .theme
-          .animations;
-      _tabController._bindVsync(this, defaultDuration: animations.normal);
+      _tabController._bindVsync(
+        this,
+        defaultDuration: _resolvedAnimations.normal,
+      );
       _tabController.addListener(_onControllerChanged);
+
+      final int targetPage = widget.tabs.isEmpty
+          ? 0
+          : _tabController.index.clamp(0, widget.tabs.length - 1);
+      _visitedIndices.add(targetPage);
+      _programmaticTargetIndex = null;
+      _pageController.removeListener(_onPageScroll);
+      _pageController.dispose();
+      _pageController = PageController(initialPage: targetPage);
+      _pageController.addListener(_onPageScroll);
+      _needsMeasure = true;
     }
     _updateFocusTraversal();
   }
@@ -323,6 +460,8 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
     _tabController.removeListener(_onControllerChanged);
     if (_isLocalController) {
       _tabController.dispose();
+    } else {
+      _tabController._unbindVsync(this);
     }
     super.dispose();
   }
@@ -356,27 +495,30 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
   void _onControllerChanged() {
     if (!mounted) return;
     final int index = _tabController.index;
+    final Duration? pendingDuration = _tabController._pendingPageDuration;
+    final Curve? pendingCurve = _tabController._pendingPageCurve;
+    _tabController._pendingPageDuration = null;
+    _tabController._pendingPageCurve = null;
     _visitedIndices.add(index);
     _updateFocusTraversal();
     if (_pageController.hasClients && _pageController.page?.round() != index) {
-      final JustMotionProfile animations = JustThemeProvider.read(context)
-          .theme
-          .animations
-          .resolve(context);
       final int fromIndex = _pageController.page?.round() ?? index;
-      final Duration duration = _durationForTransition(
-        fromIndex,
-        index,
-        animations,
-      );
+      final Duration duration =
+          pendingDuration ??
+          _durationForTransition(fromIndex, index, _resolvedAnimations);
+      final Curve curve = pendingCurve ?? _resolvedAnimations.defaultCurve;
+      _programmaticTargetIndex = index;
       if (duration == .zero) {
         _pageController.jumpToPage(index);
+        _programmaticTargetIndex = null;
       } else {
-        _pageController.animateToPage(
-          index,
-          duration: duration,
-          curve: animations.defaultCurve,
-        );
+        _pageController
+            .animateToPage(index, duration: duration, curve: curve)
+            .whenComplete(() {
+              if (_programmaticTargetIndex == index) {
+                _programmaticTargetIndex = null;
+              }
+            });
       }
     }
     setState(() {});
@@ -387,7 +529,11 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
     if (_pageController.hasClients) {
       final double? page = _pageController.page;
       if (page != null) {
-        _tabController.updateAnimationValue(page);
+        if (_programmaticTargetIndex != null) {
+          _tabController._setVisualAnimationValue(page);
+        } else {
+          _tabController.updateAnimationValue(page);
+        }
         final int targetIndex = page.round();
         if (_visitedIndices.add(targetIndex)) {
           setState(() {});
@@ -396,9 +542,34 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
     }
   }
 
-  void _measureTabs() {
+  void _handlePageChanged(int index) {
     if (!mounted) return;
-    final RenderBox? parentBox = context.findRenderObject() as RenderBox?;
+    if (_programmaticTargetIndex != null) {
+      if (index == _programmaticTargetIndex) {
+        _programmaticTargetIndex = null;
+      }
+      return;
+    }
+    _visitedIndices.add(index);
+    if (_tabController.index != index) {
+      _tabController.index = index;
+    }
+    _updateFocusTraversal();
+    widget.onChanged?.call(index);
+    setState(() {});
+  }
+
+  void _scheduleMeasure() {
+    if (!_needsMeasure || _measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureTabs());
+  }
+
+  void _measureTabs() {
+    _measureScheduled = false;
+    if (!mounted) return;
+    final RenderBox? parentBox =
+        _tabContentKey.currentContext?.findRenderObject() as RenderBox?;
     if (parentBox == null) return;
 
     final List<double> widths = <double>[];
@@ -423,6 +594,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       }
     }
 
+    _needsMeasure = false;
     if (!_listEquals(_tabWidths, widths) ||
         !_listEquals(_tabOffsets, offsets)) {
       setState(() {
@@ -461,19 +633,16 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
     if (!widget.tabs[index].enabled) return;
     HapticFeedback.selectionClick();
     _visitedIndices.add(index);
-    final JustMotionProfile animations = JustThemeProvider.read(context)
-        .theme
-        .animations
-        .resolve(context);
     final Duration duration = _durationForTransition(
       _tabController.index,
       index,
-      animations,
+      _resolvedAnimations,
     );
+    _programmaticTargetIndex = index;
     _tabController.animateTo(
       index,
       duration: duration,
-      curve: animations.defaultCurve,
+      curve: _resolvedAnimations.defaultCurve,
     );
     _updateFocusTraversal();
     widget.onChanged?.call(index);
@@ -535,10 +704,11 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
         targetIndex = _findNextEnabledIndex(_tabController.index, -1);
       }
     } else {
+      final int forwardStep = _isRtl ? -1 : 1;
       if (event.logicalKey == .arrowRight) {
-        targetIndex = _findNextEnabledIndex(_tabController.index, 1);
+        targetIndex = _findNextEnabledIndex(_tabController.index, forwardStep);
       } else if (event.logicalKey == .arrowLeft) {
-        targetIndex = _findNextEnabledIndex(_tabController.index, -1);
+        targetIndex = _findNextEnabledIndex(_tabController.index, -forwardStep);
       }
     }
 
@@ -589,12 +759,6 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       return const SizedBox.shrink();
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureTabs());
-
-    final JustMotionProfile resolvedAnimations = context.justAnimations.resolve(
-      context,
-    );
-    _tabController.updateDuration(resolvedAnimations.normal);
     final JustTabsTheme? tabsTheme = context
         .justThemeExtension<JustTabsTheme>();
     final JustColorScheme colors = context.justColors;
@@ -702,24 +866,28 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
                     alignment: .center,
                     children: <Widget>[
                       // Invisible bold placeholder reserves max width so switching tabs has 0 layout jitter
-                      Opacity(
-                        opacity: 0.0,
+                      ExcludeSemantics(
+                        child: Opacity(
+                          opacity: 0.0,
+                          child: Text(
+                            tab.label,
+                            maxLines: 1,
+                            style:
+                                (widget.style?.activeTextStyle ??
+                                        typography.bodyMd.copyWith(
+                                          fontWeight: .w600,
+                                        ))
+                                    .copyWith(color: const Color(0x00000000)),
+                          ),
+                        ),
+                      ),
+                      ExcludeSemantics(
                         child: Text(
                           tab.label,
                           maxLines: 1,
-                          style:
-                              (widget.style?.activeTextStyle ??
-                                      typography.bodyMd.copyWith(
-                                        fontWeight: .w600,
-                                      ))
-                                  .copyWith(color: const Color(0x00000000)),
+                          overflow: .ellipsis,
+                          style: resolvedTextStyle.copyWith(color: labelColor),
                         ),
-                      ),
-                      Text(
-                        tab.label,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: resolvedTextStyle.copyWith(color: labelColor),
                       ),
                     ],
                   ),
@@ -736,7 +904,6 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
               label: tab.label,
               selected: isSelected,
               enabled: isEnabled,
-              excludeSemantics: true,
               child: FocusIndicator(
                 isFocused: state.isFocusVisible,
                 borderRadius: tabFocusRadius,
@@ -832,16 +999,14 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
     // Layout configuration
     final bool isVertical = widget.variant == .vertical;
 
-    final Widget headerBar = Stack(
+    final bool isScrollableHorizontal = widget.isScrollable && !isVertical;
+    final Widget tabStack = Stack(
+      key: _tabContentKey,
       clipBehavior: .none,
       children: <Widget>[
-        // ignore: use_null_aware_elements
-        if (indicatorWidget != null) indicatorWidget,
-        if (widget.isScrollable && !isVertical)
-          SingleChildScrollView(
-            scrollDirection: .horizontal,
-            child: Row(mainAxisSize: .min, children: tabWidgets),
-          )
+        ?indicatorWidget,
+        if (isScrollableHorizontal)
+          Row(mainAxisSize: .min, children: tabWidgets)
         else if (isVertical)
           Column(
             crossAxisAlignment: .stretch,
@@ -858,53 +1023,93 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       ],
     );
 
-    final Widget headerContainer = Semantics(
-      container: true,
-      explicitChildNodes: true,
-      role: .tabBar,
-      label: widget.semanticsLabel,
-      child: Container(
-        decoration: BoxDecoration(
-          color: containerBg,
-          borderRadius: (containerBorder == null || containerBorder.isUniform)
-              ? containerBorderRadius
-              : null,
-          border: containerBorder,
-        ),
-        padding: widget.style?.padding ?? themeStyle?.padding,
-        child: headerBar,
-      ),
+    final Widget headerBar = isScrollableHorizontal
+        ? SingleChildScrollView(
+            scrollDirection: .horizontal,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              role: .tabBar,
+              label: widget.semanticsLabel,
+              child: tabStack,
+            ),
+          )
+        : tabStack;
+
+    final Widget headerBox = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (constraints.maxWidth != _lastBarMaxWidth) {
+          _lastBarMaxWidth = constraints.maxWidth;
+          _needsMeasure = true;
+        }
+        _scheduleMeasure();
+        return Container(
+          decoration: BoxDecoration(
+            color: containerBg,
+            borderRadius: (containerBorder == null || containerBorder.isUniform)
+                ? containerBorderRadius
+                : null,
+            border: containerBorder,
+          ),
+          padding: widget.style?.padding ?? themeStyle?.padding,
+          child: headerBar,
+        );
+      },
     );
+
+    final Widget headerContainer = isScrollableHorizontal
+        ? headerBox
+        : Semantics(
+            container: true,
+            explicitChildNodes: true,
+            role: .tabBar,
+            label: widget.semanticsLabel,
+            child: headerBox,
+          );
 
     if (!widget.showContent) {
       return headerContainer;
     }
 
     // Build the Tab Pages
-    final PageView pageView = PageView.builder(
-      controller: _pageController,
-      physics: const ClampingScrollPhysics(),
-      itemCount: widget.tabs.length,
-      itemBuilder: (BuildContext context, int index) {
-        final bool isVisited = _visitedIndices.contains(index);
-        if (isVisited) {
-          return _JustTabKeepAlive(child: widget.tabs[index].content);
-        } else {
-          return const SizedBox.shrink();
+    final Widget pageView = NotificationListener<ScrollStartNotification>(
+      onNotification: (ScrollStartNotification notification) {
+        if (notification.dragDetails != null) {
+          _programmaticTargetIndex = null;
         }
+        return false;
       },
+      child: PageView.builder(
+        key: ValueKey<PageController>(_pageController),
+        controller: _pageController,
+        physics: const ClampingScrollPhysics(),
+        itemCount: widget.tabs.length,
+        onPageChanged: _handlePageChanged,
+        itemBuilder: (BuildContext context, int index) {
+          final bool isVisited = _visitedIndices.contains(index);
+          if (isVisited) {
+            return _JustTabKeepAlive(child: widget.tabs[index].content);
+          } else {
+            return const SizedBox.shrink();
+          }
+        },
+      ),
     );
 
     if (isVertical) {
-      return Row(
-        crossAxisAlignment: .start,
-        children: <Widget>[
-          SizedBox(
-            width: 200, // Fixed width for vertical tab header panel
-            child: headerContainer,
-          ),
-          Expanded(child: pageView),
-        ],
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double panelWidth = constraints.maxWidth.isFinite
+              ? math.min(200.0, constraints.maxWidth * 0.4)
+              : 200.0;
+          return Row(
+            crossAxisAlignment: .start,
+            children: <Widget>[
+              SizedBox(width: panelWidth, child: headerContainer),
+              Expanded(child: pageView),
+            ],
+          );
+        },
       );
     } else {
       return Column(

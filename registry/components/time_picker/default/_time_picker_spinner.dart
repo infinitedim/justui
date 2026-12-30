@@ -99,6 +99,11 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
   int _lastHapticMinute = -1;
   int _lastHapticPeriod = -1;
   Timer? _announceTimer;
+  JustMotionProfile _motion = .standard;
+  bool? _themeEnableHaptic;
+  bool _presetHapticDefault = false;
+  bool _resolvedEnableHaptic = false;
+  TextDirection _textDirection = .ltr;
 
   @override
   void initState() {
@@ -150,9 +155,46 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motion = context.justMotion;
+    _textDirection = Directionality.of(context);
+    _themeEnableHaptic = context
+        .justThemeExtension<JustTimePickerTheme>()
+        ?.enableHaptic;
+    _presetHapticDefault = context.justPresetTokens.selectionHapticDefault;
+    _resolvedEnableHaptic =
+        widget.enableHaptic ?? _themeEnableHaptic ?? _presetHapticDefault;
+  }
+
+  @override
   void didUpdateWidget(covariant TimePickerSpinner oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.value != null &&
+    if (widget.enableHaptic != oldWidget.enableHaptic) {
+      _resolvedEnableHaptic =
+          widget.enableHaptic ?? _themeEnableHaptic ?? _presetHapticDefault;
+    }
+
+    final bool formatChanged = widget.timeFormat != oldWidget.timeFormat;
+    final bool intervalChanged =
+        widget.minuteInterval != oldWidget.minuteInterval;
+    if (formatChanged || intervalChanged) {
+      if (widget.is24Hour && _focusedSegment == .period) {
+        _focusedSegment = .hour;
+      }
+      final JustTimeOfDay clamped = _clampAndSnapTime(
+        widget.value ?? _currentTime,
+      );
+      _currentTime = clamped;
+      _lastHapticHour = _calculateHourIndex(clamped);
+      _lastHapticMinute = _calculateMinuteIndex(clamped);
+      _lastHapticPeriod = _calculatePeriodIndex(clamped);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _syncControllers(_currentTime);
+        }
+      });
+    } else if (widget.value != null &&
         widget.value != _currentTime &&
         !_isProgrammaticUpdate) {
       final JustTimeOfDay clamped = _clampAndSnapTime(widget.value!);
@@ -249,16 +291,14 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
           : (hour12 == 12 ? 12 : hour12 + 12);
     }
 
-    if (normIndex != _lastHapticHour) {
-      _lastHapticHour = normIndex;
-      _triggerHaptic();
-    }
-
     final JustTimeOfDay newTime = JustTimeOfDay(
       hour: newHour24,
       minute: _currentTime.minute,
     );
-    _updateTime(newTime);
+    if (_updateTime(newTime) && normIndex != _lastHapticHour) {
+      _lastHapticHour = normIndex;
+      _triggerHaptic();
+    }
   }
 
   void _onMinuteChanged(int rawIndex) {
@@ -268,27 +308,20 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
         ((rawIndex % minuteCount) + minuteCount) % minuteCount;
     final int newMinute = normIndex * widget.minuteInterval;
 
-    if (normIndex != _lastHapticMinute) {
-      _lastHapticMinute = normIndex;
-      _triggerHaptic();
-    }
-
     final JustTimeOfDay newTime = JustTimeOfDay(
       hour: _currentTime.hour,
       minute: newMinute,
     );
-    _updateTime(newTime);
+    if (_updateTime(newTime) && normIndex != _lastHapticMinute) {
+      _lastHapticMinute = normIndex;
+      _triggerHaptic();
+    }
   }
 
   void _onPeriodChanged(int rawIndex) {
     if (_isProgrammaticUpdate) return;
     final int periodIndex = rawIndex.clamp(0, 1);
     final bool isAm = periodIndex == 0;
-
-    if (periodIndex != _lastHapticPeriod) {
-      _lastHapticPeriod = periodIndex;
-      _triggerHaptic();
-    }
 
     final int hour12 = _currentTime.hourOfPeriod == 0
         ? 12
@@ -301,15 +334,23 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
       hour: newHour24,
       minute: _currentTime.minute,
     );
-    _updateTime(newTime);
+    if (_updateTime(newTime) && periodIndex != _lastHapticPeriod) {
+      _lastHapticPeriod = periodIndex;
+      _triggerHaptic();
+    }
   }
 
-  void _updateTime(JustTimeOfDay newTime) {
+  bool _updateTime(JustTimeOfDay newTime) {
+    if (!_isTimeAllowed(newTime)) {
+      _syncControllers(_currentTime);
+      return false;
+    }
     setState(() {
       _currentTime = newTime;
     });
     widget.onChanged?.call(newTime);
     _announceTimeChange(newTime);
+    return true;
   }
 
   bool _isTimeAllowed(JustTimeOfDay time) {
@@ -357,6 +398,7 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
 
   void _announceTimeChange(JustTimeOfDay time) {
     _announceTimer?.cancel();
+    final TextDirection textDirection = _textDirection;
     _announceTimer = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
       final String periodStr = time.period == .am
@@ -372,47 +414,66 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
       SemanticsService.sendAnnouncement(
         View.of(context),
         message,
-        TextDirection.ltr,
+        textDirection,
       );
     });
   }
 
   void _triggerHaptic() {
-    final JustThemeData theme = context.readTheme();
-    final JustTimePickerTheme? themeExtension = context
-        .justThemeExtension<JustTimePickerTheme>();
-    final bool shouldHaptic =
-        widget.enableHaptic ??
-        themeExtension?.enableHaptic ??
-        theme.presetTokens.selectionHapticDefault;
-    if (shouldHaptic) {
+    if (_resolvedEnableHaptic) {
       HapticFeedback.selectionClick();
     }
+  }
+
+  void _moveSegmentLeft() {
+    setState(() {
+      if (_focusedSegment == .period) {
+        _focusedSegment = .minute;
+      } else if (_focusedSegment == .minute) {
+        _focusedSegment = .hour;
+      }
+    });
+  }
+
+  void _moveSegmentRight() {
+    setState(() {
+      if (_focusedSegment == .hour) {
+        _focusedSegment = .minute;
+      } else if (_focusedSegment == .minute && !widget.is24Hour) {
+        _focusedSegment = .period;
+      }
+    });
+  }
+
+  JustTimeOfDay _snapBoundaryUp(JustTimeOfDay time) {
+    final int interval = widget.minuteInterval;
+    final int remainder = time.minute % interval;
+    if (remainder == 0) return time;
+    final int total = time.totalMinutes + (interval - remainder);
+    if (total >= JustTimeOfDay.hoursPerDay * 60) {
+      return const JustTimeOfDay(hour: 23, minute: 59);
+    }
+    return JustTimeOfDay(hour: total ~/ 60, minute: total % 60);
+  }
+
+  JustTimeOfDay _snapBoundaryDown(JustTimeOfDay time) {
+    final int interval = widget.minuteInterval;
+    final int flooredMinute = (time.minute ~/ interval) * interval;
+    return JustTimeOfDay(hour: time.hour, minute: flooredMinute);
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return .ignored;
 
     final LogicalKeyboardKey key = event.logicalKey;
+    final bool isRtl = _textDirection == .rtl;
     if (key == .arrowLeft) {
-      setState(() {
-        if (_focusedSegment == .period) {
-          _focusedSegment = .minute;
-        } else if (_focusedSegment == .minute) {
-          _focusedSegment = .hour;
-        }
-      });
+      isRtl ? _moveSegmentRight() : _moveSegmentLeft();
       return .handled;
     }
 
     if (key == .arrowRight) {
-      setState(() {
-        if (_focusedSegment == .hour) {
-          _focusedSegment = .minute;
-        } else if (_focusedSegment == .minute && !widget.is24Hour) {
-          _focusedSegment = .period;
-        }
-      });
+      isRtl ? _moveSegmentLeft() : _moveSegmentRight();
       return .handled;
     }
 
@@ -451,19 +512,22 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
     }
 
     if (key == .home) {
-      final JustTimeOfDay target =
-          widget.firstTime ?? const JustTimeOfDay(hour: 0, minute: 0);
-      _updateTime(target);
-      _syncControllers(target);
+      final JustTimeOfDay target = _snapBoundaryUp(
+        widget.firstTime ?? const JustTimeOfDay(hour: 0, minute: 0),
+      );
+      if (_updateTime(target)) {
+        _syncControllers(target);
+      }
       return .handled;
     }
 
     if (key == .end) {
-      final JustTimeOfDay target =
-          (widget.lastTime ?? const JustTimeOfDay(hour: 23, minute: 59))
-              .snapMinute(widget.minuteInterval);
-      _updateTime(target);
-      _syncControllers(target);
+      final JustTimeOfDay target = _snapBoundaryDown(
+        widget.lastTime ?? const JustTimeOfDay(hour: 23, minute: 59),
+      );
+      if (_updateTime(target)) {
+        _syncControllers(target);
+      }
       return .handled;
     }
 
@@ -475,25 +539,18 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
     return .ignored;
   }
 
-  Duration _resolveWheelDuration() {
-    final JustMotionProfile motion = context.readTheme().animations.resolve(
-      context,
-    );
-    return motion.normal == .zero ? .zero : const Duration(milliseconds: 250);
-  }
-
   void _scrollControllerToItem(
     FixedExtentScrollController controller,
     int targetIndex,
   ) {
-    final Duration duration = _resolveWheelDuration();
+    final Duration duration = _motion.normal;
     if (duration == .zero) {
       controller.jumpToItem(targetIndex);
     } else {
       controller.animateToItem(
         targetIndex,
         duration: duration,
-        curve: Curves.easeOutCubic,
+        curve: _motion.enter,
       );
     }
   }
@@ -655,10 +712,26 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
         style?.overAndUnderCenterOpacity ??
         themeExtension?.inlineStyle?.overAndUnderCenterOpacity ??
         0.82;
-    final Duration textAnimDuration = motion.normal == .zero
-        ? .zero
-        : const Duration(milliseconds: 200);
+    final Duration textAnimDuration = motion.normal;
     final double spinnerHeight = rowHeight * 5;
+
+    Widget wrapSegmentFocus(JustTimePickerSegment segment, Widget wheel) {
+      if (!_isFocusVisible || _focusedSegment != segment) {
+        return wheel;
+      }
+      return DecoratedBox(
+        key: Key('spinner_segment_focus_${segment.name}'),
+        position: .foreground,
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          border: .all(
+            color: colors.focusRing,
+            width: presetTokens.focusRingWidth,
+          ),
+        ),
+        child: wheel,
+      );
+    }
 
     final Widget wheelStack = SizedBox(
       height: spinnerHeight,
@@ -693,14 +766,17 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
               mainAxisAlignment: .center,
               children: <Widget>[
                 Expanded(
-                  child: _buildHourWheel(
-                    itemExtent: rowHeight,
-                    offCenterOpacity: offCenterOpacity,
-                    textAnimDuration: textAnimDuration,
-                    themeExtension: themeExtension,
-                    colors: colors,
-                    typo: typo,
-                    locale: widget.locale,
+                  child: wrapSegmentFocus(
+                    .hour,
+                    _buildHourWheel(
+                      itemExtent: rowHeight,
+                      offCenterOpacity: offCenterOpacity,
+                      textAnimDuration: textAnimDuration,
+                      themeExtension: themeExtension,
+                      colors: colors,
+                      typo: typo,
+                      locale: widget.locale,
+                    ),
                   ),
                 ),
                 _buildColonSeparator(
@@ -709,20 +785,9 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
                   themeExtension: themeExtension,
                 ),
                 Expanded(
-                  child: _buildMinuteWheel(
-                    itemExtent: rowHeight,
-                    offCenterOpacity: offCenterOpacity,
-                    textAnimDuration: textAnimDuration,
-                    themeExtension: themeExtension,
-                    colors: colors,
-                    typo: typo,
-                    locale: widget.locale,
-                  ),
-                ),
-                if (!widget.is24Hour) ...<Widget>[
-                  SizedBox(width: spacing.xs),
-                  Expanded(
-                    child: _buildPeriodWheel(
+                  child: wrapSegmentFocus(
+                    .minute,
+                    _buildMinuteWheel(
                       itemExtent: rowHeight,
                       offCenterOpacity: offCenterOpacity,
                       textAnimDuration: textAnimDuration,
@@ -730,6 +795,23 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
                       colors: colors,
                       typo: typo,
                       locale: widget.locale,
+                    ),
+                  ),
+                ),
+                if (!widget.is24Hour) ...<Widget>[
+                  SizedBox(width: spacing.xs),
+                  Expanded(
+                    child: wrapSegmentFocus(
+                      .period,
+                      _buildPeriodWheel(
+                        itemExtent: rowHeight,
+                        offCenterOpacity: offCenterOpacity,
+                        textAnimDuration: textAnimDuration,
+                        themeExtension: themeExtension,
+                        colors: colors,
+                        typo: typo,
+                        locale: widget.locale,
+                      ),
                     ),
                   ),
                 ],
@@ -983,7 +1065,7 @@ class _TimePickerSpinnerState extends State<TimePickerSpinner> {
         alignment: .center,
         child: AnimatedDefaultTextStyle(
           duration: textAnimDuration,
-          curve: Curves.easeOutCubic,
+          curve: _motion.enter,
           style: typo.headingSm.copyWith(
             fontFeatures: const <FontFeature>[.tabularFigures()],
             color: color,

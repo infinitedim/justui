@@ -75,10 +75,17 @@ class JustProgress extends StatefulWidget {
 class _JustProgressState extends State<JustProgress>
     with SingleTickerProviderStateMixin {
   AnimationController? _indeterminateController;
+  bool _disableAnimations = false;
+  Duration _indeterminateDuration = JustDuration.slower;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final JustMotionProfile motion = context.justMotion;
+    _disableAnimations =
+        motion.slower == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    _indeterminateDuration = motion.slower;
     _updateAnimationController();
   }
 
@@ -90,10 +97,22 @@ class _JustProgressState extends State<JustProgress>
 
   void _updateAnimationController() {
     if (widget.value == null) {
-      _indeterminateController ??= AnimationController(
-        vsync: this,
-        duration: JustDuration.slower,
-      )..repeat();
+      final AnimationController controller = _indeterminateController ??=
+          AnimationController(
+            vsync: this,
+            duration: _indeterminateDuration == .zero
+                ? JustDuration.slower
+                : _indeterminateDuration,
+          );
+      if (_disableAnimations) {
+        controller.stop();
+        controller.value = 0.25;
+      } else {
+        controller.duration = _indeterminateDuration;
+        if (!controller.isAnimating) {
+          controller.repeat();
+        }
+      }
     } else {
       _indeterminateController?.dispose();
       _indeterminateController = null;
@@ -130,6 +149,7 @@ class _JustProgressState extends State<JustProgress>
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
     final JustTypographyScheme typography = context.justTypo;
+    final JustMotionProfile motion = context.justMotion;
 
     // Resolve Style Properties
     final Color finalTrackColor =
@@ -155,6 +175,7 @@ class _JustProgressState extends State<JustProgress>
               spacing,
               radius,
               typography,
+              motion,
               presetTokens,
               finalTrackColor,
               finalFillColor,
@@ -166,6 +187,7 @@ class _JustProgressState extends State<JustProgress>
               spacing,
               radius,
               typography,
+              motion,
               presetTokens,
               finalTrackColor,
               finalFillColor,
@@ -180,6 +202,7 @@ class _JustProgressState extends State<JustProgress>
     JustSpacingScheme spacing,
     JustRadiusScheme radius,
     JustTypographyScheme typography,
+    JustMotionProfile motion,
     JustPresetTokens presetTokens,
     Color trackBg,
     Color fillBg,
@@ -208,13 +231,15 @@ class _JustProgressState extends State<JustProgress>
         themeStyleBorderRadius(context) ??
         defaultRadius;
 
+    final double borderWidth = height <= 4.0 ? 0.5 : 1.0;
+
     final Widget bar = Container(
       height: height,
       decoration: BoxDecoration(
         color: trackBg,
         border: .all(
           color: presetTokens.resolveControlBorderColor(colors),
-          width: 1.0,
+          width: borderWidth,
         ),
         borderRadius: finalRadius,
       ),
@@ -225,8 +250,10 @@ class _JustProgressState extends State<JustProgress>
             // Determinate Linear Progress
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0.0, end: _fraction),
-              duration: widget.animationDuration ?? JustDuration.fast,
-              curve: Curves.easeOutCubic,
+              duration: _disableAnimations
+                  ? .zero
+                  : (widget.animationDuration ?? motion.fast),
+              curve: motion.defaultCurve,
               builder: (BuildContext context, double value, Widget? child) {
                 return FractionallySizedBox(
                   widthFactor: value,
@@ -301,6 +328,7 @@ class _JustProgressState extends State<JustProgress>
     JustSpacingScheme spacing,
     JustRadiusScheme radius,
     JustTypographyScheme typography,
+    JustMotionProfile motion,
     JustPresetTokens presetTokens,
     Color trackBg,
     Color fillBg,
@@ -329,8 +357,10 @@ class _JustProgressState extends State<JustProgress>
       // Determinate Circular Progress
       indicator = TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0.0, end: _fraction),
-        duration: widget.animationDuration ?? const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: _disableAnimations
+            ? .zero
+            : (widget.animationDuration ?? motion.fast),
+        curve: motion.defaultCurve,
         builder: (BuildContext context, double value, Widget? child) {
           return CustomPaint(
             size: Size(diameter, diameter),
@@ -360,24 +390,38 @@ class _JustProgressState extends State<JustProgress>
     }
 
     if (widget.showLabel && widget.value != null) {
-      return SizedBox(
-        width: diameter,
-        height: diameter,
-        child: Stack(
-          alignment: .center,
-          children: <Widget>[
-            indicator,
-            Text(
-              _resolvedLabel,
-              style:
-                  (widget.size == .lg ? typography.bodySm : typography.caption)
-                      .copyWith(
-                        color: labelColor,
-                        fontWeight: presetTokens.progressLabelWeight,
-                      ),
-            ),
-          ],
-        ),
+      final TextStyle labelStyle =
+          (widget.size == .lg ? typography.bodySm : typography.caption)
+              .copyWith(
+                color: labelColor,
+                fontWeight: presetTokens.progressLabelWeight,
+              );
+      if (widget.size == .lg) {
+        return SizedBox(
+          width: diameter,
+          height: diameter,
+          child: Stack(
+            alignment: .center,
+            children: <Widget>[
+              indicator,
+              Padding(
+                padding: .all(strokeWidth + 2.0),
+                child: FittedBox(
+                  fit: .scaleDown,
+                  child: Text(_resolvedLabel, style: labelStyle),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return Row(
+        mainAxisSize: .min,
+        children: <Widget>[
+          SizedBox(width: diameter, height: diameter, child: indicator),
+          SizedBox(width: spacing.sm),
+          Text(_resolvedLabel, style: labelStyle),
+        ],
       );
     }
 

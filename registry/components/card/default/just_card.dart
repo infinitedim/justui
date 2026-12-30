@@ -208,12 +208,20 @@ class const JustCard({
     final List<BoxShadow> hoverShadows =
         customShadows ?? (variant == .elevated ? shadows.lg : defaultShadows);
 
+    final double dividerThickness = presetTokens.resolveSeparatorThickness(1.0);
+
     Widget buildCardContent(bool isHovered, bool isPressed) {
+      final List<BoxShadow> activeShadows = isHovered
+          ? hoverShadows
+          : baseShadows;
+      final Offset pressOffset = activeShadows.isEmpty
+          ? .zero
+          : activeShadows.last.offset;
       final List<BoxShadow> resolvedShadows =
           isPressed && presetTokens.shadowOffset != Offset.zero
           ? const <BoxShadow>[]
           : presetTokens.resolvePressedShadows(
-              isHovered ? hoverShadows : baseShadows,
+              activeShadows,
               isPressed: isPressed,
             );
       final BorderSide borderSide = resolvedBorderWidth > 0.0
@@ -243,11 +251,17 @@ class const JustCard({
                     padding: resolvedHeaderPadding,
                     child: header!,
                   ),
-                  Container(height: 1.0, color: resolvedHeaderDividerColor),
+                  Container(
+                    height: dividerThickness,
+                    color: resolvedHeaderDividerColor,
+                  ),
                 ],
                 Padding(padding: resolvedPadding, child: child),
                 if (footer != null) ...<Widget>[
-                  Container(height: 1.0, color: resolvedFooterDividerColor),
+                  Container(
+                    height: dividerThickness,
+                    color: resolvedFooterDividerColor,
+                  ),
                   JustCardFooter(
                     padding: resolvedFooterPadding,
                     child: footer!,
@@ -266,6 +280,7 @@ class const JustCard({
           child: cardLayout,
           isPressed: isPressed,
           animations: animations,
+          customOffset: pressOffset,
           customScale: scaleFactor,
         );
       }

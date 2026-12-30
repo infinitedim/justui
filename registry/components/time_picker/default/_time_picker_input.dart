@@ -76,6 +76,9 @@ class _TimePickerInputState extends State<TimePickerInput> {
 
   late JustTimeOfDay _currentTime;
   bool _isInternalUpdate = false;
+  bool? _themeEnableHaptic;
+  bool _presetHapticDefault = false;
+  bool _resolvedEnableHaptic = false;
 
   @override
   void initState() {
@@ -96,12 +99,29 @@ class _TimePickerInputState extends State<TimePickerInput> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _themeEnableHaptic = context
+        .justThemeExtension<JustTimePickerTheme>()
+        ?.enableHaptic;
+    _presetHapticDefault = context.justPresetTokens.selectionHapticDefault;
+    _resolvedEnableHaptic =
+        widget.enableHaptic ?? _themeEnableHaptic ?? _presetHapticDefault;
+  }
+
+  @override
   void didUpdateWidget(covariant TimePickerInput oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.enableHaptic != oldWidget.enableHaptic) {
+      _resolvedEnableHaptic =
+          widget.enableHaptic ?? _themeEnableHaptic ?? _presetHapticDefault;
+    }
     if (widget.selectedTime != oldWidget.selectedTime &&
         widget.selectedTime != null &&
         !_isInternalUpdate) {
       _currentTime = widget.selectedTime!;
+      _updateControllers();
+    } else if (widget.timeFormat != oldWidget.timeFormat) {
       _updateControllers();
     }
   }
@@ -277,15 +297,7 @@ class _TimePickerInputState extends State<TimePickerInput> {
   }
 
   void _triggerHaptic() {
-    final JustThemeData theme = context.readTheme();
-    final JustTimePickerTheme? timePickerTheme = context
-        .justThemeExtension<JustTimePickerTheme>();
-    final bool isHapticEnabled =
-        widget.enableHaptic ??
-        timePickerTheme?.enableHaptic ??
-        theme.presetTokens.selectionHapticDefault;
-
-    if (isHapticEnabled) {
+    if (_resolvedEnableHaptic) {
       HapticFeedback.selectionClick();
     }
   }
@@ -295,96 +307,119 @@ class _TimePickerInputState extends State<TimePickerInput> {
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustTypographyScheme typo = context.justTypo;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final EdgeInsets resolvedPadding =
+        widget.style?.padding ?? .all(spacing.md);
 
     return Center(
       child: Padding(
-        padding: widget.style?.padding ?? .all(spacing.md),
-        child: Row(
-          mainAxisSize: .min,
-          mainAxisAlignment: .center,
-          crossAxisAlignment: .center,
-          children: <Widget>[
-            // Hour Input Column
-            SizedBox(
-              width: 80.0,
-              child: Column(
-                mainAxisSize: .min,
-                crossAxisAlignment: .center,
-                children: <Widget>[
-                  Semantics(
-                    label: widget.locale.hourLabel,
-                    child: JustInput.number(
-                      controller: _hourController,
-                      focusNode: _hourFocusNode,
-                      autofocus: widget.autofocus,
-                      textInputAction: .next,
-                      onChanged: _onHourChanged,
-                      onSubmitted: (_) => _minuteFocusNode.requestFocus(),
-                    ),
-                  ),
-                  SizedBox(height: spacing.xxs),
-                  Text(
-                    widget.locale.hourLabel,
-                    style: typo.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
+        padding: resolvedPadding,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double maxFieldWidth = constraints.maxWidth.isFinite
+                ? ((constraints.maxWidth - spacing.xs * 2 - 20.0) / 2).clamp(
+                    112.0,
+                    160.0,
+                  )
+                : 160.0;
+            final double fieldWidth = (116.0 * textScale).clamp(
+              112.0,
+              maxFieldWidth,
+            );
 
-            // Colon separator
-            Padding(
-              padding: .only(
-                left: spacing.xs,
-                right: spacing.xs,
-                bottom: spacing.lg,
-              ),
-              child: Text(
-                ':',
-                style: typo.headingLg.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
+            return Wrap(
+              alignment: .center,
+              crossAxisAlignment: .center,
+              spacing: spacing.sm,
+              runSpacing: spacing.sm,
+              children: <Widget>[
+                Wrap(
+                  alignment: .center,
+                  crossAxisAlignment: .center,
+                  spacing: spacing.xs,
+                  runSpacing: spacing.sm,
+                  children: <Widget>[
+                    SizedBox(
+                      width: fieldWidth,
+                      child: Column(
+                        mainAxisSize: .min,
+                        crossAxisAlignment: .center,
+                        children: <Widget>[
+                          Semantics(
+                            label: widget.locale.hourLabel,
+                            child: JustInput.number(
+                              controller: _hourController,
+                              focusNode: _hourFocusNode,
+                              autofocus: widget.autofocus,
+                              textInputAction: .next,
+                              onChanged: _onHourChanged,
+                              onSubmitted: (_) =>
+                                  _minuteFocusNode.requestFocus(),
+                            ),
+                          ),
+                          SizedBox(height: spacing.xxs),
+                          Text(
+                            widget.locale.hourLabel,
+                            style: typo.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: .only(
+                        left: spacing.xs,
+                        right: spacing.xs,
+                        bottom: spacing.lg,
+                      ),
+                      child: Text(
+                        ':',
+                        style: typo.headingLg.copyWith(
+                          fontWeight: .w700,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: fieldWidth,
+                      child: Column(
+                        mainAxisSize: .min,
+                        crossAxisAlignment: .center,
+                        children: <Widget>[
+                          Semantics(
+                            label: widget.locale.minuteLabel,
+                            child: JustInput.number(
+                              controller: _minuteController,
+                              focusNode: _minuteFocusNode,
+                              textInputAction: .done,
+                              onChanged: _onMinuteChanged,
+                              onSubmitted: (_) {
+                                _commitMinuteText();
+                                _minuteFocusNode.unfocus();
+                              },
+                            ),
+                          ),
+                          SizedBox(height: spacing.xxs),
+                          Text(
+                            widget.locale.minuteLabel,
+                            style: typo.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-
-            // Minute Input Column
-            SizedBox(
-              width: 80.0,
-              child: Column(
-                mainAxisSize: .min,
-                crossAxisAlignment: .center,
-                children: <Widget>[
-                  Semantics(
-                    label: widget.locale.minuteLabel,
-                    child: JustInput.number(
-                      controller: _minuteController,
-                      focusNode: _minuteFocusNode,
-                      textInputAction: .done,
-                      onChanged: _onMinuteChanged,
-                      onSubmitted: (_) {
-                        _commitMinuteText();
-                        _minuteFocusNode.unfocus();
-                      },
-                    ),
+                if (widget.timeFormat == .twelveHour)
+                  Padding(
+                    padding: .only(bottom: spacing.lg),
+                    child: _buildPeriodToggle(context),
                   ),
-                  SizedBox(height: spacing.xxs),
-                  Text(
-                    widget.locale.minuteLabel,
-                    style: typo.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-
-            // AM/PM Toggle Segment (12-hour format only)
-            if (widget.timeFormat == .twelveHour) ...<Widget>[
-              SizedBox(width: spacing.sm),
-              Padding(
-                padding: .only(bottom: spacing.lg),
-                child: _buildPeriodToggle(context),
-              ),
-            ],
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -416,9 +451,7 @@ class _TimePickerInputState extends State<TimePickerInput> {
         widget.style?.borderColor ??
         themeExtension?.inlineStyle?.borderColor ??
         presetTokens.resolveControlBorderColor(colors);
-    final Duration toggleDuration = motion.fast == .zero
-        ? .zero
-        : const Duration(milliseconds: 150);
+    final Duration toggleDuration = motion.fast;
 
     final BorderRadius resolvedRadius = presetTokens.resolveBorderRadius(
       radius,
@@ -450,6 +483,7 @@ class _TimePickerInputState extends State<TimePickerInput> {
               ),
               borderRadius: resolvedRadius,
               duration: toggleDuration,
+              curve: motion.defaultCurve,
             ),
         ],
       ),
@@ -464,6 +498,7 @@ class _TimePickerInputState extends State<TimePickerInput> {
     required TextStyle labelStyle,
     required BorderRadius borderRadius,
     required Duration duration,
+    required Curve curve,
   }) {
     final bool selected = period == _currentTime.period;
     return Semantics(
@@ -479,7 +514,7 @@ class _TimePickerInputState extends State<TimePickerInput> {
             borderRadius: borderRadius,
             child: AnimatedContainer(
               duration: duration,
-              curve: Curves.easeInOut,
+              curve: curve,
               padding: const .symmetric(horizontal: 10.0, vertical: 6.0),
               decoration: BoxDecoration(
                 color: selected

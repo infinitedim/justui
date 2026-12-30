@@ -72,8 +72,9 @@ class const JustToggle({
     final JustColorScheme colors = context.justColors;
     final JustRadiusScheme radius = context.justRadius;
     final JustTypographyScheme typography = context.justTypo;
-    final JustMotionProfile animations = context.justAnimations;
+    final JustMotionProfile animations = context.justMotion;
     final JustPresetTokens presetTokens = context.justPresetTokens;
+    final bool isRtl = Directionality.of(context) == .rtl;
     final bool hasOffsetShadow = presetTokens.shadowOffset != Offset.zero;
 
     final bool isInteractive = enabled && onPressed != null;
@@ -111,13 +112,17 @@ class const JustToggle({
       final bool isFirst = groupInfo.index == 0;
       final bool isLast = groupInfo.index == groupInfo.totalCount - 1;
 
-      if (groupInfo.direction == Axis.horizontal) {
-        if (isFirst) {
+      if (isFirst && isLast) {
+        // Single item keeps all four corners.
+      } else if (groupInfo.direction == Axis.horizontal) {
+        final bool roundLeft = isRtl ? isLast : isFirst;
+        final bool roundRight = isRtl ? isFirst : isLast;
+        if (roundLeft) {
           resolvedRadius = .only(
             topLeft: resolvedRadius.topLeft,
             bottomLeft: resolvedRadius.bottomLeft,
           );
-        } else if (isLast) {
+        } else if (roundRight) {
           resolvedRadius = .only(
             topRight: resolvedRadius.topRight,
             bottomRight: resolvedRadius.bottomRight,
@@ -190,7 +195,7 @@ class const JustToggle({
           if (!isInteractive) {
             bg = colors.sunken;
             text = colors.textDisabled;
-            border = colors.borderSubtle;
+            border = presetTokens.resolveControlBorderColor(colors);
           } else if (!selected && (isPressed || isHovered)) {
             bg = colors.hoverFill;
           } else if (selected &&
@@ -211,11 +216,15 @@ class const JustToggle({
             );
           } else if (groupInfo != null) {
             if (groupInfo.direction == Axis.horizontal) {
+              final BorderSide leadingSide = groupInfo.index == 0
+                  ? BorderSide(color: border)
+                  : .none;
+              final BorderSide trailingSide = BorderSide(color: border);
               resolvedBorder = Border(
                 top: BorderSide(color: border),
                 bottom: BorderSide(color: border),
-                right: BorderSide(color: border),
-                left: groupInfo.index == 0 ? BorderSide(color: border) : .none,
+                left: isRtl ? trailingSide : leadingSide,
+                right: isRtl ? leadingSide : trailingSide,
               );
             } else {
               resolvedBorder = Border(
@@ -226,24 +235,30 @@ class const JustToggle({
               );
             }
           } else {
-            resolvedBorder = .all(color: border, width: 1.0);
+            resolvedBorder = .all(
+              color: border,
+              width: presetTokens.containerBorderWidth,
+            );
           }
 
           Widget buttonContent = Container(
-            height: height,
-            padding: .symmetric(horizontal: paddingH),
-            alignment: .center,
+            constraints: BoxConstraints(minHeight: height),
+            padding: .symmetric(horizontal: paddingH, vertical: 4.0),
             decoration: BoxDecoration(
               color: bg,
               border: resolvedBorder,
               borderRadius: resolvedRadius,
             ),
-            child: DefaultTextStyle.merge(
-              style: textStyle.copyWith(
-                color: text,
-                fontWeight: selected ? .w600 : .w400,
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: DefaultTextStyle.merge(
+                style: textStyle.copyWith(
+                  color: text,
+                  fontWeight: selected ? .w600 : .w400,
+                ),
+                child: child,
               ),
-              child: child,
             ),
           );
 
@@ -255,22 +270,21 @@ class const JustToggle({
               customShadows ?? const <BoxShadow>[];
 
           if (currentShadows.isNotEmpty) {
+            final List<BoxShadow> effectiveShadows = presetTokens
+                .resolvePressedShadows(currentShadows, isPressed: isPressed);
             buttonContent = presetTokens.buildPressEffect(
               isPressed: isPressed,
               animations: animations,
+              customOffset: currentShadows.last.offset,
               child: Container(
                 decoration: BoxDecoration(
-                  boxShadow: currentShadows,
+                  boxShadow: effectiveShadows.isNotEmpty
+                      ? effectiveShadows
+                      : null,
                   borderRadius: resolvedRadius,
                 ),
                 child: buttonContent,
               ),
-            );
-          } else if (hasOffsetShadow) {
-            buttonContent = presetTokens.buildPressEffect(
-              isPressed: isPressed,
-              animations: animations,
-              child: buttonContent,
             );
           }
 

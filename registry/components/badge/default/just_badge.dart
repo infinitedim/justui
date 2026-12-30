@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
+import '../shared/_shared_focus_indicator.dart';
 import 'just_badge_style.dart';
 import 'just_badge_variants.dart';
 
@@ -208,11 +210,12 @@ class const JustBadge({
     ];
     Widget? dismissIcon;
     if (onDismiss != null) {
-      dismissIcon = GestureDetector(
-        onTap: onDismiss,
-        child: Padding(
-          padding: .only(left: spacing.xs),
-          child: Icon(Icons.close, size: 10.0, color: finalFg),
+      dismissIcon = Padding(
+        padding: EdgeInsetsDirectional.only(start: spacing.xs),
+        child: _BadgeDismissButton(
+          iconColor: finalFg,
+          label: label != null ? 'Dismiss $label' : 'Dismiss',
+          onDismiss: onDismiss!,
         ),
       );
     }
@@ -231,7 +234,7 @@ class const JustBadge({
     }
 
     return Container(
-      height: height,
+      constraints: BoxConstraints(minHeight: height),
       padding: finalPadding,
       decoration: BoxDecoration(
         color: finalBg,
@@ -255,7 +258,7 @@ class const JustBadge({
         children: <Widget>[
           for (final Widget icon in leadingIcons)
             Padding(
-              padding: .only(right: spacing.xs),
+              padding: EdgeInsetsDirectional.only(end: spacing.xs),
               child: IconTheme.merge(
                 data: IconThemeData(
                   size: finalTextStyle.fontSize,
@@ -267,6 +270,72 @@ class const JustBadge({
           labelText,
           ?dismissIcon,
         ],
+      ),
+    );
+  }
+}
+
+class const _BadgeDismissButton({
+  required final Color iconColor,
+  required final String label,
+  required final VoidCallback onDismiss,
+}) extends StatefulWidget {
+  @override
+  State<_BadgeDismissButton> createState() => _BadgeDismissButtonState();
+}
+
+class _BadgeDismissButtonState extends State<_BadgeDismissButton> {
+  static const Map<ShortcutActivator, Intent> _shortcuts =
+      <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      };
+
+  bool _focused = false;
+
+  void _handleFocusHighlight(bool show) {
+    if (_focused != show) {
+      setState(() => _focused = show);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BorderRadius radius = context.justPresetTokens.resolveBorderRadius(
+      context.justRadius,
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: true,
+      label: widget.label,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        shortcuts: _shortcuts,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (ActivateIntent _) {
+              widget.onDismiss();
+              return null;
+            },
+          ),
+        },
+        onShowFocusHighlight: _handleFocusHighlight,
+        child: GestureDetector(
+          behavior: .opaque,
+          onTap: widget.onDismiss,
+          child: FocusIndicator(
+            isFocused: _focused,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: 24.0,
+                minHeight: 24.0,
+              ),
+              child: Icon(Icons.close, size: 12.0, color: widget.iconColor),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -307,6 +376,7 @@ class const _JustPulsingDot({
 class _JustPulsingDotState extends State<_JustPulsingDot>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  bool _disableAnimations = false;
 
   @override
   void initState() {
@@ -314,7 +384,25 @@ class _JustPulsingDotState extends State<_JustPulsingDot>
     _controller = AnimationController(
       vsync: this,
       duration: JustDuration.slower,
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final JustMotionProfile motion = context.justMotion;
+    _disableAnimations =
+        motion.slower == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    if (_disableAnimations) {
+      _controller.stop();
+      _controller.value = 0.0;
+    } else {
+      _controller.duration = motion.slower;
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    }
   }
 
   @override
@@ -325,6 +413,9 @@ class _JustPulsingDotState extends State<_JustPulsingDot>
 
   @override
   Widget build(BuildContext context) {
+    if (_disableAnimations) {
+      return _buildDot(widget.size, widget.color, widget.outline);
+    }
     return RepaintBoundary(
       child: Flow(
         delegate: _PulsingFlowDelegate(

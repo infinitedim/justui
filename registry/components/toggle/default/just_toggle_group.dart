@@ -79,6 +79,7 @@ class const JustToggleGroup({
       int index,
     ) {
       final JustToggleGroupItem item = items[index];
+      final bool itemEnabled = item.enabled && onChanged != null;
 
       return JustToggleGroupInfo(
         index: index,
@@ -86,8 +87,8 @@ class const JustToggleGroup({
         direction: direction,
         child: JustToggle(
           selected: selectedIndices.contains(index),
-          onPressed: item.enabled ? () => _handlePress(index) : null,
-          enabled: item.enabled,
+          onPressed: itemEnabled ? () => _handlePress(index) : null,
+          enabled: itemEnabled,
           size: size,
           style: style,
           child: item.child,

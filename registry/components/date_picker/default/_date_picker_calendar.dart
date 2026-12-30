@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart'
-    show HapticFeedback, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+    show
+        HapticFeedback,
+        KeyDownEvent,
+        KeyEvent,
+        KeyRepeatEvent,
+        LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
@@ -110,7 +115,10 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
   late DateTime _activeDate;
   late JustCalendarView _currentView;
   late DateTime _focusedDate;
+  late int _yearPageStart;
   final FocusNode _focusNode = FocusNode();
+  bool _isGridFocusVisible = false;
+  TextDirection _textDirection = .ltr;
 
   // Range selection intermediate state (first tap sets start)
   DateTime? _rangeStart;
@@ -121,7 +129,16 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     _activeDate =
         widget.selectedDate ?? widget.selectedRange?.start ?? DateTime.now();
     _focusedDate = _activeDate;
+    _yearPageStart = _activeDate.year - 5;
     _currentView = widget.initialView;
+    _focusNode.addListener(_updateGridFocusVisible);
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _textDirection = Directionality.of(context);
   }
 
   @override
@@ -131,17 +148,36 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
         widget.selectedDate != null) {
       _activeDate = widget.selectedDate!;
       _focusedDate = widget.selectedDate!;
+      _yearPageStart = _activeDate.year - 5;
     } else if (widget.selectedRange != oldWidget.selectedRange &&
         widget.selectedRange != null) {
       _activeDate = widget.selectedRange!.start;
       _focusedDate = widget.selectedRange!.start;
+      _yearPageStart = _activeDate.year - 5;
     }
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    _focusNode.removeListener(_updateGridFocusVisible);
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) {
+    _updateGridFocusVisible();
+  }
+
+  void _updateGridFocusVisible() {
+    final bool visible =
+        _focusNode.hasPrimaryFocus &&
+        FocusManager.instance.highlightMode == .traditional;
+    if (mounted && visible != _isGridFocusVisible) {
+      setState(() {
+        _isGridFocusVisible = visible;
+      });
+    }
   }
 
   bool _isDateSelectable(DateTime date) {
@@ -221,6 +257,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
           _activeDate = DateTime(_activeDate.year - 1, _activeDate.month, 1);
           break;
         case .year:
+          _yearPageStart -= 12;
           _activeDate = DateTime(_activeDate.year - 12, _activeDate.month, 1);
           break;
       }
@@ -237,6 +274,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
           _activeDate = DateTime(_activeDate.year + 1, _activeDate.month, 1);
           break;
         case .year:
+          _yearPageStart += 12;
           _activeDate = DateTime(_activeDate.year + 12, _activeDate.month, 1);
           break;
       }
@@ -250,6 +288,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
           _currentView = .month;
           break;
         case .month:
+          _yearPageStart = _activeDate.year - 5;
           _currentView = .year;
           break;
         case .year:
@@ -260,53 +299,168 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return .ignored;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return .ignored;
+
+    final bool isRtl = _textDirection == .rtl;
+    final int leftStep = isRtl ? 1 : -1;
+    final int rightStep = isRtl ? -1 : 1;
 
     if (_currentView == .day) {
-      final Map<LogicalKeyboardKey, VoidCallback> actions =
-          <LogicalKeyboardKey, VoidCallback>{
-            .arrowLeft: () => _moveFocusedDate(const Duration(days: -1)),
-            .arrowRight: () => _moveFocusedDate(const Duration(days: 1)),
-            .arrowUp: () => _moveFocusedDate(const Duration(days: -7)),
-            .arrowDown: () => _moveFocusedDate(const Duration(days: 7)),
-            .pageUp: _onPrevClicked,
-            .pageDown: _onNextClicked,
-            .home: () {
-              setState(() {
-                _focusedDate = DateTime(_activeDate.year, _activeDate.month, 1);
-              });
-            },
-            .end: () {
-              final int daysInMonth = _getDaysInMonth(
+      return _handleDayKeyEvent(node, event.logicalKey, leftStep, rightStep);
+    }
+    if (_currentView == .month) {
+      return _handleMonthKeyEvent(node, event.logicalKey, leftStep, rightStep);
+    }
+    return _handleYearKeyEvent(node, event.logicalKey, leftStep, rightStep);
+  }
+
+  KeyEventResult _handleDayKeyEvent(
+    FocusNode node,
+    LogicalKeyboardKey key,
+    int leftStep,
+    int rightStep,
+  ) {
+    final Map<LogicalKeyboardKey, VoidCallback> actions =
+        <LogicalKeyboardKey, VoidCallback>{
+          .arrowLeft: () => _moveFocusedDate(leftStep),
+          .arrowRight: () => _moveFocusedDate(rightStep),
+          .arrowUp: () => _moveFocusedDate(-7),
+          .arrowDown: () => _moveFocusedDate(7),
+          .pageUp: _onPrevClicked,
+          .pageDown: _onNextClicked,
+          .home: () => setState(() {
+            _focusedDate = DateTime(_activeDate.year, _activeDate.month, 1);
+          }),
+          .end: () {
+            final int daysInMonth = _getDaysInMonth(
+              _activeDate.year,
+              _activeDate.month,
+            );
+            setState(() {
+              _focusedDate = DateTime(
                 _activeDate.year,
                 _activeDate.month,
+                daysInMonth,
               );
-              setState(() {
-                _focusedDate = DateTime(
-                  _activeDate.year,
-                  _activeDate.month,
-                  daysInMonth,
-                );
-              });
-            },
-            .enter: () => _onDayTapped(_focusedDate),
-            .space: () => _onDayTapped(_focusedDate),
-          };
+            });
+          },
+          .enter: () => _onDayTapped(_focusedDate),
+          .space: () => _onDayTapped(_focusedDate),
+        };
 
-      final VoidCallback? action = actions[event.logicalKey];
-      if (action != null) {
-        action();
-        if (event.logicalKey != .enter && event.logicalKey != .space) {
-          node.requestFocus();
-        }
-        return .handled;
+    final VoidCallback? action = actions[key];
+    if (action != null) {
+      action();
+      if (key != .enter && key != .space) {
+        node.requestFocus();
       }
+      return .handled;
     }
     return .ignored;
   }
 
-  void _moveFocusedDate(Duration delta) {
-    final DateTime next = _focusedDate.add(delta);
+  KeyEventResult _handleMonthKeyEvent(
+    FocusNode node,
+    LogicalKeyboardKey key,
+    int leftStep,
+    int rightStep,
+  ) {
+    final int? delta = switch (key) {
+      .arrowLeft => leftStep,
+      .arrowRight => rightStep,
+      .arrowUp => -4,
+      .arrowDown => 4,
+      _ => null,
+    };
+    if (delta != null) {
+      setState(() {
+        _activeDate = DateTime(_activeDate.year, _activeDate.month + delta, 1);
+      });
+      node.requestFocus();
+      return .handled;
+    }
+    if (key == .pageUp) {
+      _onPrevClicked();
+      return .handled;
+    }
+    if (key == .pageDown) {
+      _onNextClicked();
+      return .handled;
+    }
+    if (key == .home) {
+      setState(() => _activeDate = DateTime(_activeDate.year, 1, 1));
+      return .handled;
+    }
+    if (key == .end) {
+      setState(() => _activeDate = DateTime(_activeDate.year, 12, 1));
+      return .handled;
+    }
+    if (key == .enter || key == .space) {
+      setState(() => _currentView = .day);
+      return .handled;
+    }
+    return .ignored;
+  }
+
+  KeyEventResult _handleYearKeyEvent(
+    FocusNode node,
+    LogicalKeyboardKey key,
+    int leftStep,
+    int rightStep,
+  ) {
+    final int? delta = switch (key) {
+      .arrowLeft => leftStep,
+      .arrowRight => rightStep,
+      .arrowUp => -4,
+      .arrowDown => 4,
+      _ => null,
+    };
+    if (delta != null) {
+      setState(() {
+        final int nextYear = _activeDate.year + delta;
+        _activeDate = DateTime(nextYear, _activeDate.month, 1);
+        if (nextYear < _yearPageStart) {
+          _yearPageStart -= 12;
+        } else if (nextYear >= _yearPageStart + 12) {
+          _yearPageStart += 12;
+        }
+      });
+      node.requestFocus();
+      return .handled;
+    }
+    if (key == .pageUp) {
+      _onPrevClicked();
+      return .handled;
+    }
+    if (key == .pageDown) {
+      _onNextClicked();
+      return .handled;
+    }
+    if (key == .home) {
+      setState(
+        () => _activeDate = DateTime(_yearPageStart, _activeDate.month, 1),
+      );
+      return .handled;
+    }
+    if (key == .end) {
+      setState(
+        () => _activeDate = DateTime(_yearPageStart + 11, _activeDate.month, 1),
+      );
+      return .handled;
+    }
+    if (key == .enter || key == .space) {
+      setState(() => _currentView = .month);
+      return .handled;
+    }
+    return .ignored;
+  }
+
+  void _moveFocusedDate(int dayDelta) {
+    final DateTime next = DateTime(
+      _focusedDate.year,
+      _focusedDate.month,
+      _focusedDate.day + dayDelta,
+    );
     if (_isDateSelectable(next)) {
       setState(() {
         _focusedDate = next;
@@ -324,8 +478,9 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
     final JustShadowScheme shadows = context.justShadows;
-    final JustMotionProfile animations = context.justAnimations;
+    final JustMotionProfile animations = context.justMotion;
     final JustPresetTokens presetTokens = context.justPresetTokens;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     // Theme & Style overrides
     final JustDatePickerTheme? themeExtension = context
@@ -350,42 +505,41 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
         .all(spacing.md);
     final double borderWidth = presetTokens.containerBorderWidth;
 
-    return Focus(
-      focusNode: _focusNode,
-      onKeyEvent: _handleKeyEvent,
-      onFocusChange: (bool _) => setState(() {}),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 340.0),
-        padding: widget.showContainer ? padding : .zero,
-        decoration: widget.showContainer
-            ? BoxDecoration(
-                color: bgColor,
-                borderRadius: borderRadius,
-                border: .all(color: borderColor, width: borderWidth),
-                boxShadow: presetTokens.resolveShadow(
-                  shadows,
-                  .md,
-                  isPressed: false,
-                ),
-              )
-            : null,
-        child: Column(
-          mainAxisSize: .min,
-          children: <Widget>[
-            // Navigation Header
-            widget.headerBuilder != null
-                ? widget.headerBuilder!(
-                    context,
-                    _activeDate,
-                    _currentView,
-                    _toggleViewHeader,
-                    _onPrevClicked,
-                    _onNextClicked,
-                  )
-                : _buildHeader(colors, typo, spacing),
-            SizedBox(height: spacing.sm),
-            // View Content (Day / Month / Year)
-            AnimatedSwitcher(
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 340.0),
+      padding: widget.showContainer ? padding : .zero,
+      decoration: widget.showContainer
+          ? BoxDecoration(
+              color: bgColor,
+              borderRadius: borderRadius,
+              border: .all(color: borderColor, width: borderWidth),
+              boxShadow: presetTokens.resolveShadow(
+                shadows,
+                .md,
+                isPressed: false,
+              ),
+            )
+          : null,
+      child: Column(
+        mainAxisSize: .min,
+        children: <Widget>[
+          // Navigation Header
+          widget.headerBuilder != null
+              ? widget.headerBuilder!(
+                  context,
+                  _activeDate,
+                  _currentView,
+                  _toggleViewHeader,
+                  _onPrevClicked,
+                  _onNextClicked,
+                )
+              : _buildHeader(colors, typo, spacing),
+          SizedBox(height: spacing.sm),
+          // View Content (Day / Month / Year) as a single roving-tabindex Focus stop
+          Focus(
+            focusNode: _focusNode,
+            onKeyEvent: _handleKeyEvent,
+            child: AnimatedSwitcher(
               duration: animations.fast,
               child: _buildCurrentView(
                 colors,
@@ -393,10 +547,11 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                 spacing,
                 radius,
                 presetTokens,
+                textScale,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -406,96 +561,140 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     JustTypographyScheme typo,
     JustSpacingScheme spacing,
   ) {
-    String headerText;
+    final String headerText;
+    final String prevLabel;
+    final String nextLabel;
+    final String toggleLabel;
     switch (_currentView) {
       case .day:
         headerText =
             '${widget.locale.monthNames[_activeDate.month - 1]} ${_activeDate.year}';
+        prevLabel = 'Previous month';
+        nextLabel = 'Next month';
+        toggleLabel = '$headerText, switch to month view';
         break;
       case .month:
         headerText = '${_activeDate.year}';
+        prevLabel = 'Previous year';
+        nextLabel = 'Next year';
+        toggleLabel = '$headerText, switch to year view';
         break;
       case .year:
-        final int startYear = _activeDate.year - 5;
-        final int endYear = _activeDate.year + 6;
-        headerText = '$startYear - $endYear';
+        final int endYear = _yearPageStart + 11;
+        headerText = '$_yearPageStart - $endYear';
+        prevLabel = 'Previous 12 years';
+        nextLabel = 'Next 12 years';
+        toggleLabel = '$headerText, switch to day view';
         break;
     }
 
+    final bool isRtl = _textDirection == .rtl;
     final BorderRadius borderRadius = .all(context.justRadius.sm);
     return Row(
       mainAxisAlignment: .spaceBetween,
       children: <Widget>[
-        JustPressable(
-          onTap: _onPrevClicked,
-          builder: (BuildContext context, JustInteractionState state) {
-            return FocusIndicator(
-              isFocused: state.isFocusVisible,
-              borderRadius: borderRadius,
-              child: Container(
-                padding: .all(spacing.xs),
-                decoration: BoxDecoration(
-                  color: state.isHovered
-                      ? colors.hoverFill
-                      : const Color(0x00000000),
-                  borderRadius: borderRadius,
+        Semantics(
+          button: true,
+          label: prevLabel,
+          excludeSemantics: true,
+          child: JustPressable(
+            onTap: _onPrevClicked,
+            builder: (BuildContext context, JustInteractionState state) {
+              return FocusIndicator(
+                isFocused: state.isFocusVisible,
+                borderRadius: borderRadius,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 44.0,
+                    minHeight: 44.0,
+                  ),
+                  alignment: .center,
+                  decoration: BoxDecoration(
+                    color: state.isHovered
+                        ? colors.hoverFill
+                        : const Color(0x00000000),
+                    borderRadius: borderRadius,
+                  ),
+                  child: Icon(
+                    isRtl
+                        ? Icons.chevron_right_rounded
+                        : Icons.chevron_left_rounded,
+                    size: 20.0,
+                    color: colors.textPrimary,
+                  ),
                 ),
-                child: Icon(
-                  Icons.chevron_left_rounded,
-                  size: 20.0,
-                  color: colors.textPrimary,
-                ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-        JustPressable(
-          onTap: _toggleViewHeader,
-          builder: (BuildContext context, JustInteractionState state) {
-            return FocusIndicator(
-              isFocused: state.isFocusVisible,
-              borderRadius: borderRadius,
-              child: Container(
-                padding: .symmetric(
-                  horizontal: spacing.sm,
-                  vertical: spacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: state.isHovered
-                      ? colors.hoverFill
-                      : const Color(0x00000000),
+        Flexible(
+          child: Semantics(
+            button: true,
+            label: toggleLabel,
+            excludeSemantics: true,
+            child: JustPressable(
+              onTap: _toggleViewHeader,
+              builder: (BuildContext context, JustInteractionState state) {
+                return FocusIndicator(
+                  isFocused: state.isFocusVisible,
                   borderRadius: borderRadius,
-                ),
-                child: Text(
-                  headerText,
-                  style: typo.headingSm.copyWith(color: colors.textPrimary),
-                ),
-              ),
-            );
-          },
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44.0),
+                    padding: .symmetric(
+                      horizontal: spacing.sm,
+                      vertical: spacing.xs,
+                    ),
+                    alignment: .center,
+                    decoration: BoxDecoration(
+                      color: state.isHovered
+                          ? colors.hoverFill
+                          : const Color(0x00000000),
+                      borderRadius: borderRadius,
+                    ),
+                    child: Text(
+                      headerText,
+                      overflow: .ellipsis,
+                      style: typo.headingSm.copyWith(color: colors.textPrimary),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
-        JustPressable(
-          onTap: _onNextClicked,
-          builder: (BuildContext context, JustInteractionState state) {
-            return FocusIndicator(
-              isFocused: state.isFocusVisible,
-              borderRadius: borderRadius,
-              child: Container(
-                padding: .all(spacing.xs),
-                decoration: BoxDecoration(
-                  color: state.isHovered
-                      ? colors.hoverFill
-                      : const Color(0x00000000),
-                  borderRadius: borderRadius,
+        Semantics(
+          button: true,
+          label: nextLabel,
+          excludeSemantics: true,
+          child: JustPressable(
+            onTap: _onNextClicked,
+            builder: (BuildContext context, JustInteractionState state) {
+              return FocusIndicator(
+                isFocused: state.isFocusVisible,
+                borderRadius: borderRadius,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 44.0,
+                    minHeight: 44.0,
+                  ),
+                  alignment: .center,
+                  decoration: BoxDecoration(
+                    color: state.isHovered
+                        ? colors.hoverFill
+                        : const Color(0x00000000),
+                    borderRadius: borderRadius,
+                  ),
+                  child: Icon(
+                    isRtl
+                        ? Icons.chevron_left_rounded
+                        : Icons.chevron_right_rounded,
+                    size: 20.0,
+                    color: colors.textPrimary,
+                  ),
                 ),
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20.0,
-                  color: colors.textPrimary,
-                ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ],
     );
@@ -507,14 +706,22 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     JustSpacingScheme spacing,
     JustRadiusScheme radius,
     JustPresetTokens presetTokens,
+    double textScale,
   ) {
     switch (_currentView) {
       case .day:
-        return _buildDayView(colors, typo, spacing, radius, presetTokens);
+        return _buildDayView(
+          colors,
+          typo,
+          spacing,
+          radius,
+          presetTokens,
+          textScale,
+        );
       case .month:
-        return _buildMonthView();
+        return _buildMonthView(textScale);
       case .year:
-        return _buildYearView();
+        return _buildYearView(textScale);
     }
   }
 
@@ -524,6 +731,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     JustSpacingScheme spacing,
     JustRadiusScheme radius,
     JustPresetTokens presetTokens,
+    double textScale,
   ) {
     final DateTime firstDayOfMonth = DateTime(
       _activeDate.year,
@@ -552,6 +760,12 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
 
     // Always render 6 rows (42 cells: 6 rows x 7 days) for constant height across all months
     const int totalItems = 42;
+    final double baseCellHeight =
+        widget.style?.cellSize ?? presetTokens.resolveDatePickerCellSize();
+    final double cellHeight = (baseCellHeight * textScale).clamp(
+      baseCellHeight,
+      72.0,
+    );
 
     return KeyedSubtree(
       key: ValueKey<String>(
@@ -566,14 +780,18 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                 .map(
                   (({String header, bool isSunday}) item) => Expanded(
                     child: Center(
-                      child: Text(
-                        item.header,
-                        style: typo.caption.copyWith(
-                          color: item.isSunday
-                              ? (widget.style?.sundayTextColor ??
-                                    colors.textPrimary)
-                              : colors.textSecondary,
-                          fontWeight: .w600,
+                      child: FittedBox(
+                        fit: .scaleDown,
+                        child: Text(
+                          item.header,
+                          maxLines: 1,
+                          style: typo.caption.copyWith(
+                            color: item.isSunday
+                                ? (widget.style?.sundayTextColor ??
+                                      colors.textPrimary)
+                                : colors.textSecondary,
+                            fontWeight: .w600,
+                          ),
                         ),
                       ),
                     ),
@@ -582,29 +800,32 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                 .toList(),
           ),
           SizedBox(height: spacing.xs),
-          // Days Grid
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisSpacing: 4.0,
-              crossAxisSpacing: 4.0,
+          // Days Grid (roving tabindex: cells excluded from Tab traversal)
+          ExcludeFocus(
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisSpacing: 4.0,
+                crossAxisSpacing: 4.0,
+                mainAxisExtent: cellHeight,
+              ),
+              itemCount: totalItems,
+              itemBuilder: (BuildContext context, int index) {
+                if (index < firstWeekdayOffset ||
+                    index >= firstWeekdayOffset + daysInMonth) {
+                  return const SizedBox.shrink();
+                }
+                final int day = index - firstWeekdayOffset + 1;
+                final DateTime date = DateTime(
+                  _activeDate.year,
+                  _activeDate.month,
+                  day,
+                );
+                return _buildDayCell(date, colors, typo, radius, presetTokens);
+              },
             ),
-            itemCount: totalItems,
-            itemBuilder: (BuildContext context, int index) {
-              if (index < firstWeekdayOffset ||
-                  index >= firstWeekdayOffset + daysInMonth) {
-                return const SizedBox.shrink();
-              }
-              final int day = index - firstWeekdayOffset + 1;
-              final DateTime date = DateTime(
-                _activeDate.year,
-                _activeDate.month,
-                day,
-              );
-              return _buildDayCell(date, colors, typo, radius, presetTokens);
-            },
           ),
         ],
       ),
@@ -677,8 +898,12 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
 
     final Border? border = isToday && !isHighlight
         ? .all(
-            color: widget.style?.todayBorderColor ?? colors.borderControl,
-            width: 1.0,
+            color:
+                widget.style?.todayBorderColor ??
+                presetTokens.resolveControlBorderColor(colors),
+            width: presetTokens.containerBorderWidth > 0
+                ? presetTokens.containerBorderWidth
+                : 1.0,
           )
         : null;
 
@@ -692,10 +917,7 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
         builder: (BuildContext context, JustInteractionState state) {
           return FocusIndicator(
             isFocused:
-                state.isFocusVisible ||
-                (isFocused &&
-                    _focusNode.hasPrimaryFocus &&
-                    FocusManager.instance.highlightMode == .traditional),
+                state.isFocusVisible || (isFocused && _isGridFocusVisible),
             borderRadius: cellBorderRadius,
             child: Container(
               decoration: BoxDecoration(
@@ -713,12 +935,18 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
                     : null,
               ),
               child: Center(
-                child: Text(
-                  '${date.day}',
-                  style: typo.bodySm.copyWith(
-                    color: cellTextColor,
-                    fontFeatures: const <FontFeature>[.tabularFigures()],
-                    fontWeight: isHighlight ? .w700 : (isToday ? .w600 : .w400),
+                child: FittedBox(
+                  fit: .scaleDown,
+                  child: Text(
+                    '${date.day}',
+                    maxLines: 1,
+                    style: typo.bodySm.copyWith(
+                      color: cellTextColor,
+                      fontFeatures: const <FontFeature>[.tabularFigures()],
+                      fontWeight: isHighlight
+                          ? .w700
+                          : (isToday ? .w600 : .w400),
+                    ),
                   ),
                 ),
               ),
@@ -729,68 +957,76 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
     );
   }
 
-  Widget _buildMonthView() {
+  Widget _buildMonthView(double textScale) {
+    final double optionHeight = (44.0 * textScale).clamp(44.0, 80.0);
     return KeyedSubtree(
       key: ValueKey<String>('month_view_${_activeDate.year}'),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 4,
-          mainAxisSpacing: 8.0,
-          crossAxisSpacing: 8.0,
-          childAspectRatio: 1.5,
-        ),
-        itemCount: 12,
-        itemBuilder: (BuildContext context, int index) {
-          final String monthName = widget.locale.shortMonthNames[index];
-          final bool isSelectedMonth = _activeDate.month == (index + 1);
+      child: ExcludeFocus(
+        child: GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: 8.0,
+            crossAxisSpacing: 8.0,
+            mainAxisExtent: optionHeight,
+          ),
+          itemCount: 12,
+          itemBuilder: (BuildContext context, int index) {
+            final String monthName = widget.locale.shortMonthNames[index];
+            final bool isSelectedMonth = _activeDate.month == (index + 1);
 
-          return _CalendarOption(
-            label: monthName,
-            selected: isSelectedMonth,
-            onTap: () {
-              setState(() {
-                _activeDate = DateTime(_activeDate.year, index + 1, 1);
-                _currentView = .day;
-              });
-            },
-          );
-        },
+            return _CalendarOption(
+              label: monthName,
+              selected: isSelectedMonth,
+              isKeyboardFocused: isSelectedMonth && _isGridFocusVisible,
+              onTap: () {
+                setState(() {
+                  _activeDate = DateTime(_activeDate.year, index + 1, 1);
+                  _currentView = .day;
+                });
+              },
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _buildYearView() {
-    final int startYear = _activeDate.year - 5;
+  Widget _buildYearView(double textScale) {
+    final int startYear = _yearPageStart;
+    final double optionHeight = (44.0 * textScale).clamp(44.0, 80.0);
 
     return KeyedSubtree(
       key: ValueKey<String>('year_view_$startYear'),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 4,
-          mainAxisSpacing: 8.0,
-          crossAxisSpacing: 8.0,
-          childAspectRatio: 1.5,
-        ),
-        itemCount: 12,
-        itemBuilder: (BuildContext context, int index) {
-          final int year = startYear + index;
-          final bool isSelectedYear = _activeDate.year == year;
+      child: ExcludeFocus(
+        child: GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: 8.0,
+            crossAxisSpacing: 8.0,
+            mainAxisExtent: optionHeight,
+          ),
+          itemCount: 12,
+          itemBuilder: (BuildContext context, int index) {
+            final int year = startYear + index;
+            final bool isSelectedYear = _activeDate.year == year;
 
-          return _CalendarOption(
-            label: '$year',
-            selected: isSelectedYear,
-            onTap: () {
-              setState(() {
-                _activeDate = DateTime(year, _activeDate.month, 1);
-                _currentView = .month;
-              });
-            },
-          );
-        },
+            return _CalendarOption(
+              label: '$year',
+              selected: isSelectedYear,
+              isKeyboardFocused: isSelectedYear && _isGridFocusVisible,
+              onTap: () {
+                setState(() {
+                  _activeDate = DateTime(year, _activeDate.month, 1);
+                  _currentView = .month;
+                });
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -800,6 +1036,7 @@ class const _CalendarOption({
   required final String label,
   required final bool selected,
   required final VoidCallback onTap,
+  final bool isKeyboardFocused = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -818,7 +1055,7 @@ class const _CalendarOption({
         onTap: onTap,
         builder: (BuildContext context, JustInteractionState state) {
           return FocusIndicator(
-            isFocused: state.isFocusVisible,
+            isFocused: state.isFocusVisible || isKeyboardFocused,
             borderRadius: borderRadius,
             child: Container(
               decoration: BoxDecoration(
@@ -827,7 +1064,12 @@ class const _CalendarOption({
                     : (state.isHovered ? colors.hoverFill : null),
                 borderRadius: borderRadius,
               ),
-              child: Center(child: Text(label, style: style)),
+              child: Center(
+                child: FittedBox(
+                  fit: .scaleDown,
+                  child: Text(label, maxLines: 1, style: style),
+                ),
+              ),
             ),
           );
         },

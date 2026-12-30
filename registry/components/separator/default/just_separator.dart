@@ -124,7 +124,10 @@ class JustSeparator extends StatelessWidget {
     if (resolvedDirection == .horizontal) {
       if (label == null) {
         return Padding(
-          padding: .only(left: resolvedIndent, right: resolvedEndIndent),
+          padding: EdgeInsetsDirectional.only(
+            start: resolvedIndent,
+            end: resolvedEndIndent,
+          ),
           child: SizedBox(
             width: width,
             height: height ?? resolvedThickness,
@@ -142,9 +145,9 @@ class JustSeparator extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Padding(
-                padding: .only(
-                  left: resolvedIndent,
-                  right: resolvedLabelPadding.left,
+                padding: EdgeInsetsDirectional.only(
+                  start: resolvedIndent,
+                  end: resolvedLabelPadding.left,
                 ),
                 child: Container(
                   height: resolvedThickness,
@@ -155,9 +158,9 @@ class JustSeparator extends StatelessWidget {
             Text(label!, style: resolvedLabelStyle),
             Expanded(
               child: Padding(
-                padding: .only(
-                  left: resolvedLabelPadding.right,
-                  right: resolvedEndIndent,
+                padding: EdgeInsetsDirectional.only(
+                  start: resolvedLabelPadding.right,
+                  end: resolvedEndIndent,
                 ),
                 child: Container(
                   height: resolvedThickness,

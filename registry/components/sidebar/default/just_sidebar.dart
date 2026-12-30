@@ -101,19 +101,19 @@ class const JustSidebar({
 class _JustSidebarState extends State<JustSidebar>
     with TickerProviderStateMixin {
   late final AnimationController _collapseController;
-  late final Animation<double> _collapseAnimation;
+  late final CurvedAnimation _collapseAnimation;
 
   @override
   void initState() {
     super.initState();
     _collapseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: JustMotionProfile.standard.normal,
       value: widget.isCollapsed ? 0.0 : 1.0,
     );
     _collapseAnimation = CurvedAnimation(
       parent: _collapseController,
-      curve: Curves.easeInOut,
+      curve: JustMotionProfile.standard.defaultCurve,
     );
   }
 
@@ -125,6 +125,7 @@ class _JustSidebarState extends State<JustSidebar>
       aspect: .animations,
     ).theme.animations.resolve(context);
     _collapseController.duration = animations.normal;
+    _collapseAnimation.curve = animations.defaultCurve;
   }
 
   @override
@@ -142,6 +143,7 @@ class _JustSidebarState extends State<JustSidebar>
 
   @override
   void dispose() {
+    _collapseAnimation.dispose();
     _collapseController.dispose();
     super.dispose();
   }
@@ -213,9 +215,12 @@ class _JustSidebarState extends State<JustSidebar>
           if (widget.header != null) ...<Widget>[
             ClipRect(
               child: Align(
-                alignment: .centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 heightFactor: 1.0,
-                child: SizedBox(height: 48.0, child: widget.header!),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48.0),
+                  child: widget.header!,
+                ),
               ),
             ),
             SizedBox(height: spacing.lg),
@@ -227,7 +232,10 @@ class _JustSidebarState extends State<JustSidebar>
           if (widget.footer != null) ...<Widget>[
             SizedBox(height: spacing.lg),
             ClipRect(
-              child: Align(alignment: .centerLeft, child: widget.footer!),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: widget.footer!,
+              ),
             ),
           ],
         ],
@@ -283,12 +291,15 @@ class _JustSidebarState extends State<JustSidebar>
             ? .zero
             : presetTokens.resolveBorderRadius(radius));
 
+    final bool isRtl = Directionality.of(context) == .rtl;
+    final BorderSide edgeBorder = BorderSide(
+      color: resolvedBorderColor,
+      width: presetTokens.containerBorderWidth,
+    );
     final Border borderStyle = widget.variant == .default_
         ? Border(
-            right: BorderSide(
-              color: resolvedBorderColor,
-              width: presetTokens.containerBorderWidth,
-            ),
+            left: isRtl ? edgeBorder : .none,
+            right: isRtl ? .none : edgeBorder,
           )
         : .all(
             color: resolvedBorderColor,
@@ -364,7 +375,7 @@ class const _JustSidebarFolder({
 class _JustSidebarFolderState extends State<_JustSidebarFolder>
     with SingleTickerProviderStateMixin {
   late final AnimationController _expandController;
-  late final Animation<double> _expandAnimation;
+  late final CurvedAnimation _expandAnimation;
   bool _isExpanded = false;
 
   @override
@@ -372,11 +383,11 @@ class _JustSidebarFolderState extends State<_JustSidebarFolder>
     super.initState();
     _expandController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: JustMotionProfile.standard.normal,
     );
     _expandAnimation = CurvedAnimation(
       parent: _expandController,
-      curve: Curves.easeInOut,
+      curve: JustMotionProfile.standard.defaultCurve,
     );
   }
 
@@ -388,10 +399,12 @@ class _JustSidebarFolderState extends State<_JustSidebarFolder>
       aspect: .animations,
     ).theme.animations.resolve(context);
     _expandController.duration = animations.normal;
+    _expandAnimation.curve = animations.defaultCurve;
   }
 
   @override
   void dispose() {
+    _expandAnimation.dispose();
     _expandController.dispose();
     super.dispose();
   }

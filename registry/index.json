@@ -35,16 +35,19 @@
           {
             "name": "just_button.dart",
             "path": "components/button/default/just_button.dart",
-            "checksum": "sha256:31e541d91cc5793397819844aa63c192d712611e23833ea83cc55db0ea6de022"
+            "checksum": "sha256:22e654ece335f77e1ad9caf22b5c75064fd883c4a23c8d0dc89941287c7c5323"
           },
           {
             "name": "just_icon_button.dart",
             "path": "components/button/default/just_icon_button.dart",
-            "checksum": "sha256:3204366741b40a2737241500f52f8281752bc71adf3e2a482d348bd337ff949e"
+            "checksum": "sha256:32c1e1094dcb8f25efdccda8ae2cace797362c03dfe9885a94a428c6798ceb53"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "icon-button",
@@ -64,11 +67,14 @@
           {
             "name": "just_icon_button.dart",
             "path": "components/button/default/just_icon_button.dart",
-            "checksum": "sha256:3204366741b40a2737241500f52f8281752bc71adf3e2a482d348bd337ff949e"
+            "checksum": "sha256:32c1e1094dcb8f25efdccda8ae2cace797362c03dfe9885a94a428c6798ceb53"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "input",
@@ -76,7 +82,10 @@
       "description": "Interactive text field component with dynamic label animations and form state bindings.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": ["_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -100,11 +109,14 @@
           {
             "name": "just_input.dart",
             "path": "components/input/default/just_input.dart",
-            "checksum": "sha256:813cd016d4878e27f0f1016d2df1f7ee9e46a42937e7f35fdba2c55f2ca450e6"
+            "checksum": "sha256:79fc61fcaed71451e77e0235c58ab2edf4d3ece01afb605ca98dc7dbafe9b049"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "badge",
@@ -112,7 +124,9 @@
       "description": "Tag indicator widget supporting outline states and animated pulsing dot halos.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -131,11 +145,14 @@
           {
             "name": "just_badge.dart",
             "path": "components/badge/default/just_badge.dart",
-            "checksum": "sha256:e567d5a476d213f1c81a7a18402f0bf5efc70e2d7bddade89f562d6ab294b918"
+            "checksum": "sha256:2015ce0b578a9c0c307ba7e05fae5967e716e09c508bbcf2959ffc95916a8d61"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "avatar",
@@ -143,7 +160,10 @@
       "description": "Image avatar with fallback initials generator and presence status indicators.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -162,16 +182,19 @@
           {
             "name": "just_avatar.dart",
             "path": "components/avatar/default/just_avatar.dart",
-            "checksum": "sha256:7a5507baa340212979ef5ad204f163af54ee9479c1a96cd8c308f8a46b9e8f30"
+            "checksum": "sha256:2c0991cc9f88aad5ae338e14d7c76d62c5472e14b2edd3167ac1af1064aefe19"
           },
           {
             "name": "just_avatar_group.dart",
             "path": "components/avatar/default/just_avatar_group.dart",
-            "checksum": "sha256:7fa7916ecd710eabc9f080ddcf4847ec1333c5e287ddd3acb3a7cdb95f67ce41"
+            "checksum": "sha256:5f4de6b13f56ae6e0422019930fec65ca71e31b73627699b90bd06be1425f94e"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "avatar-group",
@@ -179,18 +202,23 @@
       "description": "Avatar stack container displaying overlapping avatars with remainder counts. Requires base avatar component.",
       "category": "composite",
       "hidden": false,
-      "registryDependencies": ["avatar"],
+      "registryDependencies": [
+        "avatar"
+      ],
       "pubDependencies": {},
       "files": {
         "default": [
           {
             "name": "just_avatar_group.dart",
             "path": "components/avatar/default/just_avatar_group.dart",
-            "checksum": "sha256:7fa7916ecd710eabc9f080ddcf4847ec1333c5e287ddd3acb3a7cdb95f67ce41"
+            "checksum": "sha256:5f4de6b13f56ae6e0422019930fec65ca71e31b73627699b90bd06be1425f94e"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "checkbox",
@@ -198,7 +226,9 @@
       "description": "High-performance checkbox selection primitive supporting checked, unchecked, and mixed states.",
       "category": "selection",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -217,11 +247,14 @@
           {
             "name": "just_checkbox.dart",
             "path": "components/checkbox/default/just_checkbox.dart",
-            "checksum": "sha256:e717ca9d1f54d7ddec4c20af5ccb9dfbfcc7d95512038d9e75fb351212fb389d"
+            "checksum": "sha256:28e7ad93b1e056abe7398a21de6c7d58b97beb5783d56a78103e2a5393df9614"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "radio",
@@ -229,7 +262,9 @@
       "description": "High-performance radio button selection primitive with custom paint animations.",
       "category": "selection",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -248,16 +283,19 @@
           {
             "name": "just_radio.dart",
             "path": "components/radio/default/just_radio.dart",
-            "checksum": "sha256:ba114ae8709c85c065779aea31f132864d84f95734f3e7444e12cab641878e50"
+            "checksum": "sha256:4bfddaa742c371c65dcf986dc5063f26175f369c1174e15f9dcab75f5e640670"
           },
           {
             "name": "just_radio_group.dart",
             "path": "components/radio/default/just_radio_group.dart",
-            "checksum": "sha256:6c0ae0e027d865f765c55ea9a5a058c6b131a502a999b42f7f69a59961eee441"
+            "checksum": "sha256:1c07f82b60a60086d86f4c0cc2180328b3cbf5c9656cda0f6ccebfe00d1d8be1"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "radio-group",
@@ -265,18 +303,23 @@
       "description": "Radio button container laying out radio options in horizontal or vertical lists. Requires base radio component.",
       "category": "composite",
       "hidden": false,
-      "registryDependencies": ["radio"],
+      "registryDependencies": [
+        "radio"
+      ],
       "pubDependencies": {},
       "files": {
         "default": [
           {
             "name": "just_radio_group.dart",
             "path": "components/radio/default/just_radio_group.dart",
-            "checksum": "sha256:6c0ae0e027d865f765c55ea9a5a058c6b131a502a999b42f7f69a59961eee441"
+            "checksum": "sha256:1c07f82b60a60086d86f4c0cc2180328b3cbf5c9656cda0f6ccebfe00d1d8be1"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "switch",
@@ -284,7 +327,9 @@
       "description": "Premium animated toggle switch component with tap and horizontal drag gestures.",
       "category": "selection",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -303,11 +348,14 @@
           {
             "name": "just_switch.dart",
             "path": "components/switch/default/just_switch.dart",
-            "checksum": "sha256:d6437426046461a79f3108f3780c1d08b4d620418ca69ecd507abd5f56b3bb91"
+            "checksum": "sha256:db1bc1601c5e0de64410a800d04f905418569e3719d3027802dcf3a23df3e0af"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "card",
@@ -315,7 +363,10 @@
       "description": "Customizable content card supporting elevated, outlined, and filled states.",
       "category": "layout",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -334,11 +385,14 @@
           {
             "name": "just_card.dart",
             "path": "components/card/default/just_card.dart",
-            "checksum": "sha256:86153a0d176528f0ddc2a16c25b7ea96a7035b414da3a4cbe1bc38617c8a1150"
+            "checksum": "sha256:368e79167769fc421bc3a2d3a3a17868a012e5500f0885458c2aa7274946520d"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "separator",
@@ -365,11 +419,14 @@
           {
             "name": "just_separator.dart",
             "path": "components/separator/default/just_separator.dart",
-            "checksum": "sha256:5a1d214f37da74ca6c1e587bfe553614c35e18cc5dda907b744a49703dbec8db"
+            "checksum": "sha256:2e6246f31d604e99cbfeed1665a2ba3823f1e33af25e466ebf2eb7107358710e"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "scroll-area",
@@ -377,7 +434,10 @@
       "description": "Performance-optimized scroll viewport with custom scrollbars, fade edges, and scroll-to-top overlays.",
       "category": "layout",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -396,11 +456,14 @@
           {
             "name": "just_scroll_area.dart",
             "path": "components/scroll/default/just_scroll_area.dart",
-            "checksum": "sha256:5c432e434272809eee14cea435252da094f085f77c998febfc4a831b3c750964"
+            "checksum": "sha256:653da50548a718171674d51d41e53a45037872b90095967d19b1976b3abeb41f"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "resizable",
@@ -408,7 +471,9 @@
       "description": "Flexible resizable panel layout with isolated fraction drag math, keyboard navigation, and splitter handles.",
       "category": "layout",
       "hidden": false,
-      "registryDependencies": ["_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -420,7 +485,7 @@
           {
             "name": "just_resizable_theme.dart",
             "path": "components/resizable/just_resizable_theme.dart",
-            "checksum": "sha256:6c1b28c96000a53e75930826cf8e5caf27a331d89d67dc799ce53c953dda3ad9"
+            "checksum": "sha256:1488a5f6ad5d41f6a48fa5923f3d0433a207d19b0d99910597955d5eac8082f0"
           },
           {
             "name": "just_resizable_style.dart",
@@ -432,11 +497,14 @@
           {
             "name": "just_resizable.dart",
             "path": "components/resizable/default/just_resizable.dart",
-            "checksum": "sha256:0d03ebc404761444d2d77a387c297f10219a5c1a3fb45637918dce0c688fc9e4"
+            "checksum": "sha256:616feeddf30b246892e150d12b4bf15f260303899c99796c5395019cc469efca"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "carousel",
@@ -444,7 +512,10 @@
       "description": "Accessible and performant carousel with infinite looping, auto-scroll, interactive indicators, and smooth transitions.",
       "category": "layout",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -468,11 +539,14 @@
           {
             "name": "just_carousel.dart",
             "path": "components/carousel/default/just_carousel.dart",
-            "checksum": "sha256:42b3fa02ac8406c3b1cadd8ec975359b15198a35416b442f230cf5a72163f18f"
+            "checksum": "sha256:f929f20a1eb1c1e6aaf2c12d4f7e17416b8e5c694649c8fd74dbaabbd3575272"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "_shared_pressable",
@@ -488,11 +562,13 @@
           {
             "name": "_shared_pressable.dart",
             "path": "components/shared/default/_shared_pressable.dart",
-            "checksum": "sha256:5cd6a870bbc8a9fdf39ae103a6a82ca657fa27f0f931e3f8a5d7522b7282811f"
+            "checksum": "sha256:2afa41a7ea6be68961e333fb02a5f266be04cf15ac3f4e35d854edaf757e417c"
           }
         ]
       },
-      "supportedPresets": ["default"]
+      "supportedPresets": [
+        "default"
+      ]
     },
     {
       "name": "_shared_focus_indicator",
@@ -508,11 +584,13 @@
           {
             "name": "_shared_focus_indicator.dart",
             "path": "components/shared/default/_shared_focus_indicator.dart",
-            "checksum": "sha256:7ae778b09dc9c33bcea1a614283c250d36d84784116bbba8f045b91c6ae78129"
+            "checksum": "sha256:2b2731ba7cf750d7d65c571e81c53879042e40ab440642e4595dff78438549cb"
           }
         ]
       },
-      "supportedPresets": ["default"]
+      "supportedPresets": [
+        "default"
+      ]
     },
     {
       "name": "skeleton",
@@ -546,11 +624,14 @@
           {
             "name": "just_skeleton.dart",
             "path": "components/skeleton/default/just_skeleton.dart",
-            "checksum": "sha256:f5f8c5c47b042367e122416b8d846ed8c183225c743990b7290a690f23cd19e5"
+            "checksum": "sha256:7bad767f26a594ae379a648b42f2025cfe7a87c0dd68de5a3b16a2aa4bf86e94"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "slider",
@@ -558,7 +639,9 @@
       "description": "Accessible and performant slider component for single value and range selection.",
       "category": "form",
       "hidden": false,
-      "registryDependencies": ["_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -577,11 +660,14 @@
           {
             "name": "just_slider.dart",
             "path": "components/slider/default/just_slider.dart",
-            "checksum": "sha256:7491cb78f5a54810b2af629d22e46e1afa36d66b69d90cd22e15221e08eafa99"
+            "checksum": "sha256:e6df9eacd8508cf2d7ad2a7ec16835746b9393a89baa5da13f5da9b03d274346"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "_shared_progress_spinner",
@@ -601,7 +687,9 @@
           }
         ]
       },
-      "supportedPresets": ["default"]
+      "supportedPresets": [
+        "default"
+      ]
     },
     {
       "name": "breadcrumb",
@@ -609,7 +697,10 @@
       "description": "Premium text link layout breadcrumbs with collapsible middle items and custom overlay dropdown.",
       "category": "navigation",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -633,11 +724,14 @@
           {
             "name": "just_breadcrumb.dart",
             "path": "components/breadcrumb/default/just_breadcrumb.dart",
-            "checksum": "sha256:5fdd96c81a7eb037b7f0b4468e166385aa4f3035a7e2d2c62d8de25d68a697b9"
+            "checksum": "sha256:ffba7e0bd222d28dd850e8557bf17be37c0eaa45d0f2f5038582dc6ef47717c5"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "tabs",
@@ -645,7 +739,10 @@
       "description": "Tabs component supporting line, enclosed, pill, and vertical variants with lazy loading and keyboard navigation.",
       "category": "navigation",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -669,7 +766,7 @@
           {
             "name": "just_tabs.dart",
             "path": "components/tabs/default/just_tabs.dart",
-            "checksum": "sha256:d58caf1792084c1a6100b9e9a637cb3fa9d4f4dbc7f3ed7075470761081a9a36"
+            "checksum": "sha256:a1d66bf2f539de83399e013da04876c2f8c911214d8a0f65c856c2ac4ebdceb4"
           },
           {
             "name": "just_tab_indicator.dart",
@@ -678,7 +775,10 @@
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "bottom-nav",
@@ -686,7 +786,10 @@
       "description": "Navigation bar component supporting fixed, shifting, and floating layout structures.",
       "category": "navigation",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -710,11 +813,14 @@
           {
             "name": "just_bottom_nav.dart",
             "path": "components/bottom_nav/default/just_bottom_nav.dart",
-            "checksum": "sha256:006d767508d1cef5782ed8173f71fe99ee1c12e4d72ed092afe5710055bfc214"
+            "checksum": "sha256:0e401724e07999ef11966e25814594a329308615d36070946750c317dfa00a67"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "_shared_overlay_transition",
@@ -730,11 +836,13 @@
           {
             "name": "_shared_overlay_transition.dart",
             "path": "components/shared/default/_shared_overlay_transition.dart",
-            "checksum": "sha256:549ec5176eb7f04488c89de4e00104c10fae0cc39ce79d5448268522f893f1af"
+            "checksum": "sha256:ba44130a028675b599c82c087d83a4dc15618801ccea9aaa7fd30ac2daa02598"
           }
         ]
       },
-      "supportedPresets": ["default"]
+      "supportedPresets": [
+        "default"
+      ]
     },
     {
       "name": "_shared_tooltip_overlay",
@@ -743,7 +851,9 @@
       "category": "internal",
       "internal": true,
       "hidden": true,
-      "registryDependencies": ["tooltip"],
+      "registryDependencies": [
+        "tooltip"
+      ],
       "pubDependencies": {},
       "files": {
         "default": [
@@ -754,7 +864,9 @@
           }
         ]
       },
-      "supportedPresets": ["default"]
+      "supportedPresets": [
+        "default"
+      ]
     },
     {
       "name": "sidebar",
@@ -790,11 +902,14 @@
           {
             "name": "just_sidebar.dart",
             "path": "components/sidebar/default/just_sidebar.dart",
-            "checksum": "sha256:7a8037bbfc507df8eab8e668f63f1b80649386a54cfd8f2b2dc6219662a5587b"
+            "checksum": "sha256:50d90f4c27f124e53d8026f58cddd0d7b967fa233f5cad3a1af4968fbc6e433d"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "toast",
@@ -802,7 +917,9 @@
       "description": "Stacked/queued notification toasts with auto-dismiss, swipe-to-dismiss, and variant icons.",
       "category": "overlay",
       "hidden": false,
-      "registryDependencies": ["_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -826,11 +943,14 @@
           {
             "name": "just_toast.dart",
             "path": "components/toast/default/just_toast.dart",
-            "checksum": "sha256:d2e641de3fa224fd2a409bfe21bf606bb3f77ac28977758f3be7853d67e2ecfd"
+            "checksum": "sha256:a4a35b7f317389d6206ed411b4f179cfa2f4984b8f8fc62d2ab112fb66cef959"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "dialog",
@@ -862,11 +982,14 @@
           {
             "name": "just_dialog.dart",
             "path": "components/dialog/default/just_dialog.dart",
-            "checksum": "sha256:2f69495174ed98e9decb181c951ece0c9c2734317f612f22931f2dce85ce5ef8"
+            "checksum": "sha256:60e4ee060ad244191988005176fb40cf23a784f30fdfa703aa478050b8e9103f"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "sheet",
@@ -898,11 +1021,14 @@
           {
             "name": "just_sheet.dart",
             "path": "components/sheet/default/just_sheet.dart",
-            "checksum": "sha256:ef74b94a792c4fca9ade940902a16d86c8ad8bbefa4accde00d5c2a6c610d1ba"
+            "checksum": "sha256:e930bc524f205e78b921552191ae985bba843eff1177b5d4577ae7387e1f12ff"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "tooltip",
@@ -934,11 +1060,14 @@
           {
             "name": "just_tooltip.dart",
             "path": "components/tooltip/default/just_tooltip.dart",
-            "checksum": "sha256:d72194b45f5d1322b09296d96d375698c599471949ca058e2af3c847bffdfb95"
+            "checksum": "sha256:e469314882bffdcd869d45ad755e9b458acca7fcc08907045319e6a163aed206"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "select",
@@ -946,7 +1075,10 @@
       "description": "Dropdown select component with customizable overlay positioning and optional search filter.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -970,11 +1102,14 @@
           {
             "name": "just_select.dart",
             "path": "components/select/default/just_select.dart",
-            "checksum": "sha256:1d9c6bb187685f7b966ab67351d44636ac963708d11a870f8e47503b7c98af88"
+            "checksum": "sha256:cc3dd2f6568a990ca0bf8db3ded0252f84ba22d26b657cd12a2f6527769e03ba"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "progress",
@@ -1006,11 +1141,14 @@
           {
             "name": "just_progress.dart",
             "path": "components/progress/default/just_progress.dart",
-            "checksum": "sha256:ce4cb4429038c55ea6df48cd45144a130a49776b194fd7472c8157f4aede1787"
+            "checksum": "sha256:8bc8d341d50fb932b5b052e1825b9476f8737e4fc13cb92659c6c12ba1d52ed5"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "accordion",
@@ -1018,7 +1156,10 @@
       "description": "Expandable panel accordion with single-expand or multi-expand modes.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -1042,11 +1183,14 @@
           {
             "name": "just_accordion.dart",
             "path": "components/accordion/default/just_accordion.dart",
-            "checksum": "sha256:5cabf1b846d9fc4e489b36705e4b738b1e8f3ceab472ba2740e35a6eb8718c48"
+            "checksum": "sha256:6fb39027001717945f972b12fbfbfa6cc90e7f22dfd45ff52d7fa65a898789fd"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "toggle",
@@ -1054,7 +1198,10 @@
       "description": "Single toggle button and toggle groups for radio or checkbox behaviors.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -1078,16 +1225,19 @@
           {
             "name": "just_toggle.dart",
             "path": "components/toggle/default/just_toggle.dart",
-            "checksum": "sha256:23297177ba612926ea96502d425b6de1373abfeed2b3aeee6f1c73341bb51edc"
+            "checksum": "sha256:7c752abc71d73e3ba4b8ab062b029d280b9d49a43b5fff2c700725186d73ad76"
           },
           {
             "name": "just_toggle_group.dart",
             "path": "components/toggle/default/just_toggle_group.dart",
-            "checksum": "sha256:21a17fb617a3462b62e09cb59e44445412eb5832b1d7eabaa607d7fc2b599eca"
+            "checksum": "sha256:f9ff8e817784501e2bf651a291d53cd8b867364ccc9f6ae43801462cc709d123"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "table",
@@ -1095,7 +1245,10 @@
       "description": "Data table supporting sorting, selection, and sticky header.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": ["_shared_pressable", "_shared_focus_indicator"],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -1119,11 +1272,14 @@
           {
             "name": "just_table.dart",
             "path": "components/table/default/just_table.dart",
-            "checksum": "sha256:d0261ac951ad142de546482f2f35b5d18206515844fa352e49cb47ca8176a267"
+            "checksum": "sha256:8b32430cd02e283a65a3fac0a240fc4fa1e2e92e79359a373bebea747067fa5f"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "date-picker",
@@ -1161,16 +1317,19 @@
           {
             "name": "just_date_picker.dart",
             "path": "components/date_picker/default/just_date_picker.dart",
-            "checksum": "sha256:8fd6fb170d696c4e78f6c3b8c74fa9c6c85af04988dd2b6e0400858262469088"
+            "checksum": "sha256:28fe158d04541ce4c6c9d5bce5e6bb152619423ee5df6d48baa822dfc2172161"
           },
           {
             "name": "_date_picker_calendar.dart",
             "path": "components/date_picker/default/_date_picker_calendar.dart",
-            "checksum": "sha256:17fdf7ffa3a4f443a695d173a8b7d98c6948923c265d835747f5a517ec34ae4c"
+            "checksum": "sha256:b7dd44b1ffa125c1b6b69a1f73d5f766915fc6f6fe772e68b5a2d5bbc755509a"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "date-range-picker",
@@ -1178,18 +1337,25 @@
       "description": "Date range selection picker with quick presets (Today, Last 7 Days, etc.).",
       "category": "composite",
       "hidden": false,
-      "registryDependencies": ["date-picker", "_shared_pressable"],
+      "registryDependencies": [
+        "date-picker",
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "default": [
           {
             "name": "just_date_range_picker.dart",
             "path": "components/date_picker/default/just_date_range_picker.dart",
-            "checksum": "sha256:c5cdd62ac768119116629f7962539066dd37c20f052f74b8c81f6a7fbb6af949"
+            "checksum": "sha256:4e7dd63140309a5807986380717b2a38b489b0593a62d47885f11532c004d40e"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     },
     {
       "name": "time-picker",
@@ -1197,7 +1363,10 @@
       "description": "Full-featured clock time picker with dial, spinner, and direct numeric input modes.",
       "category": "composite",
       "hidden": false,
-      "dependencies": ["button", "input"],
+      "dependencies": [
+        "button",
+        "input"
+      ],
       "registryDependencies": [
         "button",
         "input",
@@ -1230,27 +1399,33 @@
           {
             "name": "just_time_picker.dart",
             "path": "components/time_picker/default/just_time_picker.dart",
-            "checksum": "sha256:5173e426abc629668271d949d2eb9ccbb018d7223f547618f5bb34e28426ede4"
+            "checksum": "sha256:2ef3787e9cdb083f5b89b5b424c3959d184417680082856b7415a334d5f776b1"
           },
           {
             "name": "_time_picker_dial.dart",
             "path": "components/time_picker/default/_time_picker_dial.dart",
-            "checksum": "sha256:5c684d6aaf60efc1ae0c6da292049a3e90923d63038423de1f67667888b918e1"
+            "checksum": "sha256:5a9072fbb02c93aa66faf4889876a91291ae5a146445693be4eb9457b741f95c"
           },
           {
             "name": "_time_picker_spinner.dart",
             "path": "components/time_picker/default/_time_picker_spinner.dart",
-            "checksum": "sha256:5e3d210e783f497659b5f6177ffe1e24df96aa52ba7b6390b66bcb3ce092e712"
+            "checksum": "sha256:ba97aa86cb66616501c0ce4c2b94434876d5072cd1e25ad6c321d5f97ee33b29"
           },
           {
             "name": "_time_picker_input.dart",
             "path": "components/time_picker/default/_time_picker_input.dart",
-            "checksum": "sha256:56639b73136fc74d2ac9f42db8ecb8caaa6d124a781b20a0df8f394b881641c2"
+            "checksum": "sha256:eafe876f4fd3a5142d6726b84a25a6d5ec6ab29c4d9e924746ba9f90e0825d67"
           }
         ]
       },
-      "supportedPresets": ["default", "neobrutalism"]
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ]
     }
   ],
-  "presets": ["default", "neobrutalism"]
+  "presets": [
+    "default",
+    "neobrutalism"
+  ]
 }
