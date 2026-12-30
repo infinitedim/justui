@@ -11,8 +11,7 @@ description: "\u4f7f\u7528 CLI \u7ba1\u7406\u672c\u5730\u7ec4\u4ef6\u7248\u672c\
     '\u6b63\u5728\u5347\u7ea7\u57fa\u4e8e\u79cd\u5b50\u989c\u8272\u7684\u4e3b\u9898\uff1f'
   }
 >
-  在检查单个组件更新前，请先按照[迁移到
-  Ink and
+  在检查单个组件更新前，请先按照[迁移到 Ink and
   Paper](./migrate-ink-and-paper)完成主题迁移。
 </Callout>
 
@@ -48,10 +47,8 @@ description: "\u4f7f\u7528 CLI \u7ba1\u7406\u672c\u5730\u7ec4\u4ef6\u7248\u672c\
   type="warn"
   title={'Overwrite \u4f1a\u6e05\u9664\u672c\u5730\u4fee\u6539'}
 >
-  在交互提示中选择
-  **Overwrite**，或在 `justui diff` 中传入
-  `--accept`，都会直接替换本地修改而不进行合并。更新前请先查看差异或提交到
-  git。
+  在交互提示中选择 **Overwrite**，或在 `justui diff` 中传入
+  `--accept`，都会直接替换本地修改而不进行合并。更新前请先查看差异或提交到 git。
 </Callout>
 
 ## CLI 命令
@@ -86,25 +83,11 @@ justui update
 ```
 
 <Steps>
-  <Step>
-    读取 `justui.config.yaml`
-    以定位你的 `components_dir`。
-  </Step>
-  <Step>
-    扫描已安装的组件文件并解析顶部的
-    `justui-meta` 注释行。
-  </Step>
-  <Step>
-    请求注册表，将本地记录的
-    `registry`
-    哈希与最新远程版本对比。
-  </Step>
-  <Step>
-    生成过时组件列表。
-  </Step>
-  <Step>
-    输出汇总表格，并在下载文件和重写导入前请求确认。
-  </Step>
+  <Step>读取 `justui.config.yaml` 以定位你的 `components_dir`。</Step>
+  <Step>扫描已安装的组件文件并解析顶部的 `justui-meta` 注释行。</Step>
+  <Step>请求注册表，将本地记录的 `registry` 哈希与最新远程版本对比。</Step>
+  <Step>生成过时组件列表。</Step>
+  <Step>输出汇总表格，并在下载文件和重写导入前请求确认。</Step>
 </Steps>
 
 ## 相关指南

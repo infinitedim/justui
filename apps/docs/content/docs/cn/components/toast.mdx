@@ -1,6 +1,6 @@
 ---
 title: 轻提示 (Toast)
-description: "临时、非侵入式的悬浮通知，通过命令式方式显示，用于向用户传达系统事件或反馈。"
+description: '临时、非侵入式的悬浮通知，通过命令式方式显示，用于向用户传达系统事件或反馈。'
 ---
 
 ## 安装
@@ -138,46 +138,46 @@ Widget buildInlineToast(BuildContext context) {
 
 ### JustToastController
 
-| 属性    | 数据类型 | 默认值     | 说明                                                                                                                                                                                                                   |
-| :------------------ | :------------------------------- | :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `behavior`          | `ToastBehavior`                  | `ToastBehavior.stacked`      | 决定同时存在多条 Toast 时的展示方式：`.stacked`（堆叠）或 `.queue`（队列）。 |
-| `limit`             | `int?`                           | `3`                          | 屏幕上同时显示的 Toast 最大数量，超出的 Toast 将进入队列等待。                     |
-| `position`          | `ToastPosition`                  | `ToastPosition.bottomCenter` | 视口锚点位置：`.topLeft`、`.topCenter`、`.topRight`、`.bottomLeft`、`.bottomCenter`、`.bottomRight`。                                                |
-| `enableDragDismiss` | `bool`                           | `true`                       | 允许用户水平滑动 Toast 来关闭它。                                                                                                                    |
+| 属性                | 数据类型        | 默认值                       | 说明                                                                                                  |
+| :------------------ | :-------------- | :--------------------------- | :---------------------------------------------------------------------------------------------------- |
+| `behavior`          | `ToastBehavior` | `ToastBehavior.stacked`      | 决定同时存在多条 Toast 时的展示方式：`.stacked`（堆叠）或 `.queue`（队列）。                          |
+| `limit`             | `int?`          | `3`                          | 屏幕上同时显示的 Toast 最大数量，超出的 Toast 将进入队列等待。                                        |
+| `position`          | `ToastPosition` | `ToastPosition.bottomCenter` | 视口锚点位置：`.topLeft`、`.topCenter`、`.topRight`、`.bottomLeft`、`.bottomCenter`、`.bottomRight`。 |
+| `enableDragDismiss` | `bool`          | `true`                       | 允许用户水平滑动 Toast 来关闭它。                                                                     |
 
 ### show() 方法
 
 `context.justToast.show(...)` 接受以下参数：
 
-| 参数      | 数据类型 | 默认值 | 说明                                                                                                                                                                                                                                        |
-| :-------------------- | :------------------------------- | :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `message`             | `String`                         | _必填_       | 通知中显示的主标题或消息文本。                                                                                                                                |
-| `description`         | `String?`                        | `null`                   | 渲染在 `message` 下方的可选次级描述文本。                                                                                                                     |
-| `variant`             | `ToastVariant`                   | `ToastVariant.info`      | 状态和图标变体。`.info` 使用中性色；`.success`、`.warning` 和 `.error` 使用各自的状态颜色。 |
-| `duration`            | `Duration`                       | `Duration(seconds: 3)`   | Toast 自动淡出消失前的持续时间。                                                                                                                                          |
-| `style`               | `JustToastStyle?`                | `null`                   | 单实例样式覆盖（内边距、borderColor、borderWidth、颜色、阴影）。                                                          |
-| `icon`                | `Widget?`                        | `null`                   | 放置在消息文本前方的前置 Widget（通常为状态图标）。                                                                 |
-| `action`              | `Widget?`                        | `null`                   | 放置在末尾的自定义操作控件 Widget（通常为文本按钮）。                                                         |
-| `onDismissed`         | `VoidCallback?`                  | `null`                   | Toast 完成退场过渡动画后立即触发的回调。                                                                                                          |
-| `animationController` | `AnimationController?`           | `null`                   | 覆盖默认的入场和退场过渡时间线。                                                                                                                        |
-| `animationBuilder`    | `JustOverlayAnimationBuilder?`   | `null`                   | 自定义布局动画过渡。                                                                                                                                                                        |
+| 参数                  | 数据类型                       | 默认值                 | 说明                                                                                        |
+| :-------------------- | :----------------------------- | :--------------------- | :------------------------------------------------------------------------------------------ |
+| `message`             | `String`                       | _必填_                 | 通知中显示的主标题或消息文本。                                                              |
+| `description`         | `String?`                      | `null`                 | 渲染在 `message` 下方的可选次级描述文本。                                                   |
+| `variant`             | `ToastVariant`                 | `ToastVariant.info`    | 状态和图标变体。`.info` 使用中性色；`.success`、`.warning` 和 `.error` 使用各自的状态颜色。 |
+| `duration`            | `Duration`                     | `Duration(seconds: 3)` | Toast 自动淡出消失前的持续时间。                                                            |
+| `style`               | `JustToastStyle?`              | `null`                 | 单实例样式覆盖（内边距、borderColor、borderWidth、颜色、阴影）。                            |
+| `icon`                | `Widget?`                      | `null`                 | 放置在消息文本前方的前置 Widget（通常为状态图标）。                                         |
+| `action`              | `Widget?`                      | `null`                 | 放置在末尾的自定义操作控件 Widget（通常为文本按钮）。                                       |
+| `onDismissed`         | `VoidCallback?`                | `null`                 | Toast 完成退场过渡动画后立即触发的回调。                                                    |
+| `animationController` | `AnimationController?`         | `null`                 | 覆盖默认的入场和退场过渡时间线。                                                            |
+| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                 | 自定义布局动画过渡。                                                                        |
 
 ### JustToastSurface
 
 `JustToastSurface(...)` 用于内联渲染，接受以下属性：
 
-| 属性       | 数据类型 | 默认值 | 说明                                                                                                                                                                                                            |
-| :--------------------- | :------------------------------- | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `message`              | `String`                         | _必填_       | Toast 卡片中显示的主消息文本。                                                                                                                      |
-| `description`          | `String?`                        | `null`                   | 渲染在 `message` 下方的可选次级描述文本。                                                                                         |
-| `variant`              | `ToastVariant`                   | `.info`                  | 语义颜色和图标变体：`.info`、`.success`、`.warning`、`.error`。                                                                         |
-| `style`                | `JustToastStyle?`                | `null`                   | 单实例样式覆盖，包括 `borderColor`、`borderWidth` 和 `shadows`。                                                                              |
-| `descriptionTextStyle` | `TextStyle?`                     | `null`                   | 次级 `description` 行的自定义文本样式。                                                                                                             |
-| `icon`                 | `Widget?`                        | `null`                   | 覆盖变体默认图标的可选自定义前置图标。                                                                    |
-| `action`               | `Widget?`                        | `null`                   | 可选的末尾操作控件 Widget（例如紧凑按钮）。                                                                     |
-| `onDismiss`            | `VoidCallback?`                  | `null`                   | 点击关闭按钮时调用的回调。                                                                                                                    |
-| `showCloseButton`      | `bool`                           | `true`                   | 当 `action` 为 `null` 时是否渲染默认关闭按钮。                                                                                          |
-| `liveRegion`           | `bool`                           | `false`                  | 启用语义实时区域（live region）包装器，用于动态屏幕阅读器更新。 |
+| 属性                   | 数据类型          | 默认值  | 说明                                                             |
+| :--------------------- | :---------------- | :------ | :--------------------------------------------------------------- |
+| `message`              | `String`          | _必填_  | Toast 卡片中显示的主消息文本。                                   |
+| `description`          | `String?`         | `null`  | 渲染在 `message` 下方的可选次级描述文本。                        |
+| `variant`              | `ToastVariant`    | `.info` | 语义颜色和图标变体：`.info`、`.success`、`.warning`、`.error`。  |
+| `style`                | `JustToastStyle?` | `null`  | 单实例样式覆盖，包括 `borderColor`、`borderWidth` 和 `shadows`。 |
+| `descriptionTextStyle` | `TextStyle?`      | `null`  | 次级 `description` 行的自定义文本样式。                          |
+| `icon`                 | `Widget?`         | `null`  | 覆盖变体默认图标的可选自定义前置图标。                           |
+| `action`               | `Widget?`         | `null`  | 可选的末尾操作控件 Widget（例如紧凑按钮）。                      |
+| `onDismiss`            | `VoidCallback?`   | `null`  | 点击关闭按钮时调用的回调。                                       |
+| `showCloseButton`      | `bool`            | `true`  | 当 `action` 为 `null` 时是否渲染默认关闭按钮。                   |
+| `liveRegion`           | `bool`            | `false` | 启用语义实时区域（live region）包装器，用于动态屏幕阅读器更新。  |
 
 ---
 

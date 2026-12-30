@@ -1,6 +1,6 @@
 ---
 title: 文字提示 (Tooltip)
-description: "声明式的悬停/手势弹出提示 Widget，在触发时显示简短说明或辅助标签。"
+description: '声明式的悬停/手势弹出提示 Widget，在触发时显示简短说明或辅助标签。'
 ---
 
 ## 安装
@@ -96,27 +96,27 @@ Widget buildInlineTooltipBubble(BuildContext context) {
 
 ### JustTooltip
 
-| 属性      | 数据类型                            | 默认值      | 说明                                                                                                                                                                                         |
-| :-------------------- | :---------------------------------------------------------- | :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `message`             | `String`                                                    | _必填_            | 悬浮气泡内部显示的文本字符串内容。                                                                 |
-| `child`               | `Widget`                                                    | _必填_            | 悬停或按压时触发提示浮层的目标 Widget。                                                                  |
-| `position`            | `TooltipPosition`                                           | `TooltipPosition.auto`        | 相对于目标的对齐位置：`.top`、`.bottom`、`.left`、`.right`、`.auto`。                                    |
-| `triggerOnHover`      | `bool`                                                      | `true`                        | 如果为 `true`，鼠标悬停事件将触发提示显示。                                                  |
-| `triggerOnLongPress`  | `bool`                                                      | `true`                        | 如果为 `true`，触屏长按手势将触发提示显示。                                                  |
-| `showDelay`           | `Duration`                                                  | `Duration.zero`               | 检测到触发事件后，显示提示气泡前等待的时长。                         |
-| `hideDelay`           | `Duration`                                                  | `Duration(milliseconds: 150)` | 触发事件结束后，隐藏提示气泡前等待的时长。                                 |
-| `style`               | `JustTooltipStyle?`                                         | `null`                        | 单实例样式覆盖（内边距、边框、颜色、maxWidth、阴影等）。 |
-| `animationController` | `AnimationController?`                                      | `null`                        | 自定义动画控制器覆盖。                                                                                                                 |
-| `animationBuilder`    | `Widget Function(BuildContext, Animation<double>, Widget)?` | `null`                        | 自定义 Widget 构建器，用于定义入场和退场过渡动画。                         |
+| 属性                  | 数据类型                                                    | 默认值                        | 说明                                                                  |
+| :-------------------- | :---------------------------------------------------------- | :---------------------------- | :-------------------------------------------------------------------- |
+| `message`             | `String`                                                    | _必填_                        | 悬浮气泡内部显示的文本字符串内容。                                    |
+| `child`               | `Widget`                                                    | _必填_                        | 悬停或按压时触发提示浮层的目标 Widget。                               |
+| `position`            | `TooltipPosition`                                           | `TooltipPosition.auto`        | 相对于目标的对齐位置：`.top`、`.bottom`、`.left`、`.right`、`.auto`。 |
+| `triggerOnHover`      | `bool`                                                      | `true`                        | 如果为 `true`，鼠标悬停事件将触发提示显示。                           |
+| `triggerOnLongPress`  | `bool`                                                      | `true`                        | 如果为 `true`，触屏长按手势将触发提示显示。                           |
+| `showDelay`           | `Duration`                                                  | `Duration.zero`               | 检测到触发事件后，显示提示气泡前等待的时长。                          |
+| `hideDelay`           | `Duration`                                                  | `Duration(milliseconds: 150)` | 触发事件结束后，隐藏提示气泡前等待的时长。                            |
+| `style`               | `JustTooltipStyle?`                                         | `null`                        | 单实例样式覆盖（内边距、边框、颜色、maxWidth、阴影等）。              |
+| `animationController` | `AnimationController?`                                      | `null`                        | 自定义动画控制器覆盖。                                                |
+| `animationBuilder`    | `Widget Function(BuildContext, Animation<double>, Widget)?` | `null`                        | 自定义 Widget 构建器，用于定义入场和退场过渡动画。                    |
 
 ### JustTooltipBubble
 
 `JustTooltipBubble(...)` 用于内联渲染，接受以下属性：
 
-| 属性 | 数据类型 | 默认值 | 说明                                                                                                                                                                |
-| :--------------- | :------------------------------- | :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `message`        | `String`                         | _必填_       | 渲染在提示气泡内部的文本字符串。                                                |
-| `style`          | `JustTooltipStyle?`              | `null`                   | 单实例样式覆盖，包括 `maxWidth`、`borderColor`、`borderWidth`、`padding`、`shadows`。 |
+| 属性      | 数据类型            | 默认值 | 说明                                                                                  |
+| :-------- | :------------------ | :----- | :------------------------------------------------------------------------------------ |
+| `message` | `String`            | _必填_ | 渲染在提示气泡内部的文本字符串。                                                      |
+| `style`   | `JustTooltipStyle?` | `null` | 单实例样式覆盖，包括 `maxWidth`、`borderColor`、`borderWidth`、`padding`、`shadows`。 |
 
 ---
 

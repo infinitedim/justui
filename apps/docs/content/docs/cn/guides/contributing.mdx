@@ -7,16 +7,16 @@ JustUI 是一个采用 shadcn 风格分发的多语言 monorepo：Rust CLI 会�
 
 ## Monorepo 结构
 
-| 路径  | 技术栈                        | 职责                                                                                                                                 |
-| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/tokens` | Dart                                            | 令牌、OKLCH/HSLuv 色彩引擎、动效与排版 (`just_ui_tokens`)          |
-| `packages/core`   | Flutter                                         | 主题引擎与组件 (`just_ui_core`)                                                                        |
-| `packages/cli`    | Rust                                            | `justui` CLI：init、add、diff、update、preset、create、doctor、upgrade                           |
-| `registry/`       | JSON + Dart                                     | 供 CLI 使用的生成 registry                                                                                   |
-| `apps/docs`       | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | 文档站点与落地页                                                                                 |
-| `apps/showcase`   | Flutter (Wasm)                                  | 用于实时组件预览的多视图嵌入桥接应用 |
-| `apps/sandbox`    | Flutter                                         | CLI 输出结果的生成式验证应用                                             |
-| `tools/`          | Dart, Bash                                      | 令牌生成器、registry 校验和与 changeset 检查                             |
+| 路径              | 技术栈                                          | 职责                                                                   |
+| ----------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `packages/tokens` | Dart                                            | 令牌、OKLCH/HSLuv 色彩引擎、动效与排版 (`just_ui_tokens`)              |
+| `packages/core`   | Flutter                                         | 主题引擎与组件 (`just_ui_core`)                                        |
+| `packages/cli`    | Rust                                            | `justui` CLI：init、add、diff、update、preset、create、doctor、upgrade |
+| `registry/`       | JSON + Dart                                     | 供 CLI 使用的生成 registry                                             |
+| `apps/docs`       | Next.js 16, React 19, Fumadocs, Tailwind 4, Bun | 文档站点与落地页                                                       |
+| `apps/showcase`   | Flutter (Wasm)                                  | 用于实时组件预览的多视图嵌入桥接应用                                   |
+| `apps/sandbox`    | Flutter                                         | CLI 输出结果的生成式验证应用                                           |
+| `tools/`          | Dart, Bash                                      | 令牌生成器、registry 校验和与 changeset 检查                           |
 
 ## 工具链版本
 
@@ -32,12 +32,9 @@ JustUI 是一个采用 shadcn 风格分发的多语言 monorepo：Rust CLI 会�
   type="warn"
   title={'\u4f1a\u7834\u574f CLI \u7684\u6838\u5fc3\u4e0d\u53d8\u91cf'}
 >
-  请勿删除或重命名
-  `packages/core/lib/src/theme/theme_data_material.dart` 中的 `//
-  CLI:REGISTER_EXTENSIONS`，请勿从
-  `packages/core/lib/just_ui_core.dart`
-  导出组件文件，也不要手动编辑
-  `registry/` 下的文件。CLI
+  请勿删除或重命名 `packages/core/lib/src/theme/theme_data_material.dart` 中的
+  `// CLI:REGISTER_EXTENSIONS`，请勿从 `packages/core/lib/just_ui_core.dart`
+  导出组件文件，也不要手动编辑 `registry/` 下的文件。CLI
   依赖这些边界来正确复制和注册独立组件。
 </Callout>
 

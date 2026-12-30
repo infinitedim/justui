@@ -25,11 +25,11 @@ final JustThemeData darkTheme = JustThemeData.inkAndPaper(
 
 ## 如何读取主题 [#4-主题读取指南build-与-callback-的区别]
 
-| 位置 | API                   | 主题变化时                 |
-| ---------------- | --------------------- | -------------------------------------------------------- |
-| `build`          | `context.justColors`  | 颜色变化时重建 |
-| `build`          | `context.justSpacing` | 间距变化时重建 |
-| `onPressed`      | `context.readTheme()` | 点击时读取一次 |
+| 位置        | API                   | 主题变化时     |
+| ----------- | --------------------- | -------------- |
+| `build`     | `context.justColors`  | 颜色变化时重建 |
+| `build`     | `context.justSpacing` | 间距变化时重建 |
+| `onPressed` | `context.readTheme()` | 点击时读取一次 |
 
 ### 在 `build` 方法内部（注册重建）
 

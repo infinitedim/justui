@@ -1,6 +1,6 @@
 ---
 title: 对话框 (Dialog)
-description: "通过 JustDialogController 命令式展示的模态浮层面板，用于吸引用户注意或确认操作。"
+description: '通过 JustDialogController 命令式展示的模态浮层面板，用于吸引用户注意或确认操作。'
 ---
 
 ## 安装
@@ -199,26 +199,26 @@ Widget buildInlineDialogCard(BuildContext context) {
 
 `context.justDialog.show<T>(...)` 接收以下参数：
 
-| 参数      | 数据类型 | 默认值 | 说明                                                                                                                                                                                                                                       |
-| :-------------------- | :------------------------------- | :----------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content`             | `Widget`                         | _必填_       | 对话框主体内容 Widget 树。                                                                                                                                                                       |
-| `position`            | `DialogPosition`                 | `DialogPosition.center`  | 对话框在屏幕上的位置：`.center`、`.bottom`、`.top`。                                                                                                               |
-| `barrierDismissable`  | `bool`                           | `true`                   | 若为 `true`，点击半透明背景遮罩将自动关闭对话框。                                                                        |
-| `barrierColor`        | `Color?`                         | `null`                   | 覆盖默认的半透明背景遮罩颜色。                                                                                                                               |
-| `style`               | `JustDialogStyle?`               | `null`                   | 单例样式直接覆盖（最大高度、宽度、内边距、borderColor、borderWidth、阴影等）。 |
-| `animationController` | `AnimationController?`           | `null`                   | 覆盖默认的进入与退出过渡时间线。                                                                                                                       |
-| `animationBuilder`    | `JustOverlayAnimationBuilder?`   | `null`                   | 自定义布局动画过渡效果。                                                                                                                                                       |
+| 参数                  | 数据类型                       | 默认值                  | 说明                                                                           |
+| :-------------------- | :----------------------------- | :---------------------- | :----------------------------------------------------------------------------- |
+| `content`             | `Widget`                       | _必填_                  | 对话框主体内容 Widget 树。                                                     |
+| `position`            | `DialogPosition`               | `DialogPosition.center` | 对话框在屏幕上的位置：`.center`、`.bottom`、`.top`。                           |
+| `barrierDismissable`  | `bool`                         | `true`                  | 若为 `true`，点击半透明背景遮罩将自动关闭对话框。                              |
+| `barrierColor`        | `Color?`                       | `null`                  | 覆盖默认的半透明背景遮罩颜色。                                                 |
+| `style`               | `JustDialogStyle?`             | `null`                  | 单例样式直接覆盖（最大高度、宽度、内边距、borderColor、borderWidth、阴影等）。 |
+| `animationController` | `AnimationController?`         | `null`                  | 覆盖默认的进入与退出过渡时间线。                                               |
+| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                  | 自定义布局动画过渡效果。                                                       |
 
 ### JustDialogSurface
 
 `JustDialogSurface(...)` 在内联渲染时接收以下属性：
 
-| 属性 | 数据类型 | 默认值 | 说明                                                                                                                                                                                                                                    |
-| :--------------- | :------------------------------- | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `child`          | `Widget`                         | _必填_       | 对话框主体内容 Widget 树。                                                                                                                                                                    |
-| `position`       | `DialogPosition`                 | `.center`                | 表面定位模式（`.center`、`.bottom`、`.top`）；`.bottom` 会渲染顶部拖拽指示条。                                  |
-| `style`          | `JustDialogStyle?`               | `null`                   | 单例样式覆盖，包括 `borderColor`、`borderWidth`、`padding` 与 `shadows`。                                                                                             |
-| `useSafeArea`    | `bool`                           | `false`                  | 设为 `true` 时，使用方向性 `SafeArea`（`.top`/`.bottom` 对应 `top`/`bottom`）包裹表面容器内的内容。 |
+| 属性          | 数据类型           | 默认值    | 说明                                                                                                |
+| :------------ | :----------------- | :-------- | :-------------------------------------------------------------------------------------------------- |
+| `child`       | `Widget`           | _必填_    | 对话框主体内容 Widget 树。                                                                          |
+| `position`    | `DialogPosition`   | `.center` | 表面定位模式（`.center`、`.bottom`、`.top`）；`.bottom` 会渲染顶部拖拽指示条。                      |
+| `style`       | `JustDialogStyle?` | `null`    | 单例样式覆盖，包括 `borderColor`、`borderWidth`、`padding` 与 `shadows`。                           |
+| `useSafeArea` | `bool`             | `false`   | 设为 `true` 时，使用方向性 `SafeArea`（`.top`/`.bottom` 对应 `top`/`bottom`）包裹表面容器内的内容。 |
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: 轮播 (Carousel)
-description: "高性能、触控友好的轮播滑块组件，支持虚拟无限循环、自动滚动和可定制指示器。"
+description: '高性能、触控友好的轮播滑块组件，支持虚拟无限循环、自动滚动和可定制指示器。'
 ---
 
 ## 添加到你的项目
@@ -94,17 +94,17 @@ Widget buildAdvancedCarousel(BuildContext context) {
 
 ### JustCarousel
 
-| 属性   | 数据类型 | 默认值 | 说明                                                                                                                                                                                                                       |
-| :----------------- | :------------------------------- | :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `children`         | `List<Widget>`                   | _必填_       | 在轮播中渲染的幻灯片组件列表。                                                                                                               |
-| `controller`       | `JustCarouselController?`        | `null`                   | 用于编程式导航与监听索引更新的控制器。                                                                               |
-| `orientation`      | `Axis`                           | `Axis.horizontal`        | 幻灯片滚动方向（`Axis.horizontal` 或 `Axis.vertical`）。                                                                                                             |
-| `loop`             | `bool`                           | `true`                   | 是否无限循环播放幻灯片。当项目数量为 1 个或更少时禁用。                    |
-| `viewportFraction` | `double`                         | `1.0`                    | 每个项目占据可见视口宽度的比例（例如设为 0.85 可露出相邻项）。 |
-| `initialPage`      | `int`                            | `0`                      | 挂载时默认显示的初始幻灯片索引。                                                                                                       |
-| `autoScroll`       | `Duration?`                      | `null`                   | 自动切换的间隔时间。用户交互时会自动暂停。                                                               |
-| `showArrows`       | `bool?`                          | `null`                   | 显式展示或隐藏桌面端的上一页/下一页导航按钮。                                                      |
-| `onPageChanged`    | `ValueChanged<int>?`             | `null`                   | 每当激活幻灯片索引发生变化时执行的回调函数。                                                       |
+| 属性               | 数据类型                  | 默认值            | 说明                                                           |
+| :----------------- | :------------------------ | :---------------- | :------------------------------------------------------------- |
+| `children`         | `List<Widget>`            | _必填_            | 在轮播中渲染的幻灯片组件列表。                                 |
+| `controller`       | `JustCarouselController?` | `null`            | 用于编程式导航与监听索引更新的控制器。                         |
+| `orientation`      | `Axis`                    | `Axis.horizontal` | 幻灯片滚动方向（`Axis.horizontal` 或 `Axis.vertical`）。       |
+| `loop`             | `bool`                    | `true`            | 是否无限循环播放幻灯片。当项目数量为 1 个或更少时禁用。        |
+| `viewportFraction` | `double`                  | `1.0`             | 每个项目占据可见视口宽度的比例（例如设为 0.85 可露出相邻项）。 |
+| `initialPage`      | `int`                     | `0`               | 挂载时默认显示的初始幻灯片索引。                               |
+| `autoScroll`       | `Duration?`               | `null`            | 自动切换的间隔时间。用户交互时会自动暂停。                     |
+| `showArrows`       | `bool?`                   | `null`            | 显式展示或隐藏桌面端的上一页/下一页导航按钮。                  |
+| `onPageChanged`    | `ValueChanged<int>?`      | `null`            | 每当激活幻灯片索引发生变化时执行的回调函数。                   |
 
 ---
 

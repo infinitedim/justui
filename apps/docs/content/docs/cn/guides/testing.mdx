@@ -68,9 +68,9 @@ void main() {
 
 `Color{:dart}` 上的 `JustColorAccessibility{:dart}` 扩展为单元测试提供三个辅助方法：
 
-| 方法             | 签名                                                              | 阈值                                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `contrastRatioWith{:dart}`   | `double contrastRatioWith(Color other){:dart}`                                | 返回 `1.0` 到 `21.0`                                                           |
+| 方法                         | 签名                                                                          | 阈值                                       |
+| ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------ |
+| `contrastRatioWith{:dart}`   | `double contrastRatioWith(Color other){:dart}`                                | 返回 `1.0` 到 `21.0`                       |
 | `isAccessibleWith{:dart}`    | `bool isAccessibleWith(Color other, {bool isLargeText = false}){:dart}`       | WCAG AA：普通文本 `4.5:1`，大字号 `3.0:1`  |
 | `isAccessibleAaaWith{:dart}` | `bool isAccessibleAaaWith(Color background, {bool largeText = false}){:dart}` | WCAG AAA：普通文本 `7.0:1`，大字号 `4.5:1` |
 

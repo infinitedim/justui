@@ -42,15 +42,9 @@ CLI 会在每个已安装组件文件顶部注入一行追踪注释：
 // justui-meta: registry=<sha_original_remote> local=<sha_local_rewritten>
 ```
 
-<Callout
-  type="info"
-  title="请保留 // justui-meta: 注释行"
->
-  `registry`
-  记录原始注册表文件的
-  SHA-256 哈希，`local`
-  记录导入重写后的哈希。CLI
-  在 `justui diff` 和 `justui update`
+<Callout type="info" title="请保留 // justui-meta: 注释行">
+  `registry` 记录原始注册表文件的 SHA-256 哈希，`local`
+  记录导入重写后的哈希。CLI 在 `justui diff` 和 `justui update`
   时对比两者，以识别你的本地修改并避免静默覆盖。
 </Callout>
 
