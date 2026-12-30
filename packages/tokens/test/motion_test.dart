@@ -345,6 +345,10 @@ void main() {
       expect(half.spring, equals(red.spring));
       expect(half.sharp, equals(red.sharp));
       expect(
+        half.springPhysics.mass,
+        closeTo((std.springPhysics.mass + red.springPhysics.mass) / 2, 1e-9),
+      );
+      expect(
         half.springPhysics.stiffness,
         closeTo(
           (std.springPhysics.stiffness + red.springPhysics.stiffness) / 2,
@@ -357,6 +361,16 @@ void main() {
           (std.springPhysics.damping + red.springPhysics.damping) / 2,
           1e-9,
         ),
+      );
+
+      // Value equality holds across freshly allocated SpringDescription instances.
+      final JustMotionProfile halfAgain = JustMotionProfile.lerp(std, red, 0.5);
+      expect(half, equals(halfAgain));
+      expect(half.hashCode, equals(halfAgain.hashCode));
+      expect(JustMotionProfile.lerp(std, std, 0.5), equals(std));
+      expect(
+        JustMotionProfile.lerp(std, std, 0.5).hashCode,
+        equals(std.hashCode),
       );
 
       final String text = std.toString();

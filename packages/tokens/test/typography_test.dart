@@ -179,6 +179,56 @@ void main() {
             .fontSize,
         equals(20.0),
       );
+      expect(
+        style
+            .fluid(
+              screenWidth: 800.0,
+              minWidth: 640.0,
+              maxWidth: 1024.0,
+              minSize: 20.0,
+              maxSize: double.infinity,
+            )
+            .fontSize,
+        equals(20.0),
+      );
+      // Non-finite minSize leaves the style untouched instead of propagating NaN/Inf.
+      expect(
+        style
+            .fluid(
+              screenWidth: 800.0,
+              minWidth: 640.0,
+              maxWidth: 1024.0,
+              minSize: double.nan,
+              maxSize: 32.0,
+            )
+            .fontSize,
+        equals(16.0),
+      );
+      expect(
+        style
+            .fluid(
+              screenWidth: 800.0,
+              minWidth: 640.0,
+              maxWidth: 1024.0,
+              minSize: double.infinity,
+              maxSize: 32.0,
+            )
+            .fontSize,
+        equals(16.0),
+      );
+      // Avoid Infinity * 0.0 NaN when maxSize - minSize overflows at minWidth.
+      expect(
+        style
+            .fluid(
+              screenWidth: 640.0,
+              minWidth: 640.0,
+              maxWidth: 1024.0,
+              minSize: -1e308,
+              maxSize: 1e308,
+            )
+            .fontSize,
+        equals(-1e308),
+      );
 
       // Proportional letterSpacing scaling keeps em tracking consistent.
       final TextStyle tracked = JustTypo.displayLg.fluid(
@@ -214,11 +264,23 @@ void main() {
             data: const MediaQueryData(size: Size(640.0, 600.0)),
             child: Builder(
               builder: (BuildContext context) {
-                // Null fontSize falls back to 16.0.
+                // Null or non-finite fontSize falls back to 16.0.
                 const TextStyle nullFontSizeStyle = TextStyle();
                 final TextStyle adaptiveFallback = nullFontSizeStyle
                     .withAdaptiveHeight(context);
                 expect(adaptiveFallback.height, closeTo(1.525, 1e-9));
+                expect(
+                  const TextStyle(fontSize: double.nan)
+                      .withAdaptiveHeight(context)
+                      .height,
+                  closeTo(1.525, 1e-9),
+                );
+                expect(
+                  const TextStyle(fontSize: double.infinity)
+                      .withAdaptiveHeight(context)
+                      .height,
+                  closeTo(1.525, 1e-9),
+                );
 
                 expect(
                   const TextStyle(fontSize: 10.0)

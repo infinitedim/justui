@@ -265,7 +265,9 @@ class JustMotionProfile {
           exit == other.exit &&
           spring == other.spring &&
           sharp == other.sharp &&
-          springPhysics == other.springPhysics;
+          springPhysics.mass == other.springPhysics.mass &&
+          springPhysics.stiffness == other.springPhysics.stiffness &&
+          springPhysics.damping == other.springPhysics.damping;
 
   @override
   int get hashCode => Object.hash(
@@ -279,7 +281,9 @@ class JustMotionProfile {
     exit,
     spring,
     sharp,
-    springPhysics,
+    springPhysics.mass,
+    springPhysics.stiffness,
+    springPhysics.damping,
   );
 
   @override
