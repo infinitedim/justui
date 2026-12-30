@@ -71,6 +71,9 @@ fn is_local_filesystem_path(trimmed: &str) -> bool {
 /// or if a URL uses a non-HTTP(S) scheme.
 pub fn validate_url(url: &str) -> Result<(), HttpClientError> {
     let trimmed = url.trim();
+    if trimmed.starts_with("//") || trimmed.starts_with("\\\\") {
+        return Err(HttpClientError::InsecureHttp(url.to_string()));
+    }
     if is_local_filesystem_path(trimmed) {
         return Ok(());
     }
@@ -138,7 +141,25 @@ pub fn make_client() -> Result<reqwest::Client, HttpClientError> {
     make_client_with_timeout(resolve_timeout(), default_redirect_policy())
 }
 
-/// Executes a GET request with exponential backoff on retryable failures.
+fn backoff_with_jitter(base: Duration, attempt: usize) -> Duration {
+    let max_jitter_ms = u64::try_from(base.as_millis() / 4)
+        .unwrap_or(u64::MAX)
+        .max(1);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos();
+    let mix = u64::from(
+        nanos
+            ^ u32::try_from(attempt)
+                .unwrap_or(0)
+                .wrapping_mul(0x9e37_79b9),
+    );
+    let jitter_ms = mix % (max_jitter_ms + 1);
+    base + Duration::from_millis(jitter_ms)
+}
+
+/// Executes a GET request with exponential backoff and jitter on retryable failures.
 ///
 /// Retries on connect errors, timeouts, and 5xx status codes.
 /// Rejects without retry on 4xx codes or insecure protocols.
@@ -156,7 +177,7 @@ pub async fn get_with_retry(
 
     for attempt in 0..MAX_RETRIES {
         if attempt > 0 {
-            tokio::time::sleep(delay).await;
+            tokio::time::sleep(backoff_with_jitter(delay, attempt)).await;
             delay *= 2;
         }
 
@@ -207,83 +228,5 @@ pub async fn get_with_retry_text(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_validate_url_allows_https_and_localhost() {
-        assert!(validate_url("https://example.com/registry/index.json").is_ok());
-        assert!(validate_url("http://localhost:8080/index.json").is_ok());
-        assert!(validate_url("http://127.0.0.1:8080/index.json").is_ok());
-        assert!(validate_url("http://[::1]:8080/index.json").is_ok());
-        assert!(validate_url("/local/path/index.json").is_ok());
-    }
-
-    #[test]
-    fn test_validate_url_rejects_insecure_remote_http() {
-        assert!(validate_url("http://insecure.example.com/index.json").is_err());
-        assert!(validate_url("http://localhost:@evil.example.com/index.json").is_err());
-        assert!(validate_url("http:insecure.example.com/index.json").is_err());
-        assert!(validate_url("http:/insecure.example.com/index.json").is_err());
-        assert!(validate_url("file:/etc/passwd").is_err());
-        assert!(validate_url("ftp://example.com/index.json").is_err());
-    }
-
-    #[test]
-    fn test_make_client_builds() {
-        assert!(make_client().is_ok());
-    }
-
-    #[tokio::test]
-    async fn test_redirect_rejects_insecure_http_downgrade_and_allows_loopback() {
-        use std::error::Error as _;
-        use wiremock::matchers::{method, path};
-        use wiremock::{Mock, MockServer, ResponseTemplate};
-
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/redirect-evil"))
-            .respond_with(
-                ResponseTemplate::new(302)
-                    .insert_header("Location", "http://insecure.example.com/payload.json"),
-            )
-            .mount(&server)
-            .await;
-
-        Mock::given(method("GET"))
-            .and(path("/redirect-local"))
-            .respond_with(
-                ResponseTemplate::new(302)
-                    .insert_header("Location", format!("{}/target.json", server.uri())),
-            )
-            .mount(&server)
-            .await;
-
-        Mock::given(method("GET"))
-            .and(path("/target.json"))
-            .respond_with(ResponseTemplate::new(200).set_body_string("{\"ok\":true}"))
-            .mount(&server)
-            .await;
-
-        let client = make_client().unwrap();
-        let evil_err = get_with_retry(&client, &format!("{}/redirect-evil", server.uri()))
-            .await
-            .expect_err("redirect to insecure http must be rejected");
-        let mut details = evil_err.to_string();
-        let mut src = evil_err.source();
-        while let Some(s) = src {
-            details.push_str(": ");
-            details.push_str(&s.to_string());
-            src = s.source();
-        }
-        assert!(
-            details.contains("insecure http protocol rejected"),
-            "expected InsecureHttp error in chain, got: {details}"
-        );
-
-        let ok_body = get_with_retry_text(&client, &format!("{}/redirect-local", server.uri()))
-            .await
-            .expect("loopback redirect must be allowed");
-        assert_eq!(ok_body, "{\"ok\":true}");
-    }
-}
+#[path = "http_client_tests.rs"]
+mod tests;

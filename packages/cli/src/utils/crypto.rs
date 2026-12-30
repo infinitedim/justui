@@ -71,9 +71,6 @@ pub fn is_official_registry(url: &str) -> bool {
     {
         return false;
     }
-    if rest == "main/registry" {
-        return true;
-    }
     let Some(tag) = rest
         .strip_prefix('v')
         .and_then(|s| s.strip_suffix("/registry"))
@@ -141,11 +138,20 @@ mod tests {
 
     #[test]
     fn test_is_official_registry() {
-        assert!(is_official_registry(
+        assert!(!is_official_registry(
             "https://raw.githubusercontent.com/infinitedim/justui/main/registry"
         ));
         assert!(is_official_registry(
             "https://raw.githubusercontent.com/infinitedim/justui/v0.15.0/registry"
+        ));
+        assert!(is_official_registry(
+            "https://raw.githubusercontent.com/infinitedim/justui/v0.15.0/registry/"
+        ));
+        assert!(is_official_registry(
+            "https://raw.githubusercontent.com/infinitedim/justui/v0.15.0-beta.1/registry"
+        ));
+        assert!(!is_official_registry(
+            "https://raw.githubusercontent.com/infinitedim/justui/vmain/registry"
         ));
         assert!(!is_official_registry("https://evil.com/registry"));
         assert!(!is_official_registry("/tmp/local-registry"));
