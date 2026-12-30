@@ -139,9 +139,9 @@ class _JustAccordionState extends State<JustAccordion> {
       final Color borderColor =
           customBorderColor ?? presetTokens.resolveContainerBorderColor(colors);
       final List<BoxShadow> containerShadows =
-          presetTokens.shadowOffset == .zero
-          ? const <BoxShadow>[]
-          : presetTokens.resolveShadow(shadows, .md, isPressed: false);
+          presetTokens.usesHardOffsetShadows
+          ? presetTokens.resolveShadow(shadows, .md, isPressed: false)
+          : const <BoxShadow>[];
 
       return Container(
         decoration: BoxDecoration(
@@ -421,7 +421,7 @@ class _JustAccordionItemWidgetState extends State<_JustAccordionItemWidget>
             child: header,
           );
 
-          if (widget.presetTokens.shadowOffset != .zero) {
+          if (widget.presetTokens.usesHardOffsetShadows) {
             innerHeader = widget.presetTokens.buildPressEffect(
               isPressed: state.isPressed,
               animations: widget.animations,

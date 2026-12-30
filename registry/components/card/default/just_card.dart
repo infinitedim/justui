@@ -218,7 +218,7 @@ class const JustCard({
           ? .zero
           : activeShadows.last.offset;
       final List<BoxShadow> resolvedShadows =
-          isPressed && presetTokens.shadowOffset != Offset.zero
+          isPressed && presetTokens.usesHardOffsetShadows
           ? const <BoxShadow>[]
           : presetTokens.resolvePressedShadows(
               activeShadows,

@@ -75,7 +75,7 @@ class const JustToggle({
     final JustMotionProfile animations = context.justMotion;
     final JustPresetTokens presetTokens = context.justPresetTokens;
     final bool isRtl = Directionality.of(context) == .rtl;
-    final bool hasOffsetShadow = presetTokens.shadowOffset != Offset.zero;
+    final bool usesHardOffsetShadows = presetTokens.usesHardOffsetShadows;
 
     final bool isInteractive = enabled && onPressed != null;
 
@@ -108,7 +108,7 @@ class const JustToggle({
     BorderRadius resolvedRadius =
         style?.borderRadius ?? themeStyle?.borderRadius ?? defaultRadius;
 
-    if (groupInfo != null && !hasOffsetShadow) {
+    if (groupInfo != null && !usesHardOffsetShadows) {
       final bool isFirst = groupInfo.index == 0;
       final bool isLast = groupInfo.index == groupInfo.totalCount - 1;
 
@@ -209,7 +209,7 @@ class const JustToggle({
           }
 
           BoxBorder resolvedBorder;
-          if (hasOffsetShadow) {
+          if (usesHardOffsetShadows) {
             resolvedBorder = .all(
               color: border,
               width: presetTokens.containerBorderWidth,

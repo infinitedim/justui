@@ -439,7 +439,7 @@ class _JustTableState<T> extends State<JustTable<T>> {
               : (isAlternate ? alternateRowBg : rowBg);
 
           final BorderSide selectedBar =
-              presetTokens.shadowOffset != Offset.zero && isSelected
+              presetTokens.usesSolidSelectedBorder && isSelected
               ? BorderSide(
                   color: colors.inverse,
                   width: presetTokens.emphasizedBorderWidth,

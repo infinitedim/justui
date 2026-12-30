@@ -66,9 +66,9 @@ class const JustTooltipBubble({
     final double resolvedBorderWidth =
         style?.borderWidth ??
         themeStyle?.borderWidth ??
-        (presetTokens.shadowOffset == .zero
-            ? 0.0
-            : presetTokens.containerBorderWidth);
+        (presetTokens.usesHardOffsetShadows
+            ? presetTokens.containerBorderWidth
+            : 0.0);
     final Color resolvedTextColor =
         style?.foregroundColor ??
         style?.textStyle?.color ??
