@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/services.dart' show KeyDownEvent;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
@@ -204,16 +205,57 @@ class JustDatePicker extends StatefulWidget {
 
 class _JustDatePickerState extends State<JustDatePicker> {
   final OverlayPortalController _overlayController = OverlayPortalController();
+  final FocusNode _triggerFocusNode = FocusNode();
+  final FocusScopeNode _overlayFocusScopeNode = FocusScopeNode(
+    traversalEdgeBehavior: .closedLoop,
+  );
+
+  @override
+  void dispose() {
+    _overlayFocusScopeNode.dispose();
+    _triggerFocusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant JustDatePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.variant != oldWidget.variant &&
+        widget.variant != .dropdown &&
+        widget.variant != .responsive &&
+        _overlayController.isShowing) {
+      _overlayController.hide();
+    }
+  }
 
   void _toggleDropdown() {
-    _overlayController.toggle();
+    final bool wasShowing = _overlayController.isShowing;
+    setState(() {
+      _overlayController.toggle();
+    });
+    if (!wasShowing && _overlayController.isShowing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _overlayController.isShowing) {
+          _overlayFocusScopeNode.requestFocus();
+        }
+      });
+    }
+  }
+
+  void _hideDropdown({bool restoreFocus = false}) {
+    if (!_overlayController.isShowing) return;
+    setState(() {
+      _overlayController.hide();
+    });
+    if (restoreFocus && mounted) {
+      _triggerFocusNode.requestFocus();
+    }
   }
 
   void _onDateSelected(DateTime date) {
     widget.onChanged?.call(date);
-    if ((widget.variant == .dropdown || widget.variant == .responsive) &&
-        _overlayController.isShowing) {
-      _overlayController.hide();
+    if (widget.variant == .dropdown || widget.variant == .responsive) {
+      _hideDropdown(restoreFocus: true);
     }
   }
 
@@ -319,9 +361,15 @@ class _JustDatePickerState extends State<JustDatePicker> {
                   targetOffset.dy - estimatedCalendarHeight - spacing.xs;
             }
 
-            // Horizontal positioning logic with screen boundary clamping
-            double leftPosition = targetOffset.dx;
-            if (leftPosition + calendarWidth > screenWidth - margin) {
+            // Horizontal positioning logic with RTL awareness and screen clamping
+            final bool isRtl = Directionality.of(overlayContext) == .rtl;
+            double leftPosition = isRtl
+                ? targetOffset.dx + triggerWidth - calendarWidth
+                : targetOffset.dx;
+            if (isRtl && leftPosition < margin) {
+              leftPosition = targetOffset.dx;
+            } else if (!isRtl &&
+                leftPosition + calendarWidth > screenWidth - margin) {
               leftPosition = targetOffset.dx + triggerWidth - calendarWidth;
             }
 
@@ -334,42 +382,43 @@ class _JustDatePickerState extends State<JustDatePicker> {
 
             final DatePickerCalendar calendarWidget = _buildCalendarWidget();
 
-            final JustThemeProviderState? themeState =
-                JustThemeProvider.maybeRead(context);
-            final JustThemeData? theme = themeState?.theme;
-
-            final StatefulWidget themedCalendar = theme != null
-                ? JustThemeProvider(
-                    lightTheme: theme,
-                    darkTheme: theme,
-                    initialThemeMode: themeState!.themeMode,
-                    child: calendarWidget,
-                  )
-                : calendarWidget;
-
             return Stack(
               children: <Widget>[
                 // Backdrop barrier to dismiss on tap outside
                 Positioned.fill(
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
-                    onTap: () {
-                      if (_overlayController.isShowing) {
-                        _overlayController.hide();
-                      }
-                    },
+                    onTap: _hideDropdown,
                   ),
                 ),
-                // Positioned Dropdown Calendar with entrance animation
+                // Positioned Dropdown Calendar with entrance animation and Escape handling
                 Positioned(
                   left: leftPosition,
                   top: topPosition,
                   child: SizedBox(
                     width: calendarWidth,
-                    child: JustOverlayTransition(
-                      isVisible: true,
-                      scaleAlignment: showAbove ? .bottomCenter : .topCenter,
-                      child: themedCalendar,
+                    child: Semantics(
+                      scopesRoute: true,
+                      explicitChildNodes: true,
+                      label: widget.label ?? 'Date picker',
+                      child: FocusScope(
+                        node: _overlayFocusScopeNode,
+                        onKeyEvent: (FocusNode node, KeyEvent event) {
+                          if (event is KeyDownEvent &&
+                              event.logicalKey == .escape) {
+                            _hideDropdown(restoreFocus: true);
+                            return .handled;
+                          }
+                          return .ignored;
+                        },
+                        child: JustOverlayTransition(
+                          isVisible: true,
+                          scaleAlignment: showAbove
+                              ? .bottomCenter
+                              : .topCenter,
+                          child: calendarWidget,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -447,21 +496,10 @@ class _JustDatePickerState extends State<JustDatePicker> {
           enableHaptic: widget.enableHaptic,
         );
 
-        Widget content = SizedBox(width: .infinity, child: calendarWidget);
-
-        final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+        final Widget content = _wrapIfMissingTheme(
           context,
+          SizedBox(width: .infinity, child: calendarWidget),
         );
-        final JustThemeData? theme = themeState?.theme;
-
-        if (theme != null) {
-          content = JustThemeProvider(
-            lightTheme: theme,
-            darkTheme: theme,
-            initialThemeMode: themeState!.themeMode,
-            child: content,
-          );
-        }
 
         showJustBottomSheet<void>(
           context: context,
@@ -488,6 +526,9 @@ class _JustDatePickerState extends State<JustDatePicker> {
     VoidCallback? onTap,
   }) {
     final BorderRadius borderRadius = presetTokens.resolveBorderRadius(radius);
+    final String triggerLabel = widget.label != null
+        ? '${widget.label}: $displayText'
+        : displayText;
     return Column(
       crossAxisAlignment: .start,
       mainAxisSize: .min,
@@ -503,53 +544,65 @@ class _JustDatePickerState extends State<JustDatePicker> {
           SizedBox(height: spacing.xs),
         ],
         JustPressable(
+          focusNode: _triggerFocusNode,
           onTap: onTap ?? _toggleDropdown,
           builder: (BuildContext context, JustInteractionState state) {
-            return FocusIndicator(
-              isFocused: state.isFocusVisible,
-              borderRadius: borderRadius,
-              child: Container(
-                padding: .symmetric(
-                  horizontal: spacing.md,
-                  vertical: spacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: state.isHovered ? colors.hoverFill : colors.surface,
-                  borderRadius: borderRadius,
-                  border: .all(
-                    color: presetTokens.resolveControlBorderColor(colors),
-                    width: presetTokens.containerBorderWidth,
+            return Semantics(
+              button: true,
+              expanded: showChevron ? _overlayController.isShowing : null,
+              label: triggerLabel,
+              excludeSemantics: true,
+              child: FocusIndicator(
+                isFocused: state.isFocusVisible,
+                borderRadius: borderRadius,
+                child: Container(
+                  padding: .symmetric(
+                    horizontal: spacing.md,
+                    vertical: spacing.sm,
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: .min,
-                  children: <Widget>[
-                    Icon(
-                      Icons.calendar_today_rounded,
-                      size: 16.0,
-                      color: colors.textSecondary,
+                  decoration: BoxDecoration(
+                    color: state.isHovered ? colors.hoverFill : colors.surface,
+                    borderRadius: borderRadius,
+                    border: .all(
+                      color: presetTokens.resolveControlBorderColor(colors),
+                      width: presetTokens.containerBorderWidth,
                     ),
-                    SizedBox(width: spacing.xs),
-                    Text(
-                      displayText,
-                      style: typo.bodyMd.copyWith(
-                        fontFeatures: const <FontFeature>[.tabularFigures()],
-                        color: widget.value != null
-                            ? colors.textPrimary
-                            : colors.textTertiary,
-                      ),
-                    ),
-                    if (showChevron) ...<Widget>[
-                      SizedBox(width: spacing.md),
+                  ),
+                  child: Row(
+                    mainAxisSize: .min,
+                    children: <Widget>[
                       Icon(
-                        _overlayController.isShowing
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        size: 18.0,
+                        Icons.calendar_today_rounded,
+                        size: 16.0,
                         color: colors.textSecondary,
                       ),
+                      SizedBox(width: spacing.xs),
+                      Flexible(
+                        child: Text(
+                          displayText,
+                          overflow: .ellipsis,
+                          style: typo.bodyMd.copyWith(
+                            fontFeatures: const <FontFeature>[
+                              .tabularFigures(),
+                            ],
+                            color: widget.value != null
+                                ? colors.textPrimary
+                                : colors.textTertiary,
+                          ),
+                        ),
+                      ),
+                      if (showChevron) ...<Widget>[
+                        SizedBox(width: spacing.md),
+                        Icon(
+                          _overlayController.isShowing
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: 18.0,
+                          color: colors.textSecondary,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             );
@@ -574,9 +627,15 @@ class _JustDatePickerState extends State<JustDatePicker> {
         ? _formatDate(widget.value!)
         : (widget.placeholder ?? 'Select date');
 
-    final BorderRadius borderRadius = presetTokens.resolveBorderRadius(radius);
-
-    return JustPressable(
+    return _buildTriggerButton(
+      context,
+      colors: colors,
+      typo: typo,
+      spacing: spacing,
+      radius: radius,
+      presetTokens: presetTokens,
+      displayText: displayText,
+      showChevron: false,
       onTap: () async {
         final DateTime? selected = await showJustDatePicker(
           context: context,
@@ -584,52 +643,42 @@ class _JustDatePickerState extends State<JustDatePicker> {
           firstDate: widget.firstDate,
           lastDate: widget.lastDate,
           selectableDayPredicate: widget.selectableDayPredicate,
+          initialView: widget.initialView,
+          showWeekNumbers: widget.showWeekNumbers,
+          firstDayOfWeek: widget.firstDayOfWeek,
+          dayBuilder: widget.dayBuilder,
+          headerBuilder: widget.headerBuilder,
           locale: widget.locale,
           style: widget.style,
+          enableHaptic: widget.enableHaptic,
         );
         if (selected != null) {
           _onDateSelected(selected);
         }
       },
-      builder: (BuildContext context, JustInteractionState state) {
-        return FocusIndicator(
-          isFocused: state.isFocusVisible,
-          borderRadius: borderRadius,
-          child: Container(
-            padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
-            decoration: BoxDecoration(
-              color: state.isHovered ? colors.hoverFill : colors.surface,
-              borderRadius: borderRadius,
-              border: .all(
-                color: presetTokens.resolveControlBorderColor(colors),
-                width: presetTokens.containerBorderWidth,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: .min,
-              children: <Widget>[
-                Icon(
-                  Icons.calendar_today_rounded,
-                  size: 16.0,
-                  color: colors.textSecondary,
-                ),
-                SizedBox(width: spacing.xs),
-                Text(
-                  displayText,
-                  style: typo.bodyMd.copyWith(
-                    fontFeatures: const <FontFeature>[.tabularFigures()],
-                    color: widget.value != null
-                        ? colors.textPrimary
-                        : colors.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
+}
+
+Widget _wrapIfMissingTheme(BuildContext originContext, Widget child) {
+  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+    originContext,
+  );
+  final JustThemeData? theme = themeState?.theme;
+  return Builder(
+    builder: (BuildContext routeContext) {
+      if (JustThemeProvider.maybeOf(routeContext, aspect: .colors) != null ||
+          theme == null) {
+        return child;
+      }
+      return JustThemeProvider(
+        lightTheme: theme,
+        darkTheme: theme,
+        initialThemeMode: themeState!.themeMode,
+        child: child,
+      );
+    },
+  );
 }
 
 /// Imperative helper to display a [JustDatePicker] inside a modal layer.
@@ -642,29 +691,30 @@ Future<DateTime?> showJustDatePicker({
   DateTime? firstDate,
   DateTime? lastDate,
   bool Function(DateTime)? selectableDayPredicate,
+  JustCalendarView initialView = .day,
+  bool showWeekNumbers = false,
+  int firstDayOfWeek = 7,
+  Widget Function(BuildContext context, DateTime date, bool isSelected)?
+  dayBuilder,
+  Widget Function(
+    BuildContext context,
+    DateTime activeDate,
+    JustCalendarView view,
+    VoidCallback toggleView,
+    VoidCallback onPrev,
+    VoidCallback onNext,
+  )?
+  headerBuilder,
   JustDatePickerLocale locale = const JustDatePickerLocale(),
   JustDatePickerStyle? style,
+  bool? enableHaptic,
 }) async {
   DateTime? result;
 
-  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
-    context,
-  );
-  final JustThemeData? theme = themeState?.theme;
-
   Widget wrapWithTheme(Widget child) {
-    Widget themedChild = child;
-    if (theme != null) {
-      themedChild = JustThemeProvider(
-        lightTheme: theme,
-        darkTheme: theme,
-        initialThemeMode: themeState!.themeMode,
-        child: child,
-      );
-    }
     return DefaultTextStyle(
       style: const TextStyle(decoration: .none),
-      child: themedChild,
+      child: _wrapIfMissingTheme(context, child),
     );
   }
 
@@ -681,9 +731,15 @@ Future<DateTime?> showJustDatePicker({
             firstDate: firstDate,
             lastDate: lastDate,
             selectableDayPredicate: selectableDayPredicate,
+            initialView: initialView,
+            showWeekNumbers: showWeekNumbers,
+            firstDayOfWeek: firstDayOfWeek,
+            dayBuilder: dayBuilder,
+            headerBuilder: headerBuilder,
             locale: locale,
             showContainer: false,
             style: style,
+            enableHaptic: enableHaptic,
             onChanged: (DateTime date) {
               result = date;
               final JustSheetController? scope = JustSheetScope.maybeOf(
@@ -704,8 +760,10 @@ Future<DateTime?> showJustDatePicker({
 
   if (!context.mounted) return null;
 
-  try {
-    final JustDialogController dialogScope = JustDialogScope.of(context);
+  final JustDialogController? dialogScope = context
+      .findAncestorWidgetOfExactType<JustDialogScope>()
+      ?.controller;
+  if (dialogScope != null) {
     await dialogScope.show<void>(
       content: wrapWithTheme(
         SizedBox(
@@ -715,8 +773,14 @@ Future<DateTime?> showJustDatePicker({
             firstDate: firstDate,
             lastDate: lastDate,
             selectableDayPredicate: selectableDayPredicate,
+            initialView: initialView,
+            showWeekNumbers: showWeekNumbers,
+            firstDayOfWeek: firstDayOfWeek,
+            dayBuilder: dayBuilder,
+            headerBuilder: headerBuilder,
             locale: locale,
             style: style,
+            enableHaptic: enableHaptic,
             onChanged: (DateTime date) {
               result = date;
               dialogScope.dismiss();
@@ -726,39 +790,44 @@ Future<DateTime?> showJustDatePicker({
       ),
     );
     return result;
-  } catch (_) {
-    if (!context.mounted) return null;
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      pageBuilder:
-          (
-            BuildContext dialogContext,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-          ) {
-            return Center(
-              child: wrapWithTheme(
-                SizedBox(
-                  width: 340.0,
-                  child: JustDatePicker.inline(
-                    value: initialDate,
-                    firstDate: firstDate,
-                    lastDate: lastDate,
-                    selectableDayPredicate: selectableDayPredicate,
-                    locale: locale,
-                    style: style,
-                    onChanged: (DateTime date) {
-                      result = date;
-                      Navigator.of(dialogContext).pop();
-                    },
-                  ),
+  }
+
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Dismiss',
+    pageBuilder:
+        (
+          BuildContext dialogContext,
+          Animation<double> animation,
+          Animation<double> secondaryAnimation,
+        ) {
+          return Center(
+            child: wrapWithTheme(
+              SizedBox(
+                width: 340.0,
+                child: JustDatePicker.inline(
+                  value: initialDate,
+                  firstDate: firstDate,
+                  lastDate: lastDate,
+                  selectableDayPredicate: selectableDayPredicate,
+                  initialView: initialView,
+                  showWeekNumbers: showWeekNumbers,
+                  firstDayOfWeek: firstDayOfWeek,
+                  dayBuilder: dayBuilder,
+                  headerBuilder: headerBuilder,
+                  locale: locale,
+                  style: style,
+                  enableHaptic: enableHaptic,
+                  onChanged: (DateTime date) {
+                    result = date;
+                    Navigator.of(dialogContext).pop();
+                  },
                 ),
               ),
-            );
-          },
-    );
-    return result;
-  }
+            ),
+          );
+        },
+  );
+  return result;
 }

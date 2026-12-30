@@ -1768,26 +1768,414 @@ void main() {
           findsOneWidget,
         );
 
-        for (final String label in <String>[
-          'Dropdown waktu',
-          'Modal waktu',
-          'Responsif waktu',
-        ]) {
-          final Finder triggerFinder = find.bySemanticsLabel(label);
+        for (final ({String label, bool hasExpanded}) entry
+            in <({String label, bool hasExpanded})>[
+              (label: 'Dropdown waktu', hasExpanded: true),
+              (label: 'Modal waktu', hasExpanded: false),
+              (label: 'Responsif waktu', hasExpanded: true),
+            ]) {
+          final Finder triggerFinder = find.bySemanticsLabel(entry.label);
           expect(triggerFinder, findsOneWidget);
           expect(
             tester.getSemantics(triggerFinder),
             matchesSemantics(
-              label: label,
+              label: entry.label,
               isButton: true,
               isFocusable: true,
               hasFocusAction: true,
               hasTapAction: true,
+              hasExpandedState: entry.hasExpanded,
             ),
           );
         }
 
         handle.dispose();
+      },
+    );
+  });
+
+  group('9. Wave 1 Regression Tests', () {
+    testWidgets(
+      'TimePickerDial guards mounted inside announce timer on unmount',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const TimePickerDial(
+              selectedTime: JustTimeOfDay(hour: 10, minute: 0),
+              activeSegment: .minute,
+              autoAdvance: false,
+            ),
+          ),
+        );
+
+        final Offset dialCenter = tester.getCenter(find.byType(TimePickerDial));
+        await tester.tapAt(dialCenter + const Offset(80.0, 0.0));
+        await tester.pump();
+
+        // Unmount before the 300ms announce timer fires.
+        await tester.pumpWidget(buildTestApp(const SizedBox.shrink()));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TimePickerDial updates activeSegment when selectedTime also changes',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const TimePickerDial(
+              selectedTime: JustTimeOfDay(hour: 10, minute: 0),
+              activeSegment: .hour,
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildTestApp(
+            const TimePickerDial(
+              selectedTime: JustTimeOfDay(hour: 11, minute: 30),
+              activeSegment: .minute,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final Semantics dialSemantics = tester.widget<Semantics>(
+          find.byWidgetPredicate(
+            (Widget w) => w is Semantics && w.properties.label == 'Minute',
+          ),
+        );
+        expect(dialSemantics.properties.value, equals('30'));
+      },
+    );
+
+    testWidgets(
+      'TimePickerDial resets dragging when final touch lands on disallowed time',
+      (WidgetTester tester) async {
+        JustTimeOfDay selected = const JustTimeOfDay(hour: 12, minute: 0);
+        await tester.pumpWidget(
+          buildTestApp(
+            TimePickerDial(
+              selectedTime: selected,
+              firstTime: const JustTimeOfDay(hour: 10, minute: 0),
+              lastTime: const JustTimeOfDay(hour: 16, minute: 0),
+              activeSegment: .hour,
+              autoAdvance: false,
+              onChanged: (JustTimeOfDay t) => selected = t,
+            ),
+          ),
+        );
+
+        final Offset dialCenter = tester.getCenter(find.byType(TimePickerDial));
+        // Drag from allowed 2 o'clock (14:00) to disallowed 8 o'clock (20:00) and release.
+        final TestGesture gesture = await tester.startGesture(
+          dialCenter + const Offset(70.0, -40.0),
+        );
+        await tester.pump();
+        await gesture.moveTo(dialCenter + const Offset(-70.0, 40.0));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        // Subsequent parent value change must still sync (not blocked by stuck _isDragging).
+        await tester.pumpWidget(
+          buildTestApp(
+            TimePickerDial(
+              selectedTime: const JustTimeOfDay(hour: 11, minute: 0),
+              firstTime: const JustTimeOfDay(hour: 10, minute: 0),
+              lastTime: const JustTimeOfDay(hour: 16, minute: 0),
+              activeSegment: .hour,
+              autoAdvance: false,
+              onChanged: (JustTimeOfDay t) => selected = t,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final Semantics dialSemantics = tester.widget<Semantics>(
+          find.byWidgetPredicate(
+            (Widget w) => w is Semantics && w.properties.label == 'Hour',
+          ),
+        );
+        expect(dialSemantics.properties.value, equals('11'));
+      },
+    );
+
+    testWidgets('TimePickerSpinner never emits disallowed time on Home/End', (
+      WidgetTester tester,
+    ) async {
+      final List<JustTimeOfDay> emitted = <JustTimeOfDay>[];
+      await tester.pumpWidget(
+        buildTestApp(
+          TimePickerSpinner(
+            value: const JustTimeOfDay(hour: 10, minute: 0),
+            firstTime: const JustTimeOfDay(hour: 9, minute: 10),
+            lastTime: const JustTimeOfDay(hour: 12, minute: 10),
+            minuteInterval: 15,
+            selectableTimePredicate: (JustTimeOfDay t) =>
+                t.totalMinutes >= 9 * 60 + 15 && t.totalMinutes <= 12 * 60,
+            onChanged: emitted.add,
+          ),
+        ),
+      );
+
+      final FocusNode spinnerFocus = tester
+          .widget<Focus>(
+            find.descendant(
+              of: find.byType(TimePickerSpinner),
+              matching: find.byType(Focus),
+            ),
+          )
+          .focusNode!;
+      spinnerFocus.requestFocus();
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+
+      for (final JustTimeOfDay t in emitted) {
+        expect(t.totalMinutes, greaterThanOrEqualTo(9 * 60 + 15));
+        expect(t.totalMinutes, lessThanOrEqualTo(12 * 60));
+      }
+    });
+
+    testWidgets(
+      'TimePickerSpinner syncs format/interval, shows segment focus, and reverses RTL arrows',
+      (WidgetTester tester) async {
+        final FocusHighlightStrategy originalStrategy =
+            FocusManager.instance.highlightStrategy;
+        addTearDown(() {
+          FocusManager.instance.highlightStrategy = originalStrategy;
+        });
+        FocusManager.instance.highlightStrategy = .alwaysTraditional;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            const Directionality(
+              textDirection: .rtl,
+              child: TimePickerSpinner(
+                value: JustTimeOfDay(hour: 14, minute: 30),
+                timeFormat: .twentyFourHour,
+                minuteInterval: 15,
+              ),
+            ),
+          ),
+        );
+
+        final FocusNode spinnerFocus = tester
+            .widget<Focus>(
+              find.descendant(
+                of: find.byType(TimePickerSpinner),
+                matching: find.byType(Focus),
+              ),
+            )
+            .focusNode!;
+        spinnerFocus.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('spinner_segment_focus_hour')),
+          findsOneWidget,
+        );
+
+        // In RTL, ArrowLeft moves from hour to minute.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('spinner_segment_focus_minute')),
+          findsOneWidget,
+        );
+
+        // Switch 24h -> 12h and change minuteInterval.
+        await tester.pumpWidget(
+          buildTestApp(
+            const Directionality(
+              textDirection: .rtl,
+              child: TimePickerSpinner(
+                value: JustTimeOfDay(hour: 14, minute: 30),
+                timeFormat: .twelveHour,
+                minuteInterval: 30,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ListWheelScrollView), findsNWidgets(3));
+        expect(find.text('PM'), findsWidgets);
+        // ArrowLeft moves minute -> period in RTL.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('spinner_segment_focus_period')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'TimePickerInput does not overflow at TextScaler 2.0 in narrow width',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+            child: buildTestApp(
+              const SizedBox(
+                width: 280.0,
+                child: TimePickerInput(
+                  selectedTime: JustTimeOfDay(hour: 9, minute: 30),
+                  timeFormat: .twelveHour,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'JustTimePicker dropdown stays open on AM/PM and hour selection, toggles chevron, handles Escape and RTL, and forwards modal label',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        JustTimeOfDay value = const JustTimeOfDay(hour: 9, minute: 15);
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: StatefulBuilder(
+                builder: (BuildContext context, StateSetter setState) {
+                  return Column(
+                    mainAxisSize: .min,
+                    children: <Widget>[
+                      JustTimePicker.dropdown(
+                        label: 'Alarm',
+                        value: value,
+                        onChanged: (JustTimeOfDay t) =>
+                            setState(() => value = t),
+                      ),
+                      const JustTimePicker.modal(
+                        label: 'Bedtime',
+                        value: JustTimeOfDay(hour: 22, minute: 0),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        // Modal trigger renders widget.label.
+        expect(find.text('Bedtime'), findsOneWidget);
+
+        // Closed dropdown exposes expanded = false and down chevron.
+        expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+        final Semantics closedTrigger = tester.widget<Semantics>(
+          find.byWidgetPredicate(
+            (Widget w) =>
+                w is Semantics &&
+                w.properties.label == 'Alarm: 09:15 AM' &&
+                w.properties.button == true,
+          ),
+        );
+        expect(closedTrigger.properties.expanded, isFalse);
+
+        // Open dropdown -> chevron flips up and expanded becomes true.
+        await tester.tap(find.text('09:15 AM'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
+        expect(find.byType(TimePickerDial), findsOneWidget);
+
+        // Toggle PM -> dropdown stays open!
+        await tester.tap(find.text('PM').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(TimePickerDial), findsOneWidget);
+        expect(value.period, equals(JustDayPeriod.pm));
+
+        // Escape dismisses dropdown and restores focus to trigger.
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(TimePickerDial), findsNothing);
+        expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+
+        final FocusNode triggerFocus = tester
+            .widget<Focus>(
+              find
+                  .descendant(
+                    of: find.byWidgetPredicate(
+                      (Widget w) =>
+                          w is JustTimePicker && w.variant == .dropdown,
+                    ),
+                    matching: find.byType(Focus),
+                  )
+                  .first,
+            )
+            .focusNode!;
+        expect(triggerFocus.hasFocus, isTrue);
+
+        handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'JustTimePicker dropdown inherits live ancestor theme updates while open',
+      (WidgetTester tester) async {
+        JustThemeData activeTheme = JustThemeData.light;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuterState = setState;
+              return JustThemeProvider(
+                lightTheme: activeTheme,
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: Center(
+                      child: JustTimePicker.dropdown(
+                        value: const JustTimeOfDay(hour: 10, minute: 0),
+                        onChanged: (_) {},
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+
+        await tester.tap(find.text('10:00 AM'));
+        await tester.pumpAndSettle();
+
+        setOuterState(() {
+          activeTheme = JustThemeData.dark;
+        });
+        await tester.pumpAndSettle();
+
+        final Container pickerContainer = tester
+            .widgetList<Container>(
+              find.ancestor(
+                of: find.byType(TimePickerDial),
+                matching: find.byType(Container),
+              ),
+            )
+            .firstWhere(
+              (Container c) =>
+                  c.decoration is BoxDecoration &&
+                  (c.decoration! as BoxDecoration).border != null,
+            );
+        expect(
+          (pickerContainer.decoration! as BoxDecoration).color,
+          equals(JustThemeData.dark.colors.raised),
+        );
       },
     );
   });

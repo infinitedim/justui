@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/date_picker/_date_picker_calendar.dart';
 import 'package:just_ui_core/src/components/date_picker/just_date_picker.dart';
 import 'package:just_ui_core/src/components/date_picker/just_date_range_picker.dart';
+import 'package:just_ui_core/src/components/shared/_shared_focus_indicator.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -371,5 +373,272 @@ void main() {
       expect(find.byType(DatePickerCalendar), findsOneWidget);
       expect(find.text('August 2026'), findsOneWidget);
     });
+  });
+
+  group('Wave 1 Regression Tests', () {
+    testWidgets(
+      'JustDatePicker dropdown toggles chevron, exposes semantics, handles Escape and focus return, and follows live theme',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        JustThemeData activeTheme = JustThemeData.light;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuterState = setState;
+              return JustThemeProvider(
+                lightTheme: activeTheme,
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: Center(
+                      child: JustDatePicker.dropdown(
+                        label: 'Start date',
+                        value: DateTime(2026, 8, 15),
+                        onChanged: (_) {},
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+
+        final Semantics closedSemantics = tester.widget<Semantics>(
+          find.byWidgetPredicate(
+            (Widget w) =>
+                w is Semantics &&
+                w.properties.label == 'Start date: 15 Aug 2026' &&
+                w.properties.button == true,
+          ),
+        );
+        expect(closedSemantics.properties.expanded, isFalse);
+        expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+
+        await tester.tap(find.text('15 Aug 2026'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DatePickerCalendar), findsOneWidget);
+        expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
+
+        // Live theme update while dropdown is open must propagate.
+        setOuterState(() {
+          activeTheme = JustThemeData.dark;
+        });
+        await tester.pumpAndSettle();
+
+        final Container calendarContainer = tester
+            .widgetList<Container>(
+              find.descendant(
+                of: find.byType(DatePickerCalendar),
+                matching: find.byType(Container),
+              ),
+            )
+            .firstWhere(
+              (Container c) =>
+                  c.decoration is BoxDecoration &&
+                  (c.decoration! as BoxDecoration).border != null &&
+                  (c.decoration! as BoxDecoration).boxShadow != null,
+            );
+        expect(
+          (calendarContainer.decoration! as BoxDecoration).color,
+          equals(JustThemeData.dark.colors.raised),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DatePickerCalendar), findsNothing);
+        expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+
+        final FocusNode triggerFocus = tester
+            .widget<Focus>(
+              find
+                  .descendant(
+                    of: find.byType(JustDatePicker),
+                    matching: find.byType(Focus),
+                  )
+                  .first,
+            )
+            .focusNode!;
+        expect(triggerFocus.hasFocus, isTrue);
+
+        handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'JustDatePicker modal forwards initialView, firstDayOfWeek, and custom headerBuilder',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            JustDatePicker(
+              variant: .modal,
+              value: DateTime(2026, 8, 15),
+              initialView: .year,
+              firstDayOfWeek: 1,
+              headerBuilder:
+                  (
+                    BuildContext context,
+                    DateTime activeDate,
+                    JustCalendarView view,
+                    VoidCallback toggleView,
+                    VoidCallback onPrev,
+                    VoidCallback onNext,
+                  ) {
+                    return Text('Forwarded ${view.name}');
+                  },
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('15 Aug 2026'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Forwarded year'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'DatePickerCalendar header buttons have semantics labels and >= 44px targets',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          buildTestApp(JustDatePicker.inline(value: DateTime(2026, 8, 15))),
+        );
+
+        final Finder prevFinder = find.byWidgetPredicate(
+          (Widget w) =>
+              w is Semantics && w.properties.label == 'Previous month',
+        );
+        final Finder nextFinder = find.byWidgetPredicate(
+          (Widget w) => w is Semantics && w.properties.label == 'Next month',
+        );
+        expect(prevFinder, findsOneWidget);
+        expect(nextFinder, findsOneWidget);
+        expect(tester.getSize(prevFinder).width, greaterThanOrEqualTo(44.0));
+        expect(tester.getSize(prevFinder).height, greaterThanOrEqualTo(44.0));
+        expect(tester.getSize(nextFinder).width, greaterThanOrEqualTo(44.0));
+        expect(tester.getSize(nextFinder).height, greaterThanOrEqualTo(44.0));
+
+        handle.dispose();
+      },
+    );
+
+    testWidgets(
+      'DatePickerCalendar supports RTL arrows, roving tabindex, and month/year keyboard nav',
+      (WidgetTester tester) async {
+        DateTime? selected;
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: JustDatePicker.inline(
+                value: DateTime(2026, 8, 15),
+                onChanged: (DateTime d) => selected = d,
+              ),
+            ),
+          ),
+        );
+
+        // Day grid is a single Focus stop (roving tabindex), not 31 Focus nodes.
+        final FocusNode gridFocus = tester
+            .widget<Focus>(
+              find
+                  .ancestor(
+                    of: find.descendant(
+                      of: find.byType(DatePickerCalendar),
+                      matching: find.byType(AnimatedSwitcher),
+                    ),
+                    matching: find.byType(Focus),
+                  )
+                  .first,
+            )
+            .focusNode!;
+        gridFocus.requestFocus();
+        await tester.pumpAndSettle();
+
+        // In RTL, ArrowLeft advances +1 day (15 -> 16).
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(selected, equals(DateTime(2026, 8, 16)));
+
+        // Switch to month view and navigate with ArrowLeft (+1 month in RTL: Aug -> Sep).
+        await tester.tap(find.text('August 2026'));
+        await tester.pumpAndSettle();
+        gridFocus.requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.text('September 2026'), findsOneWidget);
+      },
+    );
+
+    testWidgets('DatePickerCalendar uses preset border width for today cell', (
+      WidgetTester tester,
+    ) async {
+      final DateTime now = DateTime.now();
+      await tester.pumpWidget(
+        buildTestApp(
+          JustDatePicker.inline(value: DateTime(now.year, now.month, 1)),
+          theme: JustThemeData.neobrutalismLight,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Skip when today is day 1 (highlighted as selected, not today outline).
+      if (now.day != 1) {
+        final Container todayContainer = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.text('${now.day}'),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final BoxDecoration dec = todayContainer.decoration! as BoxDecoration;
+        expect(
+          (dec.border! as Border).top.width,
+          equals(
+            JustThemeData.neobrutalismLight.presetTokens.containerBorderWidth,
+          ),
+        );
+      }
+    });
+
+    testWidgets(
+      'DatePickerCalendar and JustDateRangePicker avoid overflow at TextScaler 2.0 and show FocusIndicator on presets',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+            child: buildTestApp(
+              SingleChildScrollView(
+                child: SizedBox(
+                  width: 360.0,
+                  child: JustDateRangePicker(
+                    presets: JustDateRangePicker.defaultPresets(),
+                    onChanged: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.descendant(
+            of: find.byType(JustDateRangePicker),
+            matching: find.byType(FocusIndicator),
+          ),
+          findsWidgets,
+        );
+      },
+    );
   });
 }

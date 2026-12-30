@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/services.dart' show KeyDownEvent;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
@@ -286,6 +287,10 @@ class _JustTimePickerState extends State<JustTimePicker> {
   late JustTimePickerSegment _activeSegment;
 
   final OverlayPortalController _overlayController = OverlayPortalController();
+  final FocusNode _triggerFocusNode = FocusNode();
+  final FocusScopeNode _overlayFocusScopeNode = FocusScopeNode(
+    traversalEdgeBehavior: .closedLoop,
+  );
 
   @override
   void initState() {
@@ -293,6 +298,13 @@ class _JustTimePickerState extends State<JustTimePicker> {
     _currentTime = widget.value ?? const JustTimeOfDay(hour: 12, minute: 0);
     _currentMode = widget.mode;
     _activeSegment = widget.initialSegment;
+  }
+
+  @override
+  void dispose() {
+    _overlayFocusScopeNode.dispose();
+    _triggerFocusNode.dispose();
+    super.dispose();
   }
 
   @override
@@ -304,10 +316,36 @@ class _JustTimePickerState extends State<JustTimePicker> {
     if (widget.mode != oldWidget.mode) {
       _currentMode = widget.mode;
     }
+    if (widget.variant != oldWidget.variant &&
+        widget.variant != .dropdown &&
+        widget.variant != .responsive &&
+        _overlayController.isShowing) {
+      _overlayController.hide();
+    }
   }
 
   void _toggleDropdown() {
-    _overlayController.toggle();
+    final bool wasShowing = _overlayController.isShowing;
+    setState(() {
+      _overlayController.toggle();
+    });
+    if (!wasShowing && _overlayController.isShowing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _overlayController.isShowing) {
+          _overlayFocusScopeNode.requestFocus();
+        }
+      });
+    }
+  }
+
+  void _hideDropdown({bool restoreFocus = false}) {
+    if (!_overlayController.isShowing) return;
+    setState(() {
+      _overlayController.hide();
+    });
+    if (restoreFocus && mounted) {
+      _triggerFocusNode.requestFocus();
+    }
   }
 
   void _onTimeSelected(JustTimeOfDay time) {
@@ -315,10 +353,6 @@ class _JustTimePickerState extends State<JustTimePicker> {
       _currentTime = time;
     });
     widget.onChanged?.call(time);
-    if ((widget.variant == .dropdown || widget.variant == .responsive) &&
-        _overlayController.isShowing) {
-      _overlayController.hide();
-    }
   }
 
   void _cycleNextMode() {
@@ -372,6 +406,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
   Widget _buildTimePickerBody(
     BuildContext context, {
     ValueChanged<JustTimeOfDay>? onTimeSelected,
+    VoidCallback? onDone,
   }) {
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
@@ -471,6 +506,20 @@ class _JustTimePickerState extends State<JustTimePicker> {
               enableHaptic: widget.enableHaptic,
             ),
           },
+          if (onDone != null) ...<Widget>[
+            SizedBox(height: spacing.sm),
+            Row(
+              mainAxisAlignment: .end,
+              children: <Widget>[
+                JustButton(
+                  label: widget.locale.confirmLabel,
+                  variant: .primary,
+                  size: .sm,
+                  onPressed: onDone,
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -817,7 +866,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
               280.0,
               320.0,
             );
-            const double estimatedPickerHeight = 360.0;
+            const double estimatedPickerHeight = 416.0;
 
             // Vertical flip logic
             final bool fitsBelow =
@@ -839,9 +888,15 @@ class _JustTimePickerState extends State<JustTimePicker> {
                   targetOffset.dy - estimatedPickerHeight - spacing.xs;
             }
 
-            // Horizontal positioning logic with screen boundary clamping
-            double leftPosition = targetOffset.dx;
-            if (leftPosition + pickerWidth > screenWidth - margin) {
+            // Horizontal positioning logic with RTL awareness and screen clamping
+            final bool isRtl = Directionality.of(overlayContext) == .rtl;
+            double leftPosition = isRtl
+                ? targetOffset.dx + triggerWidth - pickerWidth
+                : targetOffset.dx;
+            if (isRtl && leftPosition < margin) {
+              leftPosition = targetOffset.dx;
+            } else if (!isRtl &&
+                leftPosition + pickerWidth > screenWidth - margin) {
               leftPosition = targetOffset.dx + triggerWidth - pickerWidth;
             }
 
@@ -852,20 +907,10 @@ class _JustTimePickerState extends State<JustTimePicker> {
               leftPosition = (screenWidth - pickerWidth) / 2;
             }
 
-            final Widget pickerWidget = _buildTimePickerBody(context);
-
-            final JustThemeProviderState? themeState =
-                JustThemeProvider.maybeRead(context);
-            final JustThemeData? theme = themeState?.theme;
-
-            final Widget themedPicker = theme != null
-                ? JustThemeProvider(
-                    lightTheme: theme,
-                    darkTheme: theme,
-                    initialThemeMode: themeState!.themeMode,
-                    child: pickerWidget,
-                  )
-                : pickerWidget;
+            final Widget pickerWidget = _buildTimePickerBody(
+              context,
+              onDone: () => _hideDropdown(restoreFocus: true),
+            );
 
             return Stack(
               children: <Widget>[
@@ -873,25 +918,40 @@ class _JustTimePickerState extends State<JustTimePicker> {
                 Positioned.fill(
                   child: GestureDetector(
                     behavior: .translucent,
-                    onTap: () {
-                      if (_overlayController.isShowing) {
-                        _overlayController.hide();
-                      }
-                    },
+                    onTap: _hideDropdown,
                   ),
                 ),
-                // Positioned Dropdown Picker with entrance animation
+                // Positioned Dropdown Picker with entrance animation and Escape handling
                 Positioned(
                   left: leftPosition,
                   top: topPosition,
                   child: SizedBox(
                     width: pickerWidth,
-                    child: JustOverlayTransition(
-                      isVisible: true,
-                      scaleAlignment: showAbove
-                          ? Alignment.bottomCenter
-                          : .topCenter,
-                      child: themedPicker,
+                    child: Semantics(
+                      scopesRoute: true,
+                      explicitChildNodes: true,
+                      label:
+                          widget.semanticsLabel ??
+                          widget.label ??
+                          'Time picker',
+                      child: FocusScope(
+                        node: _overlayFocusScopeNode,
+                        onKeyEvent: (FocusNode node, KeyEvent event) {
+                          if (event is KeyDownEvent &&
+                              event.logicalKey == .escape) {
+                            _hideDropdown(restoreFocus: true);
+                            return .handled;
+                          }
+                          return .ignored;
+                        },
+                        child: JustOverlayTransition(
+                          isVisible: true,
+                          scaleAlignment: showAbove
+                              ? Alignment.bottomCenter
+                              : .topCenter,
+                          child: pickerWidget,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -946,31 +1006,20 @@ class _JustTimePickerState extends State<JustTimePicker> {
       onTap: () {
         final Widget pickerWidget = _buildTimePickerBody(
           context,
-          onTimeSelected: (JustTimeOfDay time) {
-            _onTimeSelected(time);
-            try {
-              JustSheetScope.of(context).dismiss();
-            } catch (_) {
-              // If no JustSheetScope, sheet was already dismissed
+          onDone: () {
+            final JustSheetController? scope = JustSheetScope.maybeOf(context);
+            if (scope != null) {
+              scope.dismiss();
+            } else if (Navigator.of(context, rootNavigator: false).canPop()) {
+              Navigator.of(context, rootNavigator: false).pop();
             }
           },
         );
 
-        Widget content = SizedBox(width: .infinity, child: pickerWidget);
-
-        final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+        final Widget content = _wrapIfMissingTheme(
           context,
+          SizedBox(width: .infinity, child: pickerWidget),
         );
-        final JustThemeData? theme = themeState?.theme;
-
-        if (theme != null) {
-          content = JustThemeProvider(
-            lightTheme: theme,
-            darkTheme: theme,
-            initialThemeMode: themeState!.themeMode,
-            child: content,
-          );
-        }
 
         showJustBottomSheet<void>(
           context: context,
@@ -1018,10 +1067,12 @@ class _JustTimePickerState extends State<JustTimePicker> {
           SizedBox(height: spacing.xs),
         ],
         JustPressable(
+          focusNode: _triggerFocusNode,
           onTap: onTap ?? _toggleDropdown,
           builder: (BuildContext context, JustInteractionState state) {
             return Semantics(
               button: true,
+              expanded: showChevron ? _overlayController.isShowing : null,
               label: widget.semanticsLabel ?? triggerLabel,
               excludeSemantics: true,
               child: FocusIndicator(
@@ -1049,13 +1100,18 @@ class _JustTimePickerState extends State<JustTimePicker> {
                         color: colors.textSecondary,
                       ),
                       SizedBox(width: spacing.xs),
-                      Text(
-                        displayText,
-                        style: typo.bodyMd.copyWith(
-                          fontFeatures: const <FontFeature>[.tabularFigures()],
-                          color: widget.value != null
-                              ? colors.textPrimary
-                              : colors.textTertiary,
+                      Flexible(
+                        child: Text(
+                          displayText,
+                          overflow: .ellipsis,
+                          style: typo.bodyMd.copyWith(
+                            fontFeatures: const <FontFeature>[
+                              .tabularFigures(),
+                            ],
+                            color: widget.value != null
+                                ? colors.textPrimary
+                                : colors.textTertiary,
+                          ),
                         ),
                       ),
                       if (showChevron) ...<Widget>[
@@ -1089,15 +1145,20 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
     final JustPresetTokens presetTokens = context.justPresetTokens;
-    final BorderRadius resolvedRadius = presetTokens.resolveBorderRadius(
-      radius,
-    );
 
     final String displayText = widget.value != null
         ? _formatTime(widget.value!)
         : (widget.placeholder ?? 'Select time');
 
-    return JustPressable(
+    return _buildTriggerButton(
+      context,
+      colors: colors,
+      typo: typo,
+      spacing: spacing,
+      radius: radius,
+      presetTokens: presetTokens,
+      displayText: displayText,
+      showChevron: false,
       onTap: () async {
         final JustTimeOfDay? selected = await showJustTimePicker(
           context: context,
@@ -1116,50 +1177,29 @@ class _JustTimePickerState extends State<JustTimePicker> {
           _onTimeSelected(selected);
         }
       },
-      builder: (BuildContext context, JustInteractionState state) {
-        return Semantics(
-          button: true,
-          label: widget.semanticsLabel ?? displayText,
-          excludeSemantics: true,
-          child: FocusIndicator(
-            isFocused: state.isFocusVisible,
-            borderRadius: resolvedRadius,
-            child: Container(
-              padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
-              decoration: BoxDecoration(
-                color: state.isHovered ? colors.hoverFill : colors.surface,
-                borderRadius: resolvedRadius,
-                border: .all(
-                  color: presetTokens.resolveControlBorderColor(colors),
-                  width: presetTokens.containerBorderWidth,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: .min,
-                children: <Widget>[
-                  Icon(
-                    Icons.access_time_rounded,
-                    size: 16.0,
-                    color: colors.textSecondary,
-                  ),
-                  SizedBox(width: spacing.xs),
-                  Text(
-                    displayText,
-                    style: typo.bodyMd.copyWith(
-                      fontFeatures: const <FontFeature>[.tabularFigures()],
-                      color: widget.value != null
-                          ? colors.textPrimary
-                          : colors.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
+}
+
+Widget _wrapIfMissingTheme(BuildContext originContext, Widget child) {
+  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+    originContext,
+  );
+  final JustThemeData? theme = themeState?.theme;
+  return Builder(
+    builder: (BuildContext routeContext) {
+      if (JustThemeProvider.maybeOf(routeContext, aspect: .colors) != null ||
+          theme == null) {
+        return child;
+      }
+      return JustThemeProvider(
+        lightTheme: theme,
+        darkTheme: theme,
+        initialThemeMode: themeState!.themeMode,
+        child: child,
+      );
+    },
+  );
 }
 
 /// Content wrapper for modal dialogs and bottom sheets, including action buttons.
@@ -1276,24 +1316,10 @@ Future<JustTimeOfDay?> showJustTimePicker({
 }) async {
   JustTimeOfDay? result;
 
-  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
-    context,
-  );
-  final JustThemeData? theme = themeState?.theme;
-
   Widget wrapWithTheme(Widget child) {
-    Widget themedChild = child;
-    if (theme != null) {
-      themedChild = JustThemeProvider(
-        lightTheme: theme,
-        darkTheme: theme,
-        initialThemeMode: themeState!.themeMode,
-        child: child,
-      );
-    }
     return DefaultTextStyle(
       style: const TextStyle(decoration: .none),
-      child: themedChild,
+      child: _wrapIfMissingTheme(context, child),
     );
   }
 
@@ -1346,8 +1372,10 @@ Future<JustTimeOfDay?> showJustTimePicker({
 
   if (!context.mounted) return null;
 
-  try {
-    final JustDialogController dialogScope = JustDialogScope.of(context);
+  final JustDialogController? dialogScope = context
+      .findAncestorWidgetOfExactType<JustDialogScope>()
+      ?.controller;
+  if (dialogScope != null) {
     await dialogScope.show<void>(
       content: wrapWithTheme(
         SizedBox(
@@ -1373,44 +1401,43 @@ Future<JustTimeOfDay?> showJustTimePicker({
       ),
     );
     return result;
-  } catch (_) {
-    if (!context.mounted) return null;
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      pageBuilder:
-          (
-            BuildContext dialogContext,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-          ) {
-            return Center(
-              child: wrapWithTheme(
-                SizedBox(
-                  width: 340.0,
-                  child: _ModalTimePickerContent(
-                    initialTime: initialTime,
-                    firstTime: firstTime,
-                    lastTime: lastTime,
-                    selectableTimePredicate: selectableTimePredicate,
-                    mode: mode,
-                    timeFormat: timeFormat,
-                    minuteInterval: minuteInterval,
-                    locale: locale,
-                    style: style,
-                    enableHaptic: enableHaptic,
-                    onConfirm: (JustTimeOfDay time) {
-                      result = time;
-                      Navigator.of(dialogContext).pop();
-                    },
-                    onCancel: () => Navigator.of(dialogContext).pop(),
-                  ),
+  }
+
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Dismiss',
+    pageBuilder:
+        (
+          BuildContext dialogContext,
+          Animation<double> animation,
+          Animation<double> secondaryAnimation,
+        ) {
+          return Center(
+            child: wrapWithTheme(
+              SizedBox(
+                width: 340.0,
+                child: _ModalTimePickerContent(
+                  initialTime: initialTime,
+                  firstTime: firstTime,
+                  lastTime: lastTime,
+                  selectableTimePredicate: selectableTimePredicate,
+                  mode: mode,
+                  timeFormat: timeFormat,
+                  minuteInterval: minuteInterval,
+                  locale: locale,
+                  style: style,
+                  enableHaptic: enableHaptic,
+                  onConfirm: (JustTimeOfDay time) {
+                    result = time;
+                    Navigator.of(dialogContext).pop();
+                  },
+                  onCancel: () => Navigator.of(dialogContext).pop(),
                 ),
               ),
-            );
-          },
-    );
-    return result;
-  }
+            ),
+          );
+        },
+  );
+  return result;
 }

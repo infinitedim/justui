@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
+import 'package:just_ui_core/src/components/shared/_shared_focus_indicator.dart';
 import 'package:just_ui_core/src/components/slider/just_slider.dart';
 import 'package:just_ui_core/src/components/slider/just_slider_style.dart';
 import 'package:just_ui_core/src/components/slider/just_slider_theme.dart';
@@ -421,26 +422,30 @@ void main() {
         ),
       );
 
-      // Focus slider
-      final Finder sliderFocusFinder = find.descendant(
-        of: find.byType(JustSlider),
-        matching: find.byType(Focus),
-      );
-      final FocusNode? focusNode = tester
-          .widget<Focus>(sliderFocusFinder)
-          .focusNode;
-      focusNode?.requestFocus();
+      // Focus start thumb -> left arrow decreases start
+      final List<FocusNode> focusNodes = tester
+          .widgetList<Focus>(
+            find.descendant(
+              of: find.byType(JustSlider),
+              matching: find.byType(Focus),
+            ),
+          )
+          .map((Focus f) => f.focusNode!)
+          .toList();
+      expect(focusNodes, hasLength(2));
+
+      focusNodes[0].requestFocus();
       await tester.pump();
-
-      // Right arrow increases end
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
-      expect(range.end, equals(80.0));
-
-      // Left arrow decreases start
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(range.start, equals(20.0));
+
+      // Focus end thumb -> right arrow increases end
+      focusNodes[1].requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(range.end, equals(80.0));
     });
 
     testWidgets('Range mode continuous slider haptics on boundary hit', (
@@ -747,29 +752,39 @@ void main() {
           ),
         );
 
-        Semantics sliderSemantics() {
-          return tester.widget<Semantics>(
-            find.descendant(
-              of: find.byType(JustSlider),
-              matching: find.byWidgetPredicate(
-                (Widget w) => w is Semantics && w.properties.slider == true,
-              ),
-            ),
-          );
+        List<Semantics> thumbSemantics() {
+          return tester
+              .widgetList<Semantics>(
+                find.descendant(
+                  of: find.byType(JustSlider),
+                  matching: find.byWidgetPredicate(
+                    (Widget w) => w is Semantics && w.properties.slider == true,
+                  ),
+                ),
+              )
+              .toList();
         }
 
-        final Semantics initial = sliderSemantics();
-        expect(initial.properties.label, equals('Price range'));
-        expect(initial.properties.value, equals('\$20 - \$80'));
-        expect(initial.properties.increasedValue, equals('\$20 - \$90'));
-        expect(initial.properties.decreasedValue, equals('\$10 - \$80'));
+        final List<Semantics> initial = thumbSemantics();
+        expect(initial, hasLength(2));
+        expect(initial[0].properties.label, equals('Price range start'));
+        expect(initial[0].properties.value, equals('\$20'));
+        expect(initial[0].properties.increasedValue, equals('\$30'));
+        expect(initial[0].properties.decreasedValue, equals('\$10'));
+        expect(initial[1].properties.label, equals('Price range end'));
+        expect(initial[1].properties.value, equals('\$80'));
+        expect(initial[1].properties.increasedValue, equals('\$90'));
+        expect(initial[1].properties.decreasedValue, equals('\$70'));
 
         outerSetState(() => range = const JustRangeValues(0.0, 100.0));
         await tester.pump();
-        final Semantics atBounds = sliderSemantics();
-        expect(atBounds.properties.value, equals('\$0 - \$100'));
-        expect(atBounds.properties.increasedValue, equals('\$0 - \$100'));
-        expect(atBounds.properties.decreasedValue, equals('\$0 - \$100'));
+        final List<Semantics> atBounds = thumbSemantics();
+        expect(atBounds[0].properties.value, equals('\$0'));
+        expect(atBounds[0].properties.decreasedValue, equals('\$0'));
+        expect(atBounds[0].properties.increasedValue, equals('\$10'));
+        expect(atBounds[1].properties.value, equals('\$100'));
+        expect(atBounds[1].properties.increasedValue, equals('\$100'));
+        expect(atBounds[1].properties.decreasedValue, equals('\$90'));
       },
     );
 
@@ -856,6 +871,303 @@ void main() {
           matching: find.byType(Container),
         );
         expect(tester.getSize(thumbContainer), equals(const Size(28.0, 28.0)));
+      },
+    );
+  });
+
+  group('JustSlider - Wave 1 Regression Tests', () {
+    testWidgets(
+      'Disabled slider does not activate thumb, show tooltip, or fire haptics',
+      (WidgetTester tester) async {
+        int hapticCalls = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, (
+              MethodCall call,
+            ) async {
+              if (call.method == 'HapticFeedback.vibrate') {
+                hapticCalls++;
+              }
+              return null;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null);
+        });
+
+        await tester.pumpWidget(
+          buildTestApp(
+            const JustSlider(
+              value: 50.0,
+              min: 0.0,
+              max: 100.0,
+              showTooltip: true,
+              enableHaptic: true,
+              onChanged: null,
+            ),
+          ),
+        );
+
+        final Offset center = tester.getCenter(find.byType(JustSlider));
+        final TestGesture gesture = await tester.startGesture(center);
+        await tester.pump();
+        expect(find.text('50.0'), findsNothing);
+        expect(hapticCalls, equals(0));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(hapticCalls, equals(0));
+      },
+    );
+
+    testWidgets('Guards divisions == 0 and unbounded horizontal constraints', (
+      WidgetTester tester,
+    ) async {
+      double value = 50.0;
+      await tester.pumpWidget(
+        buildTestApp(
+          SingleChildScrollView(
+            scrollDirection: .horizontal,
+            child: JustSlider(
+              value: value,
+              min: 0.0,
+              max: 100.0,
+              divisions: 0,
+              onChanged: (double v) => value = v,
+            ),
+          ),
+        ),
+      );
+      await tester.drag(find.byType(JustSlider), const Offset(40.0, 0.0));
+      await tester.pumpAndSettle();
+
+      expect(value.isNaN, isFalse);
+      expect(value.isInfinite, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'Drag start and update share thumb offset math with no half-thumb jump',
+      (WidgetTester tester) async {
+        double value = 50.0;
+        await tester.pumpWidget(
+          buildTestApp(
+            StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+                return JustSlider(
+                  value: value,
+                  min: 0.0,
+                  max: 100.0,
+                  onChanged: (double v) => setState(() => value = v),
+                );
+              },
+            ),
+          ),
+        );
+
+        // Width is 300, default thumbSize is 20 -> usableWidth = 280, center at x = 150.
+        final Offset center = tester.getCenter(find.byType(JustSlider));
+        final TestGesture gesture = await tester.startGesture(center);
+        await gesture.moveTo(center);
+        await tester.pump();
+
+        expect(value, closeTo(50.0, 0.5));
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'Range mode supports independent focus to narrow and widen both thumbs',
+      (WidgetTester tester) async {
+        JustRangeValues range = const JustRangeValues(30.0, 70.0);
+        await tester.pumpWidget(
+          buildTestApp(
+            StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+                return JustSlider.range(
+                  rangeValues: range,
+                  min: 0.0,
+                  max: 100.0,
+                  divisions: 10,
+                  semanticLabel: 'Price',
+                  onRangeChanged: (JustRangeValues val) =>
+                      setState(() => range = val),
+                );
+              },
+            ),
+          ),
+        );
+
+        final List<FocusNode> thumbNodes = tester
+            .widgetList<Focus>(
+              find.descendant(
+                of: find.byType(JustSlider),
+                matching: find.byType(Focus),
+              ),
+            )
+            .map((Focus f) => f.focusNode!)
+            .toList();
+        expect(thumbNodes, hasLength(2));
+
+        // Focus start thumb: right narrows (30 -> 40), left widens (40 -> 30).
+        thumbNodes[0].requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(range.start, equals(40.0));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(range.start, equals(30.0));
+
+        // Focus end thumb: left narrows (70 -> 60), right widens (60 -> 70).
+        thumbNodes[1].requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(range.end, equals(60.0));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(range.end, equals(70.0));
+      },
+    );
+
+    testWidgets(
+      'Updates focus indicator on highlight mode change and reverses RTL arrows',
+      (WidgetTester tester) async {
+        final FocusHighlightStrategy originalStrategy =
+            FocusManager.instance.highlightStrategy;
+        addTearDown(() {
+          FocusManager.instance.highlightStrategy = originalStrategy;
+        });
+
+        double value = 50.0;
+        FocusManager.instance.highlightStrategy = .alwaysTouch;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: StatefulBuilder(
+                builder: (BuildContext context, StateSetter setState) {
+                  return JustSlider(
+                    value: value,
+                    min: 0.0,
+                    max: 100.0,
+                    divisions: 10,
+                    onChanged: (double v) => setState(() => value = v),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        final FocusNode focusNode = tester
+            .widget<Focus>(
+              find.descendant(
+                of: find.byType(JustSlider),
+                matching: find.byType(Focus),
+              ),
+            )
+            .focusNode!;
+        focusNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<FocusIndicator>(
+                find.descendant(
+                  of: find.byType(JustSlider),
+                  matching: find.byType(FocusIndicator),
+                ),
+              )
+              .isFocused,
+          isFalse,
+        );
+
+        FocusManager.instance.highlightStrategy = .alwaysTraditional;
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<FocusIndicator>(
+                find.descendant(
+                  of: find.byType(JustSlider),
+                  matching: find.byType(FocusIndicator),
+                ),
+              )
+              .isFocused,
+          isTrue,
+        );
+
+        // In RTL, ArrowLeft increases and ArrowRight decreases.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(value, equals(60.0));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(value, equals(50.0));
+      },
+    );
+
+    testWidgets(
+      'Resets last haptic tracking when divisions change in didUpdateWidget',
+      (WidgetTester tester) async {
+        int hapticCalls = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, (
+              MethodCall call,
+            ) async {
+              if (call.method == 'HapticFeedback.vibrate') {
+                hapticCalls++;
+              }
+              return null;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null);
+        });
+
+        double value = 50.0;
+        int divisions = 10;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+                setOuterState = setState;
+                return JustSlider(
+                  value: value,
+                  min: 0.0,
+                  max: 100.0,
+                  divisions: divisions,
+                  enableHaptic: true,
+                  onChanged: (double v) => setState(() => value = v),
+                );
+              },
+            ),
+          ),
+        );
+
+        final Offset center = tester.getCenter(find.byType(JustSlider));
+        // Drag from left to center so _lastHapticValue records 50.0.
+        await tester.tapAt(center + const Offset(-100.0, 0.0));
+        await tester.pumpAndSettle();
+        await tester.tapAt(center);
+        await tester.pumpAndSettle();
+        final int afterFirst = hapticCalls;
+        expect(afterFirst, greaterThan(0));
+
+        // Change divisions -> haptic tracking resets so hitting 50 fires
+        // both the tap-start haptic AND the snap haptic (>= +2).
+        setOuterState(() {
+          value = 20.0;
+          divisions = 2;
+        });
+        await tester.pump();
+        await tester.tapAt(center);
+        await tester.pumpAndSettle();
+        expect(hapticCalls, greaterThanOrEqualTo(afterFirst + 2));
       },
     );
   });
