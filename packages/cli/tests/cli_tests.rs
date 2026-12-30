@@ -723,12 +723,12 @@ mod cli_integration {
                         "default": [{
                             "name": "just_button.dart",
                             "path": "components/button/default/just_button.dart",
-                            "checksum": "sha256:aabbcc"
+                            "checksum": "sha256:aabbcc0000000000000000000000000000000000000000000000000000000000"
                         }],
                         "neobrutalism": [{
                             "name": "just_button.dart",
                             "path": "components/button/neobrutalism/just_button.dart",
-                            "checksum": "sha256:ddeeff"
+                            "checksum": "sha256:ddeeff0000000000000000000000000000000000000000000000000000000000"
                         }]
                     }
                 }]
@@ -1315,8 +1315,17 @@ mod cli_integration {
         let pubspec = std::fs::read_to_string(dir.path().join("pubspec.yaml")).unwrap();
         assert!(pubspec.contains("flutter_svg"));
 
-        // Test update command when a local component is outdated
-        std::fs::write(&button_file, "// outdated local copy\nclass JustButton {}").unwrap();
+        // Test update command when a tracked local component is outdated
+        let outdated_body = "// outdated local copy\nclass JustButton {}\n";
+        let local_hash =
+            justui_cli::utils::path_guard::Sha256Hex::from_bytes(outdated_body.as_bytes());
+        let old_registry_hash = "0".repeat(64);
+        let tracked_outdated = justui_cli::utils::import_rewriter::inject_metadata(
+            outdated_body,
+            &old_registry_hash,
+            local_hash.as_str(),
+        );
+        std::fs::write(&button_file, tracked_outdated).unwrap();
 
         // `justui list` should report button as modified/outdated
         justui()
@@ -1926,7 +1935,7 @@ mod cli_integration {
                             "default": [{
                                 "name": "just_button.dart",
                                 "path": "components/button/just_button.dart",
-                                "checksum": "sha256:111"
+                                "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
                             }]
                         }
                     }
@@ -2072,7 +2081,7 @@ mod cli_integration {
                         "default": [{
                             "name": "just_button.dart",
                             "path": "components/button/just_button.dart",
-                            "checksum": "sha256:111"
+                            "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
                         }]
                     }
                 }]

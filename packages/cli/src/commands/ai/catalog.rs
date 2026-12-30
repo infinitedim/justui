@@ -27,10 +27,7 @@ impl<'a> Project<'a> {
             serde_json::from_slice(include_bytes!("../../../../../registry/index.json"))?;
         let mut catalog = BTreeMap::new();
         let local = installed_dirs(config)?;
-        let assets = CoreAssets::iter()
-            .filter(|p| p.starts_with("src/components/"))
-            .filter_map(|path| Some((path.rsplit('/').next()?.to_owned(), path)))
-            .collect::<BTreeMap<_, _>>();
+        let assets = catalog_assets(CoreAssets::iter());
         for component in index.components {
             if !component.internal && !component.name.starts_with('_') {
                 let names = component
@@ -153,9 +150,28 @@ fn installed_files(dir: &str, remaining: &mut usize) -> Result<BTreeMap<String, 
     Ok(sources)
 }
 
+fn catalog_assets<'a>(
+    paths: impl IntoIterator<Item = std::borrow::Cow<'a, str>>,
+) -> BTreeMap<String, String> {
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let normalized = path.replace('\\', "/");
+            if !normalized.starts_with("src/components/") {
+                return None;
+            }
+            let file_name = normalized.rsplit('/').next()?.to_owned();
+            if file_name.is_empty() {
+                return None;
+            }
+            Some((file_name, normalized))
+        })
+        .collect()
+}
+
 fn bundled_files(
     names: &[String],
-    assets: &BTreeMap<String, std::borrow::Cow<'_, str>>,
+    assets: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, String>> {
     let mut sources = BTreeMap::new();
     for name in names.iter().filter(|file| file.starts_with("just_")) {
@@ -169,4 +185,29 @@ fn bundled_files(
         );
     }
     Ok(sources)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::borrow::Cow;
+
+    #[test]
+    fn normalizes_windows_separators_in_catalog_assets() {
+        let assets = catalog_assets([
+            Cow::Borrowed(r"src\components\button\just_button.dart"),
+            Cow::Borrowed("src/components/card/just_card.dart"),
+            Cow::Borrowed(r"src\theme\theme_data.dart"),
+        ]);
+
+        assert_eq!(
+            assets.get("just_button.dart").map(String::as_str),
+            Some("src/components/button/just_button.dart")
+        );
+        assert_eq!(
+            assets.get("just_card.dart").map(String::as_str),
+            Some("src/components/card/just_card.dart")
+        );
+        assert_eq!(assets.len(), 2);
+    }
 }

@@ -3,7 +3,7 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 use crate::config::JustUIConfig;
-use crate::utils::env_resolver::{MaterialTarget, resolve_material_target};
+use crate::utils::env_resolver::{DartTarget, MaterialTarget, resolve_material_target};
 use crate::utils::path_guard::{ProjectRelPath, atomic_write, safe_join};
 use crate::utils::{logger, prompt};
 
@@ -12,8 +12,12 @@ static COMPONENT_NAME_REGEX: LazyLock<Regex> = LazyLock::new(|| {
         .expect("invariant: component name regex literal is valid")
 });
 
+static ACRONYM_BOUNDARY_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"([A-Z]+)([A-Z][a-z])").expect("invariant: acronym boundary regex literal is valid")
+});
+
 static CAMEL_BOUNDARY_REGEX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"([a-z])([A-Z])").expect("invariant: camel boundary regex literal is valid")
+    Regex::new(r"([a-z0-9])([A-Z])").expect("invariant: camel boundary regex literal is valid")
 });
 
 struct ScaffoldPlan {
@@ -42,17 +46,18 @@ fn run_with_stdout(
     mut emit_stdout: impl FnMut(&str),
 ) -> Result<()> {
     let config_path = std::path::Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    if !config_path.exists() {
-        anyhow::bail!(
-            "Project not initialized. Please run \"justui init\" in the root directory first."
-        );
-    }
-
-    let config = std::fs::read_to_string(config_path)
-        .map(|content| JustUIConfig::from_yaml(&content))
-        .map_err(|e| {
-            anyhow::anyhow!("Failed to parse {}: {}", JustUIConfig::CONFIG_FILE_NAME, e)
-        })?;
+    let config = match JustUIConfig::try_load_from_path(config_path) {
+        Ok(cfg) => cfg,
+        Err(crate::errors::ConfigError::NotFound(_)) => {
+            anyhow::bail!(
+                "Project not initialized. Please run \"justui init\" in the root directory first."
+            );
+        }
+        Err(err) => {
+            return Err(anyhow::Error::new(err)
+                .context(format!("loading {}", JustUIConfig::CONFIG_FILE_NAME)));
+        }
+    };
 
     let component_name = resolve_component_name(component_name_arg)?;
     let plan = build_scaffold_plan(&config, &component_name)?;
@@ -78,6 +83,7 @@ fn run_with_stdout(
     write_scaffold_files(
         &plan,
         material_target,
+        config.dart_target,
         &core_import_uri,
         auto_yes,
         &mut emit_stdout,
@@ -87,7 +93,14 @@ fn run_with_stdout(
         "Scaffolded custom component \"{}\" successfully.",
         plan.class_name
     ));
+    logger::hint(&theme_registration_hint(&plan.snake_name, &plan.class_name));
     Ok(())
+}
+
+fn theme_registration_hint(snake_name: &str, class_name: &str) -> String {
+    format!(
+        "register {snake_name}_theme.dart ({class_name}Theme.defaults) in your theme extensions"
+    )
 }
 
 fn scaffold_file_names(snake_name: &str) -> [String; 4] {
@@ -138,6 +151,12 @@ fn resolve_component_name(arg: Option<String>) -> Result<String> {
     if let Some(name) = arg {
         return Ok(name);
     }
+    if !prompt::is_interactive() {
+        logger::hint("pass a component name, e.g. justui create my_card");
+        return Err(anyhow::Error::new(crate::errors::CliError::Usage(
+            "no component name provided".to_string(),
+        )));
+    }
     let name = prompt::ask("Enter custom component name", "")?;
     if name.trim().is_empty() {
         anyhow::bail!("Component name cannot be empty.");
@@ -184,6 +203,7 @@ fn resolve_core_import_uri(project_root: &std::path::Path) -> (String, Option<St
 fn write_scaffold_files(
     plan: &ScaffoldPlan,
     material_target: MaterialTarget,
+    dart_target: DartTarget,
     core_import_uri: &str,
     auto_yes: bool,
     emit_stdout: &mut impl FnMut(&str),
@@ -199,7 +219,12 @@ fn write_scaffold_files(
         ),
         (
             widget_name,
-            generate_widget_template(&plan.class_name, &plan.snake_name, core_import_uri),
+            generate_widget_template(
+                &plan.class_name,
+                &plan.snake_name,
+                core_import_uri,
+                dart_target,
+            ),
         ),
     ];
 
@@ -238,18 +263,19 @@ fn write_scaffold_files(
     Ok(())
 }
 
-fn to_snake_case(input: &str) -> String {
+fn split_words(input: &str) -> String {
+    let step1 = ACRONYM_BOUNDARY_REGEX.replace_all(input, "${1}_${2}");
     CAMEL_BOUNDARY_REGEX
-        .replace_all(input, "${1}_${2}")
+        .replace_all(&step1, "${1}_${2}")
         .replace('-', "_")
-        .to_lowercase()
+}
+
+fn to_snake_case(input: &str) -> String {
+    split_words(input).to_lowercase()
 }
 
 fn to_pascal_case(input: &str) -> String {
-    let snake = CAMEL_BOUNDARY_REGEX
-        .replace_all(input, "${1}_${2}")
-        .replace('-', "_");
-    snake
+    split_words(input)
         .split('_')
         .map(|w| {
             if w.is_empty() {
@@ -362,7 +388,24 @@ fn generate_theme_template(
     )
 }
 
-fn generate_widget_template(class_name: &str, snake_name: &str, core_import_uri: &str) -> String {
+fn generate_widget_template(
+    class_name: &str,
+    snake_name: &str,
+    core_import_uri: &str,
+    dart_target: DartTarget,
+) -> String {
+    let (default_variant, default_size, outline_variant) = match dart_target {
+        DartTarget::Primary => (
+            ".default_".to_string(),
+            ".md".to_string(),
+            ".outline".to_string(),
+        ),
+        DartTarget::Standard => (
+            format!("{class_name}Variant.default_"),
+            format!("{class_name}Size.md"),
+            format!("{class_name}Variant.outline"),
+        ),
+    };
     format!(
         "import 'package:flutter/widgets.dart';\n\
          import '{core_import_uri}';\n\
@@ -388,8 +431,8 @@ fn generate_widget_template(class_name: &str, snake_name: &str, core_import_uri:
            const {class_name}({{\n\
              super.key,\n\
              required this.child,\n\
-             this.variant = .default_,\n\
-             this.size = .md,\n\
+             this.variant = {default_variant},\n\
+             this.size = {default_size},\n\
              this.style,\n\
            }});\n\
          \n\
@@ -404,44 +447,61 @@ fn generate_widget_template(class_name: &str, snake_name: &str, core_import_uri:
              final widgetTheme = context.justThemeExtension<{class_name}Theme>() ?? {class_name}Theme.defaults;\n\
          \n\
              // Resolve base styles by variant\n\
-             final baseStyle = variant == .outline ? widgetTheme.outlineStyle : widgetTheme.defaultStyle;\n\
+             final baseStyle = variant == {outline_variant} ? widgetTheme.outlineStyle : widgetTheme.defaultStyle;\n\
          \n\
          {body}",
-        body = generate_widget_body()
+        body = generate_widget_body(class_name, dart_target)
     )
 }
 
-const fn generate_widget_body() -> &'static str {
-    "// Resolve sizes\n\
+fn generate_widget_body(class_name: &str, dart_target: DartTarget) -> String {
+    let (size_prefix, outline, radius_all, padding_sym, border_all) = match dart_target {
+        DartTarget::Primary => (
+            String::new(),
+            ".outline".to_string(),
+            ".all",
+            ".symmetric",
+            ".all",
+        ),
+        DartTarget::Standard => (
+            format!("{class_name}Size"),
+            format!("{class_name}Variant.outline"),
+            "BorderRadius.all",
+            "EdgeInsets.symmetric",
+            "Border.all",
+        ),
+    };
+    format!(
+        "// Resolve sizes\n\
              double paddingH;\n\
              double paddingV;\n\
              BorderRadius defaultRadius;\n\
          \n\
-             switch (size) {\n\
-               case .sm:\n\
+             switch (size) {{\n\
+               case {size_prefix}.sm:\n\
                  paddingH = spacing.sm;\n\
                  paddingV = spacing.xs;\n\
-                 defaultRadius = .all(radius.sm);\n\
+                 defaultRadius = {radius_all}(radius.sm);\n\
                  break;\n\
-               case .md:\n\
+               case {size_prefix}.md:\n\
                  paddingH = spacing.md;\n\
                  paddingV = spacing.sm;\n\
-                 defaultRadius = .all(radius.md);\n\
+                 defaultRadius = {radius_all}(radius.md);\n\
                  break;\n\
-               case .lg:\n\
+               case {size_prefix}.lg:\n\
                  paddingH = spacing.lg;\n\
                  paddingV = spacing.md;\n\
-                 defaultRadius = .all(radius.lg);\n\
+                 defaultRadius = {radius_all}(radius.lg);\n\
                  break;\n\
-             }\n\
+             }}\n\
          \n\
              // Colors mapping\n\
-             final Color bg = variant == .outline ? const Color(0x00000000) : colors.canvas;\n\
-             final Color border = variant == .outline ? colors.borderControl : const Color(0x00000000);\n\
+             final Color bg = variant == {outline} ? const Color(0x00000000) : colors.canvas;\n\
+             final Color border = variant == {outline} ? colors.borderControl : const Color(0x00000000);\n\
          \n\
              // Combine overrides\n\
              final finalBg = style?.backgroundColor ?? baseStyle?.backgroundColor ?? bg;\n\
-             final finalPadding = style?.padding ?? baseStyle?.padding ?? .symmetric(horizontal: paddingH, vertical: paddingV);\n\
+             final finalPadding = style?.padding ?? baseStyle?.padding ?? {padding_sym}(horizontal: paddingH, vertical: paddingV);\n\
              final finalRadius = style?.borderRadius ?? baseStyle?.borderRadius ?? defaultRadius;\n\
          \n\
              return Container(\n\
@@ -449,12 +509,13 @@ const fn generate_widget_body() -> &'static str {
                decoration: BoxDecoration(\n\
                  color: finalBg,\n\
                  borderRadius: finalRadius,\n\
-                 border: border != const Color(0x00000000) ? .all(color: border, width: 1.0) : null,\n\
+                 border: border != const Color(0x00000000) ? {border_all}(color: border, width: 1.0) : null,\n\
                ),\n\
                child: child,\n\
              );\n\
-           }\n\
-         }\n"
+           }}\n\
+         }}\n"
+    )
 }
 
 #[cfg(test)]

@@ -1,73 +1,40 @@
 use super::*;
 use std::fs;
 
-#[test]
-fn test_doctor_all_ok_and_toolchain_edge_cases() {
-    let _lock = crate::utils::lock_test_mutex();
-    let temp_dir = tempfile::tempdir().unwrap();
-    let _guard = crate::utils::set_dir(temp_dir.path());
+struct TestTrustDirGuard;
 
-    // 1. Create pubspec with just_ui_core dependency
-    fs::write(
-        "pubspec.yaml",
-        "name: test_app\ndependencies:\n  just_ui_core: ^1.0.0\n",
-    )
-    .unwrap();
+impl TestTrustDirGuard {
+    fn new(dir: &Path) -> Self {
+        crate::utils::trust_store::set_test_config_dir(Some(dir.to_path_buf()));
+        Self
+    }
+}
 
-    // 2. Create index.json for local directory registry URL
-    let registry_dir = temp_dir.path().join("registry");
-    fs::create_dir_all(&registry_dir).unwrap();
-    fs::write(
-        registry_dir.join("index.json"),
-        r#"{"version":"1.0.0","components":[],"presets":[]}"#,
-    )
-    .unwrap();
+impl Drop for TestTrustDirGuard {
+    fn drop(&mut self) {
+        crate::utils::trust_store::set_test_config_dir(None);
+    }
+}
 
-    let components_dir = temp_dir.path().join("lib/components");
-    let tokens_dir = temp_dir.path().join("lib/tokens");
-    let shared_dir = temp_dir.path().join("lib/shared");
-    fs::create_dir_all(&components_dir).unwrap();
-    fs::create_dir_all(&tokens_dir).unwrap();
-    fs::create_dir_all(&shared_dir).unwrap();
+fn trust_local_registry(registry_dir: &Path) {
+    let mut store = crate::utils::trust_store::TrustStore::try_load().unwrap();
+    store.add_trust(&registry_dir.to_string_lossy()).unwrap();
+}
 
-    // Write config with local directory registry_url
-    let config_yaml = format!(
-        "version: '1.0'\ncomponents_dir: '{}'\ntokens_dir: '{}'\nshared_dir: '{}'\nregistry_url: '{}'\npreset: default\ndart_target: primary\n",
-        components_dir.display(),
-        tokens_dir.display(),
-        shared_dir.display(),
-        registry_dir.display()
-    );
-    fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
-
-    // Run checks - confirms registry reachability and OK outcome
-    let checks = perform_checks();
-    assert!(
-        checks
-            .iter()
-            .any(|c| c.title == "Registry Index" && c.status == CheckStatus::Ok)
-    );
-    assert!(
-        checks
-            .iter()
-            .any(|c| c.title == "JustUI Packages" && c.status == CheckStatus::Ok)
-    );
-
+fn assert_toolchain_empty_and_missing_edges(temp_dir: &Path) {
     // Mock toolchain binaries are `#!/bin/sh` scripts, so this part is unix only.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
 
-        let bin_dir = temp_dir.path().join("mock_bin");
+        let bin_dir = temp_dir.join("mock_bin");
         fs::create_dir_all(&bin_dir).unwrap();
 
-        // Mock Dart script returning empty stdout and stderr
         let dart_empty_bin = bin_dir.join("dart");
         fs::write(&dart_empty_bin, "#!/bin/sh\n").unwrap();
         fs::set_permissions(&dart_empty_bin, fs::Permissions::from_mode(0o755)).unwrap();
 
         set_test_toolchain_dir(Some(bin_dir));
-
         let checks_empty_dart = perform_checks();
         let dart_check = checks_empty_dart
             .iter()
@@ -76,7 +43,6 @@ fn test_doctor_all_ok_and_toolchain_edge_cases() {
         assert_eq!(dart_check.message, "Dart SDK active");
     }
 
-    // Set override to test CLI missing warning
     set_test_toolchain_dir(None);
     set_test_override_empty_path(true);
     let checks_missing_tools = perform_checks();
@@ -90,8 +56,56 @@ fn test_doctor_all_ok_and_toolchain_edge_cases() {
             .iter()
             .any(|c| c.title == "Flutter SDK" && c.status == CheckStatus::Warning)
     );
-
     set_test_override_empty_path(false);
+}
+
+#[test]
+fn test_doctor_all_ok_and_toolchain_edge_cases() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+    let _trust_dir = TestTrustDirGuard::new(&temp_dir.path().join("user-config"));
+
+    fs::write(
+        "pubspec.yaml",
+        "name: test_app\ndependencies:\n  just_ui_core: ^1.0.0\n",
+    )
+    .unwrap();
+    let registry_dir = temp_dir.path().join("registry");
+    fs::create_dir_all(&registry_dir).unwrap();
+    fs::write(
+        registry_dir.join("index.json"),
+        r#"{"version":"1.0.0","components":[],"presets":[]}"#,
+    )
+    .unwrap();
+    let components_dir = temp_dir.path().join("lib/components");
+    let tokens_dir = temp_dir.path().join("lib/tokens");
+    let shared_dir = temp_dir.path().join("lib/shared");
+    for dir in [&components_dir, &tokens_dir, &shared_dir] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    let config_yaml = format!(
+        "version: '1.0'\ncomponents_dir: '{}'\ntokens_dir: '{}'\nshared_dir: '{}'\nregistry_url: '{}'\npreset: default\ndart_target: primary\n",
+        components_dir.display(),
+        tokens_dir.display(),
+        shared_dir.display(),
+        registry_dir.display()
+    );
+    fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
+    trust_local_registry(&registry_dir);
+
+    let checks = perform_checks();
+    assert!(
+        checks
+            .iter()
+            .any(|c| c.title == "Registry Index" && c.status == CheckStatus::Ok)
+    );
+    assert!(
+        checks
+            .iter()
+            .any(|c| c.title == "JustUI Packages" && c.status == CheckStatus::Ok)
+    );
+    assert_toolchain_empty_and_missing_edges(temp_dir.path());
 }
 
 #[test]
@@ -99,6 +113,7 @@ fn test_doctor_run_all_status_outcomes() {
     let _lock = crate::utils::lock_test_mutex();
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
+    let _trust_dir = TestTrustDirGuard::new(&temp_dir.path().join("user-config"));
 
     // Uninitialized: returns warnings
     assert!(run().is_ok());
@@ -132,6 +147,7 @@ fn test_doctor_run_all_status_outcomes() {
         registry_dir.display()
     );
     fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
+    trust_local_registry(&registry_dir);
 
     // Mock PATH with working flutter and dart
     let bin_dir = temp_dir.path().join("bin");
@@ -160,7 +176,6 @@ fn test_doctor_perform_checks_comprehensive() {
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
 
-    // 1. Check uninitialized (no pubspec.yaml, no config)
     let checks_uninit = perform_checks();
     assert!(
         checks_uninit
@@ -173,7 +188,6 @@ fn test_doctor_perform_checks_comprehensive() {
             .any(|c| c.status == CheckStatus::Warning && c.title == "justui.config.yaml")
     );
 
-    // 2. Add pubspec without just_ui dependencies (copy-paste source, no false warning)
     fs::write("pubspec.yaml", "name: my_app\n").unwrap();
     let checks_no_deps = perform_checks();
     assert!(
@@ -187,55 +201,37 @@ fn test_doctor_perform_checks_comprehensive() {
             .any(|c| c.message.contains("not listed in pubspec.yaml"))
     );
 
-    // 3. Add pubspec with just_ui_core
     fs::write(
         "pubspec.yaml",
         "name: my_app\ndependencies:\n  just_ui_core: 1.0.0\n",
     )
     .unwrap();
-    let checks_core_dep = perform_checks();
     assert!(
-        checks_core_dep
+        perform_checks()
             .iter()
             .any(|c| c.status == CheckStatus::Ok && c.title == "JustUI Packages")
     );
 
-    // 4. Add config with non-existent directories and invalid registry URL
-    let config_yaml = r"
-version: '1.0'
-components_dir: lib/non_existent_components
-tokens_dir: lib/non_existent_tokens
-shared_dir: lib/non_existent_shared
-registry_url: http://127.0.0.1:59999/non_existent_registry_index.json
-preset: default
-dart_target: standard
-";
+    let config_yaml = "version: '1.0'\ncomponents_dir: lib/non_existent_components\ntokens_dir: lib/non_existent_tokens\nshared_dir: lib/non_existent_shared\nregistry_url: http://127.0.0.1:59999/non_existent_registry_index.json\npreset: default\ndart_target: standard\n";
     fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
     let checks_config = perform_checks();
-    assert!(
-        checks_config
-            .iter()
-            .any(|c| c.title == "Components Directory" && c.status == CheckStatus::Warning)
-    );
-    assert!(
-        checks_config
-            .iter()
-            .any(|c| c.title == "Tokens Directory" && c.status == CheckStatus::Warning)
-    );
-    assert!(
-        checks_config
-            .iter()
-            .any(|c| c.title == "Shared Directory" && c.status == CheckStatus::Warning)
-    );
+    for title in [
+        "Components Directory",
+        "Tokens Directory",
+        "Shared Directory",
+        "Registry Index",
+    ] {
+        assert!(
+            checks_config
+                .iter()
+                .any(|c| c.title == title && c.status == CheckStatus::Warning),
+            "missing warning for {title}"
+        );
+    }
     assert!(
         checks_config
             .iter()
             .any(|c| c.title == "Dart Target" && c.message.contains("standard"))
-    );
-    assert!(
-        checks_config
-            .iter()
-            .any(|c| c.title == "Registry Index" && c.status == CheckStatus::Warning)
     );
 }
 
@@ -293,6 +289,7 @@ fn test_doctor_healthy_project() {
     let _lock = crate::utils::lock_test_mutex();
     let temp_dir = tempfile::tempdir().unwrap();
     let _guard = crate::utils::set_dir(temp_dir.path());
+    let _trust_dir = TestTrustDirGuard::new(&temp_dir.path().join("user-config"));
 
     // Create pubspec.yaml with just_ui_tokens
     std::fs::write(
@@ -327,6 +324,7 @@ fn test_doctor_healthy_project() {
         shared_dir.to_string_lossy(),
     );
     std::fs::write(temp_dir.path().join("justui.config.yaml"), config_yaml).unwrap();
+    trust_local_registry(&reg_dir);
 
     let checks = perform_checks();
     assert!(
@@ -469,7 +467,7 @@ fn test_doctor_registry_source_check() {
     assert!(reg_check_custom.message.contains("custom (untrusted)"));
 
     // 3. Custom registry once trusted becomes Ok
-    let mut store = crate::utils::trust_store::TrustStore::load();
+    let mut store = crate::utils::trust_store::TrustStore::try_load().unwrap();
     store.add_trust("https://my-custom.reg.io").unwrap();
     let checks_trusted = perform_checks();
     let reg_check_trusted = checks_trusted
@@ -628,15 +626,7 @@ final justThemeDark = JustThemeData.inkAndPaper(brightness: Brightness.dark, CUS
     );
 }
 
-#[test]
-fn doctor_warns_on_flutter_below_3_47_without_error() {
-    let _lock = crate::utils::lock_test_mutex();
-    let temp_dir = tempfile::tempdir().unwrap();
-    let _guard = crate::utils::set_dir(temp_dir.path());
-    set_test_toolchain_dir(None);
-    set_test_override_empty_path(true);
-
-    // 1. FVM < 3.47.0 emits Warning with compatibility note
+fn assert_flutter_compat_fvm_and_target() {
     fs::create_dir_all(".fvm").unwrap();
     fs::write(".fvm/version", "3.44.0\n").unwrap();
     fs::write("pubspec.yaml", "name: test_app\n").unwrap();
@@ -651,12 +641,16 @@ fn doctor_warns_on_flutter_below_3_47_without_error() {
         .find(|c| c.title == "Flutter Compatibility")
         .expect("expected Flutter Compatibility warning for FVM 3.44.0");
     assert_eq!(compat.status, CheckStatus::Warning);
-    assert!(compat.message.contains("3.44.0"));
-    assert!(compat.message.contains("3.47.0"));
-    assert!(compat.message.contains("standard"));
-    assert!(compat.message.contains("flutter/material.dart"));
-    assert!(compat.message.contains("material_ui"));
-
+    for expected in [
+        "3.44.0",
+        "3.47.0",
+        "3.50.0",
+        "standard",
+        "flutter/material.dart",
+        "material_ui",
+    ] {
+        assert!(compat.message.contains(expected), "missing {expected}");
+    }
     let target = checks_fvm_old
         .iter()
         .find(|c| c.title == "Dart Target")
@@ -666,20 +660,27 @@ fn doctor_warns_on_flutter_below_3_47_without_error() {
             .message
             .contains("primary (Flutter 3.47+ / Dart 3.13+)")
     );
-
-    // 2. FVM >= 3.47.0 suppresses warning even if system Flutter is older
     fs::write(".fvm/version", "3.47.0\n").unwrap();
     crate::utils::fvm_detector::set_test_system_flutter_version(Some(semver::Version::new(
         3, 24, 0,
     )));
-    let checks_fvm_ok = perform_checks();
     assert!(
-        !checks_fvm_ok
+        !perform_checks()
             .iter()
             .any(|c| c.title == "Flutter Compatibility")
     );
+}
 
-    // 3. No FVM, pubspec environment.flutter < 3.47.0 emits Warning
+#[test]
+fn doctor_warns_on_flutter_below_3_47_without_error() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+    set_test_toolchain_dir(None);
+    set_test_override_empty_path(true);
+
+    assert_flutter_compat_fvm_and_target();
+
     fs::remove_dir_all(".fvm").unwrap();
     crate::utils::fvm_detector::set_test_system_flutter_version(None);
     fs::write(
@@ -687,9 +688,8 @@ fn doctor_warns_on_flutter_below_3_47_without_error() {
         "name: test_app\nenvironment:\n  flutter: '>=3.41.0'\n",
     )
     .unwrap();
-    let checks_pubspec_old = perform_checks();
-    let compat_pubspec = checks_pubspec_old
-        .iter()
+    let compat_pubspec = perform_checks()
+        .into_iter()
         .find(|c| c.title == "Flutter Compatibility")
         .expect("expected Flutter Compatibility warning for pubspec >=3.41.0");
     assert_eq!(compat_pubspec.status, CheckStatus::Warning);
@@ -700,7 +700,6 @@ fn doctor_warns_on_flutter_below_3_47_without_error() {
     );
     assert!(!compat_pubspec.message.contains("Detected Flutter"));
 
-    // 4. No FVM, pubspec >= 3.47.0, system Flutter < 3.47.0 emits Warning
     fs::write(
         "pubspec.yaml",
         "name: test_app\nenvironment:\n  flutter: '>=3.47.0'\n",
@@ -709,27 +708,138 @@ fn doctor_warns_on_flutter_below_3_47_without_error() {
     crate::utils::fvm_detector::set_test_system_flutter_version(Some(semver::Version::new(
         3, 41, 0,
     )));
-    let checks_sys_old = perform_checks();
-    let compat_sys = checks_sys_old
-        .iter()
+    let compat_sys = perform_checks()
+        .into_iter()
         .find(|c| c.title == "Flutter Compatibility")
         .expect("expected Flutter Compatibility warning for system Flutter 3.41.0");
     assert_eq!(compat_sys.status, CheckStatus::Warning);
     assert!(compat_sys.message.contains("3.41.0"));
 
-    // 5. Unparseable / missing versions never error or emit false compatibility warning
     crate::utils::fvm_detector::set_test_system_flutter_version(None);
     fs::write(
         "pubspec.yaml",
         "name: test_app\nenvironment:\n  flutter: not-a-version\n",
     )
     .unwrap();
-    let checks_unparseable = perform_checks();
     assert!(
-        !checks_unparseable
+        !perform_checks()
             .iter()
             .any(|c| c.title == "Flutter Compatibility")
     );
 
     set_test_override_empty_path(false);
+}
+
+#[test]
+fn doctor_rejects_invalid_config_comments_and_unsafe_paths() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+    crate::utils::trust_store::set_test_config_dir(Some(temp_dir.path().join("user-config")));
+
+    // Comments mentioning just_ui_core must not match as dependencies.
+    fs::write(
+        "pubspec.yaml",
+        "name: test_app\n# just_ui_core: ^1.0.0\ndependencies:\n  flutter:\n    sdk: flutter\n",
+    )
+    .unwrap();
+    let pkg_check = check_justui_packages(Path::new("pubspec.yaml"), true).unwrap();
+    assert!(pkg_check.message.contains("copy-paste"));
+
+    // Invalid YAML and unsupported version must be Error, never OK.
+    for bad in ["[invalid", "version: 99\n"] {
+        fs::write(JustUIConfig::CONFIG_FILE_NAME, bad).unwrap();
+        let checks = perform_checks();
+        let cfg = checks
+            .iter()
+            .find(|c| c.title == "justui.config.yaml")
+            .unwrap();
+        assert_eq!(cfg.status, CheckStatus::Error);
+    }
+
+    // Escaping directory paths must be Error.
+    fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        "components_dir: ../escape\ntokens_dir: lib/tokens\nshared_dir: lib/shared\n",
+    )
+    .unwrap();
+    let checks = perform_checks();
+    let comp = checks
+        .iter()
+        .find(|c| c.title == "Components Directory")
+        .unwrap();
+    assert_eq!(comp.status, CheckStatus::Error);
+
+    #[cfg(unix)]
+    {
+        let outside = tempfile::tempdir().unwrap();
+        let outside_cfg = outside.path().join("real.yaml");
+        fs::write(&outside_cfg, "version: 1\n").unwrap();
+        fs::remove_file(JustUIConfig::CONFIG_FILE_NAME).unwrap();
+        std::os::unix::fs::symlink(&outside_cfg, JustUIConfig::CONFIG_FILE_NAME).unwrap();
+        let checks_sym = perform_checks();
+        let cfg = checks_sym
+            .iter()
+            .find(|c| c.title == "justui.config.yaml")
+            .unwrap();
+        assert_eq!(cfg.status, CheckStatus::Error);
+        assert!(cfg.message.contains("symlink"));
+    }
+
+    crate::utils::trust_store::set_test_config_dir(None);
+}
+
+#[tokio::test]
+async fn doctor_does_not_fetch_untrusted_custom_registry() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/index.json"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&server)
+        .await;
+
+    let checks = {
+        let _lock = crate::utils::lock_test_mutex();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let _guard = crate::utils::set_dir(temp_dir.path());
+        let _trust_dir = TestTrustDirGuard::new(&temp_dir.path().join("user-config"));
+        fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        fs::write(
+            JustUIConfig::CONFIG_FILE_NAME,
+            format!("registry_url: {}\n", server.uri()),
+        )
+        .unwrap();
+        perform_checks()
+    };
+    let reg_idx = checks.iter().find(|c| c.title == "Registry Index").unwrap();
+    assert_eq!(reg_idx.status, CheckStatus::Warning);
+    assert!(reg_idx.message.contains("untrusted"));
+
+    server.verify().await;
+}
+
+#[cfg(unix)]
+#[test]
+fn doctor_toolchain_times_out_cleanly() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let bin_dir = temp_dir.path().join("bin");
+    fs::create_dir_all(&bin_dir).unwrap();
+    let slow_bin = bin_dir.join("slow_tool");
+    fs::write(&slow_bin, "#!/bin/sh\nsleep 2\n").unwrap();
+    fs::set_permissions(&slow_bin, fs::Permissions::from_mode(0o755)).unwrap();
+
+    set_test_toolchain_dir(Some(bin_dir));
+    let check = run_command_with_timeout("slow_tool", "Slow", Duration::from_millis(100))
+        .expect_err("slow toolchain command must time out");
+    set_test_toolchain_dir(None);
+
+    assert_eq!(check.status, CheckStatus::Warning);
+    assert!(check.message.contains("timed out"));
 }

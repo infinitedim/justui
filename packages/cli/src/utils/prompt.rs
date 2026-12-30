@@ -39,12 +39,19 @@ fn prompt_error(error: inquire::error::InquireError) -> anyhow::Error {
     }
 }
 
+fn parse_force_interactive(value: &str) -> bool {
+    matches!(
+        value.trim().to_ascii_lowercase().as_str(),
+        "1" | "true" | "yes" | "on"
+    )
+}
+
 pub fn is_interactive() -> bool {
     #[cfg(test)]
     if let Some(val) = TEST_FORCE_INTERACTIVE.with(std::cell::Cell::get) {
         return val;
     }
-    if std::env::var("JUSTUI_FORCE_INTERACTIVE").is_ok() {
+    if std::env::var("JUSTUI_FORCE_INTERACTIVE").is_ok_and(|val| parse_force_interactive(&val)) {
         return true;
     }
     if cfg!(test) {
@@ -258,5 +265,23 @@ mod tests {
         set_force_interactive_for_test(Some(true));
         assert!(is_interactive());
         set_force_interactive_for_test(None);
+    }
+
+    #[test]
+    fn parse_force_interactive_respects_boolean_values() {
+        for truthy in ["1", "true", "TRUE", "True", "yes", "YES", "on", "ON", " 1 "] {
+            assert!(
+                parse_force_interactive(truthy),
+                "expected {truthy:?} to force interactive"
+            );
+        }
+        for falsy in [
+            "", "   ", "0", "false", "FALSE", "False", "no", "NO", "off", "OFF", " 0 ", "maybe",
+        ] {
+            assert!(
+                !parse_force_interactive(falsy),
+                "expected {falsy:?} not to force interactive"
+            );
+        }
     }
 }

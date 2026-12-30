@@ -173,51 +173,75 @@ pub fn take_stdout_error() -> Option<std::io::Error> {
         .take()
 }
 
+fn display_width(text: &str) -> usize {
+    text.chars().count()
+}
+
+fn format_panel(msg: &str) -> [String; 3] {
+    let safe_msg = terminal_text(msg);
+    let inner_width = display_width(&safe_msg) + 4;
+    [
+        format!("┌{}┐", "─".repeat(inner_width)),
+        format!("│  {safe_msg}  │"),
+        format!("└{}┘", "─".repeat(inner_width)),
+    ]
+}
+
 pub fn panel(msg: &str) {
     if is_quiet() {
         return;
     }
-    let msg_chars = msg.chars().count();
-    let inner_width = msg_chars + 4;
-    let top = format!("┌{}┐", "─".repeat(inner_width));
-    let middle = format!("│  {msg}  │");
-    let bottom = format!("└{}┘", "─".repeat(inner_width));
-    eprintln!("{}", top.cyan());
-    eprintln!("{}", middle.cyan());
-    eprintln!("{}", bottom.cyan());
+    for line in format_panel(msg) {
+        eprintln!("{}", line.cyan());
+    }
+}
+
+fn format_summary(title: &str, items: &[SummaryItem]) -> Vec<String> {
+    let safe_title = terminal_text(title);
+    let title_line = format!("  ✔  {safe_title}");
+    let item_lines: Vec<String> = items
+        .iter()
+        .map(|item| {
+            let safe_label = terminal_text(&item.label);
+            let safe_value = terminal_text(&item.value);
+            let label_pad = 12_usize.saturating_sub(display_width(&safe_label));
+            format!("  →  {safe_label}{} {safe_value}", " ".repeat(label_pad))
+        })
+        .collect();
+    let inner_width = item_lines
+        .iter()
+        .map(|line| display_width(line))
+        .max()
+        .unwrap_or(0)
+        .max(display_width(&title_line))
+        .max(40);
+
+    let pad = |s: &str| {
+        let len = display_width(s);
+        let padding = inner_width.saturating_sub(len);
+        format!("│ {}{} │", s, " ".repeat(padding))
+    };
+
+    let mut lines = Vec::new();
+    lines.push(format!("╭{}╮", "─".repeat(inner_width + 2)));
+    lines.push(pad(&title_line));
+    if !item_lines.is_empty() {
+        lines.push(pad(""));
+        for line in &item_lines {
+            lines.push(pad(line));
+        }
+    }
+    lines.push(format!("╰{}╯", "─".repeat(inner_width + 2)));
+    lines
 }
 
 pub fn summary(title: &str, items: &[SummaryItem]) {
     if is_quiet() {
         return;
     }
-    let title_len = title.chars().count() + 5;
-    let item_max_len = items
-        .iter()
-        .map(|i| i.label.chars().count() + i.value.chars().count() + 8)
-        .max()
-        .unwrap_or(0);
-    let inner_width = title_len.max(item_max_len).max(40);
-
-    let pad = |s: &str| {
-        let len = s.chars().count();
-        let padding = inner_width.saturating_sub(len);
-        format!("│ {}{} │", s, " ".repeat(padding))
-    };
-
-    let top = format!("╭{}╮", "─".repeat(inner_width + 2));
-    let bottom = format!("╰{}╯", "─".repeat(inner_width + 2));
-
-    eprintln!("{}", top.green());
-    eprintln!("{}", pad(&format!("  ✔  {title}")).green());
-    if !items.is_empty() {
-        eprintln!("{}", pad("").green());
-        for item in items {
-            let line = format!("  →  {:<12} {}", item.label, item.value);
-            eprintln!("{}", pad(&line).green());
-        }
+    for line in format_summary(title, items) {
+        eprintln!("{}", line.green());
     }
-    eprintln!("{}", bottom.green());
 }
 
 pub struct SummaryItem {
@@ -287,5 +311,48 @@ mod tests {
         assert!(!color_decision(true, false, Some("1"), Some("1")));
         assert!(color_decision(false, false, None, Some("1")));
         assert!(!color_decision(false, false, None, Some("0")));
+    }
+
+    #[test]
+    fn panel_and_summary_sanitize_controls_and_align_borders() {
+        let panel_lines = format_panel("ok\x1b[31m!\n\u{202e}");
+        for line in &panel_lines {
+            assert!(!line.contains('\x1b'));
+            assert!(!line.contains('\n'));
+            assert!(!line.contains('\u{202e}'));
+        }
+        let expected_panel_width = panel_lines[0].chars().count();
+        assert!(
+            panel_lines
+                .iter()
+                .all(|line| line.chars().count() == expected_panel_width)
+        );
+
+        let summary_lines = format_summary(
+            "Done\x1b[32m\n",
+            &[
+                SummaryItem {
+                    label: "a".to_string(),
+                    value: "v".repeat(30),
+                },
+                SummaryItem {
+                    label: "key\r\n".to_string(),
+                    value: "val\x1b[0m\u{2066}".to_string(),
+                },
+            ],
+        );
+        for line in &summary_lines {
+            assert!(!line.contains('\x1b'));
+            assert!(!line.contains('\r'));
+            assert!(!line.contains('\n'));
+            assert!(!line.contains('\u{2066}'));
+        }
+        let expected_summary_width = summary_lines[0].chars().count();
+        assert!(
+            summary_lines
+                .iter()
+                .all(|line| line.chars().count() == expected_summary_width),
+            "misaligned summary lines: {summary_lines:#?}"
+        );
     }
 }

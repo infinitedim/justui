@@ -1,16 +1,25 @@
-#![expect(
-    clippy::missing_errors_doc,
-    clippy::too_many_lines,
-    reason = "legacy: fix when touched"
-)]
-
 use anyhow::Result;
 use regex::Regex;
 use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use crate::config::JustUIConfig;
+use crate::utils::env_resolver::DartTarget;
+use crate::utils::path_guard::{ProjectRelPath, check_not_symlink, safe_join};
 use crate::utils::{embedded_templates, logger, prompt, pubspec_editor};
+
+// JustUIConfig has no core_dir field yet; centralize the scaffolded core path here.
+const DEFAULT_CORE_DIR: &str = "lib/core";
+
+const FORBIDDEN_DIR_CHARS: &[char] = &[
+    ':', '#', '{', '}', '[', ']', '&', '*', '!', '|', '>', '\'', '"', '%', '@', '`', ',', '?',
+];
+
+enum ConfigState {
+    Missing,
+    Exists,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum TintArg {
@@ -25,27 +34,81 @@ enum TintChoice {
     Hue(u16),
 }
 
+fn normalize_slashes(input: &str) -> String {
+    input.trim().replace('\\', "/")
+}
+
+fn starts_with_lib_segment(path: &str) -> bool {
+    path.split('/').next() == Some("lib")
+}
+
+fn validate_dir_arg(label: &str, input: &str) -> Result<()> {
+    if let Some(ch) = input
+        .chars()
+        .find(|c| c.is_control() || FORBIDDEN_DIR_CHARS.contains(c))
+    {
+        anyhow::bail!(
+            "invalid {label} {input:?}: contains disallowed control or YAML character {ch:?}"
+        );
+    }
+    Ok(())
+}
+
+fn config_dir_to_path(dir: &str) -> PathBuf {
+    let mut path = PathBuf::new();
+    for segment in dir.split('/') {
+        if !segment.is_empty() {
+            path.push(segment);
+        }
+    }
+    path
+}
+
 fn to_lib_path(input: &str) -> String {
-    let trimmed = input.trim();
-    if trimmed.starts_with("lib/") {
-        trimmed.to_string()
+    let normalized = normalize_slashes(input);
+    if normalized == "lib" || normalized.starts_with("lib/") {
+        normalized
     } else {
-        format!("lib/{trimmed}")
+        format!("lib/{normalized}")
     }
 }
 
 fn resolve_shared_dir(raw_input: &str, components_dir: &str, default_full_path: &str) -> String {
-    let trimmed = raw_input.trim();
+    let normalized = normalize_slashes(raw_input);
 
-    if trimmed.is_empty() {
+    if normalized.is_empty() {
         return default_full_path.to_string();
     }
 
-    if trimmed.contains('/') || trimmed.starts_with("lib") {
-        return to_lib_path(trimmed);
+    if normalized.contains('/') || starts_with_lib_segment(&normalized) {
+        return to_lib_path(&normalized);
     }
 
-    format!("{components_dir}/{trimmed}")
+    format!("{components_dir}/{normalized}")
+}
+
+fn check_config_state(config_path: &Path) -> Result<ConfigState> {
+    check_not_symlink(config_path)?;
+    match std::fs::symlink_metadata(config_path) {
+        Ok(_) => Ok(ConfigState::Exists),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(ConfigState::Missing),
+        Err(err) => {
+            Err(anyhow::Error::new(err).context(format!("inspecting {}", config_path.display())))
+        }
+    }
+}
+
+fn resolve_package_name(pubspec_path: &Path) -> (String, Option<String>) {
+    match pubspec_editor::get_package_name(pubspec_path) {
+        Ok(name) => (name, None),
+        Err(err) => (
+            "flutter_app".to_string(),
+            Some(format!(
+                "could not read 'name:' from {}: {err}; using 'flutter_app'",
+                pubspec_path.display()
+            )),
+        ),
+    }
 }
 
 #[derive(
@@ -104,11 +167,192 @@ pub struct InitArgs {
     pub dark: bool,
 }
 
-pub fn run(args: InitArgs) -> Result<()> {
-    let pubspec = crate::utils::path_guard::safe_join(
-        std::path::Path::new("."),
-        &crate::utils::path_guard::ProjectRelPath::new("pubspec.yaml")?,
+fn choose_preset(arg: Option<PresetArg>, auto_yes: bool) -> Result<String> {
+    if let Some(p) = arg {
+        return Ok(p.as_str().to_string());
+    }
+    if auto_yes {
+        logger::stdout("[auto] Using preset: default");
+        return Ok("default".to_string());
+    }
+    logger::stdout("");
+    logger::stdout("Select visual style preset:");
+    let preset_idx = prompt::select_one(
+        "Choose preset",
+        &["default", "neobrutalism (alias: neo)"],
+        0,
     )?;
+    if preset_idx == 1 {
+        Ok("neobrutalism".to_string())
+    } else {
+        Ok("default".to_string())
+    }
+}
+
+fn choose_color_space(arg: Option<ColorSpaceArg>, auto_yes: bool) -> Result<String> {
+    if let Some(cs) = arg {
+        return Ok(cs.as_str().to_string());
+    }
+    if auto_yes {
+        logger::stdout("[auto] Using color space: hsl");
+        return Ok("hsl".to_string());
+    }
+    logger::stdout("");
+    logger::stdout("Select color space engine:");
+    let cs_idx = prompt::select_one(
+        "Choose color space",
+        &[
+            "hsl (classic)",
+            "oklch (perceptual uniform)",
+            "hsluv (gamut-safe)",
+        ],
+        0,
+    )?;
+    Ok(match cs_idx {
+        1 => "oklch".to_string(),
+        2 => "hsluv".to_string(),
+        _ => "hsl".to_string(),
+    })
+}
+
+fn choose_components_dir(arg: Option<String>, auto_yes: bool) -> Result<String> {
+    if let Some(d) = arg {
+        validate_dir_arg("components_dir", &d)?;
+        return Ok(to_lib_path(&d));
+    }
+    if auto_yes {
+        let dir = "lib/widgets".to_string();
+        logger::stdout(&format!("[auto] Using components dir: {dir}"));
+        return Ok(dir);
+    }
+    logger::stdout("");
+    logger::stdout("Select UI components directory (will be created under lib/):");
+    let comp_choices = &["widgets", "components", "Custom..."];
+    let comp_idx = prompt::select_one("Choose components dir", comp_choices, 0)?;
+    if comp_idx == 2 {
+        let custom_name = prompt::ask("Enter folder name (under lib/)", "ui")?;
+        validate_dir_arg("components_dir", &custom_name)?;
+        Ok(to_lib_path(&custom_name))
+    } else {
+        Ok(format!("lib/{}", comp_choices[comp_idx]))
+    }
+}
+
+fn choose_tokens_dir(arg: Option<String>, auto_yes: bool) -> Result<String> {
+    if let Some(t) = arg {
+        validate_dir_arg("tokens_dir", &t)?;
+        return Ok(to_lib_path(&t));
+    }
+    if auto_yes {
+        let dir = "lib/tokens".to_string();
+        logger::stdout(&format!("[auto] Using tokens dir: {dir}"));
+        return Ok(dir);
+    }
+    logger::stdout("");
+    let tokens_input = prompt::ask("Enter design tokens folder name (under lib/)", "tokens")?;
+    validate_dir_arg("tokens_dir", &tokens_input)?;
+    Ok(to_lib_path(&tokens_input))
+}
+
+fn choose_shared_dir(components_dir: &str, auto_yes: bool) -> Result<String> {
+    let shared_dir_default = format!("{components_dir}/shared");
+    if auto_yes {
+        logger::stdout(&format!("[auto] Using shared dir: {shared_dir_default}"));
+        return Ok(shared_dir_default);
+    }
+    logger::stdout(&format!(
+        "  (This folder will be created relative to '{components_dir}', e.g. '{shared_dir_default}')"
+    ));
+    let raw_shared_dir = prompt::ask(
+        "Enter shared components folder name (leave blank for default)",
+        "shared",
+    )?;
+    validate_dir_arg("shared_dir", &raw_shared_dir)?;
+    Ok(resolve_shared_dir(
+        &raw_shared_dir,
+        components_dir,
+        &shared_dir_default,
+    ))
+}
+
+fn validate_config_dirs(config: &JustUIConfig) -> Result<()> {
+    let root = Path::new(".");
+    for (label, path) in [
+        ("components_dir", &config.components_dir),
+        ("tokens_dir", &config.tokens_dir),
+        ("shared_dir", &config.shared_dir),
+    ] {
+        validate_dir_arg(label, path)?;
+        let relative = ProjectRelPath::new(config_dir_to_path(path))?;
+        safe_join(root, &relative)?;
+    }
+    Ok(())
+}
+
+fn scaffold_project(
+    config: &JustUIConfig,
+    config_path: &Path,
+    pubspec: &Path,
+    tint: TintChoice,
+    no_font: bool,
+    dark: bool,
+) -> Result<()> {
+    let root = Path::new(".");
+    let (pkg_name, warning) = resolve_package_name(pubspec);
+    if let Some(msg) = warning {
+        logger::warning(&msg);
+    }
+
+    let starter = super::ai::starter(config, &pkg_name)?;
+    let tokens_path = config_dir_to_path(&config.tokens_dir);
+    let core_path = config_dir_to_path(DEFAULT_CORE_DIR);
+    embedded_templates::extract_tokens(&tokens_path, &pkg_name, config.dart_target)?;
+    embedded_templates::extract_core(
+        &core_path,
+        &pkg_name,
+        &config.tokens_dir,
+        config.dart_target,
+    )?;
+    logger::success("Design tokens & Core engine scaffolded locally.");
+
+    let theme_rel = ProjectRelPath::new(core_path.join("theme").join("just_theme.dart"))?;
+    let theme_path = safe_join(root, &theme_rel)?;
+    let theme_content = theme_template(&config.preset, tint, dark);
+    embedded_templates::write_scaffold(&theme_path, &theme_content)?;
+
+    if !no_font {
+        embedded_templates::extract_fonts(root)?;
+        for family in pubspec_editor::register_justui_fonts(Path::new("pubspec.yaml"))? {
+            logger::info(&format!(
+                "Font family {family} already registered; leaving it unchanged."
+            ));
+        }
+    }
+
+    let mut config_temp = tempfile::NamedTempFile::new_in(root)?;
+    config_temp.write_all(config.to_yaml_string().as_bytes())?;
+    config_temp.flush()?;
+    config_temp.persist_noclobber(config_path)?;
+    logger::success("JustUI configuration initialized.");
+    logger::success(&format!(
+        "Bootstrap theme created at {}",
+        theme_rel.as_path().display()
+    ));
+    super::ai::bootstrap(starter).map_err(|error| {
+        anyhow::anyhow!(
+            "project initialized but AI guidance failed: {error}. Run justui ai init to retry"
+        )
+    })?;
+    Ok(())
+}
+
+/// Initializes `justui.config.yaml`, tokens, core engine, and bootstrap theme in a Flutter project.
+///
+/// # Errors
+/// Returns an error if `pubspec.yaml` is missing, `justui.config.yaml` is a symlink or unreadable,
+/// directory/tint arguments are invalid or escape the project root, or scaffolding fails.
+pub fn run(args: InitArgs) -> Result<()> {
+    let pubspec = safe_join(Path::new("."), &ProjectRelPath::new("pubspec.yaml")?)?;
     if !pubspec.exists() {
         anyhow::bail!(
             "No pubspec.yaml found in the current directory.\n\
@@ -116,8 +360,8 @@ pub fn run(args: InitArgs) -> Result<()> {
         );
     }
 
-    let config_path = std::path::Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    if config_path.exists() {
+    let config_path = Path::new(JustUIConfig::CONFIG_FILE_NAME);
+    if matches!(check_config_state(config_path)?, ConfigState::Exists) {
         logger::warning(&format!(
             "{} already exists in this project.",
             JustUIConfig::CONFIG_FILE_NAME
@@ -126,98 +370,11 @@ pub fn run(args: InitArgs) -> Result<()> {
     }
 
     logger::stdout("=== JustUI Initialization Wizard ===");
-
-    let preset = if let Some(p) = args.preset {
-        p.as_str().to_string()
-    } else if args.auto_yes {
-        logger::stdout("[auto] Using preset: default");
-        "default".to_string()
-    } else {
-        logger::stdout("");
-        logger::stdout("Select visual style preset:");
-        let preset_idx = prompt::select_one(
-            "Choose preset",
-            &["default", "neobrutalism (alias: neo)"],
-            0,
-        )?;
-        if preset_idx == 1 {
-            "neobrutalism".to_string()
-        } else {
-            "default".to_string()
-        }
-    };
-
-    let color_space = if let Some(cs) = args.color_space {
-        cs.as_str().to_string()
-    } else if args.auto_yes {
-        logger::stdout("[auto] Using color space: hsl");
-        "hsl".to_string()
-    } else {
-        logger::stdout("");
-        logger::stdout("Select color space engine:");
-        let cs_idx = prompt::select_one(
-            "Choose color space",
-            &[
-                "hsl (classic)",
-                "oklch (perceptual uniform)",
-                "hsluv (gamut-safe)",
-            ],
-            0,
-        )?;
-        match cs_idx {
-            1 => "oklch".to_string(),
-            2 => "hsluv".to_string(),
-            _ => "hsl".to_string(),
-        }
-    };
-
-    let components_dir = if let Some(d) = args.components_dir {
-        to_lib_path(&d)
-    } else if args.auto_yes {
-        let dir = "lib/widgets".to_string();
-        logger::stdout(&format!("[auto] Using components dir: {dir}"));
-        dir
-    } else {
-        logger::stdout("");
-        logger::stdout("Select UI components directory (will be created under lib/):");
-        let comp_choices = &["widgets", "components", "Custom..."];
-        let comp_idx = prompt::select_one("Choose components dir", comp_choices, 0)?;
-
-        if comp_idx == 2 {
-            let custom_name = prompt::ask("Enter folder name (under lib/)", "ui")?;
-            to_lib_path(&custom_name)
-        } else {
-            format!("lib/{}", comp_choices[comp_idx])
-        }
-    };
-
-    let tokens_dir = if let Some(t) = args.tokens_dir {
-        to_lib_path(&t)
-    } else if args.auto_yes {
-        let dir = "lib/tokens".to_string();
-        logger::stdout(&format!("[auto] Using tokens dir: {dir}"));
-        dir
-    } else {
-        logger::stdout("");
-        let tokens_input = prompt::ask("Enter design tokens folder name (under lib/)", "tokens")?;
-        to_lib_path(&tokens_input)
-    };
-
-    let shared_dir_default = format!("{components_dir}/shared");
-    let shared_dir = if args.auto_yes {
-        logger::stdout(&format!("[auto] Using shared dir: {shared_dir_default}"));
-        shared_dir_default
-    } else {
-        logger::stdout(&format!(
-            "  (This folder will be created relative to '{components_dir}', e.g. '{shared_dir_default}')"
-        ));
-        let raw_shared_dir = prompt::ask(
-            "Enter shared components folder name (leave blank for default)",
-            "shared",
-        )?;
-        resolve_shared_dir(&raw_shared_dir, &components_dir, &shared_dir_default)
-    };
-
+    let preset = choose_preset(args.preset, args.auto_yes)?;
+    let color_space = choose_color_space(args.color_space, args.auto_yes)?;
+    let components_dir = choose_components_dir(args.components_dir, args.auto_yes)?;
+    let tokens_dir = choose_tokens_dir(args.tokens_dir, args.auto_yes)?;
+    let shared_dir = choose_shared_dir(&components_dir, args.auto_yes)?;
     let tint = resolve_tint(
         args.seed.as_deref(),
         args.tint,
@@ -233,76 +390,53 @@ pub fn run(args: InitArgs) -> Result<()> {
         ));
     }
 
-    let dart_target = if let Some(dt) = args.dart_target {
-        dt
-    } else {
-        let target = crate::utils::env_resolver::resolve_dart_target(std::path::Path::new("."));
+    let dart_target: DartTarget = args.dart_target.unwrap_or_else(|| {
+        let target = crate::utils::env_resolver::resolve_dart_target(Path::new("."));
         logger::info(&format!("Auto-detected dart_target: {target:?}"));
         target
-    };
+    });
 
     let config = JustUIConfig {
         version: JustUIConfig::CURRENT_VERSION,
         components_dir,
-        tokens_dir: tokens_dir.clone(),
+        tokens_dir,
         shared_dir,
         registry_url: JustUIConfig::DEFAULT_REGISTRY_URL.to_string(),
         preset,
         color_space,
         dart_target,
     };
-    for path in [
-        &config.components_dir,
-        &config.tokens_dir,
-        &config.shared_dir,
-    ] {
-        let relative = crate::utils::path_guard::ProjectRelPath::new(path)?;
-        crate::utils::path_guard::safe_join(std::path::Path::new("."), &relative)?;
-    }
+    validate_config_dirs(&config)?;
+    scaffold_project(
+        &config,
+        config_path,
+        &pubspec,
+        tint,
+        args.no_font,
+        args.dark,
+    )
+}
 
-    let pkg_name =
-        pubspec_editor::get_package_name(&pubspec).unwrap_or_else(|_| "flutter_app".to_string());
-
-    let starter = super::ai::starter(&config, &pkg_name)?;
-    embedded_templates::extract_tokens(std::path::Path::new(&tokens_dir), &pkg_name, dart_target)?;
-    embedded_templates::extract_core(
-        std::path::Path::new("lib/core"),
-        &pkg_name,
-        &tokens_dir,
-        dart_target,
-    )?;
-    logger::success("Design tokens & Core engine scaffolded locally.");
-
-    let theme_rel =
-        crate::utils::path_guard::ProjectRelPath::new("lib/core/theme/just_theme.dart")?;
-    let theme_path = crate::utils::path_guard::safe_join(std::path::Path::new("."), &theme_rel)?;
-
-    let theme_content = theme_template(&config.preset, tint, args.dark);
-    embedded_templates::write_scaffold(&theme_path, &theme_content)?;
-
-    if !args.no_font {
-        embedded_templates::extract_fonts(std::path::Path::new("."))?;
-        for family in pubspec_editor::register_justui_fonts(std::path::Path::new("pubspec.yaml"))? {
-            logger::info(&format!(
-                "Font family {family} already registered; leaving it unchanged."
-            ));
+fn prompt_tint() -> Result<TintChoice> {
+    loop {
+        let input = prompt::ask(
+            "Choose a neutral tint: warm (default), graphite, or a hue 0-359",
+            "warm",
+        )?;
+        let input = input.trim();
+        if input.is_empty() || input.eq_ignore_ascii_case("warm") {
+            return Ok(TintChoice::Warm);
         }
+        if input.eq_ignore_ascii_case("graphite") {
+            return Ok(TintChoice::Graphite);
+        }
+        if let Ok(h) = input.parse::<u16>()
+            && h <= 359
+        {
+            return Ok(TintChoice::Hue(h));
+        }
+        logger::error("Invalid tint. Choose warm, graphite, or a hue from 0 to 359.");
     }
-
-    let mut config_temp = tempfile::NamedTempFile::new_in(".")?;
-    config_temp.write_all(config.to_yaml_string().as_bytes())?;
-    config_temp.flush()?;
-    config_temp.persist_noclobber(config_path)?;
-    logger::success("JustUI configuration initialized.");
-
-    logger::success("Bootstrap theme created at lib/core/theme/just_theme.dart");
-    super::ai::bootstrap(starter).map_err(|error| {
-        anyhow::anyhow!(
-            "project initialized but AI guidance failed: {error}. Run justui ai init to retry"
-        )
-    })?;
-
-    Ok(())
 }
 
 fn resolve_tint(
@@ -315,7 +449,7 @@ fn resolve_tint(
         Regex::new(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
             .expect("invariant: seed hex regex is valid")
     });
-    let tint = if let Some(s) = seed {
+    if let Some(s) = seed {
         let trimmed = s.trim();
         if !HEX_SEED.is_match(trimmed) {
             anyhow::bail!(
@@ -323,7 +457,7 @@ fn resolve_tint(
             );
         }
         let hue = crate::utils::oklch::seed_tint_hue(trimmed)?;
-        if let Some(h) = hue {
+        return Ok(if let Some(h) = hue {
             logger::warning(&format!(
                 "--seed is deprecated; using tint hue {h}. Use --tint-hue {h} next time."
             ));
@@ -331,43 +465,25 @@ fn resolve_tint(
         } else {
             logger::warning("--seed is deprecated; using warm tint. Use --tint warm next time.");
             TintChoice::Warm
-        }
-    } else if let Some(t) = tint {
-        match t {
+        });
+    }
+    if let Some(t) = tint {
+        return Ok(match t {
             TintArg::Warm => TintChoice::Warm,
             TintArg::Graphite => TintChoice::Graphite,
-        }
-    } else if let Some(h) = tint_hue {
+        });
+    }
+    if let Some(h) = tint_hue {
         if h > 359 {
             anyhow::bail!("Tint hue must be 0-359.");
         }
-        TintChoice::Hue(h)
-    } else if auto_yes {
+        return Ok(TintChoice::Hue(h));
+    }
+    if auto_yes {
         logger::stdout("[auto] Using tint: warm");
-        TintChoice::Warm
-    } else {
-        loop {
-            let input = prompt::ask(
-                "Choose a neutral tint: warm (default), graphite, or a hue 0-359",
-                "warm",
-            )?;
-            let input = input.trim();
-            if input.is_empty() || input.eq_ignore_ascii_case("warm") {
-                break TintChoice::Warm;
-            }
-            if input.eq_ignore_ascii_case("graphite") {
-                break TintChoice::Graphite;
-            }
-            if let Ok(h) = input.parse::<u16>()
-                && h <= 359
-            {
-                break TintChoice::Hue(h);
-            }
-            logger::error("Invalid tint. Choose warm, graphite, or a hue from 0 to 359.");
-        }
-    };
-
-    Ok(tint)
+        return Ok(TintChoice::Warm);
+    }
+    prompt_tint()
 }
 
 fn theme_template(preset: &str, tint: TintChoice, dark: bool) -> String {

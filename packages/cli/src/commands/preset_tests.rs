@@ -435,3 +435,146 @@ fn test_preset_apply_with_no_installed_components_and_missing_theme_updates_conf
     let config_after = std::fs::read_to_string("justui.config.yaml").unwrap();
     assert!(config_after.contains("preset: neobrutalism"));
 }
+
+#[test]
+fn test_preset_fails_closed_on_invalid_or_unsupported_config() {
+    for bad_cfg in [
+        "components_dir: [broken\n",
+        "version: 2\ncomponents_dir: lib/ui\n",
+    ] {
+        let _lock = crate::utils::lock_test_mutex();
+        let _trust = TestTrustGuard::new();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let _guard = crate::utils::set_dir(temp_dir.path());
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        std::fs::write(JustUIConfig::CONFIG_FILE_NAME, bad_cfg).unwrap();
+
+        let err = run_list().expect_err("preset must fail closed on invalid/unsupported config");
+        assert_eq!(crate::errors::exit_code_for_error(&err), 1);
+        assert!(
+            err.chain()
+                .any(|c| c.downcast_ref::<crate::errors::ConfigError>().is_some()),
+            "expected ConfigError in chain for {bad_cfg:?}, got: {err:#}"
+        );
+    }
+}
+
+fn simple_component_json(name: &str, file_name: &str, internal: bool) -> serde_json::Value {
+    serde_json::json!({
+        "name": name,
+        "version": "0.1.0",
+        "internal": internal,
+        "supportedPresets": ["default", "neobrutalism"],
+        "files": {
+            "default": [{
+                "name": file_name,
+                "path": format!("components/{name}/{file_name}"),
+                "checksum": sha256_prefixed("class X {}")
+            }]
+        }
+    })
+}
+
+#[test]
+fn test_resolve_components_checks_actual_files_not_directory() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    let index: RegistryIndex = serde_json::from_value(serde_json::json!({
+        "version": "0.1.0",
+        "presets": ["default", "neobrutalism"],
+        "components": [
+            simple_component_json("button", "just_button.dart", false),
+            simple_component_json("alpha", "_shared_alpha.dart", true),
+            simple_component_json("beta", "_shared_beta.dart", true),
+        ]
+    }))
+    .unwrap();
+
+    let config = JustUIConfig {
+        components_dir: "lib/ui".to_string(),
+        tokens_dir: "lib/tokens".to_string(),
+        shared_dir: "lib/ui/shared".to_string(),
+        preset: "default".to_string(),
+        ..JustUIConfig::default()
+    };
+
+    // Empty button directory and shared directory containing only alpha's normalized file.
+    std::fs::create_dir_all("lib/ui/button").unwrap();
+    std::fs::create_dir_all("lib/ui/shared").unwrap();
+    std::fs::write("lib/ui/shared/just_alpha.dart", "class Alpha {}").unwrap();
+
+    let to_apply = resolve_components_to_apply(&config, &index, "neobrutalism").unwrap();
+    assert_eq!(to_apply, vec!["alpha".to_string()]);
+}
+
+#[cfg(unix)]
+#[test]
+fn test_resolve_components_rejects_symlink_in_target_dir() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let project_dir = temp_dir.path().join("project");
+    let outside_dir = temp_dir.path().join("outside");
+    std::fs::create_dir_all(project_dir.join("lib/ui")).unwrap();
+    std::fs::create_dir_all(&outside_dir).unwrap();
+    std::fs::write(outside_dir.join("just_button.dart"), "class JustButton {}").unwrap();
+    std::os::unix::fs::symlink(&outside_dir, project_dir.join("lib/ui/button")).unwrap();
+    let _guard = crate::utils::set_dir(&project_dir);
+
+    let code_hash = sha256_prefixed("class JustButton {}");
+    let index: RegistryIndex = serde_json::from_value(serde_json::json!({
+        "version": "0.1.0",
+        "presets": ["default", "neobrutalism"],
+        "components": [{
+            "name": "button",
+            "version": "0.1.0",
+            "supportedPresets": ["default", "neobrutalism"],
+            "files": {
+                "default": [{
+                    "name": "just_button.dart",
+                    "path": "components/button/just_button.dart",
+                    "checksum": code_hash
+                }]
+            }
+        }]
+    }))
+    .unwrap();
+    let config = JustUIConfig {
+        components_dir: "lib/ui".to_string(),
+        tokens_dir: "lib/tokens".to_string(),
+        shared_dir: "lib/ui/shared".to_string(),
+        preset: "default".to_string(),
+        ..JustUIConfig::default()
+    };
+
+    let err = resolve_components_to_apply(&config, &index, "neobrutalism")
+        .expect_err("resolve_components_to_apply must reject symlinked target dir");
+    assert!(
+        err.chain().any(|c| c
+            .downcast_ref::<crate::utils::path_guard::PathGuardError>()
+            .is_some()),
+        "expected PathGuardError, got: {err:#}"
+    );
+}
+
+#[test]
+fn test_preset_confirm_prompt_matches_overwrite_flag() {
+    let no_overwrite = preset_confirm_prompt("neobrutalism", 2, false);
+    assert!(
+        !no_overwrite.contains("will be overwritten"),
+        "overwrite=false prompt must not claim files will be overwritten: {no_overwrite}"
+    );
+    assert!(
+        no_overwrite.contains("skipped"),
+        "overwrite=false prompt should explain locally modified files are skipped: {no_overwrite}"
+    );
+    assert!(no_overwrite.contains("neobrutalism"));
+
+    let with_overwrite = preset_confirm_prompt("neobrutalism", 2, true);
+    assert!(with_overwrite.contains("will be overwritten"));
+
+    let theme_only = preset_confirm_prompt("neobrutalism", 0, false);
+    assert!(theme_only.contains("lib/core/theme/just_theme.dart"));
+    assert!(theme_only.contains(JustUIConfig::CONFIG_FILE_NAME));
+}

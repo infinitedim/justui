@@ -128,6 +128,13 @@ pub(crate) fn set_test_system_flutter_version(version: Option<Version>) {
     TEST_SYSTEM_FLUTTER_VERSION.with(|v| *v.borrow_mut() = version);
 }
 
+fn parse_flutter_version_output(stdout: &str) -> Option<Version> {
+    stdout.split_whitespace().find_map(|word| {
+        let trimmed = word.strip_prefix('v').unwrap_or(word);
+        Version::parse(trimmed).ok()
+    })
+}
+
 #[cfg(not(test))]
 fn query_system_flutter_version() -> Option<Version> {
     static SYSTEM_FLUTTER: std::sync::OnceLock<Option<Version>> = std::sync::OnceLock::new();
@@ -141,9 +148,7 @@ fn query_system_flutter_version() -> Option<Version> {
                 return None;
             }
             let stdout = String::from_utf8_lossy(&output.stdout);
-            stdout
-                .split_whitespace()
-                .find_map(|word| Version::parse(word).ok())
+            parse_flutter_version_output(&stdout)
         })
         .clone()
 }
@@ -287,5 +292,18 @@ mod tests {
         std::fs::write(&fvmrc_file, "invalid json {").unwrap();
 
         assert!(detect_local_fvm_version(dir.path()).is_none());
+    }
+
+    #[test]
+    fn test_parse_flutter_version_output_strips_leading_v() {
+        assert_eq!(
+            parse_flutter_version_output("Flutter v3.50.0 * channel stable"),
+            Some(Version::new(3, 50, 0))
+        );
+        assert_eq!(
+            parse_flutter_version_output("Flutter 3.47.0 * channel stable"),
+            Some(Version::new(3, 47, 0))
+        );
+        assert_eq!(parse_flutter_version_output("Flutter vv3.50.0"), None);
     }
 }

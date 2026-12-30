@@ -19,6 +19,11 @@ pub enum AiCommand {
     Refresh,
 }
 
+/// Marker error returned after `ai --json` has already written a JSON error envelope to stdout.
+#[derive(Debug, thiserror::Error)]
+#[error("command failed with exit code {0}")]
+pub struct JsonErrorReported(pub i32);
+
 /// Generate a project reference without fetching a registry or running project code.
 ///
 /// # Errors
@@ -27,15 +32,23 @@ pub fn run(command: AiCommand, json: bool) -> Result<()> {
     let result = generate(command);
     if json {
         match &result {
-            Ok(files) => super::inspection::print_json(&serde_json::json!({
-                "version": super::inspection::SCHEMA_VERSION, "files": files,
-            }))?,
-            Err(error) => super::inspection::print_json(&serde_json::json!({
-                "version": super::inspection::SCHEMA_VERSION,
-                "error": error.to_string(), "code": crate::errors::exit_code_for_error(error),
-            }))?,
+            Ok(files) => {
+                super::inspection::print_json(&serde_json::json!({
+                    "version": super::inspection::SCHEMA_VERSION, "files": files,
+                }))?;
+                return Ok(());
+            }
+            Err(error) => {
+                let code = crate::errors::exit_code_for_error(error);
+                super::inspection::print_json(&serde_json::json!({
+                    "version": super::inspection::SCHEMA_VERSION,
+                    "error": error.to_string(), "code": code,
+                }))?;
+                return Err(JsonErrorReported(code).into());
+            }
         }
-    } else if let Ok(files) = &result {
+    }
+    if let Ok(files) = &result {
         for file in files {
             logger::success(&format!("{} {}", file.status, file.path));
         }
@@ -76,7 +89,7 @@ fn generate(command: AiCommand) -> Result<Vec<files::Outcome>> {
             "invalid dart_target"
         );
     }
-    let config = JustUIConfig::from_yaml(&yaml);
+    let config = JustUIConfig::try_from_yaml(&yaml)?;
     let package = pubspec_editor::get_package_name(&files::path("pubspec.yaml")?)?;
     let project = catalog::Project::load(&config, &package, true)?;
     let mut outputs = vec![

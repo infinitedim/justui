@@ -296,6 +296,14 @@ fn execute_bulk_install(
     Ok(BulkInstallOutcome { succeeded, failed })
 }
 
+fn progress_bar_template(has_color: bool) -> &'static str {
+    if has_color {
+        "{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {pos}/{len} {msg}"
+    } else {
+        "{spinner} [{elapsed_precise}] [{bar:40}] {pos}/{len} {msg}"
+    }
+}
+
 fn create_progress_bar(total_files: usize) -> Option<indicatif::ProgressBar> {
     if total_files == 0 || logger::is_quiet() {
         return None;
@@ -303,7 +311,7 @@ fn create_progress_bar(total_files: usize) -> Option<indicatif::ProgressBar> {
     let pb = indicatif::ProgressBar::new(total_files as u64);
     pb.set_style(
         indicatif::ProgressStyle::default_bar()
-            .template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {pos}/{len} {msg}")
+            .template(progress_bar_template(logger::stdout_has_color()))
             .expect("invariant: progress bar template is valid")
             .progress_chars("#>-"),
     );
@@ -970,4 +978,19 @@ fn build_footer_line(
         ],
     };
     Line::from(spans)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::progress_bar_template;
+
+    #[test]
+    fn progress_bar_template_honors_color_flag() {
+        let colored = progress_bar_template(true);
+        let plain = progress_bar_template(false);
+        assert!(colored.contains(".green"));
+        assert!(colored.contains(".cyan/blue"));
+        assert!(!plain.contains(".green"));
+        assert!(!plain.contains(".cyan/blue"));
+    }
 }

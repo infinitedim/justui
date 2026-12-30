@@ -5,7 +5,7 @@
 )]
 
 use anyhow::Context;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -221,9 +221,6 @@ enum Commands {
         /// Filter components by category
         #[arg(long = "category")]
         category: Option<String>,
-        /// Output component list in JSON format
-        #[arg(long = "json")]
-        json: bool,
     },
 
     /// Search for components in the registry by keyword or category
@@ -367,15 +364,25 @@ async fn main() -> ExitCode {
     }
 
     if cli.version_flag {
+        if cli.json {
+            utils::logger::error("--json is not supported for this command");
+            utils::logger::hint("supported commands: list, search, info, ai");
+            return ExitCode::from(2);
+        }
         if let Err(e) = commands::upgrade::run(true, false) {
+            let code = errors::exit_code_for_error(&e);
             utils::logger::error(&e.to_string());
-            return ExitCode::FAILURE;
+            return ExitCode::from(u8::try_from(code).unwrap_or(1));
         }
         return finish_output();
     }
 
     let Some(command) = cli.command else {
-        use clap::CommandFactory;
+        if cli.json {
+            utils::logger::error("--json is not supported for this command");
+            utils::logger::hint("supported commands: list, search, info, ai");
+            return ExitCode::from(2);
+        }
         if let Err(e) = Cli::command().print_help() {
             if e.kind() == std::io::ErrorKind::BrokenPipe {
                 return ExitCode::SUCCESS;
@@ -386,6 +393,20 @@ async fn main() -> ExitCode {
         utils::logger::stdout("");
         return finish_output();
     };
+
+    if cli.json
+        && !matches!(
+            command,
+            Commands::List { .. }
+                | Commands::Search { .. }
+                | Commands::Info { .. }
+                | Commands::Ai(_)
+        )
+    {
+        utils::logger::error("--json is not supported for this command");
+        utils::logger::hint("supported commands: list, search, info, ai");
+        return ExitCode::from(2);
+    }
 
     let result = match command {
         Commands::Version => commands::upgrade::run(true, false),
@@ -423,7 +444,7 @@ async fn main() -> ExitCode {
             all,
             overwrite,
         } => commands::add::run(components, dry_run, show_diff, all, overwrite, auto_yes),
-        Commands::List { category, json } => commands::list::run(category, json || cli.json),
+        Commands::List { category } => commands::list::run(category, cli.json),
         Commands::Diff { component, accept } => {
             commands::diff::run(component.as_deref(), cli.verbose > 0, accept, auto_yes)
         }
@@ -437,7 +458,7 @@ async fn main() -> ExitCode {
             component,
             file,
             raw,
-        } => commands::view::run(component, file, raw, auto_yes),
+        } => commands::view::run(&component, file.as_deref(), raw, auto_yes),
         Commands::Search { query, category } => {
             commands::search::run(&query, category.as_deref(), cli.json)
         }
@@ -465,6 +486,9 @@ async fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     if let Err(e) = result {
+        if let Some(reported) = e.downcast_ref::<commands::ai::JsonErrorReported>() {
+            return ExitCode::from(u8::try_from(reported.0).unwrap_or(1));
+        }
         let code = errors::exit_code_for_error(&e);
         utils::logger::error(&e.to_string());
         return ExitCode::from(u8::try_from(code).unwrap_or(1));

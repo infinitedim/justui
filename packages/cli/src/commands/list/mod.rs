@@ -140,7 +140,8 @@ pub fn run(category: Option<String>, json: bool) -> Result<()> {
 
 fn load_list_config() -> Result<JustUIConfig> {
     match std::fs::read_to_string(JustUIConfig::CONFIG_FILE_NAME) {
-        Ok(content) => Ok(JustUIConfig::from_yaml(&content)),
+        Ok(content) => JustUIConfig::try_from_yaml(&content)
+            .with_context(|| format!("parsing {}", JustUIConfig::CONFIG_FILE_NAME)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(JustUIConfig::default()),
         Err(e) => Err(e).with_context(|| format!("reading {}", JustUIConfig::CONFIG_FILE_NAME)),
     }

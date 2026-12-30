@@ -251,3 +251,142 @@ fn invalid_seed_keeps_the_validation_message() {
         "Invalid HEX color format: \"#123z\". Expected format e.g. #3b82f6 or 3b82f6."
     );
 }
+
+#[test]
+fn init_path_helpers_normalize_backslashes_and_check_lib_segment() {
+    assert_eq!(to_lib_path("lib\\ui"), "lib/ui");
+    assert_eq!(to_lib_path("widgets\\sub"), "lib/widgets/sub");
+    assert_eq!(to_lib_path("library"), "lib/library");
+    assert_eq!(to_lib_path("lib"), "lib");
+
+    assert_eq!(
+        resolve_shared_dir("library", "lib/widgets", "lib/widgets/shared"),
+        "lib/widgets/library"
+    );
+    assert_eq!(
+        resolve_shared_dir("lib\\shared_custom", "lib/widgets", "lib/widgets/shared"),
+        "lib/shared_custom"
+    );
+    assert_eq!(
+        resolve_shared_dir("lib", "lib/widgets", "lib/widgets/shared"),
+        "lib"
+    );
+}
+
+#[test]
+fn init_rejects_control_and_yaml_metachars_in_dir_args() {
+    let bad_inputs = [
+        "lib/ui\nregistry_url: https://evil.example",
+        "lib/ui\r",
+        "lib/ui\t",
+        "lib/ui\0",
+        "lib/ui:foo",
+        "lib/#comment",
+        "lib/{a}",
+        "lib/[a]",
+        "lib/&anchor",
+        "lib/*alias",
+        "lib/!tag",
+        "lib/|block",
+        "lib/>fold",
+        "lib/'quote'",
+        "lib/\"quote\"",
+        "lib/%dir",
+        "lib/@at",
+        "lib/`tick`",
+    ];
+    for bad in bad_inputs {
+        let _lock = crate::utils::lock_test_mutex();
+        let dir = tempfile::tempdir().unwrap();
+        let _guard = set_dir(dir.path());
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+
+        let comp_res = run(InitArgs {
+            auto_yes: true,
+            components_dir: Some(bad.to_string()),
+            ..Default::default()
+        });
+        assert!(
+            comp_res.is_err(),
+            "expected components_dir {bad:?} to be rejected"
+        );
+        assert!(
+            !std::path::Path::new("justui.config.yaml").exists(),
+            "config must not be written for bad components_dir {bad:?}"
+        );
+
+        let tok_res = run(InitArgs {
+            auto_yes: true,
+            tokens_dir: Some(bad.to_string()),
+            ..Default::default()
+        });
+        assert!(
+            tok_res.is_err(),
+            "expected tokens_dir {bad:?} to be rejected"
+        );
+        assert!(
+            !std::path::Path::new("justui.config.yaml").exists(),
+            "config must not be written for bad tokens_dir {bad:?}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn init_refuses_symlink_config_file() {
+    // Live symlink pointing to an existing file
+    {
+        let _lock = crate::utils::lock_test_mutex();
+        let dir = tempfile::tempdir().unwrap();
+        let _guard = set_dir(dir.path());
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        let real_cfg = dir.path().join("other.yaml");
+        std::fs::write(&real_cfg, "version: 1\n").unwrap();
+        std::os::unix::fs::symlink(&real_cfg, "justui.config.yaml").unwrap();
+
+        let res = run(InitArgs {
+            auto_yes: true,
+            ..Default::default()
+        });
+        assert!(res.is_err(), "init must refuse a live symlink config file");
+    }
+
+    // Dangling symlink pointing to a missing file must fail before scaffolding
+    {
+        let _lock = crate::utils::lock_test_mutex();
+        let dir = tempfile::tempdir().unwrap();
+        let _guard = set_dir(dir.path());
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        std::os::unix::fs::symlink(dir.path().join("missing.yaml"), "justui.config.yaml").unwrap();
+
+        let res = run(InitArgs {
+            auto_yes: true,
+            ..Default::default()
+        });
+        assert!(
+            res.is_err(),
+            "init must refuse a dangling symlink config file"
+        );
+        assert!(
+            !dir.path().join("lib").exists(),
+            "init must refuse dangling symlink before scaffolding lib/"
+        );
+    }
+}
+
+#[test]
+fn init_warns_when_pubspec_lacks_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let pubspec = dir.path().join("pubspec.yaml");
+
+    std::fs::write(&pubspec, "description: missing name\n").unwrap();
+    let (name, warning) = resolve_package_name(&pubspec);
+    assert_eq!(name, "flutter_app");
+    let warning = warning.expect("missing name in pubspec.yaml must emit warning");
+    assert!(warning.contains("flutter_app"), "got: {warning}");
+
+    std::fs::write(&pubspec, "name: sample_app\n").unwrap();
+    let (name, warning) = resolve_package_name(&pubspec);
+    assert_eq!(name, "sample_app");
+    assert!(warning.is_none());
+}

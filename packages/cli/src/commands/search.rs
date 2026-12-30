@@ -5,7 +5,7 @@
 //!   before fetching `index.json`.
 //! - JSON output keeps the `SearchResults` (`version` + `ComponentSummary`) schema.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -59,10 +59,19 @@ struct MatchScore {
 /// # Errors
 /// Returns an error if the registry is untrusted, cannot be fetched, or JSON serialization fails.
 pub fn run(query: &str, category: Option<&str>, json: bool) -> Result<()> {
-    let registry_url = std::fs::read_to_string(JustUIConfig::CONFIG_FILE_NAME).map_or_else(
-        |_| JustUIConfig::DEFAULT_REGISTRY_URL.to_string(),
-        |content| JustUIConfig::from_yaml(&content).registry_url,
-    );
+    let registry_url = match std::fs::read_to_string(JustUIConfig::CONFIG_FILE_NAME) {
+        Ok(content) => {
+            JustUIConfig::try_from_yaml(&content)
+                .with_context(|| format!("parsing {}", JustUIConfig::CONFIG_FILE_NAME))?
+                .registry_url
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            JustUIConfig::DEFAULT_REGISTRY_URL.to_string()
+        }
+        Err(e) => {
+            return Err(e).with_context(|| format!("reading {}", JustUIConfig::CONFIG_FILE_NAME));
+        }
+    };
     trust_store::ensure_registry_trusted_for_preview(&registry_url)?;
     let index = RegistryClient::new(registry_url).fetch_index()?;
     let category_lc = category.map(str::to_lowercase);

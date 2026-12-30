@@ -1,26 +1,26 @@
-#![expect(
-    clippy::format_push_string,
-    clippy::missing_errors_doc,
-    clippy::needless_pass_by_value,
-    clippy::print_stdout,
-    reason = "legacy: fix when touched"
-)]
+//! View component metadata and verified source files from the configured registry.
+//!
+//! # Invariants
+//! - Untrusted custom registries are checked with `ensure_registry_trusted_for_preview`
+//!   before fetching `index.json`.
+//! - Every file checksum is verified before any of its contents are emitted.
+//! - `--raw` preserves exact file bytes (including trailing newline presence or absence).
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::io::{self, IsTerminal, Write};
 
 use crate::config::JustUIConfig;
-use crate::errors::CliError;
+use crate::errors::{CliError, RegistryError};
 use crate::registry::{RegistryClient, RegistryComponent, RegistryFile, RegistryIndex};
 use crate::utils::path_guard::Sha256Hex;
-use crate::utils::{logger, trust_store};
+use crate::utils::{logger, prompt, trust_store};
 
-pub fn run(
-    component: String,
-    file_filter: Option<String>,
-    raw: bool,
-    auto_yes: bool,
-) -> Result<()> {
+/// Displays a component's metadata and source code from the registry.
+///
+/// # Errors
+/// Returns an error if config loading fails, the registry is untrusted or unreachable,
+/// the component or file is missing, checksum verification fails, or output fails.
+pub fn run(component: &str, file_filter: Option<&str>, raw: bool, auto_yes: bool) -> Result<()> {
     run_with_options(
         component,
         file_filter,
@@ -28,18 +28,32 @@ pub fn run(
         auto_yes,
         io::stdout().is_terminal(),
         logger::stdout,
+        write_raw_stdout,
     )
 }
 
-fn load_registry_settings() -> (String, String) {
-    if let Ok(content) = std::fs::read_to_string(JustUIConfig::CONFIG_FILE_NAME) {
-        let config = JustUIConfig::from_yaml(&content);
-        (config.registry_url, config.preset)
-    } else {
-        (
+fn write_raw_stdout(bytes: &[u8]) -> Result<()> {
+    let mut out = io::stdout().lock();
+    if let Err(e) = out.write_all(bytes).and_then(|()| out.flush()) {
+        if e.kind() == io::ErrorKind::BrokenPipe {
+            return Ok(());
+        }
+        return Err(e).context("writing raw component output to stdout");
+    }
+    Ok(())
+}
+
+fn load_registry_settings() -> Result<(String, String)> {
+    match std::fs::read_to_string(JustUIConfig::CONFIG_FILE_NAME) {
+        Ok(content) => {
+            let config = JustUIConfig::try_from_yaml(&content)?;
+            Ok((config.registry_url, config.preset))
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok((
             JustUIConfig::DEFAULT_REGISTRY_URL.to_string(),
             "default".to_string(),
-        )
+        )),
+        Err(e) => Err(e).with_context(|| format!("reading {}", JustUIConfig::CONFIG_FILE_NAME)),
     }
 }
 
@@ -47,21 +61,18 @@ fn find_component<'a>(index: &'a RegistryIndex, component: &str) -> Result<&'a R
     if let Some(c) = index.components.iter().find(|c| c.name == component) {
         return Ok(c);
     }
-    let mut msg = format!("Component \"{component}\" not found in registry.");
+    let safe_name = logger::terminal_text(component).into_owned();
     let query_lc = component.to_lowercase();
-    let suggestions: Vec<&str> = index
+    let suggestions: Vec<String> = index
         .components
         .iter()
         .filter(|c| c.name.to_lowercase().contains(&query_lc))
-        .map(|c| c.name.as_str())
+        .map(|c| logger::terminal_text(&c.name).into_owned())
         .collect();
     if !suggestions.is_empty() {
-        msg.push_str("\nDid you mean one of these?");
-        for s in &suggestions {
-            msg.push_str(&format!("\n  - {s}"));
-        }
+        logger::hint(&format!("did you mean: {}", suggestions.join(", ")));
     }
-    anyhow::bail!(msg);
+    Err(RegistryError::ComponentNotFound(safe_name).into())
 }
 
 fn print_component_header(
@@ -149,16 +160,24 @@ fn verify_file_checksum(file: &RegistryFile, content: &str) -> Result<()> {
 }
 
 fn format_raw_content(content: &str, sanitize_for_tty: bool) -> String {
-    let stripped = content.strip_suffix('\n').unwrap_or(content);
     if !sanitize_for_tty {
-        return stripped.to_string();
+        return content.to_string();
     }
-    // Preserve line breaks while escaping ANSI, control, and bidi characters per line.
-    stripped
-        .split('\n')
-        .map(|line| logger::terminal_text(line).into_owned())
-        .collect::<Vec<_>>()
-        .join("\n")
+    // Preserve exact line endings (including trailing newline presence/absence)
+    // while escaping ANSI, control, and bidi characters per line.
+    let mut out = String::with_capacity(content.len());
+    for chunk in content.split_inclusive('\n') {
+        let (body, ending) = if let Some(stripped) = chunk.strip_suffix("\r\n") {
+            (stripped, "\r\n")
+        } else if let Some(stripped) = chunk.strip_suffix('\n') {
+            (stripped, "\n")
+        } else {
+            (chunk, "")
+        };
+        out.push_str(&logger::terminal_text(body));
+        out.push_str(ending);
+    }
+    out
 }
 
 fn print_formatted_file(file: &RegistryFile, content: &str, emit_stdout: &mut impl FnMut(&str)) {
@@ -194,52 +213,42 @@ fn print_formatted_file(file: &RegistryFile, content: &str, emit_stdout: &mut im
     emit_stdout(&"─".repeat(48));
 }
 
-fn prompt_show_next_file() -> Option<bool> {
-    print!("Show next file? [Y/n]: ");
-    if let Err(e) = io::stdout().flush()
-        && e.kind() == io::ErrorKind::BrokenPipe
-    {
-        return None;
-    }
-    let mut input = String::new();
-    if io::stdin().read_line(&mut input).is_err() {
-        return Some(false);
-    }
-    Some(!input.trim().eq_ignore_ascii_case("n"))
-}
-
 fn run_with_options(
-    component: String,
-    file_filter: Option<String>,
+    component: &str,
+    file_filter: Option<&str>,
     raw: bool,
     auto_yes: bool,
     stdout_is_tty: bool,
     mut emit_stdout: impl FnMut(&str),
+    mut emit_raw: impl FnMut(&[u8]) -> Result<()>,
 ) -> Result<()> {
-    let (registry_url, preset) = load_registry_settings();
+    let (registry_url, preset) = load_registry_settings()?;
     trust_store::ensure_registry_trusted_for_preview(&registry_url)?;
 
     let client = RegistryClient::new(registry_url);
     let index = client
         .fetch_index()
-        .map_err(|e| anyhow::anyhow!("Failed to fetch registry: {e}"))?;
+        .map_err(|e| e.context("fetching registry index"))?;
 
-    let comp = find_component(&index, &component)?;
+    let comp = find_component(&index, component)?;
     let preset_files = comp.files_for_preset(&preset);
+    let preset_file_count = preset_files.len();
+    let files_to_show = select_files(preset_files, file_filter, &comp.name)?;
+
     if !raw {
-        print_component_header(comp, preset_files.len(), &mut emit_stdout);
+        print_component_header(comp, preset_file_count, &mut emit_stdout);
     }
 
-    let files_to_show = select_files(preset_files, file_filter.as_deref(), &comp.name)?;
     let total_files = files_to_show.len();
     for (file_idx, file) in files_to_show.iter().enumerate() {
         let content = client
             .fetch_file_content(&file.path)
-            .map_err(|e| anyhow::anyhow!("Failed to fetch \"{}\": {e}", file.name))?;
+            .map_err(|e| e.context(format!("fetching \"{}\"", file.name)))?;
         verify_file_checksum(file, &content)?;
 
         if raw {
-            emit_stdout(&format_raw_content(&content, stdout_is_tty));
+            let formatted = format_raw_content(&content, stdout_is_tty);
+            emit_raw(formatted.as_bytes())?;
             continue;
         }
         print_formatted_file(file, &content, &mut emit_stdout);
@@ -248,12 +257,9 @@ fn run_with_options(
             && !auto_yes
             && io::stdout().is_terminal()
             && io::stdin().is_terminal()
+            && !prompt::confirm("Show next file?", true)?
         {
-            match prompt_show_next_file() {
-                None => return Ok(()),
-                Some(false) => break,
-                Some(true) => {}
-            }
+            break;
         }
     }
 

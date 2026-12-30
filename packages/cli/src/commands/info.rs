@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use super::inspection::{ComponentSummary, SCHEMA_VERSION, print_json};
 use crate::config::JustUIConfig;
-use crate::errors::RegistryError;
+use crate::errors::{self, RegistryError};
 use crate::registry::{RegistryClient, RegistryIndex};
-use crate::utils::logger;
+use crate::utils::{logger, trust_store};
 
 const CLI_VERSION: &str = env!("CARGO_PKG_VERSION");
 const PUBSPEC_FILE: &str = "pubspec.yaml";
@@ -88,24 +88,40 @@ impl<'a> From<Option<&'a RegistryIndex>> for RegistryDiagnostics<'a> {
 /// Prints component metadata or project diagnostics in text or versioned JSON.
 ///
 /// # Errors
-/// Returns an error if a requested component is missing, its registry fails to
-/// load, or JSON serialization fails. A failed diagnostic registry probe is
-/// reported as an unreachable registry.
+/// Returns an error if config parsing fails, a custom registry is untrusted,
+/// a requested component is missing, signature/integrity verification fails,
+/// its registry fails to load, or JSON serialization fails. A failed diagnostic
+/// network probe is reported as an unreachable registry.
 pub fn run(component_name: Option<&str>, json: bool) -> Result<()> {
     let config_file = JustUIConfig::CONFIG_FILE_NAME;
     let (config_status, config_source) = read_diagnostic_file(config_file);
-    let config = config_source
-        .as_deref()
-        .map_or_else(JustUIConfig::default, JustUIConfig::from_yaml);
+    let config = match (&config_status, config_source.as_deref()) {
+        (FileStatus::Found, Some(content)) => JustUIConfig::try_from_yaml(content)?,
+        (FileStatus::ReadError, _) if component_name.is_some() => {
+            anyhow::bail!("failed to read configuration file '{config_file}'");
+        }
+        _ => JustUIConfig::default(),
+    };
     let client = RegistryClient::new(config.registry_url.clone());
 
     if let Some(name) = component_name {
+        trust_store::ensure_registry_trusted_for_preview(&config.registry_url)?;
         return print_component(&client, name, json);
     }
 
     let project = read_project();
-    // An offline registry is an ordinary result for this diagnostic command.
-    let index = client.fetch_index().ok();
+    let index = if matches!(config_status, FileStatus::ReadError) {
+        None
+    } else {
+        trust_store::ensure_registry_trusted_for_preview(&config.registry_url)?;
+        // An offline registry is an ordinary result for this diagnostic command,
+        // but integrity or signature failures (exit code 4) must never be swallowed.
+        match client.fetch_index() {
+            Ok(index) => Some(index),
+            Err(err) if errors::exit_code_for_error(&err) == 4 => return Err(err),
+            Err(_) => None,
+        }
+    };
     let registry = RegistryDiagnostics::from(index.as_ref());
 
     if json {

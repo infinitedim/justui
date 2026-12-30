@@ -81,14 +81,18 @@ pub fn run(
 
 fn load_config_and_index() -> Result<(JustUIConfig, RegistryClient, RegistryIndex)> {
     let config_path = Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    if !config_path.exists() {
-        logger::hint("run \"justui init\" first");
-        anyhow::bail!("project not initialized");
-    }
-
-    let content = std::fs::read_to_string(config_path)
-        .with_context(|| format!("reading {}", config_path.display()))?;
-    let config = JustUIConfig::from_yaml(&content);
+    let config = match JustUIConfig::try_load_from_path(config_path) {
+        Ok(cfg) => cfg,
+        Err(crate::errors::ConfigError::NotFound(_)) => {
+            logger::hint("run \"justui init\" first");
+            anyhow::bail!("project not initialized");
+        }
+        Err(err) => {
+            return Err(
+                anyhow::Error::new(err).context(format!("loading {}", config_path.display()))
+            );
+        }
+    };
 
     trust_store::ensure_registry_trusted(
         &config.registry_url,
@@ -179,23 +183,56 @@ fn run_info(preset_name: &str) -> Result<()> {
     Ok(())
 }
 
+fn config_dir_to_path(dir: &str) -> std::path::PathBuf {
+    let mut path = std::path::PathBuf::new();
+    for segment in dir.split('/') {
+        if !segment.is_empty() {
+            path.push(segment);
+        }
+    }
+    path
+}
+
+fn is_component_installed(
+    config: &JustUIConfig,
+    comp: &crate::registry::RegistryComponent,
+) -> Result<bool> {
+    let target_dir = comp.install_dir(
+        &config.components_dir,
+        &config.tokens_dir,
+        &config.shared_dir,
+    );
+    let base_path = config_dir_to_path(&target_dir);
+    let root = Path::new(".");
+    for file in comp.files_for_preset(&config.preset) {
+        let local_name = comp.local_file_name(&file.name);
+        let rel = ProjectRelPath::new(base_path.join(&local_name))?;
+        let full_path = safe_join(root, &rel)?;
+        match std::fs::symlink_metadata(&full_path) {
+            Ok(meta) if meta.is_file() => return Ok(true),
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(
+                    anyhow::Error::new(err).context(format!("inspecting {}", full_path.display()))
+                );
+            }
+        }
+    }
+    Ok(false)
+}
+
 fn resolve_components_to_apply(
     config: &JustUIConfig,
     index: &RegistryIndex,
     preset_name: &str,
 ) -> Result<Vec<String>> {
-    let installed: Vec<&crate::registry::RegistryComponent> = index
-        .components
-        .iter()
-        .filter(|c| {
-            let target_dir = c.install_dir(
-                &config.components_dir,
-                &config.tokens_dir,
-                &config.shared_dir,
-            );
-            Path::new(&target_dir).exists()
-        })
-        .collect();
+    let mut installed = Vec::new();
+    for comp in &index.components {
+        if is_component_installed(config, comp)? {
+            installed.push(comp);
+        }
+    }
 
     if installed.is_empty() {
         logger::info("No installed components found yet; updating theme and config only.");
@@ -227,19 +264,30 @@ fn resolve_components_to_apply(
     Ok(to_apply)
 }
 
+fn preset_confirm_prompt(preset_name: &str, component_count: usize, overwrite: bool) -> String {
+    if component_count == 0 {
+        return format!(
+            "Continue? lib/core/theme/just_theme.dart and {} will be updated to the \"{preset_name}\" preset.",
+            JustUIConfig::CONFIG_FILE_NAME
+        );
+    }
+    if overwrite {
+        return format!(
+            "Continue? Existing component files will be overwritten with the \"{preset_name}\" preset version."
+        );
+    }
+    format!(
+        "Continue? Unmodified component files will be updated to the \"{preset_name}\" preset; locally modified or differing untracked files will be skipped."
+    )
+}
+
 fn confirm_preset_apply(preset_name: &str, to_apply: &[String]) -> Result<bool> {
     if to_apply.is_empty() {
         logger::stdout(&format!(
             "\nApply preset \"{preset_name}\" to theme and config (0 components installed)?"
         ));
         logger::stdout("");
-        return prompt::confirm(
-            &format!(
-                "Continue? lib/core/theme/just_theme.dart and {} will be updated to the \"{preset_name}\" preset.",
-                JustUIConfig::CONFIG_FILE_NAME
-            ),
-            false,
-        );
+        return prompt::confirm(&preset_confirm_prompt(preset_name, 0, false), false);
     }
 
     logger::stdout(&format!(
@@ -252,9 +300,7 @@ fn confirm_preset_apply(preset_name: &str, to_apply: &[String]) -> Result<bool> 
     logger::stdout("");
 
     prompt::confirm(
-        &format!(
-            "Continue? Existing component files will be overwritten with the \"{preset_name}\" preset version."
-        ),
+        &preset_confirm_prompt(preset_name, to_apply.len(), false),
         false,
     )
 }

@@ -54,7 +54,7 @@ Prompts for components directory, tokens directory, and brand color. Generates `
 components_dir: lib/widgets
 tokens_dir: lib/tokens
 shared_dir: lib/widgets/shared
-registry_url: https://raw.githubusercontent.com/infinitedim/justui/main/registry
+registry_url: https://raw.githubusercontent.com/infinitedim/justui/v<version>/registry
 ```
 
 ---
@@ -255,7 +255,7 @@ shared_dir: lib/widgets/shared
 tokens_dir: lib/tokens
 
 # Registry URL (change to self-host your own registry)
-registry_url: https://raw.githubusercontent.com/infinitedim/justui/main/registry
+registry_url: https://raw.githubusercontent.com/infinitedim/justui/v<version>/registry
 ```
 
 ---

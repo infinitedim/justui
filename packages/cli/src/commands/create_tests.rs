@@ -64,6 +64,7 @@ fn test_create_templates_scope_material_and_omit_unused_locals() {
         "CustomCard",
         "custom_card",
         "package:test_app/core/just_ui_core.dart",
+        DartTarget::Standard,
     );
     assert!(!widget_tpl.contains("final theme = context.justTheme;"));
     assert!(widget_tpl.contains("context.justThemeExtension<CustomCardTheme>()"));
@@ -333,4 +334,118 @@ fn test_create_validates_and_trims_pubspec_package_name() {
             "expected warning for invalid package name {invalid:?}"
         );
     }
+}
+
+#[test]
+fn test_create_case_conversion_handles_acronyms() {
+    assert_eq!(to_snake_case("HTTPButton"), "http_button");
+    assert_eq!(to_pascal_case("HTTPButton"), "HttpButton");
+    assert_eq!(
+        to_snake_case("getHTTPResponseCode"),
+        "get_http_response_code"
+    );
+    assert_eq!(to_pascal_case("getHTTPResponseCode"), "GetHttpResponseCode");
+    assert_eq!(to_snake_case("APIKey"), "api_key");
+    assert_eq!(to_pascal_case("APIKey"), "ApiKey");
+    assert_eq!(to_snake_case("HTML"), "html");
+    assert_eq!(to_pascal_case("HTML"), "Html");
+    assert_eq!(to_snake_case("XMLHTTPRequest"), "xmlhttp_request");
+    assert_eq!(to_pascal_case("XMLHTTPRequest"), "XmlhttpRequest");
+}
+
+#[test]
+fn test_create_fails_closed_on_invalid_or_unsupported_config() {
+    for bad_cfg in [
+        "components_dir: [broken\n",
+        "version: 2\ncomponents_dir: lib/ui\n",
+    ] {
+        let _lock = crate::utils::lock_test_mutex();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let _guard = crate::utils::set_dir(temp_dir.path());
+        std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+        std::fs::write(JustUIConfig::CONFIG_FILE_NAME, bad_cfg).unwrap();
+
+        let err = run(Some("my_widget".to_string()), false, true)
+            .expect_err("create must fail closed on invalid or unsupported config");
+        assert_eq!(crate::errors::exit_code_for_error(&err), 1);
+        assert!(
+            err.chain()
+                .any(|c| c.downcast_ref::<crate::errors::ConfigError>().is_some()),
+            "expected ConfigError in chain for {bad_cfg:?}, got: {err:#}"
+        );
+    }
+}
+
+#[test]
+fn test_create_respects_dart_target_standard() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = crate::utils::set_dir(temp_dir.path());
+
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        "version: 1\ncomponents_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\ndart_target: standard\n",
+    )
+    .unwrap();
+
+    run(Some("std_card".to_string()), false, true).unwrap();
+    let std_src = std::fs::read_to_string("lib/ui/std_card/std_card.dart").unwrap();
+    for forbidden in [
+        "= .default_",
+        "= .md",
+        "== .outline",
+        "case .sm:",
+        "case .md:",
+        "case .lg:",
+        "= .all(",
+        "?? .symmetric(",
+        "? .all(",
+    ] {
+        assert!(
+            !std_src.contains(forbidden),
+            "standard target must not emit Dart 3.10 dot-shorthand {forbidden:?}:\n{std_src}"
+        );
+    }
+    assert!(std_src.contains("this.variant = StdCardVariant.default_,"));
+    assert!(std_src.contains("this.size = StdCardSize.md,"));
+    assert!(std_src.contains("BorderRadius.all(radius.sm)"));
+    assert!(std_src.contains("EdgeInsets.symmetric(horizontal: paddingH, vertical: paddingV)"));
+    assert!(std_src.contains("Border.all(color: border, width: 1.0)"));
+
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        "version: 1\ncomponents_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\npreset: default\ndart_target: primary\n",
+    )
+    .unwrap();
+    run(Some("prim_card".to_string()), false, true).unwrap();
+    let prim_src = std::fs::read_to_string("lib/ui/prim_card/prim_card.dart").unwrap();
+    assert!(prim_src.contains("this.variant = .default_,"));
+    assert!(prim_src.contains("defaultRadius = .all(radius.sm);"));
+    assert!(prim_src.contains("?? .symmetric(horizontal: paddingH, vertical: paddingV);"));
+    assert!(prim_src.contains("? .all(color: border, width: 1.0) : null"));
+}
+
+#[test]
+fn test_create_non_tty_without_name_returns_usage_error() {
+    let _lock = crate::utils::lock_test_mutex();
+    crate::utils::prompt::set_force_interactive_for_test(Some(false));
+    crate::utils::prompt::set_allow_non_interactive_for_test(false);
+    let res = resolve_component_name(None);
+    crate::utils::prompt::set_allow_non_interactive_for_test(true);
+    crate::utils::prompt::set_force_interactive_for_test(None);
+
+    let err = res.expect_err("non-TTY create without name must fail");
+    assert_eq!(crate::errors::exit_code_for_error(&err), 2);
+    assert!(
+        err.to_string().contains("no component name provided"),
+        "expected dedicated no-name usage error, got: {err}"
+    );
+}
+
+#[test]
+fn test_create_theme_registration_hint_names_theme_file() {
+    let hint = theme_registration_hint("my_card", "MyCard");
+    assert!(hint.contains("my_card_theme.dart"), "got: {hint}");
+    assert!(hint.contains("theme extensions"), "got: {hint}");
 }

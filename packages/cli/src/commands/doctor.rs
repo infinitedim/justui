@@ -1,18 +1,25 @@
-#![expect(
-    clippy::missing_errors_doc,
-    clippy::too_many_lines,
-    reason = "legacy: fix when touched"
-)]
+//! Environment and project health diagnostics for `justui doctor`.
+//!
+//! # Invariants
+//! - Invalid or symlinked `justui.config.yaml` files are reported as errors and never
+//!   silently replaced with defaults.
+//! - Untrusted custom registries are never fetched (no outbound HTTP or local reads).
+//! - Configured directories are validated through `ProjectRelPath` and `safe_join`.
 
 use anyhow::Result;
 use colored::Colorize;
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::time::{Duration, Instant};
 
 use crate::config::JustUIConfig;
 use crate::registry::RegistryClient;
 use crate::utils::logger;
+use crate::utils::path_guard::{ProjectRelPath, safe_join};
+
+const TOOLCHAIN_TIMEOUT: Duration = Duration::from_secs(10);
+const TOOLCHAIN_OUTPUT_CAP: u64 = 64 * 1024;
 
 pub struct DoctorCheck {
     pub category: String,
@@ -28,6 +35,11 @@ pub enum CheckStatus {
     Error,
 }
 
+/// Runs environment and project diagnostics and prints the summary report.
+///
+/// # Errors
+/// Currently always returns `Ok(())`; individual problems are reported via
+/// check statuses pending a decision on non-zero exit codes.
 pub fn run() -> Result<()> {
     logger::panel("JustUI Environment & Project Doctor");
     let checks = perform_checks();
@@ -113,17 +125,7 @@ pub fn set_test_override_empty_path(val: bool) {
     TEST_OVERRIDE_EMPTY_PATH.with(|b| b.set(val));
 }
 
-pub fn check_toolchain(cmd: &str, name: &str) -> DoctorCheck {
-    #[cfg(test)]
-    if TEST_OVERRIDE_EMPTY_PATH.with(std::cell::Cell::get) {
-        return DoctorCheck {
-            category: "Toolchain".to_string(),
-            title: format!("{name} SDK"),
-            status: CheckStatus::Warning,
-            message: format!("{name} CLI binary not found in system PATH."),
-        };
-    }
-
+fn build_toolchain_command(cmd: &str) -> Command {
     #[cfg(test)]
     let mut command = if let Some(bin_dir) = TEST_TOOLCHAIN_DIR.with(|d| d.borrow().clone()) {
         let binary_path = bin_dir.join(cmd);
@@ -139,34 +141,145 @@ pub fn check_toolchain(cmd: &str, name: &str) -> DoctorCheck {
     #[cfg(not(test))]
     let mut command = Command::new(cmd);
 
-    match command.arg("--version").output() {
-        Ok(out) if out.status.success() => {
-            let stdout_str = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let stderr_str = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            let version_str = if stdout_str.is_empty() {
-                stderr_str
-            } else {
-                stdout_str
-            };
+    command
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    command
+}
 
-            let first_line = version_str.lines().next().unwrap_or("").to_string();
-
-            DoctorCheck {
-                category: "Toolchain".to_string(),
-                title: format!("{name} SDK"),
-                status: CheckStatus::Ok,
-                message: if first_line.is_empty() {
-                    format!("{name} SDK active")
-                } else {
-                    first_line
-                },
-            }
+fn spawn_toolchain_command(cmd: &str) -> io::Result<Child> {
+    match build_toolchain_command(cmd).spawn() {
+        Ok(child) => Ok(child),
+        #[cfg(windows)]
+        Err(err) if err.kind() == io::ErrorKind::NotFound && !cmd.ends_with(".bat") => {
+            build_toolchain_command(&format!("{cmd}.bat")).spawn()
         }
-        _ => DoctorCheck {
+        Err(err) => Err(err),
+    }
+}
+
+fn wait_with_timeout(child: &mut Child, timeout: Duration) -> io::Result<Option<ExitStatus>> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        if Instant::now() >= deadline {
+            // Best-effort cleanup of a hung subprocess before reporting timeout.
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn read_capped_stream(mut stream: impl Read + Send + 'static) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stream
+            .by_ref()
+            .take(TOOLCHAIN_OUTPUT_CAP)
+            .read_to_end(&mut buf);
+        String::from_utf8_lossy(&buf).trim().to_string()
+    })
+}
+
+fn run_command_with_timeout(
+    cmd: &str,
+    name: &str,
+    timeout: Duration,
+) -> Result<(ExitStatus, String, String), DoctorCheck> {
+    let warning = |message: String| DoctorCheck {
+        category: "Toolchain".to_string(),
+        title: format!("{name} SDK"),
+        status: CheckStatus::Warning,
+        message,
+    };
+
+    let mut child = spawn_toolchain_command(cmd).map_err(|err| {
+        if err.kind() == io::ErrorKind::NotFound {
+            warning(format!("{name} CLI binary not found in system PATH."))
+        } else {
+            warning(format!("Failed to run {name} CLI: {err}"))
+        }
+    })?;
+
+    let stdout_handle = child.stdout.take().map(read_capped_stream);
+    let stderr_handle = child.stderr.take().map(read_capped_stream);
+
+    let status = match wait_with_timeout(&mut child, timeout) {
+        Ok(Some(status)) => status,
+        Ok(None) => {
+            return Err(warning(format!(
+                "{name} --version timed out after {}s.",
+                timeout.as_secs()
+            )));
+        }
+        Err(err) => {
+            return Err(warning(format!("Failed waiting for {name} CLI: {err}")));
+        }
+    };
+
+    let stdout_str = stdout_handle
+        .and_then(|h| h.join().ok())
+        .unwrap_or_default();
+    let stderr_str = stderr_handle
+        .and_then(|h| h.join().ok())
+        .unwrap_or_default();
+    Ok((status, stdout_str, stderr_str))
+}
+
+#[must_use]
+pub fn check_toolchain(cmd: &str, name: &str) -> DoctorCheck {
+    #[cfg(test)]
+    if TEST_OVERRIDE_EMPTY_PATH.with(std::cell::Cell::get) {
+        return DoctorCheck {
             category: "Toolchain".to_string(),
             title: format!("{name} SDK"),
             status: CheckStatus::Warning,
             message: format!("{name} CLI binary not found in system PATH."),
+        };
+    }
+
+    let (status, stdout_str, stderr_str) =
+        match run_command_with_timeout(cmd, name, TOOLCHAIN_TIMEOUT) {
+            Ok(output) => output,
+            Err(check) => return check,
+        };
+
+    if !status.success() {
+        let detail = stderr_str
+            .lines()
+            .next()
+            .filter(|line| !line.is_empty())
+            .map(|line| format!(": {}", logger::terminal_text(line)))
+            .unwrap_or_default();
+        return DoctorCheck {
+            category: "Toolchain".to_string(),
+            title: format!("{name} SDK"),
+            status: CheckStatus::Warning,
+            message: format!("{name} --version exited with status {status}{detail}"),
+        };
+    }
+
+    let version_str = if stdout_str.is_empty() {
+        stderr_str
+    } else {
+        stdout_str
+    };
+    let first_line = version_str.lines().next().unwrap_or("");
+
+    DoctorCheck {
+        category: "Toolchain".to_string(),
+        title: format!("{name} SDK"),
+        status: CheckStatus::Ok,
+        message: if first_line.is_empty() {
+            format!("{name} SDK active")
+        } else {
+            logger::terminal_text(first_line).into_owned()
         },
     }
 }
@@ -320,7 +433,7 @@ fn flutter_compat_warning(headline: &str) -> DoctorCheck {
         message: format!(
             "{headline} \
              The CLI stays compatible via the standard target and package:flutter/material.dart, \
-             while packages/core and material_ui require Flutter >= 3.47.0."
+             while packages/core requires Flutter >= 3.47.0 and material_ui requires Flutter >= 3.50.0."
         ),
     }
 }
@@ -362,10 +475,21 @@ fn check_flutter_compatibility(
         })
 }
 
+fn has_pubspec_dependency(doc: &serde_json::Value, name: &str) -> bool {
+    ["dependencies", "dev_dependencies", "dependency_overrides"]
+        .iter()
+        .any(|section| {
+            doc.get(*section)
+                .and_then(serde_json::Value::as_object)
+                .is_some_and(|map| map.contains_key(name))
+        })
+}
+
 fn check_justui_packages(pubspec_path: &Path, config_exists: bool) -> Option<DoctorCheck> {
     let content = std::fs::read_to_string(pubspec_path).ok()?;
-    let has_tokens = content.contains("just_ui_tokens");
-    let has_core = content.contains("just_ui_core");
+    let doc: serde_json::Value = serde_saphyr::from_str(&content).ok()?;
+    let has_tokens = has_pubspec_dependency(&doc, "just_ui_tokens");
+    let has_core = has_pubspec_dependency(&doc, "just_ui_core");
     let message = if has_tokens || has_core {
         "JustUI core/tokens dependencies detected in pubspec.yaml."
     } else if config_exists {
@@ -381,12 +505,175 @@ fn check_justui_packages(pubspec_path: &Path, config_exists: bool) -> Option<Doc
     })
 }
 
+fn check_directory(title: &str, raw_dir: &str) -> DoctorCheck {
+    let safe_label = logger::terminal_text(raw_dir);
+    let raw_path = Path::new(raw_dir);
+    let resolved = if raw_path.is_absolute() {
+        std::env::current_dir()
+            .map_err(|e| e.to_string())
+            .and_then(|cwd| {
+                ProjectRelPath::from_project_root(&cwd, raw_path).map_err(|e| e.to_string())
+            })
+    } else {
+        ProjectRelPath::new(raw_path).map_err(|e| e.to_string())
+    }
+    .and_then(|rel| safe_join(Path::new("."), &rel).map_err(|e| e.to_string()));
+
+    match resolved {
+        Err(err) => DoctorCheck {
+            category: "Directory".to_string(),
+            title: title.to_string(),
+            status: CheckStatus::Error,
+            message: format!("Unsafe configured directory \"{safe_label}\": {err}"),
+        },
+        Ok(path) if path.exists() => DoctorCheck {
+            category: "Directory".to_string(),
+            title: title.to_string(),
+            status: CheckStatus::Ok,
+            message: format!("\"{safe_label}\" exists."),
+        },
+        Ok(_) => DoctorCheck {
+            category: "Directory".to_string(),
+            title: title.to_string(),
+            status: CheckStatus::Warning,
+            message: format!("Configured directory \"{safe_label}\" does not exist on disk yet."),
+        },
+    }
+}
+
+fn check_registry(config: &JustUIConfig) -> Vec<DoctorCheck> {
+    let mut checks = Vec::new();
+    let safe_url = logger::terminal_text(&config.registry_url);
+    let is_official = crate::utils::crypto::is_official_registry(&config.registry_url)
+        || config.registry_url == JustUIConfig::DEFAULT_REGISTRY_URL;
+    let source_label = if is_official { "official" } else { "custom" };
+    let is_trusted =
+        is_official || crate::utils::trust_store::is_registry_trusted(&config.registry_url);
+    let trust_label = if is_trusted { "trusted" } else { "untrusted" };
+
+    checks.push(DoctorCheck {
+        category: "Registry".to_string(),
+        title: "Registry Source".to_string(),
+        status: if is_trusted {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warning
+        },
+        message: format!("{source_label} ({trust_label}): {safe_url}"),
+    });
+
+    if !is_trusted {
+        checks.push(DoctorCheck {
+            category: "Registry".to_string(),
+            title: "Registry Index".to_string(),
+            status: CheckStatus::Warning,
+            message: format!(
+                "Skipped reachability check because custom registry \"{safe_url}\" is untrusted."
+            ),
+        });
+        return checks;
+    }
+
+    let client = RegistryClient::new(config.registry_url.clone());
+    match client.fetch_index() {
+        Ok(index) => checks.push(DoctorCheck {
+            category: "Registry".to_string(),
+            title: "Registry Index".to_string(),
+            status: CheckStatus::Ok,
+            message: format!(
+                "Reachable (v{}, {} components, {} presets).",
+                logger::terminal_text(&index.version),
+                index.components.len(),
+                index.presets.len()
+            ),
+        }),
+        Err(e) => checks.push(DoctorCheck {
+            category: "Registry".to_string(),
+            title: "Registry Index".to_string(),
+            status: CheckStatus::Warning,
+            message: format!("Could not fetch index from \"{safe_url}\": {e}"),
+        }),
+    }
+    checks
+}
+
+fn load_doctor_config(config_path: &Path) -> Result<JustUIConfig, DoctorCheck> {
+    let config_err = |status: CheckStatus, message: String| DoctorCheck {
+        category: "Configuration".to_string(),
+        title: "justui.config.yaml".to_string(),
+        status,
+        message,
+    };
+
+    match std::fs::symlink_metadata(config_path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(config_err(
+                CheckStatus::Warning,
+                "Project is uninitialized. Run \"justui init\" to generate configuration."
+                    .to_string(),
+            ));
+        }
+        Err(e) => {
+            return Err(config_err(
+                CheckStatus::Error,
+                format!("Failed to inspect {}: {e}", JustUIConfig::CONFIG_FILE_NAME),
+            ));
+        }
+        Ok(meta) if meta.file_type().is_symlink() => {
+            return Err(config_err(
+                CheckStatus::Error,
+                format!("{} must not be a symlink.", JustUIConfig::CONFIG_FILE_NAME),
+            ));
+        }
+        Ok(_) => {}
+    }
+
+    JustUIConfig::try_load_from_path(config_path)
+        .map_err(|e| config_err(CheckStatus::Error, format!("Invalid configuration: {e}")))
+}
+
+fn check_config(config_path: &Path, pubspec_path: &Path) -> Vec<DoctorCheck> {
+    let config = match load_doctor_config(config_path) {
+        Ok(config) => config,
+        Err(check) => return vec![check],
+    };
+
+    let mut checks = vec![
+        DoctorCheck {
+            category: "Configuration".to_string(),
+            title: "justui.config.yaml".to_string(),
+            status: CheckStatus::Ok,
+            message: "Config file present.".to_string(),
+        },
+        check_directory("Components Directory", &config.components_dir),
+        check_directory("Tokens Directory", &config.tokens_dir),
+    ];
+    checks.extend(check_ink_and_paper(
+        Path::new(&config.tokens_dir),
+        pubspec_path,
+    ));
+    checks.push(check_directory("Shared Directory", &config.shared_dir));
+
+    let target_label = match config.dart_target {
+        crate::utils::env_resolver::DartTarget::Primary => "primary (Flutter 3.47+ / Dart 3.13+)",
+        crate::utils::env_resolver::DartTarget::Standard => "standard",
+    };
+    checks.push(DoctorCheck {
+        category: "Configuration".to_string(),
+        title: "Dart Target".to_string(),
+        status: CheckStatus::Ok,
+        message: format!("Constructor syntax target: {target_label}"),
+    });
+    checks.extend(check_registry(&config));
+    checks
+}
+
+#[must_use]
 pub fn perform_checks() -> Vec<DoctorCheck> {
     let mut checks = Vec::new();
     let config_path = Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    let config_exists = config_path.exists();
+    let config_exists = std::fs::symlink_metadata(config_path).is_ok();
 
-    // 1. Flutter SDK Check
     let flutter_check = check_toolchain("flutter", "Flutter");
     let compat_warning = check_flutter_compatibility(Path::new("."), &flutter_check);
     checks.push(flutter_check);
@@ -394,10 +681,8 @@ pub fn perform_checks() -> Vec<DoctorCheck> {
         checks.push(warning);
     }
 
-    // 2. Dart SDK Check
     checks.push(check_toolchain("dart", "Dart"));
 
-    // 3. Flutter Project Context Check (pubspec.yaml)
     let pubspec_path = Path::new("pubspec.yaml");
     if pubspec_path.exists() {
         checks.push(DoctorCheck {
@@ -406,7 +691,6 @@ pub fn perform_checks() -> Vec<DoctorCheck> {
             status: CheckStatus::Ok,
             message: "Flutter project root detected.".to_string(),
         });
-
         if let Some(packages_check) = check_justui_packages(pubspec_path, config_exists) {
             checks.push(packages_check);
         }
@@ -419,157 +703,7 @@ pub fn perform_checks() -> Vec<DoctorCheck> {
         });
     }
 
-    // 4. JustUI Config File Check (justui.config.yaml)
-    if config_exists {
-        checks.push(DoctorCheck {
-            category: "Configuration".to_string(),
-            title: "justui.config.yaml".to_string(),
-            status: CheckStatus::Ok,
-            message: "Config file present.".to_string(),
-        });
-
-        if let Ok(content) = std::fs::read_to_string(config_path) {
-            let config = JustUIConfig::from_yaml(&content);
-
-            // Check components dir
-            if Path::new(&config.components_dir).exists() {
-                checks.push(DoctorCheck {
-                    category: "Directory".to_string(),
-                    title: "Components Directory".to_string(),
-                    status: CheckStatus::Ok,
-                    message: format!("\"{}\" exists.", config.components_dir),
-                });
-            } else {
-                checks.push(DoctorCheck {
-                    category: "Directory".to_string(),
-                    title: "Components Directory".to_string(),
-                    status: CheckStatus::Warning,
-                    message: format!(
-                        "Configured directory \"{}\" does not exist on disk yet.",
-                        config.components_dir
-                    ),
-                });
-            }
-
-            // Check tokens dir
-            if Path::new(&config.tokens_dir).exists() {
-                checks.push(DoctorCheck {
-                    category: "Directory".to_string(),
-                    title: "Tokens Directory".to_string(),
-                    status: CheckStatus::Ok,
-                    message: format!("\"{}\" exists.", config.tokens_dir),
-                });
-            } else {
-                checks.push(DoctorCheck {
-                    category: "Directory".to_string(),
-                    title: "Tokens Directory".to_string(),
-                    status: CheckStatus::Warning,
-                    message: format!(
-                        "Configured directory \"{}\" does not exist on disk yet.",
-                        config.tokens_dir
-                    ),
-                });
-            }
-
-            checks.extend(check_ink_and_paper(
-                Path::new(&config.tokens_dir),
-                pubspec_path,
-            ));
-
-            // Check shared dir
-            if Path::new(&config.shared_dir).exists() {
-                checks.push(DoctorCheck {
-                    category: "Directory".to_string(),
-                    title: "Shared Directory".to_string(),
-                    status: CheckStatus::Ok,
-                    message: format!("\"{}\" exists.", config.shared_dir),
-                });
-            } else {
-                checks.push(DoctorCheck {
-                    category: "Directory".to_string(),
-                    title: "Shared Directory".to_string(),
-                    status: CheckStatus::Warning,
-                    message: format!(
-                        "Configured directory \"{}\" does not exist on disk yet.",
-                        config.shared_dir
-                    ),
-                });
-            }
-
-            // Dart Target Check
-            let target_label = match config.dart_target {
-                crate::utils::env_resolver::DartTarget::Primary => {
-                    "primary (Flutter 3.47+ / Dart 3.13+)"
-                }
-                crate::utils::env_resolver::DartTarget::Standard => "standard",
-            };
-            checks.push(DoctorCheck {
-                category: "Configuration".to_string(),
-                title: "Dart Target".to_string(),
-                status: CheckStatus::Ok,
-                message: format!("Constructor syntax target: {target_label}"),
-            });
-
-            let is_official = crate::utils::crypto::is_official_registry(&config.registry_url)
-                || config.registry_url == JustUIConfig::DEFAULT_REGISTRY_URL;
-            let source_label = if is_official { "official" } else { "custom" };
-            let is_trusted = if is_official {
-                true
-            } else {
-                crate::utils::trust_store::is_registry_trusted(&config.registry_url)
-            };
-            let trust_label = if is_trusted { "trusted" } else { "untrusted" };
-
-            checks.push(DoctorCheck {
-                category: "Registry".to_string(),
-                title: "Registry Source".to_string(),
-                status: if is_trusted {
-                    CheckStatus::Ok
-                } else {
-                    CheckStatus::Warning
-                },
-                message: format!("{source_label} ({trust_label}): {}", config.registry_url),
-            });
-
-            // Check registry client reachability
-            let client = RegistryClient::new(config.registry_url.clone());
-            match client.fetch_index() {
-                Ok(index) => {
-                    checks.push(DoctorCheck {
-                        category: "Registry".to_string(),
-                        title: "Registry Index".to_string(),
-                        status: CheckStatus::Ok,
-                        message: format!(
-                            "Reachable (v{}, {} components, {} presets).",
-                            index.version,
-                            index.components.len(),
-                            index.presets.len()
-                        ),
-                    });
-                }
-                Err(e) => {
-                    checks.push(DoctorCheck {
-                        category: "Registry".to_string(),
-                        title: "Registry Index".to_string(),
-                        status: CheckStatus::Warning,
-                        message: format!(
-                            "Could not fetch index from \"{}\": {}",
-                            config.registry_url, e
-                        ),
-                    });
-                }
-            }
-        }
-    } else {
-        checks.push(DoctorCheck {
-            category: "Configuration".to_string(),
-            title: "justui.config.yaml".to_string(),
-            status: CheckStatus::Warning,
-            message: "Project is uninitialized. Run \"justui init\" to generate configuration."
-                .to_string(),
-        });
-    }
-
+    checks.extend(check_config(config_path, pubspec_path));
     checks
 }
 

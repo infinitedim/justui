@@ -54,8 +54,12 @@ fn cli(project: &Path) -> Command {
     cmd
 }
 
-fn json(project: &Path, args: &[&str]) -> serde_json::Result<Value> {
-    let asserted = cli(project).args(args).arg("--json").assert().success();
+fn json_trusted(project: &Path, args: &[&str]) -> serde_json::Result<Value> {
+    let asserted = cli(project)
+        .args(args)
+        .args(["--json", "--trust-registry"])
+        .assert()
+        .success();
     serde_json::from_slice(&asserted.get_output().stdout)
 }
 
@@ -64,11 +68,11 @@ fn search_json_reports_ordered_component_summaries_and_empty_matches() {
     let dir = fixture().unwrap();
     insta::assert_json_snapshot!(
         "search_components",
-        json(dir.path(), &["search", "button"]).unwrap()
+        json_trusted(dir.path(), &["search", "button"]).unwrap()
     );
     insta::assert_json_snapshot!(
         "search_empty",
-        json(dir.path(), &["search", "button", "--category", "missing"]).unwrap()
+        json_trusted(dir.path(), &["search", "button", "--category", "missing"]).unwrap()
     );
 }
 
@@ -77,9 +81,9 @@ fn info_json_reports_component_and_project_diagnostics() {
     let dir = fixture().unwrap();
     insta::assert_json_snapshot!(
         "info_component",
-        json(dir.path(), &["info", "button"]).unwrap()
+        json_trusted(dir.path(), &["info", "button"]).unwrap()
     );
-    let mut diagnostics = json(dir.path(), &["info"]).unwrap();
+    let mut diagnostics = json_trusted(dir.path(), &["info"]).unwrap();
     assert_eq!(diagnostics["cli_version"], env!("CARGO_PKG_VERSION"));
     diagnostics["cli_version"] = Value::String("[CLI version]".to_string());
     insta::assert_json_snapshot!("info_diagnostics", diagnostics);
@@ -107,7 +111,7 @@ async fn fetch_failure_and_missing_component_are_distinct() {
     let dir = fixture().unwrap();
     for name in ["missing", "checksum"] {
         cli(dir.path())
-            .args(["info", name, "--json"])
+            .args(["info", name, "--json", "--trust-registry"])
             .assert()
             .code(1)
             .stdout(predicate::str::is_empty())
@@ -115,7 +119,10 @@ async fn fetch_failure_and_missing_component_are_distinct() {
     }
 
     fs::write(dir.path().join("registry/index.json.sig"), "").unwrap();
-    for args in [["info", "button", "--json"], ["search", "button", "--json"]] {
+    for args in [
+        ["info", "button", "--json", "--trust-registry"],
+        ["search", "button", "--json", "--trust-registry"],
+    ] {
         cli(dir.path())
             .args(args)
             .assert()
@@ -125,7 +132,10 @@ async fn fetch_failure_and_missing_component_are_distinct() {
     }
 
     configure(dir.path(), "./conflict-registry").unwrap();
-    for args in [["info", "button", "--json"], ["search", "button", "--json"]] {
+    for args in [
+        ["info", "button", "--json", "--trust-registry"],
+        ["search", "button", "--json", "--trust-registry"],
+    ] {
         cli(dir.path())
             .args(args)
             .assert()
@@ -142,7 +152,10 @@ async fn fetch_failure_and_missing_component_are_distinct() {
         .mount(&server)
         .await;
     configure(dir.path(), &server.uri()).unwrap();
-    for args in [["info", "button", "--json"], ["search", "button", "--json"]] {
+    for args in [
+        ["info", "button", "--json", "--trust-registry"],
+        ["search", "button", "--json", "--trust-registry"],
+    ] {
         cli(dir.path())
             .env_remove("JUSTUI_OFFLINE")
             .args(args)
@@ -205,12 +218,12 @@ fn renders_control_whitespace_before_terminal_formatting() {
     fs::write(index_path, index.to_string()).unwrap();
 
     cli(dir.path())
-        .args(["search", "button"])
+        .args(["search", "button", "--trust-registry"])
         .assert()
         .success()
         .stdout(predicate::str::contains(r"First line\nSecond line"));
     assert_eq!(
-        json(dir.path(), &["search", "button"]).unwrap()["components"][0]["description"],
+        json_trusted(dir.path(), &["search", "button"]).unwrap()["components"][0]["description"],
         "First line\nSecond line"
     );
 

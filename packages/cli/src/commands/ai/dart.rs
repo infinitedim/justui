@@ -7,8 +7,8 @@ use std::fmt::Write;
 use std::sync::LazyLock;
 
 static DECL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*(?:abstract |base |sealed |final |interface )*(class|enum) (?:const )?([A-Z]\w*)(<[^>{}]+>)?")
-        .expect("invariant: Dart class or enum header")
+    Regex::new(r"(?m)^[ \t]*(?:abstract |base |sealed |final |interface |mixin )*(class|enum|mixin) (?:const )?([A-Z]\w*)(<[^>{}]+>)?")
+        .expect("invariant: Dart class, enum, or mixin header")
 });
 
 static FIELD: LazyLock<Regex> = LazyLock::new(|| {
@@ -231,15 +231,32 @@ fn constructors(name: &str, header: &str, body: &str, out: &mut String) {
     }
 }
 
-static META: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"@\w+(?:\.\w+)*(?:\([^()]*\))?").expect("invariant: Dart enum annotation")
-});
+static META: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"@\w+(?:\.\w+)*").expect("invariant: Dart enum annotation"));
+
+fn strip_annotations(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut cursor = 0;
+    while let Some(found) = META.find_at(body, cursor) {
+        out.push_str(&body[cursor..found.start()]);
+        let after = &body[found.end()..];
+        if after.starts_with('(')
+            && let Some(inner) = balanced(after, '(', ')')
+        {
+            cursor = found.end() + inner.len() + 2;
+        } else {
+            cursor = found.end();
+        }
+    }
+    out.push_str(&body[cursor..]);
+    out
+}
 
 fn variants(body: &str) -> String {
     let mut depth = 0_u32;
     let mut values = Vec::new();
     let mut value = String::new();
-    let stripped = META.replace_all(body, "");
+    let stripped = strip_annotations(body);
     for ch in stripped.chars().chain([';']) {
         match ch {
             '(' | '{' | '[' => depth += 1,
@@ -307,9 +324,10 @@ pub(super) fn declarations(source: &str) -> String {
         if &caps[1] == "enum" {
             let _ = writeln!(out, "enum {name} {{ {} }}", variants(body));
         } else {
+            let keyword = &caps[1];
             let _ = writeln!(
                 out,
-                "class {name}{}",
+                "{keyword} {name}{}",
                 caps.get(3).map_or("", |m| m.as_str())
             );
             constructors(name, tail, body, &mut out);
@@ -396,4 +414,67 @@ pub(super) fn members(source: &str, class: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decl_handles_class_enum_and_mixin() {
+        let source = r"
+class Plain {}
+enum Kind { alpha, beta }
+mixin Pressable on Widget {
+  static void reset() {}
+}
+base mixin Trackable {}
+mixin class Combo {}
+abstract mixin class AbstractCombo<T> {}
+";
+        let out = declarations(source);
+        assert!(out.contains("class Plain\n"), "got: {out}");
+        assert!(out.contains("enum Kind { alpha, beta }\n"), "got: {out}");
+        assert!(out.contains("mixin Pressable\n"), "got: {out}");
+        assert!(out.contains("Pressable.reset()\n"), "got: {out}");
+        assert!(out.contains("mixin Trackable\n"), "got: {out}");
+        assert!(out.contains("class Combo\n"), "got: {out}");
+        assert!(out.contains("class AbstractCombo<T>\n"), "got: {out}");
+        assert_eq!(members(source, "Pressable"), "Pressable.reset()\n");
+    }
+
+    #[test]
+    fn field_and_forward_regexes_type_initializing_formals() {
+        let source = r"
+class Sample {
+  final String label;
+  final int count;
+  const Sample({required this.label, this.count = 0});
+}
+";
+        let out = declarations(source);
+        assert!(
+            out.contains("Sample({required String label, int count = 0})\n"),
+            "got: {out}"
+        );
+    }
+
+    #[test]
+    fn meta_strips_nested_parentheses_in_enum_annotations() {
+        let raw =
+            r"@pkg.Meta(inner(1, deeper(2)), second(3)) beta, @Custom(nested(@Inner(x()))) gamma,";
+        assert_eq!(strip_annotations(raw), " beta,  gamma,");
+        let source = r"
+enum Token {
+  @deprecated
+  alpha,
+  @pkg.Meta(inner(1, deeper(2)), second(3))
+  beta,
+  @Custom(nested(@Inner(x())))
+  gamma,
+}
+";
+        let out = declarations(source);
+        assert_eq!(out, "enum Token { alpha, beta, gamma }\n");
+    }
 }
