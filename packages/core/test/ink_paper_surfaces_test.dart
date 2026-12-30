@@ -33,9 +33,14 @@ void main() {
           ),
         );
 
-        final Color border = brightness == .dark
+        final Color border =
+            brightness == .dark && preset != JustThemePreset.neobrutalism
             ? theme.colors.borderSubtle
             : theme.presetTokens.resolveContainerBorderColor(theme.colors);
+        final double borderWidth =
+            brightness == .dark && preset != JustThemePreset.neobrutalism
+            ? 1.0
+            : theme.presetTokens.containerBorderWidth;
         for (final Type surface in <Type>[
           JustDialogSurface,
           JustSheetSurface,
@@ -44,12 +49,7 @@ void main() {
           expect(decoration.color, theme.colors.raised);
           expect(
             decoration.border,
-            Border.all(
-              color: border,
-              width: brightness == .dark
-                  ? 1.0
-                  : theme.presetTokens.containerBorderWidth,
-            ),
+            Border.all(color: border, width: borderWidth),
           );
         }
         final BoxDecoration tooltip = _boxWithin(tester, JustTooltipBubble);

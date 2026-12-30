@@ -447,6 +447,7 @@ class const JustButton({
                       ),
                       child: Center(
                         widthFactor: isFullWidth ? null : 1.0,
+                        heightFactor: 1.0,
                         child: content,
                       ),
                     ),

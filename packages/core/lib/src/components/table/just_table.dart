@@ -561,7 +561,11 @@ class _JustTableState<T> extends State<JustTable<T>> {
               widget.columns,
               widget.selectable,
             );
-            final double tableWidth = constraints.maxWidth.isFinite
+            final bool hasFlexColumn = widget.columns.any(
+              (JustTableColumn<T> col) => col.width == null,
+            );
+            final double tableWidth =
+                hasFlexColumn && constraints.maxWidth.isFinite
                 ? math.max(constraints.maxWidth, estimatedWidth)
                 : estimatedWidth;
 
