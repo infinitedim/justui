@@ -214,10 +214,10 @@ fn pinned_checksum_manifest_url(repo: &str, tag: &str) -> Result<String> {
 
 #[must_use]
 pub fn parse_tag_from_location(location: &str) -> Option<String> {
-    let idx = location.rfind("/tag/")?;
-    let after_tag = &location[idx + 5..];
-    let clean = after_tag.split(['?', '#']).next().unwrap_or(after_tag);
-    let clean = clean.strip_suffix('/').unwrap_or(clean);
+    let without_qf = location.split(['?', '#']).next().unwrap_or(location);
+    let idx = without_qf.find("/tag/")?;
+    let after_tag = &without_qf[idx + 5..];
+    let clean = after_tag.strip_suffix('/').unwrap_or(after_tag);
     validate_release_tag(clean)
 }
 
@@ -225,11 +225,15 @@ fn extract_repo_tag_from_location(location: &str, web_base: &str, repo: &str) ->
     let trimmed_base = web_base.trim_end_matches('/');
     let expected_full = format!("{trimmed_base}/{repo}/releases/tag/");
     let expected_rel = format!("/{repo}/releases/tag/");
-    if location.starts_with(&expected_full) || location.starts_with(&expected_rel) {
-        parse_tag_from_location(location)
-    } else {
-        None
-    }
+    let after_prefix = location
+        .strip_prefix(&expected_full)
+        .or_else(|| location.strip_prefix(&expected_rel))?;
+    let clean = after_prefix
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(after_prefix);
+    let clean = clean.strip_suffix('/').unwrap_or(clean);
+    validate_release_tag(clean)
 }
 
 struct VersionCheckOptions<'a> {
@@ -319,6 +323,7 @@ async fn try_authenticated_api(
         .send()
         .await
     else {
+        // Fall back to Strategy 3 (unauthenticated API), which enforces the same tag and URL checks.
         return Ok(None);
     };
     if resp.status() == reqwest::StatusCode::NOT_FOUND {
@@ -326,6 +331,7 @@ async fn try_authenticated_api(
     }
     if resp.status().is_success() {
         let Ok(rel) = resp.json::<GitHubRelease>().await else {
+            // Fall back to Strategy 3 (unauthenticated API) if the authenticated body fails to parse.
             return Ok(None);
         };
         if validate_release_tag(&rel.tag_name).is_none() {
@@ -754,6 +760,11 @@ pub fn execute_upgrade(
     execute_upgrade_for_release(client, download_url, &repo, &tag, clean_tag)
 }
 
+/// Downloads, verifies, validates, and replaces `target_path` for local loopback tests.
+///
+/// # Errors
+/// Returns an error if downloading, checksum verification, unpacking, binary validation,
+/// or executable replacement fails.
 #[cfg(test)]
 pub fn execute_upgrade_to_path(
     client: &reqwest::Client,
@@ -1439,10 +1450,10 @@ fn windows_old_exe_path(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| std::path::Path::new("."));
-    let mut name = current_exe
-        .file_name()
-        .map(std::ffi::OsStr::to_os_string)
-        .unwrap_or_else(|| std::ffi::OsString::from("justui.exe"));
+    let mut name = current_exe.file_name().map_or_else(
+        || std::ffi::OsString::from("justui.exe"),
+        std::ffi::OsStr::to_os_string,
+    );
     if attempt == 0 {
         name.push(format!(".{pid}.old"));
     } else {

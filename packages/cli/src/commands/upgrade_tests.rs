@@ -1006,6 +1006,48 @@ fn test_parse_tag_from_location_rejects_traversal_and_control_chars() {
         ),
         Some("v1.2.3".to_string())
     );
+    assert_eq!(
+        extract_repo_tag_from_location(
+            "https://github.com/infinitedim/justui/releases/tag/v1.0.0?next=/tag/v2.0.0",
+            "https://github.com",
+            "infinitedim/justui",
+        ),
+        Some("v1.0.0".to_string())
+    );
+    assert_eq!(
+        extract_repo_tag_from_location(
+            "https://github.com/infinitedim/justui/releases/tag/v1.0.0#/tag/v9.9.9",
+            "https://github.com",
+            "infinitedim/justui",
+        ),
+        Some("v1.0.0".to_string())
+    );
+    assert_eq!(
+        extract_repo_tag_from_location(
+            "https://github.com/infinitedim/justui/releases/tag/v1.0.0/extra/tag/v2.0.0",
+            "https://github.com",
+            "infinitedim/justui",
+        ),
+        None
+    );
+    assert_eq!(
+        parse_tag_from_location(
+            "https://github.com/infinitedim/justui/releases/tag/v1.0.0?next=/tag/v2.0.0",
+        ),
+        Some("v1.0.0".to_string())
+    );
+    assert_eq!(
+        parse_tag_from_location(
+            "https://github.com/infinitedim/justui/releases/tag/v1.0.0#/tag/v9.9.9",
+        ),
+        Some("v1.0.0".to_string())
+    );
+    assert_eq!(
+        parse_tag_from_location(
+            "https://github.com/infinitedim/justui/releases/tag/v1.0.0/extra/tag/v2.0.0",
+        ),
+        None
+    );
 }
 
 #[test]
@@ -1327,10 +1369,7 @@ fn test_validate_elf_and_macho_headers() {
     );
 
     // Valid fat binary with both slices
-    let fat_both = fake_fat_macho(&[
-        (0x0100_0007, x64_macho.clone()),
-        (0x0100_000c, arm_macho.clone()),
-    ]);
+    let fat_both = fake_fat_macho(&[(0x0100_0007, x64_macho), (0x0100_000c, arm_macho.clone())]);
     assert!(validate_macho_for_target(&fat_both, "x86_64").is_ok());
     assert!(validate_macho_for_target(&fat_both, "aarch64").is_ok());
 
@@ -1366,7 +1405,7 @@ fn test_tar_rejects_non_regular_invalid_octal_and_traversal() {
         encoder.finish().unwrap()
     };
 
-    for typeflag in [b'1', b'2', b'5', b'6'] {
+    for typeflag in *b"1256" {
         let gz = pack(&[("justui", b"00000000000 ", typeflag, b"")]);
         assert!(
             extract_binary_from_tar_gz(&gz, "justui").is_err(),

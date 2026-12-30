@@ -25,7 +25,7 @@ parse_tag_from_json() {
   elif command -v python3 >/dev/null 2>&1; then
     printf '%s' "$1" | python3 -c 'import json, sys; d = json.load(sys.stdin); v = d.get("tag_name"); print(v if isinstance(v, str) else "")' 2>/dev/null || true
   else
-    printf '%s\n' "$1" | grep '"tag_name"' | sed -n 's/.*"tag_name": *"*\([^",]*\)".*/\1/p' | tr -d '/[:space:]' || true
+    printf '%s\n' "$1" | grep '"tag_name"' | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 | tr -d '\r' || true
   fi
 }
 
