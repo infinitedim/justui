@@ -63,6 +63,15 @@ class NeobrutalismPresetTokens extends JustPresetTokens {
   bool get selectedDropsShadow => true;
 
   @override
+  bool get usesHardOffsetShadows => true;
+
+  @override
+  bool get usesSharpGeometry => true;
+
+  @override
+  bool get usesSolidSelectedBorder => true;
+
+  @override
   double get secondaryShadowDepth => 2.0;
 
   @override
@@ -181,6 +190,10 @@ class NeobrutalismPresetTokens extends JustPresetTokens {
 
   @override
   Duration resolveFocusTransitionDuration(JustMotionProfile animations) =>
+      animations.instant;
+
+  @override
+  Duration resolveControlTransitionDuration(JustMotionProfile animations) =>
       animations.instant;
 
   @override

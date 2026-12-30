@@ -66,6 +66,25 @@ void _verifyDefaultPreset() {
   expect(t.errorBorderWidth, 2.0);
   expect(t.defaultMotion, JustMotionProfile.standard);
   expect(t.selectedDropsShadow, isFalse);
+  expect(t.usesHardOffsetShadows, isFalse);
+  expect(t.usesSharpGeometry, isFalse);
+  expect(t.usesSolidSelectedBorder, isFalse);
+  expect(
+    t.resolveControlTransitionDuration(JustMotionProfile.standard),
+    JustMotionProfile.standard.fast,
+  );
+  expect(
+    t.resolveControlTransitionDuration(JustMotionProfile.neobrutalism),
+    JustMotionProfile.neobrutalism.fast,
+  );
+  expect(
+    t.resolveSurfaceShadows(base, surfaceColor: c.inverse, colors: c),
+    equals(base),
+  );
+  expect(
+    t.resolveSurfaceShadows(base, surfaceColor: c.surface, colors: c),
+    equals(base),
+  );
   expect(t.secondaryShadowDepth, 0.0);
   expect(t.primaryLabelWeight, FontWeight.w500);
   // ignore: deprecated_member_use_from_same_package // Verifying deprecated bridge behavior.
@@ -111,6 +130,25 @@ void _verifyNeobrutalismPreset() {
   expect(t.errorBorderWidth, 3.0);
   expect(t.defaultMotion, JustMotionProfile.neobrutalism);
   expect(t.selectedDropsShadow, isTrue);
+  expect(t.usesHardOffsetShadows, isTrue);
+  expect(t.usesSharpGeometry, isTrue);
+  expect(t.usesSolidSelectedBorder, isTrue);
+  expect(
+    t.resolveControlTransitionDuration(JustMotionProfile.neobrutalism),
+    JustMotionProfile.neobrutalism.instant,
+  );
+  expect(
+    t.resolveControlTransitionDuration(JustMotionProfile.standard),
+    JustMotionProfile.standard.instant,
+  );
+  expect(
+    t.resolveSurfaceShadows(base, surfaceColor: c.inverse, colors: c),
+    isEmpty,
+  );
+  expect(
+    t.resolveSurfaceShadows(base, surfaceColor: c.surface, colors: c),
+    equals(base),
+  );
   expect(t.secondaryShadowDepth, 2.0);
   expect(t.primaryLabelWeight, FontWeight.w700);
   // ignore: deprecated_member_use_from_same_package // Verifying deprecated bridge behavior.
@@ -214,10 +252,81 @@ void _verifyNeoAndDeprecatedShadows() {
   expect(src.contains('0xFF000000'), isFalse);
 }
 
+/// Synthetic preset decoupling sharp geometry and solid selected borders from
+/// hard-offset shadows and instant control transitions.
+class _FlatSharpPresetTokens extends DefaultPresetTokens {
+  const _FlatSharpPresetTokens();
+
+  @override
+  bool get usesSharpGeometry => true;
+
+  @override
+  bool get usesSolidSelectedBorder => true;
+
+  @override
+  BorderRadius resolveBorderRadius(
+    JustRadiusScheme radius, {
+    bool isPill = false,
+    bool isCircle = false,
+  }) => (isPill || isCircle) ? .all(radius.full) : .zero;
+}
+
+/// Synthetic preset proving a non-zero [shadowOffset] and [selectedDropsShadow]
+/// remain decoupled from [usesHardOffsetShadows] and corner/selection flags.
+class _SoftOffsetPresetTokens extends DefaultPresetTokens {
+  const _SoftOffsetPresetTokens();
+
+  @override
+  Offset get shadowOffset => const Offset(0.0, 4.0);
+
+  @override
+  bool get selectedDropsShadow => true;
+}
+
+void _verifyDecoupledSyntheticPresets() {
+  final CustomColorScheme c = _distinctRoles();
+  const List<BoxShadow> base = <BoxShadow>[
+    BoxShadow(offset: Offset(0.0, 4.0), color: Color(0xFF11100F)),
+  ];
+
+  const JustPresetTokens flatSharp = _FlatSharpPresetTokens();
+  expect(flatSharp.shadowOffset, Offset.zero);
+  expect(flatSharp.usesHardOffsetShadows, isFalse);
+  expect(flatSharp.usesSharpGeometry, isTrue);
+  expect(flatSharp.usesSolidSelectedBorder, isTrue);
+  expect(
+    flatSharp.resolveControlTransitionDuration(JustMotionProfile.standard),
+    JustMotionProfile.standard.fast,
+  );
+  expect(
+    flatSharp.resolveSurfaceShadows(base, surfaceColor: c.inverse, colors: c),
+    equals(base),
+  );
+
+  const JustPresetTokens softOffset = _SoftOffsetPresetTokens();
+  expect(softOffset.shadowOffset, const Offset(0.0, 4.0));
+  expect(softOffset.usesHardOffsetShadows, isFalse);
+  expect(softOffset.usesSharpGeometry, isFalse);
+  expect(softOffset.usesSolidSelectedBorder, isFalse);
+  expect(
+    softOffset.resolveControlTransitionDuration(JustMotionProfile.standard),
+    JustMotionProfile.standard.fast,
+  );
+  expect(
+    softOffset.resolveSurfaceShadows(base, surfaceColor: c.inverse, colors: c),
+    isEmpty,
+  );
+  expect(
+    softOffset.resolveSurfaceShadows(base, surfaceColor: c.surface, colors: c),
+    equals(base),
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('AC-P3.1 & AC-P3.2 DefaultPresetTokens', _verifyDefaultPreset);
   test('AC-P3.1 & AC-P3.2 NeobrutalismPresetTokens', _verifyNeobrutalismPreset);
+  test('Decoupled semantic preset behaviors', _verifyDecoupledSyntheticPresets);
   test('AC-P3.3 InkShadowScheme', _verifyInkShadows);
   test(
     'AC-P3.3 Neobrutalism and deprecated shadow schemes',

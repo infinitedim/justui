@@ -58,6 +58,15 @@ class DefaultPresetTokens extends JustPresetTokens {
   bool get selectedDropsShadow => false;
 
   @override
+  bool get usesHardOffsetShadows => false;
+
+  @override
+  bool get usesSharpGeometry => false;
+
+  @override
+  bool get usesSolidSelectedBorder => false;
+
+  @override
   double get secondaryShadowDepth => 0.0;
 
   @override
@@ -141,6 +150,10 @@ class DefaultPresetTokens extends JustPresetTokens {
 
   @override
   Duration resolveFocusTransitionDuration(JustMotionProfile animations) =>
+      animations.fast;
+
+  @override
+  Duration resolveControlTransitionDuration(JustMotionProfile animations) =>
       animations.fast;
 
   @override

@@ -923,8 +923,7 @@ class _JustCarouselState extends State<JustCarousel> {
   }
 
   Duration _indicatorDuration(JustPresetTokens preset) {
-    final JustMotionProfile motion = context.justMotion;
-    return preset.shadowOffset == Offset.zero ? motion.fast : motion.instant;
+    return preset.resolveControlTransitionDuration(context.justMotion);
   }
 
   Widget _buildFractionIndicator() {

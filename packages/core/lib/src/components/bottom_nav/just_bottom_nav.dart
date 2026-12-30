@@ -159,7 +159,7 @@ class _JustBottomNavState extends State<JustBottomNav> {
     final BorderRadius containerBorderRadius =
         widget.style?.borderRadius ??
         themeStyle?.borderRadius ??
-        (widget.variant == .floating && itemFocusRadius != BorderRadius.zero
+        (widget.variant == .floating && !presetTokens.usesSharpGeometry
             ? .all(radius.full)
             : .zero);
 

@@ -645,10 +645,11 @@ class _JustSliderState extends State<JustSlider> {
     final bool isPressed = _activeThumbIndex == index;
     final BorderRadius thumbRadius = presetTokens.resolveBorderRadius(radius);
 
-    final List<BoxShadow> baseShadows =
-        presetTokens.selectedDropsShadow && thumbColor == colors.inverse
-        ? const <BoxShadow>[]
-        : shadows.sm;
+    final List<BoxShadow> baseShadows = presetTokens.resolveSurfaceShadows(
+      shadows.sm,
+      surfaceColor: thumbColor,
+      colors: colors,
+    );
     final Offset pressOffset = baseShadows.isEmpty
         ? .zero
         : baseShadows.last.offset;

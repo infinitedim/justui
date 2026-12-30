@@ -150,6 +150,31 @@ abstract class JustPresetTokens {
   /// Whether selected/active ink fills drop their shadow (`02-design-spec.md` section 6, Rule A).
   bool get selectedDropsShadow;
 
+  /// Whether containers and controls use flat, hard-offset shadows rather than
+  /// soft ambient elevation.
+  ///
+  /// Governs behaviors tied to hard-offset construction, such as bordered
+  /// inverse tooltips, uncollapsed grouped toggle boxes, contained accordion
+  /// shadows/press offsets, and clearing card shadows while pressed.
+  bool get usesHardOffsetShadows => false;
+
+  /// Whether surfaces and chrome default to sharp, unrounded corners rather
+  /// than rounded or pill geometry.
+  bool get usesSharpGeometry => false;
+
+  /// Whether selected collection rows display a solid emphasized leading bar.
+  bool get usesSolidSelectedBorder => false;
+
+  /// Resolves resting shadows for a surface painted with [surfaceColor],
+  /// dropping [base] when [selectedDropsShadow] applies to an inverse ink fill.
+  List<BoxShadow> resolveSurfaceShadows(
+    List<BoxShadow> base, {
+    required Color surfaceColor,
+    required JustColorScheme colors,
+  }) => selectedDropsShadow && surfaceColor == colors.inverse
+      ? const <BoxShadow>[]
+      : base;
+
   /// Solid shadow offset depth for secondary actions (`02-design-spec.md` section 6, Rule A).
   double get secondaryShadowDepth;
 
@@ -248,6 +273,11 @@ abstract class JustPresetTokens {
 
   /// Resolves the transition duration for a focus ring/effect.
   Duration resolveFocusTransitionDuration(JustMotionProfile animations);
+
+  /// Resolves the transition duration for stateful control indicators such as
+  /// active carousel segments.
+  Duration resolveControlTransitionDuration(JustMotionProfile animations) =>
+      animations.fast;
 
   /// Focus animation duration.
   Duration get focusTransitionDuration => const Duration(milliseconds: 150);

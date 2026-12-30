@@ -690,7 +690,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
         themeStyle?.scrollbarThickness ??
         6.0;
     final BorderRadius presetRadius = presetTokens.resolveBorderRadius(radius);
-    final bool squareCorners = presetRadius == .zero;
+    final bool squareCorners = presetTokens.usesSharpGeometry;
     final Radius scrollbarRadius = squareCorners
         ? .zero
         : (widget.style?.scrollbarRadius ??
