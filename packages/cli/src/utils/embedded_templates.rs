@@ -329,6 +329,20 @@ mod tests {
     }
 
     #[test]
+    fn validate_destination_rejects_relative_backslash_and_allows_abs_project_path() {
+        let _lock = crate::utils::lock_test_mutex();
+        let dir = tempfile::tempdir().unwrap();
+        let _guard = crate::utils::set_dir(dir.path());
+        let cwd = std::env::current_dir().unwrap();
+
+        assert!(validate_destination(Path::new("lib\\tokens\\colors.dart")).is_err());
+        assert!(validate_destination(Path::new(".\\lib\\core\\theme\\just_theme.dart")).is_err());
+
+        let abs_dest = cwd.join("lib").join("tokens").join("colors.dart");
+        assert!(validate_destination(&abs_dest).is_ok());
+    }
+
+    #[test]
     fn test_rewrite_imports_helpers() {
         let tok_res = rewrite_tokens_internal_imports("import 'src/colors/color.dart';", "my_app");
         assert_eq!(tok_res, "import 'colors/color.dart';");

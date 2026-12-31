@@ -1,7 +1,7 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use regex::Regex;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::LazyLock;
 
 use crate::config::JustUIConfig;
@@ -52,16 +52,6 @@ fn validate_dir_arg(label: &str, input: &str) -> Result<()> {
         );
     }
     Ok(())
-}
-
-fn config_dir_to_path(dir: &str) -> PathBuf {
-    let mut path = PathBuf::new();
-    for segment in dir.split('/') {
-        if !segment.is_empty() {
-            path.push(segment);
-        }
-    }
-    path
 }
 
 fn to_lib_path(input: &str) -> String {
@@ -298,14 +288,18 @@ fn scaffold_project(
     dark: bool,
 ) -> Result<()> {
     let root = Path::new(".");
+    let cwd = std::env::current_dir().context("determining current working directory")?;
     let (pkg_name, warning) = resolve_package_name(pubspec);
     if let Some(msg) = warning {
         logger::warning(&msg);
     }
 
     let starter = super::ai::starter(config, &pkg_name)?;
-    let tokens_path = config_dir_to_path(&config.tokens_dir);
-    let core_path = config_dir_to_path(DEFAULT_CORE_DIR);
+    let tokens_rel = ProjectRelPath::new(&config.tokens_dir)?;
+    let core_rel = ProjectRelPath::new(DEFAULT_CORE_DIR)?;
+    // Pass absolute paths so embedded_templates does not re-parse Windows `\` separators.
+    let tokens_path = cwd.join(tokens_rel.as_path());
+    let core_path = cwd.join(core_rel.as_path());
     embedded_templates::extract_tokens(&tokens_path, &pkg_name, config.dart_target)?;
     embedded_templates::extract_core(
         &core_path,
@@ -315,16 +309,17 @@ fn scaffold_project(
     )?;
     logger::success("Design tokens & Core engine scaffolded locally.");
 
-    let theme_rel = ProjectRelPath::new(DEFAULT_CORE_DIR)?
+    let theme_rel = core_rel
         .join_segment("theme")?
         .join_segment("just_theme.dart")?;
-    let theme_path = safe_join(root, &theme_rel)?;
+    let theme_path = safe_join(&cwd, &theme_rel)?;
     let theme_content = theme_template(&config.preset, tint, dark);
     embedded_templates::write_scaffold(&theme_path, &theme_content)?;
 
     if !no_font {
-        embedded_templates::extract_fonts(root)?;
-        for family in pubspec_editor::register_justui_fonts(Path::new("pubspec.yaml"))? {
+        embedded_templates::extract_fonts(&cwd)?;
+        let abs_pubspec = cwd.join("pubspec.yaml");
+        for family in pubspec_editor::register_justui_fonts(&abs_pubspec)? {
             logger::info(&format!(
                 "Font family {family} already registered; leaving it unchanged."
             ));
