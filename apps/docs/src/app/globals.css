@@ -434,15 +434,46 @@ body {
   }
 }
 
+/* Declare Fumadocs grid track widths directly on the layout root so streaming
+   HTML does not paint main/article full-width before sidebar/TOC placeholders
+   arrive (prevents initial-load CLS and spurious column transitions). */
+#nd-docs-layout.fumadocs-theme:not([data-sidebar-ready]) {
+  transition: none;
+}
+
+@media (width < 768px) {
+  #nd-docs-layout.fumadocs-theme {
+    --fd-header-height: 3.5rem;
+  }
+}
+
+@media (width < 1280px) {
+  #nd-docs-layout.fumadocs-theme {
+    --fd-toc-popover-height: 2.5rem;
+  }
+}
+
+@media (width >= 768px) {
+  #nd-docs-layout.fumadocs-theme {
+    --fd-sidebar-width: 268px;
+  }
+}
+
+@media (width >= 1280px) {
+  #nd-docs-layout.fumadocs-theme {
+    --fd-toc-width: 268px;
+  }
+}
+
 /* Use the native collapsed sidebar panel as part of the tablet TOC row.
    Its controls stay beside the TOC instead of floating over the article.
    Match that collapsed geometry before hydration syncs data-sidebar-ready
    so tablet initial load does not shift the reading column. */
 @media (768px <= width < 1024px) {
-  .fumadocs-theme:is(
-    [data-sidebar-collapsed='true'],
-    :not([data-sidebar-ready])
-  ) {
+  #nd-docs-layout.fumadocs-theme:is(
+      [data-sidebar-collapsed='true'],
+      :not([data-sidebar-ready])
+    ) {
     --fd-toc-popover-height: 2.75rem;
   }
 
