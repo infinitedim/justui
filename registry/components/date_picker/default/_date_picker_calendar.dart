@@ -760,12 +760,10 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
 
     // Always render 6 rows (42 cells: 6 rows x 7 days) for constant height across all months
     const int totalItems = 42;
-    final double baseCellHeight =
-        widget.style?.cellSize ?? presetTokens.resolveDatePickerCellSize();
-    final double cellHeight = (baseCellHeight * textScale).clamp(
-      baseCellHeight,
-      72.0,
-    );
+    const int daysPerWeek = 7;
+    const double gridSpacing = 4.0;
+    final double? explicitCellSize = widget.style?.cellSize;
+    final double fallbackCellSize = presetTokens.resolveDatePickerCellSize();
 
     return KeyedSubtree(
       key: ValueKey<String>(
@@ -802,28 +800,54 @@ class _DatePickerCalendarState extends State<DatePickerCalendar> {
           SizedBox(height: spacing.xs),
           // Days Grid (roving tabindex: cells excluded from Tab traversal)
           ExcludeFocus(
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 4.0,
-                crossAxisSpacing: 4.0,
-                mainAxisExtent: cellHeight,
-              ),
-              itemCount: totalItems,
-              itemBuilder: (BuildContext context, int index) {
-                if (index < firstWeekdayOffset ||
-                    index >= firstWeekdayOffset + daysInMonth) {
-                  return const SizedBox.shrink();
-                }
-                final int day = index - firstWeekdayOffset + 1;
-                final DateTime date = DateTime(
-                  _activeDate.year,
-                  _activeDate.month,
-                  day,
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                // Keep cells square at narrow widths when no explicit cellSize
+                // is set; grow vertically only for larger text scaling.
+                final double squareCellSize = constraints.hasBoundedWidth
+                    ? (constraints.maxWidth - gridSpacing * (daysPerWeek - 1)) /
+                          daysPerWeek
+                    : fallbackCellSize;
+                final double baseCellHeight =
+                    explicitCellSize ??
+                    (squareCellSize > 0.0 ? squareCellSize : fallbackCellSize);
+                final double maxCellHeight = baseCellHeight > 72.0
+                    ? baseCellHeight
+                    : 72.0;
+                final double cellHeight = (baseCellHeight * textScale).clamp(
+                  baseCellHeight,
+                  maxCellHeight,
                 );
-                return _buildDayCell(date, colors, typo, radius, presetTokens);
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: daysPerWeek,
+                    mainAxisSpacing: gridSpacing,
+                    crossAxisSpacing: gridSpacing,
+                    mainAxisExtent: cellHeight,
+                  ),
+                  itemCount: totalItems,
+                  itemBuilder: (BuildContext context, int index) {
+                    if (index < firstWeekdayOffset ||
+                        index >= firstWeekdayOffset + daysInMonth) {
+                      return const SizedBox.shrink();
+                    }
+                    final int day = index - firstWeekdayOffset + 1;
+                    final DateTime date = DateTime(
+                      _activeDate.year,
+                      _activeDate.month,
+                      day,
+                    );
+                    return _buildDayCell(
+                      date,
+                      colors,
+                      typo,
+                      radius,
+                      presetTokens,
+                    );
+                  },
+                );
               },
             ),
           ),
