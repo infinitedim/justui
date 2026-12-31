@@ -283,7 +283,7 @@ fn validate_config_dirs(config: &JustUIConfig) -> Result<()> {
         ("shared_dir", &config.shared_dir),
     ] {
         validate_dir_arg(label, path)?;
-        let relative = ProjectRelPath::new(config_dir_to_path(path))?;
+        let relative = ProjectRelPath::new(path)?;
         safe_join(root, &relative)?;
     }
     Ok(())
@@ -315,7 +315,9 @@ fn scaffold_project(
     )?;
     logger::success("Design tokens & Core engine scaffolded locally.");
 
-    let theme_rel = ProjectRelPath::new(core_path.join("theme").join("just_theme.dart"))?;
+    let theme_rel = ProjectRelPath::new(DEFAULT_CORE_DIR)?
+        .join_segment("theme")?
+        .join_segment("just_theme.dart")?;
     let theme_path = safe_join(root, &theme_rel)?;
     let theme_content = theme_template(&config.preset, tint, dark);
     embedded_templates::write_scaffold(&theme_path, &theme_content)?;

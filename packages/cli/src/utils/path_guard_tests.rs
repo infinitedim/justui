@@ -46,6 +46,12 @@ fn test_project_rel_path_rejects_windows_and_special_segments() {
         "lpt9.json",
         "nested/CON.dart",
         "nested/nul",
+        "..\\escape.dart",
+        "foo\\..\\bar.dart",
+        "\\etc\\passwd",
+        "C:\\Windows\\System32\\cmd.exe",
+        "foo\0bar.dart",
+        "nested/file\0.dart",
     ];
     for candidate in invalid {
         assert!(
@@ -56,6 +62,142 @@ fn test_project_rel_path_rejects_windows_and_special_segments() {
             "expected rejection for {candidate:?}"
         );
     }
+}
+
+#[test]
+fn test_raw_validation_catches_windows_separator_splitting_cross_platform() {
+    // On Windows, Path::components() splits on '\', so validate_normal_segment alone
+    // accepts "foo\bar.dart" as ["foo", "bar.dart"]. Raw validation must run first.
+    let windows_split = "foo\\bar.dart";
+    for seg in windows_split.split('\\') {
+        assert!(
+            validate_normal_segment(OsStr::new(seg), Path::new(windows_split)).is_ok(),
+            "simulates Windows Component::Normal letting {seg:?} pass"
+        );
+    }
+    assert!(matches!(
+        validate_raw_rel_str(windows_split, Path::new(windows_split)),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+    assert!(matches!(
+        validate_raw_rel_str("C:evil.dart", Path::new("C:evil.dart")),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+    assert!(matches!(
+        validate_raw_rel_str("foo\0bar.dart", Path::new("foo\0bar.dart")),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+    assert!(matches!(
+        ProjectRelPath::new(windows_split),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+}
+
+#[test]
+fn test_join_segment_and_with_suffix_validation() {
+    let base = ProjectRelPath::new("lib/widgets").unwrap();
+    let joined = base.join_segment("button.dart").unwrap();
+    assert_eq!(
+        joined.as_path(),
+        Path::new("lib").join("widgets").join("button.dart")
+    );
+
+    let invalid_segments = [
+        "",
+        ".",
+        "..",
+        "a/b.dart",
+        "a\\b.dart",
+        "a:b.dart",
+        "a\0b.dart",
+        "dir.",
+        "dir ",
+        "CON.dart",
+        "nul",
+    ];
+    for seg in invalid_segments {
+        assert!(
+            ProjectRelPath::from_segment(seg).is_err(),
+            "expected from_segment rejection for {seg:?}"
+        );
+        assert!(
+            base.join_segment(seg).is_err(),
+            "expected join_segment rejection for {seg:?}"
+        );
+    }
+
+    let single_file = ProjectRelPath::from_segment("pubspec.yaml").unwrap();
+    assert_eq!(
+        single_file.with_suffix(".bak").unwrap().as_path(),
+        Path::new("pubspec.yaml.bak")
+    );
+    assert_eq!(
+        joined.with_suffix(".bak").unwrap().as_path(),
+        Path::new("lib").join("widgets").join("button.dart.bak")
+    );
+
+    let invalid_suffixes = ["", "/x", "\\x", ":x", "\0x", ".", " ", ".."];
+    for suffix in invalid_suffixes {
+        assert!(
+            joined.with_suffix(suffix).is_err(),
+            "expected with_suffix rejection for {suffix:?}"
+        );
+    }
+}
+
+#[test]
+fn test_from_project_root_and_native_separator_normalization() {
+    assert_eq!(
+        normalize_native_separators("lib\\widgets\\button.dart", '\\'),
+        "lib/widgets/button.dart"
+    );
+    assert!(
+        ProjectRelPath::new(normalize_native_separators(
+            "lib\\widgets\\button.dart",
+            '\\'
+        ))
+        .is_ok()
+    );
+    assert!(matches!(
+        ProjectRelPath::new(normalize_native_separators("..\\escape.dart", '\\')),
+        Err(PathGuardError::PathEscape(_))
+    ));
+    assert!(matches!(
+        ProjectRelPath::new(normalize_native_separators("lib\\CON.dart", '\\')),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+    assert!(matches!(
+        ProjectRelPath::new(normalize_native_separators("lib\\file.dart:stream", '\\')),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+    assert!(matches!(
+        ProjectRelPath::new(normalize_native_separators("lib\\file\0.dart", '\\')),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+    assert_eq!(
+        normalize_native_separators("foo\\bar.dart", '/'),
+        "foo\\bar.dart"
+    );
+    assert!(matches!(
+        ProjectRelPath::new(normalize_native_separators("foo\\bar.dart", '/')),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+
+    let root = tempdir().unwrap();
+    let inside = root.path().join("lib").join("widgets").join("button.dart");
+    let rel = ProjectRelPath::from_project_root(root.path(), &inside).unwrap();
+    assert_eq!(
+        rel.as_path(),
+        Path::new("lib").join("widgets").join("button.dart")
+    );
+    assert!(matches!(
+        ProjectRelPath::from_project_root(root.path(), "foo\\bar.dart"),
+        Err(PathGuardError::InvalidPath(_))
+    ));
+    assert!(matches!(
+        ProjectRelPath::from_project_root(root.path(), root.path()),
+        Err(PathGuardError::InvalidPath(_))
+    ));
 }
 
 #[test]

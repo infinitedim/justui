@@ -4,8 +4,8 @@ use std::collections::HashSet;
 use crate::commands::add::{
     AddComponentOptions, InstallDirs, PubDepsPolicy, add_component_with_overwrite_root_only,
     confirm_missing_pub_deps, install_pub_dependencies, load_config_strict,
-    maybe_register_theme_extension, parse_expected_sha256, resolve_safe_project_path, sha256_hex,
-    write_file_backup,
+    maybe_register_theme_extension, parse_expected_sha256, resolve_safe_project_file,
+    resolve_safe_project_path, sha256_hex, write_file_backup,
 };
 use crate::config::JustUIConfig;
 use crate::registry::{RegistryClient, RegistryIndex};
@@ -104,9 +104,8 @@ fn is_component_installed(
         &config.shared_dir,
     );
     for file in component.files_for_preset(&config.preset) {
-        let raw_target =
-            std::path::Path::new(&target_dir).join(component.local_file_name(&file.name));
-        let (_, local_path) = resolve_safe_project_path(&raw_target)?;
+        let (_, local_path) =
+            resolve_safe_project_file(&target_dir, &component.local_file_name(&file.name))?;
         match std::fs::symlink_metadata(&local_path) {
             Ok(_) => return Ok(true),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -254,9 +253,8 @@ fn collect_files_status(
 ) -> Result<Vec<DiffFileStatus>> {
     let mut files_status = Vec::new();
     for file in component.files_for_preset(&config.preset) {
-        let raw_target =
-            std::path::Path::new(target_dir).join(component.local_file_name(&file.name));
-        let (target_rel, local_file_path) = resolve_safe_project_path(&raw_target)?;
+        let (target_rel, local_file_path) =
+            resolve_safe_project_file(target_dir, &component.local_file_name(&file.name))?;
         let expected_hash = parse_expected_sha256(&file)?;
 
         let raw = match std::fs::read_to_string(&local_file_path) {
@@ -582,10 +580,10 @@ fn write_diff_file_with_backup(
 
     let path = safe_join(std::path::Path::new("."), &fs.target_path)
         .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
-    let mut backup_os = fs.target_path.as_path().as_os_str().to_os_string();
-    backup_os.push(".bak");
-    let backup_rel =
-        ProjectRelPath::new(backup_os).map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?;
+    let backup_rel = fs
+        .target_path
+        .with_suffix(".bak")
+        .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?;
     let backup_path = safe_join(std::path::Path::new("."), &backup_rel)
         .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
     if path.exists() {

@@ -94,13 +94,14 @@ const LICENSES: [FontAsset; 2] = [
 /// Returns an error on an unsafe path, file conflict, or filesystem failure.
 pub(crate) fn extract_fonts(root: &Path) -> Result<()> {
     use crate::utils::path_guard::{ProjectRelPath, safe_join};
+    let fonts_dir = ProjectRelPath::new("assets/fonts")?;
     let mut pending = Vec::new();
     for asset in FONT_FAMILIES
         .iter()
         .flat_map(|(_, fonts)| *fonts)
         .chain(&LICENSES)
     {
-        let relative = ProjectRelPath::new(Path::new("assets/fonts").join(asset.filename))?;
+        let relative = fonts_dir.join_segment(asset.filename)?;
         let destination = safe_join(root, &relative)?;
         match std::fs::read(&destination) {
             Ok(bytes) if bytes == asset.bytes => continue,

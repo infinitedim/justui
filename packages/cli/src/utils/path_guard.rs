@@ -46,6 +46,31 @@ pub(crate) fn is_windows_reserved_name(segment: &str) -> bool {
     )
 }
 
+fn validate_raw_rel_str(raw: &str, full_path: &Path) -> Result<(), PathGuardError> {
+    if raw.contains(['\\', ':', '\0']) {
+        return Err(PathGuardError::InvalidPath(full_path.display().to_string()));
+    }
+    Ok(())
+}
+
+fn normalize_native_separators(raw: &str, sep: char) -> String {
+    if sep == '\\' {
+        raw.replace('\\', "/")
+    } else {
+        raw.to_string()
+    }
+}
+
+fn validate_single_segment(segment: &str) -> Result<(), PathGuardError> {
+    if segment.is_empty() || segment == "." || segment.contains('/') {
+        return Err(PathGuardError::InvalidPath(segment.to_string()));
+    }
+    if segment == ".." {
+        return Err(PathGuardError::PathEscape(segment.to_string()));
+    }
+    validate_normal_segment(OsStr::new(segment), Path::new(segment))
+}
+
 fn validate_normal_segment(seg: &OsStr, full_path: &Path) -> Result<(), PathGuardError> {
     let Some(s) = seg.to_str() else {
         return Err(PathGuardError::InvalidPath(full_path.display().to_string()));
@@ -117,17 +142,27 @@ pub enum PathGuardError {
 pub struct ProjectRelPath(PathBuf);
 
 impl ProjectRelPath {
-    /// Constructs and validates a `ProjectRelPath`.
+    /// Constructs and validates a slash-only `ProjectRelPath`.
+    ///
+    /// Rejects `\`, `:`, and `\0` before component parsing so Windows cannot
+    /// split backslash-separated inputs into normal segments.
     ///
     /// # Errors
     /// Returns `PathGuardError::PathEscape` or `PathGuardError::InvalidPath` if the path
-    /// is absolute or escapes via `..`.
+    /// is absolute, contains forbidden characters, is invalid UTF-8, or escapes via `..`.
     pub fn new(path: impl AsRef<Path>) -> Result<Self, PathGuardError> {
         let path = path.as_ref();
         if path.is_absolute() {
             return Err(PathGuardError::PathEscape(path.display().to_string()));
         }
+        let Some(raw) = path.to_str() else {
+            return Err(PathGuardError::InvalidPath(path.display().to_string()));
+        };
+        validate_raw_rel_str(raw, path)?;
+        Self::parse_components(path)
+    }
 
+    fn parse_components(path: &Path) -> Result<Self, PathGuardError> {
         let mut depth: usize = 0;
         let mut normalized = PathBuf::new();
 
@@ -161,21 +196,73 @@ impl ProjectRelPath {
 
     /// Constructs a `ProjectRelPath` from a path that may be absolute if it resides within `root`.
     ///
+    /// Normalizes the OS path separator only on the `strip_prefix` result of an absolute path;
+    /// relative inputs remain strictly slash-only.
+    ///
     /// # Errors
-    /// Returns `PathGuardError::PathEscape` if the path falls outside `root` or escapes via `..`.
+    /// Returns `PathGuardError::PathEscape` if the path falls outside `root` or escapes via `..`,
+    /// or `PathGuardError::InvalidPath` if the relative path is invalid.
     pub fn from_project_root(
         root: impl AsRef<Path>,
         path: impl AsRef<Path>,
     ) -> Result<Self, PathGuardError> {
         let root = root.as_ref();
         let path = path.as_ref();
-        let rel = if path.is_absolute() {
-            path.strip_prefix(root)
-                .map_err(|_| PathGuardError::PathEscape(path.display().to_string()))?
-        } else {
-            path
+        if path.is_absolute() {
+            let rel = path
+                .strip_prefix(root)
+                .map_err(|_| PathGuardError::PathEscape(path.display().to_string()))?;
+            let Some(raw) = rel.to_str() else {
+                return Err(PathGuardError::InvalidPath(path.display().to_string()));
+            };
+            let normalized = normalize_native_separators(raw, std::path::MAIN_SEPARATOR);
+            return Self::new(normalized);
+        }
+        Self::new(path)
+    }
+
+    /// Constructs a `ProjectRelPath` from a single validated normal path segment.
+    ///
+    /// # Errors
+    /// Returns `PathGuardError::InvalidPath` or `PathGuardError::PathEscape` if `segment`
+    /// is not a valid single normal segment.
+    pub(crate) fn from_segment(segment: &str) -> Result<Self, PathGuardError> {
+        validate_single_segment(segment)?;
+        Ok(Self(PathBuf::from(segment)))
+    }
+
+    /// Appends a single validated normal path segment to this relative path.
+    ///
+    /// Rejects `/`, `\`, `:`, `\0`, empty segments, `.`, `..`, trailing `.` or space,
+    /// and Windows reserved device names.
+    ///
+    /// # Errors
+    /// Returns `PathGuardError::InvalidPath` or `PathGuardError::PathEscape` if `segment`
+    /// is not a valid single normal segment.
+    pub(crate) fn join_segment(&self, segment: &str) -> Result<Self, PathGuardError> {
+        validate_single_segment(segment)?;
+        let mut joined = self.0.clone();
+        joined.push(segment);
+        Ok(Self(joined))
+    }
+
+    /// Appends `suffix` to the final path segment (e.g. `".bak"`) and re-validates it.
+    ///
+    /// # Errors
+    /// Returns `PathGuardError::InvalidPath` if `suffix` is empty, contains separators or
+    /// forbidden characters, or yields an invalid final segment.
+    pub(crate) fn with_suffix(&self, suffix: &str) -> Result<Self, PathGuardError> {
+        if suffix.is_empty() || suffix.contains(['/', '\\', ':', '\0']) {
+            return Err(PathGuardError::InvalidPath(suffix.to_string()));
+        }
+        let Some(file_name) = self.0.file_name().and_then(OsStr::to_str) else {
+            return Err(PathGuardError::InvalidPath(self.0.display().to_string()));
         };
-        Self::new(rel)
+        let next_name = format!("{file_name}{suffix}");
+        let mut updated = self.0.clone();
+        updated.set_file_name(&next_name);
+        validate_normal_segment(OsStr::new(&next_name), &updated)?;
+        Ok(Self(updated))
     }
 
     /// Returns the underlying normalized `Path`.

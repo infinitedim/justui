@@ -944,12 +944,51 @@ pub(crate) fn resolve_safe_project_path(
     Ok((project_rel, joined))
 }
 
+pub(crate) fn resolve_safe_project_file(
+    target_dir: &str,
+    file_name: &str,
+) -> Result<(crate::utils::path_guard::ProjectRelPath, std::path::PathBuf)> {
+    use crate::utils::path_guard::{ProjectRelPath, safe_join};
+    let dir_path = std::path::Path::new(target_dir);
+    let project_rel = if dir_path.is_absolute() {
+        let cwd = std::env::current_dir().context("determining current working directory")?;
+        let stripped = dir_path.strip_prefix(&cwd).map_err(|_| {
+            anyhow::anyhow!(
+                "Invalid target path: path escapes project root: {}",
+                dir_path.display()
+            )
+        })?;
+        if stripped.as_os_str().is_empty() {
+            ProjectRelPath::from_segment(file_name)
+                .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+        } else {
+            ProjectRelPath::from_project_root(&cwd, dir_path)
+                .and_then(|dir_rel| dir_rel.join_segment(file_name))
+                .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+        }
+    } else if !target_dir.is_empty()
+        && !target_dir.contains(['\\', ':', '\0'])
+        && dir_path
+            .components()
+            .all(|c| matches!(c, std::path::Component::CurDir))
+    {
+        ProjectRelPath::from_segment(file_name)
+            .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+    } else {
+        ProjectRelPath::new(dir_path)
+            .and_then(|dir_rel| dir_rel.join_segment(file_name))
+            .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?
+    };
+    let joined = safe_join(std::path::Path::new("."), &project_rel)
+        .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
+    Ok((project_rel, joined))
+}
+
 fn resolve_component_target_path(
     target_dir: &str,
     local_file_name: &str,
 ) -> Result<std::path::PathBuf> {
-    let raw_dest = std::path::Path::new(target_dir).join(local_file_name);
-    let (_, joined) = resolve_safe_project_path(&raw_dest)?;
+    let (_, joined) = resolve_safe_project_file(target_dir, local_file_name)?;
     Ok(joined)
 }
 
@@ -1201,18 +1240,17 @@ fn dart_import_uri(pkg_name: &str, target_dir: &str, local_file_name: &str) -> S
     }
 }
 
-fn theme_material_candidates(tokens_dir: &str) -> Vec<std::path::PathBuf> {
-    let tokens_path = std::path::Path::new(tokens_dir);
+fn theme_material_candidates(
+    tokens_rel: &crate::utils::path_guard::ProjectRelPath,
+) -> Result<Vec<crate::utils::path_guard::ProjectRelPath>> {
+    use crate::utils::path_guard::ProjectRelPath;
     let raw = [
-        tokens_path.join("theme").join("theme_data_material.dart"),
-        tokens_path.join("theme_data_material.dart"),
-        std::path::Path::new("lib")
-            .join("core")
-            .join("theme")
-            .join("theme_data_material.dart"),
-        std::path::Path::new("lib")
-            .join("core")
-            .join("theme_data_material.dart"),
+        tokens_rel
+            .join_segment("theme")
+            .and_then(|p| p.join_segment("theme_data_material.dart"))?,
+        tokens_rel.join_segment("theme_data_material.dart")?,
+        ProjectRelPath::new("lib/core/theme/theme_data_material.dart")?,
+        ProjectRelPath::new("lib/core/theme_data_material.dart")?,
     ];
     let mut unique = Vec::new();
     for path in raw {
@@ -1220,7 +1258,7 @@ fn theme_material_candidates(tokens_dir: &str) -> Vec<std::path::PathBuf> {
             unique.push(path);
         }
     }
-    unique
+    Ok(unique)
 }
 
 pub(crate) fn maybe_register_theme_extension(
@@ -1243,8 +1281,11 @@ pub(crate) fn maybe_register_theme_extension(
         return Ok(());
     };
     let import_uri = dart_import_uri(pkg_name, target_dir, local_file_name);
-    for candidate in theme_material_candidates(tokens_dir) {
-        let (_, theme_file) = resolve_safe_project_path(&candidate)?;
+    let (tokens_rel, _) = resolve_safe_project_path(std::path::Path::new(tokens_dir))?;
+    let cwd = std::env::current_dir().context("determining current working directory")?;
+    for candidate in theme_material_candidates(&tokens_rel)? {
+        let theme_file = crate::utils::path_guard::safe_join(std::path::Path::new("."), &candidate)
+            .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
         if !theme_file.exists() {
             continue;
         }
@@ -1254,8 +1295,11 @@ pub(crate) fn maybe_register_theme_extension(
                 theme_file.display()
             ));
             break;
-        } else if crate::utils::theme_editor::register_theme_extension(
-            &theme_file,
+        }
+        // Pass an absolute path so theme_editor does not re-parse Windows `.\` separators.
+        let abs_theme_file = cwd.join(candidate.as_path());
+        if crate::utils::theme_editor::register_theme_extension(
+            &abs_theme_file,
             pkg_name,
             &import_uri,
             &theme_class,
@@ -1281,8 +1325,13 @@ fn install_pub_dependencies_tracked(
     pub_deps: &std::collections::HashMap<String, String>,
     backup_origin: &mut Option<Vec<u8>>,
 ) -> Result<()> {
-    let (_, safe_pubspec) = resolve_safe_project_path(std::path::Path::new("pubspec.yaml"))?;
+    let (pubspec_rel, safe_pubspec) =
+        resolve_safe_project_path(std::path::Path::new("pubspec.yaml"))?;
     let (_, safe_backup) = resolve_safe_project_path(std::path::Path::new("pubspec.yaml.bak"))?;
+    // Pass an absolute path so pubspec_editor does not re-parse Windows `.\` separators.
+    let abs_pubspec = std::env::current_dir()
+        .context("determining current working directory")?
+        .join(pubspec_rel.as_path());
     let original_bytes = match backup_origin.as_ref() {
         Some(bytes) => bytes.clone(),
         None => std::fs::read(&safe_pubspec)
@@ -1304,7 +1353,7 @@ fn install_pub_dependencies_tracked(
             *backup_origin = Some(original_bytes.clone());
             backup_written = true;
         }
-        match pubspec_editor::add_dependency(&safe_pubspec, dep, version) {
+        match pubspec_editor::add_dependency(&abs_pubspec, dep, version) {
             Ok(()) => {
                 logger::success(&format!(
                     "Added dependency \"{dep}: {version}\" to pubspec.yaml."

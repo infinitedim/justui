@@ -122,18 +122,24 @@ fn build_scaffold_plan(config: &JustUIConfig, component_name: &str) -> Result<Sc
     }
 
     let class_name = to_pascal_case(&snake_name);
-    let raw_target_dir = std::path::Path::new(&config.components_dir).join(&snake_name);
-    let dir_rel = ProjectRelPath::new(&raw_target_dir).map_err(|e| {
+    let base_dir_rel = ProjectRelPath::new(&config.components_dir).map_err(|e| {
         anyhow::anyhow!(
             "Invalid target directory \"{}\": {e}",
-            raw_target_dir.display()
+            config.components_dir
+        )
+    })?;
+    let dir_rel = base_dir_rel.join_segment(&snake_name).map_err(|e| {
+        anyhow::anyhow!(
+            "Invalid target directory \"{}/{snake_name}\": {e}",
+            config.components_dir
         )
     })?;
     let safe_target_dir = safe_join(std::path::Path::new("."), &dir_rel)
         .map_err(|e| anyhow::anyhow!("Unsafe target directory \"{dir_rel}\": {e}"))?;
 
     for file_name in scaffold_file_names(&snake_name) {
-        let file_rel = ProjectRelPath::new(dir_rel.as_path().join(&file_name))
+        let file_rel = dir_rel
+            .join_segment(&file_name)
             .map_err(|e| anyhow::anyhow!("Invalid target file \"{file_name}\": {e}"))?;
         safe_join(std::path::Path::new("."), &file_rel)
             .map_err(|e| anyhow::anyhow!("Unsafe target file \"{file_name}\": {e}"))?;
@@ -232,7 +238,9 @@ fn write_scaffold_files(
         .map_err(|e| anyhow::anyhow!("Failed to scaffold custom component: {e}"))?;
 
     for (file_name, content) in &files_to_write {
-        let file_rel = ProjectRelPath::new(plan.dir_rel.as_path().join(file_name))
+        let file_rel = plan
+            .dir_rel
+            .join_segment(file_name)
             .map_err(|e| anyhow::anyhow!("Invalid target file \"{file_name}\": {e}"))?;
         let path = safe_join(std::path::Path::new("."), &file_rel)
             .map_err(|e| anyhow::anyhow!("Unsafe target file \"{file_name}\": {e}"))?;

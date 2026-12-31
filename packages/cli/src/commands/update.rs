@@ -15,7 +15,7 @@ use std::path::Path;
 use crate::commands::add::{
     AddComponentOptions, InstallDirs, PubDepsPolicy, add_component_with_options_with_backup,
     confirm_missing_pub_deps, load_config_strict, parse_expected_sha256, resolve_all_components,
-    resolve_safe_project_path,
+    resolve_safe_project_file, resolve_safe_project_path,
 };
 use crate::commands::diff::{DiffStatusType, classify_status};
 use crate::config::JustUIConfig;
@@ -141,8 +141,8 @@ fn inspect_component_update(
     let mut has_conflict = false;
 
     for file in component.files_for_preset(&config.preset) {
-        let raw_target = Path::new(&target_dir).join(component.local_file_name(&file.name));
-        let (_, local_file) = resolve_safe_project_path(&raw_target)?;
+        let (_, local_file) =
+            resolve_safe_project_file(&target_dir, &component.local_file_name(&file.name))?;
         let expected_hash = parse_expected_sha256(&file)?;
 
         let raw = match std::fs::read_to_string(&local_file) {

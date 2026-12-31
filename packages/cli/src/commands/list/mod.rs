@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use crate::commands::diff::{DiffStatusType, classify_status};
 use crate::config::JustUIConfig;
 use crate::registry::{RegistryClient, RegistryComponent};
-use crate::utils::path_guard::{ProjectRelPath, Sha256Hex, safe_join};
+use crate::utils::path_guard::Sha256Hex;
 use crate::utils::{logger, trust_store};
 
 mod ui;
@@ -177,19 +177,10 @@ fn print_component_table(components: &[RegistryComponent], config: &JustUIConfig
     Ok(())
 }
 
-fn resolve_safe_local_path(target_path: &Path) -> Result<PathBuf, StatusError> {
-    let project_rel = if target_path.is_absolute() {
-        let cwd = std::env::current_dir()
-            .context("reading current working directory")
-            .map_err(StatusError::UnsafePath)?;
-        ProjectRelPath::from_project_root(&cwd, target_path)
-            .map_err(|e| StatusError::UnsafePath(anyhow::anyhow!("invalid target path: {e}")))?
-    } else {
-        ProjectRelPath::new(target_path)
-            .map_err(|e| StatusError::UnsafePath(anyhow::anyhow!("invalid target path: {e}")))?
-    };
-    safe_join(Path::new("."), &project_rel)
-        .map_err(|e| StatusError::UnsafePath(anyhow::anyhow!("unsafe target path: {e}")))
+fn resolve_safe_local_file(target_dir: &str, file_name: &str) -> Result<PathBuf, StatusError> {
+    crate::commands::add::resolve_safe_project_file(target_dir, file_name)
+        .map(|(_, path)| path)
+        .map_err(StatusError::UnsafePath)
 }
 
 fn is_single_normal_segment(value: &str) -> bool {
@@ -212,8 +203,7 @@ fn validate_status_path(
             logger::terminal_text(&comp.name)
         )));
     }
-    let raw_path = Path::new(target_dir).join(local_file_name);
-    resolve_safe_local_path(&raw_path)
+    resolve_safe_local_file(target_dir, local_file_name)
 }
 
 fn inspect_component_status(

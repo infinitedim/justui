@@ -183,16 +183,6 @@ fn run_info(preset_name: &str) -> Result<()> {
     Ok(())
 }
 
-fn config_dir_to_path(dir: &str) -> std::path::PathBuf {
-    let mut path = std::path::PathBuf::new();
-    for segment in dir.split('/') {
-        if !segment.is_empty() {
-            path.push(segment);
-        }
-    }
-    path
-}
-
 fn is_component_installed(
     config: &JustUIConfig,
     comp: &crate::registry::RegistryComponent,
@@ -202,11 +192,11 @@ fn is_component_installed(
         &config.tokens_dir,
         &config.shared_dir,
     );
-    let base_path = config_dir_to_path(&target_dir);
+    let base_rel = ProjectRelPath::new(&target_dir)?;
     let root = Path::new(".");
     for file in comp.files_for_preset(&config.preset) {
         let local_name = comp.local_file_name(&file.name);
-        let rel = ProjectRelPath::new(base_path.join(&local_name))?;
+        let rel = base_rel.join_segment(&local_name)?;
         let full_path = safe_join(root, &rel)?;
         match std::fs::symlink_metadata(&full_path) {
             Ok(meta) if meta.is_file() => return Ok(true),

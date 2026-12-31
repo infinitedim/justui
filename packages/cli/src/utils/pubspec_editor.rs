@@ -101,9 +101,7 @@ fn resolve_pubspec_and_backup(
     };
 
     let safe_pubspec = safe_join(&root, &relative)?;
-    let mut backup_os = relative.as_path().as_os_str().to_os_string();
-    backup_os.push(".bak");
-    let backup_rel = ProjectRelPath::new(backup_os)?;
+    let backup_rel = relative.with_suffix(".bak")?;
     let safe_backup = safe_join(&root, &backup_rel)?;
     Ok((safe_pubspec, safe_backup))
 }
@@ -355,9 +353,7 @@ pub(crate) fn register_justui_fonts(pubspec_path: &Path) -> Result<Vec<&'static 
         "font registration would change existing pubspec keys"
     );
 
-    let mut backup_name = relative.as_path().as_os_str().to_os_string();
-    backup_name.push(".bak");
-    let backup = ProjectRelPath::new(backup_name)?;
+    let backup = relative.with_suffix(".bak")?;
     atomic_write(&safe_join(&root, &backup)?, original.as_bytes())?;
     atomic_write(&path, updated.as_bytes())?;
     crate::utils::logger::info(&format!("Registered bundled fonts. Backup: {backup}"));
