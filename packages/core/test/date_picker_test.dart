@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/date_picker/_date_picker_calendar.dart';
 import 'package:just_ui_core/src/components/date_picker/just_date_picker.dart';
+import 'package:just_ui_core/src/components/date_picker/just_date_picker_style.dart';
 import 'package:just_ui_core/src/components/date_picker/just_date_range_picker.dart';
 import 'package:just_ui_core/src/components/shared/_shared_focus_indicator.dart';
 
@@ -673,6 +674,64 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byType(DatePickerCalendar), findsNothing);
+      },
+    );
+
+    for (final JustThemePreset preset in JustThemePreset.values) {
+      testWidgets(
+        'DatePickerCalendar keeps square day cells within 328px height at 280px width (${preset.name})',
+        (WidgetTester tester) async {
+          final JustThemeData theme = JustThemeData.inkAndPaper(
+            preset: preset,
+            brightness: .light,
+          );
+          await tester.pumpWidget(
+            buildTestApp(
+              SizedBox(
+                width: 280.0,
+                child: JustDatePicker.inline(value: DateTime(2025, 10, 17)),
+              ),
+              theme: theme,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final Size calendarSize = tester.getSize(
+            find.byType(DatePickerCalendar),
+          );
+          final Size dayCellSize = tester.getSize(
+            find
+                .ancestor(of: find.text('17'), matching: find.byType(Container))
+                .first,
+          );
+          expect(dayCellSize.height, closeTo(dayCellSize.width, 0.01));
+          expect(calendarSize.height, lessThanOrEqualTo(328.0));
+        },
+      );
+    }
+
+    testWidgets(
+      'DatePickerCalendar honors explicit JustDatePickerStyle.cellSize',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            SizedBox(
+              width: 280.0,
+              child: JustDatePicker.inline(
+                value: DateTime(2025, 10, 17),
+                style: const JustDatePickerStyle(cellSize: 48.0),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final Size dayCellSize = tester.getSize(
+          find
+              .ancestor(of: find.text('17'), matching: find.byType(Container))
+              .first,
+        );
+        expect(dayCellSize.height, closeTo(48.0, 0.01));
       },
     );
   });
