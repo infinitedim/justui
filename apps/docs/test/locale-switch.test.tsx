@@ -154,6 +154,29 @@ describe('LocaleSwitch interactions', () => {
   });
 });
 
+describe('LocaleSwitch query and hash preservation', () => {
+  it('preserves the current query string and hash fragment when opened', () => {
+    window.history.replaceState(null, '', '/en?ref=nav#parts');
+    try {
+      render(<LocaleSwitch lang="en" label="Language" hrefs={hrefs} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'EN - Language' }));
+
+      const menu = screen.getByRole('menu', { name: 'Language' });
+      const idItem = within(menu).getByRole('menuitemradio', {
+        name: 'Bahasa Indonesia',
+      });
+      const cnItem = within(menu).getByRole('menuitemradio', {
+        name: '\u7b80\u4f53\u4e2d\u6587',
+      });
+      expect(idItem).toHaveAttribute('href', '/id?ref=nav#parts');
+      expect(cnItem).toHaveAttribute('href', '/cn?ref=nav#parts');
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+});
+
 describe('LocaleSwitch dismissal and WAAPI lifecycle', () => {
   it('closes on outside pointerdown and on Tab without forcing trigger focus', () => {
     render(

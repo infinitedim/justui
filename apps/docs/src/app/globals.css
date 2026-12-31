@@ -435,13 +435,35 @@ body {
 }
 
 /* Use the native collapsed sidebar panel as part of the tablet TOC row.
-   Its controls stay beside the TOC instead of floating over the article. */
+   Its controls stay beside the TOC instead of floating over the article.
+   Match that collapsed geometry before hydration syncs data-sidebar-ready
+   so tablet initial load does not shift the reading column. */
 @media (768px <= width < 1024px) {
-  .fumadocs-theme[data-sidebar-collapsed='true'] {
+  .fumadocs-theme:is(
+    [data-sidebar-collapsed='true'],
+    :not([data-sidebar-ready])
+  ) {
     --fd-toc-popover-height: 2.75rem;
   }
 
-  .fumadocs-theme[data-sidebar-collapsed='true'] [data-sidebar-panel] {
+  .fumadocs-theme:not([data-sidebar-ready]) {
+    --fd-sidebar-col: 0px !important;
+  }
+
+  .fumadocs-theme:not([data-sidebar-ready]) #nd-sidebar {
+    display: none;
+  }
+
+  .fumadocs-theme:not([data-sidebar-ready]) [data-sidebar-panel] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .fumadocs-theme:is(
+      [data-sidebar-collapsed='true'],
+      :not([data-sidebar-ready])
+    )
+    [data-sidebar-panel] {
     position: sticky;
     grid-area: toc-popover;
     inset-inline-start: auto;
@@ -461,24 +483,46 @@ body {
     box-shadow: none;
   }
 
-  .fumadocs-theme[data-sidebar-collapsed='true'] [data-sidebar-panel] button {
+  .fumadocs-theme:is(
+      [data-sidebar-collapsed='true'],
+      :not([data-sidebar-ready])
+    )
+    [data-sidebar-panel]
+    button {
     width: 2.75rem;
     height: 2.75rem;
   }
 
-  .fumadocs-theme[data-sidebar-collapsed='true'] [data-toc-popover] {
+  .fumadocs-theme:is(
+      [data-sidebar-collapsed='true'],
+      :not([data-sidebar-ready])
+    )
+    [data-toc-popover] {
     margin-inline-start: 6.5rem;
   }
 
-  .fumadocs-theme[data-sidebar-collapsed='true'] [data-toc-popover-trigger] {
+  .fumadocs-theme:is(
+      [data-sidebar-collapsed='true'],
+      :not([data-sidebar-ready])
+    )
+    [data-toc-popover-trigger] {
     height: var(--fd-toc-popover-height);
   }
 
-  .fumadocs-theme[data-sidebar-collapsed='true'] #nd-page {
+  .fumadocs-theme:is(
+      [data-sidebar-collapsed='true'],
+      :not([data-sidebar-ready])
+    )
+    #nd-page {
     padding-top: 2rem;
   }
 
-  html:has(.fumadocs-theme[data-sidebar-collapsed='true']) {
+  html:has(
+    .fumadocs-theme:is(
+      [data-sidebar-collapsed='true'],
+      :not([data-sidebar-ready])
+    )
+  ) {
     scroll-padding-top: 3.25rem;
   }
 }

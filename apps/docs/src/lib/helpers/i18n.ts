@@ -79,6 +79,38 @@ export function switchLocaleHrefs(pathname: string): Record<Locale, Route> {
   };
 }
 
+function safeUrlSuffix(search: string, hash: string): string {
+  const safeSearch =
+    search.startsWith('?') && !/[\r\n]/.test(search) ? search : '';
+  const safeHash = hash.startsWith('#') && !/[\r\n]/.test(hash) ? hash : '';
+  return `${safeSearch}${safeHash}`;
+}
+
+/**
+ * Appends a validated query string (`?...`) and hash fragment (`#...`) to a
+ * locale-prefixed `Route`. Rejects values without the expected prefix or with
+ * line breaks so callers cannot inject an authority or malformed target.
+ */
+export function withUrlSuffix(href: Route, search = '', hash = ''): Route {
+  const suffix = safeUrlSuffix(search, hash);
+  if (!suffix) return href;
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Next.js typed route constructor
+  return `${href}${suffix}` as Route;
+}
+
+/**
+ * Returns [pathname] with its locale segment swapped for [target], preserving
+ * a validated query string (`?...`) and hash fragment (`#...`).
+ */
+export function switchLocaleUrl(
+  pathname: string,
+  target: Locale,
+  search = '',
+  hash = ''
+): Route {
+  return withUrlSuffix(switchLocalePath(pathname, target), search, hash);
+}
+
 /** Builds `metadata.alternates.languages` entries keyed by BCP 47 tag. */
 export function localeAlternates(
   path: `/${string}` | ''

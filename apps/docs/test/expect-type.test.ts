@@ -17,6 +17,8 @@ import {
   localeStaticParams,
   localizedHref,
   switchLocalePath,
+  switchLocaleUrl,
+  withUrlSuffix,
 } from '@/lib/helpers/i18n';
 import type { Locale } from '@/lib/types';
 
@@ -74,6 +76,25 @@ describe('Type Contract Checks (expectTypeOf)', () => {
 
       expectTypeOf(switchLocalePath).toBeCallableWith('/en/docs', 'id');
       expectTypeOf(switchLocalePath('/en/docs', 'id')).toEqualTypeOf<Route>();
+
+      expectTypeOf(switchLocaleUrl).toBeCallableWith(
+        '/en/docs',
+        'id',
+        '?a=1',
+        '#top'
+      );
+      expectTypeOf(
+        switchLocaleUrl('/en/docs', 'id', '?a=1', '#top')
+      ).toEqualTypeOf<Route>();
+
+      expectTypeOf(withUrlSuffix).toBeCallableWith(
+        localizedHref('id', ''),
+        '?a=1',
+        '#top'
+      );
+      expectTypeOf(
+        withUrlSuffix(localizedHref('id', ''), '?a=1', '#top')
+      ).toEqualTypeOf<Route>();
     });
   });
 });

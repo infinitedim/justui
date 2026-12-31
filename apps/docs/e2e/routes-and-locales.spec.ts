@@ -77,6 +77,34 @@ test.describe('Routes and Locales', () => {
   });
 });
 
+test.describe('Locale switch query and hash preservation', () => {
+  test('landing locale switch preserves query string and hash fragment', async ({
+    page,
+  }) => {
+    await page.goto('/en?ref=nav#parts');
+    await page
+      .getByRole('button', { name: /EN - .*English/i })
+      .first()
+      .click();
+    await page.getByRole('menuitemradio', { name: 'Bahasa Indonesia' }).click();
+    await expect(page).toHaveURL(/\/id\?ref=nav#parts$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+  });
+
+  test('docs locale switch preserves query string and hash fragment', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/en/docs/introduction?from=docs#overview');
+    await page.getByRole('button', { name: /Choose a language/i }).click();
+    await page.getByRole('button', { name: 'Bahasa Indonesia' }).click();
+    await expect(page).toHaveURL(
+      /\/id\/docs\/introduction\?from=docs#overview$/
+    );
+    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+  });
+});
+
 test('the 404 lookup only takes up feedback space when it has a message', async ({
   page,
 }) => {

@@ -1,8 +1,7 @@
-import { RootProvider } from 'fumadocs-ui/provider/next';
 import { i18nProvider } from 'fumadocs-ui/i18n';
 import { translations } from '@/lib/constants/layout-translations';
 import { HtmlLang } from '@/components/html-lang';
-import { CustomSearchDialog } from '@/components/search';
+import { LocalizedRootProvider } from '@/components/providers/localized-root-provider';
 import { notFound } from 'next/navigation';
 import { htmlLang, isLocale, localeStaticParams } from '@/lib/helpers/i18n';
 import type { Viewport } from 'next';
@@ -55,15 +54,9 @@ export default async function LangLayout({
          * from being created on every locale navigation, which is what caused the
          * React 19 "Encountered a script tag" warning.
          */}
-        <RootProvider
-          theme={{ enabled: false }}
-          i18n={i18nProvider(translations, lang)}
-          // One search dialog for the whole site: Ctrl+K and the search
-          // triggers (landing nav, docs sidebar) all open CustomSearchDialog.
-          search={{ SearchDialog: CustomSearchDialog }}
-        >
+        <LocalizedRootProvider i18n={i18nProvider(translations, lang)}>
           {children}
-        </RootProvider>
+        </LocalizedRootProvider>
       </body>
     </html>
   );

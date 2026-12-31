@@ -9,6 +9,8 @@ import {
   localeStaticParams,
   localizedHref,
   switchLocalePath,
+  switchLocaleUrl,
+  withUrlSuffix,
 } from '@/lib/helpers/i18n';
 import { i18n, locales } from '@/lib/constants/i18n';
 import { source } from '@/lib/constants/source';
@@ -57,6 +59,30 @@ describe('Library Helpers', () => {
       expect(switchLocalePath('/id', 'en')).toBe('/en');
       expect(switchLocalePath('/', 'id')).toBe('/id');
       expect(switchLocalePath('/english-page', 'id')).toBe('/id');
+    });
+
+    it('preserves valid query strings and hashes and rejects malformed suffixes', () => {
+      expect(
+        switchLocaleUrl(
+          '/en/docs/introduction',
+          'id',
+          '?from=docs&tab=api',
+          '#overview'
+        )
+      ).toBe('/id/docs/introduction?from=docs&tab=api#overview');
+      expect(switchLocaleUrl('/en', 'cn', '?ref=nav', '')).toBe('/cn?ref=nav');
+      expect(switchLocaleUrl('/id/docs/button', 'en', '', '#usage')).toBe(
+        '/en/docs/button#usage'
+      );
+      expect(
+        switchLocaleUrl('/en/docs/intro', 'id', '//evil.com', 'javascript:x')
+      ).toBe('/id/docs/intro');
+      expect(switchLocaleUrl('/en/docs/intro', 'id', '?a=1\r\n', '#ok\n')).toBe(
+        '/id/docs/intro'
+      );
+      expect(
+        withUrlSuffix(localizedHref('id', ''), '?q=button', '#parts')
+      ).toBe('/id?q=button#parts');
     });
   });
 

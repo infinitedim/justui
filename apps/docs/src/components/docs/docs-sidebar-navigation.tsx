@@ -103,7 +103,7 @@ function SectionLinks() {
 }
 
 export function DocsSidebarNavigation({ lang }: { lang: string }) {
-  const { setCollapsed } = useSidebar();
+  const { collapsed, setCollapsed } = useSidebar();
   const navRef = useRef<HTMLElement | null>(null);
   const t = getSiteDictionary(lang);
   useSidebarItemHighlight(navRef);
@@ -114,9 +114,21 @@ export function DocsSidebarNavigation({ lang }: { lang: string }) {
     // until the viewport crosses the breakpoint again.
     const sync = () => setCollapsed(tablet.matches);
     sync();
+    if (!tablet.matches) {
+      const layout = document.getElementById('nd-docs-layout');
+      if (layout) layout.dataset.sidebarReady = 'true';
+    }
     tablet.addEventListener('change', sync);
     return () => tablet.removeEventListener('change', sync);
   }, [setCollapsed]);
+
+  useEffect(() => {
+    const tablet = window.matchMedia('(768px <= width < 1024px)');
+    if (!tablet.matches || collapsed) {
+      const layout = document.getElementById('nd-docs-layout');
+      if (layout) layout.dataset.sidebarReady = 'true';
+    }
+  }, [collapsed]);
 
   return (
     <nav ref={navRef} aria-label={t.docs} className="flex flex-col gap-2">

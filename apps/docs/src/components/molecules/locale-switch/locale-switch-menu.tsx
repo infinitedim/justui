@@ -2,10 +2,10 @@
 
 // Client leaf: renders the floating language menu panel, sliding ink pill, and key nav.
 import Link from 'next/link';
-import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { Route } from 'next';
 import { cn } from '@/lib/helpers/cn';
-import { htmlLang } from '@/lib/helpers/i18n';
+import { htmlLang, withUrlSuffix } from '@/lib/helpers/i18n';
 import type { Locale } from '@/lib/types';
 import { locales } from '@/lib/constants/i18n';
 import {
@@ -103,6 +103,13 @@ function LocaleOption({
   );
 }
 
+function readUrlSuffix(): { search: string; hash: string } {
+  return {
+    search: window.location.search,
+    hash: window.location.hash,
+  };
+}
+
 /** Floating language menu list with WAI-ARIA `menuitemradio` keyboard handling. */
 export function LocaleSwitchMenu({
   menuId,
@@ -120,6 +127,8 @@ export function LocaleSwitchMenu({
 }: LocaleSwitchMenuProps) {
   const pillRef = useRef<HTMLSpanElement>(null);
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  // Menu mounts only on client open, so reading location avoids hydration drift.
+  const [urlSuffix] = useState(readUrlSuffix);
 
   useEffect(() => {
     if (!open) return;
@@ -153,7 +162,11 @@ export function LocaleSwitchMenu({
             key={locale}
             locale={locale}
             name={localeNames[locale]}
-            href={hrefs[locale]}
+            href={withUrlSuffix(
+              hrefs[locale],
+              urlSuffix.search,
+              urlSuffix.hash
+            )}
             prefetch={prefetch}
             checked={locale === lang}
             selected={locale === activeLocale}
