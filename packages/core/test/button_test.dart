@@ -233,6 +233,219 @@ void main() {
       final Size size = tester.getSize(buttonFinder.first);
       expect(size.width, equals(300.0));
     });
+
+    testWidgets(
+      'Button fills tight width from Expanded, stretch, and SizedBox without stretching height',
+      (WidgetTester tester) async {
+        const Key expandedSaveKey = ValueKey<String>('expanded-save');
+        const Key expandedCancelKey = ValueKey<String>('expanded-cancel');
+        const Key expandedDisabledKey = ValueKey<String>('expanded-disabled');
+        const Key stretchedKey = ValueKey<String>('stretched');
+        const Key tightBoxKey = ValueKey<String>('tight-box');
+
+        Size visualSize(Key key) => tester.getSize(
+          find
+              .descendant(
+                of: find.byKey(key),
+                matching: find.byType(AnimatedContainer),
+              )
+              .last,
+        );
+
+        await tester.pumpWidget(
+          buildTestApp(
+            SizedBox(
+              width: 332.0,
+              child: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: JustButton(
+                          key: expandedSaveKey,
+                          label: 'Save',
+                          onPressed: () {},
+                        ),
+                      ),
+                      const SizedBox(width: 12.0),
+                      Expanded(
+                        child: JustButton(
+                          key: expandedCancelKey,
+                          label: 'Cancel',
+                          variant: .secondary,
+                          onPressed: () {},
+                        ),
+                      ),
+                      const SizedBox(width: 12.0),
+                      const Expanded(
+                        child: JustButton(
+                          key: expandedDisabledKey,
+                          label: 'Disabled',
+                          onPressed: null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  JustButton(
+                    key: stretchedKey,
+                    label: 'Stretch',
+                    onPressed: () {},
+                  ),
+                  SizedBox(
+                    width: 240.0,
+                    height: 120.0,
+                    child: JustButton(
+                      key: tightBoxKey,
+                      label: 'Box',
+                      onPressed: () {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        const double expectedExpandedWidth = (332.0 - 24.0) / 3.0;
+        for (final Key key in <Key>[
+          expandedSaveKey,
+          expandedCancelKey,
+          expandedDisabledKey,
+        ]) {
+          final Size size = visualSize(key);
+          expect(size.width, closeTo(expectedExpandedWidth, 0.01));
+          expect(size.height, equals(40.0));
+        }
+
+        final Size stretchedSize = visualSize(stretchedKey);
+        expect(stretchedSize.width, equals(332.0));
+        expect(stretchedSize.height, equals(40.0));
+
+        final Size tightBoxSize = visualSize(tightBoxKey);
+        expect(tightBoxSize.width, equals(332.0));
+        expect(tightBoxSize.height, equals(40.0));
+      },
+    );
+
+    testWidgets(
+      'Button stays content-sized under loose width and supports IntrinsicWidth',
+      (WidgetTester tester) async {
+        const Key looseKey = ValueKey<String>('loose-btn');
+        const Key fullWidthKey = ValueKey<String>('full-width-btn');
+        const Key intrinsicKey = ValueKey<String>('intrinsic-btn');
+
+        Size visualSize(Key key) => tester.getSize(
+          find
+              .descendant(
+                of: find.byKey(key),
+                matching: find.byType(AnimatedContainer),
+              )
+              .last,
+        );
+
+        await tester.pumpWidget(
+          buildTestApp(
+            SizedBox(
+              width: 332.0,
+              child: Column(
+                mainAxisSize: .min,
+                children: <Widget>[
+                  JustButton.destructive(
+                    key: looseKey,
+                    label: 'Delete item',
+                    onPressed: () {},
+                  ),
+                  JustButton(
+                    key: fullWidthKey,
+                    label: 'Save',
+                    isFullWidth: true,
+                    onPressed: () {},
+                  ),
+                  IntrinsicWidth(
+                    child: JustButton(
+                      key: intrinsicKey,
+                      label: 'Discard',
+                      onPressed: () {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+
+        final Size looseSize = visualSize(looseKey);
+        expect(looseSize.width, lessThan(332.0));
+        expect(looseSize.height, equals(40.0));
+
+        final Size fullWidthSize = visualSize(fullWidthKey);
+        expect(fullWidthSize.width, equals(332.0));
+        expect(fullWidthSize.height, equals(40.0));
+
+        final Size intrinsicSize = visualSize(intrinsicKey);
+        expect(intrinsicSize.width, lessThan(332.0));
+        expect(intrinsicSize.height, equals(40.0));
+      },
+    );
+
+    testWidgets(
+      'Button keeps content height shrink-wrap under tall loose and tight constraints',
+      (WidgetTester tester) async {
+        const Key tallTightKey = ValueKey<String>('tall-tight-btn');
+        const Key tallLooseKey = ValueKey<String>('tall-loose-btn');
+
+        Size visualSize(Key key) => tester.getSize(
+          find
+              .descendant(
+                of: find.byKey(key),
+                matching: find.byType(AnimatedContainer),
+              )
+              .last,
+        );
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Column(
+              mainAxisSize: .min,
+              children: <Widget>[
+                SizedBox(
+                  width: 300.0,
+                  height: 200.0,
+                  child: JustButton(
+                    key: tallTightKey,
+                    label: 'Compact',
+                    onPressed: () {},
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 300.0,
+                    maxHeight: 200.0,
+                  ),
+                  child: JustButton(
+                    key: tallLooseKey,
+                    label: 'Compact',
+                    onPressed: () {},
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final Size tightSize = visualSize(tallTightKey);
+        expect(tightSize.width, equals(300.0));
+        expect(tightSize.height, equals(40.0));
+
+        final Size looseSize = visualSize(tallLooseKey);
+        expect(looseSize.width, lessThan(300.0));
+        expect(looseSize.height, equals(40.0));
+      },
+    );
   });
 
   group('JustButton - Leading and Trailing Icons', () {

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
@@ -409,9 +410,9 @@ class const JustButton({
             final bool paintOutside =
                 finalBg.a < 1 && resolvedShadows.isNotEmpty;
 
-            return Center(
-              widthFactor: isFullWidth ? null : 1.0,
-              heightFactor: 1.0,
+            // Preserve tight width (Expanded, stretch, isFullWidth) while keeping
+            // loose width and height content-sized inside the 48x48 hit target.
+            return _ButtonContentAlign(
               child: presetTokens.buildPressEffect(
                 isPressed: isPressed,
                 animations: animations,
@@ -459,6 +460,76 @@ class const JustButton({
         ),
       ),
     );
+  }
+}
+
+/// Centers the visual button inside the outer minimum touch target while
+/// preserving tight horizontal constraints (such as [Expanded],
+/// [CrossAxisAlignment.stretch], or [JustButton.isFullWidth]) and loosening
+/// loose width and all height constraints. Avoids [LayoutBuilder] so
+/// [IntrinsicWidth] continues to work.
+class _ButtonContentAlign extends SingleChildRenderObjectWidget {
+  const _ButtonContentAlign({super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderButtonContentAlign();
+}
+
+class _RenderButtonContentAlign extends RenderShiftedBox {
+  _RenderButtonContentAlign() : super(null);
+
+  BoxConstraints _childConstraints(BoxConstraints constraints) =>
+      BoxConstraints(
+        minWidth: constraints.hasTightWidth && constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 0.0,
+        maxWidth: constraints.maxWidth,
+        maxHeight: constraints.maxHeight,
+      );
+
+  Offset _centerOffset(Size outer, Size inner) => Alignment.center.alongOffset(
+    Offset(outer.width - inner.width, outer.height - inner.height),
+  );
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final RenderBox? child = this.child;
+    if (child == null) return constraints.smallest;
+    return constraints.constrain(
+      child.getDryLayout(_childConstraints(constraints)),
+    );
+  }
+
+  @override
+  double? computeDryBaseline(
+    covariant BoxConstraints constraints,
+    TextBaseline baseline,
+  ) {
+    final RenderBox? child = this.child;
+    if (child == null) return null;
+    final BoxConstraints childConstraints = _childConstraints(constraints);
+    final double? childBaseline = child.getDryBaseline(
+      childConstraints,
+      baseline,
+    );
+    if (childBaseline == null) return null;
+    final Size childSize = child.getDryLayout(childConstraints);
+    final Size resolvedSize = constraints.constrain(childSize);
+    return childBaseline + _centerOffset(resolvedSize, childSize).dy;
+  }
+
+  @override
+  void performLayout() {
+    final RenderBox? child = this.child;
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    child.layout(_childConstraints(constraints), parentUsesSize: true);
+    size = constraints.constrain(child.size);
+    final BoxParentData childParentData = child.parentData! as BoxParentData;
+    childParentData.offset = _centerOffset(size, child.size);
   }
 }
 
