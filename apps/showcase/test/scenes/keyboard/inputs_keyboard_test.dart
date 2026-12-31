@@ -49,15 +49,21 @@ void _controlTests() {
     expect(tester.widget<JustSwitch>(find.byType(JustSwitch)).value, false);
   });
 
-  testWidgets('radio selects Monthly with Space', (WidgetTester tester) async {
-    await pumpDefault(tester, 'radio-group');
-    await tabTo(tester, nodeOf(tester, find.text('Monthly')));
-    await press(tester, LogicalKeyboardKey.space);
-    final JustRadioGroup<int> group = tester.widget<JustRadioGroup<int>>(
-      find.byType(JustRadioGroup<int>),
-    );
-    expect(group.value, 1);
-  });
+  testWidgets(
+    'radio group uses roving tabindex and selects Monthly with Down',
+    (WidgetTester tester) async {
+      await pumpDefault(tester, 'radio-group');
+      final List<FocusNode> stops = await tabStops(tester);
+      expect(stops, hasLength(1));
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      final JustRadioGroup<int> group = tester.widget<JustRadioGroup<int>>(
+        find.byType(JustRadioGroup<int>),
+      );
+      expect(group.value, 1);
+      expect(focused, nodeOf(tester, find.text('Monthly')));
+    },
+  );
 
   testWidgets('slider moves with the arrow keys', (WidgetTester tester) async {
     await pumpDefault(tester, 'slider');
@@ -103,11 +109,16 @@ void _controlTests() {
 }
 
 void _pickerTests() {
-  testWidgets('date picker picks a day with Enter', (
+  testWidgets('date picker picks a day with arrow keys and Enter', (
     WidgetTester tester,
   ) async {
     await pumpDefault(tester, 'date-picker');
-    await tabTo(tester, nodeOf(tester, find.text('20')));
+    final List<FocusNode> stops = await tabStops(tester);
+    expect(stops, hasLength(1));
+    await press(tester, LogicalKeyboardKey.tab);
+    for (int i = 0; i < 3; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
     await press(tester, LogicalKeyboardKey.enter);
     final JustDatePicker picker = tester.widget<JustDatePicker>(
       find.byType(JustDatePicker),
@@ -115,13 +126,20 @@ void _pickerTests() {
     expect(picker.value?.day, 20);
   });
 
-  testWidgets('date range picker picks two ends with Enter', (
+  testWidgets('date range picker picks two ends with arrow keys and Enter', (
     WidgetTester tester,
   ) async {
     await pumpDefault(tester, 'date-range-picker');
-    await tabTo(tester, nodeOf(tester, find.text('20')));
+    final List<FocusNode> stops = await tabStops(tester);
+    expect(stops, hasLength(1));
+    await press(tester, LogicalKeyboardKey.tab);
+    for (int i = 0; i < 4; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
     await press(tester, LogicalKeyboardKey.enter);
-    await tabTo(tester, nodeOf(tester, find.text('22')));
+    for (int i = 0; i < 2; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
     await press(tester, LogicalKeyboardKey.enter);
     final JustDateTimeRange? range = tester
         .widget<JustDateRangePicker>(find.byType(JustDateRangePicker))
