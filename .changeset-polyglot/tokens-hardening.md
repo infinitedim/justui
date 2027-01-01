@@ -1,5 +1,0 @@
----
-"just_ui_tokens": patch
----
-
-Fix `OklchEngine.maxChromaForLH` and `gamutMap` near-black accuracy (preventing neon clipping on low lightness), fix `adjustLightnessForContrast` to use the WCAG equal-contrast crossover (`0.17913`) while preserving alpha, enforce exact normalized `==`/`hashCode` (with hue wrapping) on `OklchColor`/`HsluvColor`/`PerceptualColor`, handle nullable tween endpoints, composite translucent foreground alpha in `contrastRatioWith`, preserve alpha and monotonicity in `JustColorScale.fromSeed` (plus `copyWith`/`lerp`/`==`/`hashCode`/`toString`), fix `CustomColorScheme` dark-mode default `scrim` and `copyWith` recomputation, guard non-finite inputs in `JustDuration.scaleForDistance`, `JustShadows.generate`, and `JustFluidTypography`, tune `JustMotionProfile.reduced` spring to critical damping with value-based equality, attach `fontFamilyFallback` on `JustTypo`, tighten `tools/tokens` validation and contrast docs, and emit `--just-opposite-*` variables for neobrutalism and extra presets in `tokens.generated.css`.
