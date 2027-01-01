@@ -1,0 +1,75 @@
+---
+title: Breakpoints
+description: Screen width breakpoint constants in JustBreakpoints with LayoutBuilder and MediaQuery examples.
+---
+
+`JustBreakpoints{:dart}` defines five inclusive minimum widths for layout changes. Compare them with Flutter logical pixels from `LayoutBuilder{:dart}` or `MediaQuery.sizeOf(context){:dart}`, not a device's physical resolution. The ruler below reads browser CSS pixels as an illustration.
+
+## 1. Breakpoint Scale (`JustBreakpoints{:dart}`)
+
+<BreakpointsPreview lang="en" />
+
+Widths below `sm` use the base range. Choose a breakpoint from the space available to the widget, not from a device name. Use the width buttons to inspect what changes at each threshold.
+
+Fluid spacing (`FluidSpacingScheme{:dart}`), fluid radius (`FluidRadiusScheme{:dart}`), and fluid typography (`JustFluidTypo{:dart}`) interpolate linearly between `640.0` px (`sm`) and `1024.0` px (`lg`).
+
+## 2. Usage with `LayoutBuilder{:dart}` and `MediaQuery{:dart}`
+
+Use `LayoutBuilder{:dart}` when a widget should respond to its parent container width, and `MediaQuery.sizeOf(context).width{:dart}` when it should respond to the full window width:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class AdaptivePane extends StatelessWidget {
+  const AdaptivePane({
+    super.key,
+    required this.navigation,
+    required this.content,
+  });
+
+  final Widget navigation;
+  final Widget content;
+
+  @override
+  Widget build(BuildContext context) {
+    final double windowWidth = MediaQuery.sizeOf(context).width;
+    final EdgeInsets padding = JustSpacing.insets(
+      h: windowWidth >= JustBreakpoints.xl ? JustSpacing.xxl : JustSpacing.lg,
+      v: JustSpacing.lg,
+    );
+
+    return Padding(
+      padding: padding,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          if (constraints.maxWidth >= JustBreakpoints.lg) {
+            return Row(
+              children: <Widget>[
+                SizedBox(width: 240.0, child: navigation),
+                JustGap.xl,
+                Expanded(child: content),
+              ],
+            );
+          }
+
+          return Column(
+            children: <Widget>[
+              navigation,
+              JustGap.lg,
+              Expanded(child: content),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+```
+
+## 3. Built-in Component Behavior
+
+- `JustSidebar{:dart}` automatically collapses when the screen width is `<= JustBreakpoints.md{:dart}` (`768.0` px).
+- `JustSeparator.responsive(){:dart}` switches between horizontal (`< 640.0` px) and vertical (`>= 640.0` px) using a default `breakpoint` of `640.0` px (matching `JustBreakpoints.sm{:dart}`).
+
+See [Responsive Design](../guides/responsive-design) for full layout guidance, spacing grids, and fluid typography.

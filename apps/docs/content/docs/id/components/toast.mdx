@@ -3,25 +3,7 @@ title: Toast
 description: Notifikasi melayang sementara yang tidak mengganggu, ditampilkan secara imperatif untuk memberi tahu pengguna tentang peristiwa sistem atau umpan balik.
 ---
 
-# Toast
-
-Komponen Toast menyediakan umpan balik singkat tentang suatu operasi melalui notifikasi melayang sementara di tepi viewport. Komponen ini beroperasi via pengontrol imperatif dan sistem overlay, menawarkan animasi yang mulus, kemampuan seret untuk menutup, serta dukungan untuk berbagai opsi penumpukan (stacking).
-
----
-
-## Deskripsi
-
-Toast dipicu secara imperatif dan bukan dideklarasikan secara langsung di tatanan widget. Sistem ini terdiri dari:
-
-- **`JustToastScope`**: Widget pembungkus yang diletakkan di dekat akar aplikasi (atau halaman) kamu untuk menangkap konteks ticker provider dan mengelola overlay.
-- **`JustToastController`**: Pengelola imperatif yang menjadwalkan, membatasi, dan memicu notifikasi.
-- **`context.justToast`**: Ekstensi `BuildContext` untuk memanggil peringatan toast secara mudah dari mana saja di dalam tatanan widget di bawah scope.
-
----
-
-## Penggunaan
-
-### Instalasi
+## Instalasi
 
 Pasang komponen melalui CLI:
 
@@ -29,38 +11,70 @@ Pasang komponen melalui CLI:
 justui add toast
 ```
 
+## Playground
+
+Tampilkan toast, ganti varian dan posisinya, lalu tutup dengan Escape atau tombol tutup.
+
+<ComponentPlayground slug="toast" lang="id" />
+
+## Deskripsi
+
+Komponen Toast menyediakan umpan balik singkat tentang suatu operasi melalui notifikasi melayang sementara di tepi viewport. Komponen ini beroperasi via pengontrol imperatif dan sistem overlay, menawarkan animasi yang mulus, kemampuan seret untuk menutup, serta dukungan untuk berbagai opsi penumpukan (stacking).
+
+Toast dapat dipicu secara imperatif atau dirender langsung di dalam tatanan widget dengan widget permukaan inline. Sistem ini terdiri dari:
+
+- **`JustToastScope`**: Widget pembungkus yang diletakkan di dekat akar aplikasi (atau halaman) kamu untuk menangkap konteks ticker provider dan mengelola overlay.
+- **`JustToastController`**: Pengelola imperatif yang menjadwalkan, membatasi, dan memicu notifikasi.
+- **`context.justToast`**: Ekstensi `BuildContext` untuk memanggil peringatan toast secara mudah dari mana saja di dalam tatanan widget di bawah scope.
+- **`JustToastSurface`**: Widget permukaan stateless yang merender banner toast bertema (ikon, pesan, `description` opsional, tombol tutup, dan aksi) secara inline tanpa overlay atau timer penutupan.
+
+---
+
+## Penggunaan
+
 ### Penggunaan Dasar
 
 Pertama, pastikan akar aplikasi atau halaman kamu dibungkus dengan `JustToastScope`:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 Widget build(BuildContext context) {
   return JustToastScope(
     controller: JustToastController(
-      position: ToastPosition.bottomCenter,
+      position: .bottomCenter,
       limit: 3,
     ),
     child: const MyAppHome(),
   );
+}
+
+class MyAppHome extends StatelessWidget {
+  const MyAppHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your app home widget.
+    return const SizedBox.shrink();
+  }
 }
 ```
 
 Kemudian, pemicu peringatan toast informasi sederhana:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 Widget buildButton(BuildContext context) {
   return JustButton(
-    label: 'Tampilkan Toast',
+    label: 'Show Toast',
     onPressed: () {
       context.justToast.show(
-        message: 'Perubahan berhasil disimpan!',
-        variant: ToastVariant.success,
+        message: 'Changes saved successfully!',
+        variant: .success,
       );
     },
   );
@@ -72,26 +86,48 @@ Widget buildButton(BuildContext context) {
 Kamu dapat menyesuaikan toast dengan durasi kustom, ikon awalan, dan tombol tindakan, atau mengubah perilaku batas tumpukan secara manual:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 void triggerAdvancedToast(BuildContext context) {
   context.justToast.show(
-    message: 'Gagal terhubung ke server.',
-    variant: ToastVariant.error,
+    message: 'Unable to connect to the server.',
+    variant: .error,
     duration: const Duration(seconds: 5),
     icon: const Icon(Icons.cloud_off),
     action: JustButton(
-      label: 'Coba Lagi',
-      size: JustButtonSize.sm,
-      variant: JustButtonVariant.ghost,
+      label: 'Retry',
+      size: .sm,
+      variant: .ghost,
       onPressed: () {
-        print('Mencoba lagi koneksi...');
-        // Tutup toast aktif secara terprogram jika diperlukan
+        print('Retrying connection...');
+        // Dismiss the active toasts programmatically if needed
         context.justToast.dismiss();
       },
     ),
-    onDismissed: () => print('Toast telah ditutup'),
+    onDismissed: () => print('Toast was dismissed'),
+  );
+}
+```
+
+### Permukaan Inline (`JustToastSurface`)
+
+Gunakan `JustToastSurface` untuk merender kartu toast secara inline di dalam tatanan widget dengan baris `description` sekunder opsional dan `borderWidth` kustom:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
+import 'package:your_app/widgets/toast/just_toast_style.dart';
+
+Widget buildInlineToast(BuildContext context) {
+  return const JustToastSurface(
+    message: 'Changes saved',
+    description: 'Project settings updated.',
+    variant: .success,
+    style: JustToastStyle(borderWidth: 2.0),
+    showCloseButton: false,
   );
 }
 ```
@@ -113,17 +149,35 @@ void triggerAdvancedToast(BuildContext context) {
 
 `context.justToast.show(...)` menerima parameter berikut:
 
-| Parameter             | Tipe Data                      | Nilai Default          | Deskripsi                                                                                           |
-| :-------------------- | :----------------------------- | :--------------------- | :-------------------------------------------------------------------------------------------------- |
-| `message`             | `String`                       | _Wajib_                | Teks pesan deskriptif yang ditampilkan dalam notifikasi.                                            |
-| `variant`             | `ToastVariant`                 | `ToastVariant.info`    | Varian warna dan status: `.info` (biru), `.success` (hijau), `.warning` (oranye), `.error` (merah). |
-| `duration`            | `Duration`                     | `Duration(seconds: 3)` | Durasi waktu sebelum toast menghilang secara otomatis.                                              |
-| `style`               | `JustToastStyle?`              | `null`                 | Penyesuaian gaya langsung per-instans (padding, garis batas, warna, bayangan).                      |
-| `icon`                | `Widget?`                      | `null`                 | Widget awalan (biasanya ikon status) di sebelah kiri teks pesan.                                    |
-| `action`              | `Widget?`                      | `null`                 | Widget kontrol kustom (biasanya tombol teks) di bagian paling kanan.                                |
-| `onDismissed`         | `VoidCallback?`                | `null`                 | Callback yang dipanggil sesaat setelah toast menyelesaikan transisi keluar.                         |
-| `animationController` | `AnimationController?`         | `null`                 | Mengubah pengontrol garis waktu transisi masuk dan keluar.                                          |
-| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                 | Transisi animasi tata letak kustom.                                                                 |
+| Parameter             | Tipe Data                      | Nilai Default          | Deskripsi                                                                                                                    |
+| :-------------------- | :----------------------------- | :--------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| `message`             | `String`                       | _Wajib_                | Teks judul/pesan utama yang ditampilkan dalam notifikasi.                                                                    |
+| `description`         | `String?`                      | `null`                 | Teks deskripsi sekunder opsional yang dirender di bawah `message`.                                                           |
+| `variant`             | `ToastVariant`                 | `ToastVariant.info`    | Varian status dan ikon. `.info` memakai role netral; `.success`, `.warning`, dan `.error` memakai role status masing-masing. |
+| `duration`            | `Duration`                     | `Duration(seconds: 3)` | Durasi waktu sebelum toast menghilang secara otomatis.                                                                       |
+| `style`               | `JustToastStyle?`              | `null`                 | Penyesuaian gaya langsung per-instans (padding, borderColor, borderWidth, warna, bayangan).                                  |
+| `icon`                | `Widget?`                      | `null`                 | Widget awalan (biasanya ikon status) di sebelah kiri teks pesan.                                                             |
+| `action`              | `Widget?`                      | `null`                 | Widget kontrol kustom (biasanya tombol teks) di bagian paling kanan.                                                         |
+| `onDismissed`         | `VoidCallback?`                | `null`                 | Callback yang dipanggil sesaat setelah toast menyelesaikan transisi keluar.                                                  |
+| `animationController` | `AnimationController?`         | `null`                 | Mengubah pengontrol garis waktu transisi masuk dan keluar.                                                                   |
+| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                 | Transisi animasi tata letak kustom.                                                                                          |
+
+### JustToastSurface
+
+`JustToastSurface(...)` menerima properti berikut untuk rendering inline:
+
+| Properti               | Tipe Data         | Nilai Default | Deskripsi                                                                           |
+| :--------------------- | :---------------- | :------------ | :---------------------------------------------------------------------------------- |
+| `message`              | `String`          | _Wajib_       | Teks pesan utama yang ditampilkan di dalam kartu toast.                             |
+| `description`          | `String?`         | `null`        | Teks deskripsi sekunder opsional yang dirender di bawah `message`.                  |
+| `variant`              | `ToastVariant`    | `.info`       | Varian warna dan ikon semantik: `.info`, `.success`, `.warning`, `.error`.          |
+| `style`                | `JustToastStyle?` | `null`        | Penyesuaian gaya per-instans termasuk `borderColor`, `borderWidth`, dan `shadows`.  |
+| `descriptionTextStyle` | `TextStyle?`      | `null`        | Gaya teks kustom untuk baris `description` sekunder.                                |
+| `icon`                 | `Widget?`         | `null`        | Ikon awalan kustom opsional yang menimpa ikon bawaan varian.                        |
+| `action`               | `Widget?`         | `null`        | Widget kontrol akhir opsional (seperti tombol ringkas).                             |
+| `onDismiss`            | `VoidCallback?`   | `null`        | Callback yang dipanggil saat tombol tutup ditekan.                                  |
+| `showCloseButton`      | `bool`            | `true`        | Menentukan apakah tombol tutup bawaan ditampilkan saat `action` bernilai `null`.    |
+| `liveRegion`           | `bool`            | `false`       | Mengaktifkan pembungkus live region semantik untuk pembaruan pembaca layar dinamis. |
 
 ---
 
@@ -139,7 +193,7 @@ Tampilan visual toast secara otomatis menyesuaikan dengan preset tema aktif:
   - Memiliki bayangan lembut (`shadows.md`) untuk melayang di atas elemen standar.
 
 - **Preset Neobrutalism**:
-  - Dirender dengan garis batas hitam pekat (`colors.textPrimary`) dengan ketebalan `2.5`.
+  - Memakai border 2.5 dp dengan warna tinta aktif.
   - Bayangan dirender sebagai bayangan offset datar (`shadows.sm`).
   - Menggunakan transisi instan (`animations.instant`) untuk menghilangkan kelambatan visual.
 

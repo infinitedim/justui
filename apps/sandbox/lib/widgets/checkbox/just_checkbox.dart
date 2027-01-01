@@ -1,5 +1,4 @@
-// justui-meta: registry=f6bc1edba20b4195d82a0b63bcce2d5777d16f15f3bbac5a17350cca2baf2b53 local=c0e2189232e2b13e3280a9bcc7794dc345d01f1fc4a04d3f19b928492935a446
-import 'package:flutter/material.dart' show Theme;
+// justui-meta: registry=e717ca9d1f54d7ddec4c20af5ccb9dfbfcc7d95512038d9e75fb351212fb389d local=025c93248a196dcafddca49d676e7be15cbc38cad421f8adba11eb698090771d
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -18,7 +17,7 @@ import 'just_checkbox_theme.dart';
 /// Follows zero-Material visual widget policy and supports indeterminate state,
 /// custom animated paths via [CustomPainter], haptic feedback, and keyboard navigation.
 class JustCheckbox extends StatefulWidget {
-  /// * `null` — Indeterminate (e.g. parent status)
+  /// * `null` -- Indeterminate (e.g. parent status)
   final bool? value;
 
   /// If null, the checkbox is disabled.
@@ -122,8 +121,8 @@ class _JustCheckboxState extends State<JustCheckbox>
   void _handleToggle() {
     if (widget.isDisabled || widget.onChanged == null) return;
 
-    final JustCheckboxTheme? checkboxTheme = Theme.of(context)
-        .extension<JustCheckboxTheme>();
+    final JustCheckboxTheme? checkboxTheme = context
+        .justThemeExtension<JustCheckboxTheme>();
     final bool finalEnableHaptic =
         widget.enableHaptic ??
         checkboxTheme?.enableHaptic ??
@@ -146,23 +145,16 @@ class _JustCheckboxState extends State<JustCheckbox>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustCheckboxTheme? checkboxTheme = Theme.of(context)
-        .extension<JustCheckboxTheme>();
+    final JustCheckboxTheme? checkboxTheme = context
+        .justThemeExtension<JustCheckboxTheme>();
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final bool isInteractive = !widget.isDisabled && widget.onChanged != null;
 
@@ -191,27 +183,31 @@ class _JustCheckboxState extends State<JustCheckbox>
 
     // Resolve theme styles
     final JustCheckboxStyle? themeStyle = checkboxTheme?.style;
-    final bool hasBorderPreset = customTheme.presetTokens.showsDefaultBorder;
     final Color resolvedActiveColor =
-        widget.style?.activeColor ??
-        themeStyle?.activeColor ??
-        (hasBorderPreset ? colors.warning : colors.borderFocus);
+        widget.style?.activeColor ?? themeStyle?.activeColor ?? colors.inverse;
     final Color resolvedCheckColor =
-        widget.style?.checkColor ??
-        themeStyle?.checkColor ??
-        (hasBorderPreset ? colors.textPrimary : colors.textInverse);
+        widget.style?.checkColor ?? themeStyle?.checkColor ?? colors.onInverse;
     final Color resolvedBorderColor =
         widget.style?.borderColor ??
         themeStyle?.borderColor ??
-        colors.borderDefault;
+        presetTokens.resolveControlBorderColor(colors);
     final BorderRadius resolvedRadius =
         widget.style?.borderRadius ??
         themeStyle?.borderRadius ??
-        (hasBorderPreset ? .zero : .all(radius.xs));
+        presetTokens.resolveBorderRadius(radius);
     final TextStyle resolvedTextStyle =
         widget.style?.textStyle ??
         themeStyle?.textStyle ??
         textStyle.copyWith(color: colors.textPrimary);
+
+    final List<BoxShadow>? customShadows =
+        widget.style?.shadows ?? themeStyle?.shadows;
+    final List<BoxShadow> uncheckedShadows = customShadows ?? shadows.xs;
+    final List<BoxShadow> checkedShadows =
+        widget.style?.activeShadows ??
+        themeStyle?.activeShadows ??
+        customShadows ??
+        (presetTokens.selectedDropsShadow ? const <BoxShadow>[] : shadows.xs);
 
     return Semantics(
       checked: widget.value == true,
@@ -223,6 +219,16 @@ class _JustCheckboxState extends State<JustCheckbox>
         onTap: _handleToggle,
         focusNode: _focusNode,
         builder: (BuildContext context, JustInteractionState state) {
+          final List<BoxShadow> pressedUnchecked = presetTokens
+              .resolvePressedShadows(
+                uncheckedShadows,
+                isPressed: state.isPressed,
+              );
+          final List<BoxShadow> pressedChecked = presetTokens
+              .resolvePressedShadows(
+                checkedShadows,
+                isPressed: state.isPressed,
+              );
           return Opacity(
             opacity: widget.isDisabled ? 0.5 : 1.0,
             child: Row(
@@ -247,8 +253,6 @@ class _JustCheckboxState extends State<JustCheckbox>
                           builder: (BuildContext context, Widget? child) {
                             final double progress = _controller.value;
                             final bool isIndeterminate = widget.value == null;
-                            final bool hasBorder =
-                                customTheme.presetTokens.showsDefaultBorder;
 
                             // Interpolate colors based on checked/indeterminate progress
                             final Color currentBg = .lerp(
@@ -257,8 +261,8 @@ class _JustCheckboxState extends State<JustCheckbox>
                               progress,
                             )!;
 
-                            final Color currentBorder = hasBorder
-                                ? colors.textPrimary
+                            final Color currentBorder = progress > 0.5
+                                ? resolvedActiveColor
                                 : (state.isHovered
                                       ? colors.textSecondary
                                       : .lerp(
@@ -267,24 +271,13 @@ class _JustCheckboxState extends State<JustCheckbox>
                                           progress,
                                         )!);
 
-                            final List<BoxShadow>? customShadows =
-                                progress > 0.5
-                                ? (widget.style?.activeShadows ??
-                                      themeStyle?.activeShadows ??
-                                      widget.style?.shadows ??
-                                      themeStyle?.shadows)
-                                : (widget.style?.shadows ??
-                                      themeStyle?.shadows);
-
-                            final List<BoxShadow> currentShadows =
-                                customShadows ??
-                                (hasBorder
-                                    ? customTheme.presetTokens.resolveShadow(
-                                        customTheme.shadows,
-                                        JustShadowLevel.sm,
-                                        isPressed: state.isPressed,
-                                      )
-                                    : const <BoxShadow>[]);
+                            final bool active = progress > 0.5;
+                            final List<BoxShadow> baseShadows = active
+                                ? checkedShadows
+                                : uncheckedShadows;
+                            final List<BoxShadow> currentShadows = active
+                                ? pressedChecked
+                                : pressedUnchecked;
 
                             final Container checkboxBox = Container(
                               width: boxSize,
@@ -294,9 +287,7 @@ class _JustCheckboxState extends State<JustCheckbox>
                                 borderRadius: resolvedRadius,
                                 border: .all(
                                   color: currentBorder,
-                                  width: hasBorder
-                                      ? customTheme.presetTokens.borderWidth
-                                      : 1.5,
+                                  width: presetTokens.containerBorderWidth,
                                 ),
                                 boxShadow: currentShadows.isNotEmpty
                                     ? currentShadows
@@ -319,10 +310,12 @@ class _JustCheckboxState extends State<JustCheckbox>
                                     ),
                             );
 
-                            return customTheme.presetTokens.buildPressEffect(
+                            return presetTokens.buildPressEffect(
                               isPressed: state.isPressed,
-                              animations: customTheme.animations,
-                              customOffset: const Offset(1.0, 1.0),
+                              animations: animations,
+                              customOffset: baseShadows.isEmpty
+                                  ? .zero
+                                  : baseShadows.last.offset,
                               child: checkboxBox,
                             );
                           },

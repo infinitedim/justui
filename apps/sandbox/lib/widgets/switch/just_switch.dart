@@ -1,5 +1,4 @@
-// justui-meta: registry=64d38d1db2175ae8aab21316fc85a152ac4d6e661701f7b076e83b659bd21d5a local=6a59456f097178552ad6adc5e64ef7c991d96023126883f0f25fb4215ebf812f
-import 'package:flutter/material.dart' show Theme;
+// justui-meta: registry=d6437426046461a79f3108f3780c1d08b4d620418ca69ecd507abd5f56b3bb91 local=7146c442a89781b15d730ac36314d02fc3156e4192d4907427375ca2338523ab
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -136,8 +135,8 @@ class _JustSwitchState extends State<JustSwitch>
   }
 
   void _triggerToggle(bool newValue) {
-    final JustSwitchTheme? switchTheme = Theme.of(context)
-        .extension<JustSwitchTheme>();
+    final JustSwitchTheme? switchTheme = context
+        .justThemeExtension<JustSwitchTheme>();
     final bool finalEnableHaptic =
         widget.enableHaptic ??
         switchTheme?.enableHaptic ??
@@ -182,29 +181,18 @@ class _JustSwitchState extends State<JustSwitch>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustSwitchTheme? switchTheme = Theme.of(context)
-        .extension<JustSwitchTheme>();
+    final JustSwitchTheme? switchTheme = context
+        .justThemeExtension<JustSwitchTheme>();
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final bool isInteractive = !widget.isDisabled && widget.onChanged != null;
 
-    final bool hasBorder = customTheme.presetTokens.showsDefaultBorder;
-    final double borderWidth = hasBorder
-        ? customTheme.presetTokens.borderWidth
-        : 0.0;
+    final double borderWidth = presetTokens.containerBorderWidth;
 
     // Resolve sizing values
     double trackWidth;
@@ -230,9 +218,8 @@ class _JustSwitchState extends State<JustSwitch>
     }
 
     const double trackInnerPadding = 2.0;
-    final double resolvedThumbSize = hasBorder
-        ? trackHeight - (2 * borderWidth) - (2 * trackInnerPadding)
-        : trackHeight - (2 * trackInnerPadding);
+    final double resolvedThumbSize =
+        trackHeight - (2 * borderWidth) - (2 * trackInnerPadding);
 
     // Resolve theme styles
     final JustSwitchStyle? themeStyle = switchTheme?.style;
@@ -240,19 +227,19 @@ class _JustSwitchState extends State<JustSwitch>
         widget.activeColor ??
         widget.style?.activeTrackColor ??
         themeStyle?.activeTrackColor ??
-        (hasBorder ? colors.success : colors.borderFocus);
+        colors.inverse;
     final Color resolvedInactiveTrackColor =
         widget.style?.inactiveTrackColor ??
         themeStyle?.inactiveTrackColor ??
-        (hasBorder ? colors.background : colors.borderDefault);
+        colors.surface;
     final Color resolvedActiveThumbColor =
         widget.style?.activeThumbColor ??
         themeStyle?.activeThumbColor ??
-        colors.textInverse;
+        colors.onInverse;
     final Color resolvedInactiveThumbColor =
         widget.style?.inactiveThumbColor ??
         themeStyle?.inactiveThumbColor ??
-        colors.textInverse;
+        colors.surface;
     final TextStyle resolvedTextStyle =
         widget.style?.textStyle ??
         themeStyle?.textStyle ??
@@ -303,9 +290,8 @@ class _JustSwitchState extends State<JustSwitch>
                             animation: _controller,
                             builder: (BuildContext context, Widget? child) {
                               final double rawProgress = _controller.value;
-                              final Curve curvedCurve = hasBorder
-                                  ? Curves.linear
-                                  : JustCurves.default_;
+                              final Curve curvedCurve =
+                                  presetTokens.defaultMotion.defaultCurve;
                               final double progress = curvedCurve.transform(
                                 rawProgress,
                               );
@@ -332,12 +318,11 @@ class _JustSwitchState extends State<JustSwitch>
                                   borderRadius: .all(
                                     .circular(trackHeight / 2),
                                   ),
-                                  border: hasBorder
-                                      ? .all(
-                                          color: colors.textPrimary,
-                                          width: borderWidth,
-                                        )
-                                      : null,
+                                  border: .all(
+                                    color: presetTokens
+                                        .resolveControlBorderColor(colors),
+                                    width: borderWidth,
+                                  ),
                                 ),
                                 child: Align(
                                   alignment: Alignment(
@@ -350,20 +335,20 @@ class _JustSwitchState extends State<JustSwitch>
                                     decoration: BoxDecoration(
                                       color: currentThumbColor,
                                       shape: .circle,
-                                      border: hasBorder
-                                          ? .all(
-                                              color: colors.textPrimary,
-                                              width: 1.5,
-                                            )
-                                          : null,
-                                      boxShadow: hasBorder
+                                      border: .all(
+                                        color: presetTokens
+                                            .resolveControlBorderColor(colors),
+                                        width: borderWidth,
+                                      ),
+                                      boxShadow:
+                                          widget.value &&
+                                              presetTokens.selectedDropsShadow
                                           ? null
-                                          : customTheme.presetTokens
-                                                .resolveShadow(
-                                                  customTheme.shadows,
-                                                  JustShadowLevel.xs,
-                                                  isPressed: false,
-                                                ),
+                                          : presetTokens.resolveShadow(
+                                              shadows,
+                                              JustShadowLevel.xs,
+                                              isPressed: false,
+                                            ),
                                     ),
                                     child: widget.thumbIcon != null
                                         ? Center(

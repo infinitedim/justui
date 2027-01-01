@@ -1,13 +1,13 @@
 import 'dart:async' show Timer;
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/rendering.dart' show SemanticsService, TextDirection;
 import 'package:flutter/services.dart'
     show
         HapticFeedback,
         KeyDownEvent,
         KeyEvent,
+        KeyRepeatEvent,
         LogicalKeyboardKey,
         PhysicalKeyboardKey,
         SystemMouseCursors;
@@ -107,7 +107,12 @@ class _TimePickerDialState extends State<TimePickerDial>
   Timer? _autoAdvanceTimer;
   Timer? _announceTimer;
   final FocusNode _focusNode = FocusNode();
-  bool _isFocused = false;
+  bool _isFocusVisible = false;
+  JustMotionProfile _motion = .standard;
+  bool? _themeEnableHaptic;
+  bool _presetHapticDefault = false;
+  bool _resolvedEnableHaptic = false;
+  TextDirection _textDirection = .ltr;
 
   @override
   void initState() {
@@ -115,13 +120,13 @@ class _TimePickerDialState extends State<TimePickerDial>
     _activeSegment = widget.activeSegment;
     _currentTime =
         widget.selectedTime ?? const JustTimeOfDay(hour: 12, minute: 0);
-    _handController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 150),
-    )..addListener(_onAnimationTick);
+    _handController = AnimationController(vsync: this, duration: .zero)
+      ..addListener(_onAnimationTick);
 
     _focusNode.addListener(_onFocusChange);
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
 
+    final double initialSize = widget.style?.dialSize ?? 240.0;
     _currentAngle = _angleForTime(
       _currentTime,
       _activeSegment,
@@ -132,39 +137,55 @@ class _TimePickerDialState extends State<TimePickerDial>
       _currentTime,
       _activeSegment,
       widget.timeFormat,
-      _resolveOuterRadius(240.0),
-      _resolveInnerRadius(240.0),
+      _resolveOuterRadius(initialSize),
+      _resolveInnerRadius(initialSize),
     );
     _targetRadius = _currentRadius;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motion = context.justMotion;
+    _textDirection = Directionality.of(context);
+    _themeEnableHaptic = context
+        .justThemeExtension<JustTimePickerTheme>()
+        ?.enableHaptic;
+    _presetHapticDefault = context.justPresetTokens.selectionHapticDefault;
+    _resolvedEnableHaptic =
+        widget.enableHaptic ?? _themeEnableHaptic ?? _presetHapticDefault;
   }
 
   @override
   void didUpdateWidget(covariant TimePickerDial oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    if (widget.enableHaptic != oldWidget.enableHaptic) {
+      _resolvedEnableHaptic =
+          widget.enableHaptic ?? _themeEnableHaptic ?? _presetHapticDefault;
+    }
+
     final double size = widget.style?.dialSize ?? 240.0;
     final double outerR = _resolveOuterRadius(size);
     final double innerR = _resolveInnerRadius(size);
 
+    bool needsAnimate = false;
     if (widget.selectedTime != null &&
         widget.selectedTime != _currentTime &&
         !_isDragging) {
       _currentTime = widget.selectedTime!;
-      final double targetAngle = _angleForTime(
-        _currentTime,
-        _activeSegment,
-        widget.timeFormat,
-      );
-      final double targetRadius = _radiusForTime(
-        _currentTime,
-        _activeSegment,
-        widget.timeFormat,
-        outerR,
-        innerR,
-      );
-      _animateHandTo(targetAngle, targetRadius);
-    } else if (widget.activeSegment != oldWidget.activeSegment) {
+      needsAnimate = true;
+    }
+    if (widget.activeSegment != oldWidget.activeSegment) {
       _activeSegment = widget.activeSegment;
+      needsAnimate = true;
+    }
+    if (widget.timeFormat != oldWidget.timeFormat ||
+        widget.style?.dialSize != oldWidget.style?.dialSize) {
+      needsAnimate = true;
+    }
+
+    if (needsAnimate) {
       final double targetAngle = _angleForTime(
         _currentTime,
         _activeSegment,
@@ -185,6 +206,7 @@ class _TimePickerDialState extends State<TimePickerDial>
   void dispose() {
     _autoAdvanceTimer?.cancel();
     _announceTimer?.cancel();
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
     _handController.removeListener(_onAnimationTick);
@@ -193,16 +215,27 @@ class _TimePickerDialState extends State<TimePickerDial>
   }
 
   void _onFocusChange() {
-    if (mounted) {
+    _updateFocusVisible();
+  }
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) {
+    _updateFocusVisible();
+  }
+
+  void _updateFocusVisible() {
+    final bool visible =
+        _focusNode.hasFocus &&
+        FocusManager.instance.highlightMode == .traditional;
+    if (mounted && visible != _isFocusVisible) {
       setState(() {
-        _isFocused = _focusNode.hasFocus;
+        _isFocusVisible = visible;
       });
     }
   }
 
   void _onAnimationTick() {
     setState(() {
-      final double curve = Curves.easeOutCubic.transform(_handController.value);
+      final double curve = _motion.enter.transform(_handController.value);
       _currentAngle = _startAngle + _deltaAngle * curve;
       _currentRadius = _startRadius + (_targetRadius - _startRadius) * curve;
     });
@@ -248,7 +281,7 @@ class _TimePickerDialState extends State<TimePickerDial>
   void _animateHandTo(
     double targetAngle,
     double targetRadius, {
-    Duration duration = const Duration(milliseconds: 200),
+    Duration? duration,
   }) {
     _handController.stop();
     _startAngle = _currentAngle;
@@ -259,8 +292,17 @@ class _TimePickerDialState extends State<TimePickerDial>
     _startRadius = _currentRadius;
     _targetRadius = targetRadius;
 
-    _handController.duration = duration;
-    _handController.forward(from: 0.0);
+    final Duration resolved = duration ?? _motion.normal;
+    _handController.duration = _motion.normal == .zero ? .zero : resolved;
+    if (_handController.duration == .zero) {
+      _handController.value = 1.0;
+      setState(() {
+        _currentAngle = _targetAngle;
+        _currentRadius = _targetRadius;
+      });
+    } else {
+      _handController.forward(from: 0.0);
+    }
   }
 
   bool _isTimeAllowed(JustTimeOfDay time) {
@@ -275,22 +317,16 @@ class _TimePickerDialState extends State<TimePickerDial>
   }
 
   void _triggerHaptic() {
-    final JustThemeData theme = context.justTheme;
-    final JustTimePickerTheme? timePickerTheme = Theme.of(context)
-        .extension<JustTimePickerTheme>();
-    final bool isHapticEnabled =
-        widget.enableHaptic ??
-        timePickerTheme?.enableHaptic ??
-        theme.presetTokens.selectionHapticDefault;
-
-    if (isHapticEnabled) {
+    if (_resolvedEnableHaptic) {
       HapticFeedback.selectionClick();
     }
   }
 
   void _announceTime(JustTimeOfDay time) {
     _announceTimer?.cancel();
+    final TextDirection textDirection = _textDirection;
     _announceTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
       final String periodStr = time.period == .am
           ? widget.locale.amLabel
           : widget.locale.pmLabel;
@@ -304,13 +340,14 @@ class _TimePickerDialState extends State<TimePickerDial>
       SemanticsService.sendAnnouncement(
         View.of(context),
         message,
-        TextDirection.ltr,
+        textDirection,
       );
     });
   }
 
   void _scheduleAutoAdvance(int selectedHour) {
     _autoAdvanceTimer?.cancel();
+    final TextDirection textDirection = _textDirection;
     _autoAdvanceTimer = Timer(const Duration(milliseconds: 400), () {
       if (!mounted || _isDragging) return;
       setState(() {
@@ -338,7 +375,7 @@ class _TimePickerDialState extends State<TimePickerDial>
       SemanticsService.sendAnnouncement(
         View.of(context),
         '${widget.locale.hourLabel} $selectedHour selected. Now select ${widget.locale.minuteLabel.toLowerCase()}s.',
-        TextDirection.ltr,
+        textDirection,
       );
     });
   }
@@ -400,6 +437,9 @@ class _TimePickerDialState extends State<TimePickerDial>
     }
 
     if (!_isTimeAllowed(newTime)) {
+      if (isFinal) {
+        _isDragging = false;
+      }
       return;
     }
 
@@ -413,11 +453,7 @@ class _TimePickerDialState extends State<TimePickerDial>
       setState(() {
         _currentTime = newTime;
       });
-      _animateHandTo(
-        targetAngle,
-        targetRadius,
-        duration: const Duration(milliseconds: 200),
-      );
+      _animateHandTo(targetAngle, targetRadius, duration: _motion.normal);
       widget.onChanged?.call(newTime);
       _announceTime(newTime);
 
@@ -433,11 +469,7 @@ class _TimePickerDialState extends State<TimePickerDial>
         _currentTime = newTime;
       });
       if (targetAngle != _targetAngle || targetRadius != _targetRadius) {
-        _animateHandTo(
-          targetAngle,
-          targetRadius,
-          duration: const Duration(milliseconds: 120),
-        );
+        _animateHandTo(targetAngle, targetRadius, duration: _motion.fast);
       } else if (!_handController.isAnimating) {
         setState(() {
           _currentAngle = targetAngle;
@@ -450,10 +482,9 @@ class _TimePickerDialState extends State<TimePickerDial>
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return .ignored;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return .ignored;
 
-    final JustTimeOfDay currentTime =
-        widget.selectedTime ?? const JustTimeOfDay(hour: 12, minute: 0);
+    final JustTimeOfDay currentTime = _currentTime;
     final double size = widget.style?.dialSize ?? 240.0;
     final double outerR = _resolveOuterRadius(size);
     final double innerR = _resolveInnerRadius(size);
@@ -519,6 +550,9 @@ class _TimePickerDialState extends State<TimePickerDial>
 
     if (nextTime != null && _isTimeAllowed(nextTime)) {
       _triggerHaptic();
+      setState(() {
+        _currentTime = nextTime!;
+      });
       widget.onChanged?.call(nextTime);
       final double targetAngle = _angleForTime(
         nextTime,
@@ -542,26 +576,38 @@ class _TimePickerDialState extends State<TimePickerDial>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = context.justTheme;
     final JustColorScheme colors = context.justColors;
     final JustTypographyScheme typo = context.justTypo;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustTimePickerTheme? themeExtension = context
+        .justThemeExtension<JustTimePickerTheme>();
 
     final double dialSize =
-        widget.style?.dialSize ?? presetTokens.resolveTimePickerDialSize();
+        widget.style?.dialSize ??
+        themeExtension?.inlineStyle?.dialSize ??
+        presetTokens.resolveTimePickerDialSize();
     final JustTimeOfDay time =
         widget.selectedTime ?? const JustTimeOfDay(hour: 12, minute: 0);
-    final Color dialFaceColor = widget.style?.dialFaceColor ?? colors.muted;
-    final Color handColor = widget.style?.handColor ?? colors.borderFocus;
+    final Color dialFaceColor =
+        widget.style?.dialFaceColor ??
+        themeExtension?.inlineStyle?.dialFaceColor ??
+        colors.sunken;
+    final Color handColor =
+        widget.style?.handColor ??
+        themeExtension?.inlineStyle?.handColor ??
+        colors.inverse;
     final Color dialTextColor =
-        widget.style?.dialTextColor ?? colors.textPrimary;
+        widget.style?.dialTextColor ??
+        themeExtension?.inlineStyle?.dialTextColor ??
+        colors.textPrimary;
     final Color selectedTextColor =
-        widget.style?.selectedTextColor ?? colors.textInverse;
+        widget.style?.selectedTextColor ??
+        themeExtension?.inlineStyle?.selectedTextColor ??
+        colors.onInverse;
     final Color borderColor =
         widget.style?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.borderDefault
-            : colors.borderDefault);
+        themeExtension?.inlineStyle?.borderColor ??
+        presetTokens.resolveControlBorderColor(colors);
 
     final String selectedValueLabel = _activeSegment == .hour
         ? (widget.timeFormat == .twentyFourHour
@@ -573,7 +619,7 @@ class _TimePickerDialState extends State<TimePickerDial>
     final double innerR = _resolveInnerRadius(dialSize);
 
     return FocusIndicator(
-      isFocused: _isFocused,
+      isFocused: _isFocusVisible,
       borderRadius: .circular(dialSize / 2),
       child: Focus(
         focusNode: _focusNode,
@@ -584,8 +630,8 @@ class _TimePickerDialState extends State<TimePickerDial>
               ? widget.locale.hourLabel
               : widget.locale.minuteLabel,
           value: selectedValueLabel,
-          increasedValue: 'Next value',
-          decreasedValue: 'Previous value',
+          increasedValue: widget.locale.nextValueLabel,
+          decreasedValue: widget.locale.previousValueLabel,
           onIncrease: () => _handleKeyEvent(
             _focusNode,
             const KeyDownEvent(
@@ -619,6 +665,9 @@ class _TimePickerDialState extends State<TimePickerDial>
               Size(dialSize, dialSize),
               isFinal: true,
             ),
+            onPanCancel: () {
+              _isDragging = false;
+            },
             onTapUp: (TapUpDetails d) => _handleTouch(
               d.localPosition,
               Size(dialSize, dialSize),
@@ -631,16 +680,14 @@ class _TimePickerDialState extends State<TimePickerDial>
                 height: dialSize,
                 child: Stack(
                   children: <Widget>[
-                    // Layer 1 — Static dial face background & ticks & numbers (RepaintBoundary)
+                    // Layer 1 -- Static dial face background & ticks & numbers (RepaintBoundary)
                     RepaintBoundary(
                       child: CustomPaint(
                         size: Size(dialSize, dialSize),
                         painter: _ClockFacePainter(
                           dialFaceColor: dialFaceColor,
                           borderColor: borderColor,
-                          borderWidth: presetTokens.showsDefaultBorder
-                              ? presetTokens.borderWidth
-                              : 1.0,
+                          borderWidth: presetTokens.containerBorderWidth,
                           tickColor: colors.textDisabled,
                           numberColor: dialTextColor,
                           disabledNumberColor: colors.textDisabled,
@@ -654,14 +701,22 @@ class _TimePickerDialState extends State<TimePickerDial>
                               widget.selectableTimePredicate,
                           outerRadius: outerR,
                           innerRadius: innerR,
-                          textStyle: typo.bodySm,
-                          innerTextStyle: typo.caption,
+                          textStyle: typo.bodySm.copyWith(
+                            fontFeatures: const <FontFeature>[
+                              .tabularFigures(),
+                            ],
+                          ),
+                          innerTextStyle: typo.caption.copyWith(
+                            fontFeatures: const <FontFeature>[
+                              .tabularFigures(),
+                            ],
+                          ),
                           isNeobrutalism:
                               !presetTokens.timePickerCircularSelection,
                         ),
                       ),
                     ),
-                    // Layer 2 — Dynamic foreground hand & selection bubble
+                    // Layer 2 -- Dynamic foreground hand & selection bubble
                     CustomPaint(
                       size: Size(dialSize, dialSize),
                       painter: _ClockHandPainter(
@@ -674,10 +729,13 @@ class _TimePickerDialState extends State<TimePickerDial>
                             _activeSegment == .minute && (time.minute % 5 != 0),
                         isCircularSelection:
                             presetTokens.timePickerCircularSelection,
-                        borderWidth: presetTokens.borderWidth,
-                        borderColor: presetTokens.showsDefaultBorder
-                            ? colors.textPrimary
-                            : handColor,
+                        borderWidth: presetTokens.containerBorderWidth,
+                        borderColor: handColor,
+                        selectedTextStyle: typo.bodySm.copyWith(
+                          color: selectedTextColor,
+                          fontWeight: .w700,
+                          fontFeatures: const <FontFeature>[.tabularFigures()],
+                        ),
                       ),
                     ),
                   ],
@@ -781,7 +839,7 @@ class _ClockFacePainter extends CustomPainter {
       ..strokeCap = .round;
 
     final Paint minorTickPaint = Paint()
-      ..color = tickColor.withValues(alpha: 0.4)
+      ..color = tickColor
       ..strokeWidth = 1.0
       ..strokeCap = .round;
 
@@ -841,9 +899,7 @@ class _ClockFacePainter extends CustomPainter {
             text: hour24.toString().padLeft(2, '0'),
             center: Offset(x, y),
             style: innerTextStyle.copyWith(
-              color: allowed
-                  ? numberColor.withValues(alpha: 0.85)
-                  : disabledNumberColor,
+              color: allowed ? numberColor : disabledNumberColor,
               fontWeight: .w500,
             ),
           );
@@ -924,7 +980,9 @@ class _ClockFacePainter extends CustomPainter {
         outerRadius != oldDelegate.outerRadius ||
         innerRadius != oldDelegate.innerRadius ||
         textStyle != oldDelegate.textStyle ||
-        innerTextStyle != oldDelegate.innerTextStyle;
+        innerTextStyle != oldDelegate.innerTextStyle ||
+        isNeobrutalism != oldDelegate.isNeobrutalism ||
+        selectableTimePredicate != oldDelegate.selectableTimePredicate;
   }
 }
 
@@ -940,6 +998,7 @@ class _ClockHandPainter extends CustomPainter {
   final bool isCircularSelection;
   final double borderWidth;
   final Color borderColor;
+  final TextStyle selectedTextStyle;
 
   _ClockHandPainter({
     required this.angle,
@@ -951,6 +1010,7 @@ class _ClockHandPainter extends CustomPainter {
     required this.isCircularSelection,
     required this.borderWidth,
     required this.borderColor,
+    required this.selectedTextStyle,
   });
 
   @override
@@ -1027,14 +1087,7 @@ class _ClockHandPainter extends CustomPainter {
       canvas.drawCircle(thumbCenter, 3.0, dotPaint);
     } else {
       final TextPainter textPainter = TextPainter(
-        text: TextSpan(
-          text: selectedLabel,
-          style: TextStyle(
-            color: selectedTextColor,
-            fontSize: 14.0,
-            fontWeight: .w700,
-          ),
-        ),
+        text: TextSpan(text: selectedLabel, style: selectedTextStyle),
         textDirection: .ltr,
       )..layout();
 
@@ -1056,6 +1109,7 @@ class _ClockHandPainter extends CustomPainter {
         isUnlabelledMinute != oldDelegate.isUnlabelledMinute ||
         isCircularSelection != oldDelegate.isCircularSelection ||
         borderWidth != oldDelegate.borderWidth ||
-        borderColor != oldDelegate.borderColor;
+        borderColor != oldDelegate.borderColor ||
+        selectedTextStyle != oldDelegate.selectedTextStyle;
   }
 }

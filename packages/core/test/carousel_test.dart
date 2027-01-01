@@ -1,9 +1,10 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/carousel/just_carousel.dart';
+import 'package:just_ui_core/src/components/shared/_shared_focus_indicator.dart';
 
 Widget buildTestApp(
   Widget child, {
@@ -13,7 +14,7 @@ Widget buildTestApp(
   return MaterialApp(
     theme: materialTheme,
     home: JustThemeProvider(
-      lightTheme: theme ?? JustThemeData.light,
+      lightTheme: theme ?? .light,
       child: Scaffold(body: child),
     ),
   );
@@ -459,33 +460,26 @@ void main() {
 
   group('JustCarousel Theme & Style Specifications', () {
     test('JustCarouselTheme.fromTheme resolves tokens correctly', () {
-      final JustCarouselTheme theme = JustCarouselTheme.fromTheme(
-        JustThemeData.light,
-      );
-      expect(theme.indicatorColor, JustThemeData.light.colors.borderDefault);
-      expect(
-        theme.activeIndicatorColor,
-        JustThemeData.light.colors.borderFocus,
-      );
+      final JustCarouselTheme theme = JustCarouselTheme.fromTheme(.light);
+      expect(theme.indicatorColor, JustThemeData.light.colors.borderControl);
+      expect(theme.activeIndicatorColor, JustThemeData.light.colors.inverse);
       expect(theme.indicator, JustCarouselIndicator.dots);
       expect(theme.indicatorPosition, JustCarouselIndicatorPosition.inside);
       expect(theme.transition, JustCarouselTransition.slide);
     });
 
-    test(
-      'JustCarouselTheme.neobrutalism matches high-contrast specifications',
-      () {
-        final JustCarouselTheme theme = JustCarouselTheme.neobrutalism(
-          JustThemeData.light,
-        );
-        expect(
-          theme.activeIndicatorColor,
-          JustThemeData.light.colors.textPrimary,
-        );
-        expect(theme.indicatorRadius, BorderRadius.zero);
-        expect(theme.indicatorSize, 10.0);
-      },
-    );
+    test('Deprecated neobrutalism factory forwards to fromTheme', () {
+      // ignore: deprecated_member_use_from_same_package, verify the legacy API.
+      final JustCarouselTheme theme = JustCarouselTheme.neobrutalism(
+        .neobrutalismLight,
+      );
+      expect(theme, JustCarouselTheme.fromTheme(.neobrutalismLight));
+      expect(theme.indicatorRadius, BorderRadius.zero);
+      expect(
+        theme.activeIndicatorColor,
+        JustThemeData.neobrutalismLight.colors.inverse,
+      );
+    });
 
     test(
       'JustCarouselStyle and JustCarouselTheme support copyWith and lerp',
@@ -1017,6 +1011,253 @@ void main() {
 
         expect(find.text('1 / 2'), findsOneWidget);
         expect(find.bySemanticsLabel('Next slide'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'showArrows aligns previous and next buttons symmetrically in horizontal mode',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const Center(
+              child: SizedBox(
+                width: 300.0,
+                height: 160.0,
+                child: JustCarousel(
+                  showArrows: true,
+                  indicator: JustCarouselIndicator.line,
+                  indicatorPosition: JustCarouselIndicatorPosition.outside,
+                  children: <Widget>[Text('Slide 0'), Text('Slide 1')],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Rect carouselRect = tester.getRect(find.byType(JustCarousel));
+        final Rect prevRect = tester.getRect(
+          find.bySemanticsLabel('Previous slide'),
+        );
+        final Rect nextRect = tester.getRect(
+          find.bySemanticsLabel('Next slide'),
+        );
+
+        expect(nextRect.center.dy, closeTo(prevRect.center.dy, 0.01));
+        expect(prevRect.left - carouselRect.left, closeTo(8.0, 0.01));
+        expect(carouselRect.right - nextRect.right, closeTo(8.0, 0.01));
+      },
+    );
+
+    testWidgets(
+      'showArrows aligns previous and next buttons symmetrically in vertical mode',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const Center(
+              child: SizedBox(
+                width: 240.0,
+                height: 200.0,
+                child: JustCarousel(
+                  orientation: Axis.vertical,
+                  showArrows: true,
+                  indicator: JustCarouselIndicator.dots,
+                  indicatorPosition: JustCarouselIndicatorPosition.inside,
+                  children: <Widget>[Text('Slide 0'), Text('Slide 1')],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Rect carouselRect = tester.getRect(find.byType(JustCarousel));
+        final Rect prevRect = tester.getRect(
+          find.bySemanticsLabel('Previous slide'),
+        );
+        final Rect nextRect = tester.getRect(
+          find.bySemanticsLabel('Next slide'),
+        );
+
+        expect(nextRect.center.dx, closeTo(prevRect.center.dx, 0.01));
+        expect(prevRect.top - carouselRect.top, closeTo(8.0, 0.01));
+        expect(carouselRect.bottom - nextRect.bottom, closeTo(8.0, 0.01));
+      },
+    );
+
+    testWidgets(
+      'Mouse tap does not show focus ring while keyboard focus does',
+      (WidgetTester tester) async {
+        final FocusHighlightStrategy prev =
+            FocusManager.instance.highlightStrategy;
+        addTearDown(() => FocusManager.instance.highlightStrategy = prev);
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTouch;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            const SizedBox(
+              width: 400.0,
+              height: 300.0,
+              child: JustCarousel(
+                children: <Widget>[Text('Slide 0'), Text('Slide 1')],
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byType(JustCarousel));
+        await tester.pumpAndSettle();
+
+        final FocusIndicator afterTap = tester.widget<FocusIndicator>(
+          find
+              .descendant(
+                of: find.byType(JustCarousel),
+                matching: find.byType(FocusIndicator),
+              )
+              .first,
+        );
+        expect(afterTap.isFocused, isFalse);
+
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        await tester.pumpAndSettle();
+
+        final FocusIndicator afterTraditional = tester.widget<FocusIndicator>(
+          find
+              .descendant(
+                of: find.byType(JustCarousel),
+                matching: find.byType(FocusIndicator),
+              )
+              .first,
+        );
+        expect(afterTraditional.isFocused, isTrue);
+      },
+    );
+
+    testWidgets(
+      'stopping autoScroll cancels timer, pause/resume control toggles, and disableAnimations stops autoScroll and animates instantly',
+      (WidgetTester tester) async {
+        final JustCarouselController controller = JustCarouselController();
+        JustCarouselAutoScroll? autoScroll = const JustCarouselAutoScroll(
+          interval: Duration(seconds: 2),
+        );
+        late StateSetter rebuild;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+                rebuild = setState;
+                return SizedBox(
+                  width: 400.0,
+                  height: 300.0,
+                  child: JustCarousel(
+                    controller: controller,
+                    autoScroll: autoScroll,
+                    children: const <Widget>[
+                      Text('Slide 0'),
+                      Text('Slide 1'),
+                      Text('Slide 2'),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Visible pause button exists and pauses auto-scroll.
+        final Finder pauseFinder = find.bySemanticsLabel('Pause auto-scroll');
+        expect(pauseFinder, findsOneWidget);
+        await tester.tap(pauseFinder);
+        await tester.pump();
+        expect(find.bySemanticsLabel('Resume auto-scroll'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(controller.currentIndex, equals(0));
+
+        // Removing autoScroll cancels the timer cleanly.
+        rebuild(() => autoScroll = null);
+        await tester.pump();
+        expect(find.bySemanticsLabel('Resume auto-scroll'), findsNothing);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(controller.currentIndex, equals(0));
+
+        // Reduced motion stops auto-scroll and jumps animateToPage immediately.
+        await tester.pumpWidget(
+          buildTestApp(
+            MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: SizedBox(
+                width: 400.0,
+                height: 300.0,
+                child: JustCarousel(
+                  controller: controller,
+                  autoScroll: const JustCarouselAutoScroll(
+                    interval: Duration(seconds: 1),
+                  ),
+                  children: const <Widget>[
+                    Text('Slide 0'),
+                    Text('Slide 1'),
+                    Text('Slide 2'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 3));
+        expect(controller.currentIndex, equals(0));
+        await controller.animateToPage(1);
+        await tester.pump();
+        expect(find.text('Slide 1'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'arrow buttons have >=44x44 hit targets, match .xs shadow press offset, and reverse keys in RTL',
+      (WidgetTester tester) async {
+        final JustCarouselController controller = JustCarouselController();
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: SizedBox(
+                width: 400.0,
+                height: 300.0,
+                child: JustCarousel(
+                  controller: controller,
+                  showArrows: true,
+                  enableKeyboardNavigation: true,
+                  children: const <Widget>[
+                    Text('Slide 0'),
+                    Text('Slide 1'),
+                    Text('Slide 2'),
+                  ],
+                ),
+              ),
+            ),
+            theme: JustThemeData.neobrutalismLight,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final Size nextSize = tester.getSize(
+          find.bySemanticsLabel('Next slide'),
+        );
+        expect(nextSize.width, greaterThanOrEqualTo(44.0));
+        expect(nextSize.height, greaterThanOrEqualTo(44.0));
+
+        // Focus carousel and press ArrowLeft -> advances forward in RTL.
+        await tester.tap(find.byType(JustCarousel));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(controller.currentIndex, equals(1));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(controller.currentIndex, equals(0));
       },
     );
   });

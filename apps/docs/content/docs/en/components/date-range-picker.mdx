@@ -3,13 +3,23 @@ title: Date Range Picker
 description: Dual-calendar date range selection component with quick presets, boundary checks, and continuous interval highlighting.
 ---
 
-# Date Range Picker
+## Add to your project
 
-The `JustDateRangePicker` component provides an intuitive multi-day selection experience. It highlights the interval between start and end dates continuously across weeks and months while offering quick preset options like "Last 7 Days" or "This Month".
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add date-range-picker
+```
+
+## Playground
+
+Toggle quick presets, adjust the default span, and pick the first weekday.
+
+<ComponentPlayground slug="date-range-picker" lang="en" />
 
 ## Description
+
+The `JustDateRangePicker` component provides an intuitive multi-day selection experience. It highlights the interval between start and end dates continuously across weeks and months while offering quick preset options like "Last 7 Days" or "This Month".
 
 - **Interval Highlighting**: Connects start and end dates with a solid range band across calendar rows.
 - **Quick Range Presets**: Built-in preset shortcuts (e.g. Today, Yesterday, Last 7 Days, Last 30 Days, Year to Date) for rapid selection.
@@ -25,10 +35,10 @@ The `JustDateRangePicker` component provides an intuitive multi-day selection ex
 Simple date range picker with custom preset shortcuts:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/date-range-picker/just_date_range_picker.dart';
 
-Widget buildBasicDateRangePicker(BuildContext context, DateTimeRange? range, ValueChanged<DateTimeRange> onRangeChanged) {
+Widget buildBasicDateRangePicker(BuildContext context, JustDateTimeRange? range, ValueChanged<JustDateTimeRange> onRangeChanged) {
   return JustDateRangePicker(
     value: range,
     onChanged: onRangeChanged,
@@ -43,10 +53,10 @@ Widget buildBasicDateRangePicker(BuildContext context, DateTimeRange? range, Val
 Date range picker with quick presets and week numbers:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/date-range-picker/just_date_range_picker.dart';
 
-Widget buildAdvancedDateRangePicker(BuildContext context, DateTimeRange? range, ValueChanged<DateTimeRange> onRangeChanged) {
+Widget buildAdvancedDateRangePicker(BuildContext context, JustDateTimeRange? range, ValueChanged<JustDateTimeRange> onRangeChanged) {
   final now = DateTime.now();
 
   return JustDateRangePicker(
@@ -58,11 +68,11 @@ Widget buildAdvancedDateRangePicker(BuildContext context, DateTimeRange? range, 
     presets: [
       JustDateRangePreset(
         label: 'Last 7 Days',
-        range: DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
+        resolve: () => JustDateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
       ),
       JustDateRangePreset(
         label: 'This Month',
-        range: DateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
+        resolve: () => JustDateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
       ),
     ],
   );
@@ -75,17 +85,48 @@ Widget buildAdvancedDateRangePicker(BuildContext context, DateTimeRange? range, 
 
 ### JustDateRangePicker
 
-| Property          | Data Type                      | Default Value | Description                                                               |
-| :---------------- | :----------------------------- | :------------ | :------------------------------------------------------------------------ |
-| `value`           | `DateTimeRange?`               | `null`        | Currently selected start and end date range.                              |
-| `onChanged`       | `ValueChanged<DateTimeRange>?` | `null`        | Callback executed when a valid range is selected.                         |
-| `firstDate`       | `DateTime?`                    | `null`        | Earliest selectable date boundary.                                        |
-| `lastDate`        | `DateTime?`                    | `null`        | Latest selectable date boundary.                                          |
-| `presets`         | `List<JustDateRangePreset>?`   | `null`        | List of quick selection shortcuts displayed above or beside the calendar. |
-| `showWeekNumbers` | `bool`                         | `false`       | Whether to render week numbers column.                                    |
-| `firstDayOfWeek`  | `int`                          | `7`           | First day of week (1 = Monday, 7 = Sunday).                               |
-| `style`           | `JustDatePickerStyle?`         | `null`        | Visual styling overrides for range highlight fills and endpoints.         |
-| `enableHaptic`    | `bool?`                        | `null`        | Controls haptic feedback on boundary selection.                           |
+| Property          | Data Type                          | Default Value | Description                                                               |
+| :---------------- | :--------------------------------- | :------------ | :------------------------------------------------------------------------ |
+| `value`           | `JustDateTimeRange?`               | `null`        | Currently selected start and end date range.                              |
+| `onChanged`       | `ValueChanged<JustDateTimeRange>?` | `null`        | Callback executed when a valid range is selected.                         |
+| `firstDate`       | `DateTime?`                        | `null`        | Earliest selectable date boundary.                                        |
+| `lastDate`        | `DateTime?`                        | `null`        | Latest selectable date boundary.                                          |
+| `presets`         | `List<JustDateRangePreset>?`       | `null`        | List of quick selection shortcuts displayed above or beside the calendar. |
+| `showWeekNumbers` | `bool`                             | `false`       | Whether to render week numbers column.                                    |
+| `firstDayOfWeek`  | `int`                              | `7`           | First day of week (1 = Monday, 7 = Sunday).                               |
+| `style`           | `JustDatePickerStyle?`             | `null`        | Visual styling overrides for range highlight fills and endpoints.         |
+| `enableHaptic`    | `bool?`                            | `null`        | Controls haptic feedback on boundary selection.                           |
+
+---
+
+## Theming
+
+`JustDateRangePicker` shares `JustDatePickerTheme` and `JustDatePickerStyle` from the `date-picker` component through the internal `DatePickerCalendar` widget (there is no separate `JustDateRangePickerTheme` class):
+
+- **Calendar container**: Resolves `backgroundColor`, `borderColor`, `borderRadius`, and `padding` in order: instance `style` -> `JustDatePickerTheme.inlineStyle` -> `JustThemeData` defaults (`colors.raised`, `presetTokens.resolveContainerBorderColor(colors)`, `presetTokens.resolveBorderRadius(radius)`, `EdgeInsets.all(spacing.md)`). Day-cell color fields (`dayTextColor`, `sundayTextColor`, `selectedDayColor`, `selectedDayTextColor`, `todayBorderColor`, `rangeHighlightColor`) read only from instance `style` (not `inlineStyle`). `cellSize`, `elevation`, `modalStyle`, `dropdownStyle`, and `JustDatePickerTheme.enableHaptic` are declared on the classes but are not currently read by `DatePickerCalendar` (`enableHaptic` falls back from the widget prop directly to `presetTokens.selectionHapticDefault`).
+- **Presets column**: Reads `colors.raised`, `colors.hoverFill`, `colors.textPrimary`, `typo.bodySm`, `spacing.xs`, `spacing.sm`, `radius.sm`, and `presetTokens` (`resolveBorderRadius`, `resolveContainerBorderColor`, `containerBorderWidth`) directly from `JustThemeData`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/date-picker/just_date_picker_style.dart';
+import 'package:your_app/widgets/date-picker/just_date_picker_theme.dart';
+
+ThemeData buildDateRangePickerTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: const [
+      JustDatePickerTheme(
+        inlineStyle: JustDatePickerStyle(
+          borderRadius: BorderRadius.all(Radius.circular(12.0)),
+          padding: EdgeInsets.all(16.0),
+        ),
+      ),
+    ],
+  );
+}
+```
 
 ---
 

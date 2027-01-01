@@ -1,0 +1,128 @@
+---
+title: "\u6d4b\u8bd5"
+description: "\u4f7f\u7528 JustThemeProvider \u6d4b\u8bd5 JustUI \u7ec4\u4ef6\u3001\u6821\u9a8c\u5bf9\u6bd4\u5ea6\u5e76\u8986\u76d6\u54cd\u5e94\u5f0f\u4e0e\u51cf\u5f31\u52a8\u753b\u72b6\u6001\u3002"
+---
+
+读取 JustUI 上下文扩展（`context.justColors{:dart}`、`context.justSpacing{:dart}`、`context.justTypo{:dart}`、`context.justRadius{:dart}`、`context.justPreset{:dart}`）的组件在测试中必须位于 `JustThemeProvider{:dart}` 祖先节点下。
+
+## 用 `JustThemeProvider{:dart}` 包裹组件
+
+定义一个辅助函数，为待测预设和亮度挂载 `JustThemeProvider{:dart}`。如果组件或测试使用 `Scaffold{:dart}` 等 Material API，请同时添加带有 `theme.toThemeData(){:dart}` 的 `MaterialApp{:dart}`：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+
+Widget buildTestApp(
+  Widget child, {
+  JustThemeData? theme,
+  JustThemeMode themeMode = .light,
+}) {
+  final JustThemeData effective =
+      theme ?? JustThemeData.inkAndPaper(brightness: .light);
+
+  return MaterialApp(
+    theme: effective.toThemeData(),
+    home: JustThemeProvider(
+      initialThemeMode: themeMode,
+      lightTheme: effective,
+      darkTheme: JustThemeData.inkAndPaper(
+        brightness: .dark,
+        preset: effective.preset,
+      ),
+      child: Scaffold(body: Center(child: child)),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('invokes onPressed for default and neobrutalism presets', (
+    WidgetTester tester,
+  ) async {
+    for (final JustThemePreset preset in JustThemePreset.values) {
+      bool tapped = false;
+      final JustThemeData theme = JustThemeData.inkAndPaper(
+        brightness: .light,
+        preset: preset,
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustButton(label: 'Save', onPressed: () => tapped = true),
+          theme: theme,
+        ),
+      );
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(tapped, isTrue);
+    }
+  });
+}
+```
+
+## 以编程方式检查颜色对比度
+
+`Color{:dart}` 上的 `JustColorAccessibility{:dart}` 扩展为单元测试提供三个辅助方法：
+
+| 方法                         | 签名                                                                          | 阈值                                       |
+| ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------ |
+| `contrastRatioWith{:dart}`   | `double contrastRatioWith(Color other){:dart}`                                | 返回 `1.0` 到 `21.0`                       |
+| `isAccessibleWith{:dart}`    | `bool isAccessibleWith(Color other, {bool isLargeText = false}){:dart}`       | WCAG AA：普通文本 `4.5:1`，大字号 `3.0:1`  |
+| `isAccessibleAaaWith{:dart}` | `bool isAccessibleAaaWith(Color background, {bool largeText = false}){:dart}` | WCAG AAA：普通文本 `7.0:1`，大字号 `4.5:1` |
+
+<Callout type="info" title="参数名称差异">
+  `isAccessibleWith(..., isLargeText: ...){:dart}` 使用 `isLargeText`，而 `isAccessibleAaaWith(..., largeText: ...){:dart}` 使用 `largeText`。在 AA 与 AAA 断言之间切换时请核对参数名称。
+</Callout>
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+void main() {
+  test('Ink and Paper text and control borders meet contrast targets', () {
+    for (final Brightness brightness in Brightness.values) {
+      final JustColorScheme colors = JustThemeData.inkAndPaper(
+        brightness: brightness,
+      ).colors;
+
+      expect(colors.textPrimary.isAccessibleAaaWith(colors.canvas), isTrue);
+      expect(colors.borderControl.contrastRatioWith(colors.canvas), greaterThanOrEqualTo(3.0));
+    }
+  });
+}
+```
+
+## `JustThemeProvider{:dart}` 自动解析的内容
+
+编写响应式或无障碍测试时，请注意 `JustThemeProvider{:dart}` 会自动计算：
+
+- 基于 `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0{:dart}` 的 `spacing.resolve(width){:dart}` 和 `radius.resolve(width){:dart}`。
+- `animations.resolve(context){:dart}`，当 `MediaQuery.disableAnimationsOf(context){:dart}` 为 true 时返回 `JustMotionProfile.reduced{:dart}`。
+- 当平台或 `MediaQuery` 开启高对比度时应用 `applyHighContrastOverrides(){:dart}`。
+
+对于每个交互组件，请测试 `Brightness.light{:dart}` 和 `Brightness.dark{:dart}`、两种预设（`JustThemePreset.default_{:dart}` 和 `JustThemePreset.neobrutalism{:dart}`）以及键盘和语义交互。
+
+## 相关指南 [#相关文档]
+
+<Cards>
+  <Card
+    title="无障碍"
+    description="对比度目标、触控目标、焦点环与屏幕阅读器语义。"
+    href="./accessibility"
+  />
+  <Card
+    title="预设"
+    description="在明暗模式下对比 Default 与 Neobrutalism 预设。"
+    href="./presets"
+  />
+  <Card
+    title="颜色"
+    description="Ink and Paper 颜色角色与文档化的对比度数值。"
+    href="../tokens/colors"
+  />
+</Cards>

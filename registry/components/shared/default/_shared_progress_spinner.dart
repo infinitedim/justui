@@ -41,7 +41,7 @@ class _JustProgressSpinnerState extends State<JustProgressSpinner>
 
   @override
   Widget build(BuildContext context) {
-    final bool disableAnimations = MediaQuery.of(context).disableAnimations;
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Widget spinner = RepaintBoundary(
       child: AnimatedBuilder(
@@ -49,14 +49,16 @@ class _JustProgressSpinnerState extends State<JustProgressSpinner>
         builder: (BuildContext context, Widget? child) {
           final double value = disableAnimations ? 0.5 : _controller.value;
           // Variable arc sweep oscillation (M3 style: expands & contracts)
-          final double headValue = CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.0, 0.75, curve: Curves.fastOutSlowIn),
-          ).value;
-          final double tailValue = CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.25, 1.0, curve: Curves.fastOutSlowIn),
-          ).value;
+          final double headValue = const Interval(
+            0.0,
+            0.75,
+            curve: Curves.fastOutSlowIn,
+          ).transform(value);
+          final double tailValue = const Interval(
+            0.25,
+            1.0,
+            curve: Curves.fastOutSlowIn,
+          ).transform(value);
 
           final double rotationAngle = disableAnimations
               ? 0.0

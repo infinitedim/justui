@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["esnext", "dom"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "typeRoots": ["../../apps/docs/node_modules/@types"],
+    "paths": {
+      "typescript/async": [
+        "../../apps/docs/node_modules/typescript/dist/api/async/api.d.ts"
+      ],
+      "typescript/ast": [
+        "../../apps/docs/node_modules/typescript/dist/ast/index.d.ts"
+      ]
+    },
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["*/scripts/**/*.mts", "*/test/**/*.mts"],
+  "exclude": ["impeccable"]
+}

@@ -1,5 +1,5 @@
 // ignore_for_file: implementation_imports
-import 'package:flutter/material.dart' show MaterialApp, Theme;
+import 'package:material_ui/material_ui.dart' show MaterialApp, Theme;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
@@ -61,10 +61,10 @@ void main() {
     expect(find.text('Simpan perubahan'), findsOneWidget);
     final BuildContext context = tester.element(find.text('Simpan perubahan'));
     expect(context.justPreset, JustThemePreset.neobrutalism);
-    expect(context.justColors.background.computeLuminance(), lessThan(0.5));
+    expect(context.justColors.canvas.computeLuminance(), lessThan(0.5));
     expect(
-      Theme.of(context).extension<JustButtonTheme>()?.primaryStyle,
-      isNotNull,
+      Theme.of(context).extension<JustButtonTheme>(),
+      same(JustButtonTheme.defaults),
     );
   });
 

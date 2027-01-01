@@ -1,10 +1,11 @@
-// justui-meta: registry=80aaf878a7b8944160e0c5da1923b31c4ab87e8dbdd93fd1ce566ae0f417a67d local=4bd26da889f0ea8f9810d9be6796d5e07f3b9c4c12c24a8ff6f7564de3c3297b
-import 'package:flutter/material.dart' show Icons, Theme;
+// justui-meta: registry=5173e426abc629668271d949d2eb9ccbb018d7223f547618f5bb34e28426ede4 local=0151f9d33742edec3fb6f2354e0eab22891fbb937f7584d7156d991f229700aa
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
 import '../button/just_button.dart';
 import '../dialog/just_dialog.dart';
+import '../shared/just_focus_indicator.dart';
 import '../shared/just_overlay_transition.dart';
 import '../shared/just_pressable.dart';
 import '../sheet/just_sheet.dart';
@@ -33,7 +34,7 @@ export 'just_time_picker_variants.dart';
 /// - [JustTimePickerVariant.inline]: renders directly in the widget tree without overlay.
 /// - [JustTimePickerVariant.dropdown]: floating popover anchored beneath a trigger field via [OverlayPortal].
 /// - [JustTimePickerVariant.modal]: trigger button opening a modal dialog (desktop) or bottom sheet (mobile).
-/// - [JustTimePickerVariant.responsive]: adaptively switches between dropdown on desktop (≥640px) and bottom sheet on mobile (<640px).
+/// - [JustTimePickerVariant.responsive]: adaptively switches between dropdown on desktop (>=640px) and bottom sheet on mobile (<640px).
 class JustTimePicker extends StatefulWidget {
   /// Currently selected time value.
   final JustTimeOfDay? value;
@@ -89,6 +90,9 @@ class JustTimePicker extends StatefulWidget {
   /// Whether to render the outer card container in inline mode.
   final bool showContainer;
 
+  /// Optional semantic label for the time picker container.
+  final String? semanticsLabel;
+
   /// Creates a [JustTimePicker] widget.
   const JustTimePicker({
     super.key,
@@ -109,6 +113,7 @@ class JustTimePicker extends StatefulWidget {
     this.locale = const JustTimePickerLocale(),
     this.placeholder,
     this.label,
+    this.semanticsLabel,
   });
 
   /// Named constructor for inline time picker mode.
@@ -128,6 +133,7 @@ class JustTimePicker extends StatefulWidget {
     JustTimePickerStyle? style,
     bool? enableHaptic,
     JustTimePickerLocale locale = const JustTimePickerLocale(),
+    String? semanticsLabel,
   }) : this(
          key: key,
          value: value,
@@ -145,6 +151,7 @@ class JustTimePicker extends StatefulWidget {
          style: style,
          enableHaptic: enableHaptic,
          locale: locale,
+         semanticsLabel: semanticsLabel,
        );
 
   /// Named constructor for dropdown popup mode anchored to a trigger field.
@@ -165,6 +172,7 @@ class JustTimePicker extends StatefulWidget {
     JustTimePickerLocale locale = const JustTimePickerLocale(),
     String? placeholder,
     String? label,
+    String? semanticsLabel,
   }) : this(
          key: key,
          value: value,
@@ -183,6 +191,7 @@ class JustTimePicker extends StatefulWidget {
          locale: locale,
          placeholder: placeholder,
          label: label,
+         semanticsLabel: semanticsLabel,
        );
 
   /// Named constructor for modal trigger button mode.
@@ -203,6 +212,7 @@ class JustTimePicker extends StatefulWidget {
     JustTimePickerLocale locale = const JustTimePickerLocale(),
     String? placeholder,
     String? label,
+    String? semanticsLabel,
   }) : this(
          key: key,
          value: value,
@@ -221,11 +231,12 @@ class JustTimePicker extends StatefulWidget {
          locale: locale,
          placeholder: placeholder,
          label: label,
+         semanticsLabel: semanticsLabel,
        );
 
   /// Named constructor for responsive adaptive mode.
   ///
-  /// Automatically switches between floating popover (≥ 640px)
+  /// Automatically switches between floating popover (>= 640px)
   /// and draggable bottom sheet (< 640px) based on screen width.
   const JustTimePicker.responsive({
     Key? key,
@@ -244,6 +255,7 @@ class JustTimePicker extends StatefulWidget {
     JustTimePickerLocale locale = const JustTimePickerLocale(),
     String? placeholder,
     String? label,
+    String? semanticsLabel,
   }) : this(
          key: key,
          value: value,
@@ -262,6 +274,7 @@ class JustTimePicker extends StatefulWidget {
          locale: locale,
          placeholder: placeholder,
          label: label,
+         semanticsLabel: semanticsLabel,
        );
 
   @override
@@ -364,23 +377,21 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = context.justTheme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
-    final JustTimePickerTheme? themeExtension = Theme.of(context)
-        .extension<JustTimePickerTheme>();
+    final JustTimePickerTheme? themeExtension = context
+        .justThemeExtension<JustTimePickerTheme>();
     final JustTimePickerStyle? style = widget.style;
 
     final Color bgColor =
         style?.backgroundColor ??
         themeExtension?.inlineStyle?.backgroundColor ??
-        colors.card;
+        colors.raised;
     final Color borderColor =
         style?.borderColor ??
         themeExtension?.inlineStyle?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        presetTokens.resolveContainerBorderColor(colors);
     final BorderRadius borderRadius =
         style?.borderRadius ??
         themeExtension?.inlineStyle?.borderRadius ??
@@ -389,24 +400,20 @@ class _JustTimePickerState extends State<JustTimePicker> {
         style?.padding ??
         themeExtension?.inlineStyle?.padding ??
         .all(spacing.md);
-    final double borderWidth = presetTokens.borderWidth;
+    final double borderWidth = presetTokens.containerBorderWidth;
 
     final void Function(JustTimeOfDay value) effectiveOnChanged =
         onTimeSelected ?? _onTimeSelected;
 
-    return Container(
+    final Widget body = Container(
       padding: widget.showContainer ? padding : .zero,
       decoration: widget.showContainer
           ? BoxDecoration(
               color: bgColor,
               borderRadius: borderRadius,
-              border: presetTokens.showsDefaultBorder
-                  ? .all(color: borderColor, width: borderWidth)
-                  : (borderWidth > 0
-                        ? .all(color: colors.borderDefault, width: borderWidth)
-                        : null),
+              border: .all(color: borderColor, width: borderWidth),
               boxShadow: presetTokens.resolveShadow(
-                theme.shadows,
+                shadows,
                 .md,
                 isPressed: false,
               ),
@@ -417,7 +424,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
         crossAxisAlignment: .center,
         children: <Widget>[
           // Header: Digital Time Readout + Mode Switch Button
-          _buildPickerHeader(context, theme),
+          _buildPickerHeader(context),
           SizedBox(height: spacing.sm),
 
           // Active Mode Engine
@@ -450,6 +457,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
               locale: widget.locale,
               style: widget.style,
               enableHaptic: widget.enableHaptic,
+              showContainer: false,
             ),
             .input => TimePickerInput(
               selectedTime: _currentTime,
@@ -467,14 +475,26 @@ class _JustTimePickerState extends State<JustTimePicker> {
         ],
       ),
     );
+
+    if (widget.semanticsLabel != null) {
+      return Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: widget.semanticsLabel,
+        child: body,
+      );
+    }
+    return body;
   }
 
-  Widget _buildPickerHeader(BuildContext context, JustThemeData theme) {
+  Widget _buildPickerHeader(BuildContext context) {
     final JustColorScheme colors = context.justColors;
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
-    final JustRadiusScheme radius = theme.radius;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustTimePickerTheme? themeExtension = context
+        .justThemeExtension<JustTimePickerTheme>();
     final JustTimePickerStyle? style = widget.style;
 
     final int hourVal = widget.timeFormat == .twentyFourHour
@@ -490,11 +510,20 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final BorderRadius resolvedRadius = presetTokens.resolveBorderRadius(
       radius,
     );
-    final Color activeBg = style?.periodActiveColor ?? colors.borderFocus;
-    final Color activeFg = style?.selectedTextColor ?? colors.textInverse;
-    final Color inactiveBg = colors.muted;
-    final Color inactiveFg = style?.dialTextColor ?? colors.textPrimary;
-    final double borderWidth = presetTokens.borderWidth;
+    final Color activeBg =
+        style?.periodActiveColor ??
+        themeExtension?.inlineStyle?.periodActiveColor ??
+        colors.inverse;
+    final Color activeFg =
+        style?.selectedTextColor ??
+        themeExtension?.inlineStyle?.selectedTextColor ??
+        colors.onInverse;
+    final Color inactiveBg = colors.sunken;
+    final Color inactiveFg =
+        style?.dialTextColor ??
+        themeExtension?.inlineStyle?.dialTextColor ??
+        colors.textPrimary;
+    final double borderWidth = presetTokens.containerBorderWidth;
 
     final String modeTooltip = switch (_currentMode) {
       .dial => widget.locale.spinnerModeTooltip,
@@ -517,98 +546,103 @@ class _JustTimePickerState extends State<JustTimePicker> {
           mainAxisSize: .min,
           children: <Widget>[
             // Hour Segment Button
-            Semantics(
-              button: true,
-              label: '${widget.locale.hourLabel}: $hourStr',
-              selected: isHourActive,
-              child: JustPressable(
-                onTap: () {
-                  setState(() {
-                    _activeSegment = .hour;
-                  });
-                },
-                builder: (BuildContext context, JustInteractionState state) {
-                  return Container(
-                    padding: .symmetric(
-                      horizontal: spacing.sm,
-                      vertical: spacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isHourActive ? activeBg : inactiveBg,
-                      borderRadius: resolvedRadius,
-                      border: Border.all(
+            JustPressable(
+              onTap: () {
+                setState(() {
+                  _activeSegment = .hour;
+                });
+              },
+              builder: (BuildContext context, JustInteractionState state) {
+                return Semantics(
+                  button: true,
+                  label: '${widget.locale.hourLabel}: $hourStr',
+                  selected: isHourActive,
+                  excludeSemantics: true,
+                  child: FocusIndicator(
+                    isFocused: state.isFocusVisible,
+                    borderRadius: resolvedRadius,
+                    child: Container(
+                      padding: .symmetric(
+                        horizontal: spacing.sm,
+                        vertical: spacing.xs,
+                      ),
+                      decoration: BoxDecoration(
                         color: isHourActive
-                            ? (presetTokens.showsDefaultBorder
-                                  ? colors.textPrimary
-                                  : colors.borderFocus)
-                            : (presetTokens.showsDefaultBorder
-                                  ? colors.borderDefault
-                                  : colors.borderDefault),
-                        width: borderWidth,
+                            ? activeBg
+                            : (state.isHovered ? colors.hoverFill : inactiveBg),
+                        borderRadius: resolvedRadius,
+                        border: .all(
+                          color: presetTokens.resolveControlBorderColor(colors),
+                          width: borderWidth,
+                        ),
+                      ),
+                      child: Text(
+                        hourStr,
+                        style: typo.headingLg.copyWith(
+                          fontFeatures: const <FontFeature>[.tabularFigures()],
+                          fontWeight: .w700,
+                          color: isHourActive ? activeFg : inactiveFg,
+                        ),
                       ),
                     ),
-                    child: Text(
-                      hourStr,
-                      style: typo.headingLg.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: isHourActive ? activeFg : inactiveFg,
-                      ),
-                    ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
             Padding(
               padding: .symmetric(horizontal: spacing.xxs),
               child: Text(
                 ':',
                 style: typo.headingLg.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontFeatures: const <FontFeature>[.tabularFigures()],
+                  fontWeight: .w700,
                   color: colors.textPrimary,
                 ),
               ),
             ),
             // Minute Segment Button
-            Semantics(
-              button: true,
-              label: '${widget.locale.minuteLabel}: $minuteStr',
-              selected: isMinuteActive,
-              child: JustPressable(
-                onTap: () {
-                  setState(() {
-                    _activeSegment = .minute;
-                  });
-                },
-                builder: (BuildContext context, JustInteractionState state) {
-                  return Container(
-                    padding: .symmetric(
-                      horizontal: spacing.sm,
-                      vertical: spacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isMinuteActive ? activeBg : inactiveBg,
-                      borderRadius: resolvedRadius,
-                      border: Border.all(
+            JustPressable(
+              onTap: () {
+                setState(() {
+                  _activeSegment = .minute;
+                });
+              },
+              builder: (BuildContext context, JustInteractionState state) {
+                return Semantics(
+                  button: true,
+                  label: '${widget.locale.minuteLabel}: $minuteStr',
+                  selected: isMinuteActive,
+                  excludeSemantics: true,
+                  child: FocusIndicator(
+                    isFocused: state.isFocusVisible,
+                    borderRadius: resolvedRadius,
+                    child: Container(
+                      padding: .symmetric(
+                        horizontal: spacing.sm,
+                        vertical: spacing.xs,
+                      ),
+                      decoration: BoxDecoration(
                         color: isMinuteActive
-                            ? (presetTokens.showsDefaultBorder
-                                  ? colors.textPrimary
-                                  : colors.borderFocus)
-                            : (presetTokens.showsDefaultBorder
-                                  ? colors.borderDefault
-                                  : colors.borderDefault),
-                        width: borderWidth,
+                            ? activeBg
+                            : (state.isHovered ? colors.hoverFill : inactiveBg),
+                        borderRadius: resolvedRadius,
+                        border: .all(
+                          color: presetTokens.resolveControlBorderColor(colors),
+                          width: borderWidth,
+                        ),
+                      ),
+                      child: Text(
+                        minuteStr,
+                        style: typo.headingLg.copyWith(
+                          fontFeatures: const <FontFeature>[.tabularFigures()],
+                          fontWeight: .w700,
+                          color: isMinuteActive ? activeFg : inactiveFg,
+                        ),
                       ),
                     ),
-                    child: Text(
-                      minuteStr,
-                      style: typo.headingLg.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: isMinuteActive ? activeFg : inactiveFg,
-                      ),
-                    ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
             // AM / PM Segment Buttons (12-hour format only)
             if (widget.timeFormat == .twelveHour) ...<Widget>[
@@ -617,91 +651,95 @@ class _JustTimePickerState extends State<JustTimePicker> {
                 decoration: BoxDecoration(
                   color: inactiveBg,
                   borderRadius: resolvedRadius,
-                  border: Border.all(
-                    color: presetTokens.showsDefaultBorder
-                        ? colors.borderDefault
-                        : colors.borderDefault,
+                  border: .all(
+                    color: presetTokens.resolveControlBorderColor(colors),
                     width: borderWidth,
                   ),
                 ),
                 child: Row(
                   mainAxisSize: .min,
                   children: <Widget>[
-                    Semantics(
-                      button: true,
-                      label: widget.locale.amLabel,
-                      selected: isAm,
-                      child: JustPressable(
-                        onTap: () {
-                          if (!isAm) {
-                            final JustTimeOfDay toggled = _currentTime
-                                .togglePeriod();
-                            _onTimeSelected(toggled);
-                          }
-                        },
-                        builder:
-                            (BuildContext context, JustInteractionState state) {
-                              return Container(
-                                padding: .symmetric(
-                                  horizontal: spacing.xs,
-                                  vertical: spacing.xs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isAm
-                                      ? activeBg
-                                      : const Color(0x00000000),
-                                  borderRadius: resolvedRadius,
-                                ),
-                                child: Text(
-                                  widget.locale.amLabel,
-                                  style: typo.bodySm.copyWith(
-                                    fontWeight: isAm
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: isAm ? activeFg : inactiveFg,
+                    JustPressable(
+                      onTap: () {
+                        if (!isAm) {
+                          final JustTimeOfDay toggled = _currentTime
+                              .togglePeriod();
+                          _onTimeSelected(toggled);
+                        }
+                      },
+                      builder:
+                          (BuildContext context, JustInteractionState state) {
+                            return Semantics(
+                              button: true,
+                              label: widget.locale.amLabel,
+                              selected: isAm,
+                              excludeSemantics: true,
+                              child: FocusIndicator(
+                                isFocused: state.isFocusVisible,
+                                borderRadius: resolvedRadius,
+                                child: Container(
+                                  padding: .symmetric(
+                                    horizontal: spacing.xs,
+                                    vertical: spacing.xs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isAm
+                                        ? activeBg
+                                        : const Color(0x00000000),
+                                    borderRadius: resolvedRadius,
+                                  ),
+                                  child: Text(
+                                    widget.locale.amLabel,
+                                    style: typo.bodySm.copyWith(
+                                      fontWeight: isAm ? .w700 : .w500,
+                                      color: isAm ? activeFg : inactiveFg,
+                                    ),
                                   ),
                                 ),
-                              );
-                            },
-                      ),
+                              ),
+                            );
+                          },
                     ),
-                    Semantics(
-                      button: true,
-                      label: widget.locale.pmLabel,
-                      selected: !isAm,
-                      child: JustPressable(
-                        onTap: () {
-                          if (isAm) {
-                            final JustTimeOfDay toggled = _currentTime
-                                .togglePeriod();
-                            _onTimeSelected(toggled);
-                          }
-                        },
-                        builder:
-                            (BuildContext context, JustInteractionState state) {
-                              return Container(
-                                padding: .symmetric(
-                                  horizontal: spacing.xs,
-                                  vertical: spacing.xs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: !isAm
-                                      ? activeBg
-                                      : const Color(0x00000000),
-                                  borderRadius: resolvedRadius,
-                                ),
-                                child: Text(
-                                  widget.locale.pmLabel,
-                                  style: typo.bodySm.copyWith(
-                                    fontWeight: !isAm
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: !isAm ? activeFg : inactiveFg,
+                    JustPressable(
+                      onTap: () {
+                        if (isAm) {
+                          final JustTimeOfDay toggled = _currentTime
+                              .togglePeriod();
+                          _onTimeSelected(toggled);
+                        }
+                      },
+                      builder:
+                          (BuildContext context, JustInteractionState state) {
+                            return Semantics(
+                              button: true,
+                              label: widget.locale.pmLabel,
+                              selected: !isAm,
+                              excludeSemantics: true,
+                              child: FocusIndicator(
+                                isFocused: state.isFocusVisible,
+                                borderRadius: resolvedRadius,
+                                child: Container(
+                                  padding: .symmetric(
+                                    horizontal: spacing.xs,
+                                    vertical: spacing.xs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: !isAm
+                                        ? activeBg
+                                        : const Color(0x00000000),
+                                    borderRadius: resolvedRadius,
+                                  ),
+                                  child: Text(
+                                    widget.locale.pmLabel,
+                                    style: typo.bodySm.copyWith(
+                                      fontWeight: !isAm ? .w700 : .w500,
+                                      color: !isAm ? activeFg : inactiveFg,
+                                    ),
                                   ),
                                 ),
-                              );
-                            },
-                      ),
+                              ),
+                            );
+                          },
                     ),
                   ],
                 ),
@@ -712,35 +750,35 @@ class _JustTimePickerState extends State<JustTimePicker> {
 
         // Mode Switcher Button
         if (widget.allowModeSwitch)
-          Semantics(
-            button: true,
-            label: modeTooltip,
-            child: JustPressable(
-              onTap: _cycleNextMode,
-              builder: (BuildContext context, JustInteractionState state) {
-                return Container(
-                  padding: .all(spacing.xs),
-                  decoration: BoxDecoration(
-                    color: colors.muted,
-                    borderRadius: resolvedRadius,
-                    border: presetTokens.showsDefaultBorder
-                        ? .all(
-                            color: colors.textPrimary,
-                            width: presetTokens.borderWidth,
-                          )
-                        : .all(
-                            color: colors.borderDefault,
-                            width: presetTokens.borderWidth,
-                          ),
+          JustPressable(
+            onTap: _cycleNextMode,
+            builder: (BuildContext context, JustInteractionState state) {
+              return Semantics(
+                button: true,
+                label: modeTooltip,
+                excludeSemantics: true,
+                child: FocusIndicator(
+                  isFocused: state.isFocusVisible,
+                  borderRadius: resolvedRadius,
+                  child: Container(
+                    padding: .all(spacing.xs),
+                    decoration: BoxDecoration(
+                      color: state.isHovered ? colors.hoverFill : colors.sunken,
+                      borderRadius: resolvedRadius,
+                      border: .all(
+                        color: presetTokens.resolveControlBorderColor(colors),
+                        width: presetTokens.containerBorderWidth,
+                      ),
+                    ),
+                    child: Icon(
+                      modeIcon,
+                      size: 18.0,
+                      color: colors.textSecondary,
+                    ),
                   ),
-                  child: Icon(
-                    modeIcon,
-                    size: 18.0,
-                    color: colors.textSecondary,
-                  ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
       ],
     );
@@ -755,12 +793,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatTime(widget.value!)
@@ -822,6 +855,10 @@ class _JustTimePickerState extends State<JustTimePicker> {
 
             final Widget pickerWidget = _buildTimePickerBody(context);
 
+            final JustThemeProviderState? themeState =
+                JustThemeProvider.maybeRead(context);
+            final JustThemeData? theme = themeState?.theme;
+
             final Widget themedPicker = theme != null
                 ? JustThemeProvider(
                     lightTheme: theme,
@@ -854,7 +891,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
                       isVisible: true,
                       scaleAlignment: showAbove
                           ? Alignment.bottomCenter
-                          : Alignment.topCenter,
+                          : .topCenter,
                       child: themedPicker,
                     ),
                   ),
@@ -892,12 +929,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatTime(widget.value!)
@@ -926,6 +958,11 @@ class _JustTimePickerState extends State<JustTimePicker> {
         );
 
         Widget content = SizedBox(width: .infinity, child: pickerWidget);
+
+        final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+          context,
+        );
+        final JustThemeData? theme = themeState?.theme;
 
         if (theme != null) {
           content = JustThemeProvider(
@@ -960,6 +997,13 @@ class _JustTimePickerState extends State<JustTimePicker> {
     required bool showChevron,
     VoidCallback? onTap,
   }) {
+    final BorderRadius resolvedRadius = presetTokens.resolveBorderRadius(
+      radius,
+    );
+    final String triggerLabel = widget.label != null
+        ? '${widget.label}: $displayText'
+        : displayText;
+
     return Column(
       crossAxisAlignment: .start,
       mainAxisSize: .min,
@@ -969,7 +1013,7 @@ class _JustTimePickerState extends State<JustTimePicker> {
             widget.label!,
             style: typo.bodySm.copyWith(
               color: colors.textPrimary,
-              fontWeight: FontWeight.w600,
+              fontWeight: .w600,
             ),
           ),
           SizedBox(height: spacing.xs),
@@ -977,49 +1021,57 @@ class _JustTimePickerState extends State<JustTimePicker> {
         JustPressable(
           onTap: onTap ?? _toggleDropdown,
           builder: (BuildContext context, JustInteractionState state) {
-            return Container(
-              padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: presetTokens.resolveBorderRadius(radius),
-                border: presetTokens.showsDefaultBorder
-                    ? .all(
-                        color: colors.textPrimary,
-                        width: presetTokens.borderWidth,
-                      )
-                    : .all(
-                        color: colors.borderDefault,
-                        width: presetTokens.borderWidth,
+            return Semantics(
+              button: true,
+              label: widget.semanticsLabel ?? triggerLabel,
+              excludeSemantics: true,
+              child: FocusIndicator(
+                isFocused: state.isFocusVisible,
+                borderRadius: resolvedRadius,
+                child: Container(
+                  padding: .symmetric(
+                    horizontal: spacing.md,
+                    vertical: spacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: state.isHovered ? colors.hoverFill : colors.surface,
+                    borderRadius: resolvedRadius,
+                    border: .all(
+                      color: presetTokens.resolveControlBorderColor(colors),
+                      width: presetTokens.containerBorderWidth,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: .min,
+                    children: <Widget>[
+                      Icon(
+                        Icons.access_time_rounded,
+                        size: 16.0,
+                        color: colors.textSecondary,
                       ),
-              ),
-              child: Row(
-                mainAxisSize: .min,
-                children: <Widget>[
-                  Icon(
-                    Icons.access_time_rounded,
-                    size: 16.0,
-                    color: colors.textSecondary,
+                      SizedBox(width: spacing.xs),
+                      Text(
+                        displayText,
+                        style: typo.bodyMd.copyWith(
+                          fontFeatures: const <FontFeature>[.tabularFigures()],
+                          color: widget.value != null
+                              ? colors.textPrimary
+                              : colors.textTertiary,
+                        ),
+                      ),
+                      if (showChevron) ...<Widget>[
+                        SizedBox(width: spacing.md),
+                        Icon(
+                          _overlayController.isShowing
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: 18.0,
+                          color: colors.textSecondary,
+                        ),
+                      ],
+                    ],
                   ),
-                  SizedBox(width: spacing.xs),
-                  Text(
-                    displayText,
-                    style: typo.bodyMd.copyWith(
-                      color: widget.value != null
-                          ? colors.textPrimary
-                          : colors.textSecondary,
-                    ),
-                  ),
-                  if (showChevron) ...<Widget>[
-                    SizedBox(width: spacing.md),
-                    Icon(
-                      _overlayController.isShowing
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 18.0,
-                      color: colors.textSecondary,
-                    ),
-                  ],
-                ],
+                ),
               ),
             );
           },
@@ -1037,8 +1089,10 @@ class _JustTimePickerState extends State<JustTimePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final BorderRadius resolvedRadius = presetTokens.resolveBorderRadius(
+      radius,
+    );
 
     final String displayText = widget.value != null
         ? _formatTime(widget.value!)
@@ -1064,39 +1118,44 @@ class _JustTimePickerState extends State<JustTimePicker> {
         }
       },
       builder: (BuildContext context, JustInteractionState state) {
-        return Container(
-          padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: presetTokens.resolveBorderRadius(radius),
-            border: presetTokens.showsDefaultBorder
-                ? .all(
-                    color: colors.textPrimary,
-                    width: presetTokens.borderWidth,
-                  )
-                : .all(
-                    color: colors.borderDefault,
-                    width: presetTokens.borderWidth,
-                  ),
-          ),
-          child: Row(
-            mainAxisSize: .min,
-            children: <Widget>[
-              Icon(
-                Icons.access_time_rounded,
-                size: 16.0,
-                color: colors.textSecondary,
-              ),
-              SizedBox(width: spacing.xs),
-              Text(
-                displayText,
-                style: typo.bodyMd.copyWith(
-                  color: widget.value != null
-                      ? colors.textPrimary
-                      : colors.textSecondary,
+        return Semantics(
+          button: true,
+          label: widget.semanticsLabel ?? displayText,
+          excludeSemantics: true,
+          child: FocusIndicator(
+            isFocused: state.isFocusVisible,
+            borderRadius: resolvedRadius,
+            child: Container(
+              padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
+              decoration: BoxDecoration(
+                color: state.isHovered ? colors.hoverFill : colors.surface,
+                borderRadius: resolvedRadius,
+                border: .all(
+                  color: presetTokens.resolveControlBorderColor(colors),
+                  width: presetTokens.containerBorderWidth,
                 ),
               ),
-            ],
+              child: Row(
+                mainAxisSize: .min,
+                children: <Widget>[
+                  Icon(
+                    Icons.access_time_rounded,
+                    size: 16.0,
+                    color: colors.textSecondary,
+                  ),
+                  SizedBox(width: spacing.xs),
+                  Text(
+                    displayText,
+                    style: typo.bodyMd.copyWith(
+                      fontFeatures: const <FontFeature>[.tabularFigures()],
+                      color: widget.value != null
+                          ? colors.textPrimary
+                          : colors.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         );
       },
@@ -1202,7 +1261,7 @@ class _ModalTimePickerContentState extends State<_ModalTimePickerContent> {
 /// Imperative helper to display a [JustTimePicker] inside an accessible modal layer.
 ///
 /// Automatically uses a draggable bottom sheet ([JustSheetScope]) on mobile (< 640px)
-/// and a centered dialog ([JustDialogScope]) on desktop/tablet (≥ 640px).
+/// and a centered dialog ([JustDialogScope]) on desktop/tablet (>= 640px).
 Future<JustTimeOfDay?> showJustTimePicker({
   required BuildContext context,
   JustTimeOfDay? initialTime,
@@ -1218,7 +1277,9 @@ Future<JustTimeOfDay?> showJustTimePicker({
 }) async {
   JustTimeOfDay? result;
 
-  final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(context);
+  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+    context,
+  );
   final JustThemeData? theme = themeState?.theme;
 
   Widget wrapWithTheme(Widget child) {

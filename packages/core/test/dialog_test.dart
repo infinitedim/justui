@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
@@ -19,7 +19,7 @@ void main() {
     JustDialogTheme? dialogTheme,
   }) {
     return JustThemeProvider(
-      lightTheme: theme ?? JustThemeData.light,
+      lightTheme: theme ?? .light,
       child: MaterialApp(
         theme: ThemeData(
           extensions: <ThemeExtension<dynamic>>[
@@ -39,6 +39,8 @@ void main() {
       const JustDialogStyle style = JustDialogStyle(
         backgroundColor: Color(0xFF112233),
         barrierColor: Color(0x88000000),
+        borderColor: Color(0xFF445566),
+        borderWidth: 2.0,
         borderRadius: .all(.circular(12.0)),
         padding: EdgeInsets.all(24.0),
         maxWidth: 500.0,
@@ -50,6 +52,8 @@ void main() {
 
       expect(style.backgroundColor, equals(const Color(0xFF112233)));
       expect(style.barrierColor, equals(const Color(0x88000000)));
+      expect(style.borderColor, equals(const Color(0xFF445566)));
+      expect(style.borderWidth, equals(2.0));
       expect(
         style.borderRadius,
         equals(const BorderRadius.all(Radius.circular(12.0))),
@@ -100,11 +104,13 @@ void main() {
       // Non-JustDialogTheme returns this
       expect(themeA.lerp(null, 0.5), equals(themeA));
 
-      // t < 0.5 returns this
-      expect(themeA.lerp(themeB, 0.2), equals(themeA));
+      // Endpoints return exact theme values
+      expect(themeA.lerp(themeB, 0.0), equals(themeA));
+      expect(themeA.lerp(themeB, 1.0), equals(themeB));
 
-      // t >= 0.5 returns other
-      expect(themeA.lerp(themeB, 0.7), equals(themeB));
+      // Intermediate t interpolates fields linearly
+      expect(themeA.lerp(themeB, 0.2).centerStyle?.maxWidth, equals(360.0));
+      expect(themeA.lerp(themeB, 0.7).centerStyle?.maxWidth, equals(510.0));
     });
 
     test('DialogPosition enum values', () {
@@ -618,5 +624,296 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.isVisible, isFalse);
     });
+
+    testWidgets(
+      'JustDialogController resolves Duration.zero under disableAnimations',
+      (WidgetTester tester) async {
+        final JustDialogController controller = JustDialogController();
+        await tester.pumpWidget(
+          JustThemeProvider(
+            lightTheme: .light,
+            child: MaterialApp(
+              home: MediaQuery(
+                data: const MediaQueryData(disableAnimations: true),
+                child: JustDialogScope(
+                  controller: controller,
+                  child: const Scaffold(body: SizedBox.shrink()),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        unawaited(controller.show<void>(content: const Text('Instant Dialog')));
+        await tester.pump();
+
+        final ScaleTransition dialogScale = tester.widget<ScaleTransition>(
+          find.ancestor(
+            of: find.byType(JustDialogSurface),
+            matching: find.byType(ScaleTransition),
+          ),
+        );
+        expect(dialogScale.scale.value, equals(1.0));
+        controller.forceDismissAll();
+      },
+    );
+  });
+
+  group('JustDialogSurface Inline Tests', () {
+    Widget buildInlineApp({
+      required Widget child,
+      JustThemeData? theme,
+      JustDialogTheme? dialogTheme,
+    }) {
+      return JustThemeProvider(
+        lightTheme: theme ?? .light,
+        child: MaterialApp(
+          theme: ThemeData(extensions: <ThemeExtension<dynamic>>[?dialogTheme]),
+          home: Scaffold(body: Center(child: child)),
+        ),
+      );
+    }
+
+    Container surfaceContainer(WidgetTester tester) {
+      return tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(JustDialogSurface),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+    }
+
+    testWidgets(
+      'JustDialogSurface renders inline without JustOverlayScope in default and neobrutalism presets',
+      (WidgetTester tester) async {
+        final JustThemeData defaultTheme = .light;
+        await tester.pumpWidget(
+          buildInlineApp(
+            theme: defaultTheme,
+            child: const JustDialogSurface(
+              child: Row(
+                mainAxisSize: .min,
+                children: <Widget>[Icon(Icons.info), Text('Inline Dialog')],
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Inline Dialog'), findsOneWidget);
+        expect(find.byType(SafeArea), findsNothing);
+
+        final BoxDecoration defaultDeco =
+            surfaceContainer(tester).decoration! as BoxDecoration;
+        expect(defaultDeco.color, equals(defaultTheme.colors.raised));
+        expect(
+          defaultDeco.borderRadius,
+          equals(BorderRadius.all(defaultTheme.radius.lg)),
+        );
+        expect(
+          defaultDeco.border,
+          equals(
+            Border.all(
+              color: defaultTheme.colors.borderSubtle,
+              width: defaultTheme.presetTokens.containerBorderWidth,
+            ),
+          ),
+        );
+        expect(defaultDeco.boxShadow, equals(defaultTheme.shadows.lg));
+
+        final JustThemeData neoTheme = JustThemeData.neobrutalismLight;
+        await tester.pumpWidget(
+          buildInlineApp(
+            theme: neoTheme,
+            child: const JustDialogSurface(child: Text('Neo Dialog')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final BoxDecoration neoDeco =
+            surfaceContainer(tester).decoration! as BoxDecoration;
+        expect(
+          neoDeco.border,
+          equals(
+            Border.all(
+              color: neoTheme.colors.textPrimary,
+              width: neoTheme.presetTokens.containerBorderWidth,
+            ),
+          ),
+        );
+        expect(neoDeco.boxShadow?.first.blurRadius, equals(0.0));
+        expect(neoDeco.boxShadow?.first.offset, equals(const Offset(8.0, 8.0)));
+      },
+    );
+
+    testWidgets(
+      'JustDialogSurface applies theme, style overrides, and zero borderWidth',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildInlineApp(
+            dialogTheme: const JustDialogTheme(
+              centerStyle: JustDialogStyle(
+                backgroundColor: Color(0xFF102030),
+                borderColor: Color(0xFF405060),
+                borderWidth: 3.0,
+              ),
+            ),
+            child: const JustDialogSurface(
+              style: JustDialogStyle(
+                borderWidth: 0.0,
+                borderRadius: .all(.circular(12.0)),
+              ),
+              child: Text('Borderless Dialog'),
+            ),
+          ),
+        );
+
+        final BoxDecoration deco =
+            surfaceContainer(tester).decoration! as BoxDecoration;
+        expect(deco.color, equals(const Color(0xFF102030)));
+        expect(deco.border, isNull);
+        expect(
+          deco.borderRadius,
+          equals(const BorderRadius.all(Radius.circular(12.0))),
+        );
+      },
+    );
+
+    testWidgets(
+      'JustDialogSurface renders bottom handle and optional SafeArea',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildInlineApp(
+            child: const JustDialogSurface(
+              position: .bottom,
+              useSafeArea: true,
+              child: Text('Bottom Inline Dialog'),
+            ),
+          ),
+        );
+
+        expect(
+          find.descendant(
+            of: find.byType(JustDialogSurface),
+            matching: find.byType(SafeArea),
+          ),
+          findsOneWidget,
+        );
+        final Finder handleFinder = find.byWidgetPredicate(
+          (Widget w) =>
+              w is Container &&
+              w.constraints?.minWidth == 32.0 &&
+              w.constraints?.minHeight == 4.0,
+        );
+        expect(handleFinder, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'JustDialogSurface renders bottom, top, and unbounded maxWidth surfaces inside Row without throwing',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildInlineApp(
+            child: const Column(
+              mainAxisSize: .min,
+              children: <Widget>[
+                Row(
+                  mainAxisSize: .min,
+                  children: <Widget>[
+                    JustDialogSurface(
+                      position: .bottom,
+                      child: Text('Unbounded Bottom'),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: .min,
+                  children: <Widget>[
+                    JustDialogSurface(
+                      position: .top,
+                      child: Text('Unbounded Top'),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: .min,
+                  children: <Widget>[
+                    JustDialogSurface(
+                      style: JustDialogStyle(maxWidth: .infinity),
+                      child: Text('Unbounded Custom'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(find.text('Unbounded Bottom'), findsOneWidget);
+        expect(find.text('Unbounded Top'), findsOneWidget);
+        expect(find.text('Unbounded Custom'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Neobrutalism dark mode keeps 2.5px textPrimary border and dialog scrolls tall content',
+      (WidgetTester tester) async {
+        final JustThemeData neoDark = JustThemeData.neobrutalismDark;
+        final JustDialogController controller = JustDialogController();
+        await tester.pumpWidget(
+          JustThemeProvider(
+            darkTheme: neoDark,
+            initialThemeMode: .dark,
+            child: MaterialApp(
+              home: MediaQuery(
+                data: const MediaQueryData(size: Size(400, 400)),
+                child: JustDialogScope(
+                  controller: controller,
+                  child: const Scaffold(body: Text('Behind Dialog')),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        unawaited(
+          controller.show<void>(
+            content: const SizedBox(height: 900, child: Text('Tall Dialog')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.ancestor(
+            of: find.byType(ModalBarrier),
+            matching: find.byType(BlockSemantics),
+          ),
+          findsWidgets,
+        );
+        expect(find.byType(SingleChildScrollView), findsOneWidget);
+        final FocusScopeNode scopeNode = FocusScope.of(
+          tester.element(find.text('Tall Dialog')),
+        );
+        expect(
+          scopeNode.traversalEdgeBehavior,
+          TraversalEdgeBehavior.closedLoop,
+        );
+
+        final BoxDecoration deco =
+            surfaceContainer(tester).decoration! as BoxDecoration;
+        expect(
+          deco.border,
+          Border.all(
+            color: neoDark.colors.textPrimary,
+            width: neoDark.presetTokens.containerBorderWidth,
+          ),
+        );
+
+        controller.dispose();
+        expect(controller.isVisible, isFalse);
+        await tester.pump();
+      },
+    );
   });
 }

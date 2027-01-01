@@ -1,0 +1,104 @@
+---
+title: Motion
+description: Duration tokens (JustDuration), easing curves (JustCurves), spring physics (JustSpring), JustMotionProfile presets, and reduced motion handling in JustUI.
+---
+
+JustUI separates motion timing, curves, and spring physics into compile-time token classes and bundles them into `JustMotionProfile{:dart}` so themes can adapt cleanly between presets and accessibility settings.
+
+<MotionPreview lang="en" />
+
+## 1. Durations (`JustDuration{:dart}`)
+
+| Token     | Duration | Primary Use                                 |
+| :-------- | :------- | :------------------------------------------ |
+| `instant` | `50` ms  | Active and pressed feedback                 |
+| `fast`    | `150` ms | Hover and focus transitions                 |
+| `normal`  | `250` ms | Collapses, switches, and scale transitions  |
+| `slow`    | `400` ms | Page transitions and longer path animations |
+| `slower`  | `600` ms | Sequential or orchestrated transitions      |
+
+### Distance Scaling
+
+Use `JustDuration.scaleForDistance{:dart}` when an element travels a variable pixel distance to compute a clamped duration from velocity:
+
+```dart
+static Duration scaleForDistance(
+  double distancePixels, {
+  double speedPixelsPerMs = 1.5,
+  Duration min = JustDuration.fast,
+  Duration max = JustDuration.slow,
+})
+```
+
+Values `<= 0` return `min`. Positive distances compute `(distancePixels / speedPixelsPerMs).round()` in milliseconds and clamp between `min` and `max`.
+
+## 2. Easing Curves (`JustCurves{:dart}`)
+
+| Token                  | Definition                            | Role                            |
+| :--------------------- | :------------------------------------ | :------------------------------ |
+| `emphasized`           | `Cubic(0.2, 0.0, 0.0, 1.0){:dart}`    | On-screen movement              |
+| `emphasizedDecelerate` | `Cubic(0.05, 0.7, 0.1, 1.0){:dart}`   | Entering the viewport           |
+| `emphasizedAccelerate` | `Cubic(0.3, 0.0, 0.8, 0.15){:dart}`   | Exiting the viewport            |
+| `standard`             | `Cubic(0.2, 0.0, 0.0, 1.0){:dart}`    | Subtle micro-interactions       |
+| `standardDecelerate`   | `Cubic(0.0, 0.0, 0.2, 1.0){:dart}`    | Productive enter transitions    |
+| `sharp`                | `Cubic(0.4, 0.0, 0.6, 1.0){:dart}`    | Quick dismissals                |
+| `spring`               | `Cubic(0.34, 1.56, 0.64, 1.0){:dart}` | Low-overshoot spring easing     |
+| `mechanical`           | `Curves.linear{:dart}`                | Linear curve for `neobrutalism` |
+
+Compatibility aliases point to the emphasized curves: `default_` (`emphasized`), `enter` (`emphasizedDecelerate`), and `exit` (`emphasizedAccelerate`).
+
+## 3. Spring Physics (`JustSpring{:dart}`)
+
+| Token        | Mass  | Stiffness | Damping | Primary Use                           |
+| :----------- | :---- | :-------- | :------ | :------------------------------------ |
+| `snappy`     | `1.0` | `400.0`   | `30.0`  | Controls, toggles, and micro-gestures |
+| `smooth`     | `1.0` | `220.0`   | `25.0`  | Modals, cards, and bottom sheet drags |
+| `expressive` | `1.0` | `180.0`   | `14.0`  | Bounce-driven gesture animations      |
+
+## 4. Motion Profiles (`JustMotionProfile{:dart}`)
+
+`JustMotionProfile{:dart}` packages `instant`, `fast`, `normal`, `slow`, `slower`, `defaultCurve`, `enter`, `exit`, `spring`, `sharp`, and `springPhysics`.
+
+<MotionProfilesTable lang="en" />
+
+`JustMotionProfile.resolve(context){:dart}` checks `MediaQuery.disableAnimationsOf(context){:dart}` and returns `JustMotionProfile.reduced{:dart}` when reduced motion is enabled. `JustMotionProfile.neobrutalism{:dart}` also sets `sharp` to `Curves.linear{:dart}` and `spring` to `Curves.easeOutBack{:dart}`; `JustMotionProfile.compact{:dart}` sets `spring` to `Curves.easeOutBack{:dart}`; `JustMotionProfile.reduced{:dart}` sets all curves to `Curves.linear{:dart}`.
+
+## 5. `context.justMotion` vs `context.justAnimations`
+
+Both getters subscribe only to `JustThemeAspect.animations{:dart}`:
+
+- `context.justAnimations`: returns `theme.animations`. `JustThemeProvider{:dart}` already runs `.resolve(context){:dart}` against the provider's own `BuildContext{:dart}`, so top-level reduced-motion settings are reflected here.
+- `context.justMotion`: calls `justAnimations.resolve(this){:dart}` at the caller's `BuildContext{:dart}`. Prefer `context.justMotion` in widgets so a nested `MediaQuery{:dart}` with `disableAnimations: true{:dart}` below `JustThemeProvider{:dart}` still switches to `JustMotionProfile.reduced{:dart}`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class MotionFade extends StatelessWidget {
+  const MotionFade({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.distance = 240.0,
+  });
+
+  final bool visible;
+  final Widget child;
+  final double distance;
+
+  @override
+  Widget build(BuildContext context) {
+    final JustMotionProfile motion = context.justMotion;
+    final Duration duration = motion == JustMotionProfile.reduced
+        ? motion.normal
+        : JustDuration.scaleForDistance(distance);
+
+    return AnimatedOpacity(
+      opacity: visible ? 1.0 : 0.0,
+      duration: duration,
+      curve: motion.enter,
+      child: child,
+    );
+  }
+}
+```

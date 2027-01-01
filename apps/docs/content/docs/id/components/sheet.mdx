@@ -3,25 +3,7 @@ title: Sheet
 description: Panel meluncur yang masuk dari tepi layar, ditampilkan secara imperatif via JustSheetController.
 ---
 
-# Sheet
-
-Komponen Sheet (sering disebut sebagai bottom sheet atau drawer) adalah kontainer overlay yang meluncur ke layar dari salah satu dari empat tepi (bawah, atas, kiri, atau kanan). Komponen ini beroperasi via pengontrol imperatif dan sistem overlay, mendukung gestur seret interaktif untuk menutup, serta opsi ukuran responsif.
-
----
-
-## Deskripsi
-
-Sheet ditampilkan secara imperatif. Sistem sheet terdiri dari:
-
-- **`JustSheetScope`**: Widget pembungkus yang menyediakan animasi ticker provider dan pengikatan status overlay yang diperlukan.
-- **`JustSheetController`**: Pengontrol imperatif overlay yang menampilkan atau menutup instans sheet.
-- **`context.justSheet`**: Ekstensi BuildContext untuk menampilkan sheet secara mudah.
-
----
-
-## Penggunaan
-
-### Instalasi
+## Instalasi
 
 Pasang komponen melalui CLI:
 
@@ -29,13 +11,34 @@ Pasang komponen melalui CLI:
 justui add sheet
 ```
 
+## Playground
+
+Buka sheet, coba setiap arah tepi, lalu tutup dengan Escape atau tombol batal.
+
+<ComponentPlayground slug="sheet" lang="id" />
+
+## Deskripsi
+
+Komponen Sheet (sering disebut sebagai bottom sheet atau drawer) adalah kontainer overlay yang meluncur ke layar dari salah satu dari empat tepi (bawah, atas, kiri, atau kanan). Komponen ini beroperasi via pengontrol imperatif dan sistem overlay, mendukung gestur seret interaktif untuk menutup, serta opsi ukuran responsif.
+
+Sheet dapat ditampilkan secara imperatif melalui pengontrol overlay atau disematkan langsung di dalam tatanan widget dengan widget permukaan inline. Sistem sheet terdiri dari:
+
+- **`JustSheetScope`**: Widget pembungkus yang menyediakan animasi ticker provider dan pengikatan status overlay yang diperlukan.
+- **`JustSheetController`**: Pengontrol imperatif overlay yang menampilkan atau menutup instans sheet.
+- **`context.justSheet`**: Ekstensi BuildContext untuk menampilkan sheet secara mudah.
+- **`JustSheetSurface`**: Widget permukaan stateless yang merender tampilan sheet (latar belakang, garis batas, sudut melengkung, bayangan, padding, serta handel seret opsional) secara inline tanpa barrier overlay atau pendeteksi gestur seret.
+
+---
+
+## Penggunaan
+
 ### Penggunaan Dasar
 
 Pertama, pastikan akar aplikasi atau halaman kamu dibungkus dengan `JustSheetScope`:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget build(BuildContext context) {
   return JustSheetScope(
@@ -43,35 +46,47 @@ Widget build(BuildContext context) {
     child: const MyAppHome(),
   );
 }
+
+class MyAppHome extends StatelessWidget {
+  const MyAppHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your app home widget.
+    return const SizedBox.shrink();
+  }
+}
 ```
 
 Kemudian, pemicu drawer bottom sheet standar:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget buildTrigger(BuildContext context) {
   return JustButton(
-    label: 'Buka Bottom Drawer',
+    label: 'Open Bottom Drawer',
     onPressed: () {
       context.justSheet.show(
-        direction: SheetDirection.bottom,
+        direction: .bottom,
         content: Padding(
           padding: .all(context.justSpacing.lg),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             spacing: context.justSpacing.md,
             children: [
-              Text('Opsi Drawer', style: context.justTypo.headingMd),
+              Text('Drawer Options', style: context.justTypo.headingMd),
               ListTile(
                 leading: const Icon(Icons.share),
-                title: const Text('Bagikan Item'),
+                title: const Text('Share Item'),
                 onTap: () => Navigator.of(context).pop('share'),
               ),
               ListTile(
                 leading: const Icon(Icons.link),
-                title: const Text('Salin Tautan'),
+                title: const Text('Copy Link'),
                 onTap: () => Navigator.of(context).pop('copy'),
               ),
             ],
@@ -88,34 +103,62 @@ Widget buildTrigger(BuildContext context) {
 Kamu dapat menyesuaikan sheet untuk masuk dari sebelah kiri atau kanan (sering digunakan untuk navigasi sidebar seluler) dan mengaktifkan fitur seret untuk menutup:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 void showLeftSidebarSheet(BuildContext context) {
   context.justSheet.show(
-    direction: SheetDirection.left,
+    direction: .left,
     draggable: true,
-    size: 0.75, // Mengambil 75% dari lebar viewport
+    size: 0.75, // Occupies 75% of the viewport width
     content: SafeArea(
       child: Padding(
         padding: .all(context.justSpacing.md),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: .start,
           spacing: context.justSpacing.md,
           children: [
-            Text('Menu Navigasi', style: context.justTypo.headingMd),
+            Text('Navigation Menu', style: context.justTypo.headingMd),
             const Divider(),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Beranda'),
+              child: const Text('Home'),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Profil'),
+              child: const Text('Profile'),
             ),
           ],
         ),
       ),
+    ),
+  );
+}
+```
+
+### Permukaan Inline (`JustSheetSurface`)
+
+Gunakan `JustSheetSurface` untuk menyematkan tampilan permukaan sheet langsung di dalam tatanan widget tanpa barrier overlay atau pendeteksi gestur seret:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
+import 'package:your_app/widgets/sheet/just_sheet_style.dart';
+
+Widget buildInlineSheet(BuildContext context) {
+  return JustSheetSurface(
+    showHandle: true,
+    style: const JustSheetStyle(borderWidth: 2.0),
+    child: Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.xs,
+      children: [
+        Text('Edit layout', style: context.justTypo.headingMd),
+        const Text('Adjust sidebar density and spacing.'),
+      ],
     ),
   );
 }
@@ -138,9 +181,24 @@ void showLeftSidebarSheet(BuildContext context) {
 | `size`                | `double?`                      | `null`                  | Fraksi lebar/tinggi layar yang diambil oleh sheet (misalnya `0.5` untuk separuh layar). |
 | `maxSize`             | `double?`                      | `null`                  | Fraksi maksimum ukuran layar yang dapat dicapai oleh sheet.                             |
 | `draggable`           | `bool`                         | `false`                 | Jika `true`, mengaktifkan gestur seret vertikal atau horizontal untuk menutup sheet.    |
-| `style`               | `JustSheetStyle?`              | `null`                  | Penyesuaian gaya langsung (padding, garis batas, warna, bayangan, dll.).                |
+| `style`               | `JustSheetStyle?`              | `null`                  | Penyesuaian gaya langsung (padding, borderColor, borderWidth, warna, bayangan, dll.).   |
 | `animationController` | `AnimationController?`         | `null`                  | Mengubah pengontrol garis waktu transisi masuk dan keluar.                              |
 | `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                  | Transisi animasi tata letak kustom.                                                     |
+
+### JustSheetSurface
+
+`JustSheetSurface(...)` menerima properti berikut untuk rendering inline:
+
+| Properti      | Tipe Data         | Nilai Default | Deskripsi                                                                                                                                   |
+| :------------ | :---------------- | :------------ | :------------------------------------------------------------------------------------------------------------------------------------------ |
+| `child`       | `Widget`          | _Wajib_       | Tatanan widget isi konten sheet.                                                                                                            |
+| `direction`   | `SheetDirection`  | `.bottom`     | Mengatur sudut melengkung tepi, ukuran sumbu utama, tepi `SafeArea`, dan apakah opsi khusus vertikal (`showHandle`, `bottomInset`) berlaku. |
+| `showHandle`  | `bool`            | `false`       | Menampilkan bilah handel seret visual di dalam permukaan sheet.                                                                             |
+| `size`        | `double?`         | `null`        | Ukuran fraksional viewport (`0.0` hingga `1.0`) sepanjang sumbu utama sheet.                                                                |
+| `maxSize`     | `double?`         | `null`        | Fraksi maksimum ruang tersedia yang dapat ditempati permukaan inline.                                                                       |
+| `bottomInset` | `double?`         | `null`        | Padding inset bawah tambahan opsional yang diterapkan di dalam permukaan.                                                                   |
+| `style`       | `JustSheetStyle?` | `null`        | Penyesuaian gaya per-instans termasuk `borderColor`, `borderWidth`, `padding`, `shadows`.                                                   |
+| `useSafeArea` | `bool`            | `false`       | Membungkus konten bagian dalam di dalam kontainer permukaan dengan `SafeArea` terarah sesuai `direction` jika bernilai `true`.              |
 
 ---
 

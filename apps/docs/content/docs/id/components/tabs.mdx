@@ -3,7 +3,21 @@ title: Tabs
 description: Pengatur tab konten navigasi dengan indikator geser presisi dan pemuatan malas (lazy loading).
 ---
 
-# Tabs
+## Tambahkan ke proyek
+
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
+
+```bash
+justui add tabs
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada tab dan kode Dart.
+
+<ComponentPlayground slug="tabs" lang="id" />
+
+## Deskripsi
 
 `JustTabs` adalah komponen yang digunakan untuk membagi konten ke dalam beberapa tampilan panel navigasi yang saling terhubung. Komponen ini dirancang untuk memaksimalkan performa rendering di Flutter dengan menerapkan teknik pemuatan malas (_lazy loading_) dan _caching_ halaman yang aktif dikunjungi, serta transisi indikator geser yang halus.
 
@@ -14,8 +28,9 @@ description: Pengatur tab konten navigasi dengan indikator geser presisi dan pem
 Berikut adalah contoh penggunaan dasar `JustTabs` untuk membuat tab navigasi sederhana.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/tabs/just_tabs.dart';
 
 class BasicTabsExample extends StatelessWidget {
   const BasicTabsExample({super.key});
@@ -25,14 +40,14 @@ class BasicTabsExample extends StatelessWidget {
     return JustTabs(
       tabs: [
         JustTab(
-          label: 'Profil',
+          label: 'Profile',
           icon: const Icon(Icons.person),
-          content: const Center(child: Text('Konten Profil Pengguna')),
+          content: const Center(child: Text('User Profile Content')),
         ),
         JustTab(
-          label: 'Pengaturan',
+          label: 'Settings',
           icon: const Icon(Icons.settings),
-          content: const Center(child: Text('Konten Pengaturan')),
+          content: const Center(child: Text('Settings Content')),
         ),
       ],
     );
@@ -45,8 +60,10 @@ class BasicTabsExample extends StatelessWidget {
 Berikut adalah contoh penggunaan lanjutan menggunakan varian `pill`, judul tab yang dapat digeser secara horizontal (_scrollable_), penambahan _badge_, dan tab yang dinonaktifkan.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/badge/just_badge.dart';
+import 'package:your_app/widgets/tabs/just_tabs.dart';
 
 class AdvancedTabsExample extends StatefulWidget {
   const AdvancedTabsExample({super.key});
@@ -61,7 +78,7 @@ class _AdvancedTabsExampleState extends State<AdvancedTabsExample> {
   @override
   void initState() {
     super.initState();
-    _tabController = JustTabController(initialIndex: 0);
+    _tabController = JustTabController(length: 4, initialIndex: 0);
   }
 
   @override
@@ -74,33 +91,73 @@ class _AdvancedTabsExampleState extends State<AdvancedTabsExample> {
   Widget build(BuildContext context) {
     return JustTabs(
       controller: _tabController,
-      variant: JustTabVariant.pill,
+      variant: .pill,
       isScrollable: true,
       tabs: [
         JustTab(
-          label: 'Akun',
+          label: 'Account',
           icon: const Icon(Icons.account_circle),
           content: const AccountSettingsView(),
         ),
         JustTab(
-          label: 'Keamanan',
+          label: 'Security',
           icon: const Icon(Icons.security),
           content: const SecuritySettingsView(),
-          badge: const JustBadge.dot(color: JustBadgeColor.error),
+          badge: const JustBadge.dot(color: .error),
         ),
         JustTab(
-          label: 'Notifikasi',
+          label: 'Notifications',
           icon: const Icon(Icons.notifications),
           content: const NotificationSettingsView(),
         ),
         JustTab(
-          label: 'Riwayat Transaksi',
+          label: 'Transaction History',
           icon: const Icon(Icons.history),
           content: const TransactionHistoryView(),
-          enabled: false, // Tab dinonaktifkan secara visual dan fungsional
+          enabled: false, // Tab visually and functionally disabled
         ),
       ],
     );
+  }
+}
+
+class AccountSettingsView extends StatelessWidget {
+  const AccountSettingsView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your account settings content.
+    return const Center(child: Text('Account Settings'));
+  }
+}
+
+class SecuritySettingsView extends StatelessWidget {
+  const SecuritySettingsView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your security settings content.
+    return const Center(child: Text('Security Settings'));
+  }
+}
+
+class NotificationSettingsView extends StatelessWidget {
+  const NotificationSettingsView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your notification settings content.
+    return const Center(child: Text('Notification Settings'));
+  }
+}
+
+class TransactionHistoryView extends StatelessWidget {
+  const TransactionHistoryView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your transaction history content.
+    return const Center(child: Text('Transaction History'));
   }
 }
 ```
@@ -109,12 +166,15 @@ class _AdvancedTabsExampleState extends State<AdvancedTabsExample> {
 
 ### JustTabs
 
-| Properti       | Tipe Data            | Nilai Bawaan          | Deskripsi                                                                                                                                                           |
-| -------------- | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tabs`         | `List<JustTab>`      | _Wajib_               | Rangkaian objek tab yang berisi label, ikon, konten, dan status masing-masing panel.                                                                                |
-| `variant`      | `JustTabVariant`     | `JustTabVariant.line` | Gaya visual tab: `.line` (garis bawah aktif), `.enclosed` (kontainer kartu bersudut), `.pill` (pil solid transparan), atau `.vertical` (panel tab di kiri halaman). |
-| `controller`   | `JustTabController?` | `null`                | Pengontrol eksternal untuk mengelola sinkronisasi indeks aktif secara terprogram.                                                                                   |
-| `isScrollable` | `bool`               | `false`               | Menentukan apakah bilah judul tab dapat digeser secara horizontal jika teks judul sangat panjang.                                                                   |
+| Properti         | Tipe Data            | Nilai Bawaan          | Deskripsi                                                                                                                                                           |
+| ---------------- | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tabs`           | `List<JustTab>`      | _Wajib_               | Rangkaian objek tab yang berisi label, ikon, konten, dan status masing-masing panel.                                                                                |
+| `variant`        | `JustTabVariant`     | `JustTabVariant.line` | Gaya visual tab: `.line` (garis bawah aktif), `.enclosed` (kontainer kartu bersudut), `.pill` (pil solid transparan), atau `.vertical` (panel tab di kiri halaman). |
+| `controller`     | `JustTabController?` | `null`                | Pengontrol eksternal untuk mengelola sinkronisasi indeks aktif secara terprogram.                                                                                   |
+| `isScrollable`   | `bool`               | `false`               | Menentukan apakah bilah judul tab dapat digeser secara horizontal jika teks judul sangat panjang.                                                                   |
+| `style`          | `JustTabsStyle?`     | `null`                | Kustomisasi visual per instance untuk warna, tipografi, padding, indikator, dan garis bawah tab bar.                                                                |
+| `semanticsLabel` | `String?`            | `null`                | Label aksesibilitas yang dibacakan untuk kontainer tablist (`SemanticsRole.tabBar`).                                                                                |
+| `showContent`    | `bool`               | `true`                | Menentukan apakah halaman konten tab ikut dirender di bawah atau di samping tab bar.                                                                                |
 
 ### JustTab
 
@@ -126,15 +186,25 @@ class _AdvancedTabsExampleState extends State<AdvancedTabsExample> {
 | `badge`   | `Widget?` | `null`       | Widget lencana opsional (seperti `JustBadge.dot`) untuk notifikasi status tab. |
 | `enabled` | `bool`    | `true`       | Menentukan apakah tab dapat diklik dan diaktifkan.                             |
 
+### JustTabsStyle
+
+Kamu bisa menggunakan `JustTabsStyle` untuk mengatur ulang padding, warna, tipografi, dimensi indikator, radius kontainer, dan garis pembatas bawah per instance:
+
+| Properti            | Tipe Data | Nilai Bawaan | Deskripsi                                                                                                                |
+| ------------------- | --------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `borderBottomColor` | `Color?`  | `null`       | Warna garis bawah tipis (hairline) pada kontainer tab bar (misalnya pada `JustTabVariant.line`).                         |
+| `borderBottomWidth` | `double?` | `null`       | Ketebalan garis bawah kontainer tab bar (bawaannya mengikuti `presetTokens.borderWidth` saat `borderBottomColor` diisi). |
+
 ## Theming & Accessibility
 
 ### Penjelasan Kustomisasi Preset & Style
 
-- **Default Preset**: Menggunakan efek transisi garis bawah meluncur (`JustTabVariant.line`) yang halus. Pada varian `.enclosed` dan `.pill`, perpindahan aktif menggunakan transisi memudar gradasi warna latar belakang yang diatur oleh `JustDuration.normal` (250ms) dan `JustCurves.default_`.
-- **Neobrutalism Preset**: Di bawah preset neobrutalism, garis tepi tab dipaksa menggunakan warna solid hitam pekat/putih pekat (`colors.textPrimary`) dengan ketebalan border `2.5`. Durasi animasi dipercepat secara instan (`JustDuration.instant`) untuk menghindari jitter visual, dan warna border tidak bertransisi ke warna primer/tinted (tetap hitam pekat/putih pekat).
+- **Default Preset**: Menggunakan efek transisi garis bawah meluncur (`JustTabVariant.line`) yang halus. Pada varian `.enclosed` dan `.pill`, perpindahan aktif menggunakan transisi warna latar belakang yang diatur oleh `JustDuration.normal` dan `JustCurves.default_`. Kamu bisa menambahkan garis bawah kustom pada tab `.line` lewat `JustTabsStyle.borderBottomColor` dan `JustTabsStyle.borderBottomWidth`.
+- **Neobrutalism Preset**: Di bawah preset neobrutalism, garis tepi tab pada varian `.enclosed` dan `.pill` menggunakan warna solid `colors.textPrimary` dengan ketebalan `presetTokens.borderWidth`. Profil gerak berjalan lebih cepat untuk transisi yang tegas tanpa jitter visual.
 
 ### Pemenuhan Standar WCAG AA
 
-- **Pemuatan Malas (Lazy Loading) & Caching**: Untuk menjaga performa rendering di perangkat dengan spesifikasi rendah, `JustTabs` mengimplementasikan `Set<int> _visitedIndices`. Halaman konten tab yang belum pernah dikunjungi oleh pengguna sama sekali tidak akan diinisialisasi dalam widget tree (mengembalikan `SizedBox.shrink()`). Setelah tab dibuka pertama kali, ia disimpan dalam memori menggunakan `AutomaticKeepAliveClientMixin` agar transisi antar tab berikutnya berjalan instan tanpa memicu pembuatan ulang status halaman (_no loss of state_).
-- **Perhitungan Geometri Indikator**: Posisi garis indikator aktif dihitung secara dinamis menggunakan kunci global (`GlobalKey`). Rentang pergeseran indikator diinterpolasi secara linear berdasarkan data koordinat target untuk menciptakan efek transisi meluncur yang akurat.
-- **Aksesibilitas Kontras & Navigasi**: Rasio kontras teks aktif terhadap background dijamin $\ge$ 4.5:1. Tab yang dinonaktifkan (`enabled: false`) memiliki visual semi-transparan dan diabaikan dari daftar navigasi keyboard. Setiap tombol tab dibungkus dengan semantik terpilih (`Semantics(selected: true/false)`) agar dapat diidentifikasi oleh pembaca layar (_screen reader_).
+- **Pemuatan Malas (Lazy Loading) & Caching**: Untuk menjaga performa rendering di perangkat berspesifikasi rendah, `JustTabs` melacak indeks yang pernah dibuka melalui `Set<int> _visitedIndices`. Halaman konten yang belum dibuka mengembalikan `SizedBox.shrink()`, lalu setelah dibuka akan dipertahankan di memori menggunakan `AutomaticKeepAliveClientMixin` agar perpindahan berikutnya tetap menjaga state.
+- **Perhitungan Geometri Indikator**: Posisi indikator aktif diukur secara dinamis menggunakan `GlobalKey` dan diinterpolasi secara linear antar posisi tab untuk transisi geser yang akurat.
+- **WAI-ARIA Roving Tabindex & Navigasi Keyboard**: Tablist menyediakan 1 perhentian `Tab` dengan mengatur `skipTraversal: true` pada tab yang tidak aktif. Tombol `ArrowLeft`/`ArrowRight` (atau `ArrowUp`/`ArrowDown` pada `JustTabVariant.vertical`) serta `Home`/`End` memindahkan fokus keyboard sekaligus pilihan aktif sambil melewati tab nonaktif (`enabled: false`). Penahanan tombol (_key repeat_ lewat `KeyRepeatEvent`) didukung, dan `Enter`/`Space` mengaktifkan tab yang sedang fokus.
+- **FocusIndicator, Semantik & Reduced Motion**: Tab yang menerima fokus keyboard menampilkan `FocusIndicator` yang jelas. Kontainer tab bar menggunakan `SemanticsRole.tabBar` (dengan `semanticsLabel` opsional), sedangkan tiap item menggunakan `SemanticsRole.tab` dengan status `selected`, `enabled`, dan `excludeSemantics: true`. Rasio kontras teks aktif memenuhi >= 4.5:1, dan saat _reduced motion_ aktif, `animations.resolve(context)` menjadi `Duration.zero` sehingga pergantian halaman langsung melompat lewat `jumpToPage`.

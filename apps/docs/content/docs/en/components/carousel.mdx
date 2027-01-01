@@ -3,13 +3,23 @@ title: Carousel
 description: Performant, touch-friendly carousel slider featuring virtual infinite looping, auto-scroll, and customizable indicators.
 ---
 
-# Carousel
+## Add to your project
 
-The `JustCarousel` component offers a touch-optimized slide showcase built directly on top of Flutter layout primitives. It provides virtual infinite looping with zero memory penalty, customizable indicators, and smooth pagination controls.
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add carousel
+```
+
+## Playground
+
+Change a prop and watch the carousel and the Dart code update.
+
+<ComponentPlayground slug="carousel" lang="en" />
 
 ## Description
+
+The `JustCarousel` component offers a touch-optimized slide showcase built directly on top of Flutter layout primitives. It provides virtual infinite looping with zero memory penalty, customizable indicators, and smooth pagination controls.
 
 - **Virtual Looping**: Supports seamless bidirectional infinite wrapping via virtual modulo indexing without cloning widget instances.
 - **Dual Orientation**: Operates in standard horizontal mode or vertical mode for stories and feeds.
@@ -26,18 +36,20 @@ The `JustCarousel` component offers a touch-optimized slide showcase built direc
 Simple image or banner carousel with dot indicators:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/carousel/just_carousel.dart';
 
 Widget buildBasicCarousel(BuildContext context) {
+  final colors = context.justColors;
   final items = [
-    Container(color: Colors.blueAccent, alignment: Alignment.center, child: const Text('Slide 1')),
-    Container(color: Colors.purpleAccent, alignment: Alignment.center, child: const Text('Slide 2')),
-    Container(color: Colors.orangeAccent, alignment: Alignment.center, child: const Text('Slide 3')),
+    Container(color: colors.surface, alignment: .center, child: const Text('Slide 1')),
+    Container(color: colors.sunken, alignment: .center, child: const Text('Slide 2')),
+    Container(color: colors.raised, alignment: .center, child: const Text('Slide 3')),
   ];
 
   return SizedBox(
-    height: 200,
+    height: 200.0,
     child: JustCarousel(
       children: items,
       loop: true,
@@ -51,23 +63,23 @@ Widget buildBasicCarousel(BuildContext context) {
 Carousel with auto-scroll, arrow navigation, and custom viewport peeking:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/widgets/carousel/just_carousel.dart';
 
 Widget buildAdvancedCarousel(BuildContext context) {
   return SizedBox(
-    height: 260,
+    height: 260.0,
     child: JustCarousel(
       viewportFraction: 0.88,
       loop: true,
       showArrows: true,
-      autoScroll: const Duration(seconds: 4),
+      autoScroll: const JustCarouselAutoScroll(interval: Duration(seconds: 4)),
       children: List.generate(
         5,
         (index) => Card(
-          margin: const EdgeInsets.symmetric(horizontal: 8.0),
+          margin: const .symmetric(horizontal: 8.0),
           child: Center(
-            child: Text('Card #${index + 1}', style: const TextStyle(fontSize: 18)),
+            child: Text('Card #${index + 1}', style: const TextStyle(fontSize: 18.0)),
           ),
         ),
       ),
@@ -93,6 +105,36 @@ Widget buildAdvancedCarousel(BuildContext context) {
 | `autoScroll`       | `Duration?`               | `null`            | Interval between automatic transitions. Pauses on user interaction.           |
 | `showArrows`       | `bool?`                   | `null`            | Explicitly displays or hides desktop next/previous navigation buttons.        |
 | `onPageChanged`    | `ValueChanged<int>?`      | `null`            | Callback executed whenever the active slide index changes.                    |
+
+---
+
+## Theming
+
+`JustCarouselTheme` (alias `JustCarouselThemeData`) extends `ThemeExtension<JustCarouselTheme>` and configures carousel defaults across your app. Call `JustCarouselTheme.fromTheme(theme)` to populate colors and radii from `JustThemeData` (`indicatorColor: colors.borderControl`, `activeIndicatorColor: colors.inverse`, `indicatorRadius: radius`, `arrowColor: colors.surface`, `activeArrowColor: colors.textPrimary`, `arrowRadius: radius`).
+
+- **Theme fields**: `style` (`JustCarouselStyle?`), `viewportFraction` (`1.0`), `animationDuration` (`300ms`), `animationCurve` (`Curves.easeInOut`), `indicator` (`.dots`), `indicatorPosition` (`.inside`), `transition` (`.slide`), `indicatorColor`, `activeIndicatorColor`, `indicatorSize` (`8.0`), `activeIndicatorSize` (`8.0`), `indicatorSpacing` (`8.0`), `indicatorRadius`, `autoScroll`, `interactiveIndicators` (`true`), `enableMouseWheel` (`true`), `enableKeyboardNavigation` (`true`), `showArrows` (`false`), `arrowColor`, `activeArrowColor`, `arrowSize` (`36.0`), and `arrowRadius`.
+- **Per-instance overrides**: `JustCarouselStyle` mirrors the same 21 nullable fields.
+- **Resolution order**: direct widget prop (when provided) -> `widget.style` -> `JustCarouselTheme.style` -> `JustCarouselTheme` fields -> token defaults (`colors.borderControl`, `colors.inverse`, `colors.surface`, `colors.textPrimary`, `preset.resolveBorderRadius(context.justRadius)`). Note: `viewportFraction` resolves from `widget.style?.viewportFraction ?? theme.style?.viewportFraction ?? widget.viewportFraction` (`JustCarouselTheme.viewportFraction` is not read), and only `.dots` reads `indicatorRadius` (`.line` always uses `preset.resolveBorderRadius(context.justRadius)`).
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/carousel/just_carousel_theme.dart';
+
+ThemeData buildCarouselTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustCarouselTheme.fromTheme(justTheme).copyWith(
+        indicator: .line,
+        indicatorPosition: .outside,
+        showArrows: true,
+        indicatorSpacing: 6.0,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

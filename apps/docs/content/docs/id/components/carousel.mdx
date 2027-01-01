@@ -3,13 +3,23 @@ title: Carousel
 description: Komponen carousel interaktif dengan pengguliran virtual tanpa batas, auto-scroll, dan indikator yang dapat dikustomisasi.
 ---
 
-# Carousel
+## Tambahkan ke proyek
 
-Komponen `JustCarousel` menyediakan peragaan slide yang dioptimalkan untuk interaksi sentuh pada perangkat seluler dan desktop. Dibangun langsung di atas primitif tata letak Flutter dengan mekanisme perulangan virtual tanpa batasan memori serta transisi yang sangat halus.
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add carousel
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada carousel dan kode Dart.
+
+<ComponentPlayground slug="carousel" lang="id" />
 
 ## Deskripsi
+
+Komponen `JustCarousel` menyediakan peragaan slide yang dioptimalkan untuk interaksi sentuh pada perangkat seluler dan desktop. Dibangun langsung di atas primitif tata letak Flutter dengan mekanisme perulangan virtual tanpa batasan memori serta transisi yang sangat halus.
 
 - **Perulangan Virtual**: Mendukung perulangan tanpa batas dua arah menggunakan pengindeksan modulo tanpa menduplikasi alokasi memori widget.
 - **Dukungan Dua Arah (Dual Orientation)**: Berjalan dalam orientasi horizontal maupun vertikal (cocok untuk format story atau linimasa vertikal).
@@ -26,18 +36,20 @@ Komponen `JustCarousel` menyediakan peragaan slide yang dioptimalkan untuk inter
 Carousel banner sederhana dengan indikator titik:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/carousel/just_carousel.dart';
 
 Widget buildBasicCarousel(BuildContext context) {
+  final colors = context.justColors;
   final items = [
-    Container(color: Colors.blueAccent, alignment: Alignment.center, child: const Text('Slide 1')),
-    Container(color: Colors.purpleAccent, alignment: Alignment.center, child: const Text('Slide 2')),
-    Container(color: Colors.orangeAccent, alignment: Alignment.center, child: const Text('Slide 3')),
+    Container(color: colors.surface, alignment: .center, child: const Text('Slide 1')),
+    Container(color: colors.sunken, alignment: .center, child: const Text('Slide 2')),
+    Container(color: colors.raised, alignment: .center, child: const Text('Slide 3')),
   ];
 
   return SizedBox(
-    height: 200,
+    height: 200.0,
     child: JustCarousel(
       children: items,
       loop: true,
@@ -51,23 +63,23 @@ Widget buildBasicCarousel(BuildContext context) {
 Carousel dengan auto-scroll, tombol panah navigasi, dan intipan slide samping:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/widgets/carousel/just_carousel.dart';
 
 Widget buildAdvancedCarousel(BuildContext context) {
   return SizedBox(
-    height: 260,
+    height: 260.0,
     child: JustCarousel(
       viewportFraction: 0.88,
       loop: true,
       showArrows: true,
-      autoScroll: const Duration(seconds: 4),
+      autoScroll: const JustCarouselAutoScroll(interval: Duration(seconds: 4)),
       children: List.generate(
         5,
         (index) => Card(
-          margin: const EdgeInsets.symmetric(horizontal: 8.0),
+          margin: const .symmetric(horizontal: 8.0),
           child: Center(
-            child: Text('Kartu #${index + 1}', style: const TextStyle(fontSize: 18)),
+            child: Text('Card #${index + 1}', style: const TextStyle(fontSize: 18.0)),
           ),
         ),
       ),
@@ -93,6 +105,36 @@ Widget buildAdvancedCarousel(BuildContext context) {
 | `autoScroll`       | `Duration?`               | `null`            | Interval durasi pergantian otomatis antar slide. Berhenti saat interaksi pengguna.    |
 | `showArrows`       | `bool?`                   | `null`            | Menampilkan atau menyembunyikan tombol navigasi panah kiri/kanan.                     |
 | `onPageChanged`    | `ValueChanged<int>?`      | `null`            | Callback yang dipanggil setiap kali indeks halaman aktif berganti.                    |
+
+---
+
+## Tema
+
+`JustCarouselTheme` (alias `JustCarouselThemeData`) memperluas `ThemeExtension<JustCarouselTheme>` untuk mengatur nilai bawaan carousel di seluruh aplikasi. Gunakan `JustCarouselTheme.fromTheme(theme)` untuk mengisi warna dan radius dari `JustThemeData` (`indicatorColor: colors.borderControl`, `activeIndicatorColor: colors.inverse`, `indicatorRadius: radius`, `arrowColor: colors.surface`, `activeArrowColor: colors.textPrimary`, `arrowRadius: radius`).
+
+- **Field tema**: `style` (`JustCarouselStyle?`), `viewportFraction` (`1.0`), `animationDuration` (`300ms`), `animationCurve` (`Curves.easeInOut`), `indicator` (`.dots`), `indicatorPosition` (`.inside`), `transition` (`.slide`), `indicatorColor`, `activeIndicatorColor`, `indicatorSize` (`8.0`), `activeIndicatorSize` (`8.0`), `indicatorSpacing` (`8.0`), `indicatorRadius`, `autoScroll`, `interactiveIndicators` (`true`), `enableMouseWheel` (`true`), `enableKeyboardNavigation` (`true`), `showArrows` (`false`), `arrowColor`, `activeArrowColor`, `arrowSize` (`36.0`), dan `arrowRadius`.
+- **Override per instance**: `JustCarouselStyle` menyediakan 21 field nullable yang sama.
+- **Urutan prioritas**: properti langsung pada widget (jika diisi) -> `widget.style` -> `JustCarouselTheme.style` -> field `JustCarouselTheme` -> nilai bawaan token (`colors.borderControl`, `colors.inverse`, `colors.surface`, `colors.textPrimary`, `preset.resolveBorderRadius(context.justRadius)`). Catatan: `viewportFraction` dibaca dari `widget.style?.viewportFraction ?? theme.style?.viewportFraction ?? widget.viewportFraction` (`JustCarouselTheme.viewportFraction` tidak dibaca), dan hanya `.dots` yang membaca `indicatorRadius` (`.line` selalu memakai `preset.resolveBorderRadius(context.justRadius)`).
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/carousel/just_carousel_theme.dart';
+
+ThemeData buildCarouselTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustCarouselTheme.fromTheme(justTheme).copyWith(
+        indicator: .line,
+        indicatorPosition: .outside,
+        showArrows: true,
+        indicatorSpacing: 6.0,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

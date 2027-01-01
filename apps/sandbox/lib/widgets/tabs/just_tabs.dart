@@ -1,9 +1,10 @@
-// justui-meta: registry=a1058d760641b65ab5360010aa231a65ab8dcfa3dbd4ceccb31720b017949fa1 local=cca2c92a2c8f46491b24a74175c26f1caa46d19163f14dfc3db8c1be6799f4de
-import 'package:flutter/services.dart' show HapticFeedback, KeyDownEvent;
-import 'package:flutter/material.dart' show Theme;
+// justui-meta: registry=d58caf1792084c1a6100b9e9a637cb3fa9d4f4dbc7f3ed7075470761081a9a36 local=850fc43afb7c2c3a629ee024ca783595607b62abe69de27447fb7e0dd9d9ab72
+import 'package:flutter/services.dart'
+    show HapticFeedback, KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
+import '../shared/just_focus_indicator.dart';
 import '../shared/just_pressable.dart';
 import 'just_tab_indicator.dart';
 import 'just_tabs_style.dart';
@@ -121,6 +122,12 @@ class JustTabs extends StatefulWidget {
   /// Custom style overrides.
   final JustTabsStyle? style;
 
+  /// Accessible label announced for the tablist container.
+  final String? semanticsLabel;
+
+  /// Whether to render the tab content pages alongside or below the tab bar.
+  final bool showContent;
+
   const JustTabs({
     super.key,
     required this.tabs,
@@ -130,6 +137,8 @@ class JustTabs extends StatefulWidget {
     this.isScrollable = false,
     this.controller,
     this.style,
+    this.semanticsLabel,
+    this.showContent = true,
   });
 
   /// Named constructor for underline style tabs.
@@ -141,6 +150,8 @@ class JustTabs extends StatefulWidget {
     bool isScrollable = false,
     JustTabController? controller,
     JustTabsStyle? style,
+    String? semanticsLabel,
+    bool showContent = true,
   }) : this(
          key: key,
          tabs: tabs,
@@ -150,6 +161,8 @@ class JustTabs extends StatefulWidget {
          isScrollable: isScrollable,
          controller: controller,
          style: style,
+         semanticsLabel: semanticsLabel,
+         showContent: showContent,
        );
 
   /// Named constructor for card enclosed style tabs.
@@ -161,6 +174,8 @@ class JustTabs extends StatefulWidget {
     bool isScrollable = false,
     JustTabController? controller,
     JustTabsStyle? style,
+    String? semanticsLabel,
+    bool showContent = true,
   }) : this(
          key: key,
          tabs: tabs,
@@ -170,6 +185,8 @@ class JustTabs extends StatefulWidget {
          isScrollable: isScrollable,
          controller: controller,
          style: style,
+         semanticsLabel: semanticsLabel,
+         showContent: showContent,
        );
 
   /// Named constructor for pill style tabs.
@@ -181,6 +198,8 @@ class JustTabs extends StatefulWidget {
     bool isScrollable = false,
     JustTabController? controller,
     JustTabsStyle? style,
+    String? semanticsLabel,
+    bool showContent = true,
   }) : this(
          key: key,
          tabs: tabs,
@@ -190,6 +209,8 @@ class JustTabs extends StatefulWidget {
          isScrollable: isScrollable,
          controller: controller,
          style: style,
+         semanticsLabel: semanticsLabel,
+         showContent: showContent,
        );
 
   /// Named constructor for vertical layout tabs.
@@ -200,6 +221,8 @@ class JustTabs extends StatefulWidget {
     ValueChanged<int>? onChanged,
     JustTabController? controller,
     JustTabsStyle? style,
+    String? semanticsLabel,
+    bool showContent = true,
   }) : this(
          key: key,
          tabs: tabs,
@@ -209,6 +232,8 @@ class JustTabs extends StatefulWidget {
          isScrollable: false,
          controller: controller,
          style: style,
+         semanticsLabel: semanticsLabel,
+         showContent: showContent,
        );
 
   @override
@@ -219,7 +244,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
   late JustTabController _tabController;
   late final PageController _pageController;
   final List<GlobalKey> _tabKeys = <GlobalKey<State<StatefulWidget>>>[];
-  final FocusNode _focusNode = FocusNode();
+  final List<FocusNode> _tabFocusNodes = <FocusNode>[];
 
   // Visited set for lazy loading tab page content
   final Set<int> _visitedIndices = <int>{};
@@ -255,6 +280,8 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
     for (int i = 0; i < widget.tabs.length; i++) {
       _tabKeys.add(GlobalKey(debugLabel: 'tab_header_$i'));
     }
+    _syncTabFocusNodes();
+    _updateFocusTraversal();
   }
 
   @override
@@ -265,6 +292,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       for (int i = 0; i < widget.tabs.length; i++) {
         _tabKeys.add(GlobalKey(debugLabel: 'tab_header_$i'));
       }
+      _syncTabFocusNodes();
     }
     if (widget.controller != oldWidget.controller) {
       if (_isLocalController) {
@@ -289,11 +317,15 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       _tabController._bindVsync(this, defaultDuration: animations.normal);
       _tabController.addListener(_onControllerChanged);
     }
+    _updateFocusTraversal();
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    for (final FocusNode node in _tabFocusNodes) {
+      node.dispose();
+    }
+    _tabFocusNodes.clear();
     _pageController.removeListener(_onPageScroll);
     _pageController.dispose();
     _tabController.removeListener(_onControllerChanged);
@@ -303,25 +335,59 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  void _syncTabFocusNodes() {
+    final int targetLength = widget.tabs.length;
+    while (_tabFocusNodes.length < targetLength) {
+      final int index = _tabFocusNodes.length;
+      _tabFocusNodes.add(FocusNode(debugLabel: 'tab_focus_$index'));
+    }
+    while (_tabFocusNodes.length > targetLength) {
+      _tabFocusNodes.removeLast().dispose();
+    }
+  }
+
+  void _updateFocusTraversal() {
+    int rovingIndex = _tabController.index;
+    if (rovingIndex < 0 ||
+        rovingIndex >= widget.tabs.length ||
+        !widget.tabs[rovingIndex].enabled) {
+      rovingIndex = _findBoundaryEnabledIndex(fromStart: true) ?? -1;
+    }
+    for (int i = 0; i < _tabFocusNodes.length; i++) {
+      final bool shouldSkip = i != rovingIndex;
+      if (_tabFocusNodes[i].skipTraversal != shouldSkip) {
+        _tabFocusNodes[i].skipTraversal = shouldSkip;
+      }
+    }
+  }
+
   void _onControllerChanged() {
     if (!mounted) return;
     final int index = _tabController.index;
     _visitedIndices.add(index);
+    _updateFocusTraversal();
     if (_pageController.hasClients && _pageController.page?.round() != index) {
       final JustMotionProfile animations = JustThemeProvider.read(context)
           .theme
-          .animations;
+          .animations
+          .resolve(context);
+      final int fromIndex = _pageController.page?.round() ?? index;
       final Duration duration = _durationForTransition(
-        _tabController.index,
+        fromIndex,
         index,
         animations,
       );
-      _pageController.animateToPage(
-        index,
-        duration: duration,
-        curve: animations.defaultCurve,
-      );
+      if (duration == .zero) {
+        _pageController.jumpToPage(index);
+      } else {
+        _pageController.animateToPage(
+          index,
+          duration: duration,
+          curve: animations.defaultCurve,
+        );
+      }
     }
+    setState(() {});
   }
 
   void _onPageScroll() {
@@ -405,7 +471,8 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
     _visitedIndices.add(index);
     final JustMotionProfile animations = JustThemeProvider.read(context)
         .theme
-        .animations;
+        .animations
+        .resolve(context);
     final Duration duration = _durationForTransition(
       _tabController.index,
       index,
@@ -416,31 +483,112 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       duration: duration,
       curve: animations.defaultCurve,
     );
+    _updateFocusTraversal();
     widget.onChanged?.call(index);
     setState(() {});
   }
 
-  void _handleKeyEvent(KeyEvent event) {
-    if (event is! KeyDownEvent) return;
+  int? _findNextEnabledIndex(int fromIndex, int step) {
+    final int count = widget.tabs.length;
+    if (count == 0) return null;
+    for (int offset = 1; offset <= count; offset++) {
+      final int candidate = (fromIndex + step * offset) % count;
+      if (widget.tabs[candidate].enabled) {
+        return candidate;
+      }
+    }
+    return null;
+  }
 
-    int newIndex = _tabController.index;
-    if (widget.variant == .vertical) {
+  int? _findBoundaryEnabledIndex({required bool fromStart}) {
+    final int count = widget.tabs.length;
+    if (fromStart) {
+      for (int i = 0; i < count; i++) {
+        if (widget.tabs[i].enabled) return i;
+      }
+    } else {
+      for (int i = count - 1; i >= 0; i--) {
+        if (widget.tabs[i].enabled) return i;
+      }
+    }
+    return null;
+  }
+
+  KeyEventResult _handleTabKeyEvent(
+    int tabIndex,
+    FocusNode node,
+    KeyEvent event,
+  ) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return .ignored;
+    }
+
+    if (event.logicalKey == .space || event.logicalKey == .enter) {
+      if (event is KeyDownEvent && widget.tabs[tabIndex].enabled) {
+        _handleTabTap(tabIndex);
+        return .handled;
+      }
+      return .ignored;
+    }
+
+    int? targetIndex;
+    if (event.logicalKey == .home) {
+      targetIndex = _findBoundaryEnabledIndex(fromStart: true);
+    } else if (event.logicalKey == .end) {
+      targetIndex = _findBoundaryEnabledIndex(fromStart: false);
+    } else if (widget.variant == .vertical) {
       if (event.logicalKey == .arrowDown) {
-        newIndex = (newIndex + 1).clamp(0, widget.tabs.length - 1);
+        targetIndex = _findNextEnabledIndex(_tabController.index, 1);
       } else if (event.logicalKey == .arrowUp) {
-        newIndex = (newIndex - 1).clamp(0, widget.tabs.length - 1);
+        targetIndex = _findNextEnabledIndex(_tabController.index, -1);
       }
     } else {
       if (event.logicalKey == .arrowRight) {
-        newIndex = (newIndex + 1).clamp(0, widget.tabs.length - 1);
+        targetIndex = _findNextEnabledIndex(_tabController.index, 1);
       } else if (event.logicalKey == .arrowLeft) {
-        newIndex = (newIndex - 1).clamp(0, widget.tabs.length - 1);
+        targetIndex = _findNextEnabledIndex(_tabController.index, -1);
       }
     }
 
-    if (newIndex != _tabController.index && widget.tabs[newIndex].enabled) {
-      _handleTabTap(newIndex);
+    if (targetIndex == null) {
+      return .ignored;
     }
+
+    if (targetIndex != _tabController.index) {
+      _handleTabTap(targetIndex);
+    }
+    _tabFocusNodes[targetIndex].requestFocus();
+    return .handled;
+  }
+
+  Border? _resolveContainerBorder({
+    required JustPresetTokens presetTokens,
+    required JustColorScheme colors,
+    required JustTabsStyle? themeStyle,
+  }) {
+    final Color? borderBottomColor =
+        widget.style?.borderBottomColor ?? themeStyle?.borderBottomColor;
+    final double? borderBottomWidth =
+        widget.style?.borderBottomWidth ?? themeStyle?.borderBottomWidth;
+
+    if (widget.variant == .line &&
+        borderBottomColor != null &&
+        (borderBottomWidth == null || borderBottomWidth > 0.0)) {
+      return Border(
+        bottom: BorderSide(
+          color: borderBottomColor,
+          width: borderBottomWidth ?? presetTokens.borderWidth,
+        ),
+      );
+    }
+
+    if (widget.variant == .enclosed || widget.variant == .pill) {
+      return .all(
+        color: presetTokens.resolveContainerBorderColor(colors),
+        width: presetTokens.containerBorderWidth,
+      );
+    }
+    return null;
   }
 
   @override
@@ -451,23 +599,17 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureTabs());
 
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    _tabController.updateDuration(customTheme.animations.normal);
-    final JustTabsTheme? tabsTheme = Theme.of(context)
-        .extension<JustTabsTheme>();
-    final JustColorScheme colors = JustThemeProvider.of(
+    final JustMotionProfile resolvedAnimations = context.justAnimations.resolve(
       context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
+    );
+    _tabController.updateDuration(resolvedAnimations.normal);
+    final JustTabsTheme? tabsTheme = context
+        .justThemeExtension<JustTabsTheme>();
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve active styles
     JustTabsStyle? themeStyle;
@@ -488,10 +630,11 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       }
     }
 
+    final bool isPill = widget.variant == .pill;
     final Color activeColor =
         widget.style?.activeColor ??
         themeStyle?.activeColor ??
-        colors.borderFocus;
+        (isPill ? colors.onInverse : colors.textPrimary);
     final Color inactiveColor =
         widget.style?.inactiveColor ??
         themeStyle?.inactiveColor ??
@@ -501,13 +644,20 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
         widget.style?.containerBackgroundColor ??
         themeStyle?.containerBackgroundColor ??
         (widget.variant == .pill || widget.variant == .enclosed
-            ? colors.card
+            ? colors.surface
             : const Color(0x00000000));
 
     final BorderRadius containerBorderRadius =
         widget.style?.containerRadius ??
         themeStyle?.containerRadius ??
-        .all(radius.md);
+        presetTokens.resolveBorderRadius(radius);
+    final BorderRadius tabFocusRadius =
+        widget.style?.indicatorRadius ??
+        themeStyle?.indicatorRadius ??
+        presetTokens.resolveBorderRadius(
+          radius,
+          isPill: widget.variant == .pill,
+        );
 
     final double activeVal = _tabController.animationValue.clamp(
       0.0,
@@ -524,14 +674,20 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       tabWidgets.add(
         JustPressable(
           key: _tabKeys[i],
+          focusNode: _tabFocusNodes[i],
           enabled: isEnabled,
           onTap: () => _handleTabTap(i),
+          onKeyEvent: (FocusNode node, KeyEvent event) =>
+              _handleTabKeyEvent(i, node, event),
           builder: (BuildContext context, JustInteractionState state) {
             final double distance = (activeVal - i).abs();
             final double textInterpolation = (1.0 - distance).clamp(0.0, 1.0);
-            final Color textColor =
-                .lerp(inactiveColor, activeColor, textInterpolation) ??
-                inactiveColor;
+            final Color textColor = isPill
+                ? (isSelected ? activeColor : inactiveColor)
+                : Color.lerp(inactiveColor, activeColor, textInterpolation)!;
+            final Color labelColor = isSelected && isPill
+                ? textColor
+                : (isEnabled ? textColor : colors.textDisabled);
 
             final TextStyle resolvedTextStyle = isSelected
                 ? (widget.style?.activeTextStyle ??
@@ -544,17 +700,14 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
               children: <Widget>[
                 if (tab.icon != null) ...<Widget>[
                   IconTheme.merge(
-                    data: IconThemeData(
-                      size: 18.0,
-                      color: isEnabled ? textColor : colors.textDisabled,
-                    ),
+                    data: IconThemeData(size: 18.0, color: labelColor),
                     child: tab.icon!,
                   ),
                   SizedBox(width: spacing.sm),
                 ],
                 Flexible(
                   child: Stack(
-                    alignment: Alignment.center,
+                    alignment: .center,
                     children: <Widget>[
                       // Invisible bold placeholder reserves max width so switching tabs has 0 layout jitter
                       Opacity(
@@ -574,9 +727,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
                         tab.label,
                         maxLines: 1,
                         overflow: .ellipsis,
-                        style: resolvedTextStyle.copyWith(
-                          color: isEnabled ? textColor : colors.textDisabled,
-                        ),
+                        style: resolvedTextStyle.copyWith(color: labelColor),
                       ),
                     ],
                   ),
@@ -589,15 +740,39 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
             );
 
             return Semantics(
+              role: .tab,
               label: tab.label,
               selected: isSelected,
               enabled: isEnabled,
-              child: Container(
-                padding:
-                    widget.style?.tabPadding ??
-                    themeStyle?.tabPadding ??
-                    .symmetric(horizontal: spacing.lg, vertical: spacing.md),
-                child: headerContent,
+              excludeSemantics: true,
+              child: FocusIndicator(
+                isFocused: state.isFocusVisible,
+                borderRadius: tabFocusRadius,
+                child: Stack(
+                  children: <Widget>[
+                    if (isPill && isSelected)
+                      Positioned.fill(
+                        child: JustTabIndicator(
+                          variant: .pill,
+                          orientation: .horizontal,
+                          colors: colors,
+                          radius: radius,
+                          presetTokens: presetTokens,
+                          style: widget.style ?? themeStyle,
+                        ),
+                      ),
+                    Padding(
+                      padding:
+                          widget.style?.tabPadding ??
+                          themeStyle?.tabPadding ??
+                          .symmetric(
+                            horizontal: spacing.lg,
+                            vertical: spacing.md,
+                          ),
+                      child: headerContent,
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -605,9 +780,20 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       );
     }
 
+    final Border? containerBorder = _resolveContainerBorder(
+      presetTokens: presetTokens,
+      colors: colors,
+      themeStyle: themeStyle,
+    );
+    final bool hasBottomBorder =
+        widget.variant == .line &&
+        containerBorder != null &&
+        containerBorder.bottom.width > 0.0;
+
     // Indicator positioning widget
     Widget? indicatorWidget;
-    if (_tabWidths.length == widget.tabs.length &&
+    if (!isPill &&
+        _tabWidths.length == widget.tabs.length &&
         _tabOffsets.length == widget.tabs.length) {
       final int floorIdx = activeVal.floor();
       final int ceilIdx = activeVal.ceil();
@@ -626,7 +812,7 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
         orientation: widget.variant == .vertical ? .vertical : .horizontal,
         colors: colors,
         radius: radius,
-        theme: customTheme,
+        presetTokens: presetTokens,
         style: widget.style ?? themeStyle,
       );
 
@@ -643,7 +829,9 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
           left: pos,
           width: size,
           top: 0.0,
-          bottom: 0.0,
+          // Overlap 1px into the bottom hairline to eliminate fractional-border
+          // anti-aliasing seams (e.g. 2.5px Neobrutalism rule at dpr 1).
+          bottom: hasBottomBorder ? -1.0 : 0.0,
           child: indicatorInner,
         );
       }
@@ -678,29 +866,27 @@ class _JustTabsState extends State<JustTabs> with TickerProviderStateMixin {
       ],
     );
 
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
-    final Widget headerContainer = KeyboardListener(
-      focusNode: _focusNode,
-      onKeyEvent: _handleKeyEvent,
+    final Widget headerContainer = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      role: .tabBar,
+      label: widget.semanticsLabel,
       child: Container(
         decoration: BoxDecoration(
           color: containerBg,
-          borderRadius: containerBorderRadius,
-          border: presetTokens.showsDefaultBorder
-              ? (widget.variant == .enclosed || widget.variant == .pill
-                    ? .all(
-                        color: colors.textPrimary,
-                        width: presetTokens.borderWidth,
-                      )
-                    : null)
-              : (widget.variant == .enclosed
-                    ? .all(color: colors.borderDefault, width: 1.0)
-                    : null),
+          borderRadius: (containerBorder == null || containerBorder.isUniform)
+              ? containerBorderRadius
+              : null,
+          border: containerBorder,
         ),
         padding: widget.style?.padding ?? themeStyle?.padding,
         child: headerBar,
       ),
     );
+
+    if (!widget.showContent) {
+      return headerContainer;
+    }
 
     // Build the Tab Pages
     final PageView pageView = PageView.builder(

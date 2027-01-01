@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
+import '../shared/_shared_focus_indicator.dart';
 import '../shared/_shared_pressable.dart';
 import '_date_picker_calendar.dart';
 import 'just_date_picker_style.dart';
@@ -89,14 +90,14 @@ class JustDateRangePicker extends StatelessWidget {
       JustDateRangePreset(
         label: 'Last 7 Days',
         resolve: () => JustDateTimeRange(
-          start: today.subtract(const Duration(days: 6)),
+          start: DateTime(today.year, today.month, today.day - 6),
           end: today,
         ),
       ),
       JustDateRangePreset(
         label: 'Last 30 Days',
         resolve: () => JustDateTimeRange(
-          start: today.subtract(const Duration(days: 29)),
+          start: DateTime(today.year, today.month, today.day - 29),
           end: today,
         ),
       ),
@@ -125,8 +126,7 @@ class JustDateRangePicker extends StatelessWidget {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final DatePickerCalendar calendar = DatePickerCalendar(
       selectedRange: value,
@@ -147,24 +147,25 @@ class JustDateRangePicker extends StatelessWidget {
       return calendar;
     }
 
+    final double presetWidth = MediaQuery.textScalerOf(context)
+        .scale(140.0)
+        .clamp(140.0, 220.0);
+    final BorderRadius presetButtonRadius = .all(radius.sm);
+
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool isMobile = constraints.maxWidth < 500;
+        final bool isMobile =
+            constraints.maxWidth < (presetWidth + 340.0 + spacing.sm);
 
         final Container presetsColumn = Container(
           padding: .all(spacing.sm),
           decoration: BoxDecoration(
-            color: colors.card,
+            color: colors.raised,
             borderRadius: presetTokens.resolveBorderRadius(radius),
-            border: presetTokens.showsDefaultBorder
-                ? .all(
-                    color: colors.textPrimary,
-                    width: presetTokens.borderWidth,
-                  )
-                : .all(
-                    color: colors.borderDefault,
-                    width: presetTokens.borderWidth,
-                  ),
+            border: .all(
+              color: presetTokens.resolveContainerBorderColor(colors),
+              width: presetTokens.containerBorderWidth,
+            ),
           ),
           child: Column(
             mainAxisSize: .min,
@@ -173,34 +174,43 @@ class JustDateRangePicker extends StatelessWidget {
                 .map(
                   (JustDateRangePreset preset) => Padding(
                     padding: .only(bottom: spacing.xs),
-                    child: JustPressable(
-                      onTap: () {
-                        final JustDateTimeRange range = preset.resolve();
-                        onChanged?.call(range);
-                      },
-                      builder:
-                          (BuildContext context, JustInteractionState state) {
-                            return Container(
-                              width: .infinity,
-                              padding: .symmetric(
-                                horizontal: spacing.sm,
-                                vertical: spacing.xs,
-                              ),
-                              decoration: BoxDecoration(
-                                color: state.isHovered
-                                    ? colors.muted
-                                    : const Color(0x00000000),
-                                borderRadius: .all(context.justRadius.sm),
-                              ),
-                              child: Text(
-                                preset.label,
-                                style: typo.bodySm.copyWith(
-                                  color: colors.textPrimary,
-                                  fontWeight: .w500,
+                    child: Semantics(
+                      button: true,
+                      label: preset.label,
+                      excludeSemantics: true,
+                      child: JustPressable(
+                        onTap: () {
+                          final JustDateTimeRange range = preset.resolve();
+                          onChanged?.call(range);
+                        },
+                        builder:
+                            (BuildContext context, JustInteractionState state) {
+                              return FocusIndicator(
+                                isFocused: state.isFocusVisible,
+                                borderRadius: presetButtonRadius,
+                                child: Container(
+                                  width: .infinity,
+                                  padding: .symmetric(
+                                    horizontal: spacing.sm,
+                                    vertical: spacing.xs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: state.isHovered
+                                        ? colors.hoverFill
+                                        : const Color(0x00000000),
+                                    borderRadius: presetButtonRadius,
+                                  ),
+                                  child: Text(
+                                    preset.label,
+                                    style: typo.bodySm.copyWith(
+                                      color: colors.textPrimary,
+                                      fontWeight: .w500,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                      ),
                     ),
                   ),
                 )
@@ -223,7 +233,7 @@ class JustDateRangePicker extends StatelessWidget {
           mainAxisSize: .min,
           crossAxisAlignment: .start,
           children: <Widget>[
-            SizedBox(width: 140.0, child: presetsColumn),
+            SizedBox(width: presetWidth, child: presetsColumn),
             SizedBox(width: spacing.sm),
             Flexible(child: calendar),
           ],

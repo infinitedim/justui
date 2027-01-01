@@ -4,13 +4,19 @@ import { CutSequence } from '@/components/organisms/cut-sequence';
 import { FeatureRows } from '@/components/organisms/feature-rows';
 import { InstallSteps } from '@/components/organisms/install-steps';
 import { LandingHero } from '@/components/organisms/landing-hero';
+import { PartsIndex } from '@/components/organisms/parts-index';
 import { SiteFooter } from '@/components/organisms/site-footer';
 import { SiteNav } from '@/components/organisms/site-nav';
 import { TwoRunners } from '@/components/organisms/two-runners';
 import { InstallOsProvider } from '@/components/providers/install-os-provider';
 import { InkPaperPage } from '@/components/templates/ink-paper-page';
-import { isLocale, localeStaticParams, localizedHref } from '@/lib/i18n';
-import { getLandingDictionary } from '@/lib/landing-translations';
+import {
+  buildLocaleHrefs,
+  isLocale,
+  localeAlternates,
+  localeStaticParams,
+} from '@/lib/helpers/i18n';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
 
 export function generateStaticParams() {
   return localeStaticParams();
@@ -28,7 +34,7 @@ export async function generateMetadata({
     description: t.heroDescription,
     alternates: {
       canonical: `/${lang}`,
-      languages: { en: '/en', id: '/id' },
+      languages: localeAlternates(''),
     },
     openGraph: {
       title: `${t.metaTitle} | JustUI`,
@@ -45,22 +51,21 @@ export default async function HomePage({
 }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const localeHrefs = {
-    en: localizedHref('en', ''),
-    id: localizedHref('id', ''),
-  };
+  const localeHrefs = buildLocaleHrefs('');
   return (
-    <InkPaperPage
-      nav={<SiteNav lang={lang} localeHrefs={localeHrefs} />}
-      footer={<SiteFooter lang={lang} />}
-    >
-      <InstallOsProvider>
+    <InstallOsProvider>
+      <InkPaperPage
+        landingScrollbars
+        nav={<SiteNav lang={lang} localeHrefs={localeHrefs} />}
+        footer={<SiteFooter lang={lang} />}
+      >
         <LandingHero lang={lang} />
         <CutSequence lang={lang} />
         <TwoRunners lang={lang} />
         <InstallSteps lang={lang} />
         <FeatureRows lang={lang} />
-      </InstallOsProvider>
-    </InkPaperPage>
+        <PartsIndex lang={lang} variant="landing" />
+      </InkPaperPage>
+    </InstallOsProvider>
   );
 }

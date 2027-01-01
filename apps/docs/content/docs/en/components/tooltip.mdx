@@ -3,22 +3,7 @@ title: Tooltip
 description: A declarative hover/gesture popup widget that displays a brief description or helper label when triggered.
 ---
 
-# Tooltip
-
-The Tooltip component is a declarative overlay widget used to provide brief contextual hints when a user hovers over or long-presses an interactive element. Unlike other overlay components (such as Toast, Dialog, or Sheet), `JustTooltip` is defined directly in the widget tree wrapping its target, rather than triggered programmatically via an imperative controller.
-
----
-
-## Description
-
-- **`JustTooltip`**: A container widget that wraps any interactive target element (`child`). It manages hover events (mouse entry/exit) and gesture recognizers (long-press) automatically, opening a floating balloon on the overlay layer.
-- **No Controller Overhead**: There is no imperative controller class needed. It handles its own lifecycle and schedules timers automatically.
-
----
-
-## Usage
-
-### Installation
+## Installation
 
 Install the component via the CLI:
 
@@ -26,18 +11,38 @@ Install the component via the CLI:
 justui add tooltip
 ```
 
+## Playground
+
+Hover or focus the icon button to show the tooltip, and change its message or placement.
+
+<ComponentPlayground slug="tooltip" lang="en" />
+
+## Description
+
+The Tooltip component is a declarative overlay widget used to provide brief contextual hints when a user hovers over or long-presses an interactive element. Unlike other overlay components (such as Toast, Dialog, or Sheet), `JustTooltip` is defined directly in the widget tree wrapping its target, rather than triggered programmatically via an imperative controller.
+
+- **`JustTooltip`**: A container widget that wraps any interactive target element (`child`). It manages hover events (mouse entry/exit) and gesture recognizers (long-press) automatically, opening a floating balloon on the overlay layer.
+- **`JustTooltipBubble`**: A stateless surface widget that renders the themed tooltip bubble chrome (`message` and optional `style`) inline without an overlay or hover/long-press triggers.
+- **No Controller Overhead**: There is no imperative controller class needed. It handles its own lifecycle and schedules timers automatically.
+
+---
+
+## Usage
+
 ### Basic Usage
 
 Wrap any widget (such as a standard button or text label) with `JustTooltip` and provide a message string:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+import 'package:your_app/widgets/tooltip/just_tooltip.dart';
 
 Widget buildTooltipExample(BuildContext context) {
   return JustTooltip(
     message: 'Add item to shopping list',
-    position: TooltipPosition.top,
+    preferredPosition: .top,
     child: JustIconButton(
       icon: const Icon(Icons.add),
       tooltip: 'Add item', // Mandatory for icon button accessibility
@@ -52,18 +57,35 @@ Widget buildTooltipExample(BuildContext context) {
 You can customize the tooltip trigger delays, positions, and styling:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/tooltip/just_tooltip.dart';
 
 Widget buildAdvancedTooltip(BuildContext context) {
   return JustTooltip(
     message: 'Settings and configuration panels.',
-    position: TooltipPosition.right,
+    preferredPosition: .right,
     showDelay: const Duration(milliseconds: 300), // Delayed appearance
     hideDelay: const Duration(milliseconds: 200), // Delayed fadeout
     triggerOnHover: true,
     triggerOnLongPress: true,
     child: const Text('Hover or long-press this text'),
+  );
+}
+```
+
+### Inline Bubble (`JustTooltipBubble`)
+
+Use `JustTooltipBubble` to render the themed tooltip bubble surface directly in a widget tree without an overlay portal or pointer triggers:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/tooltip/just_tooltip.dart';
+import 'package:your_app/widgets/tooltip/just_tooltip_style.dart';
+
+Widget buildInlineTooltipBubble(BuildContext context) {
+  return const JustTooltipBubble(
+    message: 'Copied to clipboard',
+    style: JustTooltipStyle(maxWidth: 200.0),
   );
 }
 ```
@@ -83,9 +105,18 @@ Widget buildAdvancedTooltip(BuildContext context) {
 | `triggerOnLongPress`  | `bool`                                                      | `true`                        | If `true`, touch screen long press gestures trigger the tooltip display.                |
 | `showDelay`           | `Duration`                                                  | `Duration.zero`               | Duration to wait before revealing the tooltip balloon when a trigger event is detected. |
 | `hideDelay`           | `Duration`                                                  | `Duration(milliseconds: 150)` | Duration to wait before dismissing the tooltip balloon after trigger events end.        |
-| `style`               | `JustTooltipStyle?`                                         | `null`                        | Direct per-instance style overrides (padding, border, colors, max width, etc.).         |
+| `style`               | `JustTooltipStyle?`                                         | `null`                        | Direct per-instance style overrides (padding, border, colors, maxWidth, shadows, etc.). |
 | `animationController` | `AnimationController?`                                      | `null`                        | Custom animation controller override.                                                   |
 | `animationBuilder`    | `Widget Function(BuildContext, Animation<double>, Widget)?` | `null`                        | Custom widget builder to define entrance and exit transition animations.                |
+
+### JustTooltipBubble
+
+`JustTooltipBubble(...)` accepts the following properties for inline rendering:
+
+| Property  | Data Type           | Default Value | Description                                                                                            |
+| :-------- | :------------------ | :------------ | :----------------------------------------------------------------------------------------------------- |
+| `message` | `String`            | _Required_    | The text string rendered inside the tooltip bubble.                                                    |
+| `style`   | `JustTooltipStyle?` | `null`        | Per-instance style overrides including `maxWidth`, `borderColor`, `borderWidth`, `padding`, `shadows`. |
 
 ---
 
@@ -96,12 +127,12 @@ Widget buildAdvancedTooltip(BuildContext context) {
 The floating tooltip balloon matches the active theme preset:
 
 - **Default Preset**:
-  - The tooltip container uses a dark, high-contrast background with smooth rounded corners (`radius.sm`).
+  - The bubble uses `inverse` with `onInverse` text, with corners based on `radius.sm`.
   - Animates entry with a scale/fade transition.
   - Automatically positions itself based on screen boundaries when set to `TooltipPosition.auto` to avoid cropping.
 
 - **Neobrutalism Preset**:
-  - The balloon container is styled with a solid white background (or high-contrast accent) and a thick black border (`2.5`).
+  - The bubble uses an ink outline. Use `JustTooltipStyle` to override its colors.
   - Utilizes immediate transitions (`animations.instant`) to eliminate visual lag.
 
 ### Accessibility (WCAG AA Compliance)

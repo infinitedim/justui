@@ -1,0 +1,218 @@
+---
+title: "CLI \u6307\u5357\u4e0e\u914d\u7f6e"
+description: "\u6309\u4efb\u52a1\u67e5\u627e\u547d\u4ee4\uff0c\u4e86\u89e3\u53ef\u7528\u9009\u9879\u548c\u53d7\u5f71\u54cd\u7684\u6587\u4ef6\u3002"
+---
+
+## 常用操作
+
+在包含 `pubspec.yaml` 的目录中运行命令。首次使用请先阅读[安装](./installation)。
+
+| 任务         | 命令                                             |
+| ------------ | ------------------------------------------------ |
+| 初始化项目   | [`justui init`](#1-justui-init-alias-i)          |
+| 复制组件     | [`justui add button`](#2-justui-add-alias-a)     |
+| 搜索组件     | [`justui search button`](#5-justui-search-query) |
+| 查看源码     | [`justui view button`](#6-justui-view-component) |
+| 检查本地修改 | [`justui diff button`](#8-justui-diff)           |
+| 诊断项目     | [`justui doctor`](#11-justui-doctor)             |
+
+## 命令参考 [#3-cli-命令列表]
+
+安装 CLI 后（参阅[安装](./installation)），你可以使用以下命令（以及全局标志，如 `-y`/`--yes`、`-c`/`--cwd <PATH>`、`-q`/`--quiet`、`-v`/`--verbose`、`--json`、`--no-color` 和 `--trust-registry`）：
+
+### `justui init`（别名：`i`） [#1-justui-init-alias-i]
+
+在 Flutter 项目中初始化基础 JustUI 配置、本地 tokens/core 文件以及初始主题。CLI 还会在项目根目录中创建 `llms.txt` 和 `.cursorrules`。如果你已创建同名文件，CLI 会保留原有内容。
+
+- **选项/参数**：
+  - `--preset <PRESET>`：视觉风格预设（`default` / `d`，或 `neobrutalism` / `neo`）。
+  - `--color-space <COLOR_SPACE>`: 用于仍需使用色彩空间引擎（`hsl`、`oklch`、`hsluv`）的旧项目。Ink and Paper 的中性色调始终以 OKLCH 表示。
+  - `--components-dir <DIR>`：目标 UI 组件目录（默认：`lib/widgets`）。
+  - `--tokens-dir <DIR>`：目标设计 Token 目录（默认：`lib/tokens`）。
+  - `--dart-target <TARGET>`：目标 Dart 构造函数语法覆盖（`primary`、`standard`）。
+  - `--tint <TINT>`: 选择 warm（默认）或 graphite 中性色调。
+  - `--tint-hue <DEGREES>`: 指定从 `0` 到 `359` 度的自定义中性色相。
+  - `--no-font`: 跳过 Plus Jakarta Sans 和 IBM Plex Mono 的复制和注册。
+  - `--seed <HEX>`: 已弃用。提取旧十六进制种子颜色的色相作为中性色调；无色相时使用 warm。
+  - `--dark`：配置 `justTheme` 默认指向 `justThemeDark`。
+  - `--experimental <FEATURE>`：启用实验性功能（例如 `auto-detect-flutter-version`）。
+- **用法**：检查 `pubspec.yaml`，提示输入路径和色调（使用 `-y` 时采用默认值），写入 `justui.config.yaml`，再用 `JustThemeData.inkAndPaper` 生成 `lib/core/theme/just_theme.dart`。默认还会将字体复制到 `assets/fonts/`，并在 `pubspec.yaml` 中注册。
+
+### `justui add`（别名：`a`） [#2-justui-add-alias-a]
+
+下载组件并将其源码直接复制到你的本地目录中。
+
+- **参数与选项**：
+  - `[components...]`：以空格分隔的组件名称（例如：`justui add button input`）。如果省略（且未使用 `--all`），CLI 会在 TTY 中打开交互式提示。在不指定组件名称时传入 `-y` 或 `--overwrite` 必须配合 `--all`（否则 CLI 会以退出码 `2` 退出）。
+  - `--dry-run`：预览组件添加结果，但不向磁盘写入文件。
+  - `--diff`：预览组件添加结果及文件差异，不写入文件（别名：`--show-diff`）。
+  - `--all`：从注册表添加所有可用组件。
+  - `--overwrite`：无需确认直接覆盖已存在的本地组件（包括本地修改过的文件，并在覆盖前创建 `.bak` 备份）。
+- **用法**：递归复制组件文件及其依赖项，执行导入重写，在需要时注册 `ThemeExtension`，并更新 `pubspec.yaml`。
+
+### `justui preset` [#3-justui-preset]
+
+查看并切换项目的视觉设计风格预设（`default`、`neobrutalism`）。
+
+- **子命令**：
+  - `justui preset list`：列出注册表中可用的预设并标记当前激活的预设。
+  - `justui preset info <name>`：显示哪些组件支持指定预设。
+  - `justui preset apply <name>`：更新 `lib/core/theme/just_theme.dart`、`justui.config.yaml` 以及已安装的组件（如有）以切换到目标预设。
+
+### `justui list`（别名：`ls`） [#4-justui-list别名ls]
+
+显示中心注册表中所有可用的组件。
+
+- **选项**：
+  - `--category <CATEGORY>`：按分类筛选组件。
+  - `--json`：以 JSON 格式输出组件列表。
+
+### `justui search <query>` [#5-justui-search-query]
+
+按关键词或分类在注册表中搜索组件。
+
+- **选项**：
+  - `--category <CATEGORY>`：按分类筛选结果（例如 `primitive` 或 `composite`）。
+
+### `justui view <component>` [#6-justui-view-component]
+
+显示注册表组件的元数据、依赖关系和源码。
+
+- **选项**：
+  - `--file <FILE>`：查看该组件中的特定文件。
+  - `--raw`：不进行格式化直接输出原始代码。
+
+### `justui info [component]` [#7-justui-info-component]
+
+显示项目配置、`pubspec.yaml` 详情、注册表连通性状态，或注册表中指定 `[component]` 的详细信息。
+
+### `justui diff` [#8-justui-diff]
+
+比较本地组件代码与注册表官方代码之间的差异。
+
+- **参数与选项**：
+  - `[component]`（_可选_）：要对比的组件名称。省略时将对比注册表中的所有组件。
+  - `--accept`：自动应用所有差异更新，无需交互式确认。
+  - `--verbose` 或 `-v`：直接在终端打印完整的逐行代码差异并退出。
+- **用法**：检查每个文件的状态（最新、本地已修改、有可用更新、冲突或缺失）；在不使用 `-v` 或 `--accept` 运行时，会打开一个交互式菜单，供你选择应用全部更改、挑选部分更改或查看完整差异。
+
+### `justui update`（别名：`up`） [#9-justui-update别名up]
+
+扫描已安装的组件并将过时组件更新至注册表中的最新版本。
+
+- **用法**：将 `components_dir` 中已安装组件文件的元数据哈希与注册表进行比对，并提示更新过时组件（配合 `-y` 可自动全部更新）。
+
+### `justui create` [#10-justui-create]
+
+创建一个符合 JustUI 规范的本地自定义组件 4 文件模板。
+
+- **参数与选项**：
+  - `[component_name]`：新的自定义组件名称（例如 `custom_card`）。省略时会以交互方式提示输入。
+  - `--dry-run`：预览目标目录但不实际写入文件。
+- **用法**：在 `<components_dir>/<snake_name>/` 下生成标准 4 文件结构：
+  1. `custom_card.dart`：已连接 context 切面（`context.justColors`、`context.justSpacing`、`context.justRadius`）的主组件。
+  2. `custom_card_style.dart`：独立的视觉自定义参数。
+  3. `custom_card_variants.dart`：视觉变体与尺寸枚举定义。
+  4. `custom_card_theme.dart`：继承自 Flutter `ThemeExtension` 的桥接类。
+
+### `justui doctor` [#11-justui-doctor]
+
+对 Flutter/Dart 工具链、`pubspec.yaml`、`justui.config.yaml`、本地目录（`components_dir`、`tokens_dir`、`shared_dir`）、`dart_target` 以及注册表可达性执行健康检查与环境诊断。
+
+此命令还会在检测到的 Flutter SDK 低于 `3.47.0` 时发出警告，并报告早于 Ink and Paper 的令牌，以及已复制的文字样式所需但尚未注册的默认字体。
+
+### `justui upgrade` 与 `justui version` [#12-justui-upgrade-与-justui-version]
+
+- `justui upgrade`：检查并安装最新版本的 `justui` CLI（`--check` 仅检查，`--force` 强制重新安装）。
+- `justui version`（或 `justui --version` / `-V`）：打印 CLI 版本号与更新状态。
+
+### `justui ai` [#13-justui-ai]
+
+如果项目已使用 JustUI，请运行 `justui ai init` 生成简明指南（`llms.txt`）、完整的 API 参考文档（`llms-full.txt`）以及 Cursor（`.cursorrules`）和 Cline（`.clinerules`）的规则文件。
+
+添加、更新或在本地修改组件后，请运行 `justui ai refresh`。CLI 会根据项目配置和本地组件重新生成这两份参考文档。
+
+这两条命令都可离线运行。添加 `--json` 即可以 JSON 格式输出结果。如果你修改过命令要写入的文件，CLI 会保留该文件并以退出码 `5` 退出。
+
+## 项目配置 [#1-justuiconfigyaml-配置]
+
+当你运行初始化命令（`justui init`）时，项目根目录会生成一个名为 `justui.config.yaml` 的配置文件。该文件是后续所有 CLI 操作的 _单一事实来源（single source of truth）_。
+
+默认配置文件内容示例：
+
+```yaml
+# JustUI Scaffolding Configuration
+# Version 1
+
+version: 1
+
+# Target directory where copied components will be placed
+components_dir: lib/widgets
+
+# Target directory where copied token primitives will be placed
+tokens_dir: lib/tokens
+
+# Target directory for internal shared helpers
+# All shared files are placed flat inside this directory
+shared_dir: lib/widgets/shared
+
+# Base registry URL/path to download component sources from
+registry_url: https://raw.githubusercontent.com/infinitedim/justui/v0.16.0/registry
+
+# Active style preset to use (e.g., 'default', 'neobrutalism')
+preset: default
+
+# Legacy/compatibility color space engine ('hsl', 'oklch', 'hsluv'); Ink and Paper tints always use OKLCH
+color_space: hsl
+
+# Target Dart constructor syntax ('primary' or 'standard')
+dart_target: standard
+```
+
+> 色调保存在 `lib/core/theme/just_theme.dart` 生成的浅色和深色 Dart 主题中。可以按提示选择色调，也可以使用上方的色调参数。
+
+## CLI 内部机制 [#2-cli-内部机制]
+
+JustUI CLI 工作流旨在实现安全的本地代码维护。以下是其幕后工作原理：
+
+### A. 本地代码复制与依赖递归
+
+当你添加一个组件时，CLI 并不会只复制主组件文件。CLI 会读取该组件在注册表（`index.json`）中的依赖关系图，并递归下载所有依赖组件（例如添加 `icon-button` 时，如果本地尚不存在 `button` 以及 `_shared_pressable` 等共享辅助文件，CLI 会自动一并下载）。
+
+### B. 导入路径重写
+
+为了让复制过来的组件能够立即通过编译且不出现导入路径错误，内部的 `import_rewriter` 模块会自动修改下载源码中的导入语句：
+
+- 核心导入路径（如主题数据或 Provider）会被重定向至 `package:your_app/core/just_ui_core.dart`，Token 导入则重定向至你配置的 `tokens_dir`。
+- 本地组件之间及共享文件的导入路径会根据项目中配置的 `components_dir`、`tokens_dir` 和 `shared_dir` 自动转换。
+
+### C. SHA-256 安全校验与元数据控制
+
+为防止数据传输过程中文件损坏，CLI 会计算下载文件的 **SHA-256** 哈希值，并与注册表中的哈希值进行比对。
+校验成功后，CLI 会在本地组件文件顶部添加一行元数据追踪注释：
+
+```dart
+// justui-meta: registry=<sha_original_remote> local=<sha_local_rewritten>
+```
+
+### D. pubspec.yaml 集成
+
+如果某个组件需要来自 pub.dev 的外部依赖包（例如特定的辅助库），CLI 会通过 `pubspec_editor` 模块安全地将新依赖插入目标 `pubspec.yaml` 的 `dependencies` 部分，而不会破坏现有文件结构。
+
+### E. 本地修改冲突解决
+
+如果你在本地修改了组件代码，同时注册表发布了新版本，CLI 会检测到哈希差异。此时 CLI 不会擅自覆盖你的文件，而是提供一个交互式提示菜单：
+
+- **Overwrite（`[o]`）**：使用最新注册表版本覆盖你的本地修改。
+- **Skip（`[s]`）**：忽略此次更新，保留你的自定义代码。
+- **Show Diff（`[d]`）**：在终端中逐行显示差异，帮助你做出决定。
+
+## 不支持的命令与替代方案 [#4-不支持的命令与替代方案]
+
+请注意，JustUI CLI 未提供内置的 **`remove`** 命令。由于 JustUI 采用直接复制源码的模式（而非只读依赖库），你可以手动移除组件，不会影响 SDK 的稳定性：
+
+### `justui remove` 的替代操作（移除组件）
+
+1. 删除组件目录中对应的组件文件夹（例如 `lib/widgets/button/`）。
+2. 如果该组件曾在 `lib/core/theme/theme_data_material.dart` 中注册了 `ThemeExtension`，将其注册代码移除。
+3. 如果 `pubspec.yaml` 中存在仅由该组件使用的外部依赖项，手动删除对应的依赖行并运行 `flutter pub get`。

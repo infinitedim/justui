@@ -8,27 +8,54 @@ import 'package:flutter/painting.dart' show Color;
 /// - [s]: Saturation percentage (0.0 to 100.0)
 /// - [l]: Lightness percentage (0.0 to 100.0)
 final class HsluvColor {
+  /// Hue angle in degrees, wrapped to `[0.0, 360.0)` for equality and hashing.
   final double h;
+
+  /// Saturation percentage in `[0.0, 100.0]`.
   final double s;
+
+  /// Lightness percentage in `[0.0, 100.0]`.
   final double l;
 
+  /// Creates an [HsluvColor] from hue [h], saturation [s], and lightness [l].
   const HsluvColor(this.h, this.s, this.l);
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is HsluvColor &&
-        (other.h - h).abs() < 1e-6 &&
-        (other.s - s).abs() < 1e-6 &&
-        (other.l - l).abs() < 1e-6;
+        _normHue(other.h) == _normHue(h) &&
+        _normDouble(other.s) == _normDouble(s) &&
+        _normDouble(other.l) == _normDouble(l);
   }
 
   @override
-  int get hashCode => Object.hash(h, s, l);
+  int get hashCode => Object.hash(_normHue(h), _normDouble(s), _normDouble(l));
 
   @override
   String toString() =>
-      'HsluvColor(H: ${h.toStringAsFixed(1)}°, S: ${s.toStringAsFixed(1)}%, L: ${l.toStringAsFixed(1)}%)';
+      'HsluvColor(H: ${h.toStringAsFixed(1)} deg, S: ${s.toStringAsFixed(1)}%, L: ${l.toStringAsFixed(1)}%)';
+}
+
+double _normDouble(double value) => value == 0.0 ? 0.0 : value;
+
+double _normHue(double value) {
+  if (!value.isFinite) return 0.0;
+  final double wrapped = value % 360.0;
+  if (wrapped == 0.0 || wrapped >= 360.0) return 0.0;
+  return wrapped;
+}
+
+double _sanitizeRange(
+  double value,
+  double min,
+  double max, {
+  double nanFallback = 0.0,
+}) {
+  if (value.isNaN) return nanFallback;
+  if (value <= min) return min;
+  if (value >= max) return max;
+  return value;
 }
 
 /// Pure-Dart HSLuv conversion engine, gamut boundary calculations, and
@@ -40,7 +67,7 @@ final class HsluvColor {
 /// derived from chromaticity $x=0.3127, y=0.3290$) and exact rational fractions
 /// for CIE L* constants ($\kappa = 24389/27, \epsilon = 216/24389$).
 ///
-/// ## Interpolation — Premultiplied CIELUV
+/// ## Interpolation - Premultiplied CIELUV
 ///
 /// Color interpolation ([lerp]) is performed in Cartesian CIELUV ($L^*, u^*, v^*$)
 /// space using premultiplied alpha (Porter-Duff compositing). This avoids the
@@ -117,25 +144,16 @@ abstract final class HsluvEngine {
 
   /// Converts an [HsluvColor] back to a Flutter [Color] (sRGB).
   static Color toColor(HsluvColor hsluv, {double alpha = 1.0}) {
-    final double h = hsluv.h;
-    final double s = hsluv.s;
-    final double l = hsluv.l;
+    final double h = _normHue(hsluv.h);
+    final double s = _sanitizeRange(hsluv.s, 0.0, 100.0);
+    final double l = _sanitizeRange(hsluv.l, 0.0, 100.0);
+    final double safeAlpha = _sanitizeRange(alpha, 0.0, 1.0, nanFallback: 1.0);
 
-    if (l > 99.999999) {
-      return .from(
-        alpha: alpha.clamp(0.0, 1.0),
-        red: 1.0,
-        green: 1.0,
-        blue: 1.0,
-      );
+    if (l >= 99.999999) {
+      return .from(alpha: safeAlpha, red: 1.0, green: 1.0, blue: 1.0);
     }
-    if (l < 1e-6) {
-      return .from(
-        alpha: alpha.clamp(0.0, 1.0),
-        red: 0.0,
-        green: 0.0,
-        blue: 0.0,
-      );
+    if (l <= 1e-6) {
+      return .from(alpha: safeAlpha, red: 0.0, green: 0.0, blue: 0.0);
     }
 
     // HSLuv -> Lch
@@ -147,7 +165,7 @@ abstract final class HsluvEngine {
     final double u = c * math.cos(hRad);
     final double v = c * math.sin(hRad);
 
-    return _luvToColor(l, u, v, alpha: alpha);
+    return _luvToColor(l, u, v, alpha: safeAlpha);
   }
 
   /// Calculates the maximum allowed Chroma at lightness [l] and hue [h] (in degrees)
@@ -156,10 +174,10 @@ abstract final class HsluvEngine {
   /// Returns 0.0 strictly at extreme lightness boundaries ($L \le 10^{-6}$ or $L \ge 100 - 10^{-6}$)
   /// to eliminate floating-point roundoff drift.
   static double maxChromaForLH(double l, double h) {
-    if (l <= 1e-6 || l >= 100.0 - 1e-6) {
+    if (!l.isFinite || !h.isFinite || l <= 1e-6 || l >= 100.0 - 1e-6) {
       return 0.0;
     }
-    final double hRad = h * (math.pi / 180.0);
+    final double hRad = _normHue(h) * (math.pi / 180.0);
     return _intersectBoundingLines(l, hRad);
   }
 
@@ -173,13 +191,13 @@ abstract final class HsluvEngine {
   ///
   /// Premultiplied alpha eliminates dark halo artifacts on transparent borders.
   static Color lerp(Color a, Color b, double t) {
-    if (t <= 0.0) return a;
+    if (t.isNaN || t <= 0.0) return a;
     if (t >= 1.0) return b;
 
     final (double lA, double uA, double vA) = _colorToLuv(a);
     final (double lB, double uB, double vB) = _colorToLuv(b);
-    final double alphaA = a.a;
-    final double alphaB = b.a;
+    final double alphaA = _sanitizeRange(a.a, 0.0, 1.0);
+    final double alphaB = _sanitizeRange(b.a, 0.0, 1.0);
 
     // Premultiplied alpha encoding in Cartesian CIELUV space
     final double lPreA = lA * alphaA;
@@ -201,9 +219,9 @@ abstract final class HsluvEngine {
     }
 
     // Decode premultiplied -> straight
-    final double l = (lPre / alpha).clamp(0.0, 100.0);
-    final double u = uPre / alpha;
-    final double v = vPre / alpha;
+    final double l = _sanitizeRange(lPre / alpha, 0.0, 100.0);
+    final double u = (uPre / alpha).isFinite ? uPre / alpha : 0.0;
+    final double v = (vPre / alpha).isFinite ? vPre / alpha : 0.0;
 
     return _luvToColor(l, u, v, alpha: alpha);
   }
@@ -211,9 +229,9 @@ abstract final class HsluvEngine {
   // --- Internal CIELUV helpers ---
 
   static (double, double, double) _colorToLuv(Color color) {
-    final double rL = _sRgbToLinear(color.r);
-    final double gL = _sRgbToLinear(color.g);
-    final double bL = _sRgbToLinear(color.b);
+    final double rL = _sRgbToLinear(_sanitizeRange(color.r, 0.0, 1.0));
+    final double gL = _sRgbToLinear(_sanitizeRange(color.g, 0.0, 1.0));
+    final double bL = _sRgbToLinear(_sanitizeRange(color.b, 0.0, 1.0));
 
     // RGB -> XYZ
     final double x = _mR0 * rL + _mR1 * gL + _mR2 * bL;
@@ -237,28 +255,23 @@ abstract final class HsluvEngine {
   }
 
   static Color _luvToColor(double l, double u, double v, {double alpha = 1.0}) {
-    if (l > 99.999999) {
-      return .from(
-        alpha: alpha.clamp(0.0, 1.0),
-        red: 1.0,
-        green: 1.0,
-        blue: 1.0,
-      );
+    final double safeAlpha = _sanitizeRange(alpha, 0.0, 1.0, nanFallback: 1.0);
+    final double safeL = _sanitizeRange(l, 0.0, 100.0);
+    final double safeU = u.isFinite ? u : 0.0;
+    final double safeV = v.isFinite ? v : 0.0;
+
+    if (safeL >= 99.999999) {
+      return .from(alpha: safeAlpha, red: 1.0, green: 1.0, blue: 1.0);
     }
-    if (l < 1e-6) {
-      return .from(
-        alpha: alpha.clamp(0.0, 1.0),
-        red: 0.0,
-        green: 0.0,
-        blue: 0.0,
-      );
+    if (safeL <= 1e-6) {
+      return .from(alpha: safeAlpha, red: 0.0, green: 0.0, blue: 0.0);
     }
 
     // Luv -> XYZ
-    final double uPrime = u / (13.0 * l) + _refU;
-    final double vPrime = v / (13.0 * l) + _refV;
+    final double uPrime = safeU / (13.0 * safeL) + _refU;
+    final double vPrime = safeV / (13.0 * safeL) + _refV;
 
-    final double y = _lToY(l);
+    final double y = _lToY(safeL);
     final double x = vPrime < 1e-12 ? 0.0 : y * (9.0 * uPrime) / (4.0 * vPrime);
     final double z = vPrime < 1e-12
         ? 0.0
@@ -269,11 +282,11 @@ abstract final class HsluvEngine {
     final double gL = _mY0 * x + _mY1 * y + _mY2 * z;
     final double bL = _mZ0 * x + _mZ1 * y + _mZ2 * z;
 
-    final double r = _linearToSRgb(rL).clamp(0.0, 1.0);
-    final double g = _linearToSRgb(gL).clamp(0.0, 1.0);
-    final double b = _linearToSRgb(bL).clamp(0.0, 1.0);
+    final double r = _sanitizeRange(_linearToSRgb(rL), 0.0, 1.0);
+    final double g = _sanitizeRange(_linearToSRgb(gL), 0.0, 1.0);
+    final double b = _sanitizeRange(_linearToSRgb(bL), 0.0, 1.0);
 
-    return .from(alpha: alpha.clamp(0.0, 1.0), red: r, green: g, blue: b);
+    return .from(alpha: safeAlpha, red: r, green: g, blue: b);
   }
 
   static double _intersectBoundingLines(double l, double hRad) {
@@ -325,6 +338,8 @@ abstract final class HsluvEngine {
   }
 
   static double _linearToSRgb(double c) {
+    if (c.isNaN || c <= 0.0) return 0.0;
+    if (!c.isFinite) return 1.0;
     return c <= 0.0031308
         ? 12.92 * c
         : 1.055 * math.pow(c, 1.0 / 2.4).toDouble() - 0.055;

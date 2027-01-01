@@ -18,7 +18,7 @@
           {
             "name": "just_button_theme.dart",
             "path": "components/button/just_button_theme.dart",
-            "checksum": "sha256:6c93bd5cb34f4ca169945dd94d7e186f2ca654ac8b255282fe5ce201601a048c"
+            "checksum": "sha256:dee2b298b7aaa496fbdba7e03ecee2c51c07c886dfbcb0cf5d118b79b7b8c5a4"
           },
           {
             "name": "just_button_variants.dart",
@@ -28,19 +28,19 @@
           {
             "name": "just_button_style.dart",
             "path": "components/button/just_button_style.dart",
-            "checksum": "sha256:e9fe823ad5feae84397215b10e2ab5d4b31365520b371c5f295fd7f9b54694fc"
+            "checksum": "sha256:1b1aac78d31489f4baf8fc715e9bf6692934654eaf6b0117ef48ae1b49c5b2d0"
           }
         ],
         "default": [
           {
             "name": "just_button.dart",
             "path": "components/button/default/just_button.dart",
-            "checksum": "sha256:0ae07aee124c746e50afb602d2ef6d348980b982c8db5b8f554e960223bbf003"
+            "checksum": "sha256:dff89a06476f66ec0a5d14320df799d4e784ba0b12aa5ec026da3768a6ff7454"
           },
           {
             "name": "just_icon_button.dart",
             "path": "components/button/default/just_icon_button.dart",
-            "checksum": "sha256:57856af3fbf6ef20cdd3c4c470dc793f843d4fa00ea62abb941cb83c15ffcc1d"
+            "checksum": "sha256:32c1e1094dcb8f25efdccda8ae2cace797362c03dfe9885a94a428c6798ceb53"
           }
         ]
       },
@@ -67,7 +67,7 @@
           {
             "name": "just_icon_button.dart",
             "path": "components/button/default/just_icon_button.dart",
-            "checksum": "sha256:57856af3fbf6ef20cdd3c4c470dc793f843d4fa00ea62abb941cb83c15ffcc1d"
+            "checksum": "sha256:32c1e1094dcb8f25efdccda8ae2cace797362c03dfe9885a94a428c6798ceb53"
           }
         ]
       },
@@ -82,7 +82,10 @@
       "description": "Interactive text field component with dynamic label animations and form state bindings.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [],
+      "registryDependencies": [
+        "_shared_pressable",
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -94,7 +97,7 @@
           {
             "name": "just_input_theme.dart",
             "path": "components/input/just_input_theme.dart",
-            "checksum": "sha256:5a9c5dd087220e465584cbfd251d4836740a37d8738e7ea2afd7ada8326653be"
+            "checksum": "sha256:2768047f6e4ce8dc0d9ccb4ccf6f6710ffe70aeb04b4c4587ae8480b76d05a92"
           },
           {
             "name": "just_input_style.dart",
@@ -106,7 +109,7 @@
           {
             "name": "just_input.dart",
             "path": "components/input/default/just_input.dart",
-            "checksum": "sha256:81efc6f260c87ee4d97814eb4abeb682246e8045c12896c81f3eecc0e7f8bcc3"
+            "checksum": "sha256:79fc61fcaed71451e77e0235c58ab2edf4d3ece01afb605ca98dc7dbafe9b049"
           }
         ]
       },
@@ -121,7 +124,9 @@
       "description": "Tag indicator widget supporting outline states and animated pulsing dot halos.",
       "category": "primitive",
       "hidden": false,
-      "registryDependencies": [],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
@@ -133,14 +138,14 @@
           {
             "name": "just_badge_variants.dart",
             "path": "components/badge/just_badge_variants.dart",
-            "checksum": "sha256:5cccf772fdeecec5ac32f4a3589c2421671cb9b3374e44e5c058b15919763822"
+            "checksum": "sha256:a7a1f2750981ac98b2533e9c459f35b410ddfba2ce9b22297a1ea8cdc9016d58"
           }
         ],
         "default": [
           {
             "name": "just_badge.dart",
             "path": "components/badge/default/just_badge.dart",
-            "checksum": "sha256:d6ba9b973d4dfdc26faf7b53adc049fda6f8797914d8593aba8034623774b915"
+            "checksum": "sha256:2015ce0b578a9c0c307ba7e05fae5967e716e09c508bbcf2959ffc95916a8d61"
           }
         ]
       },
@@ -177,12 +182,12 @@
           {
             "name": "just_avatar.dart",
             "path": "components/avatar/default/just_avatar.dart",
-            "checksum": "sha256:34fc1aedcc40aa394d508a1a9668296a1573efcdb67c6a7d7eb70fa4011206bd"
+            "checksum": "sha256:2c0991cc9f88aad5ae338e14d7c76d62c5472e14b2edd3167ac1af1064aefe19"
           },
           {
             "name": "just_avatar_group.dart",
             "path": "components/avatar/default/just_avatar_group.dart",
-            "checksum": "sha256:f8cc37503bc15df57d800a4abee7531f9926dbe958d883bcf81f47ea23fc8fa7"
+            "checksum": "sha256:5f4de6b13f56ae6e0422019930fec65ca71e31b73627699b90bd06be1425f94e"
           }
         ]
       },
@@ -206,7 +211,7 @@
           {
             "name": "just_avatar_group.dart",
             "path": "components/avatar/default/just_avatar_group.dart",
-            "checksum": "sha256:f8cc37503bc15df57d800a4abee7531f9926dbe958d883bcf81f47ea23fc8fa7"
+            "checksum": "sha256:5f4de6b13f56ae6e0422019930fec65ca71e31b73627699b90bd06be1425f94e"
           }
         ]
       },
@@ -222,7 +227,6 @@
       "category": "selection",
       "hidden": false,
       "registryDependencies": [
-        "_shared_pressable",
         "_shared_focus_indicator"
       ],
       "pubDependencies": {},
@@ -236,14 +240,14 @@
           {
             "name": "just_checkbox_theme.dart",
             "path": "components/checkbox/just_checkbox_theme.dart",
-            "checksum": "sha256:d420060a7b3b30cc503e2708efa1c7743464ca1b95ab0b02a2e106eebae74088"
+            "checksum": "sha256:4941cddeaed2cf8c3c7b3d8124d53b8b7fa94f95c9678a7bf3047325022a0ac3"
           }
         ],
         "default": [
           {
             "name": "just_checkbox.dart",
             "path": "components/checkbox/default/just_checkbox.dart",
-            "checksum": "sha256:f6bc1edba20b4195d82a0b63bcce2d5777d16f15f3bbac5a17350cca2baf2b53"
+            "checksum": "sha256:28e7ad93b1e056abe7398a21de6c7d58b97beb5783d56a78103e2a5393df9614"
           }
         ]
       },
@@ -259,7 +263,6 @@
       "category": "selection",
       "hidden": false,
       "registryDependencies": [
-        "_shared_pressable",
         "_shared_focus_indicator"
       ],
       "pubDependencies": {},
@@ -268,7 +271,7 @@
           {
             "name": "just_radio_theme.dart",
             "path": "components/radio/just_radio_theme.dart",
-            "checksum": "sha256:142ea9bc77e2bd39236a089a439f51aa22ec9ba962ecf7fbcae6e81b9042d301"
+            "checksum": "sha256:091acb6ff677404a48acff60664b1a60dfebbf39d90f5d3b82f2110527647245"
           },
           {
             "name": "just_radio_style.dart",
@@ -280,12 +283,12 @@
           {
             "name": "just_radio.dart",
             "path": "components/radio/default/just_radio.dart",
-            "checksum": "sha256:ee4bf457c02a0840067d1d67be66725d53c1b19f560f393452777d6d9afda52a"
+            "checksum": "sha256:4bfddaa742c371c65dcf986dc5063f26175f369c1174e15f9dcab75f5e640670"
           },
           {
             "name": "just_radio_group.dart",
             "path": "components/radio/default/just_radio_group.dart",
-            "checksum": "sha256:379b38b4d42a89d5d9258fe5eac352ceca2d403366c5e2f00738023a4ac02d94"
+            "checksum": "sha256:1c07f82b60a60086d86f4c0cc2180328b3cbf5c9656cda0f6ccebfe00d1d8be1"
           }
         ]
       },
@@ -309,7 +312,7 @@
           {
             "name": "just_radio_group.dart",
             "path": "components/radio/default/just_radio_group.dart",
-            "checksum": "sha256:379b38b4d42a89d5d9258fe5eac352ceca2d403366c5e2f00738023a4ac02d94"
+            "checksum": "sha256:1c07f82b60a60086d86f4c0cc2180328b3cbf5c9656cda0f6ccebfe00d1d8be1"
           }
         ]
       },
@@ -325,7 +328,6 @@
       "category": "selection",
       "hidden": false,
       "registryDependencies": [
-        "_shared_pressable",
         "_shared_focus_indicator"
       ],
       "pubDependencies": {},
@@ -339,14 +341,14 @@
           {
             "name": "just_switch_theme.dart",
             "path": "components/switch/just_switch_theme.dart",
-            "checksum": "sha256:fe8e5270f6f1999ece4c111923f2a998dc9fbeb99cb432b14c55ea9fc88e0354"
+            "checksum": "sha256:46a50fb24666b52a9491d83349bb37d9b772a9b121ac2991fa744fc7426f48b7"
           }
         ],
         "default": [
           {
             "name": "just_switch.dart",
             "path": "components/switch/default/just_switch.dart",
-            "checksum": "sha256:64d38d1db2175ae8aab21316fc85a152ac4d6e661701f7b076e83b659bd21d5a"
+            "checksum": "sha256:db1bc1601c5e0de64410a800d04f905418569e3719d3027802dcf3a23df3e0af"
           }
         ]
       },
@@ -376,14 +378,14 @@
           {
             "name": "just_card_theme.dart",
             "path": "components/card/just_card_theme.dart",
-            "checksum": "sha256:72713e2987f3b9487c7a994bf5c7f5db58e65f084df5034c155f4f20868e968b"
+            "checksum": "sha256:a494762ca70bb8c8ff6321c677cd96ccca44e12b6c2428502170310e13f27b60"
           }
         ],
         "default": [
           {
             "name": "just_card.dart",
             "path": "components/card/default/just_card.dart",
-            "checksum": "sha256:3b2d7f4d26e33a7dcdfc2b2ae1a2a5af51d0b4df79c6419caac6dc119cd2707d"
+            "checksum": "sha256:ccd5d620ff6ba055880dec44851d6bd3fad37f6f666f6627f4ea1925635416d9"
           }
         ]
       },
@@ -410,14 +412,14 @@
           {
             "name": "just_separator_theme.dart",
             "path": "components/separator/just_separator_theme.dart",
-            "checksum": "sha256:794bf56a7cd3f52f9ad250843c36d88248474b5a24a54260a4b1e1f613bc94ea"
+            "checksum": "sha256:258f37added7010dc5221d5ce490012b3e97ef36724f2f19b73bb9117c681a6b"
           }
         ],
         "default": [
           {
             "name": "just_separator.dart",
             "path": "components/separator/default/just_separator.dart",
-            "checksum": "sha256:f41ebe55b7f934ca4f6501fb0b23bd6c1fb5a58e9c16e6a7d829cd990723b252"
+            "checksum": "sha256:2e6246f31d604e99cbfeed1665a2ba3823f1e33af25e466ebf2eb7107358710e"
           }
         ]
       },
@@ -442,19 +444,19 @@
           {
             "name": "just_scroll_area_theme.dart",
             "path": "components/scroll/just_scroll_area_theme.dart",
-            "checksum": "sha256:2043b211a79b74045ae3bb2f293424b5039e264e1738366bfee49b359d143a13"
+            "checksum": "sha256:f2eb62b6a318df80d77d232f23fd8db409f0b2b09658ffc989f4f413646701e7"
           },
           {
             "name": "just_scroll_area_style.dart",
             "path": "components/scroll/just_scroll_area_style.dart",
-            "checksum": "sha256:daf08550ea0997cd155358af6f5d193087e373898b69a4d580d0dd90d17032f7"
+            "checksum": "sha256:966cc88155cc9431db201f5967685ec8077bce757faa13e1e87e7aa10003028b"
           }
         ],
         "default": [
           {
             "name": "just_scroll_area.dart",
             "path": "components/scroll/default/just_scroll_area.dart",
-            "checksum": "sha256:cc097b57e1d2ff742041429b7c6d5431dbab9908637c5d8595bdd780ab9b024d"
+            "checksum": "sha256:80e10e840628cbfbbc96e7ae967d34c1315d3ed755383255fccf4bcc3c12e7c4"
           }
         ]
       },
@@ -483,7 +485,7 @@
           {
             "name": "just_resizable_theme.dart",
             "path": "components/resizable/just_resizable_theme.dart",
-            "checksum": "sha256:d40a11d74e8db83c3f8449732ab203157803409cc31e1c7b3fd6714c31155bc3"
+            "checksum": "sha256:1488a5f6ad5d41f6a48fa5923f3d0433a207d19b0d99910597955d5eac8082f0"
           },
           {
             "name": "just_resizable_style.dart",
@@ -495,7 +497,7 @@
           {
             "name": "just_resizable.dart",
             "path": "components/resizable/default/just_resizable.dart",
-            "checksum": "sha256:bad869e9122f29593e8d4cfcea9e8e540369fbaab75013524b1dcabc7cca4070"
+            "checksum": "sha256:616feeddf30b246892e150d12b4bf15f260303899c99796c5395019cc469efca"
           }
         ]
       },
@@ -525,7 +527,7 @@
           {
             "name": "just_carousel_theme.dart",
             "path": "components/carousel/just_carousel_theme.dart",
-            "checksum": "sha256:f3ff20c5e9cef00c8d5d6eb4b8b978d1206a2e5bbd404263770063d062a670b7"
+            "checksum": "sha256:8085a57573893a6e43f91699206d3093cc3d79d5e2b411b196a33c1285e61b19"
           },
           {
             "name": "just_carousel_style.dart",
@@ -537,7 +539,7 @@
           {
             "name": "just_carousel.dart",
             "path": "components/carousel/default/just_carousel.dart",
-            "checksum": "sha256:8c1a1bf206c158eb9e71374d36b695266a331035511cfb0fb5afebb367efbb1f"
+            "checksum": "sha256:a460790835791c00b7108383b5ef687ad01501ba649c485eb93f9eb843cdcb71"
           }
         ]
       },
@@ -560,7 +562,7 @@
           {
             "name": "_shared_pressable.dart",
             "path": "components/shared/default/_shared_pressable.dart",
-            "checksum": "sha256:5cd6a870bbc8a9fdf39ae103a6a82ca657fa27f0f931e3f8a5d7522b7282811f"
+            "checksum": "sha256:2afa41a7ea6be68961e333fb02a5f266be04cf15ac3f4e35d854edaf757e417c"
           }
         ]
       },
@@ -582,7 +584,7 @@
           {
             "name": "_shared_focus_indicator.dart",
             "path": "components/shared/default/_shared_focus_indicator.dart",
-            "checksum": "sha256:a8f67914d14cc52293dd5857099377fdd4a0aa271750b08dea7b15bd2a0fd85f"
+            "checksum": "sha256:2b2731ba7cf750d7d65c571e81c53879042e40ab440642e4595dff78438549cb"
           }
         ]
       },
@@ -615,14 +617,14 @@
           {
             "name": "just_skeleton_theme.dart",
             "path": "components/skeleton/just_skeleton_theme.dart",
-            "checksum": "sha256:f84f6e7fc1fdbfa607555590bf6c423bd2c86291ecf88f2625c8c14510df7a43"
+            "checksum": "sha256:7751531a07de813a29132238eae99001f59a25cbcc0fa4fadfee34ad64a6c0d2"
           }
         ],
         "default": [
           {
             "name": "just_skeleton.dart",
             "path": "components/skeleton/default/just_skeleton.dart",
-            "checksum": "sha256:a9b5a92d7832136ce69efc63850fe09f7d7f21cc603b33259b0b729cbe3c0b1c"
+            "checksum": "sha256:7bad767f26a594ae379a648b42f2025cfe7a87c0dd68de5a3b16a2aa4bf86e94"
           }
         ]
       },
@@ -646,7 +648,7 @@
           {
             "name": "just_slider_theme.dart",
             "path": "components/slider/just_slider_theme.dart",
-            "checksum": "sha256:a5867baaa5fde9fb8d9fc58246b3e724fd399fe3938c98b490b309ce9c1702ce"
+            "checksum": "sha256:013230faf16fc85c09a3b11c18fd91a7af35c9cad8ac1f708d57de5ae7fe8875"
           },
           {
             "name": "just_slider_style.dart",
@@ -658,7 +660,7 @@
           {
             "name": "just_slider.dart",
             "path": "components/slider/default/just_slider.dart",
-            "checksum": "sha256:f7236cfb5edc123e99b406ffa26ebaf4573264b678853f30b5b5beec69c75bd0"
+            "checksum": "sha256:d6149d2d04cd6ac72daa4b77cf65552bcee06049ad3fb621ff8dfdc95c56d217"
           }
         ]
       },
@@ -681,7 +683,7 @@
           {
             "name": "_shared_progress_spinner.dart",
             "path": "components/shared/default/_shared_progress_spinner.dart",
-            "checksum": "sha256:9dd731b42752f06dc1450a74a852922170375f698372bb53400e4bc6a3aaf316"
+            "checksum": "sha256:31d078970ba2a8f2ae745feaf4802c897f03edcd61611ea1a3e831e8620a6135"
           }
         ]
       },
@@ -696,7 +698,8 @@
       "category": "navigation",
       "hidden": false,
       "registryDependencies": [
-        "_shared_pressable"
+        "_shared_pressable",
+        "_shared_focus_indicator"
       ],
       "pubDependencies": {},
       "files": {
@@ -704,7 +707,7 @@
           {
             "name": "just_breadcrumb_theme.dart",
             "path": "components/breadcrumb/just_breadcrumb_theme.dart",
-            "checksum": "sha256:82e949293ba5753cc01cde989b943856b1e340666c5bb69a12a1271784655563"
+            "checksum": "sha256:37b83cd1a1da16b5245b347fdc7ea84d2fc5a699e81cd3ac3de698567d364d22"
           },
           {
             "name": "just_breadcrumb_style.dart",
@@ -721,7 +724,7 @@
           {
             "name": "just_breadcrumb.dart",
             "path": "components/breadcrumb/default/just_breadcrumb.dart",
-            "checksum": "sha256:3596463be912a1530fd10b795220ab847c0f97ce4c19b763c28a9c6ea82f3b16"
+            "checksum": "sha256:ffba7e0bd222d28dd850e8557bf17be37c0eaa45d0f2f5038582dc6ef47717c5"
           }
         ]
       },
@@ -737,7 +740,8 @@
       "category": "navigation",
       "hidden": false,
       "registryDependencies": [
-        "_shared_pressable"
+        "_shared_pressable",
+        "_shared_focus_indicator"
       ],
       "pubDependencies": {},
       "files": {
@@ -750,24 +754,24 @@
           {
             "name": "just_tabs_style.dart",
             "path": "components/tabs/just_tabs_style.dart",
-            "checksum": "sha256:a073f6ea0cd1aa1abbc4067a868638a7cd4150c6020df6d07ae5adf5fb7a7351"
+            "checksum": "sha256:c46adbf1a8e044e411e1cf4cc69cd127250f7eda149972a070a974ad98c6eef2"
           },
           {
             "name": "just_tabs_theme.dart",
             "path": "components/tabs/just_tabs_theme.dart",
-            "checksum": "sha256:20b5d947aec7b64037bbc3b43ead5efbf4cd08c66454a445ba36890c7bbae848"
+            "checksum": "sha256:0cb75dbe73c17ecb6ec1558b12471dce5eff37606105268a0f3e87c59bc7125a"
           }
         ],
         "default": [
           {
             "name": "just_tabs.dart",
             "path": "components/tabs/default/just_tabs.dart",
-            "checksum": "sha256:a1058d760641b65ab5360010aa231a65ab8dcfa3dbd4ceccb31720b017949fa1"
+            "checksum": "sha256:a1d66bf2f539de83399e013da04876c2f8c911214d8a0f65c856c2ac4ebdceb4"
           },
           {
             "name": "just_tab_indicator.dart",
             "path": "components/tabs/default/just_tab_indicator.dart",
-            "checksum": "sha256:3dbbecf80a3fbb69e0f0277ec404d1ea0c456a6f90d617a0a483d5509b0553bd"
+            "checksum": "sha256:e6d54da0834ce0c23a6fcebaf348cde94a4f9c3ad70092e9d57af5da37a2bdbf"
           }
         ]
       },
@@ -783,7 +787,8 @@
       "category": "navigation",
       "hidden": false,
       "registryDependencies": [
-        "_shared_pressable"
+        "_shared_pressable",
+        "_shared_focus_indicator"
       ],
       "pubDependencies": {},
       "files": {
@@ -791,7 +796,7 @@
           {
             "name": "just_bottom_nav_theme.dart",
             "path": "components/bottom_nav/just_bottom_nav_theme.dart",
-            "checksum": "sha256:e899c9ab266748e128c91bd087029b0f3d59972f5b465f993e2cbb6847bb8cb3"
+            "checksum": "sha256:0257eacf0b81ccada98d341ac32345a775b84670af4fb3529a0c5bb4ec018183"
           },
           {
             "name": "just_bottom_nav_variants.dart",
@@ -801,14 +806,14 @@
           {
             "name": "just_bottom_nav_style.dart",
             "path": "components/bottom_nav/just_bottom_nav_style.dart",
-            "checksum": "sha256:31bc6f0bcf514a99e44c64dd24a91fc8879481846c1c5b2631c99d23b10091c9"
+            "checksum": "sha256:ab8e0e1323f0bc9a32a69689dfcfc033a77c998ac585799ccc3a494f9dddc6de"
           }
         ],
         "default": [
           {
             "name": "just_bottom_nav.dart",
             "path": "components/bottom_nav/default/just_bottom_nav.dart",
-            "checksum": "sha256:4658bd43ba48bd3ddc4613224ddaee94f81d1ff44d9062decd8f7890333bc5ba"
+            "checksum": "sha256:361c5c649b3916034572aeddd689c9eaff63eac0d581821ff308e19f2372b2d4"
           }
         ]
       },
@@ -831,7 +836,7 @@
           {
             "name": "_shared_overlay_transition.dart",
             "path": "components/shared/default/_shared_overlay_transition.dart",
-            "checksum": "sha256:549ec5176eb7f04488c89de4e00104c10fae0cc39ce79d5448268522f893f1af"
+            "checksum": "sha256:ba44130a028675b599c82c087d83a4dc15618801ccea9aaa7fd30ac2daa02598"
           }
         ]
       },
@@ -871,6 +876,7 @@
       "hidden": false,
       "registryDependencies": [
         "_shared_pressable",
+        "_shared_focus_indicator",
         "_shared_tooltip_overlay"
       ],
       "pubDependencies": {},
@@ -884,19 +890,19 @@
           {
             "name": "just_sidebar_style.dart",
             "path": "components/sidebar/just_sidebar_style.dart",
-            "checksum": "sha256:7cbfc66312bf9a57a8827b7be209177862cf2babb933ab1930263adcc923f09b"
+            "checksum": "sha256:290204745641c182d34ade28446832318c1663291c7b0950490f0c44ce069396"
           },
           {
             "name": "just_sidebar_theme.dart",
             "path": "components/sidebar/just_sidebar_theme.dart",
-            "checksum": "sha256:ddea63de6efd336c12972cf2f69d06a11eef3c39a6133293d3e26fdcc0ab1eed"
+            "checksum": "sha256:604b77a4315c9fcbd5d83535f8b566439e54eb5218ce7a15757c7c13a82febde"
           }
         ],
         "default": [
           {
             "name": "just_sidebar.dart",
             "path": "components/sidebar/default/just_sidebar.dart",
-            "checksum": "sha256:38eebb99570893d2638d6e659f05f40f9be67ebb2eb8af6c922c0eb5dd8d3755"
+            "checksum": "sha256:50d90f4c27f124e53d8026f58cddd0d7b967fa233f5cad3a1af4968fbc6e433d"
           }
         ]
       },
@@ -911,19 +917,21 @@
       "description": "Stacked/queued notification toasts with auto-dismiss, swipe-to-dismiss, and variant icons.",
       "category": "overlay",
       "hidden": false,
-      "registryDependencies": [],
+      "registryDependencies": [
+        "_shared_focus_indicator"
+      ],
       "pubDependencies": {},
       "files": {
         "common": [
           {
             "name": "just_toast_theme.dart",
             "path": "components/toast/just_toast_theme.dart",
-            "checksum": "sha256:f0d9b6d5f0496f85b7b6d51a3fb5fa90064efd4db232420a472c989a29dbee19"
+            "checksum": "sha256:63ccaf4bf93920fc8986044e8a7fa5b1940b092df70619cdd9a97465a07c0ff1"
           },
           {
             "name": "just_toast_style.dart",
             "path": "components/toast/just_toast_style.dart",
-            "checksum": "sha256:5a61ec6894613c4a2896d596bd42920b9d2bbf6e7489eecd2ea58d9320962492"
+            "checksum": "sha256:54ea4e9a9e0876f6d67fbc793f99082555fce87d3a56a064d75d96ac37a72fca"
           },
           {
             "name": "just_toast_variants.dart",
@@ -935,7 +943,7 @@
           {
             "name": "just_toast.dart",
             "path": "components/toast/default/just_toast.dart",
-            "checksum": "sha256:461bcb41c4f02cbdf75335366f1d7ef1ae063863f427eedacd35cdf7ae54926d"
+            "checksum": "sha256:a4a35b7f317389d6206ed411b4f179cfa2f4984b8f8fc62d2ab112fb66cef959"
           }
         ]
       },
@@ -962,19 +970,19 @@
           {
             "name": "just_dialog_theme.dart",
             "path": "components/dialog/just_dialog_theme.dart",
-            "checksum": "sha256:fcd48ec1e9657846a661521136884c5500c73b85822f8604f6d976738d97ccea"
+            "checksum": "sha256:8527ef820bc24dc368240d24ec5051529017e64c54863f6620405db84559b121"
           },
           {
             "name": "just_dialog_style.dart",
             "path": "components/dialog/just_dialog_style.dart",
-            "checksum": "sha256:7cf69d86827bf7ac2a2141bf68461b71cfd12bff3409ee05ac3a2532dceee9ee"
+            "checksum": "sha256:3b5a31beb11e71c15d2b06ad26403bf938653ca29b15aac1726999fbff28220e"
           }
         ],
         "default": [
           {
             "name": "just_dialog.dart",
             "path": "components/dialog/default/just_dialog.dart",
-            "checksum": "sha256:d5e2b3160a141f9b426ad933abd3c807b61dc984dba5b76b53664750ff2590c3"
+            "checksum": "sha256:60e4ee060ad244191988005176fb40cf23a784f30fdfa703aa478050b8e9103f"
           }
         ]
       },
@@ -1001,19 +1009,19 @@
           {
             "name": "just_sheet_style.dart",
             "path": "components/sheet/just_sheet_style.dart",
-            "checksum": "sha256:e10fed5e990a9d1375ab78848e72862278e8ebe62b685c3dd85753fba232f6b6"
+            "checksum": "sha256:a0ff6c6ba2ca0a75f9bbe6bc871036a25a19a257b12e84309f26500aad27b1f3"
           },
           {
             "name": "just_sheet_theme.dart",
             "path": "components/sheet/just_sheet_theme.dart",
-            "checksum": "sha256:a325b9404fa49183d8cbc51dde1da6258cda9973d7f04a67dce2684c4dd49651"
+            "checksum": "sha256:8703b8edddf85108f89419e853a5077867486ea93c38ad030254e20db5cd9386"
           }
         ],
         "default": [
           {
             "name": "just_sheet.dart",
             "path": "components/sheet/default/just_sheet.dart",
-            "checksum": "sha256:685bb73ef981b2dc2ca5b4533f3af39162af8bf534bbdb5e5957e47b7731f25d"
+            "checksum": "sha256:e930bc524f205e78b921552191ae985bba843eff1177b5d4577ae7387e1f12ff"
           }
         ]
       },
@@ -1035,12 +1043,12 @@
           {
             "name": "just_tooltip_theme.dart",
             "path": "components/tooltip/just_tooltip_theme.dart",
-            "checksum": "sha256:b605291f0db7999ae15a9fc4a46bce506326b2dc10c36ed8828c25bdd83e75d0"
+            "checksum": "sha256:63b00f87a7ad8231c59ebd01cedf8187dfb4bb929d10eb407d4e3670e2eaefab"
           },
           {
             "name": "just_tooltip_style.dart",
             "path": "components/tooltip/just_tooltip_style.dart",
-            "checksum": "sha256:e362dcdd6851d2803972dedff509760a74823d49b0aa5464e4c307d72d4e428c"
+            "checksum": "sha256:556eadaf9c998c2ce508c881841d5be10d971af1e07acd045197a1e9cecb9cb1"
           },
           {
             "name": "just_tooltip_variants.dart",
@@ -1052,7 +1060,7 @@
           {
             "name": "just_tooltip.dart",
             "path": "components/tooltip/default/just_tooltip.dart",
-            "checksum": "sha256:8d0f459efd4b41a2adea3bd9736fdffbebb2c0948f4783945dfcfdd24d4dec1d"
+            "checksum": "sha256:bf946ddb253faf6e43d6e2e9c7035466b9cfee0bf0c9f5169ded8e8b2bc4bc38"
           }
         ]
       },
@@ -1077,7 +1085,7 @@
           {
             "name": "just_select_theme.dart",
             "path": "components/select/just_select_theme.dart",
-            "checksum": "sha256:262e2b9eb3361467268330565dfa7ec4dfc6ee1fc999afe867261a79663710d7"
+            "checksum": "sha256:98bc95f98c3c7d3ac4c62608f9d6b44b01658a674a1240fd6e02d081ddae5106"
           },
           {
             "name": "just_select_style.dart",
@@ -1094,7 +1102,7 @@
           {
             "name": "just_select.dart",
             "path": "components/select/default/just_select.dart",
-            "checksum": "sha256:74013ea57ecbe928b3fe8d5450a28647295a0e86dbd79310a8c022cf84c65ea1"
+            "checksum": "sha256:cc3dd2f6568a990ca0bf8db3ded0252f84ba22d26b657cd12a2f6527769e03ba"
           }
         ]
       },
@@ -1126,14 +1134,14 @@
           {
             "name": "just_progress_theme.dart",
             "path": "components/progress/just_progress_theme.dart",
-            "checksum": "sha256:6c20b28590d5a532d92194b95e2965ef6c8ea4f29483c62581901693e4568d30"
+            "checksum": "sha256:baaf61049aa5cae809c5cf0d65aa2de1cd5c9692d31c802056366ed3917b0aae"
           }
         ],
         "default": [
           {
             "name": "just_progress.dart",
             "path": "components/progress/default/just_progress.dart",
-            "checksum": "sha256:5bf597a723d3b1fcc13e5b87ac6170d572f21558710a1389380b3722f654d1ff"
+            "checksum": "sha256:8bc8d341d50fb932b5b052e1825b9476f8737e4fc13cb92659c6c12ba1d52ed5"
           }
         ]
       },
@@ -1163,7 +1171,7 @@
           {
             "name": "just_accordion_theme.dart",
             "path": "components/accordion/just_accordion_theme.dart",
-            "checksum": "sha256:c0df579127a6c1ceb4245e89db4c09078c58fc5a783c21371b32b8876d39c311"
+            "checksum": "sha256:e18258ffd522342ff349116f8749c333ed6b771b8ad7b75d83666be50962e371"
           },
           {
             "name": "just_accordion_variants.dart",
@@ -1175,7 +1183,7 @@
           {
             "name": "just_accordion.dart",
             "path": "components/accordion/default/just_accordion.dart",
-            "checksum": "sha256:9b37253c3a176078784844464e3eb44ff0ea2e597e4c3209be451ab98b98c1c6"
+            "checksum": "sha256:0b2e0d138671d0e917fe424b5fba32dda0c4f6bc2507edc4243acdcad6f11a15"
           }
         ]
       },
@@ -1200,7 +1208,7 @@
           {
             "name": "just_toggle_theme.dart",
             "path": "components/toggle/just_toggle_theme.dart",
-            "checksum": "sha256:e15e4eec2e0737a8ca4f8cd9df8010c277860eb3b560fec3e073459ba08b1b7c"
+            "checksum": "sha256:a992a928542c4076a9d60b6780b5f1992b4187674121497d3e666bf1191616e0"
           },
           {
             "name": "just_toggle_variants.dart",
@@ -1217,12 +1225,12 @@
           {
             "name": "just_toggle.dart",
             "path": "components/toggle/default/just_toggle.dart",
-            "checksum": "sha256:3d85af9e3d8beabe44e7077b8a6295c642883f19aff2bcb86e3e52cf625be605"
+            "checksum": "sha256:bbfe58e5c3fba4191a207afbb8f030b422e035b05b010f2eee3bcdc8fde792b7"
           },
           {
             "name": "just_toggle_group.dart",
             "path": "components/toggle/default/just_toggle_group.dart",
-            "checksum": "sha256:21a17fb617a3462b62e09cb59e44445412eb5832b1d7eabaa607d7fc2b599eca"
+            "checksum": "sha256:f9ff8e817784501e2bf651a291d53cd8b867364ccc9f6ae43801462cc709d123"
           }
         ]
       },
@@ -1252,7 +1260,7 @@
           {
             "name": "just_table_theme.dart",
             "path": "components/table/just_table_theme.dart",
-            "checksum": "sha256:0bfb5051be3f7f12a2f16148f4ebde71929a19b9376c94a5f5d7a89d81229284"
+            "checksum": "sha256:ab2a40777aeb02b25d0b0bcf0f4b823a8568849a1dbafeef63a60647508a023d"
           },
           {
             "name": "just_table_style.dart",
@@ -1264,7 +1272,7 @@
           {
             "name": "just_table.dart",
             "path": "components/table/default/just_table.dart",
-            "checksum": "sha256:088ce9296f8074754f0f5115a0dbf12b8c6751b39c496d63cf31b2b9adc9c363"
+            "checksum": "sha256:a55716c5c428883dbab377b9da04a16a0929e12cc858561e6ad0163e88472808"
           }
         ]
       },
@@ -1292,7 +1300,7 @@
           {
             "name": "just_date_picker_variants.dart",
             "path": "components/date_picker/just_date_picker_variants.dart",
-            "checksum": "sha256:2be1df9f805b0d685f58b52ae974efb147d7f3864575093dff4be3355778a3c5"
+            "checksum": "sha256:864a7d7eaced87dcc11625d1aaf73aecd0c4a55937977fe12f6eb76aef9b0420"
           },
           {
             "name": "just_date_picker_style.dart",
@@ -1302,19 +1310,19 @@
           {
             "name": "just_date_picker_theme.dart",
             "path": "components/date_picker/just_date_picker_theme.dart",
-            "checksum": "sha256:e0f593c07da11119ae79ab275ae42ba06a786e6886895353cb0f649e61271b3d"
+            "checksum": "sha256:bdf66589f359b1b54c9e11deca2e71c74cd860597d1f15deb2f11782397195e8"
           }
         ],
         "default": [
           {
             "name": "just_date_picker.dart",
             "path": "components/date_picker/default/just_date_picker.dart",
-            "checksum": "sha256:29142aa1f9b6ff004cc49c2683e5591ff02d1cc1f3c427034c8b5356a59b14e6"
+            "checksum": "sha256:28fe158d04541ce4c6c9d5bce5e6bb152619423ee5df6d48baa822dfc2172161"
           },
           {
             "name": "_date_picker_calendar.dart",
             "path": "components/date_picker/default/_date_picker_calendar.dart",
-            "checksum": "sha256:0a2b77660c9ab92e7fb2da3c905ba5cbca3e2b6de9bc73d21540b5173991f6c6"
+            "checksum": "sha256:4a73648cccec5a456ef980829960d7544882d53ac946ae20a4de623bd0c59978"
           }
         ]
       },
@@ -1331,7 +1339,8 @@
       "hidden": false,
       "registryDependencies": [
         "date-picker",
-        "_shared_pressable"
+        "_shared_pressable",
+        "_shared_focus_indicator"
       ],
       "pubDependencies": {},
       "files": {
@@ -1339,7 +1348,7 @@
           {
             "name": "just_date_range_picker.dart",
             "path": "components/date_picker/default/just_date_range_picker.dart",
-            "checksum": "sha256:422bae938281be9eb18990bb13ab2ca973a3a65b80abaa1d80e351ffbc67e156"
+            "checksum": "sha256:4e7dd63140309a5807986380717b2a38b489b0593a62d47885f11532c004d40e"
           }
         ]
       },
@@ -1373,39 +1382,39 @@
           {
             "name": "just_time_picker_variants.dart",
             "path": "components/time_picker/just_time_picker_variants.dart",
-            "checksum": "sha256:3968612d83696c4bf8de9b5c79411f3b645544c672467d81538818c901aca5b2"
+            "checksum": "sha256:64e44d561063cee7cb5445cc168c5bcd867fd4168a65bd7b94895a4ad86c746c"
           },
           {
             "name": "just_time_picker_style.dart",
             "path": "components/time_picker/just_time_picker_style.dart",
-            "checksum": "sha256:c3772b4ffc7b718e004234f5ada6e4317a3a5bdcd9517c7bf4995a2119514cb8"
+            "checksum": "sha256:93c2ad3f2133cf88c143af6a337519227fd66494f878e2447634597377b8da12"
           },
           {
             "name": "just_time_picker_theme.dart",
             "path": "components/time_picker/just_time_picker_theme.dart",
-            "checksum": "sha256:8bce76196570eeff315b98c0ce9c702fc0e4adec7bd471bc6fd4856bb78c52e5"
+            "checksum": "sha256:1c6570640e9a7c2d56fb70623a2fd2e6edbbc9c195a2a4db76fa4b0c0be7e21b"
           }
         ],
         "default": [
           {
             "name": "just_time_picker.dart",
             "path": "components/time_picker/default/just_time_picker.dart",
-            "checksum": "sha256:80aaf878a7b8944160e0c5da1923b31c4ab87e8dbdd93fd1ce566ae0f417a67d"
+            "checksum": "sha256:2ef3787e9cdb083f5b89b5b424c3959d184417680082856b7415a334d5f776b1"
           },
           {
             "name": "_time_picker_dial.dart",
             "path": "components/time_picker/default/_time_picker_dial.dart",
-            "checksum": "sha256:fb0856e7bae57ff9f852865454bac93ca6aed34017e70f42c702687cf420187c"
+            "checksum": "sha256:5a9072fbb02c93aa66faf4889876a91291ae5a146445693be4eb9457b741f95c"
           },
           {
             "name": "_time_picker_spinner.dart",
             "path": "components/time_picker/default/_time_picker_spinner.dart",
-            "checksum": "sha256:218adadadeaeeb03605048dd32f8591bfd2c77ea0903af744667b8a831f043f8"
+            "checksum": "sha256:ba97aa86cb66616501c0ce4c2b94434876d5072cd1e25ad6c321d5f97ee33b29"
           },
           {
             "name": "_time_picker_input.dart",
             "path": "components/time_picker/default/_time_picker_input.dart",
-            "checksum": "sha256:6dcf5a7c33b6c3c35069937c7efbe955fc509b1d03c2ff30b3c3c5dab1db8ba1"
+            "checksum": "sha256:eafe876f4fd3a5142d6726b84a25a6d5ec6ab29c4d9e924746ba9f90e0825d67"
           }
         ]
       },

@@ -1,8 +1,11 @@
 import 'dart:async' show scheduleMicrotask;
 import 'dart:ui' show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
 
-import 'package:flutter/material.dart' show Material, MaterialApp, MaterialType;
+import 'package:material_ui/material_ui.dart'
+    show Material, MaterialApp, MaterialType;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
@@ -35,27 +38,103 @@ class const ViewHost({
 }
 
 class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
-  ViewConfig? _config;
+  // Share pointer/keyboard modality across sibling views so clicks behave
+  // like CSS :focus-visible instead of Flutter desktop's traditional default.
+  static int _activeHosts = 0;
+  static bool _isModifierKey(LogicalKeyboardKey key) =>
+      key == .shift ||
+      key == .shiftLeft ||
+      key == .shiftRight ||
+      key == .control ||
+      key == .controlLeft ||
+      key == .controlRight ||
+      key == .alt ||
+      key == .altLeft ||
+      key == .altRight ||
+      key == .meta ||
+      key == .metaLeft ||
+      key == .metaRight ||
+      key == .capsLock;
+
+  static bool _onHardwareKey(KeyEvent event) {
+    if (event is KeyDownEvent && !_isModifierKey(event.logicalKey)) {
+      FocusManager.instance.highlightStrategy = .alwaysTraditional;
+    }
+    return false;
+  }
+
+  static void _onPointerInteraction() {
+    FocusManager.instance.highlightStrategy = .alwaysTouch;
+  }
+
+  final ValueNotifier<ViewConfig?> _config = ValueNotifier<ViewConfig?>(null);
+  bool _receivedUserFocus = false;
 
   @override
   void initState() {
     super.initState();
+    if (_activeHosts == 0) {
+      FocusManager.instance.highlightStrategy = .alwaysTouch;
+      HardwareKeyboard.instance.addHandler(_onHardwareKey);
+    }
+    _activeHosts++;
     WidgetsBinding.instance.addObserver(this);
-    _config =
+    final FocusNode? currentFocus = FocusManager.instance.primaryFocus;
+    final FocusNode? priorFocus =
+        currentFocus != null &&
+            currentFocus is! FocusScopeNode &&
+            !currentFocus.skipTraversal
+        ? currentFocus
+        : null;
+    _config.value =
         ViewConfig.parse(bridgePlatform.initialConfig(widget.viewId)) ??
         widget.fallbackConfig;
     // The controller goes out once, after the first frame, so the page
     // swaps its fallback only when the view has painted.
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _config != null) {
+      if (!mounted) return;
+      _restoreFocusIfStolenOnMount(priorFocus);
+      if (_config.value != null) {
         bridgePlatform.announce(widget.viewId, _update);
       }
     });
   }
 
+  /// Restores [priorFocus] when Navigator's hardcoded startup autofocus
+  /// grabbed focus while this view mounted without user interaction, or parks
+  /// focus on [FocusManager.rootScope] so Tab on the host page is not caught.
+  void _restoreFocusIfStolenOnMount(FocusNode? priorFocus) {
+    if (_receivedUserFocus) return;
+    // Flush Navigator's pending startup autofocus before checking who holds
+    // primary focus; it otherwise runs in a microtask after this callback.
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    final FocusNode? active = FocusManager.instance.primaryFocus;
+    final FocusScopeNode view = FocusScope.of(context);
+    final bool stolenByStartup =
+        active != null &&
+        active.ancestors.contains(view) &&
+        (active is FocusScopeNode || active.skipTraversal);
+    if (!stolenByStartup) return;
+    if (priorFocus != null &&
+        priorFocus.canRequestFocus &&
+        priorFocus.context != null) {
+      priorFocus.requestFocus();
+    } else {
+      // Park focus the same way Flutter does on ViewFocusState.unfocused so
+      // NextFocusAction does not swallow Tab from host-page elements.
+      FocusManager.instance.rootScope.requestScopeFocus();
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _activeHosts--;
+    if (_activeHosts == 0) {
+      HardwareKeyboard.instance.removeHandler(_onHardwareKey);
+      FocusManager.instance.highlightStrategy = .automatic;
+    }
+    _config.dispose();
     super.dispose();
   }
 
@@ -74,7 +153,11 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
         event.state != ViewFocusState.focused) {
       return;
     }
-    scheduleMicrotask(() => _focusEdge(event.direction));
+    _receivedUserFocus = true;
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      _focusEdge(event.direction);
+    });
   }
 
   void _focusEdge(ViewFocusDirection direction) {
@@ -84,6 +167,7 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
     final bool onControl =
         primary != null &&
         primary is! FocusScopeNode &&
+        !primary.skipTraversal &&
         primary.ancestors.contains(view);
     if (onControl) return;
     // Tree order is the scenes' Tab order: they use the default reading
@@ -96,52 +180,81 @@ class _ViewHostState extends State<ViewHost> with WidgetsBindingObserver {
   }
 
   Future<void> _update(Object? patch) {
-    final ViewConfig? current = _config;
+    final ViewConfig? current = _config.value;
     if (!mounted || current == null) return Future<void>.value();
-    setState(() => _config = current.merge(patch));
+    setState(() => _config.value = current.merge(patch));
     return SchedulerBinding.instance.endOfFrame;
   }
 
   @override
   Widget build(BuildContext context) {
-    final ViewConfig? config = _config;
+    final ViewConfig? config = _config.value;
     final SceneBuilder? scene = config == null
         ? null
         : sceneRegistry[config.scene];
     if (config == null || scene == null) return const SizedBox.shrink();
     final JustThemeData theme = InkPaperTheme.build(config.preset, config.mode);
-    return JustThemeProvider(
-      lightTheme: theme,
-      darkTheme: theme,
-      initialThemeMode: .light,
-      transitionDuration: Duration.zero,
-      child: MaterialApp(
-        title: null,
-        debugShowCheckedModeBanner: false,
-        // The page awaits update() until the frame shows the new theme, so
-        // the switch must not animate (the docs crossfade covers it).
-        themeAnimationDuration: Duration.zero,
-        theme: theme.toThemeData(
-          additionalExtensions: inkPaperExtensions(
-            config.preset,
-            InkPaperTheme.roles(config.mode),
-          ),
-        ),
-        // Transparent Material gives text its default style (no debug
-        // underline) and lets the docs stage show through.
-        home: Material(
-          type: MaterialType.transparency,
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Builder(
-              builder: (BuildContext context) => scene(
-                context,
-                SceneContext(
-                  strings: KitStrings(values: config.strings),
-                  props: config.props,
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) {
+        _receivedUserFocus = true;
+        _onPointerInteraction();
+      },
+      child: JustThemeProvider(
+        lightTheme: theme,
+        darkTheme: theme,
+        initialThemeMode: .light,
+        transitionDuration: .zero,
+        child: MaterialApp(
+          title: null,
+          debugShowCheckedModeBanner: false,
+          // The page awaits update() until the frame shows the new theme, so
+          // the switch must not animate (the docs crossfade covers it).
+          themeAnimationDuration: .zero,
+          theme: theme.toThemeData(additionalExtensions: inkPaperExtensions()),
+          // Transparent Material gives text its default style (no debug
+          // underline) and lets the docs stage show through. Use an explicit
+          // initial route with requestFocus: false so mounting a sibling view
+          // never steals global primary focus from an already-focused control
+          // in another view (Route.didAdd otherwise calls scope.requestFocus()).
+          onGenerateRoute: (RouteSettings settings) => PageRouteBuilder<void>(
+            settings: settings,
+            requestFocus: false,
+            transitionDuration: .zero,
+            reverseTransitionDuration: .zero,
+            pageBuilder:
+                (
+                  BuildContext context,
+                  Animation<double> animation,
+                  Animation<double> secondaryAnimation,
+                ) => Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    // Keep outer FocusIndicator strokes (up to 3.5px) inside the canvas.
+                    padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ValueListenableBuilder<ViewConfig?>(
+                        valueListenable: _config,
+                        builder: (BuildContext context, ViewConfig? active, _) {
+                          final SceneBuilder? activeScene = active == null
+                              ? null
+                              : sceneRegistry[active.scene];
+                          if (active == null || activeScene == null) {
+                            return const SizedBox.shrink();
+                          }
+                          return activeScene(
+                            context,
+                            SceneContext(
+                              strings: KitStrings(values: active.strings),
+                              props: active.props,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
           ),
         ),
       ),

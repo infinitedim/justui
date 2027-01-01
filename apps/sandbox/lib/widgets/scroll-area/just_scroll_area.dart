@@ -1,10 +1,9 @@
-// justui-meta: registry=cc097b57e1d2ff742041429b7c6d5431dbab9908637c5d8595bdd780ab9b024d local=f36e69ff6d7d5d4602295dcc3745b2ba9100e39eec2e044c82796dfbd2172b71
+// justui-meta: registry=447f2142795cac24f78771a37a08b97fb821fc04bc70d6c01d6de102e3acd5fe local=cf1bd33e296c90b5410da2d7611213f0f14e6ea0fc5af7aa1fc0f486f6ca1bdd
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -91,7 +90,7 @@ class JustScrollArea extends StatefulWidget {
   /// Set explicitly to `true` or `false` to override auto-detection.
   final bool? smoothScroll;
 
-  /// The lerp interpolation factor controlling scroll smoothness (0.01–1.0).
+  /// The lerp interpolation factor controlling scroll smoothness (0.01-1.0).
   ///
   /// Lower values produce smoother, more cinematic scrolling with longer deceleration.
   /// Higher values produce snappier, more responsive scrolling.
@@ -113,6 +112,15 @@ class JustScrollArea extends StatefulWidget {
   ///
   /// Defaults to `1.0`.
   final double touchMultiplier;
+
+  /// Optional accessibility label announced for the scrollable region.
+  final String? semanticsLabel;
+
+  /// Whether the scrollbar thumb should always remain visible.
+  final bool? thumbVisibility;
+
+  /// Whether the scrollbar track should always remain visible.
+  final bool? trackVisibility;
 
   /// Creates a [JustScrollArea].
   const JustScrollArea({
@@ -140,6 +148,9 @@ class JustScrollArea extends StatefulWidget {
     this.lerpFactor = 0.10,
     this.wheelMultiplier = 1.0,
     this.touchMultiplier = 1.0,
+    this.semanticsLabel,
+    this.thumbVisibility,
+    this.trackVisibility,
   });
 
   @override
@@ -150,6 +161,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
     with SingleTickerProviderStateMixin {
   late final ScrollController _internalController;
   late final FocusNode _focusNode;
+  final ValueNotifier<bool> _isFocusVisible = ValueNotifier<bool>(false);
   final ValueNotifier<double> _topFadeOpacity = ValueNotifier<double>(0.0);
   final ValueNotifier<double> _bottomFadeOpacity = ValueNotifier<double>(0.0);
   final ValueNotifier<bool> _showScrollToTop = ValueNotifier<bool>(false);
@@ -160,7 +172,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
   double _targetOffset = 0.0;
   double _currentOffset = 0.0;
   bool _isSmoothing = false;
-  Duration _lastTickTime = Duration.zero;
+  Duration _lastTickTime = .zero;
   bool _isDragging = false;
 
   // --- Multi-Device Physics State ---
@@ -179,8 +191,8 @@ class _JustScrollAreaState extends State<JustScrollArea>
   bool get _isSmoothEnabled {
     if (widget.smoothScroll != null) return widget.smoothScroll!;
 
-    final JustScrollAreaTheme? globalTheme = Theme.of(context)
-        .extension<JustScrollAreaTheme>();
+    final JustScrollAreaTheme? globalTheme = context
+        .justThemeExtension<JustScrollAreaTheme>();
     final bool? themeSetting =
         widget.style?.smoothScroll ?? globalTheme?.style?.smoothScroll;
     if (themeSetting != null) return themeSetting;
@@ -212,6 +224,9 @@ class _JustScrollAreaState extends State<JustScrollArea>
     super.initState();
     _internalController = ScrollController();
     _focusNode = FocusNode();
+    _focusNode.addListener(_onFocusChanged);
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
+    _updateFocusVisible();
     _smoothTicker = createTicker(_onSmoothTick);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -222,14 +237,31 @@ class _JustScrollAreaState extends State<JustScrollArea>
 
   @override
   void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    _focusNode.removeListener(_onFocusChanged);
     _stopSmoothing();
     _smoothTicker.dispose();
     _internalController.dispose();
     _focusNode.dispose();
+    _isFocusVisible.dispose();
     _topFadeOpacity.dispose();
     _bottomFadeOpacity.dispose();
     _showScrollToTop.dispose();
     super.dispose();
+  }
+
+  void _onFocusChanged() {
+    _updateFocusVisible();
+  }
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) {
+    _updateFocusVisible();
+  }
+
+  void _updateFocusVisible() {
+    _isFocusVisible.value =
+        _focusNode.hasFocus &&
+        FocusManager.instance.highlightMode == .traditional;
   }
 
   /// Synchronizes the internal lerp offsets with the actual scroll controller position.
@@ -246,7 +278,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
   void _startSmoothing() {
     if (_isSmoothing) return;
     _isSmoothing = true;
-    _lastTickTime = Duration.zero;
+    _lastTickTime = .zero;
     _smoothTicker.start();
   }
 
@@ -254,14 +286,14 @@ class _JustScrollAreaState extends State<JustScrollArea>
     if (!_isSmoothing) return;
     _isSmoothing = false;
     _smoothTicker.stop();
-    _lastTickTime = Duration.zero;
+    _lastTickTime = .zero;
   }
 
   /// Per-frame tick callback for the smooth scroll engine.
   ///
   /// Implements frame-rate independent exponential interpolation:
-  /// α(Δt) = 1 − (1 − lerp)^(60·Δt)
-  /// current += (target − current) × α
+  /// alpha(dt) = 1 - (1 - lerp)^(60*dt)
+  /// current += (target - current) * alpha
   void _onSmoothTick(Duration elapsed) {
     if (!_resolvedController.hasClients) {
       _stopSmoothing();
@@ -269,7 +301,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
     }
 
     // Calculate frame-rate independent delta time (seconds)
-    final double dt = _lastTickTime == Duration.zero
+    final double dt = _lastTickTime == .zero
         ? 1.0 /
               60.0 // Assume 60fps for the very first frame
         : (elapsed - _lastTickTime).inMicroseconds / 1000000.0;
@@ -353,6 +385,22 @@ class _JustScrollAreaState extends State<JustScrollArea>
     final double delta =
         rawDelta * _resolvedWheelMultiplier * impulseMultiplier;
 
+    // Respect reduced motion: jump directly to the clamped offset instead of
+    // running the multi-frame smooth lerp ticker.
+    final bool isReducedMotion =
+        context.readTheme().animations.resolve(context).fast == .zero;
+    if (isReducedMotion) {
+      final double clamped = (_resolvedController.offset + delta).clamp(
+        0.0,
+        maxScroll,
+      );
+      _stopSmoothing();
+      _currentOffset = clamped;
+      _targetOffset = clamped;
+      _resolvedController.jumpTo(clamped);
+      return;
+    }
+
     // Accumulate target offset with elastic overscroll allowance (+/- 60px)
     const double overscrollLimit = 60.0;
     _targetOffset = (_targetOffset + delta).clamp(
@@ -376,8 +424,8 @@ class _JustScrollAreaState extends State<JustScrollArea>
     final double maxScroll = metrics.maxScrollExtent;
 
     // Resolve theme variables
-    final JustScrollAreaTheme? globalTheme = Theme.of(context)
-        .extension<JustScrollAreaTheme>();
+    final JustScrollAreaTheme? globalTheme = context
+        .justThemeExtension<JustScrollAreaTheme>();
     final JustScrollAreaStyle? themeStyle = globalTheme?.style;
     final double resolvedFadeHeight =
         widget.style?.fadeHeight ?? themeStyle?.fadeHeight ?? 24.0;
@@ -460,60 +508,51 @@ class _JustScrollAreaState extends State<JustScrollArea>
   // --- Keyboard Handling ---
   // ==========================================
 
-  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return .ignored;
-    if (!_resolvedController.hasClients) return .ignored;
+  double? _resolveKeyTargetOffset(
+    LogicalKeyboardKey key,
+    double baseOffset,
+    double maxScroll,
+    double viewportDimension,
+  ) {
+    if (key == .home) return 0.0;
+    if (key == .end) return maxScroll;
+    if (key == .pageDown) {
+      return (baseOffset + viewportDimension).clamp(0.0, maxScroll);
+    }
+    if (key == .pageUp) {
+      return (baseOffset - viewportDimension).clamp(0.0, maxScroll);
+    }
 
-    final double maxScroll = _resolvedController.position.maxScrollExtent;
-    final double viewportDimension =
-        _resolvedController.position.viewportDimension;
-
-    // Use target offset as baseline when smooth is active (to stack keyboard
-    // inputs on top of an in-flight smooth scroll), otherwise use actual offset.
-    final double baseOffset = _isSmoothEnabled
-        ? _targetOffset
-        : _resolvedController.offset;
-
-    double targetOffset = baseOffset;
-    final bool isVertical = widget.direction == .vertical;
-
-    if (isVertical) {
-      if (event.logicalKey == .arrowDown) {
-        targetOffset = (baseOffset + widget.keyboardScrollStep).clamp(
-          0.0,
-          maxScroll,
-        );
-      } else if (event.logicalKey == .arrowUp) {
-        targetOffset = (baseOffset - widget.keyboardScrollStep).clamp(
-          0.0,
-          maxScroll,
-        );
-      } else if (event.logicalKey == .pageDown) {
-        targetOffset = (baseOffset + viewportDimension).clamp(0.0, maxScroll);
-      } else if (event.logicalKey == .pageUp) {
-        targetOffset = (baseOffset - viewportDimension).clamp(0.0, maxScroll);
-      } else {
-        return .ignored;
+    if (widget.direction == .vertical) {
+      if (key == .arrowDown) {
+        return (baseOffset + widget.keyboardScrollStep).clamp(0.0, maxScroll);
+      }
+      if (key == .arrowUp) {
+        return (baseOffset - widget.keyboardScrollStep).clamp(0.0, maxScroll);
       }
     } else {
-      // Horizontal scrolling keys
-      if (event.logicalKey == .arrowRight) {
-        targetOffset = (baseOffset + widget.keyboardScrollStep).clamp(
-          0.0,
-          maxScroll,
-        );
-      } else if (event.logicalKey == .arrowLeft) {
-        targetOffset = (baseOffset - widget.keyboardScrollStep).clamp(
-          0.0,
-          maxScroll,
-        );
-      } else if (event.logicalKey == .pageDown) {
-        targetOffset = (baseOffset + viewportDimension).clamp(0.0, maxScroll);
-      } else if (event.logicalKey == .pageUp) {
-        targetOffset = (baseOffset - viewportDimension).clamp(0.0, maxScroll);
-      } else {
-        return .ignored;
+      if (key == .arrowRight) {
+        return (baseOffset + widget.keyboardScrollStep).clamp(0.0, maxScroll);
       }
+      if (key == .arrowLeft) {
+        return (baseOffset - widget.keyboardScrollStep).clamp(0.0, maxScroll);
+      }
+    }
+    return null;
+  }
+
+  void _scrollToOffset(
+    double targetOffset, {
+    required JustMotionProfile animations,
+    required Duration duration,
+  }) {
+    if (!_resolvedController.hasClients) return;
+    if (animations.fast == .zero) {
+      _stopSmoothing();
+      _currentOffset = targetOffset;
+      _targetOffset = targetOffset;
+      _resolvedController.jumpTo(targetOffset);
+      return;
     }
 
     if (_isSmoothEnabled) {
@@ -521,16 +560,45 @@ class _JustScrollAreaState extends State<JustScrollArea>
       _targetOffset = targetOffset;
       _startSmoothing();
     } else {
-      final JustMotionProfile animations = JustThemeProvider.of(
-        context,
-        aspect: .animations,
-      ).theme.animations;
       _resolvedController.animateTo(
         targetOffset,
-        duration: animations.fast,
+        duration: duration,
         curve: animations.defaultCurve,
       );
     }
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return .ignored;
+    if (!_resolvedController.hasClients) return .ignored;
+
+    final JustMotionProfile animations = context.readTheme().animations.resolve(
+      context,
+    );
+    final bool isReducedMotion = animations.fast == .zero;
+    final double maxScroll = _resolvedController.position.maxScrollExtent;
+    final double viewportDimension =
+        _resolvedController.position.viewportDimension;
+
+    // Use target offset as baseline when smooth is active (to stack keyboard
+    // inputs on top of an in-flight smooth scroll), otherwise use actual offset.
+    final double baseOffset = _isSmoothEnabled && !isReducedMotion
+        ? _targetOffset
+        : _resolvedController.offset;
+
+    final double? targetOffset = _resolveKeyTargetOffset(
+      event.logicalKey,
+      baseOffset,
+      maxScroll,
+      viewportDimension,
+    );
+    if (targetOffset == null) return .ignored;
+
+    _scrollToOffset(
+      targetOffset,
+      animations: animations,
+      duration: animations.fast,
+    );
 
     return .handled;
   }
@@ -541,37 +609,31 @@ class _JustScrollAreaState extends State<JustScrollArea>
 
   @override
   Widget build(BuildContext context) {
-    final JustColorScheme colors = JustThemeProvider.of(
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustMotionProfile animations = context.justAnimations.resolve(
       context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustShadowScheme shadows = JustThemeProvider.of(
-      context,
-      aspect: .shadows,
-    ).theme.shadows;
-    final JustMotionProfile animations = JustThemeProvider.of(
-      context,
-      aspect: .animations,
-    ).theme.animations;
+    );
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
-    final JustScrollAreaTheme? globalTheme = Theme.of(context)
-        .extension<JustScrollAreaTheme>();
+    final JustScrollAreaTheme? globalTheme = context
+        .justThemeExtension<JustScrollAreaTheme>();
     final JustScrollAreaStyle? themeStyle = globalTheme?.style;
 
     // Resolve spacing/colors configurations
     final Color resolvedFadeColor =
-        widget.style?.fadeColor ?? themeStyle?.fadeColor ?? colors.background;
+        widget.style?.fadeColor ?? themeStyle?.fadeColor ?? colors.canvas;
+    // Keep the hue at the transparent end so the overlay fades without a dark seam.
+    final Color fadeEndColor = resolvedFadeColor.withValues(alpha: 0.0);
     final double resolvedFadeHeight =
         widget.style?.fadeHeight ?? themeStyle?.fadeHeight ?? 24.0;
 
     final Color scrollbarThumbColor =
         widget.style?.scrollbarThumbColor ??
         themeStyle?.scrollbarThumbColor ??
-        colors.textSecondary.withValues(alpha: 0.3);
+        colors.borderControl;
     final Color scrollbarTrackColor =
         widget.style?.scrollbarTrackColor ??
         themeStyle?.scrollbarTrackColor ??
@@ -580,21 +642,41 @@ class _JustScrollAreaState extends State<JustScrollArea>
         widget.style?.scrollbarThickness ??
         themeStyle?.scrollbarThickness ??
         6.0;
-    final JustPresetTokens presetTokens = JustThemeProvider.of(context)
-        .theme
-        .presetTokens;
-    final Radius scrollbarRadius = presetTokens.showsDefaultBorder
-        ? Radius.zero
+    final BorderRadius presetRadius = presetTokens.resolveBorderRadius(radius);
+    final bool squareCorners = presetRadius == .zero;
+    final Radius scrollbarRadius = squareCorners
+        ? .zero
         : (widget.style?.scrollbarRadius ??
               themeStyle?.scrollbarRadius ??
               const .circular(3.0));
+    final Radius? resolvedTrackRadius = squareCorners
+        ? .zero
+        : (widget.style?.scrollbarTrackRadius ??
+              themeStyle?.scrollbarTrackRadius);
 
     final EdgeInsets resolvedScrollbarPadding =
-        widget.style?.scrollbarPadding ??
-        themeStyle?.scrollbarPadding ??
-        EdgeInsets.zero;
+        widget.style?.scrollbarPadding ?? themeStyle?.scrollbarPadding ?? .zero;
     final double resolvedScrollbarMargin =
         widget.style?.scrollbarMargin ?? themeStyle?.scrollbarMargin ?? 0.0;
+    final double resolvedCrossAxisMargin =
+        widget.style?.scrollbarCrossAxisMargin ??
+        themeStyle?.scrollbarCrossAxisMargin ??
+        0.0;
+    final bool resolvedThumbVisibility =
+        widget.thumbVisibility ??
+        widget.style?.thumbVisibility ??
+        themeStyle?.thumbVisibility ??
+        false;
+    final bool resolvedTrackVisibility =
+        resolvedThumbVisibility &&
+        (widget.trackVisibility ??
+            widget.style?.trackVisibility ??
+            themeStyle?.trackVisibility ??
+            false);
+    final BorderRadius resolvedFocusRadius =
+        widget.style?.focusBorderRadius ??
+        themeStyle?.focusBorderRadius ??
+        presetRadius;
 
     final bool smoothEnabled = _isSmoothEnabled;
 
@@ -614,7 +696,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
     // Wrap with Listener to intercept pointer signal events (mouse wheel/trackpad)
     if (smoothEnabled) {
       scrollView = Listener(
-        behavior: HitTestBehavior.opaque,
+        behavior: .opaque,
         onPointerSignal: _handlePointerSignal,
         child: scrollView,
       );
@@ -624,12 +706,17 @@ class _JustScrollAreaState extends State<JustScrollArea>
     if (widget.showScrollbar) {
       scrollView = RawScrollbar(
         controller: _resolvedController,
+        thumbVisibility: resolvedThumbVisibility,
+        trackVisibility: resolvedTrackVisibility,
         thumbColor: scrollbarThumbColor,
         trackColor: scrollbarTrackColor,
+        trackBorderColor: const Color(0x00000000),
         thickness: scrollbarThickness,
         radius: scrollbarRadius,
+        trackRadius: resolvedTrackRadius,
         padding: resolvedScrollbarPadding,
         mainAxisMargin: resolvedScrollbarMargin,
+        crossAxisMargin: resolvedCrossAxisMargin,
         child: scrollView,
       );
     }
@@ -666,10 +753,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
                             end: widget.direction == .vertical
                                 ? .bottomCenter
                                 : .centerRight,
-                            colors: <Color>[
-                              resolvedFadeColor,
-                              resolvedFadeColor.withValues(alpha: 0.0),
-                            ],
+                            colors: <Color>[resolvedFadeColor, fadeEndColor],
                           ),
                         ),
                       ),
@@ -704,10 +788,7 @@ class _JustScrollAreaState extends State<JustScrollArea>
                             end: widget.direction == .vertical
                                 ? .topCenter
                                 : .centerLeft,
-                            colors: <Color>[
-                              resolvedFadeColor,
-                              resolvedFadeColor.withValues(alpha: 0.0),
-                            ],
+                            colors: <Color>[resolvedFadeColor, fadeEndColor],
                           ),
                         ),
                       ),
@@ -789,6 +870,10 @@ class _JustScrollAreaState extends State<JustScrollArea>
 
     // Layer Scroll-to-Top Float Button
     if (widget.scrollToTopButton) {
+      final Border buttonBorder = .all(
+        color: presetTokens.resolveControlBorderColor(colors),
+        width: presetTokens.containerBorderWidth,
+      );
       result = Stack(
         children: <Widget>[
           result,
@@ -835,17 +920,15 @@ class _JustScrollAreaState extends State<JustScrollArea>
                             child: JustPressable(
                               enabled: visible,
                               onTap: () {
-                                if (_isSmoothEnabled) {
-                                  // Route through smooth engine for consistent feel
-                                  _targetOffset = 0.0;
-                                  _startSmoothing();
-                                } else {
-                                  _resolvedController.animateTo(
-                                    0.0,
-                                    duration: animations.normal,
-                                    curve: animations.defaultCurve,
-                                  );
-                                }
+                                final JustMotionProfile resolvedAnimations =
+                                    context.readTheme().animations.resolve(
+                                      context,
+                                    );
+                                _scrollToOffset(
+                                  0.0,
+                                  animations: resolvedAnimations,
+                                  duration: resolvedAnimations.normal,
+                                );
                               },
                               builder:
                                   (
@@ -860,17 +943,12 @@ class _JustScrollAreaState extends State<JustScrollArea>
                                         height: 40.0,
                                         decoration: BoxDecoration(
                                           color: state.isPressed
-                                              ? colors.borderDefault
+                                              ? colors.selection
                                               : (state.isHovered
-                                                    ? colors.background
-                                                    : colors.card),
+                                                    ? colors.hoverFill
+                                                    : colors.surface),
                                           shape: .circle,
-                                          border: .all(
-                                            color: state.isFocused
-                                                ? colors.borderFocus
-                                                : colors.borderDefault,
-                                            width: state.isFocused ? 2.0 : 1.0,
-                                          ),
+                                          border: buttonBorder,
                                           boxShadow: shadows.md,
                                         ),
                                         child: Center(
@@ -902,12 +980,26 @@ class _JustScrollAreaState extends State<JustScrollArea>
       );
     }
 
-    return Focus(
-      focusNode: _focusNode,
-      onKeyEvent: _handleKeyEvent,
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _handleScrollNotification,
-        child: RepaintBoundary(child: result),
+    return Semantics(
+      container: true,
+      label: widget.semanticsLabel,
+      child: Focus(
+        focusNode: _focusNode,
+        onKeyEvent: _handleKeyEvent,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _isFocusVisible,
+          builder: (BuildContext context, bool isFocusVisible, Widget? child) {
+            return FocusIndicator(
+              isFocused: isFocusVisible,
+              borderRadius: resolvedFocusRadius,
+              child: child!,
+            );
+          },
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _handleScrollNotification,
+            child: RepaintBoundary(child: result),
+          ),
+        ),
       ),
     );
   }

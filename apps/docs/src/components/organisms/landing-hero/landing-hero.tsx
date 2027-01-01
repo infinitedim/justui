@@ -1,12 +1,12 @@
 import { RunnerShelf } from '@/components/molecules/runner-shelf';
 import { InstallCommand } from '@/components/organisms/install-command';
 import { RunnerBox } from '@/components/organisms/runner-box';
-import { cn } from '@/lib/cn';
-import { formatMessage } from '@/lib/format-message';
-import { getKitDictionary } from '@/lib/kit-translations';
-import { getLandingDictionary } from '@/lib/landing-translations';
-import { PART_COUNT } from '@/lib/parts';
-import { getSiteDictionary } from '@/lib/site-translations';
+import { cn } from '@/lib/helpers/cn';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
+import { PART_COUNT } from '@/lib/constants/parts';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import type { LandingHeroProps } from './landing-hero.types';
 
 /**
@@ -32,7 +32,7 @@ export function LandingHero({ lang }: LandingHeroProps) {
         {t.heroTitle}
       </h1>
       <div className="mt-[clamp(28px,3vw,40px)] flex flex-wrap items-start gap-x-14 gap-y-12">
-        <div className="flex max-w-140 min-w-0 flex-[1_1_380px] flex-col gap-8">
+        <div className="flex max-w-160 min-w-0 flex-[1_1_380px] flex-col gap-8">
           <p className="text-ip-text-secondary text-lg leading-[1.6] text-pretty">
             {t.heroDescription}
           </p>

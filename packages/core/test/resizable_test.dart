@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
@@ -12,7 +12,7 @@ Widget buildTestApp(
   return MaterialApp(
     theme: materialTheme,
     home: JustThemeProvider(
-      lightTheme: theme ?? JustThemeData.light,
+      lightTheme: theme ?? .light,
       child: Scaffold(body: child),
     ),
   );
@@ -124,9 +124,9 @@ void main() {
       const double availableSpace = 1000.0;
       final List<double> fractions = <double>[1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0];
       final List<JustResizablePanel> panels = <JustResizablePanel>[
-        const JustResizablePanel(child: SizedBox()),
-        const JustResizablePanel(child: SizedBox()),
-        const JustResizablePanel(child: SizedBox()),
+        const JustResizablePanel(child: SizedBox.shrink()),
+        const JustResizablePanel(child: SizedBox.shrink()),
+        const JustResizablePanel(child: SizedBox.shrink()),
       ];
       final List<double> output = List<double>.filled(3, 0.0);
 
@@ -147,8 +147,8 @@ void main() {
       const double availableSpace = 500.0;
       final List<double> fractions = <double>[0.1, 0.9];
       final List<JustResizablePanel> panels = <JustResizablePanel>[
-        const JustResizablePanel(minSize: 150.0, child: SizedBox()),
-        const JustResizablePanel(child: SizedBox()),
+        const JustResizablePanel(minSize: 150.0, child: SizedBox.shrink()),
+        const JustResizablePanel(child: SizedBox.shrink()),
       ];
       final List<double> output = List<double>.filled(2, 0.0);
 
@@ -171,8 +171,8 @@ void main() {
       const double availableSpace = 500.0;
       final List<double> fractions = <double>[0.8, 0.2];
       final List<JustResizablePanel> panels = <JustResizablePanel>[
-        const JustResizablePanel(maxSize: 200.0, child: SizedBox()),
-        const JustResizablePanel(child: SizedBox()),
+        const JustResizablePanel(maxSize: 200.0, child: SizedBox.shrink()),
+        const JustResizablePanel(child: SizedBox.shrink()),
       ];
       final List<double> output = List<double>.filled(2, 0.0);
 
@@ -191,8 +191,8 @@ void main() {
       const double availableSpace = 600.0;
       final List<double> fractions = <double>[0.0, 1.0];
       final List<JustResizablePanel> panels = <JustResizablePanel>[
-        const JustResizablePanel(collapsible: true, child: SizedBox()),
-        const JustResizablePanel(child: SizedBox()),
+        const JustResizablePanel(collapsible: true, child: SizedBox.shrink()),
+        const JustResizablePanel(child: SizedBox.shrink()),
       ];
       final List<double> output = List<double>.filled(2, 0.0);
 
@@ -213,9 +213,9 @@ void main() {
       const double availableSpace = 1000.0;
       final List<double> currentFractions = <double>[0.2, 0.5, 0.3];
       final List<JustResizablePanel> panels = <JustResizablePanel>[
-        const JustResizablePanel(child: SizedBox()),
-        const JustResizablePanel(child: SizedBox()),
-        const JustResizablePanel(child: SizedBox()),
+        const JustResizablePanel(child: SizedBox.shrink()),
+        const JustResizablePanel(child: SizedBox.shrink()),
+        const JustResizablePanel(child: SizedBox.shrink()),
       ];
       final List<double> output = List<double>.filled(3, 0.0);
 
@@ -244,8 +244,8 @@ void main() {
         const double availableSpace = 1000.0;
         final List<double> currentFractions = <double>[0.5, 0.5];
         final List<JustResizablePanel> panels = <JustResizablePanel>[
-          const JustResizablePanel(resizable: false, child: SizedBox()),
-          const JustResizablePanel(child: SizedBox()),
+          const JustResizablePanel(resizable: false, child: SizedBox.shrink()),
+          const JustResizablePanel(child: SizedBox.shrink()),
         ];
         final List<double> output = List<double>.filled(2, 0.0);
 
@@ -271,11 +271,11 @@ void main() {
         const JustResizablePanel(
           snapPoints: <double>[0.90],
           snapThreshold: 0.05,
-          child: SizedBox(),
+          child: SizedBox.shrink(),
         ),
         const JustResizablePanel(
           minSize: 200.0, // minFraction = 0.20!
-          child: SizedBox(),
+          child: SizedBox.shrink(),
         ),
       ];
       final List<double> output = List<double>.filled(2, 0.0);
@@ -304,9 +304,9 @@ void main() {
           minSize: 100.0, // 0.10
           collapsible: true,
           collapseThreshold: 50.0, // 0.05
-          child: SizedBox(),
+          child: SizedBox.shrink(),
         ),
-        const JustResizablePanel(child: SizedBox()),
+        const JustResizablePanel(child: SizedBox.shrink()),
       ];
       final List<double> output = List<double>.filled(2, 0.0);
 
@@ -332,9 +332,9 @@ void main() {
           minSize: 100.0, // 0.10
           collapsible: true,
           collapseThreshold: 50.0, // 0.05
-          child: SizedBox(),
+          child: SizedBox.shrink(),
         ),
-        const JustResizablePanel(child: SizedBox()),
+        const JustResizablePanel(child: SizedBox.shrink()),
       ];
       final List<double> output = List<double>.filled(2, 0.0);
 
@@ -359,9 +359,9 @@ void main() {
         const JustResizablePanel(
           snapPoints: <double>[0.25, 0.50],
           snapThreshold: 0.03,
-          child: SizedBox(),
+          child: SizedBox.shrink(),
         ),
-        const JustResizablePanel(child: SizedBox()),
+        const JustResizablePanel(child: SizedBox.shrink()),
       ];
       final List<double> output = List<double>.filled(2, 0.0);
 
@@ -503,7 +503,7 @@ void main() {
     test('JustResizableTheme.defaults properties verified', () {
       const JustResizableTheme theme = JustResizableTheme.defaults;
       expect(theme.dividerThickness, equals(1.0));
-      expect(theme.handleHitSize, equals(8.0));
+      expect(theme.handleHitSize, equals(24.0));
       expect(theme.handleVariant, equals(JustResizableHandleVariant.line));
       expect(theme.style, isNull);
     });
@@ -1029,6 +1029,258 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('CUSTOM'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Uses the preset divider width without a style override', (
+      WidgetTester tester,
+    ) async {
+      final JustThemeData theme = JustThemeData.neobrutalismLight;
+      await tester.pumpWidget(
+        buildTestApp(
+          const SizedBox(
+            width: 300,
+            height: 100,
+            child: JustResizable(
+              children: <JustResizablePanel>[
+                JustResizablePanel(initialSize: 0.4, child: Text('Files')),
+                JustResizablePanel(initialSize: 0.6, child: Text('Editor')),
+              ],
+            ),
+          ),
+          theme: theme,
+        ),
+      );
+      final Finder divider = find.descendant(
+        of: find.byType(JustResizable),
+        matching: find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Container && widget.color == theme.colors.textPrimary,
+        ),
+      );
+      expect(divider, findsOneWidget);
+      expect(tester.getSize(divider).width, 2.5);
+    });
+
+    testWidgets(
+      'Grip handle variant renders pill at full 12x22 dimensions without being crushed by 1px divider',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const SizedBox(
+              width: 300.0,
+              height: 100.0,
+              child: JustResizable(
+                dividerThickness: 1.0,
+                handleVariant: JustResizableHandleVariant.grip,
+                children: <JustResizablePanel>[
+                  JustResizablePanel(initialSize: 0.4, child: Text('Files')),
+                  JustResizablePanel(initialSize: 0.6, child: Text('Editor')),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final Finder gripPillFinder = find.descendant(
+          of: find.byType(JustResizable),
+          matching: find.byWidgetPredicate(
+            (Widget w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration! as BoxDecoration).border != null,
+          ),
+        );
+        expect(gripPillFinder, findsOneWidget);
+        expect(tester.getSize(gripPillFinder), equals(const Size(12.0, 22.0)));
+      },
+    );
+
+    testWidgets(
+      'Locked splitter sets Semantics enabled to false and clears increase/decrease actions',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const SizedBox(
+              width: 300.0,
+              height: 100.0,
+              child: JustResizable(
+                children: <JustResizablePanel>[
+                  JustResizablePanel(resizable: false, child: Text('Locked')),
+                  JustResizablePanel(child: Text('Other')),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final Semantics splitterSemantics = tester.widget<Semantics>(
+          find.descendant(
+            of: find.byType(JustResizable),
+            matching: find.byWidgetPredicate(
+              (Widget w) => w is Semantics && w.properties.slider == true,
+            ),
+          ),
+        );
+        expect(splitterSemantics.properties.enabled, isFalse);
+        expect(splitterSemantics.properties.increasedValue, isNull);
+        expect(splitterSemantics.properties.decreasedValue, isNull);
+        expect(splitterSemantics.properties.onIncrease, isNull);
+        expect(splitterSemantics.properties.onDecrease, isNull);
+      },
+    );
+
+    testWidgets(
+      'Splitter paints and receives drags above the following panel across full handleHitSize',
+      (WidgetTester tester) async {
+        final JustResizableController controller = JustResizableController(
+          initialFractions: <double>[0.4, 0.6],
+        );
+
+        await tester.pumpWidget(
+          buildTestApp(
+            SizedBox(
+              width: 300.0,
+              height: 100.0,
+              child: JustResizable(
+                controller: controller,
+                handleVariant: JustResizableHandleVariant.grip,
+                handleHitSize: 24.0,
+                children: const <JustResizablePanel>[
+                  JustResizablePanel(child: ColoredBox(color: Colors.white)),
+                  JustResizablePanel(child: ColoredBox(color: Colors.grey)),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        // Start drag 6 px to the right of the divider center (inside the 24 px
+        // hit box, overlapping the second panel) and move right by 30 px.
+        final Offset topLeft = tester.getTopLeft(find.byType(JustResizable));
+        final Offset rightHalfOfHitBox = Offset(
+          topLeft.dx + 120.0 + 6.0,
+          topLeft.dy + 50.0,
+        );
+        await tester.dragFrom(rightHalfOfHitBox, const Offset(60.0, 0.0));
+        await tester.pumpAndSettle();
+
+        expect(controller.fractions[0], greaterThan(0.45));
+      },
+    );
+
+    testWidgets(
+      'JustResizable applies JustResizableTheme.style gripColor and gripRadius',
+      (WidgetTester tester) async {
+        const Color expectedColor = Color(0xFF151412);
+        const BorderRadius expectedRadius = BorderRadius.all(
+          Radius.circular(4.0),
+        );
+        await tester.pumpWidget(
+          buildTestApp(
+            const SizedBox(
+              width: 300.0,
+              height: 100.0,
+              child: JustResizable(
+                handleVariant: JustResizableHandleVariant.grip,
+                children: <JustResizablePanel>[
+                  JustResizablePanel(child: ColoredBox(color: Colors.white)),
+                  JustResizablePanel(child: ColoredBox(color: Colors.grey)),
+                ],
+              ),
+            ),
+            materialTheme: ThemeData().copyWith(
+              extensions: <ThemeExtension<dynamic>>[
+                const JustResizableTheme(
+                  style: JustResizableStyle(
+                    gripColor: expectedColor,
+                    gripRadius: expectedRadius,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final Container pill = tester.widget<Container>(
+          find.descendant(
+            of: find.byType(JustResizable),
+            matching: find.byWidgetPredicate(
+              (Widget w) =>
+                  w is Container &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration! as BoxDecoration).border != null,
+            ),
+          ),
+        );
+        final BoxDecoration box = pill.decoration! as BoxDecoration;
+        expect(box.color, equals(expectedColor));
+        expect(box.borderRadius, equals(expectedRadius));
+      },
+    );
+
+    testWidgets(
+      'RTL aligns horizontal splitter hit-box with Flex gap and reverses arrow keys',
+      (WidgetTester tester) async {
+        final JustResizableController controller = JustResizableController(
+          initialFractions: <double>[0.25, 0.75],
+        );
+
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: SizedBox(
+                width: 400.0,
+                height: 120.0,
+                child: JustResizable(
+                  controller: controller,
+                  keyboardStep: 20.0,
+                  children: const <JustResizablePanel>[
+                    JustResizablePanel(child: Text('First')),
+                    JustResizablePanel(child: Text('Second')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          const JustResizable(children: <JustResizablePanel>[]).handleHitSize,
+          equals(24.0),
+        );
+
+        // In RTL, panel 0 (25% = ~100px) is on the right side, so the splitter
+        // sits near x = 300.
+        final Offset topLeft = tester.getTopLeft(find.byType(JustResizable));
+        final Offset rtlSplitter = Offset(
+          topLeft.dx + 300.0,
+          topLeft.dy + 60.0,
+        );
+        await tester.dragFrom(rtlSplitter, const Offset(-40.0, 0.0));
+        await tester.pumpAndSettle();
+        expect(controller.fractions[0], greaterThan(0.3));
+
+        // ArrowLeft grows panel 0 in RTL; ArrowRight shrinks it.
+        final double beforeKeys = controller.fractions[0];
+        final Focus focusWidget = tester.widget<Focus>(
+          find
+              .descendant(
+                of: find.byType(JustResizable),
+                matching: find.byType(Focus),
+              )
+              .first,
+        );
+        focusWidget.focusNode?.requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(controller.fractions[0], greaterThan(beforeKeys));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(controller.fractions[0], closeTo(beforeKeys, 0.01));
       },
     );
   });

@@ -1,0 +1,89 @@
+---
+title: "\u5b89\u88c5"
+description: "\u5b89\u88c5 CLI\uff0c\u7136\u540e\u5728 Flutter \u9879\u76ee\u4e2d\u751f\u6210\u4e3b\u9898\u548c\u914d\u7f6e\u6587\u4ef6\u3002"
+---
+
+## 1. 安装 CLI [#第-1-步安装-justui-cli]
+
+### 安装脚本 [#通过安装脚本推荐]
+
+选择平台并在终端运行脚本。安装程序会用已发布的 SHA-256 校验和检查下载文件。
+
+<Tabs items={['macOS / Linux', 'Windows (PowerShell)']}>
+<Tab value="macOS / Linux">
+
+```bash
+curl -fsSL https://justui-dev.vercel.app/install.sh | sh
+```
+
+</Tab>
+<Tab value="Windows (PowerShell)">
+
+```powershell
+irm https://justui-dev.vercel.app/install.ps1 | iex
+```
+
+</Tab>
+</Tabs>
+
+## 2. 检查版本
+
+在 macOS 和 Linux 上，`install.sh` 会将 `justui` 安装到 `~/.local/bin`，如果该目录尚未在 `PATH` 中，会打印 `export PATH=...` 命令供你手动添加（它不会修改 shell 配置文件）。在 Windows 上，如果安装目录尚未在用户 `PATH` 中，`install.ps1` 会将其添加进去。
+
+打开新终端，确认以下命令能显示 CLI 版本。
+
+```bash
+justui --version
+```
+
+除非设置了 `JUSTUI_OFFLINE=1`，否则 `justui --version` 还会检查 GitHub 是否有新版本。
+
+## 3. 初始化项目 [#第-2-步初始化项目]
+
+在包含 `pubspec.yaml` 的 Flutter 项目根目录中运行以下命令。
+
+```bash
+justui init
+```
+
+继续之前，确认这两个文件已生成。
+
+- `justui.config.yaml` - 组件路径和预设
+- `lib/core/theme/just_theme.dart` - 浅色和深色主题
+
+前往[快速开始](./quick-start)添加第一个按钮。
+
+## 配置选项
+
+按提示选择预设和色调。运行 `justui init -y --tint graphite` 可选择 graphite 并保留其他默认设置。使用 `--tint-hue 210` 指定色相。所有选项见 [CLI 参考](./cli-setup)。
+
+CLI 会在 `pubspec.yaml` 中注册 `assets/fonts/` 下的 Plus Jakarta Sans 和 IBM Plex Mono。如果自行管理字体，请使用 `--no-font`。
+
+<Callout title="包名占位符说明" type="info">
+  文档中的代码片段均使用 `your_app` 作为占位符。将代码复制到你的项目中时，请将
+  `your_app` 替换为 `pubspec.yaml` 中实际的 Flutter 包名（例如：`import
+  'package:my_project/core/just_ui_core.dart';`）。
+</Callout>
+
+<Callout
+  title="Flutter 3.47+ 最低要求与 3.50+ material_ui 导入说明"
+  type="info"
+>
+  JustUI 最低要求 Flutter `>= 3.47.0`（`material_ui` `^1.11.0` 的最低版本要求）。
+  文档示例面向 Flutter 3.50+（无 Material 依赖代码使用 `package:flutter/widgets.dart`，
+  使用 Material 图标或组件时使用 `package:material_ui/material_ui.dart`）。
+  如果你的项目使用的是 Flutter &lt; 3.50 或未依赖 `material_ui`，`justui` CLI
+  会自动将组件导入重写为 `package:flutter/material.dart`。
+  当你在 Flutter &lt; 3.50 应用中手动粘贴文档示例时，
+  请将 `package:material_ui/material_ui.dart` 替换为 `package:flutter/material.dart`。
+</Callout>
+
+## 从源码构建 [#从源码构建零信任]
+
+如果已安装 Rust 和 Cargo，也可以在本地构建 CLI。
+
+```bash
+git clone https://github.com/infinitedim/justui.git
+cd justui/packages/cli
+cargo install --path .
+```

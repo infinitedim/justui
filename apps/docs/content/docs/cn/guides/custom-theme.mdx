@@ -1,0 +1,98 @@
+---
+title: "\u81ea\u5b9a\u4e49\u4e3b\u9898"
+description: "\u8bbe\u7f6e\u4e2d\u6027\u8272\u8c03\u5e76\u81ea\u5b9a\u4e49 Ink and Paper \u989c\u8272\u89d2\u8272\u3002"
+---
+
+## 选择色调
+
+先调用 `JustThemeData.inkAndPaper{:dart}`。`JustTint.warm{:dart}` 为暖纸色，`JustTint.graphite{:dart}` 为偏冷的中性色。通过 `JustTint(hue: 210, chroma: 0.0035){:dart}` 可直接指定 OKLCH 色相和彩度。色相范围为 `[0, 360)`，彩度为 `[0, 0.010]`。浅色和深色主题应使用同一个色调。
+
+<TintPreview lang="cn" />
+
+## 覆盖特定颜色角色
+
+需要指定确切的颜色时，可将 `CustomColorScheme.roles{:dart}` 与 `theme.copyWith(colors: ...){:dart}` 搭配使用。以下示例保留当前配色，并通过将 `borderSubtle` 提升为 `borderControl` 来增强分隔线可见度。
+
+<Accordions type="single">
+<Accordion title="完整的 25 角色 CustomColorScheme.roles 示例">
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+final JustThemeData graphiteTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint.graphite,
+);
+
+JustThemeData withStrongerDividers(JustThemeData theme) {
+  final JustColorScheme c = theme.colors;
+  return theme.copyWith(
+    colors: CustomColorScheme.roles(
+      canvas: c.canvas,
+      surface: c.surface,
+      raised: c.raised,
+      sunken: c.sunken,
+      hoverFill: c.hoverFill,
+      scrim: c.scrim,
+      selection: c.selection,
+      textPrimary: c.textPrimary,
+      textSecondary: c.textSecondary,
+      textTertiary: c.textTertiary,
+      textDisabled: c.textDisabled,
+      onInverse: c.onInverse,
+      borderSubtle: c.borderControl,
+      borderControl: c.borderControl,
+      focusRing: c.focusRing,
+      inverse: c.inverse,
+      inverseHover: c.inverseHover,
+      inversePressed: c.inversePressed,
+      error: c.error,
+      errorHover: c.errorHover,
+      errorTint: c.errorTint,
+      success: c.success,
+      successTint: c.successTint,
+      warning: c.warning,
+      warningTint: c.warningTint,
+    ),
+  );
+}
+```
+
+</Accordion>
+</Accordions>
+
+## 验证浅色和深色主题
+
+更改任何颜色角色后，请在实际背景上重新检查文字对比度、键盘焦点环和状态标签。如果修改了 `textPrimary`，还应检查依赖该颜色的自定义阴影方案。
+
+<Callout type="info" title="覆盖角色后验证对比度">
+  在单元测试中调用 `foreground.isAccessibleAaaWith(background){:dart}`（普通文本 7.0:1，大号文本 4.5:1）或 `foreground.contrastRatioWith(background){:dart}`，确认每组修改后的配色在浅色和深色模式下仍满足目标对比度。
+</Callout>
+
+`CustomColorScheme{:dart}` 的无名构造函数已弃用。已弃用的 `JustThemeData.fromSeed{:dart}` 会将旧种子颜色的色相用作中性色调。如果应用需要保留旧主题的高彩度品牌色，请为对应角色显式指定颜色。
+
+## 相关指南 [#相关内容]
+
+<Cards>
+  <Card
+    title="颜色"
+    description="查看完整的 Ink and Paper 语义颜色角色表和必测对比度组合。"
+    href="../tokens/colors"
+  />
+  <Card
+    title="预设"
+    description="对比 Default 和 Neobrutalism 令牌，并通过代码或 CLI 应用预设。"
+    href="./presets"
+  />
+  <Card
+    title="迁移到 Ink and Paper"
+    description="将旧的种子主题迁移到 JustThemeData.inkAndPaper 与显式颜色角色。"
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title="无障碍"
+    description="检查对比度、焦点环、语义标签和触控目标尺寸。"
+    href="./accessibility"
+  />
+</Cards>

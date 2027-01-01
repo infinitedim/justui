@@ -2,8 +2,8 @@
 
 // Client leaf: tabs, sidebar and bottom nav keep a selected item.
 import { useState } from 'react';
-import { cn } from '@/lib/cn';
-import { useRovingTabs } from '@/lib/use-roving-tabs';
+import { cn } from '@/lib/helpers/cn';
+import { useRovingTabs } from '@/lib/hooks/use-roving-tabs';
 import type { KitItemListProps, KitTabsProps } from './kit-navigation.types';
 
 /**

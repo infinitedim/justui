@@ -1,9 +1,11 @@
 pub mod add;
+pub mod ai;
 pub mod create;
 pub mod diff;
 pub mod doctor;
 pub mod info;
 pub mod init;
+mod inspection;
 pub mod list;
 pub mod preset;
 pub mod search;

@@ -26,12 +26,123 @@ test.describe('Landing interactions', () => {
     const hero = page.locator('section').first();
     await hero.getByRole('tab', { name: 'Windows' }).click();
     await expect(hero.getByRole('tabpanel')).toContainText(
-      'irm https://justui.vercel.app/install.ps1 | iex'
+      'irm https://justui-dev.vercel.app/install.ps1 | iex'
     );
-    const band = page.getByRole('region', { name: 'Three steps, in order.' });
+    const band = page.getByRole('region', {
+      name: 'From an empty project to your first part.',
+    });
     await expect(band.getByRole('tabpanel')).toContainText('install.ps1');
   });
 
+  test('copies the add command of a part from landing #parts', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/en');
+    await page
+      .locator('#parts')
+      .getByRole('button', { name: '27 switch - Copy justui add switch' })
+      .click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe('justui add switch');
+  });
+
+  test('activates What You Get chapter 2 ink split when scrolled to midline', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en');
+    const features = page.getByRole('region', {
+      name: 'After the cut, the file is yours.',
+    });
+    const ch1 = features.locator('article').nth(1);
+    await ch1.evaluate((el) => {
+      window.scrollTo({
+        top: el.getBoundingClientRect().top + window.scrollY - 120,
+        behavior: 'instant',
+      });
+    });
+    await expect(features.getByText('On paper', { exact: true })).toHaveCSS(
+      'opacity',
+      '1'
+    );
+    await expect(features.getByText('On ink', { exact: true })).toHaveCSS(
+      'opacity',
+      '1'
+    );
+    await expect(
+      features.getByRole('rowheader', { name: 'canvas' }).first()
+    ).toBeVisible();
+  });
+});
+
+test.describe('Landing CutSequence', () => {
+  test('plays CutSequence on scroll and supports gate pick, tree switch, and redeal', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en');
+    const cut = page.getByRole('region', {
+      name: 'Cut one part. One file lands.',
+    });
+    await cut.scrollIntoViewIfNeeded();
+    // The server renders a landed part before client autoplay runs.
+    await expect
+      .poll(
+        () => page.evaluate(() => localStorage.getItem('justui-last-cut')),
+        {
+          timeout: 8000,
+        }
+      )
+      .not.toBeNull();
+    const firstRow = cut.getByRole('button', { name: /^Show usage of just_/ });
+    await expect(firstRow.first()).toBeVisible({ timeout: 8000 });
+    await expect(
+      cut.getByRole('button', { name: 'Cut another part' })
+    ).toBeEnabled({
+      timeout: 8000,
+    });
+    const uncutGate = cut.locator('button[aria-label^="Cut part "]').nth(4);
+    await uncutGate.click();
+    await expect(firstRow).toHaveCount(2, { timeout: 8000 });
+    await firstRow.first().click();
+    const dealButton = cut.getByRole('button', { name: 'Cut another part' });
+    await expect(dealButton).toBeEnabled({ timeout: 8000 });
+    await dealButton.click();
+    await expect(dealButton).toBeEnabled({ timeout: 8000 });
+    await expect(firstRow).toHaveCount(1);
+  });
+
+  test('keeps CutSequence tree rows clipped without horizontal scroll at 360px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/en');
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
+    await page.getByRole('button', { name: 'Cut part avatar-group' }).click();
+    const row = page.locator('[data-cut-row="avatar-group"]');
+    await expect(row).toBeVisible();
+    const rowOverflow = await row.evaluate(
+      (el) => el.scrollWidth - el.clientWidth
+    );
+    expect(rowOverflow).toBe(0);
+    const afterOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    );
+    expect(afterOverflow).toBe(0);
+  });
+});
+
+test.describe('Landing components and navigation', () => {
   test('copies the add command of a part', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/en/docs/components');
@@ -80,7 +191,9 @@ test.describe('Landing layout and focus', () => {
     // The band's first OS tab: the previous focusable control sits far
     // above it, in the two runners section.
     const first = page
-      .getByRole('region', { name: 'Three steps, in order.' })
+      .getByRole('region', {
+        name: 'From an empty project to your first part.',
+      })
       .getByRole('tab', { name: 'macOS / Linux' });
     await first.focus();
     await first.evaluate((el) => {

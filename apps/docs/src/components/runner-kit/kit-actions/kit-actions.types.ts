@@ -1,10 +1,15 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type {
+  ButtonHTMLAttributes,
+  ComponentPropsWithRef,
+  ReactNode,
+} from 'react';
 
-export type KitButtonVariant = 'primary' | 'secondary' | 'destructive';
+export type KitButtonVariant =
+  'primary' | 'secondary' | 'destructive' | 'ghost' | 'link';
 
-export type KitButtonSize = 'md' | 'sm';
+export type KitButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
-export interface KitButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface KitButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: KitButtonVariant;
   size?: KitButtonSize;
   children: ReactNode;

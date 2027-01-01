@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
@@ -98,25 +97,56 @@ class JustSkeleton extends StatefulWidget {
 class _JustSkeletonState extends State<JustSkeleton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  Duration _resolvedDuration = JustDuration.slow;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: JustDuration.slow);
-    if (widget.loading) {
-      _controller.repeat();
-    }
+    _controller = AnimationController(vsync: this, duration: _resolvedDuration);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncController();
   }
 
   @override
   void didUpdateWidget(covariant JustSkeleton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.loading != oldWidget.loading) {
-      if (widget.loading) {
-        _controller.repeat();
-      } else {
-        _controller.stop();
+    if (widget.loading != oldWidget.loading ||
+        widget.style?.duration != oldWidget.style?.duration) {
+      _syncController();
+    }
+  }
+
+  void _syncController() {
+    final JustMotionProfile motion = JustThemeProvider.of(
+      context,
+      aspect: .animations,
+    ).theme.animations.resolve(context);
+    final JustSkeletonStyle? themeStyle = context
+        .justThemeExtension<JustSkeletonTheme>()
+        ?.style;
+    final bool disableAnimations =
+        motion.slower == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final Duration duration = disableAnimations
+        ? .zero
+        : (widget.style?.duration ?? themeStyle?.duration ?? motion.slower * 2);
+    _resolvedDuration = duration;
+    if (duration == .zero || !widget.loading) {
+      _controller.stop();
+      if (duration == .zero) {
+        _controller.value = 0.0;
       }
+      return;
+    }
+    if (_controller.duration != duration) {
+      _controller.duration = duration;
+    }
+    if (!_controller.isAnimating) {
+      _controller.repeat();
     }
   }
 
@@ -136,20 +166,16 @@ class _JustSkeletonState extends State<JustSkeleton>
     final JustMotionProfile animations = JustThemeProvider.of(
       context,
       aspect: .animations,
-    ).theme.animations;
+    ).theme.animations.resolve(context);
 
-    final JustSkeletonTheme? globalTheme = Theme.of(context)
-        .extension<JustSkeletonTheme>();
+    final JustSkeletonTheme? globalTheme = context
+        .justThemeExtension<JustSkeletonTheme>();
     final JustSkeletonStyle? themeStyle = globalTheme?.style;
 
     // Resolve base colors
-    final bool isDark = colors.background.computeLuminance() < 0.5;
-    final Color defaultBase = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
-    final Color defaultHighlight = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFF1F5F9);
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
+    final Color defaultBase = isDark ? colors.raised : colors.sunken;
+    final Color defaultHighlight = colors.borderSubtle;
 
     final Color resolvedBase =
         widget.style?.backgroundColor ??
@@ -160,40 +186,32 @@ class _JustSkeletonState extends State<JustSkeleton>
         themeStyle?.shimmerColor ??
         defaultHighlight;
 
-    final Duration resolvedDuration =
-        widget.style?.duration ?? themeStyle?.duration ?? animations.slower * 2;
-
-    if (_controller.duration != resolvedDuration) {
-      _controller.duration = resolvedDuration;
-      if (widget.loading &&
-          !_controller.isAnimating &&
-          resolvedDuration > .zero) {
-        _controller.repeat();
-      } else if (resolvedDuration == .zero) {
-        _controller.stop();
-      }
-    }
-
     final JustSkeletonStyle resolvedStyle = JustSkeletonStyle(
       backgroundColor: resolvedBase,
       shimmerColor: resolvedHighlight,
-      duration: resolvedDuration,
+      duration: _resolvedDuration,
       fallbackRadius:
           widget.style?.fallbackRadius ?? themeStyle?.fallbackRadius,
     );
 
     // If manual mode, render manual shape directly
     if (widget._isManual) {
-      return _JustSkeletonScope(
-        animation: _controller,
-        resolvedStyle: resolvedStyle,
-        baseColor: resolvedBase,
-        highlightColor: resolvedHighlight,
-        child: _JustSkeletonShape(
-          width: widget._manualWidth,
-          height: widget._manualHeight,
-          borderRadius: widget._manualBorderRadius,
-          shape: widget._manualShape ?? .rectangle,
+      return Semantics(
+        label: 'Loading',
+        excludeSemantics: true,
+        child: ExcludeFocus(
+          child: _JustSkeletonScope(
+            animation: _controller,
+            resolvedStyle: resolvedStyle,
+            baseColor: resolvedBase,
+            highlightColor: resolvedHighlight,
+            child: _JustSkeletonShape(
+              width: widget._manualWidth,
+              height: widget._manualHeight,
+              borderRadius: widget._manualBorderRadius,
+              shape: widget._manualShape ?? .rectangle,
+            ),
+          ),
         ),
       );
     }
@@ -204,12 +222,18 @@ class _JustSkeletonState extends State<JustSkeleton>
       switchInCurve: animations.defaultCurve,
       switchOutCurve: animations.defaultCurve,
       child: widget.loading
-          ? _JustSkeletonScope(
-              animation: _controller,
-              resolvedStyle: resolvedStyle,
-              baseColor: resolvedBase,
-              highlightColor: resolvedHighlight,
-              child: _transform(widget.child, context),
+          ? Semantics(
+              label: 'Loading',
+              excludeSemantics: true,
+              child: ExcludeFocus(
+                child: _JustSkeletonScope(
+                  animation: _controller,
+                  resolvedStyle: resolvedStyle,
+                  baseColor: resolvedBase,
+                  highlightColor: resolvedHighlight,
+                  child: _transform(widget.child, context),
+                ),
+              ),
             )
           : widget.child,
     );
@@ -752,7 +776,9 @@ class _JustSkeletonState extends State<JustSkeleton>
       if (dynamicWidget.child is Widget) {
         return _transform(dynamicWidget.child as Widget, context);
       }
-    } catch (_) {}
+    } on NoSuchMethodError catch (_) {
+      // Intentional fallback: arbitrary widgets may not declare a `.child` getter.
+    }
 
     try {
       final dynamic dynamicWidget = widget;
@@ -767,7 +793,9 @@ class _JustSkeletonState extends State<JustSkeleton>
               .toList(),
         );
       }
-    } catch (_) {}
+    } on NoSuchMethodError catch (_) {
+      // Intentional fallback: arbitrary widgets may not declare a `.children` getter.
+    }
 
     // 10. Unknown Widget Fallback
     return const _JustSkeletonShape(
@@ -792,18 +820,12 @@ class const _JustSkeletonScope({
   }
 
   Shader createShader(Rect bounds, double value, BuildContext context) {
-    double screenWidth = 1000.0;
-    try {
-      screenWidth = MediaQuery.sizeOf(context).width;
-    } catch (_) {}
-
+    final double screenWidth = MediaQuery.maybeSizeOf(context)?.width ?? 1000.0;
     final RenderBox? renderBox = context.findRenderObject() as RenderBox?;
-    double globalX = 0.0;
-    if (renderBox != null && renderBox.hasSize) {
-      try {
-        globalX = renderBox.localToGlobal(.zero).dx;
-      } catch (_) {}
-    }
+    final double globalX =
+        renderBox != null && renderBox.attached && renderBox.hasSize
+        ? renderBox.localToGlobal(.zero).dx
+        : 0.0;
 
     final double sweepWidth = screenWidth;
     final double xOffset = -sweepWidth + (sweepWidth * 2 * value);
@@ -844,6 +866,45 @@ class const _JustSkeletonShape({
 class _JustSkeletonShapeState extends State<_JustSkeletonShape>
     with SingleTickerProviderStateMixin {
   AnimationController? _localController;
+  Duration _localDuration = .zero;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncLocalController();
+  }
+
+  void _syncLocalController() {
+    final _JustSkeletonScope? scope = _JustSkeletonScope.of(context);
+    if (scope != null) {
+      _localController?.stop();
+      _localDuration = scope.resolvedStyle.duration ?? .zero;
+      return;
+    }
+    final JustMotionProfile motion = JustThemeProvider.of(
+      context,
+      aspect: .animations,
+    ).theme.animations.resolve(context);
+    final bool disableAnimations =
+        motion.slower == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final Duration targetDuration = disableAnimations
+        ? .zero
+        : motion.slower * 2;
+    _localDuration = targetDuration;
+    if (targetDuration == .zero) {
+      _localController?.stop();
+      return;
+    }
+    final AnimationController controller = _localController ??=
+        AnimationController(vsync: this, duration: targetDuration);
+    if (controller.duration != targetDuration) {
+      controller.duration = targetDuration;
+    }
+    if (!controller.isAnimating) {
+      controller.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -859,14 +920,10 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
       context,
       aspect: .colors,
     ).theme.colors;
-    final bool isDark = colors.background.computeLuminance() < 0.5;
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
 
-    final Color defaultBase = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
-    final Color defaultHighlight = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFF1F5F9);
+    final Color defaultBase = isDark ? colors.raised : colors.sunken;
+    final Color defaultHighlight = colors.borderSubtle;
 
     final Color baseColor = scope?.baseColor ?? defaultBase;
     final Color highlightColor = scope?.highlightColor ?? defaultHighlight;
@@ -889,63 +946,30 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
       decoration: decoration,
     );
 
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final bool usePulsing = theme.presetTokens.usePulsingSkeleton;
+    final bool usePulsing = context.justPresetTokens.usePulsingSkeleton;
 
     if (usePulsing) {
-      final JustMotionProfile animations = JustThemeProvider.of(
-        context,
-        aspect: .animations,
-      ).theme.animations;
-      final Duration targetDuration =
-          scope?.resolvedStyle.duration ?? (animations.slower * 2);
+      final Duration targetDuration = scope != null
+          ? (scope.resolvedStyle.duration ?? .zero)
+          : _localDuration;
+      final AnimationController? activeController = scope != null
+          ? scope.animation
+          : _localController;
 
-      if (targetDuration == .zero) {
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: baseColor.withValues(alpha: 0.3),
-            borderRadius: widget.shape == .circle ? null : resolvedRadius,
-            shape: widget.shape,
-          ),
-        );
-      }
-
-      AnimationController? activeController;
-      if (scope != null) {
-        activeController = scope.animation;
-      } else {
-        _localController ??= AnimationController(
-          vsync: this,
-          duration: targetDuration,
-        );
-        if (_localController!.duration != targetDuration) {
-          _localController!.duration = targetDuration;
-        }
-        if (!_localController!.isAnimating) {
-          _localController!.repeat();
-        }
-        activeController = _localController;
+      if (targetDuration == .zero || activeController == null) {
+        return baseContainer;
       }
 
       return RepaintBoundary(
         child: AnimatedBuilder(
-          animation: activeController!,
+          animation: activeController,
           builder: (BuildContext context, Widget? child) {
-            final double value = activeController!.value;
+            final double value = activeController.value;
             final double opacity =
                 0.3 + 0.3 * (1.0 - (2.0 * (value - 0.5).abs()));
-            return Container(
-              width: widget.width,
-              height: widget.height,
-              decoration: BoxDecoration(
-                color: baseColor.withValues(alpha: opacity),
-                borderRadius: widget.shape == .circle ? null : resolvedRadius,
-                shape: widget.shape,
-              ),
-            );
+            return Opacity(opacity: opacity, child: child);
           },
+          child: baseContainer,
         ),
       );
     }
@@ -974,49 +998,26 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
         ),
       );
     } else {
-      final JustMotionProfile animations = JustThemeProvider.of(
-        context,
-        aspect: .animations,
-      ).theme.animations;
-      final Duration targetDuration = animations.slower * 2;
-
-      if (targetDuration == .zero) {
+      final AnimationController? controller = _localController;
+      if (_localDuration == .zero || controller == null) {
         return baseContainer;
-      }
-
-      _localController ??= AnimationController(
-        vsync: this,
-        duration: targetDuration,
-      );
-
-      if (_localController!.duration != targetDuration) {
-        _localController!.duration = targetDuration;
-      }
-
-      if (!_localController!.isAnimating) {
-        _localController!.repeat();
       }
 
       return RepaintBoundary(
         child: AnimatedBuilder(
-          animation: _localController!,
+          animation: controller,
           builder: (BuildContext context, Widget? child) {
-            final double value = _localController!.value;
+            final double value = controller.value;
             return ShaderMask(
               shaderCallback: (Rect bounds) {
-                double screenWidth = 1000.0;
-                try {
-                  screenWidth = MediaQuery.sizeOf(context).width;
-                } catch (_) {}
-
+                final double screenWidth =
+                    MediaQuery.maybeSizeOf(context)?.width ?? 1000.0;
                 final RenderBox? renderBox =
                     context.findRenderObject() as RenderBox?;
-                double globalX = 0.0;
-                if (renderBox != null && renderBox.hasSize) {
-                  try {
-                    globalX = renderBox.localToGlobal(.zero).dx;
-                  } catch (_) {}
-                }
+                final double globalX =
+                    renderBox != null && renderBox.attached && renderBox.hasSize
+                    ? renderBox.localToGlobal(.zero).dx
+                    : 0.0;
 
                 final double sweepWidth = screenWidth;
                 final double xOffset = -sweepWidth + (sweepWidth * 2 * value);

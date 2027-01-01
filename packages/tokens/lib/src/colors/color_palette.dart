@@ -4,6 +4,10 @@ import 'package:flutter/painting.dart';
 ///
 /// Contains 11 shades for each color category following a scale from 50 to 950.
 /// All colors are defined as compile-time constants.
+@Deprecated(
+  'Use JustBrandPalette or JustColorScheme roles instead. '
+  'Removed in the next minor release.',
+)
 abstract final class JustColorPalette {
   /// Pure white color
   static const Color white = Color(0xFFFFFFFF);

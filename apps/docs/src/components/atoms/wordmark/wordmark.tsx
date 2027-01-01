@@ -1,4 +1,4 @@
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import type { WordmarkProps } from './wordmark.types';
 
 /** The lowercase "justui" wordmark set in Plus Jakarta Sans. */

@@ -3,7 +3,21 @@ title: Separator
 description: Responsive layout divider line that supports inserting text labels in the center section.
 ---
 
-# Separator
+## Add to your project
+
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
+
+```bash
+justui add separator
+```
+
+## Playground
+
+Change a prop and watch the preview and the Dart code update.
+
+<ComponentPlayground slug="separator" lang="en" />
+
+## Description
 
 `JustSeparator` is a decorative divider line component that separates content within an application layout. This component supports optional text label insertion at the center of the divider line, custom thickness, and dynamic/responsive orientation direction switching (horizontal to vertical) based on screen width.
 
@@ -14,8 +28,8 @@ description: Responsive layout divider line that supports inserting text labels 
 The following is a basic usage example of `JustSeparator` for a simple horizontal divider.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/separator/just_separator.dart';
 
 class BasicSeparatorExample extends StatelessWidget {
   const BasicSeparatorExample({super.key});
@@ -38,8 +52,10 @@ class BasicSeparatorExample extends StatelessWidget {
 Advanced usage example with center text label, custom thickness, start and end indentation, and responsive orientation.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/separator/just_separator.dart';
 
 class AdvancedSeparatorExample extends StatelessWidget {
   const AdvancedSeparatorExample({super.key});
@@ -49,28 +65,27 @@ class AdvancedSeparatorExample extends StatelessWidget {
     return Column(
       children: [
         const Text('Login with Social Accounts'),
-        const SizedBox(height: 16),
-        JustSeparator(
-          direction: null, // Responsive (horizontal on mobile, vertical on desktop)
+        const SizedBox(height: 16.0),
+        JustSeparator.responsive(
           breakpoint: 640.0,
           thickness: 1.5,
           indent: 16.0,
           endIndent: 16.0,
           label: 'OR',
           labelStyle: context.justTypo.caption.copyWith(
-            color: context.justColors.textMuted,
-            fontWeight: FontWeight.bold,
+            color: context.justColors.textSecondary,
+            fontWeight: .bold,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 16.0),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: .center,
           children: [
             JustButton(
               label: 'Google',
               onPressed: () {},
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 12.0),
             JustButton(
               label: 'GitHub',
               onPressed: () {},

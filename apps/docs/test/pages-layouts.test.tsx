@@ -5,8 +5,7 @@ import type { ReactNode } from 'react';
 // Mock Next.js fonts
 vi.mock('next/font/google', () => ({
   IBM_Plex_Mono: () => ({ variable: 'font-mono' }),
-  IBM_Plex_Sans: () => ({ variable: 'font-sans' }),
-  Plus_Jakarta_Sans: () => ({ variable: 'font-jakarta' }),
+  Plus_Jakarta_Sans: () => ({ variable: 'font-sans' }),
 }));
 
 // Mock next-themes
@@ -20,8 +19,6 @@ vi.mock('next-themes', () => ({
 // Mock next/navigation
 const mockNotFound = vi.fn();
 const mockRedirect = vi.fn();
-(globalThis as any).mockNotFound = mockNotFound;
-(globalThis as any).mockRedirect = mockRedirect;
 vi.mock('next/navigation', () => ({
   usePathname: () => '/id',
   useRouter: () => ({
@@ -80,13 +77,11 @@ const mockGetPage = vi.fn();
 const mockGenerateParams = vi
   .fn()
   .mockReturnValue([{ lang: 'en', slug: ['intro'] }]);
-(globalThis as any).mockGetPage = mockGetPage;
-(globalThis as any).mockGenerateParams = mockGenerateParams;
-vi.mock('@/lib/source', () => ({
+vi.mock('@/lib/constants/source', () => ({
   source: {
     pageTree: {
-      id: {},
-      en: {},
+      id: { name: 'Docs', children: [] },
+      en: { name: 'Docs', children: [] },
     },
     getPage: (slug: Array<string>, lang: string) => mockGetPage(slug, lang),
     generateParams: () => mockGenerateParams(),
@@ -166,7 +161,11 @@ describe('App Router Pages and Layouts', () => {
 
     it('exports dynamicParams as false and returns static params for all locales', () => {
       expect(langDynamicParams).toBe(false);
-      expect(langStaticParams()).toEqual([{ lang: 'en' }, { lang: 'id' }]);
+      expect(langStaticParams()).toEqual([
+        { lang: 'en' },
+        { lang: 'id' },
+        { lang: 'cn' },
+      ]);
     });
   });
 });
@@ -175,7 +174,7 @@ describe('App Router Pages and Layouts (home, templates, docs layout)', () => {
   describe('HomePage', () => {
     it('returns static params for all supported languages', () => {
       const params = homeStaticParams();
-      expect(params).toEqual([{ lang: 'en' }, { lang: 'id' }]);
+      expect(params).toEqual([{ lang: 'en' }, { lang: 'id' }, { lang: 'cn' }]);
     });
   });
 

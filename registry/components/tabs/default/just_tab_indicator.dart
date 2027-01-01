@@ -8,8 +8,6 @@ import 'just_tabs_variants.dart';
 
 /// An internal, package-private widget that renders the active tab indicator shape
 /// based on the selected [JustTabVariant].
-/// An internal, package-private widget that renders the active tab indicator shape
-/// based on the selected [JustTabVariant].
 class const JustTabIndicator({
   super.key,
 
@@ -25,23 +23,24 @@ class const JustTabIndicator({
   /// The active radius scheme.
   required final JustRadiusScheme radius,
 
-  /// The active theme data.
-  required final JustThemeData theme,
+  /// The active preset tokens.
+  required final JustPresetTokens presetTokens,
 
   /// Optional per-instance styles.
   final JustTabsStyle? style,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final JustPresetTokens presetTokens = theme.presetTokens;
     // Resolve styling colors and shapes
     final Color activeColor =
-        style?.indicatorColor ?? style?.activeColor ?? colors.borderFocus;
-    final BorderRadius defaultIndicatorRadius = variant == .pill
-        ? .all(radius.full)
-        : .all(radius.md);
+        style?.indicatorColor ??
+        (variant == .pill ? null : style?.activeColor) ??
+        colors.inverse;
     final BorderRadius indicatorRadius =
-        style?.indicatorRadius ?? defaultIndicatorRadius;
+        style?.indicatorRadius ??
+        presetTokens.resolveBorderRadius(radius, isPill: variant == .pill);
+
+    final BorderRadius lineRadius = presetTokens.resolveBorderRadius(radius);
 
     switch (variant) {
       case .line:
@@ -49,6 +48,10 @@ class const JustTabIndicator({
           style?.indicatorThickness,
         );
         if (orientation == .horizontal) {
+          final BorderRadius horizontalLineRadius = .only(
+            topLeft: lineRadius.topLeft,
+            topRight: lineRadius.topRight,
+          );
           return Align(
             alignment: .bottomCenter,
             child: Container(
@@ -56,10 +59,7 @@ class const JustTabIndicator({
               width: .infinity,
               decoration: BoxDecoration(
                 color: activeColor,
-                borderRadius: .only(
-                  topLeft: .circular(radius.sm.x),
-                  topRight: .circular(radius.sm.x),
-                ),
+                borderRadius: horizontalLineRadius,
               ),
             ),
           );
@@ -74,10 +74,10 @@ class const JustTabIndicator({
               decoration: BoxDecoration(
                 color: activeColor,
                 borderRadius: .only(
-                  topRight: isRtl ? .circular(radius.sm.x) : .zero,
-                  bottomRight: isRtl ? .circular(radius.sm.x) : .zero,
-                  topLeft: !isRtl ? .circular(radius.sm.x) : .zero,
-                  bottomLeft: !isRtl ? .circular(radius.sm.x) : .zero,
+                  topRight: isRtl ? lineRadius.topRight : .zero,
+                  bottomRight: isRtl ? lineRadius.bottomRight : .zero,
+                  topLeft: !isRtl ? lineRadius.topLeft : .zero,
+                  bottomLeft: !isRtl ? lineRadius.bottomLeft : .zero,
                 ),
               ),
             ),
@@ -88,13 +88,11 @@ class const JustTabIndicator({
         // Card-style outline wrapper
         return Container(
           decoration: BoxDecoration(
-            color: style?.containerBackgroundColor ?? colors.card,
+            color: style?.containerBackgroundColor ?? colors.surface,
             borderRadius: indicatorRadius,
             border: .all(
-              color: presetTokens.showsDefaultBorder
-                  ? colors.textPrimary
-                  : colors.borderDefault,
-              width: presetTokens.borderWidth,
+              color: presetTokens.resolveContainerBorderColor(colors),
+              width: presetTokens.containerBorderWidth,
             ),
           ),
         );
@@ -103,13 +101,8 @@ class const JustTabIndicator({
         // Pill solid background indicator
         return Container(
           decoration: BoxDecoration(
-            color: presetTokens.showsDefaultBorder
-                ? colors.success.withValues(alpha: 0.2)
-                : activeColor.withValues(alpha: 0.1),
+            color: activeColor,
             borderRadius: indicatorRadius,
-            border: presetTokens.showsDefaultBorder
-                ? .all(color: colors.textPrimary, width: 1.5)
-                : null,
           ),
         );
 
@@ -127,10 +120,10 @@ class const JustTabIndicator({
             decoration: BoxDecoration(
               color: activeColor,
               borderRadius: .only(
-                topRight: isRtl ? .circular(radius.sm.x) : .zero,
-                bottomRight: isRtl ? .circular(radius.sm.x) : .zero,
-                topLeft: !isRtl ? .circular(radius.sm.x) : .zero,
-                bottomLeft: !isRtl ? .circular(radius.sm.x) : .zero,
+                topRight: isRtl ? lineRadius.topRight : .zero,
+                bottomRight: isRtl ? lineRadius.bottomRight : .zero,
+                topLeft: !isRtl ? lineRadius.topLeft : .zero,
+                bottomLeft: !isRtl ? lineRadius.bottomLeft : .zero,
               ),
             ),
           ),

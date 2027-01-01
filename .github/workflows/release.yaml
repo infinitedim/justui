@@ -11,21 +11,49 @@ permissions: {}
 
 jobs:
   apply-changesets:
-    name: "Apply Changesets & Bump Versions"
+    name: "Apply Changesets & Open Release PR"
+    # Scopes JUSTUI_REGISTRY_SIGNING_SEED to main-branch release automation.
+    environment: release-automation
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           token: ${{ secrets.GITHUB_TOKEN }}
-          # persist-credentials needed to push version bumps and changelogs
+          # persist-credentials needed to push the release PR branch (never main)
           persist-credentials: true
 
+      - name: Check for pending changesets
+        id: check-changesets
+        run: |
+          NPM_COUNT=0
+          if [ -d .changeset ]; then
+            NPM_COUNT=$(find .changeset -maxdepth 1 -type f -name "*.md" ! -name "README.md" | wc -l | tr -d ' ')
+          fi
+          POLY_COUNT=0
+          if [ -d .changeset-polyglot ]; then
+            POLY_COUNT=$(find .changeset-polyglot -maxdepth 1 -type f -name "*.md" ! -name "README.md" | wc -l | tr -d ' ')
+          fi
+          TOTAL_COUNT=$((NPM_COUNT + POLY_COUNT))
+          echo "npm_count=$NPM_COUNT" >> "$GITHUB_OUTPUT"
+          echo "poly_count=$POLY_COUNT" >> "$GITHUB_OUTPUT"
+          echo "total_count=$TOTAL_COUNT" >> "$GITHUB_OUTPUT"
+          echo "Pending changesets -- npm: $NPM_COUNT, polyglot: $POLY_COUNT, total: $TOTAL_COUNT"
+
+      - name: Fetch full git history
+        if: steps.check-changesets.outputs.total_count != '0'
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            git fetch --unshallow
+          fi
+
       - name: Setup Bun
+        if: steps.check-changesets.outputs.total_count != '0'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: "apps/docs/package.json"
@@ -33,33 +61,29 @@ jobs:
           no-cache: true
 
       - name: Install root dependencies
+        if: steps.check-changesets.outputs.total_count != '0'
         run: bun ci
 
       - name: Setup Flutter SDK
+        if: steps.check-changesets.outputs.total_count != '0'
         # Same installer as CI: the .fvmrc release, SHA-256 checked, no cache.
         run: |
           root="$(bash apps/docs/scripts/install-flutter.sh "$RUNNER_TEMP/flutter-sdk")"
           echo "$root/bin" >> "$GITHUB_PATH"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        if: steps.check-changesets.outputs.total_count != '0'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: "1.98.1"
-
-      - name: Check for pending changesets
-        id: check-changesets
-        run: |
-          NPM_COUNT=$(find .changeset -maxdepth 1 -name "*.md" ! -name "README.md" 2>/dev/null | wc -l | tr -d ' ')
-          POLY_COUNT=$(find .changeset-polyglot -maxdepth 1 -name "*.md" ! -name "README.md" 2>/dev/null | wc -l | tr -d ' ')
-          TOTAL_COUNT=$((NPM_COUNT + POLY_COUNT))
-          echo "npm_count=$NPM_COUNT" >> $GITHUB_OUTPUT
-          echo "poly_count=$POLY_COUNT" >> $GITHUB_OUTPUT
-          echo "total_count=$TOTAL_COUNT" >> $GITHUB_OUTPUT
-          echo "Pending changesets — npm: $NPM_COUNT, polyglot: $POLY_COUNT, total: $TOTAL_COUNT"
 
       - name: Apply Dart package version bumps
         if: steps.check-changesets.outputs.poly_count != '0'
         run: dart run tools/apply_changesets.dart
+
+      - name: Fetch locked Cargo dependencies
+        if: steps.check-changesets.outputs.poly_count != '0'
+        run: cargo fetch --locked --manifest-path packages/cli/Cargo.toml
 
       - name: Apply Rust CLI version bump
         if: steps.check-changesets.outputs.poly_count != '0'
@@ -70,11 +94,19 @@ jobs:
       - name: Clean up polyglot changesets
         if: steps.check-changesets.outputs.poly_count != '0'
         run: |
-          find .changeset-polyglot -maxdepth 1 -name "*.md" ! -name "README.md" -delete
+          if [ -d .changeset-polyglot ]; then
+            find .changeset-polyglot -maxdepth 1 -type f -name "*.md" ! -name "README.md" -delete
+          fi
+
+      - name: Build CLI for registry signing
+        if: steps.check-changesets.outputs.poly_count != '0'
+        run: cargo build --locked -p justui
 
       - name: Re-sign registry index
         if: steps.check-changesets.outputs.poly_count != '0'
-        run: cargo run -p justui -- sign-registry
+        env:
+          JUSTUI_REGISTRY_SIGNING_SEED: ${{ secrets.JUSTUI_REGISTRY_SIGNING_SEED }}
+        run: ./target/debug/justui sign-registry
 
       - name: Regenerate docs component metadata
         if: steps.check-changesets.outputs.poly_count != '0'
@@ -86,17 +118,36 @@ jobs:
         if: steps.check-changesets.outputs.npm_count != '0'
         run: bun changeset version
 
-      - name: Commit version bumps and changelogs
+      # Requires repo setting "Allow GitHub Actions to create and approve pull requests".
+      - name: Create or update release PR
         if: steps.check-changesets.outputs.total_count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
+          PR_BRANCH="chore/apply-changesets"
+          PR_TITLE="chore: apply changesets and bump versions"
+          PR_BODY="Automated version bumps, registry re-signing, generated docs metadata, and changelogs from pending changesets."
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$PR_BRANCH"
           git add -A
           if git diff --cached --quiet; then
             echo "No changes to commit after applying changesets."
+            exit 0
+          fi
+
+          git commit -m "$PR_TITLE"
+          git fetch origin "$PR_BRANCH" >/dev/null 2>&1 || true
+          git push --force-with-lease origin "$PR_BRANCH"
+
+          EXISTING_PR="$(gh pr list --repo "$REPO" --base main --head "$PR_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --repo "$REPO" --title "$PR_TITLE" --body "$PR_BODY"
+            echo "Updated release PR #$EXISTING_PR ($PR_BRANCH -> main)."
           else
-            git commit -m "chore: apply changesets and bump versions [skip ci]"
-            git push
+            gh pr create --repo "$REPO" --base main --head "$PR_BRANCH" --title "$PR_TITLE" --body "$PR_BODY"
           fi
 
   # ── Tag validation guard ──────────────────────────────────────────────────
@@ -139,7 +190,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: "1.98.1"
           targets: ${{ matrix.target }}
@@ -151,7 +202,7 @@ jobs:
           sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross
 
       - name: Install cargo-auditable
-        uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-auditable
 
@@ -196,13 +247,13 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: "1.98.1"
           targets: ${{ matrix.target }}
 
       - name: Install cargo-auditable
-        uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-auditable
 
@@ -238,13 +289,13 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: "1.98.1"
           targets: x86_64-pc-windows-msvc
 
       - name: Install cargo-auditable
-        uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-auditable
 
@@ -323,7 +374,7 @@ jobs:
       # published. Create a draft, upload every asset, then publish.
       - name: Create draft release and upload assets
         id: draft
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           name: JustUI CLI ${{ github.ref_name }}
           draft: true

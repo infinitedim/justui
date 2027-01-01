@@ -23,5 +23,16 @@ class HsluvColorTween extends Tween<Color> {
   HsluvColorTween({super.begin, super.end});
 
   @override
-  Color lerp(double t) => HsluvEngine.lerp(begin!, end!, t);
+  Color lerp(double t) {
+    final Color? start = begin;
+    final Color? finish = end;
+    if (start == null && finish == null) {
+      throw StateError(
+        'HsluvColorTween.lerp requires at least one of begin or end to be non-null.',
+      );
+    }
+    if (start == null) return finish!;
+    if (finish == null) return start;
+    return HsluvEngine.lerp(start, finish, t);
+  }
 }

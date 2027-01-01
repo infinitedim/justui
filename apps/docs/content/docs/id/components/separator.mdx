@@ -1,9 +1,23 @@
 ---
 title: Separator
-description: Garis pembatas tata letak responsif yang mendukung penyisipan label teks di bagian tengah.
+description: Garis pembatas (pemisah) tata letak responsif yang mendukung penyisipan label teks di bagian tengah.
 ---
 
-# Separator
+## Tambahkan ke proyek
+
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
+
+```bash
+justui add separator
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada pratinjau dan kode Dart.
+
+<ComponentPlayground slug="separator" lang="id" />
+
+## Deskripsi
 
 `JustSeparator` adalah komponen garis pembatas (_divider_) dekoratif yang memisahkan konten dalam tata letak aplikasi. Komponen ini mendukung penyisipan label teks opsional di bagian tengah garis pembatas, ketebalan kustom, dan pergantian arah orientasi (horizontal ke vertikal) secara dinamis/responsif berdasarkan lebar layar.
 
@@ -14,8 +28,8 @@ description: Garis pembatas tata letak responsif yang mendukung penyisipan label
 Berikut adalah contoh penggunaan dasar `JustSeparator` untuk pembatas horizontal sederhana.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/separator/just_separator.dart';
 
 class BasicSeparatorExample extends StatelessWidget {
   const BasicSeparatorExample({super.key});
@@ -24,9 +38,9 @@ class BasicSeparatorExample extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: const [
-        Text('Bagian Atas'),
+        Text('Top Section'),
         JustSeparator(),
-        Text('Bagian Bawah'),
+        Text('Bottom Section'),
       ],
     );
   }
@@ -38,8 +52,10 @@ class BasicSeparatorExample extends StatelessWidget {
 Contoh penggunaan lanjutan dengan label teks tengah, ketebalan kustom, indentasi pangkal dan ujung, serta responsivitas orientasi.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/separator/just_separator.dart';
 
 class AdvancedSeparatorExample extends StatelessWidget {
   const AdvancedSeparatorExample({super.key});
@@ -48,29 +64,28 @@ class AdvancedSeparatorExample extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const Text('Daftar dengan Akun Sosial'),
-        const SizedBox(height: 16),
-        JustSeparator(
-          direction: null, // Responsif (horizontal pada mobile, vertikal pada desktop)
+        const Text('Login with Social Accounts'),
+        const SizedBox(height: 16.0),
+        JustSeparator.responsive(
           breakpoint: 640.0,
           thickness: 1.5,
           indent: 16.0,
           endIndent: 16.0,
-          label: 'ATAU',
+          label: 'OR',
           labelStyle: context.justTypo.caption.copyWith(
-            color: context.justColors.textMuted,
-            fontWeight: FontWeight.bold,
+            color: context.justColors.textSecondary,
+            fontWeight: .bold,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 16.0),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: .center,
           children: [
             JustButton(
               label: 'Google',
               onPressed: () {},
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 12.0),
             JustButton(
               label: 'GitHub',
               onPressed: () {},

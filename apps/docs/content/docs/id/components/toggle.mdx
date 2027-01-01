@@ -3,13 +3,23 @@ title: Toggle
 description: Tombol pilihan dua status yang interaktif atau kelompok pilihan yang mendukung seleksi tunggal, ganda, dan nullable.
 ---
 
-# Toggle
+## Instalasi
 
-Komponen Toggle dan ToggleGroup memungkinkan pengguna beralih antara status biner atau memilih dari kelompok item. Dibuat tanpa dependensi Material, komponen ini mendukung skala ukuran kustom, seleksi tunggal/ganda, dan konfigurasi nullable.
+Pasang komponen melalui CLI:
 
----
+```bash
+justui add toggle
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada toggle dan kode Dart.
+
+<ComponentPlayground slug="toggle" lang="id" />
 
 ## Deskripsi
+
+Komponen Toggle dan ToggleGroup memungkinkan pengguna beralih antara status biner atau memilih dari kelompok item. Dibuat tanpa dependensi Material, komponen ini mendukung skala ukuran kustom, seleksi tunggal/ganda, dan konfigurasi nullable.
 
 - **`JustToggle`**: Widget tombol toggle mandiri yang mewakili status dipilih/tidak dipilih secara sederhana.
 - **`JustToggleGroup`**: Kontainer yang menyelaraskan beberapa tombol toggle (`JustToggleGroupItem`) secara horizontal atau vertikal. Komponen ini mengelola indeks pilihan, menangani multiseleksi, dan mengontrol perilaku nullable.
@@ -18,21 +28,14 @@ Komponen Toggle dan ToggleGroup memungkinkan pengguna beralih antara status bine
 
 ## Penggunaan
 
-### Instalasi
-
-Pasang komponen melalui CLI:
-
-```bash
-justui add toggle
-```
-
 ### Toggle Mandiri Dasar
 
 Tombol mandiri sederhana dengan ikon yang mewakili status aktif/nonaktif:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/toggle/just_toggle.dart';
 
 class ToggleBasicDemo extends StatefulWidget {
   const ToggleBasicDemo({super.key});
@@ -64,8 +67,10 @@ class _ToggleBasicDemoState extends State<ToggleBasicDemo> {
 Kelola sekelompok opsi toggle. Bungkus nilai parameter menggunakan _Dart Dot Shorthand_ (seperti `.md` untuk ukuran):
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Divider, Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/toggle/just_toggle_group.dart';
 
 class ToggleGroupDemo extends StatefulWidget {
   const ToggleGroupDemo({super.key});
@@ -75,28 +80,28 @@ class ToggleGroupDemo extends StatefulWidget {
 }
 
 class _ToggleGroupDemoState extends State<ToggleGroupDemo> {
-  // 1. Indeks seleksi tunggal
+  // 1. Single selection index
   Set<int> _selectedFormat = {0};
 
-  // 2. Indeks seleksi ganda
+  // 2. Multiple selection indices
   Set<int> _activeStyles = {};
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: .start,
       spacing: context.justSpacing.md,
       children: [
-        // Seleksi Tunggal (allowMultiple = false, nullable = false)
-        const Text('Pilihan Format:'),
+        // Single Selection (allowMultiple = false, nullable = false)
+        const Text('Format Selection:'),
         JustToggleGroup(
           allowMultiple: false,
           nullable: false,
           selectedIndices: _selectedFormat,
           items: const [
-            JustToggleGroupItem(child: Text('Kiri')),
-            JustToggleGroupItem(child: Text('Tengah')),
-            JustToggleGroupItem(child: Text('Kanan')),
+            JustToggleGroupItem(child: Text('Left')),
+            JustToggleGroupItem(child: Text('Center')),
+            JustToggleGroupItem(child: Text('Right')),
           ],
           onChanged: (indices) {
             setState(() {
@@ -107,12 +112,12 @@ class _ToggleGroupDemoState extends State<ToggleGroupDemo> {
 
         const Divider(),
 
-        // Seleksi Ganda (allowMultiple = true)
-        const Text('Pilihan Gaya:'),
+        // Multiple Selection (allowMultiple = true)
+        const Text('Styles Selection:'),
         JustToggleGroup(
           allowMultiple: true,
           selectedIndices: _activeStyles,
-          size: JustToggleSize.sm,
+          size: .sm,
           items: const [
             JustToggleGroupItem(child: Icon(Icons.format_bold)),
             JustToggleGroupItem(child: Icon(Icons.format_italic)),

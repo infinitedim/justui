@@ -1,0 +1,180 @@
+---
+title: Forms and Validation
+description: Validate JustFormInput, JustSelect, and other JustUI form controls with Flutter Form and accessible error announcements.
+---
+
+JustUI integrates directly with Flutter's `Form{:dart}` and `FormField{:dart}` APIs rather than shipping a separate state manager. Check each control's built-in validation support before structuring a form.
+
+## Built-in validation support
+
+| Control                                                                                                                              | `errorText`                   | `validator` / `FormField` wrapper | Notes                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
+| `JustInput{:dart}`                                                                                                                   | Yes                           | No (use `JustFormInput{:dart}`)   | Announces `errorText` via `SemanticsService.announce{:dart}`             |
+| `JustFormInput{:dart}`                                                                                                               | Managed by `FormField{:dart}` | Yes (`FormField<String>{:dart}`)  | Supports `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
+| `JustSelect{:dart}`                                                                                                                  | Yes                           | No                                | Wrap in `FormField<T>{:dart}` when validating inside a `Form{:dart}`     |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | No                            | No                                | Wrap in `FormField<T>{:dart}` and render the error message below         |
+
+<FormValidationDemo lang="en" />
+
+## Use `JustFormInput{:dart}`
+
+`JustFormInput{:dart}` (defined in `just_input.dart`) connects `JustInput{:dart}` to Flutter's `FormField<String>{:dart}`:
+
+- Forwards `validator`, `initialValue`, `onSaved`, `enabled`, `label`, `hint`, `helper`, `controller`, `focusNode`, `size`, `style`, and `variant`.
+- Calls `field.didChange(value){:dart}` on input changes and passes `field.errorText{:dart}` to `JustInput{:dart}`.
+
+<Callout type="warn" title="JustFormInput limitations">
+  `variant: .otp{:dart}` hardcodes `length: 6{:dart}`, and `JustFormInput{:dart}` does not forward `prefix`, `suffix`, `prefixIcon`, `suffixIcon`, `successText`, or `onSubmitted`. Wrap `JustInput{:dart}` in your own `FormField<String>{:dart}` when you need those parameters.
+</Callout>
+
+## Wrap controls without a built-in `FormField{:dart}`
+
+Combine `JustFormInput{:dart}` with standard `FormField<T>{:dart}` wrappers for `JustSelect{:dart}` and `JustCheckbox{:dart}`:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/checkbox/just_checkbox.dart';
+import 'package:your_app/widgets/input/just_input.dart';
+import 'package:your_app/widgets/select/just_select.dart';
+
+class SignupForm extends StatefulWidget {
+  const SignupForm({super.key});
+
+  @override
+  State<SignupForm> createState() => _SignupFormState();
+}
+
+class _SignupFormState extends State<SignupForm> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  void _submit() {
+    if (_formKey.currentState?.validate() ?? false) {
+      _formKey.currentState?.save();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustTypographyScheme typography = context.justTypo;
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: spacing.md,
+        children: <Widget>[
+          JustFormInput(
+            label: 'Email',
+            hint: 'name@example.com',
+            validator: (String? value) {
+              if (value == null || !value.contains('@')) {
+                return 'Enter a valid email address.';
+              }
+              return null;
+            },
+          ),
+          FormField<String>(
+            validator: (String? value) =>
+                value == null ? 'Select a role.' : null,
+            builder: (FormFieldState<String> field) {
+              return JustSelect<String>(
+                label: 'Role',
+                placeholder: 'Choose a role',
+                value: field.value,
+                errorText: field.errorText,
+                options: const <JustSelectOption<String>>[
+                  JustSelectOption<String>(value: 'dev', label: 'Developer'),
+                  JustSelectOption<String>(value: 'design', label: 'Designer'),
+                ],
+                onChanged: field.didChange,
+              );
+            },
+          ),
+          FormField<bool>(
+            initialValue: false,
+            validator: (bool? value) =>
+                value == true ? null : 'Accept the terms to continue.',
+            builder: (FormFieldState<bool> field) {
+              return Column(
+                crossAxisAlignment: .start,
+                spacing: spacing.xs,
+                children: <Widget>[
+                  JustCheckbox(
+                    value: field.value ?? false,
+                    label: const Text('Accept terms of service'),
+                    onChanged: (bool? checked) =>
+                        field.didChange(checked ?? false),
+                  ),
+                  if (field.errorText != null)
+                    Row(
+                      spacing: spacing.xs,
+                      children: <Widget>[
+                        Icon(
+                          Icons.error_outline,
+                          size: 16.0,
+                          color: colors.error,
+                        ),
+                        Text(
+                          field.errorText!,
+                          style: typography.bodySm.copyWith(
+                            color: colors.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+          JustButton(
+            label: 'Create account',
+            isFullWidth: true,
+            onPressed: _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+## Accessibility checklist for errors
+
+- Pair `colors.error{:dart}` with both an icon glyph and visible error text so the state never relies on color alone.
+- `JustInput{:dart}` announces `errorText` automatically using `SemanticsService.announce(widget.errorText!, .ltr){:dart}`. For custom `FormField{:dart}` error messages, announce new errors when validation fails or expose them in semantics.
+- Keep `helper` text visible when no error is present, and return concise recovery instructions from `validator`.
+
+## Related
+
+<Cards>
+  <Card
+    title="Accessibility"
+    description="Contrast targets, touch targets, focus rings, and screen reader semantics."
+    href="./accessibility"
+  />
+  <Card
+    title="Testing"
+    description="Test form widgets inside JustThemeProvider across presets and brightness."
+    href="./testing"
+  />
+  <Card
+    title="Input"
+    description="Props and variants for JustInput and JustFormInput."
+    href="../components/input"
+  />
+  <Card
+    title="Select"
+    description="Single-value dropdown control with errorText support."
+    href="../components/select"
+  />
+  <Card
+    title="Checkbox"
+    description="Checkbox states, keyboard toggling, and label pairing."
+    href="../components/checkbox"
+  />
+</Cards>

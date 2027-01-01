@@ -65,27 +65,6 @@ fn check_fvmrc(dir: &Path) -> Option<Version> {
     parse_min_version(v_str)
 }
 
-fn check_flutter_binary(fvm_dir: &Path) -> Option<Version> {
-    let flutter_bin = fvm_dir.join("flutter_sdk").join("bin").join("flutter");
-    if !flutter_bin.is_file() {
-        return None;
-    }
-    let output = std::process::Command::new(&flutter_bin)
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    for word in stdout.split_whitespace() {
-        if let Some(v) = parse_min_version(word) {
-            return Some(v);
-        }
-    }
-    None
-}
-
 fn check_fvm_in_dir(dir: &Path) -> Option<Version> {
     let fvm_dir = dir.join(".fvm");
 
@@ -119,11 +98,6 @@ fn check_fvm_in_dir(dir: &Path) -> Option<Version> {
         return Some(v);
     }
 
-    // Tier 7: Subprocess execution fallback
-    if let Some(v) = check_flutter_binary(&fvm_dir) {
-        return Some(v);
-    }
-
     None
 }
 
@@ -142,6 +116,54 @@ pub fn detect_local_fvm_version(project_root: &Path) -> Option<Version> {
     }
 
     None
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_SYSTEM_FLUTTER_VERSION: std::cell::RefCell<Option<Version>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn set_test_system_flutter_version(version: Option<Version>) {
+    TEST_SYSTEM_FLUTTER_VERSION.with(|v| *v.borrow_mut() = version);
+}
+
+fn parse_flutter_version_output(stdout: &str) -> Option<Version> {
+    stdout.split_whitespace().find_map(|word| {
+        let trimmed = word.strip_prefix('v').unwrap_or(word);
+        Version::parse(trimmed).ok()
+    })
+}
+
+#[cfg(not(test))]
+fn query_system_flutter_version() -> Option<Version> {
+    static SYSTEM_FLUTTER: std::sync::OnceLock<Option<Version>> = std::sync::OnceLock::new();
+    SYSTEM_FLUTTER
+        .get_or_init(|| {
+            let output = std::process::Command::new("flutter")
+                .arg("--version")
+                .output()
+                .ok()?;
+            if !output.status.success() {
+                return None;
+            }
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            parse_flutter_version_output(&stdout)
+        })
+        .clone()
+}
+
+/// Detects the Flutter SDK version installed on the user's device via system `PATH`.
+#[must_use]
+pub(crate) fn detect_system_flutter_version() -> Option<Version> {
+    #[cfg(test)]
+    {
+        TEST_SYSTEM_FLUTTER_VERSION.with(|v| v.borrow().clone())
+    }
+    #[cfg(not(test))]
+    {
+        query_system_flutter_version()
+    }
 }
 
 #[cfg(test)]
@@ -270,5 +292,18 @@ mod tests {
         std::fs::write(&fvmrc_file, "invalid json {").unwrap();
 
         assert!(detect_local_fvm_version(dir.path()).is_none());
+    }
+
+    #[test]
+    fn test_parse_flutter_version_output_strips_leading_v() {
+        assert_eq!(
+            parse_flutter_version_output("Flutter v3.50.0 * channel stable"),
+            Some(Version::new(3, 50, 0))
+        );
+        assert_eq!(
+            parse_flutter_version_output("Flutter 3.47.0 * channel stable"),
+            Some(Version::new(3, 47, 0))
+        );
+        assert_eq!(parse_flutter_version_output("Flutter vv3.50.0"), None);
     }
 }

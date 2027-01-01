@@ -1,0 +1,25 @@
+---
+source: packages/cli/tests/inspection_output_tests.rs
+expression: diagnostics
+---
+{
+  "cli_version": "[CLI version]",
+  "config": {
+    "components_dir": "lib/ui",
+    "file": "justui.config.yaml",
+    "shared_dir": "lib/ui/shared",
+    "status": "found",
+    "tokens_dir": "lib/tokens"
+  },
+  "project": {
+    "file": "pubspec.yaml",
+    "name": "fixture_app",
+    "status": "found"
+  },
+  "registry": {
+    "component_count": 2,
+    "index_version": "1.0.0",
+    "status": "ok"
+  },
+  "version": 1
+}

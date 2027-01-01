@@ -28,8 +28,8 @@ class const ViewConfig({
   /// Scene props (playground controls).
   final Map<String, Object> props = const <String, Object>{},
 }) {
-  /// Locales the docs can send. Adding one (zh) is a data change only.
-  static const Set<String> locales = <String>{'en', 'id'};
+  /// Locales the docs can send.
+  static const Set<String> locales = <String>{'en', 'id', 'cn'};
 
   /// Copy keys look like `saveChanges`.
   static final RegExp _key = RegExp(r'^[a-zA-Z][a-zA-Z0-9]{0,39}$');

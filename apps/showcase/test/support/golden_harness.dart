@@ -29,6 +29,8 @@ Future<void> pumpScene(
   required InkPaperMode mode,
   Size size = const Size(320, 160),
   Map<String, Object> strings = const <String, Object>{},
+  Map<String, Object> props = const <String, Object>{},
+  bool settle = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -37,7 +39,8 @@ Future<void> pumpScene(
     ColoredBox(
       color: InkPaperTheme.roles(mode).canvas,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        // ViewHost adds 6 px horizontal padding for outer focus rings.
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
         child: ViewHost(
           viewId: 0,
           fallbackConfig: ViewConfig(
@@ -45,20 +48,28 @@ Future<void> pumpScene(
             preset: preset,
             mode: mode,
             strings: strings,
+            props: props,
           ),
         ),
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 /// Pumps [scene] in the default preset, light mode, at its locked size
 /// (keyboard and behavior tests).
-Future<void> pumpDefault(WidgetTester tester, String scene) => pumpScene(
-  tester,
-  scene: scene,
-  preset: .default_,
-  mode: .light,
-  size: sceneSizes[scene]!,
-);
+Future<void> pumpDefault(WidgetTester tester, String scene) async {
+  await pumpScene(
+    tester,
+    scene: scene,
+    preset: .default_,
+    mode: .light,
+    size: sceneSizes[scene]!,
+  );
+  // ViewHost parks startup focus on rootScope so Tab on the host page is not
+  // swallowed. Focus the scene's Navigator scope so the keyboard tests start
+  // just before the scene's first Tab stop.
+  Focus.of(tester.element(find.byType(Overlay))).requestFocus();
+  await tester.pumpAndSettle();
+}

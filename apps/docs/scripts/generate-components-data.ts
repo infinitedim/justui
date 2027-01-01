@@ -11,12 +11,9 @@
  *
  *   bun run generate:components -- --check
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-// prettier's CJS export shape confuses the import resolver's default-export
-// check; the named exports used below exist at runtime.
-// eslint-disable-next-line import/default
-import prettier from 'prettier';
 
 // The registry has historically had a `forms` (plural) typo for `slider`;
 // normalize known aliases here rather than trusting the raw value blindly.
@@ -287,7 +284,7 @@ function isRegistryIndex(value: unknown): value is RegistryIndex {
   );
 }
 
-async function main() {
+function main() {
   const checkOnly = process.argv.includes('--check');
   const registryPath = path.resolve(__dirname, '../../../registry/index.json');
   const cliRoot = path.resolve(__dirname, '../../../packages/cli');
@@ -303,13 +300,13 @@ async function main() {
     readCliFacts(cliRoot),
     path.dirname(registryPath)
   );
-  // Format through the project's own Prettier config so the checked-in
+  // Format through the project's own formatter config so the checked-in
   // output is byte-stable and `--check` doesn't flag cosmetic drift.
-  const prettierConfig = (await prettier.resolveConfig(outPath)) ?? {};
-  const content = await prettier.format(rawContent, {
-    ...prettierConfig,
-    filepath: outPath,
-  });
+  const content = execFileSync(
+    process.execPath,
+    ['fmt', '--no-script', '--stdin-filepath', outPath],
+    { input: rawContent, encoding: 'utf-8' }
+  );
 
   if (checkOnly) {
     let existing = '';
@@ -335,7 +332,4 @@ async function main() {
   );
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+main();

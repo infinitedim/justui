@@ -1,0 +1,25 @@
+---
+title: 简介
+description: "JustUI \u628a Flutter \u7ec4\u4ef6\u7684 Dart \u6e90\u7801\u590d\u5236\u5230\u4f60\u7684\u9879\u76ee\u4e2d\uff0c\u4f60\u53ef\u4ee5\u76f4\u63a5\u4fee\u6539\u3002"
+---
+
+<GetStartedLinks installation="安装" quickStart="快速开始" />
+
+## 试用按钮
+
+修改标签，切换预设，再展开 Dart 代码查看变化。
+
+<ComponentPlayground slug="button" lang="cn" />
+
+## 项目中会添加什么 [#核心设计原则]
+
+- **组件源码。** 运行 `justui add button` 即可把 JustButton 的 Dart 文件复制到项目中。你可以在编辑器中直接修改布局和交互。
+- **极简依赖**：最低要求 Flutter `>= 3.47.0`（`material_ui` `^1.11.0` 的最低版本要求）。文档示例面向 Flutter `3.50+` 并使用 `package:material_ui/material_ui.dart`；对于 Flutter &lt; 3.50 或未依赖 `material_ui` 的项目，CLI 会自动将导入重写为 `package:flutter/material.dart`。`just_ui_core` 依赖 `material_ui`（`^1.11.0`），`just_ui_tokens` 仅在 `dev_dependencies` 中声明 `material_ui`，两者均不声明其他直接的 `pub.dev` 运行时依赖。
+- **Ink and Paper 视觉体系**：所有组件共享暖中性色单色语义角色，界面与正文使用 `Plus Jakarta Sans`，代码、令牌名称和命令使用 `IBM Plex Mono`。
+- **两种视觉预设**：通过同一套 `JustPresetTokens` 契约，在 `default`（1.0 dp 细边框、圆角、柔和墨色阴影、缩放按压）与 `neobrutalism`（2.5 dp 墨色边框、直角、纯色偏移阴影、位移按压）之间切换。
+
+## 继续探索 [#下一步]
+
+- [组件](./components) - 试用组件并复制 Dart 代码。
+- [颜色令牌](./tokens/colors) - 对比浅色和深色模式的颜色。
+- [预设](./guides/presets) - 对比边框、阴影和按压反馈。

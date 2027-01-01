@@ -1,13 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import robots from '@/app/robots';
 import sitemap from '@/app/sitemap';
-import { source } from '@/lib/source';
+import { source } from '@/lib/constants/source';
 
 describe('robots metadata route', () => {
   it('returns valid robots config with sitemap', () => {
     const res = robots();
     expect(res.rules).toEqual({ userAgent: '*', allow: '/' });
-    expect(res.sitemap).toBe('https://justui.vercel.app/sitemap.xml');
+    expect(res.sitemap).toBe('https://justui-dev.vercel.app/sitemap.xml');
   });
 });
 
@@ -38,13 +38,15 @@ describe('sitemap metadata route', () => {
     const urls = entries.map((e) => e.url);
 
     // Static pages
-    expect(urls).toContain('https://justui.vercel.app/en');
-    expect(urls).toContain('https://justui.vercel.app/id');
+    expect(urls).toContain('https://justui-dev.vercel.app/en');
+    expect(urls).toContain('https://justui-dev.vercel.app/id');
+    expect(urls).toContain('https://justui-dev.vercel.app/cn');
     // The components page lives outside the fumadocs source
-    expect(urls).toContain('https://justui.vercel.app/en/docs/components');
-    expect(urls).toContain('https://justui.vercel.app/id/docs/components');
+    expect(urls).toContain('https://justui-dev.vercel.app/en/docs/components');
+    expect(urls).toContain('https://justui-dev.vercel.app/id/docs/components');
+    expect(urls).toContain('https://justui-dev.vercel.app/cn/docs/components');
     // The components catalog and the Theme Studio were removed
-    expect(urls.some((u) => /\/(en|id)\/(components|studio)$/.test(u))).toBe(
+    expect(urls.some((u) => /\/(en|id|cn)\/(components|studio)$/.test(u))).toBe(
       false
     );
 
@@ -54,7 +56,7 @@ describe('sitemap metadata route', () => {
 
     // Each entry must have lastModified and changeFrequency
     for (const entry of entries) {
-      expect(entry.url).toMatch(/^https:\/\/justui\.vercel\.app\//);
+      expect(entry.url).toMatch(/^https:\/\/justui-dev\.vercel\.app\//);
       expect(entry.lastModified).toBeInstanceOf(Date);
       expect(entry.changeFrequency).toBeDefined();
     }

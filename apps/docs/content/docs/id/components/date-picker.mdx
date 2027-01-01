@@ -3,13 +3,23 @@ title: Date Picker
 description: Komponen pemilih tanggal kalender yang mudah diakses dengan dukungan varian tampilan inline, dropdown, modal, dan responsif.
 ---
 
-# Date Picker
+## Tambahkan ke proyek
 
-Komponen `JustDatePicker` memungkinkan pengguna memilih satu tanggal kalender dengan mudah. Dibangun tanpa dependensi eksternal, komponen ini menyediakan navigasi kisi kalender, kolom nomor minggu, filter penonaktifan tanggal kustom, dan berbagai varian presentasi responsif.
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add date-picker
+```
+
+## Playground
+
+Ubah varian, tampilan kalender, dan teks pemicu di pratinjau.
+
+<ComponentPlayground slug="date-picker" lang="id" />
 
 ## Deskripsi
+
+Komponen `JustDatePicker` memungkinkan pengguna memilih satu tanggal kalender dengan mudah. Dibangun tanpa dependensi eksternal, komponen ini menyediakan navigasi kisi kalender, kolom nomor minggu, filter penonaktifan tanggal kustom, dan berbagai varian presentasi responsif.
 
 - **Banyak Varian Tampilan**: Mendukung penyematan langsung (`.inline`), popover mengambang (`.dropdown`), dialog terpusat (`.modal`), dan adaptasi otomatis ukuran layar (`.responsive`).
 - **Batasan Tanggal**: Membatasi rentang pilihan melalui `firstDate`, `lastDate`, serta fungsi predikat `selectableDayPredicate`.
@@ -25,8 +35,8 @@ Komponen `JustDatePicker` memungkinkan pengguna memilih satu tanggal kalender de
 Pemilih tanggal dropdown untuk pemesanan jadwal:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/date-picker/just_date_picker.dart';
 
 Widget buildBasicDatePicker(BuildContext context, DateTime? selectedDate, ValueChanged<DateTime> onDateSelected) {
   return JustDatePicker(
@@ -34,7 +44,7 @@ Widget buildBasicDatePicker(BuildContext context, DateTime? selectedDate, ValueC
     onChanged: onDateSelected,
     firstDate: DateTime(2020),
     lastDate: DateTime(2030),
-    placeholder: 'Pilih tanggal jadwal',
+    placeholder: 'Select appointment date',
     variant: .dropdown,
   );
 }
@@ -45,8 +55,8 @@ Widget buildBasicDatePicker(BuildContext context, DateTime? selectedDate, ValueC
 Kalender inline dengan pengecualian akhir pekan dan nomor minggu:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/date-picker/just_date_picker.dart';
 
 Widget buildAdvancedDatePicker(BuildContext context, DateTime? activeDate, ValueChanged<DateTime> onDateSelected) {
   return JustDatePicker(
@@ -54,10 +64,10 @@ Widget buildAdvancedDatePicker(BuildContext context, DateTime? activeDate, Value
     onChanged: onDateSelected,
     variant: .inline,
     showWeekNumbers: true,
-    firstDayOfWeek: 1, // Senin
+    firstDayOfWeek: 1, // Monday
     firstDate: DateTime.now(),
     lastDate: DateTime.now().add(const Duration(days: 90)),
-    // Nonaktifkan hari Sabtu dan Minggu
+    // Exclude weekends
     selectableDayPredicate: (date) {
       return date.weekday != DateTime.saturday && date.weekday != DateTime.sunday;
     },
@@ -71,19 +81,51 @@ Widget buildAdvancedDatePicker(BuildContext context, DateTime? activeDate, Value
 
 ### JustDatePicker
 
-| Properti                 | Tipe Data                  | Nilai Default     | Deskripsi                                                                   |
-| :----------------------- | :------------------------- | :---------------- | :-------------------------------------------------------------------------- |
-| `value`                  | `DateTime?`                | `null`            | Nilai tanggal yang sedang dipilih.                                          |
-| `onChanged`              | `ValueChanged<DateTime>?`  | `null`            | Callback yang dipanggil saat tanggal baru dipilih.                          |
-| `firstDate`              | `DateTime?`                | `null`            | Batas awal tanggal kalender yang dapat dipilih.                             |
-| `lastDate`               | `DateTime?`                | `null`            | Batas akhir tanggal kalender yang dapat dipilih.                            |
-| `selectableDayPredicate` | `bool Function(DateTime)?` | `null`            | Fungsi pemeriksa yang mengembalikan false untuk tanggal yang dinonaktifkan. |
-| `variant`                | `JustDatePickerVariant`    | `.dropdown`       | Varian tampilan (`.inline`, `.modal`, `.dropdown`, `.responsive`).          |
-| `initialView`            | `JustCalendarView`         | `.day`            | Tingkat tampilan awal kalender (`.day`, `.month`, `.year`).                 |
-| `showWeekNumbers`        | `bool`                     | `false`           | Menampilkan kolom nomor minggu di sisi kiri kalender.                       |
-| `firstDayOfWeek`         | `int`                      | `7`               | Hari pertama dalam seminggu (1 = Senin, 7 = Minggu).                        |
-| `placeholder`            | `String`                   | `'Pilih tanggal'` | Teks placeholder saat belum ada tanggal terpilih.                           |
-| `style`                  | `JustDatePickerStyle?`     | `null`            | Kustomisasi visual untuk sel hari, tanggal aktif, dan header.               |
+| Properti                 | Tipe Data                  | Nilai Default   | Deskripsi                                                                   |
+| :----------------------- | :------------------------- | :-------------- | :-------------------------------------------------------------------------- |
+| `value`                  | `DateTime?`                | `null`          | Nilai tanggal yang sedang dipilih.                                          |
+| `onChanged`              | `ValueChanged<DateTime>?`  | `null`          | Callback yang dipanggil saat tanggal baru dipilih.                          |
+| `firstDate`              | `DateTime?`                | `null`          | Batas awal tanggal kalender yang dapat dipilih.                             |
+| `lastDate`               | `DateTime?`                | `null`          | Batas akhir tanggal kalender yang dapat dipilih.                            |
+| `selectableDayPredicate` | `bool Function(DateTime)?` | `null`          | Fungsi pemeriksa yang mengembalikan false untuk tanggal yang dinonaktifkan. |
+| `variant`                | `JustDatePickerVariant`    | `.dropdown`     | Varian tampilan (`.inline`, `.modal`, `.dropdown`, `.responsive`).          |
+| `initialView`            | `JustCalendarView`         | `.day`          | Tingkat tampilan awal kalender (`.day`, `.month`, `.year`).                 |
+| `showWeekNumbers`        | `bool`                     | `false`         | Menampilkan kolom nomor minggu di sisi kiri kalender.                       |
+| `firstDayOfWeek`         | `int`                      | `7`             | Hari pertama dalam seminggu (1 = Senin, 7 = Minggu).                        |
+| `placeholder`            | `String`                   | `'Select date'` | Teks placeholder saat belum ada tanggal terpilih.                           |
+| `style`                  | `JustDatePickerStyle?`     | `null`          | Kustomisasi visual untuk sel hari, tanggal aktif, dan header.               |
+
+---
+
+## Tema
+
+`JustDatePickerTheme` memperluas `ThemeExtension<JustDatePickerTheme>` dengan field `inlineStyle`, `modalStyle`, `dropdownStyle` (masing-masing `JustDatePickerStyle?`), dan `enableHaptic` (`bool`, bawaan `false`).
+
+`JustDatePickerStyle` menyediakan `backgroundColor`, `dayTextColor`, `sundayTextColor`, `selectedDayColor`, `selectedDayTextColor`, `todayBorderColor`, `rangeHighlightColor`, `borderColor`, `borderRadius`, `padding`, `cellSize`, dan `elevation`.
+
+Pada implementasi saat ini, kontainer kalender bersama (`DatePickerCalendar`) membaca `backgroundColor`, `borderColor`, `borderRadius`, dan `padding` dengan urutan: `style` pada instance -> `JustDatePickerTheme.inlineStyle` -> nilai bawaan `JustThemeData` (`colors.raised`, `presetTokens.resolveContainerBorderColor(colors)`, `presetTokens.resolveBorderRadius(radius)`, `EdgeInsets.all(spacing.md)`). Field warna sel hari (`dayTextColor`, `sundayTextColor`, `selectedDayColor`, `selectedDayTextColor`, `todayBorderColor`, `rangeHighlightColor`) hanya dibaca dari `style` pada instance (bukan `inlineStyle`). Field `cellSize`, `elevation`, `modalStyle`, `dropdownStyle`, dan `JustDatePickerTheme.enableHaptic` dideklarasikan pada kelas terkait, tetapi saat ini belum dibaca oleh `DatePickerCalendar` (`enableHaptic` jatuh langsung dari properti widget ke `presetTokens.selectionHapticDefault`).
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/date-picker/just_date_picker_style.dart';
+import 'package:your_app/widgets/date-picker/just_date_picker_theme.dart';
+
+ThemeData buildDatePickerTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: const [
+      JustDatePickerTheme(
+        inlineStyle: JustDatePickerStyle(
+          borderRadius: BorderRadius.all(Radius.circular(12.0)),
+          padding: EdgeInsets.all(16.0),
+        ),
+      ),
+    ],
+  );
+}
+```
 
 ---
 

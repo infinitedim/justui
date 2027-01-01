@@ -3,25 +3,7 @@ title: Sheet
 description: Collapsible slide-over panels entering from the edges of the screen, shown imperatively via JustSheetController.
 ---
 
-# Sheet
-
-The Sheet component (often referred to as a bottom sheet or drawer) is an overlay container that slides onto the screen from any of the four edges (bottom, top, left, or right). It operates via an imperative controller and overlay system, supporting interactive drag-to-dismiss gestures and responsive sizing options.
-
----
-
-## Description
-
-Sheets are shown imperatively. The sheet system consists of:
-
-- **`JustSheetScope`**: A wrapper widget that hooks the necessary animation ticker provider and overlay state bindings.
-- **`JustSheetController`**: The imperative overlay controller that pushes or dismisses sheet instances.
-- **`context.justSheet`**: A BuildContext extension to easily show sheets.
-
----
-
-## Usage
-
-### Installation
+## Installation
 
 Install the component via the CLI:
 
@@ -29,13 +11,34 @@ Install the component via the CLI:
 justui add sheet
 ```
 
+## Playground
+
+Open the sheet, try each edge direction, and dismiss it with Escape or the close button.
+
+<ComponentPlayground slug="sheet" lang="en" />
+
+## Description
+
+The Sheet component (often referred to as a bottom sheet or drawer) is an overlay container that slides onto the screen from any of the four edges (bottom, top, left, or right). It operates via an imperative controller and overlay system, supporting interactive drag-to-dismiss gestures and responsive sizing options.
+
+Sheets can be shown imperatively via an overlay controller or embedded directly in a widget tree with the inline surface widget. The sheet system consists of:
+
+- **`JustSheetScope`**: A wrapper widget that hooks the necessary animation ticker provider and overlay state bindings.
+- **`JustSheetController`**: The imperative overlay controller that pushes or dismisses sheet instances.
+- **`context.justSheet`**: A BuildContext extension to easily show sheets.
+- **`JustSheetSurface`**: A stateless surface widget that renders sheet chrome (background, border, rounding, shadow, padding, and optional drag handle) inline without an overlay barrier or drag gesture detector.
+
+---
+
+## Usage
+
 ### Basic Usage
 
 First, ensure your application root or page is wrapped in a `JustSheetScope`:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget build(BuildContext context) {
   return JustSheetScope(
@@ -43,24 +46,36 @@ Widget build(BuildContext context) {
     child: const MyAppHome(),
   );
 }
+
+class MyAppHome extends StatelessWidget {
+  const MyAppHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your app home widget.
+    return const SizedBox.shrink();
+  }
+}
 ```
 
 Then, trigger a standard bottom sheet drawer:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 Widget buildTrigger(BuildContext context) {
   return JustButton(
     label: 'Open Bottom Drawer',
     onPressed: () {
       context.justSheet.show(
-        direction: SheetDirection.bottom,
+        direction: .bottom,
         content: Padding(
           padding: .all(context.justSpacing.lg),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             spacing: context.justSpacing.md,
             children: [
               Text('Drawer Options', style: context.justTypo.headingMd),
@@ -88,19 +103,20 @@ Widget buildTrigger(BuildContext context) {
 You can customize sheets to enter from the left or right (often used for sidebar navigations on mobile) and enable drag-to-dismiss features:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
 
 void showLeftSidebarSheet(BuildContext context) {
   context.justSheet.show(
-    direction: SheetDirection.left,
+    direction: .left,
     draggable: true,
     size: 0.75, // Occupies 75% of the viewport width
     content: SafeArea(
       child: Padding(
         padding: .all(context.justSpacing.md),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: .start,
           spacing: context.justSpacing.md,
           children: [
             Text('Navigation Menu', style: context.justTypo.headingMd),
@@ -116,6 +132,33 @@ void showLeftSidebarSheet(BuildContext context) {
           ],
         ),
       ),
+    ),
+  );
+}
+```
+
+### Inline Surface (`JustSheetSurface`)
+
+Use `JustSheetSurface` to embed the sheet surface chrome directly in a widget tree without an overlay barrier or drag gesture detector:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/sheet/just_sheet.dart';
+import 'package:your_app/widgets/sheet/just_sheet_style.dart';
+
+Widget buildInlineSheet(BuildContext context) {
+  return JustSheetSurface(
+    showHandle: true,
+    style: const JustSheetStyle(borderWidth: 2.0),
+    child: Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.xs,
+      children: [
+        Text('Edit layout', style: context.justTypo.headingMd),
+        const Text('Adjust sidebar density and spacing.'),
+      ],
     ),
   );
 }
@@ -138,9 +181,24 @@ void showLeftSidebarSheet(BuildContext context) {
 | `size`                | `double?`                      | `null`                  | Fraction of screen width/height the sheet should occupy (e.g. `0.5` for half of the screen).   |
 | `maxSize`             | `double?`                      | `null`                  | Maximum fraction of screen size the sheet can expand to.                                       |
 | `draggable`           | `bool`                         | `false`                 | If `true`, enables vertical or horizontal drag gestures to dismiss the sheet.                  |
-| `style`               | `JustSheetStyle?`              | `null`                  | Direct per-instance style overrides (padding, border, colors, shadow, etc.).                   |
+| `style`               | `JustSheetStyle?`              | `null`                  | Direct per-instance style overrides (padding, borderColor, borderWidth, colors, shadow, etc.). |
 | `animationController` | `AnimationController?`         | `null`                  | Overrides the default entry and exit transition timeline.                                      |
 | `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                  | Custom layout animation transitions.                                                           |
+
+### JustSheetSurface
+
+`JustSheetSurface(...)` accepts the following properties for inline rendering:
+
+| Property      | Data Type         | Default Value | Description                                                                                                                                 |
+| :------------ | :---------------- | :------------ | :------------------------------------------------------------------------------------------------------------------------------------------ |
+| `child`       | `Widget`          | _Required_    | The sheet body content widget tree.                                                                                                         |
+| `direction`   | `SheetDirection`  | `.bottom`     | Controls edge corner rounding, primary axis sizing, `SafeArea` edge, and whether vertical-only options (`showHandle`, `bottomInset`) apply. |
+| `showHandle`  | `bool`            | `false`       | Renders the visual drag handle bar inside the sheet surface.                                                                                |
+| `size`        | `double?`         | `null`        | Fractional viewport size (`0.0` to `1.0`) along the sheet's primary axis.                                                                   |
+| `maxSize`     | `double?`         | `null`        | Maximum fraction of available space the inline surface can occupy.                                                                          |
+| `bottomInset` | `double?`         | `null`        | Optional extra bottom inset padding applied inside the surface.                                                                             |
+| `style`       | `JustSheetStyle?` | `null`        | Per-instance style overrides including `borderColor`, `borderWidth`, `padding`, `shadows`.                                                  |
+| `useSafeArea` | `bool`            | `false`       | Wraps inner content inside the surface container in a directional `SafeArea` matching `direction` when set to `true`.                       |
 
 ---
 

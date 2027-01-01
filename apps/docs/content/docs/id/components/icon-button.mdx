@@ -3,13 +3,23 @@ title: Icon Button
 description: Komponen tombol khusus ikon dengan validasi tooltip aksesibilitas dan animasi sentuh terintegrasi.
 ---
 
-# Icon Button
+## Tambahkan ke proyek
 
-Komponen `JustIconButton` adalah elemen interaktif ringkas yang dirancang khusus untuk tindakan yang direpresentasikan hanya oleh ikon. Komponen ini menerapkan standar aksesibilitas ketat dengan mewajibkan parameter tooltip untuk pembaca layar (screen reader).
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add icon-button
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada tombol ikon dan kode Dart.
+
+<ComponentPlayground slug="icon-button" lang="id" />
 
 ## Deskripsi
+
+Komponen `JustIconButton` adalah elemen interaktif ringkas yang dirancang khusus untuk tindakan yang direpresentasikan hanya oleh ikon. Komponen ini menerapkan standar aksesibilitas ketat dengan mewajibkan parameter tooltip untuk pembaca layar (screen reader).
 
 - **Fokus Ikon**: Menampilkan satu ikon di bagian tengah tanpa label teks, menjaga dimensi tetap efisien.
 - **Aksesibilitas Wajib**: Mewajibkan parameter `tooltip` agar setiap tombol berbasis ikon dapat dibaca dengan jelas oleh alat bantu aksesibilitas.
@@ -25,14 +35,15 @@ Komponen `JustIconButton` adalah elemen interaktif ringkas yang dirancang khusus
 Contoh penggunaan sederhana `JustIconButton` dengan tooltip wajib:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
 
 Widget buildBasicIconButton(BuildContext context) {
   return JustIconButton(
     icon: const Icon(Icons.share),
-    tooltip: 'Bagikan dokumen',
-    onPressed: () => print('Tombol bagikan ditekan'),
+    tooltip: 'Share document',
+    onPressed: () => print('Share clicked'),
   );
 }
 ```
@@ -42,35 +53,37 @@ Widget buildBasicIconButton(BuildContext context) {
 Tombol ikon dengan variasi ukuran, varian warna, status memuat, dan kustomisasi gaya:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
 
 Widget buildAdvancedIconButtons(BuildContext context) {
   return Row(
     spacing: context.justSpacing.md,
     children: [
-      // Varian Primary
+      // Primary variant
       JustIconButton(
         icon: const Icon(Icons.download),
-        tooltip: 'Unduh berkas',
+        tooltip: 'Download file',
         variant: .primary,
         size: .lg,
-        onPressed: () => print('Unduh ditekan'),
+        onPressed: () => print('Download clicked'),
       ),
 
-      // Varian Destructive
+      // Destructive variant
       JustIconButton(
         icon: const Icon(Icons.delete_outline),
-        tooltip: 'Hapus item',
+        tooltip: 'Delete item',
         variant: .destructive,
         size: .md,
-        onPressed: () => print('Hapus ditekan'),
+        onPressed: () => print('Delete clicked'),
       ),
 
-      // Status Memuat (Loading)
+      // Loading state
       JustIconButton(
         icon: const Icon(Icons.refresh),
-        tooltip: 'Memperbarui data',
+        tooltip: 'Refreshing data',
         isLoading: true,
         onPressed: () {},
       ),
@@ -96,6 +109,38 @@ Widget buildAdvancedIconButtons(BuildContext context) {
 | `isDisabled`   | `bool`              | `false`       | Menonaktifkan interaksi tombol dan menerapkan gaya redup.                            |
 | `enableHaptic` | `bool?`             | `null`        | Mengaktifkan getaran haptik saat ditekan. Default mengikuti tema.                    |
 | `style`        | `JustButtonStyle?`  | `null`        | Kustomisasi gaya visual per-instance.                                                |
+
+---
+
+## Tema
+
+`JustIconButton` berbagi `JustButtonTheme` dan `JustButtonStyle` dari komponen `button` (tidak ada kelas `JustIconButtonTheme` terpisah):
+
+- **Slot varian**: Karena `JustIconButton` memakai `variant: .ghost` secara bawaan, `JustButtonTheme.ghostStyle` mengatur gaya bawaannya. Varian lain dibaca lewat `styleFor(variant)`.
+- **Field yang dipakai**: `JustIconButton` membaca `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, dan `elevation` dari `JustButtonStyle`. `padding` dan `textStyle` tidak dibaca karena ukuran tombol persegi mengikuti `size`. `elevation` tidak berpengaruh pada varian `.ghost` (bawaan) maupun `.link` karena resolusi bayangan tombol tidak menghasilkan bayangan untuk kedua varian tersebut.
+- **Urutan prioritas**: `style` pada instance -> `JustButtonTheme.styleFor(variant)` -> nilai bawaan `JustThemeData` (`colors`, `radius`, `shadows`, `presetTokens`). Haptik mengikuti `enableHaptic` pada instance -> `JustButtonTheme.enableHaptic` -> `presetTokens.selectionHapticDefault`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button_style.dart';
+import 'package:your_app/widgets/button/just_button_theme.dart';
+
+ThemeData buildIconButtonTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: const [
+      JustButtonTheme(
+        ghostStyle: JustButtonStyle(
+          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+        ),
+        enableHaptic: false,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

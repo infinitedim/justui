@@ -3,13 +3,23 @@ title: Toggle
 description: Interactive two-state choice buttons or grouped choices supporting single, multiple, and nullable selections.
 ---
 
-# Toggle
+## Installation
 
-The Toggle and ToggleGroup components allow users to switch between binary states or make selections from a group of items. Built without Material dependencies, they support custom size scales, single/multiple selections, and nullable configurations.
+Install the component via the CLI:
 
----
+```bash
+justui add toggle
+```
+
+## Playground
+
+Change a prop and watch the toggle and the Dart code update.
+
+<ComponentPlayground slug="toggle" lang="en" />
 
 ## Description
+
+The Toggle and ToggleGroup components allow users to switch between binary states or make selections from a group of items. Built without Material dependencies, they support custom size scales, single/multiple selections, and nullable configurations.
 
 - **`JustToggle`**: A standalone toggle button widget representing a simple selected/unselected state.
 - **`JustToggleGroup`**: A container that aligns multiple toggle buttons (`JustToggleGroupItem`) either horizontally or vertically. It manages selection indices, handles multi-select, and controls nullable behaviors.
@@ -18,21 +28,14 @@ The Toggle and ToggleGroup components allow users to switch between binary state
 
 ## Usage
 
-### Installation
-
-Install the component via the CLI:
-
-```bash
-justui add toggle
-```
-
 ### Basic Standalone Toggle
 
 A simple standalone button with an icon representing an on/off state:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/toggle/just_toggle.dart';
 
 class ToggleBasicDemo extends StatefulWidget {
   const ToggleBasicDemo({super.key});
@@ -64,8 +67,10 @@ class _ToggleBasicDemoState extends State<ToggleBasicDemo> {
 Manage a group of toggle options. Wrap parameter values using _Dart Dot Shorthand_ (e.g. `.md` for sizing) to stay consistent with the codebase:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Divider, Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/toggle/just_toggle_group.dart';
 
 class ToggleGroupDemo extends StatefulWidget {
   const ToggleGroupDemo({super.key});
@@ -84,7 +89,7 @@ class _ToggleGroupDemoState extends State<ToggleGroupDemo> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: .start,
       spacing: context.justSpacing.md,
       children: [
         // Single Selection (allowMultiple = false, nullable = false)
@@ -112,7 +117,7 @@ class _ToggleGroupDemoState extends State<ToggleGroupDemo> {
         JustToggleGroup(
           allowMultiple: true,
           selectedIndices: _activeStyles,
-          size: JustToggleSize.sm,
+          size: .sm,
           items: const [
             JustToggleGroupItem(child: Icon(Icons.format_bold)),
             JustToggleGroupItem(child: Icon(Icons.format_italic)),

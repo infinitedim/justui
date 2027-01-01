@@ -1,7 +1,6 @@
-// justui-meta: registry=5bf597a723d3b1fcc13e5b87ac6170d572f21558710a1389380b3722f654d1ff local=a1da93fade39c2219c942241f2149f268122c3b1b3ab97e085300e8f764be602
+// justui-meta: registry=ce4cb4429038c55ea6df48cd45144a130a49776b194fd7472c8157f4aede1787 local=bb0b20c9d90f7a8b8d4c709a47561bfbd69e86a56afb2dc710b0653f1ff5626f
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 
 import 'package:sandbox/core/just_ui_core.dart';
@@ -120,40 +119,22 @@ class _JustProgressState extends State<JustProgress>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
-    final JustProgressTheme? progressTheme = Theme.of(context)
-        .extension<JustProgressTheme>();
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustProgressTheme? progressTheme = context
+        .justThemeExtension<JustProgressTheme>();
     final JustProgressStyle? themeStyle = progressTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
 
     // Resolve Style Properties
     final Color finalTrackColor =
-        widget.style?.trackColor ??
-        themeStyle?.trackColor ??
-        (presetTokens.showsDefaultBorder
-            ? const Color(0x00000000)
-            : colors.borderDefault.withValues(alpha: 0.3));
+        widget.style?.trackColor ?? themeStyle?.trackColor ?? colors.sunken;
 
     final Color finalFillColor =
-        widget.style?.fillColor ??
-        themeStyle?.fillColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderFocus);
+        widget.style?.fillColor ?? themeStyle?.fillColor ?? colors.inverse;
 
     final Color finalLabelColor =
         widget.style?.labelColor ??
@@ -216,9 +197,10 @@ class _JustProgressState extends State<JustProgress>
         break;
     }
 
-    final BorderRadius defaultRadius = presetTokens.showsDefaultBorder
-        ? .zero
-        : .all(radius.full);
+    final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(
+      radius,
+      isPill: true,
+    );
     final BorderRadius finalRadius =
         widget.style?.borderRadius ??
         themeStyleBorderRadius(context) ??
@@ -228,9 +210,10 @@ class _JustProgressState extends State<JustProgress>
       height: height,
       decoration: BoxDecoration(
         color: trackBg,
-        border: presetTokens.showsDefaultBorder
-            ? .all(color: colors.textPrimary, width: presetTokens.borderWidth)
-            : null,
+        border: .all(
+          color: presetTokens.resolveControlBorderColor(colors),
+          width: 1.0,
+        ),
         borderRadius: finalRadius,
       ),
       clipBehavior: Clip.antiAlias,
@@ -379,7 +362,7 @@ class _JustProgressState extends State<JustProgress>
         width: diameter,
         height: diameter,
         child: Stack(
-          alignment: Alignment.center,
+          alignment: .center,
           children: <Widget>[
             indicator,
             Text(
@@ -400,8 +383,8 @@ class _JustProgressState extends State<JustProgress>
   }
 
   BorderRadius? themeStyleBorderRadius(BuildContext context) {
-    final JustProgressTheme? progressTheme = Theme.of(context)
-        .extension<JustProgressTheme>();
+    final JustProgressTheme? progressTheme = context
+        .justThemeExtension<JustProgressTheme>();
     return progressTheme?.style?.borderRadius;
   }
 }

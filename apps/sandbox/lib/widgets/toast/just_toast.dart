@@ -1,11 +1,13 @@
-// justui-meta: registry=461bcb41c4f02cbdf75335366f1d7ef1ae063863f427eedacd35cdf7ae54926d local=a5e8bdd72c85f739545806ee14c8e6d3a973a9bdbb180fe1cf87b733e8d18519
+// justui-meta: registry=d2e641de3fa224fd2a409bfe21bf606bb3f77ac28977758f3be7853d67e2ecfd local=8c079b7f3f17e93fb38bad177727e4bc0bb322a83e7e9344ac8870e0263e601b
 import 'dart:async';
 
-import 'package:flutter/material.dart' show Icons, Theme;
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
+import '../shared/just_focus_indicator.dart';
 import 'just_toast_style.dart';
 import 'just_toast_theme.dart';
 import 'just_toast_variants.dart';
@@ -14,6 +16,7 @@ import 'just_toast_variants.dart';
 class _ToastEntry {
   final String id;
   final String message;
+  final String? description;
   final ToastVariant variant;
   final Duration duration;
   final JustToastStyle? style;
@@ -34,6 +37,7 @@ class _ToastEntry {
   _ToastEntry({
     required this.id,
     required this.message,
+    this.description,
     required this.variant,
     required this.duration,
     this.style,
@@ -48,6 +52,7 @@ class _ToastEntry {
 /// A pending toast waiting in the queue.
 class _ToastPending {
   final String message;
+  final String? description;
   final ToastVariant variant;
   final Duration duration;
   final JustToastStyle? style;
@@ -59,6 +64,7 @@ class _ToastPending {
 
   _ToastPending({
     required this.message,
+    this.description,
     required this.variant,
     required this.duration,
     this.style,
@@ -86,9 +92,25 @@ class JustToastController extends JustOverlayController {
   final bool enableDragDismiss;
 
   OverlayState? _overlayState;
+  BuildContext? _scopeContext;
   TickerProvider? _vsync;
   final List<_ToastEntry> _activeToasts = <_ToastEntry>[];
   final List<_ToastPending> _queue = <_ToastPending>[];
+
+  Duration _resolveDuration() {
+    final BuildContext? ctx = (_scopeContext?.mounted ?? false)
+        ? _scopeContext
+        : _overlayState?.context;
+    if (ctx == null || !ctx.mounted) return JustDuration.normal;
+    final JustMotionProfile? motion = JustThemeProvider.maybeOf(
+      ctx,
+      aspect: .animations,
+    )?.theme.animations.resolve(ctx);
+    final bool disableAnimations =
+        motion?.normal == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(ctx) ?? false);
+    return disableAnimations ? .zero : (motion?.normal ?? JustDuration.normal);
+  }
 
   /// Creates a [JustToastController].
   JustToastController({
@@ -104,6 +126,7 @@ class JustToastController extends JustOverlayController {
   /// Shows a toast notification.
   void show({
     required String message,
+    String? description,
     ToastVariant variant = .info,
     Duration duration = const Duration(seconds: 3),
     JustToastStyle? style,
@@ -125,6 +148,7 @@ class JustToastController extends JustOverlayController {
 
     final _ToastPending pending = _ToastPending(
       message: message,
+      description: description,
       variant: variant,
       duration: duration,
       style: style,
@@ -180,7 +204,7 @@ class JustToastController extends JustOverlayController {
   void _showToast(_ToastPending pending) {
     final AnimationController animController =
         pending.animationController ??
-        AnimationController(vsync: _vsync!, duration: JustDuration.normal);
+        AnimationController(vsync: _vsync!, duration: _resolveDuration());
 
     late final _ToastEntry entry;
     final OverlayEntry overlayEntry = OverlayEntry(
@@ -188,8 +212,7 @@ class JustToastController extends JustOverlayController {
         final int index = _activeToasts.indexOf(entry);
         if (index == -1) return const SizedBox.shrink();
 
-        final JustThemeData theme = JustThemeProvider.of(context).theme;
-        final JustSpacingScheme spacing = theme.spacing;
+        final JustSpacingScheme spacing = context.justSpacing;
 
         // Approximate toast height + spacing for stack offset calculations
         const double toastHeight = 56.0;
@@ -225,6 +248,7 @@ class JustToastController extends JustOverlayController {
     entry = _ToastEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       message: pending.message,
+      description: pending.description,
       variant: pending.variant,
       duration: pending.duration,
       style: pending.style,
@@ -267,7 +291,7 @@ class JustToastController extends JustOverlayController {
   ///
   /// Guarded by [List.remove] returning `false` for an entry no longer in
   /// [_activeToasts], so this is safe to call more than once for the same
-  /// [entry] — only the first call has any effect. This makes it safe to
+  /// [entry] -- only the first call has any effect. This makes it safe to
   /// race against the animated cleanup scheduled by [_dismissToast].
   void _cleanupToastEntry(_ToastEntry entry) {
     entry.timer.cancel();
@@ -336,7 +360,7 @@ class JustToastController extends JustOverlayController {
   /// Immediately tears down every active toast without waiting for the exit
   /// animation to finish.
   ///
-  /// Called when the hosting [JustToastScope] is being disposed — its
+  /// Called when the hosting [JustToastScope] is being disposed -- its
   /// [TickerProvider]/[OverlayState] are about to become unavailable, so any
   /// toast still visible must have its [OverlayEntry] and (if not shared)
   /// [AnimationController] released synchronously. Without this, entries
@@ -350,6 +374,7 @@ class JustToastController extends JustOverlayController {
     final List<_ToastEntry> targets = List<_ToastEntry>.from(_activeToasts);
     _activeToasts.clear();
     for (final _ToastEntry entry in targets) {
+      entry.timer.cancel();
       try {
         if (entry.overlayEntry.mounted) {
           entry.overlayEntry.remove();
@@ -409,14 +434,8 @@ class _ToastPositionedWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustMotionProfile motion = JustThemeProvider.of(
-      context,
-      aspect: .animations,
-    ).theme.animations.resolve(context);
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustMotionProfile motion = context.justMotion;
     final double margin = spacing.lg;
 
     double? left;
@@ -523,6 +542,21 @@ class _JustToastWidgetState extends State<_JustToastWidget>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final JustMotionProfile? motion = JustThemeProvider.maybeOf(
+      context,
+      aspect: .animations,
+    )?.theme.animations.resolve(context);
+    final bool disableAnimations =
+        motion?.fast == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    _swipeBackController.duration = disableAnimations
+        ? .zero
+        : (motion?.fast ?? JustDuration.fast);
+  }
+
+  @override
   void dispose() {
     _swipeBackController.dispose();
     super.dispose();
@@ -576,145 +610,315 @@ class _JustToastWidgetState extends State<_JustToastWidget>
   }
 
   Widget _buildCard(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = theme.colors;
-    final JustSpacingScheme spacing = theme.spacing;
-    final JustRadiusScheme radius = theme.radius;
-    final JustShadowScheme shadows = theme.shadows;
-
-    final JustToastTheme? globalTheme = Theme.of(context)
-        .extension<JustToastTheme>();
-
-    // Resolve variant style from theme extension
-    JustToastStyle? variantThemeStyle;
-    switch (widget.entry.variant) {
-      case .info:
-        variantThemeStyle = globalTheme?.infoStyle;
-        break;
-      case .success:
-        variantThemeStyle = globalTheme?.successStyle;
-        break;
-      case .warning:
-        variantThemeStyle = globalTheme?.warningStyle;
-        break;
-      case .error:
-        variantThemeStyle = globalTheme?.errorStyle;
-        break;
-    }
-
-    final JustToastStyle? entryStyle = widget.entry.style;
-
-    // Resolve visual styles
-    final Color defaultVariantBg = switch (widget.entry.variant) {
-      .success => colors.success.withValues(alpha: 0.1),
-      .error => colors.error.withValues(alpha: 0.1),
-      .warning => colors.warning.withValues(alpha: 0.1),
-      .info => colors.info.withValues(alpha: 0.08),
-    };
-    final Color defaultBg = Color.alphaBlend(defaultVariantBg, colors.card);
-    final Color bgColor =
-        entryStyle?.backgroundColor ??
-        variantThemeStyle?.backgroundColor ??
-        defaultBg;
-    final Color borderColor =
-        entryStyle?.borderColor ??
-        variantThemeStyle?.borderColor ??
-        colors.borderDefault;
-    final BorderRadius borderRadius =
-        entryStyle?.borderRadius ??
-        variantThemeStyle?.borderRadius ??
-        .all(radius.md);
-    final EdgeInsets padding =
-        entryStyle?.padding ??
-        variantThemeStyle?.padding ??
-        .symmetric(horizontal: spacing.md, vertical: spacing.sm);
-    final TextStyle textStyle =
-        entryStyle?.textStyle ??
-        variantThemeStyle?.textStyle ??
-        JustFluidTypo.bodySm(context).copyWith(color: colors.textPrimary);
-    final double maxWidth =
-        entryStyle?.maxWidth ?? variantThemeStyle?.maxWidth ?? 360.0;
-    final double minWidth =
-        entryStyle?.minWidth ?? variantThemeStyle?.minWidth ?? 280.0;
-    final List<BoxShadow> toastShadows =
-        entryStyle?.shadows ?? variantThemeStyle?.shadows ?? shadows.md;
-
-    // Default icons
-    Widget defaultIcon;
-    switch (widget.entry.variant) {
-      case .success:
-        defaultIcon = Icon(
-          Icons.check_circle_outline,
-          color: colors.success,
-          size: 20.0,
-        );
-        break;
-      case .warning:
-        defaultIcon = Icon(
-          Icons.warning_amber_outlined,
-          color: colors.warning,
-          size: 20.0,
-        );
-        break;
-      case .error:
-        defaultIcon = Icon(
-          Icons.error_outline,
-          color: colors.error,
-          size: 20.0,
-        );
-        break;
-      case .info:
-        defaultIcon = Icon(Icons.info_outline, color: colors.info, size: 20.0);
-        break;
-    }
-
-    final Widget resolvedIcon = widget.entry.icon ?? defaultIcon;
-
-    final JustPresetTokens presetTokens = theme.presetTokens;
-    final BorderSide borderSide = BorderSide(
-      color: presetTokens.showsDefaultBorder ? colors.textPrimary : borderColor,
-      width: presetTokens.borderWidth,
-    );
-
-    return Semantics(
+    return JustToastSurface(
+      message: widget.entry.message,
+      description: widget.entry.description,
+      variant: widget.entry.variant,
+      style: widget.entry.style,
+      icon: widget.entry.icon,
+      action: widget.entry.action,
+      onDismiss: widget.onDismiss,
+      showCloseButton: true,
       liveRegion: true,
-      child: Container(
-        constraints: BoxConstraints(
-          minWidth: minWidth,
-          maxWidth: maxWidth,
-          minHeight: 48.0,
-        ),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: borderRadius,
-          border: .fromBorderSide(borderSide),
-          boxShadow: theme.resolveShadows(toastShadows, isPressed: false),
-        ),
-        padding: padding,
-        child: Row(
-          mainAxisSize: .min,
-          children: <Widget>[
-            resolvedIcon,
-            SizedBox(width: spacing.sm),
-            Expanded(child: Text(widget.entry.message, style: textStyle)),
-            if (widget.entry.action != null) ...<Widget>[
-              SizedBox(width: spacing.sm),
-              widget.entry.action!,
-            ] else ...<Widget>[
-              SizedBox(width: spacing.sm),
-              GestureDetector(
-                onTap: widget.onDismiss,
-                child: Icon(
-                  Icons.close,
-                  color: colors.textSecondary,
-                  size: 16.0,
-                ),
+    );
+  }
+}
+
+class _ToastCloseButton extends StatefulWidget {
+  final Color iconColor;
+  final VoidCallback? onDismiss;
+
+  const _ToastCloseButton({required this.iconColor, this.onDismiss});
+
+  @override
+  State<_ToastCloseButton> createState() => _ToastCloseButtonState();
+}
+
+class _ToastCloseButtonState extends State<_ToastCloseButton> {
+  static const Map<ShortcutActivator, Intent> _shortcuts =
+      <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      };
+
+  bool _focused = false;
+
+  void _handleFocusHighlight(bool show) {
+    if (_focused != show) {
+      setState(() => _focused = show);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool enabled = widget.onDismiss != null;
+    final BorderRadius radius = context.justPresetTokens.resolveBorderRadius(
+      context.justRadius,
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      label: 'Dismiss',
+      child: FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        shortcuts: _shortcuts,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (ActivateIntent _) {
+              widget.onDismiss?.call();
+              return null;
+            },
+          ),
+        },
+        onShowFocusHighlight: _handleFocusHighlight,
+        child: GestureDetector(
+          behavior: .opaque,
+          onTap: widget.onDismiss,
+          child: FocusIndicator(
+            isFocused: _focused,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: 24.0,
+                minHeight: 24.0,
               ),
-            ],
-          ],
+              child: Icon(Icons.close, color: widget.iconColor, size: 16.0),
+            ),
+          ),
         ),
       ),
     );
+  }
+}
+
+class _ToastVisuals {
+  final Color bgColor;
+  final Color borderColor;
+  final double borderWidth;
+  final BorderRadius borderRadius;
+  final EdgeInsets padding;
+  final TextStyle textStyle;
+  final TextStyle descriptionTextStyle;
+  final double minWidth;
+  final double maxWidth;
+  final List<BoxShadow> shadows;
+
+  const _ToastVisuals({
+    required this.bgColor,
+    required this.borderColor,
+    required this.borderWidth,
+    required this.borderRadius,
+    required this.padding,
+    required this.textStyle,
+    required this.descriptionTextStyle,
+    required this.minWidth,
+    required this.maxWidth,
+    required this.shadows,
+  });
+}
+
+/// Standalone visual card surface for a toast notification.
+class JustToastSurface extends StatelessWidget {
+  /// Primary message text displayed in the toast.
+  final String message;
+
+  /// Optional secondary description text displayed below [message].
+  final String? description;
+
+  /// Semantic variant controlling default icon, tint, and theme lookup.
+  final ToastVariant variant;
+
+  /// Per-instance style overrides.
+  final JustToastStyle? style;
+
+  /// Custom text style applied to [description].
+  final TextStyle? descriptionTextStyle;
+
+  /// Optional leading icon widget. Defaults to a variant-appropriate icon.
+  final Widget? icon;
+
+  /// Optional trailing action widget replacing the default close button.
+  final Widget? action;
+
+  /// Callback invoked when the default close button is tapped.
+  final VoidCallback? onDismiss;
+
+  /// Whether to display the default close button when [action] is null.
+  final bool showCloseButton;
+
+  /// Whether to announce toast updates as a screen-reader live region.
+  final bool liveRegion;
+
+  const JustToastSurface({
+    super.key,
+    required this.message,
+    this.description,
+    this.variant = .info,
+    this.style,
+    this.descriptionTextStyle,
+    this.icon,
+    this.action,
+    this.onDismiss,
+    this.showCloseButton = true,
+    this.liveRegion = false,
+  });
+
+  JustToastStyle? _variantStyle(JustToastTheme? globalTheme) {
+    return switch (variant) {
+      .info => globalTheme?.infoStyle,
+      .success => globalTheme?.successStyle,
+      .warning => globalTheme?.warningStyle,
+      .error => globalTheme?.errorStyle,
+    };
+  }
+
+  ({Color fill, Color title, IconData icon}) _variantRoles(
+    JustColorScheme colors,
+  ) => switch (variant) {
+    .success => (
+      fill: colors.successTint,
+      title: colors.success,
+      icon: Icons.check_circle_outline,
+    ),
+    .warning => (
+      fill: colors.warningTint,
+      title: colors.warning,
+      icon: Icons.warning_amber_outlined,
+    ),
+    .error => (
+      fill: colors.errorTint,
+      title: colors.error,
+      icon: Icons.cancel_outlined,
+    ),
+    .info => (
+      fill: colors.raised,
+      title: colors.textPrimary,
+      icon: Icons.info_outline,
+    ),
+  };
+
+  _ToastVisuals _resolveVisuals(
+    BuildContext context,
+    JustColorScheme colors,
+    ({Color fill, Color title, IconData icon}) roles,
+  ) {
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustToastStyle? themeStyle = _variantStyle(
+      context.justThemeExtension<JustToastTheme>(),
+    );
+    final double maxWidth = style?.maxWidth ?? themeStyle?.maxWidth ?? 360.0;
+    final double rawMin = style?.minWidth ?? themeStyle?.minWidth ?? 280.0;
+    final Color fg =
+        style?.foregroundColor ?? themeStyle?.foregroundColor ?? roles.title;
+    return _ToastVisuals(
+      bgColor:
+          style?.backgroundColor ?? themeStyle?.backgroundColor ?? roles.fill,
+      borderColor:
+          style?.borderColor ??
+          themeStyle?.borderColor ??
+          presetTokens.resolveContainerBorderColor(colors),
+      borderWidth:
+          style?.borderWidth ??
+          themeStyle?.borderWidth ??
+          presetTokens.containerBorderWidth,
+      borderRadius:
+          style?.borderRadius ??
+          themeStyle?.borderRadius ??
+          presetTokens.resolveBorderRadius(radius),
+      padding:
+          style?.padding ??
+          themeStyle?.padding ??
+          .symmetric(horizontal: spacing.md, vertical: spacing.sm),
+      textStyle:
+          style?.textStyle ??
+          themeStyle?.textStyle ??
+          typography.bodySm.copyWith(color: fg, fontWeight: .w600),
+      descriptionTextStyle:
+          descriptionTextStyle ??
+          typography.bodySm.copyWith(color: colors.textPrimary),
+      minWidth: rawMin > maxWidth ? maxWidth : rawMin,
+      maxWidth: maxWidth,
+      shadows: style?.shadows ?? themeStyle?.shadows ?? shadows.md,
+    );
+  }
+
+  Widget _buildBody(TextStyle textStyle, TextStyle descStyle) {
+    if (description == null) {
+      return Text(message, style: textStyle);
+    }
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      children: <Widget>[
+        Text(message, style: textStyle),
+        const SizedBox(height: 2),
+        Text(description!, style: descStyle),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final ({Color fill, Color title, IconData icon}) roles = _variantRoles(
+      colors,
+    );
+    final _ToastVisuals visuals = _resolveVisuals(context, colors, roles);
+    final Widget resolvedIcon =
+        icon ?? Icon(roles.icon, color: roles.title, size: 20.0);
+
+    final Widget card = Container(
+      constraints: BoxConstraints(
+        minWidth: visuals.minWidth,
+        maxWidth: visuals.maxWidth,
+        minHeight: 48.0,
+      ),
+      decoration: BoxDecoration(
+        color: visuals.bgColor,
+        borderRadius: visuals.borderRadius,
+        border: visuals.borderWidth > 0
+            ? .fromBorderSide(
+                BorderSide(
+                  color: visuals.borderColor,
+                  width: visuals.borderWidth,
+                ),
+              )
+            : null,
+        boxShadow: visuals.shadows,
+      ),
+      padding: visuals.padding,
+      child: Row(
+        mainAxisSize: .min,
+        crossAxisAlignment: description != null ? .start : .center,
+        children: <Widget>[
+          resolvedIcon,
+          SizedBox(width: spacing.sm),
+          Expanded(
+            child: _buildBody(visuals.textStyle, visuals.descriptionTextStyle),
+          ),
+          if (action != null) ...<Widget>[
+            SizedBox(width: spacing.sm),
+            action!,
+          ] else if (showCloseButton) ...<Widget>[
+            SizedBox(width: spacing.sm),
+            _ToastCloseButton(
+              iconColor: colors.textSecondary,
+              onDismiss: onDismiss,
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (!liveRegion) return card;
+    return Semantics(liveRegion: true, child: card);
   }
 }
 
@@ -797,11 +1001,13 @@ class _JustToastScopeState extends State<JustToastScope>
       oldCtrl?.forceDismissAll();
       oldCtrl?._vsync = null;
       oldCtrl?._overlayState = null;
+      oldCtrl?._scopeContext = null;
 
       _initController();
     }
     _effectiveController._vsync = this;
     _effectiveController._overlayState = Overlay.maybeOf(context);
+    _effectiveController._scopeContext = context;
   }
 
   @override
@@ -813,6 +1019,7 @@ class _JustToastScopeState extends State<JustToastScope>
       _effectiveController.forceDismissAll();
     }
     _effectiveController._overlayState = newOverlay;
+    _effectiveController._scopeContext = context;
   }
 
   @override
@@ -820,6 +1027,7 @@ class _JustToastScopeState extends State<JustToastScope>
     _effectiveController.forceDismissAll();
     _effectiveController._vsync = null;
     _effectiveController._overlayState = null;
+    _effectiveController._scopeContext = null;
     _internalController = null;
     super.dispose();
   }

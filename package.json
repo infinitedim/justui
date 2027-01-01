@@ -2,7 +2,7 @@
   "name": "justui",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "workspaces": [
     "apps/docs"
   ],
@@ -23,6 +23,8 @@
     "release": "changeset publish"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.0.2"
+    "@changesets/cli": "^3.2.0",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   }
 }

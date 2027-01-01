@@ -1,14 +1,31 @@
 'use client';
 
-import { useRef } from 'react';
-import { useDocsSearch } from 'fumadocs-core/search/client';
+// Client leaf: wraps Fumadocs search dialog with scope filters, recent searches, and CLI copy.
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import {
   SearchDialog,
   SearchDialogContent,
-  SearchDialogInput,
-  SearchDialogList,
+  SearchDialogOverlay,
+  type SearchItemType,
 } from 'fumadocs-ui/components/dialog/search';
+import { SearchDialogBody } from '@/components/docs/search/search-dialog-body';
+import { buildEmptySearchItems } from '@/components/docs/search/search-dialog-empty';
+import {
+  stripInlineMd,
+  summarizeTableRow,
+} from '@/components/docs/search/search-dialog-item';
+import { useSearchItemHighlight } from '@/components/docs/search/use-search-item-highlight';
+import { isLocale } from '@/lib/helpers/i18n';
+import {
+  pushRecentSearch,
+  readRecentSearches,
+  removeRecentSearch,
+  type RecentSearchItem,
+} from '@/lib/helpers/search-recent';
+import { resolveSearchTag, type SearchTag } from '@/lib/helpers/search-tags';
+import { getSearchDictionary } from '@/lib/helpers/search-translations';
+import { useDocsSearch } from '@/lib/helpers/use-docs-search';
 
 interface SharedProps {
   open: boolean;
@@ -17,45 +34,149 @@ interface SharedProps {
   lang?: string;
 }
 
-export function CustomSearchDialog({ lang, ...props }: SharedProps) {
+function extractItemTitle(item: SearchItemType): string {
+  if (item.type === 'action') return '';
+  if (typeof item.content === 'string') {
+    if ('table' in item && item.table) {
+      const [cell] = summarizeTableRow(item);
+      if (cell.length > 0) return cell.slice(0, 256);
+    }
+    const clean = stripInlineMd(item.content);
+    if (clean.length > 0) return clean.slice(0, 256);
+  }
+  const lastBreadcrumb = item.breadcrumbs?.at(-1);
+  if (typeof lastBreadcrumb === 'string' && lastBreadcrumb.trim().length > 0) {
+    return lastBreadcrumb.trim().slice(0, 256);
+  }
+  return item.url.slice(0, 256);
+}
+
+function captureOpener(ref: React.RefObject<HTMLElement | null>): void {
+  const el = document.activeElement;
+  ref.current = el instanceof HTMLElement && el !== document.body ? el : null;
+}
+
+function restoreOpener(
+  ref: React.RefObject<HTMLElement | null>,
+  event: Event
+): void {
+  const target = ref.current;
+  ref.current = null;
+  if (!target?.isConnected) return;
+  event.preventDefault();
+  target.focus();
+}
+
+const CONTENT_CLASS =
+  'fumadocs-theme border-border-control bg-card text-foreground *:not-first:border-border-subtle max-w-2xl rounded-(--just-radius-lg) border shadow-none';
+function useRecentsOnOpen(open: boolean) {
+  const [recents, setRecents] = useState<readonly RecentSearchItem[]>([]);
+  useEffect(() => {
+    if (open) setRecents(readRecentSearches());
+  }, [open]);
+  return [recents, setRecents] as const;
+}
+
+function SearchHighlightMount({
+  contentRef,
+}: {
+  contentRef: React.RefObject<HTMLElement | null>;
+}) {
+  useSearchItemHighlight(contentRef);
+  return null;
+}
+
+function focusCombobox(container: HTMLDivElement | null): void {
+  const input = container?.querySelector('input[role="combobox"]');
+  if (input instanceof HTMLInputElement) input.focus();
+}
+
+function useActiveSearchLocale(lang?: string) {
   const { locale } = useI18n();
-  // No `placeholder`/"no results" text here: SearchDialogInput/List already
-  // default to fumadocs' own translated strings (t("Search"), "No results
-  // found"), which layout.shared.tsx already registers an Indonesian
-  // override for. Overriding them here would hardcode a single locale.
-  const { search, setSearch, query } = useDocsSearch({
-    type: 'fetch',
-    locale: lang ?? locale,
-  });
+  const rawLocale = lang ?? locale ?? 'en';
+  return isLocale(rawLocale) ? rawLocale : 'en';
+}
 
-  // The dialog opens through the search context (nav buttons, Ctrl K), not
-  // a Radix trigger, so Radix has nowhere to send focus on close. Remember
-  // the element that opened it and return focus there.
+function useFilteredRecents(open: boolean, activeTag: SearchTag) {
+  const [recents, setRecents] = useRecentsOnOpen(open);
+  const filtered = recents.filter(
+    (entry) => activeTag === 'all' || resolveSearchTag(entry.url) === activeTag
+  );
+  return { filtered, setRecents };
+}
+
+export function CustomSearchDialog({ lang, ...props }: SharedProps) {
+  const activeLocale = useActiveSearchLocale(lang);
+  const copy = getSearchDictionary(activeLocale);
+  const [activeTag, setActiveTag] = useState<SearchTag>('all');
+  const { filtered, setRecents } = useFilteredRecents(props.open, activeTag);
   const opener = useRef<HTMLElement | null>(null);
-
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const s = useDocsSearch({
+    locale: activeLocale,
+    tag: activeTag === 'all' ? undefined : activeTag,
+  });
+  const showEmptyState = s.search.trim().length === 0;
+  const empty = buildEmptySearchItems(activeLocale, copy, activeTag);
+  const focusSearchInput = (): void => focusCombobox(contentRef.current);
+  const handleSelect = (item: SearchItemType): void => {
+    if (item.type === 'action' || typeof item.url !== 'string') return;
+    const title = extractItemTitle(item);
+    if (title.length > 0) {
+      setRecents(pushRecentSearch({ id: item.id, title, url: item.url }));
+      s.setSearch('');
+    }
+  };
   return (
-    <SearchDialog search={search} onSearchChange={setSearch} {...props}>
+    <SearchDialog
+      search={s.search}
+      onSearchChange={s.setSearch}
+      isLoading={s.isLoading}
+      data={s.data}
+      error={s.error}
+      onSelect={handleSelect}
+      {...props}
+    >
+      <SearchDialogOverlay className="backdrop-blur-none" />
       <SearchDialogContent
-        onOpenAutoFocus={() => {
-          const active = document.activeElement;
-          opener.current =
-            active instanceof HTMLElement && active !== document.body
-              ? active
-              : null;
-        }}
-        onCloseAutoFocus={(event) => {
-          const target = opener.current;
-          opener.current = null;
-          if (!target?.isConnected) return;
-          event.preventDefault();
-          target.focus();
-        }}
-        className="border-border bg-card max-w-2xl rounded-lg border-(length:--just-border-width) [box-shadow:var(--just-shadow-solid)]"
+        ref={contentRef}
+        onOpenAutoFocus={() => captureOpener(opener)}
+        onCloseAutoFocus={(event) => restoreOpener(opener, event)}
+        className={CONTENT_CLASS}
       >
-        <SearchDialogInput className="border-border bg-card text-foreground placeholder:text-muted w-full border-b-(length:--just-border-width) px-4 py-3 text-lg focus:outline-none" />
-        <SearchDialogList
-          items={query.data !== 'empty' ? query.data : null}
-          className="max-h-100 overflow-y-auto p-2"
+        <SearchHighlightMount contentRef={contentRef} />
+        <SearchDialogBody
+          activeLocale={activeLocale}
+          copy={copy}
+          search={s.search}
+          setSearch={s.setSearch}
+          activeTag={activeTag}
+          setActiveTag={setActiveTag}
+          correctedQuery={s.response?.correctedQuery ?? null}
+          suggestion={s.response?.suggestion ?? null}
+          strict={s.strict}
+          resultCount={s.response ? s.response.results.length : null}
+          isLoading={s.isLoading}
+          itemMeta={s.itemMeta}
+          filteredRecents={filtered}
+          empty={empty}
+          showEmptyState={showEmptyState}
+          onSearchInstead={() => {
+            s.setStrict(true);
+            focusSearchInput();
+          }}
+          onApplySuggestion={(next) => {
+            s.setSearch(next);
+            focusSearchInput();
+          }}
+          onCompositionStart={() => s.setIsComposing(true)}
+          onCompositionEnd={() => s.setIsComposing(false)}
+          onSelectRecent={(entry) => {
+            setRecents(pushRecentSearch(entry));
+            s.setSearch('');
+          }}
+          onRemoveRecent={(url) => setRecents(removeRecentSearch(url))}
+          onFocusInput={focusSearchInput}
         />
       </SearchDialogContent>
     </SearchDialog>

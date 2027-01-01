@@ -1,0 +1,201 @@
+---
+title: "\u8fc1\u79fb\u5230 Ink and Paper"
+description: "\u5c06\u57fa\u4e8e\u79cd\u5b50\u989c\u8272\u7684 JustUI \u9879\u76ee\u8fc1\u79fb\u5230 Ink and Paper \u7684\u989c\u8272\u89d2\u8272\u548c\u8272\u8c03\u3002"
+---
+
+<Callout type="warn" title={'\u5df2\u5f03\u7528\u7684 API'}>
+  `JustThemeData.fromSeed{:dart}`、`CustomColorScheme{:dart}` 无名构造函数、`CustomColorScheme.resolveSemantic{:dart}`、`showsDefaultBorder{:dart}`、`JustColorPalette{:dart}` 以及 `justui init --seed` 已弃用，计划在下一个次要版本中移除。
+</Callout>
+
+## 1. 更新 CLI 并检查项目
+
+安装包含 Ink and Paper 的 CLI 版本。在 Flutter 项目的干净分支上运行 `justui doctor` 并查看警告。由于 CLI 会将 core 和 tokens 复制到项目中，请将这些文件与已安装组件分开迁移。
+
+<Steps>
+  <Step>
+    ### 生成新的核心文件和设计令牌
+
+    创建一个临时 Flutter
+    项目，使用原项目
+    `pubspec.yaml`
+    中的包名。在其中运行
+    `justui init
+    -y`，并传入相同的预设、色调以及
+    `--components-dir`、`--tokens-dir` 和 `--dart-target`
+    设置。若目录中已有
+    `justui.config.yaml`，`init`
+    会保持项目原状。
+
+  </Step>
+  <Step>
+    ### 重新应用本地修改
+
+    比较新生成的 core 和 tokens
+    与本地副本。合入最新文件并重新应用本地修改，包括启动主题设置和组件主题注册。保留原有路径和自定义配置，并将旧的官方
+    `registry_url`
+    更新为带版本的官方地址（自定义注册表保持不变）。
+
+  </Step>
+  <Step>
+    ### 检查 `pubspec.yaml` 中的字体配置
+
+    将字体资源和 `flutter.fonts`
+    条目合入原项目的
+    `pubspec.yaml`，保留已有资源和设置。若自行管理字体，生成临时项目时请传入
+    `--no-font`。
+
+  </Step>
+  <Step>
+    ### 更新并检查已安装的组件
+
+    在原项目中运行 `justui diff`
+    检查已安装组件的更新，再运行
+    `justui update`
+    并确认结果。最后运行
+    `flutter pub get`、`flutter analyze` 和 `justui doctor`。
+
+  </Step>
+</Steps>
+
+## 2. 替换种子颜色配置
+
+在浅色和深色主题中，用 `JustThemeData.inkAndPaper(brightness: ...){:dart}` 替换 `JustThemeData.fromSeed{:dart}`。新项目可使用 `justui init --tint warm`、`--tint graphite` 或 `--tint-hue 210`。已弃用的 `--seed` 会提取旧种子颜色的 OKLCH 色相作为中性色调（若种子无色相则回退为 warm）。
+
+CLI 会将 Plus Jakarta Sans 和 IBM Plex Mono 复制到 `assets/fonts/` 并在 `pubspec.yaml` 中注册。自行管理字体时请传入 `--no-font`。
+
+<Tabs items={['\u8fc1\u79fb\u524d (fromSeed)', '\u8fc1\u79fb\u540e (inkAndPaper)']}>
+  <Tab value={'\u8fc1\u79fb\u524d (fromSeed)'}>
+    ```dart
+    import 'dart:ui' show Color;
+    import 'package:your_app/core/just_ui_core.dart';
+
+    final lightTheme = JustThemeData.fromSeed(const Color(0xFF3B82F6));
+    ```
+
+  </Tab>
+  <Tab value={'\u8fc1\u79fb\u540e (inkAndPaper)'}>
+    ```dart
+    import 'dart:ui' show Brightness;
+    import 'package:your_app/core/just_ui_core.dart';
+
+    final lightTheme = JustThemeData.inkAndPaper(
+      brightness: Brightness.light,
+      tint: JustTint.warm,
+    );
+    ```
+
+    对应的深色主题请使用 `Brightness.dark{:dart}`。
+
+  </Tab>
+</Tabs>
+
+## 3. 替换旧颜色角色
+
+| 旧颜色角色                                     | Ink and Paper 替代项                                |
+| :--------------------------------------------- | :-------------------------------------------------- |
+| `background`                                   | `canvas`                                            |
+| `card`                                         | `surface`                                           |
+| `elevated`                                     | `raised`                                            |
+| `muted`                                        | `hoverFill`                                         |
+| `overlay`                                      | `scrim`                                             |
+| `textPrimary`, `textSecondary`, `textDisabled` | `textPrimary`, `textSecondary`, `textDisabled`      |
+| `textInverse`                                  | `onInverse`                                         |
+| `borderFocus`                                  | `focusRing`                                         |
+| `borderError`                                  | `error`                                             |
+| `success`, `warning`, `error`                  | `success`, `warning`, `error`                       |
+| `borderDefault`                                | 分隔线用 `borderSubtle`，控件边界用 `borderControl` |
+| `info`                                         | 一般提示用 `textPrimary`，搭配图标和文字            |
+
+`inverse{:dart}` 应与 `onInverse{:dart}` 搭配使用。`textTertiary{:dart}`、`selection{:dart}` 和 `inversePressed{:dart}` 等新角色可在不引入强调色的情况下区分层级与交互状态。所有角色见[颜色角色参考](../tokens/colors)。
+
+## 4. 检查自定义样式
+
+- 用 `JustColors.light(){:dart}` 和 `JustColors.dark(){:dart}` 取代 `neobrutalismLight(){:dart}` 和 `neobrutalismDark(){:dart}`，用 `lightScheme{:dart}` / `darkScheme{:dart}` 取代 `neobrutalismLightScheme{:dart}` / `neobrutalismDarkScheme{:dart}`。在 `JustThemeData{:dart}` 上选择预设。
+- 按边框用途，用 `resolveControlBorderColor(colors){:dart}` 或 `resolveContainerBorderColor(colors){:dart}` 取代 `showsDefaultBorder{:dart}`。
+- 用 `CustomColorScheme.roles{:dart}` 取代 `CustomColorScheme{:dart}` 无名构造函数和 `CustomColorScheme.resolveSemantic{:dart}`。用组件颜色角色或 `JustBrandPalette{:dart}` 取代 `JustColorPalette{:dart}` 和 `JustColors{:dart}` 上的原始调色板别名。
+- 用带可见标签和前置状态图标的中性色徽标取代已弃用的 `JustBadgeVariant.success{:dart}`、`warning{:dart}`、`error{:dart}` 和 `info{:dart}`。
+- 用 `inkAndPaper{:dart}` 返回的预设阴影方案替换 `DefaultShadowSchemeLight{:dart}`、`DefaultShadowSchemeDark{:dart}` 和 `TintedShadowScheme{:dart}`。Default 使用 `InkShadowScheme{:dart}`。
+- 用 `JustColorScheme{:dart}` 获取组件颜色角色，用 `JustBrandPalette{:dart}` 获取调色板颜色值。若要保留旧颜色，请将浅色和深色的 `CustomColorScheme.roles{:dart}` 显式传入 `copyWith`，示例见[自定义主题](./custom-theme)。
+- 检查徽标变体：信息徽标使用中性色，状态徽标需同时提供可见标签与图标。
+- 参照[无障碍指南](./accessibility)检查浅色、深色和高对比度模式。
+
+检查改动后，再次运行 `justui doctor`。
+
+## 5. 保留旧版蓝色浅色调色板
+
+若需要保留旧版默认的蓝色浅色调色板，请显式指定颜色。新角色还需要悬停、按下和浅色背景颜色值。若你自定义了深色主题，请再定义第二个深色方案。请将 `your_app` 替换为你的包名。
+
+<Accordions type="single">
+  <Accordion title={'\u67e5\u770b oldBlueLight CustomColorScheme.roles \u4ee3\u7801\u7247\u6bb5'}>
+    ```dart
+    import 'dart:ui' show Brightness, Color;
+    import 'package:your_app/core/just_ui_core.dart';
+
+    const oldBlueLight = CustomColorScheme.roles(
+      canvas: Color(0xFFF8FAFC),
+      surface: Color(0xFFFFFFFF),
+      raised: Color(0xFFFFFFFF),
+      sunken: Color(0xFFF1F5F9),
+      hoverFill: Color(0xFFF1F5F9),
+      scrim: Color(0x7A000000),
+      selection: Color(0xFFDBEAFE),
+      textPrimary: Color(0xFF0F172A),
+      textSecondary: Color(0xFF475569),
+      textTertiary: Color(0xFF475569),
+      textDisabled: Color(0xFF94A3B8),
+      onInverse: Color(0xFFF8FAFC),
+      borderSubtle: Color(0xFFE2E8F0),
+      borderControl: Color(0xFFE2E8F0),
+      focusRing: Color(0xFF3B82F6),
+      inverse: Color(0xFF3B82F6),
+      inverseHover: Color(0xFF2563EB),
+      inversePressed: Color(0xFF1D4ED8),
+      error: Color(0xFFDC2626),
+      errorHover: Color(0xFFB91C1C),
+      errorTint: Color(0xFFFEF2F2),
+      success: Color(0xFF16A34A),
+      successTint: Color(0xFFF0FDF4),
+      warning: Color(0xFFD97706),
+      warningTint: Color(0xFFFFFBEB),
+    );
+
+    final lightTheme = JustThemeData.inkAndPaper(
+      brightness: Brightness.light,
+    ).copyWith(colors: oldBlueLight);
+    ```
+
+  </Accordion>
+</Accordions>
+
+## 相关指南
+
+<Cards>
+  <Card
+    title={'\u989c\u8272\u89d2\u8272'}
+    description={
+      '\u5b8c\u6574\u7684 Ink and Paper \u8bed\u4e49\u989c\u8272\u89d2\u8272\u53c2\u8003\u3002'
+    }
+    href="../tokens/colors"
+  />
+  <Card
+    title={'\u81ea\u5b9a\u4e49\u4e3b\u9898'}
+    description={
+      '\u8c03\u6574\u4e2d\u6027\u8272\u8c03\u5e76\u6784\u5efa\u81ea\u5b9a\u4e49\u914d\u8272\u65b9\u6848\u3002'
+    }
+    href="./custom-theme"
+  />
+  <Card
+    title={'\u65e0\u969c\u788d\u6307\u5357'}
+    description={
+      '\u68c0\u67e5\u5bf9\u6bd4\u5ea6\u3001\u7126\u70b9\u73af\u548c\u72b6\u6001\u56fe\u6807\u3002'
+    }
+    href="./accessibility"
+  />
+  <Card
+    title={'\u8fc1\u79fb\u4e0e\u66f4\u65b0'}
+    description={
+      '\u8ffd\u8e2a\u54c8\u5e0c\u3001\u8fd0\u884c justui diff \u5e76\u89e3\u51b3\u672c\u5730\u51b2\u7a81\u3002'
+    }
+    href="./migration"
+  />
+</Cards>

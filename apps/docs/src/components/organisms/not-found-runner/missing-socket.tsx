@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { cn } from '@/lib/cn';
-import { prefersReducedMotion } from '@/lib/use-reduced-motion';
+import { cn } from '@/lib/helpers/cn';
+import { prefersReducedMotion } from '@/lib/helpers/prefers-reduced-motion';
 import type { MissingSocketProps } from './not-found-runner.types';
 
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';

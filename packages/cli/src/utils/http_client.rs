@@ -16,6 +16,7 @@ pub const JUSTUI_HTTP_TIMEOUT_ENV: &str = "JUSTUI_HTTP_TIMEOUT";
 const DEFAULT_HTTP_TIMEOUT_SECS: u64 = 15;
 const CONNECT_TIMEOUT_SECS: u64 = 5;
 const MAX_RETRIES: usize = 3;
+const MAX_REDIRECTS: usize = 10;
 
 /// Errors arising from HTTP operations.
 #[derive(Debug, Error)]
@@ -36,24 +37,51 @@ pub enum HttpClientError {
     },
 }
 
+fn is_loopback_host(host: Option<&str>) -> bool {
+    matches!(host, Some("localhost" | "127.0.0.1" | "::1" | "[::1]"))
+}
+
+fn validate_parsed_url(parsed: &reqwest::Url, raw: &str) -> Result<(), HttpClientError> {
+    match parsed.scheme() {
+        "https" => Ok(()),
+        "http" if is_loopback_host(parsed.host_str()) => Ok(()),
+        _ => Err(HttpClientError::InsecureHttp(raw.to_string())),
+    }
+}
+
+fn is_windows_drive_path(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/')
+}
+
+fn is_local_filesystem_path(trimmed: &str) -> bool {
+    is_windows_drive_path(trimmed)
+        || trimmed.starts_with('/')
+        || trimmed.starts_with("./")
+        || trimmed.starts_with("../")
+}
+
 /// Validates that a URL is secure HTTPS, localhost, or a local path.
 ///
 /// # Errors
-/// Returns `HttpClientError::InsecureHttp` if plain HTTP is used on non-localhost hosts.
+/// Returns `HttpClientError::InsecureHttp` if plain HTTP is used on non-localhost hosts
+/// or if a URL uses a non-HTTP(S) scheme.
 pub fn validate_url(url: &str) -> Result<(), HttpClientError> {
-    if let Some(rest) = url.strip_prefix("http://") {
-        let host = rest
-            .split('/')
-            .next()
-            .unwrap_or("")
-            .split(':')
-            .next()
-            .unwrap_or("");
-        if host != "localhost" && host != "127.0.0.1" && host != "::1" {
-            return Err(HttpClientError::InsecureHttp(url.to_string()));
-        }
+    let trimmed = url.trim();
+    if trimmed.starts_with("//") || trimmed.starts_with("\\\\") {
+        return Err(HttpClientError::InsecureHttp(url.to_string()));
     }
-    Ok(())
+    if is_local_filesystem_path(trimmed) {
+        return Ok(());
+    }
+    match reqwest::Url::parse(trimmed) {
+        Ok(parsed) => validate_parsed_url(&parsed, url),
+        Err(_) if !trimmed.contains(':') => Ok(()),
+        Err(_) => Err(HttpClientError::InsecureHttp(url.to_string())),
+    }
 }
 
 /// Resolves total HTTP timeout from `JUSTUI_HTTP_TIMEOUT` or defaults to 15s.
@@ -67,21 +95,71 @@ pub fn resolve_timeout() -> Duration {
     Duration::from_secs(secs)
 }
 
+fn default_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= MAX_REDIRECTS {
+            return attempt.stop();
+        }
+        let started_https = attempt
+            .previous()
+            .first()
+            .is_some_and(|u| u.scheme() == "https");
+        if started_https && attempt.url().scheme() != "https" {
+            let target = attempt.url().to_string();
+            return attempt.error(HttpClientError::InsecureHttp(target));
+        }
+        if let Err(err) = validate_parsed_url(attempt.url(), attempt.url().as_str()) {
+            return attempt.error(err);
+        }
+        attempt.follow()
+    })
+}
+
+/// Builds a centralized `reqwest::Client` with an explicit total timeout and redirect policy.
+///
+/// # Errors
+/// Returns `HttpClientError::RequestFailed` if client configuration is invalid.
+pub(crate) fn make_client_with_timeout(
+    timeout: Duration,
+    redirect_policy: reqwest::redirect::Policy,
+) -> Result<reqwest::Client, HttpClientError> {
+    let user_agent = format!("justui/{}", env!("CARGO_PKG_VERSION"));
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
+        .timeout(timeout)
+        .user_agent(user_agent)
+        .redirect(redirect_policy)
+        .build()
+        .map_err(HttpClientError::RequestFailed)
+}
+
 /// Builds the centralized `reqwest::Client`.
 ///
 /// # Errors
 /// Returns `HttpClientError::RequestFailed` if client configuration is invalid.
 pub fn make_client() -> Result<reqwest::Client, HttpClientError> {
-    let user_agent = format!("justui/{}", env!("CARGO_PKG_VERSION"));
-    reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
-        .timeout(resolve_timeout())
-        .user_agent(user_agent)
-        .build()
-        .map_err(HttpClientError::RequestFailed)
+    make_client_with_timeout(resolve_timeout(), default_redirect_policy())
 }
 
-/// Executes a GET request with exponential backoff on retryable failures.
+fn backoff_with_jitter(base: Duration, attempt: usize) -> Duration {
+    let max_jitter_ms = u64::try_from(base.as_millis() / 4)
+        .unwrap_or(u64::MAX)
+        .max(1);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos();
+    let mix = u64::from(
+        nanos
+            ^ u32::try_from(attempt)
+                .unwrap_or(0)
+                .wrapping_mul(0x9e37_79b9),
+    );
+    let jitter_ms = mix % (max_jitter_ms + 1);
+    base + Duration::from_millis(jitter_ms)
+}
+
+/// Executes a GET request with exponential backoff and jitter on retryable failures.
 ///
 /// Retries on connect errors, timeouts, and 5xx status codes.
 /// Rejects without retry on 4xx codes or insecure protocols.
@@ -99,7 +177,7 @@ pub async fn get_with_retry(
 
     for attempt in 0..MAX_RETRIES {
         if attempt > 0 {
-            tokio::time::sleep(delay).await;
+            tokio::time::sleep(backoff_with_jitter(delay, attempt)).await;
             delay *= 2;
         }
 
@@ -150,24 +228,5 @@ pub async fn get_with_retry_text(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_validate_url_allows_https_and_localhost() {
-        assert!(validate_url("https://example.com/registry/index.json").is_ok());
-        assert!(validate_url("http://localhost:8080/index.json").is_ok());
-        assert!(validate_url("http://127.0.0.1:8080/index.json").is_ok());
-        assert!(validate_url("/local/path/index.json").is_ok());
-    }
-
-    #[test]
-    fn test_validate_url_rejects_insecure_remote_http() {
-        assert!(validate_url("http://insecure.example.com/index.json").is_err());
-    }
-
-    #[test]
-    fn test_make_client_builds() {
-        assert!(make_client().is_ok());
-    }
-}
+#[path = "http_client_tests.rs"]
+mod tests;

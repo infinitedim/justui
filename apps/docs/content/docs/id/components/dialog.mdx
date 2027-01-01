@@ -3,25 +3,7 @@ title: Dialog
 description: Panel overlay modal untuk menarik perhatian pengguna atau mengonfirmasi tindakan, ditampilkan secara imperatif via JustDialogController.
 ---
 
-# Dialog
-
-Komponen Dialog adalah overlay layar modal yang digunakan untuk menyajikan informasi penting, meminta konfirmasi, atau menampilkan konten formulir. Komponen ini beroperasi via pengontrol imperatif dan sistem overlay, menawarkan pembatasan fokus (focus trapping), kepatuhan aksesibilitas tinggi, dan berbagai posisi tampilan di layar.
-
----
-
-## Deskripsi
-
-Dialog ditampilkan secara imperatif dan bukan dideklarasikan sebagai widget statis. Sistem dialog terdiri dari:
-
-- **`JustDialogScope`**: Widget pembungkus yang menyediakan animasi ticker provider dan pengikatan status overlay yang diperlukan.
-- **`JustDialogController`**: Pengontrol imperatif overlay yang menampilkan atau menutup instans dialog.
-- **`context.justDialog`**: Ekstensi BuildContext untuk menampilkan dialog secara mudah.
-
----
-
-## Penggunaan
-
-### Instalasi
+## Instalasi
 
 Pasang komponen melalui CLI:
 
@@ -29,13 +11,34 @@ Pasang komponen melalui CLI:
 justui add dialog
 ```
 
+## Playground
+
+Buka dialog, coba posisinya, lalu tutup dengan Escape atau tombol tindakan.
+
+<ComponentPlayground slug="dialog" lang="id" />
+
+## Deskripsi
+
+Komponen Dialog adalah overlay layar modal yang digunakan untuk menyajikan informasi penting, meminta konfirmasi, atau menampilkan konten formulir. Komponen ini beroperasi via pengontrol imperatif dan sistem overlay, menawarkan pembatasan fokus (focus trapping), kepatuhan aksesibilitas tinggi, dan berbagai posisi tampilan di layar.
+
+Dialog dapat ditampilkan secara imperatif melalui pengontrol overlay atau disematkan langsung di dalam tatanan widget dengan widget permukaan inline. Sistem dialog terdiri dari:
+
+- **`JustDialogScope`**: Widget pembungkus yang menyediakan animasi ticker provider dan pengikatan status overlay yang diperlukan.
+- **`JustDialogController`**: Pengontrol imperatif overlay yang menampilkan atau menutup instans dialog.
+- **`context.justDialog`**: Ekstensi BuildContext untuk menampilkan dialog secara mudah.
+- **`JustDialogSurface`**: Widget permukaan stateless yang merender tampilan kartu dialog (latar belakang, garis batas, sudut melengkung, bayangan, padding, serta handel seret atas opsional saat `position` bernilai `.bottom`) secara inline tanpa barrier overlay atau perangkap fokus.
+
+---
+
+## Penggunaan
+
 ### Penggunaan Dasar
 
 Pertama, pastikan akar aplikasi atau halaman kamu dibungkus dengan `JustDialogScope`:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
 
 Widget build(BuildContext context) {
   return JustDialogScope(
@@ -43,39 +46,51 @@ Widget build(BuildContext context) {
     child: const MyAppHome(),
   );
 }
+
+class MyAppHome extends StatelessWidget {
+  const MyAppHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your app home widget.
+    return const SizedBox.shrink();
+  }
+}
 ```
 
 Kemudian, pemicu dialog konfirmasi dari tombol:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
 
 Widget buildTrigger(BuildContext context) {
   return JustButton(
-    label: 'Keluar',
+    label: 'Log Out',
     onPressed: () async {
       final confirmed = await context.justDialog.show<bool>(
         content: Padding(
           padding: .all(context.justSpacing.lg),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             spacing: context.justSpacing.md,
             children: [
-              Text('Konfirmasi Keluar', style: context.justTypo.headingMd),
-              Text('Apakah kamu yakin ingin keluar dari akun kamu?'),
+              Text('Confirm Sign Out', style: context.justTypo.headingMd),
+              Text('Are you sure you want to sign out of your account?'),
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+                mainAxisAlignment: .end,
                 spacing: context.justSpacing.sm,
                 children: [
                   JustButton(
-                    label: 'Batal',
-                    variant: JustButtonVariant.ghost,
+                    label: 'Cancel',
+                    variant: .ghost,
                     onPressed: () => Navigator.of(context).pop(false),
                   ),
                   JustButton(
-                    label: 'Keluar',
-                    variant: JustButtonVariant.destructive,
+                    label: 'Sign Out',
+                    variant: .destructive,
                     onPressed: () => Navigator.of(context).pop(true),
                   ),
                 ],
@@ -86,8 +101,8 @@ Widget buildTrigger(BuildContext context) {
       );
 
       if (confirmed == true) {
-        // Logika logout
-        print('Pengguna berhasil keluar');
+        // Handle logout logic
+        print('User logged out');
       }
     },
   );
@@ -101,30 +116,78 @@ Widget buildTrigger(BuildContext context) {
 Kamu dapat memodifikasi posisi dialog (misalnya menempel di bagian atas seperti pemberitahuan) dan menyesuaikan gayanya:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
 
 void showTopNotificationDialog(BuildContext context) {
   context.justDialog.show(
-    position: DialogPosition.top,
+    position: .top,
     barrierDismissable: true,
-    barrierColor: Colors.black26,
+    barrierColor: context.justColors.scrim,
     content: Container(
       padding: .all(context.justSpacing.md),
       child: Row(
         spacing: context.justSpacing.sm,
         children: [
-          const Icon(Icons.info_outline, color: Colors.blue),
+          Icon(Icons.info_outline, color: context.justColors.textPrimary),
           const Expanded(
-            child: Text('Pembaruan baru tersedia untuk aplikasi kamu.'),
+            child: Text('New updates are available for your application.'),
           ),
           JustButton(
-            label: 'Segarkan',
-            size: JustButtonSize.sm,
+            label: 'Refresh',
+            size: .sm,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
       ),
+    ),
+  );
+}
+```
+
+### Permukaan Inline (`JustDialogSurface`)
+
+Gunakan `JustDialogSurface` untuk menyematkan tampilan kartu dialog langsung di dalam tatanan widget tanpa barrier overlay atau perangkap fokus:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
+import 'package:your_app/widgets/dialog/just_dialog_style.dart';
+
+Widget buildInlineDialogCard(BuildContext context) {
+  return JustDialogSurface(
+    style: const JustDialogStyle(borderWidth: 2.0),
+    child: Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.md,
+      children: [
+        Text('Discard draft?', style: context.justTypo.headingMd),
+        const Text('Your unsaved changes will be lost.'),
+        Row(
+          mainAxisAlignment: .end,
+          spacing: context.justSpacing.sm,
+          children: [
+            JustButton(
+              label: 'Cancel',
+              variant: .ghost,
+              size: .sm,
+              onPressed: () {},
+            ),
+            JustButton(
+              label: 'Discard',
+              variant: .primary,
+              size: .sm,
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ],
     ),
   );
 }
@@ -138,15 +201,26 @@ void showTopNotificationDialog(BuildContext context) {
 
 `context.justDialog.show<T>(...)` menerima parameter berikut:
 
-| Parameter             | Tipe Data                      | Nilai Default           | Deskripsi                                                                                 |
-| :-------------------- | :----------------------------- | :---------------------- | :---------------------------------------------------------------------------------------- |
-| `content`             | `Widget`                       | _Wajib_                 | Tatanan widget isi konten dialog.                                                         |
-| `position`            | `DialogPosition`               | `DialogPosition.center` | Penempatan dialog pada layar: `.center`, `.bottom`, `.top`.                               |
-| `barrierDismissable`  | `bool`                         | `true`                  | Jika `true`, mengklik latar belakang transparan akan otomatis menutup dialog.             |
-| `barrierColor`        | `Color?`                       | `null`                  | Mengubah warna latar belakang transparan (overlay).                                       |
-| `style`               | `JustDialogStyle?`             | `null`                  | Penyesuaian gaya langsung (tinggi maksimum, lebar, padding, garis batas, bayangan, dll.). |
-| `animationController` | `AnimationController?`         | `null`                  | Mengubah pengontrol garis waktu transisi masuk dan keluar.                                |
-| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                  | Transisi animasi tata letak kustom.                                                       |
+| Parameter             | Tipe Data                      | Nilai Default           | Deskripsi                                                                                              |
+| :-------------------- | :----------------------------- | :---------------------- | :----------------------------------------------------------------------------------------------------- |
+| `content`             | `Widget`                       | _Wajib_                 | Tatanan widget isi konten dialog.                                                                      |
+| `position`            | `DialogPosition`               | `DialogPosition.center` | Penempatan dialog pada layar: `.center`, `.bottom`, `.top`.                                            |
+| `barrierDismissable`  | `bool`                         | `true`                  | Jika `true`, mengklik latar belakang transparan akan otomatis menutup dialog.                          |
+| `barrierColor`        | `Color?`                       | `null`                  | Mengubah warna latar belakang transparan (overlay).                                                    |
+| `style`               | `JustDialogStyle?`             | `null`                  | Penyesuaian gaya langsung (tinggi maksimum, lebar, padding, borderColor, borderWidth, bayangan, dll.). |
+| `animationController` | `AnimationController?`         | `null`                  | Mengubah pengontrol garis waktu transisi masuk dan keluar.                                             |
+| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                  | Transisi animasi tata letak kustom.                                                                    |
+
+### JustDialogSurface
+
+`JustDialogSurface(...)` menerima properti berikut untuk rendering inline:
+
+| Properti      | Tipe Data          | Nilai Default | Deskripsi                                                                                                                                           |
+| :------------ | :----------------- | :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `child`       | `Widget`           | _Wajib_       | Tatanan widget isi konten dialog.                                                                                                                   |
+| `position`    | `DialogPosition`   | `.center`     | Mode penempatan permukaan (`.center`, `.bottom`, `.top`); `.bottom` menampilkan handel seret di atas.                                               |
+| `style`       | `JustDialogStyle?` | `null`        | Penyesuaian gaya per-instans termasuk `borderColor`, `borderWidth`, `padding`, dan `shadows`.                                                       |
+| `useSafeArea` | `bool`             | `false`       | Membungkus konten bagian dalam di dalam kontainer permukaan dengan `SafeArea` terarah (`top`/`bottom` untuk `.top`/`.bottom`) jika bernilai `true`. |
 
 ---
 
@@ -162,7 +236,7 @@ Tampilan visual dialog menyesuaikan dengan preset aktif:
   - Bayangan dirender secara dinamis menggunakan `shadows.lg` untuk melayang di atas lapisan lain.
 
 - **Preset Neobrutalism**:
-  - Kontainer dialog memiliki garis batas hitam tebal (`colors.textPrimary`) dengan ketebalan `2.5`.
+  - Kontainer dialog memakai border 2.5 dp dengan warna tinta aktif.
   - Bayangan dirender sebagai bayangan offset datar (`shadows.lg`).
   - Menggunakan transisi cepat (`animations.instant`) untuk menghilangkan kelambatan visual.
 

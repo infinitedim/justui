@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INSTALL_COMMANDS, commandSegments } from '@/lib/install-commands';
+import { INSTALL_COMMANDS } from '@/lib/constants/install-commands';
+import { commandSegments } from '@/lib/helpers/install-commands';
 
 describe('commandSegments', () => {
   it('breaks after spaces and slashes so no line starts with a space', () => {
@@ -7,14 +8,14 @@ describe('commandSegments', () => {
       'curl ',
       '-fsSL ',
       'https://',
-      'justui.vercel.app/',
+      'justui-dev.vercel.app/',
       'install.sh ',
       '| sh',
     ]);
     expect(commandSegments(INSTALL_COMMANDS.windows)).toEqual([
       'irm ',
       'https://',
-      'justui.vercel.app/',
+      'justui-dev.vercel.app/',
       'install.ps1 ',
       '| iex',
     ]);

@@ -23,27 +23,42 @@ enum JustColorSpaceEngine {
 /// - [c]: Engine-specific Chroma or Saturation
 /// - [h]: Hue angle in degrees (0.0 to 360.0)
 final class PerceptualColor {
+  /// Normalized lightness coordinate in `[0.0, 1.0]`.
   final double l;
+
+  /// Engine-specific chroma or normalized saturation coordinate.
   final double c;
+
+  /// Hue angle in degrees, wrapped to `[0.0, 360.0)` for equality and hashing.
   final double h;
 
+  /// Creates a [PerceptualColor] from lightness [l], chroma [c], and hue [h].
   const PerceptualColor(this.l, this.c, this.h);
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is PerceptualColor &&
-        (other.l - l).abs() < 1e-6 &&
-        (other.c - c).abs() < 1e-6 &&
-        (other.h - h).abs() < 1e-6;
+        _normDouble(other.l) == _normDouble(l) &&
+        _normDouble(other.c) == _normDouble(c) &&
+        _normHue(other.h) == _normHue(h);
   }
 
   @override
-  int get hashCode => Object.hash(l, c, h);
+  int get hashCode => Object.hash(_normDouble(l), _normDouble(c), _normHue(h));
 
   @override
   String toString() =>
-      'PerceptualColor(L: ${l.toStringAsFixed(4)}, C: ${c.toStringAsFixed(4)}, H: ${h.toStringAsFixed(1)}°)';
+      'PerceptualColor(L: ${l.toStringAsFixed(4)}, C: ${c.toStringAsFixed(4)}, H: ${h.toStringAsFixed(1)} deg)';
+}
+
+double _normDouble(double value) => value == 0.0 ? 0.0 : value;
+
+double _normHue(double value) {
+  if (!value.isFinite) return 0.0;
+  final double wrapped = value % 360.0;
+  if (wrapped == 0.0 || wrapped >= 360.0) return 0.0;
+  return wrapped;
 }
 
 /// Operational dispatcher delegating color transformations to the active [JustColorSpaceEngine].

@@ -3,7 +3,21 @@ title: Skeleton
 description: Automatic structure-aware skeleton loader to represent application loading status naturally.
 ---
 
-# Skeleton
+## Add to your project
+
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
+
+```bash
+justui add skeleton
+```
+
+## Playground
+
+Change a prop and watch the skeleton and the Dart code update.
+
+<ComponentPlayground slug="skeleton" lang="en" />
+
+## Description
 
 `JustSkeleton` is a skeleton loader component that automatically detects the widget tree structure beneath it (_structure-aware_) to represent application loading status naturally. This component can synchronize shimmer wave glow across the entire screen or be rendered as a manual placeholder container.
 
@@ -14,8 +28,11 @@ description: Automatic structure-aware skeleton loader to represent application 
 The following is a basic usage example of `JustSkeleton` to automatically wrap a profile card component while loading data.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors;
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/card/just_card.dart';
+import 'package:your_app/widgets/skeleton/just_skeleton.dart';
 
 class BasicSkeletonExample extends StatelessWidget {
   final bool isLoading;
@@ -39,14 +56,14 @@ class UserCardWidget extends StatelessWidget {
     return JustCard(
       child: Row(
         children: [
-          const JustAvatar(name: 'Budi Santoso', size: JustAvatarSize.lg),
-          const SizedBox(width: 16),
+          const JustAvatar(name: 'Budi Santoso', size: .lg),
+          const SizedBox(width: 16.0),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: .start,
               children: const [
-                Text('Budi Santoso', style: TextStyle(fontWeight: FontWeight.bold)),
-                SizedBox(height: 4),
+                Text('Budi Santoso', style: TextStyle(fontWeight: .bold)),
+                SizedBox(height: 4.0),
                 Text('Software Engineer', style: TextStyle(color: Colors.grey)),
               ],
             ),
@@ -60,11 +77,13 @@ class UserCardWidget extends StatelessWidget {
 
 ### Advanced
 
-Advanced usage example using manual circle (`JustSkeleton.circle`) or line (`JustSkeleton.line`) builders and _escape hatches_ (`JustSkeletonIgnore` and `JustSkeletonAtomic`) to design complex loading skeletons.
+Advanced usage example using manual circle (`JustSkeleton.circle`) or line (`JustSkeleton.text`) builders and _escape hatches_ (`JustSkeletonIgnore` and `JustSkeletonAtomic`) to design complex loading skeletons.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors, Icons;
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+import 'package:your_app/widgets/skeleton/just_skeleton.dart';
 
 class AdvancedSkeletonExample extends StatelessWidget {
   final bool isLoading;
@@ -76,7 +95,7 @@ class AdvancedSkeletonExample extends StatelessWidget {
     return JustSkeleton(
       loading: isLoading,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: .start,
         children: [
           Row(
             children: [
@@ -88,32 +107,32 @@ class AdvancedSkeletonExample extends StatelessWidget {
                   tooltip: 'Back',
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 12.0),
               // Using manual circle skeleton builder
               const JustSkeleton.circle(size: 48.0),
-              const SizedBox(width: 12),
+              const SizedBox(width: 12.0),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: .start,
                   children: const [
-                    JustSkeleton.line(width: 120.0, height: 16.0),
-                    SizedBox(height: 8),
-                    JustSkeleton.line(width: 80.0, height: 12.0),
+                    JustSkeleton.text(width: 120.0, height: 16.0),
+                    SizedBox(height: 8.0),
+                    JustSkeleton.text(width: 80.0, height: 12.0),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 24.0),
           // Forces complex subtree to merge into a single solid gray block
           JustSkeletonAtomic(
             child: Container(
-              padding: const EdgeInsets.all(16),
+              padding: const .all(16),
               color: Colors.grey[200],
               child: Row(
                 children: const [
                   Icon(Icons.star, color: Colors.amber),
-                  SizedBox(width: 8),
+                  SizedBox(width: 8.0),
                   Text('5 Star Review'),
                 ],
               ),
@@ -141,7 +160,7 @@ class AdvancedSkeletonExample extends StatelessWidget {
 - **`JustSkeletonIgnore`**: Wraps a child widget to exempt it from the skeleton masking process (remains interactive and normal on screen).
 - **`JustSkeletonAtomic`**: Forces a complex child widget to be melted into a single simple gray geometric shape (simplifies the visual).
 - **`JustSkeleton.circle(double size)`**: Instant constructor for a circular gray placeholder.
-- **`JustSkeleton.line(double width, double height)`**: Instant constructor for a rectangular line placeholder.
+- **`JustSkeleton.text(double? width, double? height)`**: Instant constructor for a rectangular text line placeholder.
 
 ## Theming & Accessibility
 

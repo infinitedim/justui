@@ -1,14 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' show Icons, Theme;
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
 import '../../overlay/just_overlay_controller.dart';
+import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
+import '../shared/_shared_focus_indicator.dart';
 import 'just_toast_style.dart';
 import 'just_toast_theme.dart';
 import 'just_toast_variants.dart';
@@ -17,15 +20,22 @@ import 'just_toast_variants.dart';
 class _ToastEntry {
   final String id;
   final String message;
+  final String? description;
   final ToastVariant variant;
   final Duration duration;
   final JustToastStyle? style;
   final Widget? icon;
   final Widget? action;
   final VoidCallback? onDismissed;
-  final OverlayEntry overlayEntry;
   final AnimationController animationController;
-  late final Timer timer;
+  final JustOverlayAnimationBuilder? animationBuilder;
+  final bool isLocalController;
+  final VoidCallback onExpired;
+
+  Timer? _timer;
+  Duration _remaining;
+  bool _isHovered = false;
+  bool _isFocused = false;
 
   /// Set as soon as a dismissal has been requested for this entry, so a
   /// second dismiss request for the same entry (e.g. the auto-dismiss timer
@@ -37,20 +47,62 @@ class _ToastEntry {
   _ToastEntry({
     required this.id,
     required this.message,
+    this.description,
     required this.variant,
     required this.duration,
     this.style,
     this.icon,
     this.action,
     this.onDismissed,
-    required this.overlayEntry,
     required this.animationController,
-  });
+    this.animationBuilder,
+    required this.isLocalController,
+    required this.onExpired,
+  }) : _remaining = duration;
+
+  bool get _isPaused => _isHovered || _isFocused;
+
+  void startTimer() {
+    cancelTimer();
+    if (_dismissRequested) return;
+    if (_remaining <= .zero) {
+      _timer = Timer(.zero, onExpired);
+      return;
+    }
+    const Duration maxTick = Duration(milliseconds: 100);
+    final Duration tick = _remaining < maxTick ? _remaining : maxTick;
+    _timer = Timer.periodic(tick, (Timer timer) {
+      if (_dismissRequested) {
+        timer.cancel();
+        return;
+      }
+      if (_isPaused) return;
+      _remaining -= tick;
+      if (_remaining <= .zero) {
+        timer.cancel();
+        onExpired();
+      }
+    });
+  }
+
+  void cancelTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void setHovered(bool hovered) {
+    _isHovered = hovered;
+  }
+
+  void setFocused(bool focused) {
+    _isFocused = focused;
+  }
 }
 
 /// A pending toast waiting in the queue.
 class _ToastPending {
   final String message;
+  final String? description;
   final ToastVariant variant;
   final Duration duration;
   final JustToastStyle? style;
@@ -62,6 +114,7 @@ class _ToastPending {
 
   _ToastPending({
     required this.message,
+    this.description,
     required this.variant,
     required this.duration,
     this.style,
@@ -89,9 +142,27 @@ class JustToastController extends JustOverlayController {
   final bool enableDragDismiss;
 
   OverlayState? _overlayState;
+  OverlayEntry? _stackEntry;
+  BuildContext? _scopeContext;
   TickerProvider? _vsync;
+  int _nextId = 0;
   final List<_ToastEntry> _activeToasts = <_ToastEntry>[];
   final List<_ToastPending> _queue = <_ToastPending>[];
+
+  Duration _resolveDuration() {
+    final BuildContext? ctx = (_scopeContext?.mounted ?? false)
+        ? _scopeContext
+        : _overlayState?.context;
+    if (ctx == null || !ctx.mounted) return JustDuration.normal;
+    final JustMotionProfile? motion = JustThemeProvider.maybeOf(
+      ctx,
+      aspect: .animations,
+    )?.theme.animations.resolve(ctx);
+    final bool disableAnimations =
+        motion?.normal == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(ctx) ?? false);
+    return disableAnimations ? .zero : (motion?.normal ?? JustDuration.normal);
+  }
 
   /// Creates a [JustToastController].
   JustToastController({
@@ -107,6 +178,7 @@ class JustToastController extends JustOverlayController {
   /// Shows a toast notification.
   void show({
     required String message,
+    String? description,
     ToastVariant variant = .info,
     Duration duration = const Duration(seconds: 3),
     JustToastStyle? style,
@@ -128,6 +200,7 @@ class JustToastController extends JustOverlayController {
 
     final _ToastPending pending = _ToastPending(
       message: message,
+      description: description,
       variant: variant,
       duration: duration,
       style: style,
@@ -180,70 +253,111 @@ class JustToastController extends JustOverlayController {
     }
   }
 
-  void _showToast(_ToastPending pending) {
-    final AnimationController animController =
-        pending.animationController ??
-        AnimationController(vsync: _vsync!, duration: JustDuration.normal);
+  void _ensureStackEntry() {
+    if (_stackEntry != null) return;
+    final OverlayEntry stackEntry = OverlayEntry(
+      builder: (BuildContext context) => _buildToastStack(context),
+    );
+    _stackEntry = stackEntry;
+    _overlayState!.insert(stackEntry);
+  }
 
-    late final _ToastEntry entry;
-    final OverlayEntry overlayEntry = OverlayEntry(
-      builder: (BuildContext context) {
-        final int index = _activeToasts.indexOf(entry);
-        if (index == -1) return const SizedBox.shrink();
+  void _removeStackEntryIfEmpty() {
+    if (_activeToasts.isNotEmpty) return;
+    final OverlayEntry? entry = _stackEntry;
+    _stackEntry = null;
+    if (entry == null) return;
+    if (entry.mounted) {
+      entry.remove();
+    }
+    entry.dispose();
+  }
 
-        final JustThemeData theme = JustThemeProvider.of(context).theme;
-        final JustSpacingScheme spacing = theme.spacing;
+  Widget _buildToastStack(BuildContext context) {
+    if (_activeToasts.isEmpty) return const SizedBox.shrink();
+    final JustSpacingScheme spacing = context.justSpacing;
+    final double margin = spacing.lg;
+    final bool isTop =
+        position == .topLeft || position == .topCenter || position == .topRight;
+    final CrossAxisAlignment crossAxisAlignment = switch (position) {
+      .topLeft || .bottomLeft => .start,
+      .topRight || .bottomRight => .end,
+      .topCenter || .bottomCenter => .center,
+    };
+    final List<_ToastEntry> ordered = isTop
+        ? _activeToasts.reversed.toList()
+        : _activeToasts;
 
-        // Approximate toast height + spacing for stack offset calculations
-        const double toastHeight = 56.0;
-        final double toastSpacing = spacing.sm;
-        final double offset =
-            (_activeToasts.length - 1 - index) * (toastHeight + toastSpacing);
+    return PositionedDirectional(
+      start: margin,
+      end: margin,
+      top: isTop ? margin : null,
+      bottom: isTop ? null : margin,
+      child: Column(
+        mainAxisSize: .min,
+        crossAxisAlignment: crossAxisAlignment,
+        spacing: spacing.sm,
+        children: <Widget>[
+          for (final _ToastEntry entry in ordered)
+            KeyedSubtree(
+              key: ValueKey<String>(entry.id),
+              child: _buildToastItem(context, entry, isTop),
+            ),
+        ],
+      ),
+    );
+  }
 
-        Widget toastCard = RepaintBoundary(
-          child: _JustToastWidget(
-            entry: entry,
-            enableDrag: enableDragDismiss,
-            onDismiss: () => _dismissToast(entry),
-          ),
-        );
-
-        if (pending.animationBuilder != null) {
-          toastCard = pending.animationBuilder!(
-            context,
-            animController,
-            toastCard,
-          );
-        }
-
-        return _ToastPositionedWrapper(
-          position: position,
-          offset: offset,
-          animation: animController,
-          child: toastCard,
-        );
-      },
+  Widget _buildToastItem(BuildContext context, _ToastEntry entry, bool isTop) {
+    Widget toastCard = RepaintBoundary(
+      child: _JustToastWidget(
+        entry: entry,
+        enableDrag: enableDragDismiss,
+        onDismiss: () => _dismissToast(entry),
+      ),
     );
 
+    if (entry.animationBuilder != null) {
+      toastCard = entry.animationBuilder!(
+        context,
+        entry.animationController,
+        toastCard,
+      );
+    }
+
+    return _ToastTransitionWrapper(
+      isTop: isTop,
+      animation: entry.animationController,
+      child: toastCard,
+    );
+  }
+
+  void _showToast(_ToastPending pending) {
+    final bool isLocalController = pending.animationController == null;
+    final AnimationController animController =
+        pending.animationController ??
+        AnimationController(vsync: _vsync!, duration: _resolveDuration());
+
+    late final _ToastEntry entry;
     entry = _ToastEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: 'toast_${_nextId++}',
       message: pending.message,
+      description: pending.description,
       variant: pending.variant,
       duration: pending.duration,
       style: pending.style,
       icon: pending.icon,
       action: pending.action,
       onDismissed: pending.onDismissed,
-      overlayEntry: overlayEntry,
       animationController: animController,
+      animationBuilder: pending.animationBuilder,
+      isLocalController: isLocalController,
+      onExpired: () => _dismissToast(entry),
     );
 
     _activeToasts.add(entry);
-    _overlayState!.insert(overlayEntry);
-
-    entry.timer = Timer(pending.duration, () {
-      _dismissToast(entry);
-    });
+    _ensureStackEntry();
+    entry.startTimer();
 
     animController.forward();
     _updatePositions();
@@ -253,8 +367,9 @@ class JustToastController extends JustOverlayController {
     if (!_activeToasts.contains(entry) || entry._dismissRequested) return;
     entry._dismissRequested = true;
 
-    entry.timer.cancel();
+    entry.cancelTimer();
     entry.animationController.reverse().then((_) {
+      if (!_activeToasts.contains(entry)) return;
       _cleanupToastEntry(entry);
 
       if (behavior == .queue && _queue.isNotEmpty) {
@@ -263,68 +378,49 @@ class JustToastController extends JustOverlayController {
     });
   }
 
-  /// Synchronously removes and disposes [entry]'s overlay entry and (unless
-  /// its animation controller is shared with another queued/active entry)
-  /// disposes the controller too, then fires [entry.onDismissed] and
-  /// repositions the remaining toasts.
+  /// Synchronously removes [entry] and (unless its animation controller is
+  /// external or shared with another queued/active entry) disposes the
+  /// controller, then fires [entry.onDismissed] and updates the stack overlay.
   ///
   /// Guarded by [List.remove] returning `false` for an entry no longer in
-  /// [_activeToasts], so this is safe to call more than once for the same
-  /// [entry] — only the first call has any effect. This makes it safe to
-  /// race against the animated cleanup scheduled by [_dismissToast].
+  /// [_activeToasts], so repeated or racing calls are safe.
   void _cleanupToastEntry(_ToastEntry entry) {
-    entry.timer.cancel();
+    entry.cancelTimer();
     if (!_activeToasts.remove(entry)) return;
 
-    try {
-      if (entry.overlayEntry.mounted) {
-        entry.overlayEntry.remove();
-      }
-    } catch (_) {}
-    try {
-      entry.overlayEntry.dispose();
-    } catch (_) {}
-
-    // Only dispose if it was created locally
-    final bool wasLocal =
-        !_queue.any(
-          (_ToastPending q) =>
-              q.animationController == entry.animationController,
-        ) &&
-        _activeToasts
-            .where(
-              (_ToastEntry t) =>
-                  t != entry &&
-                  t.animationController == entry.animationController,
-            )
-            .isEmpty;
-    if (wasLocal) {
-      try {
-        entry.animationController.dispose();
-      } catch (_) {}
-    }
-
-    if (entry.onDismissed != null) {
-      entry.onDismissed!();
-    }
-
+    _disposeControllerIfUnused(entry);
+    _removeStackEntryIfEmpty();
+    entry.onDismissed?.call();
     _updatePositions();
   }
 
+  void _disposeControllerIfUnused(_ToastEntry entry) {
+    if (!entry.isLocalController) return;
+    final bool isShared =
+        _queue.any(
+          (_ToastPending q) =>
+              q.animationController == entry.animationController,
+        ) ||
+        _activeToasts.any(
+          (_ToastEntry t) =>
+              t != entry && t.animationController == entry.animationController,
+        );
+    if (!isShared) {
+      entry.animationController.dispose();
+    }
+  }
+
   void _updatePositions() {
-    if (_activeToasts.isEmpty) return;
+    if (_activeToasts.isEmpty || _stackEntry == null) return;
     if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.idle) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _updatePositions();
       });
       return;
     }
-    for (final _ToastEntry toast in _activeToasts) {
-      try {
-        if (toast.overlayEntry.mounted) {
-          toast.overlayEntry.markNeedsBuild();
-        }
-      } catch (_) {}
+    final OverlayEntry? entry = _stackEntry;
+    if (entry != null && entry.mounted) {
+      entry.markNeedsBuild();
     }
   }
 
@@ -339,151 +435,104 @@ class JustToastController extends JustOverlayController {
   /// Immediately tears down every active toast without waiting for the exit
   /// animation to finish.
   ///
-  /// Called when the hosting [JustToastScope] is being disposed — its
-  /// [TickerProvider]/[OverlayState] are about to become unavailable, so any
-  /// toast still visible must have its [OverlayEntry] and (if not shared)
-  /// [AnimationController] released synchronously. Without this, entries
-  /// inserted into an ancestor [Overlay] that outlives the scope (e.g. the
-  /// app/root [Navigator]'s overlay) would stay inserted indefinitely,
-  /// continuing to render stale content after the scope is gone. Pending
-  /// queued toasts (not yet shown) are left untouched, since they hold no
-  /// overlay/animation resources yet and can still be shown later if this
-  /// controller is re-attached to a new scope.
+  /// Called when the hosting [JustToastScope] is disposed or when [dispose] is
+  /// called, ensuring overlay entries and locally-owned animation controllers
+  /// are released synchronously. Pending queued toasts are left untouched so
+  /// they can be shown if this controller is re-attached to a new scope.
   void forceDismissAll() {
     final List<_ToastEntry> targets = List<_ToastEntry>.from(_activeToasts);
     _activeToasts.clear();
+    _removeStackEntryIfEmpty();
     for (final _ToastEntry entry in targets) {
-      try {
-        if (entry.overlayEntry.mounted) {
-          entry.overlayEntry.remove();
-        }
-      } catch (_) {}
-      try {
-        entry.overlayEntry.dispose();
-      } catch (_) {}
-
-      final bool wasLocal =
-          !_queue.any(
-            (_ToastPending q) =>
-                q.animationController == entry.animationController,
-          ) &&
-          _activeToasts
-              .where(
-                (_ToastEntry t) =>
-                    t != entry &&
-                    t.animationController == entry.animationController,
-              )
-              .isEmpty;
-      if (wasLocal) {
-        try {
-          entry.animationController.dispose();
-        } catch (_) {}
-      }
-
-      if (entry.onDismissed != null) {
-        try {
-          entry.onDismissed!();
-        } catch (_) {}
-      }
+      entry.cancelTimer();
+      _disposeControllerIfUnused(entry);
+      entry.onDismissed?.call();
     }
   }
 
   @override
   void dispose() {
-    dismiss();
+    forceDismissAll();
     _queue.clear();
   }
 }
 
-/// A wrapper widget that handles the slide/fade entrance and vertical staggering.
-/// A wrapper widget that handles the slide/fade entrance and vertical staggering.
-class const _ToastPositionedWrapper({
-  required final ToastPosition position,
-  required final double offset,
+/// Handles slide/fade entrance and exit for a toast entry inside the stack.
+class const _ToastTransitionWrapper({
+  required final bool isTop,
   required final Animation<double> animation,
   required final Widget child,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
   @override
-  Widget build(BuildContext context) {
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustMotionProfile motion = JustThemeProvider.of(
-      context,
-      aspect: .animations,
-    ).theme.animations.resolve(context);
-    final double margin = spacing.lg;
+  State<_ToastTransitionWrapper> createState() =>
+      _ToastTransitionWrapperState();
+}
 
-    double? left;
-    double? right;
+class _ToastTransitionWrapperState extends State<_ToastTransitionWrapper> {
+  CurvedAnimation? _curvedAnimation;
+  late Animation<Offset> _slideAnimation;
+  Curve? _lastEnter;
+  Curve? _lastExit;
+  bool? _lastIsTop;
+  Animation<double>? _lastParent;
 
-    switch (position) {
-      case .topLeft:
-      case .bottomLeft:
-        left = margin;
-        right = null;
-        break;
-      case .topRight:
-      case .bottomRight:
-        left = null;
-        right = margin;
-        break;
-      case .topCenter:
-      case .bottomCenter:
-        left = 0.0;
-        right = 0.0;
-        break;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation(context.justMotion);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ToastTransitionWrapper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.animation != oldWidget.animation ||
+        widget.isTop != oldWidget.isTop) {
+      _syncAnimation(context.justMotion);
     }
+  }
 
-    double? top;
-    double? bottom;
-    final bool isTop =
-        position == .topLeft || position == .topCenter || position == .topRight;
-
-    if (isTop) {
-      top = margin + offset;
-      bottom = null;
-    } else {
-      top = null;
-      bottom = margin + offset;
+  void _syncAnimation(JustMotionProfile motion) {
+    if (_curvedAnimation != null &&
+        _lastParent == widget.animation &&
+        _lastEnter == motion.enter &&
+        _lastExit == motion.exit &&
+        _lastIsTop == widget.isTop) {
+      return;
     }
-
-    Widget positionedChild = child;
-    if (position == .topCenter || position == .bottomCenter) {
-      positionedChild = Center(child: child);
-    }
-
-    final Tween<Offset> slideTween = isTop
-        ? Tween<Offset>(begin: const Offset(0, -1), end: .zero)
-        : Tween<Offset>(begin: const Offset(0, 1), end: .zero);
-
-    final CurvedAnimation curvedAnimation = CurvedAnimation(
-      parent: animation,
+    _curvedAnimation?.dispose();
+    _lastParent = widget.animation;
+    _lastEnter = motion.enter;
+    _lastExit = motion.exit;
+    _lastIsTop = widget.isTop;
+    final CurvedAnimation curved = CurvedAnimation(
+      parent: widget.animation,
       curve: motion.enter,
       reverseCurve: motion.exit,
     );
+    _curvedAnimation = curved;
+    final Tween<Offset> slideTween = widget.isTop
+        ? Tween<Offset>(begin: const Offset(0, -1), end: .zero)
+        : Tween<Offset>(begin: const Offset(0, 1), end: .zero);
+    _slideAnimation = curved.drive(slideTween);
+  }
 
-    return AnimatedPositioned(
-      duration: motion.normal,
-      curve: motion.defaultCurve,
-      left: left,
-      right: right,
-      top: top,
-      bottom: bottom,
-      child: FadeTransition(
-        opacity: curvedAnimation,
-        child: SlideTransition(
-          position: curvedAnimation.drive(slideTween),
-          child: positionedChild,
-        ),
-      ),
+  @override
+  void dispose() {
+    _curvedAnimation?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final CurvedAnimation curved = _curvedAnimation!;
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(position: _slideAnimation, child: widget.child),
     );
   }
 }
 
-/// The actual visual card of the Toast, supporting horizontal swipe-to-dismiss.
-/// The actual visual card of the Toast, supporting horizontal swipe-to-dismiss.
+/// Visual card wrapper for a toast, supporting swipe-to-dismiss and timer pause.
 class const _JustToastWidget({
   required final _ToastEntry entry,
   required final bool enableDrag,
@@ -497,6 +546,7 @@ class _JustToastWidgetState extends State<_JustToastWidget>
     with SingleTickerProviderStateMixin {
   double _dragX = 0.0;
   late AnimationController _swipeBackController;
+  CurvedAnimation? _swipeBackCurved;
   late Animation<double> _swipeBackAnimation;
 
   @override
@@ -513,7 +563,23 @@ class _JustToastWidgetState extends State<_JustToastWidget>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final JustMotionProfile? motion = JustThemeProvider.maybeOf(
+      context,
+      aspect: .animations,
+    )?.theme.animations.resolve(context);
+    final bool disableAnimations =
+        motion?.fast == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    _swipeBackController.duration = disableAnimations
+        ? .zero
+        : (motion?.fast ?? JustDuration.fast);
+  }
+
+  @override
   void dispose() {
+    _swipeBackCurved?.dispose();
     _swipeBackController.dispose();
     super.dispose();
   }
@@ -525,190 +591,375 @@ class _JustToastWidgetState extends State<_JustToastWidget>
     });
   }
 
+  void _animateSwipeBack() {
+    _swipeBackCurved?.dispose();
+    final CurvedAnimation curved = CurvedAnimation(
+      parent: _swipeBackController,
+      curve: JustCurves.default_,
+    );
+    _swipeBackCurved = curved;
+    _swipeBackAnimation = Tween<double>(
+      begin: _dragX,
+      end: 0.0,
+    ).animate(curved);
+    _dragX = 0.0;
+    _swipeBackController.forward(from: 0.0);
+  }
+
   void _onHorizontalDragEnd(DragEndDetails details) {
     if (!widget.enableDrag) return;
     if (_dragX.abs() > 100.0) {
       widget.onDismiss();
     } else {
-      _swipeBackAnimation = Tween<double>(begin: _dragX, end: 0.0).animate(
-        CurvedAnimation(
-          parent: _swipeBackController,
-          curve: JustCurves.default_,
+      _animateSwipeBack();
+    }
+  }
+
+  void _onHorizontalDragCancel() {
+    if (!widget.enableDrag || _dragX == 0.0) return;
+    _animateSwipeBack();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (bool hasFocus) => widget.entry.setFocused(hasFocus),
+      child: MouseRegion(
+        onEnter: (_) => widget.entry.setHovered(true),
+        onExit: (_) => widget.entry.setHovered(false),
+        child: AnimatedBuilder(
+          animation: _swipeBackController,
+          builder: (BuildContext context, Widget? child) {
+            final double currentX = _swipeBackController.isAnimating
+                ? _swipeBackAnimation.value
+                : _dragX;
+            final double opacity = (1.0 - (currentX.abs() / 300.0)).clamp(
+              0.0,
+              1.0,
+            );
+            return Transform.translate(
+              offset: Offset(currentX, 0.0),
+              child: Opacity(
+                opacity: opacity,
+                child: GestureDetector(
+                  onHorizontalDragUpdate: _onHorizontalDragUpdate,
+                  onHorizontalDragEnd: _onHorizontalDragEnd,
+                  onHorizontalDragCancel: _onHorizontalDragCancel,
+                  child: child,
+                ),
+              ),
+            );
+          },
+          child: _buildCard(context),
         ),
-      );
-      _swipeBackController.forward(from: 0.0);
+      ),
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
+    return JustToastSurface(
+      message: widget.entry.message,
+      description: widget.entry.description,
+      variant: widget.entry.variant,
+      style: widget.entry.style,
+      icon: widget.entry.icon,
+      action: widget.entry.action,
+      onDismiss: widget.onDismiss,
+      showCloseButton: true,
+      liveRegion: true,
+    );
+  }
+}
+
+class const _ToastCloseButton({
+  required final Color iconColor,
+  final VoidCallback? onDismiss,
+}) extends StatefulWidget {
+  @override
+  State<_ToastCloseButton> createState() => _ToastCloseButtonState();
+}
+
+class _ToastCloseButtonState extends State<_ToastCloseButton> {
+  static const Map<ShortcutActivator, Intent> _shortcuts =
+      <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      };
+
+  bool _focused = false;
+
+  void _handleFocusHighlight(bool show) {
+    if (_focused != show) {
+      setState(() => _focused = show);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _swipeBackController,
-      builder: (BuildContext context, Widget? child) {
-        final double currentX = _swipeBackController.isAnimating
-            ? _swipeBackAnimation.value
-            : _dragX;
-        final double opacity = (1.0 - (currentX.abs() / 300.0)).clamp(0.0, 1.0);
-        return Transform.translate(
-          offset: Offset(currentX, 0.0),
-          child: Opacity(
-            opacity: opacity,
-            child: GestureDetector(
-              onHorizontalDragUpdate: _onHorizontalDragUpdate,
-              onHorizontalDragEnd: _onHorizontalDragEnd,
-              child: child,
+    final bool enabled = widget.onDismiss != null;
+    final BorderRadius radius = context.justPresetTokens.resolveBorderRadius(
+      context.justRadius,
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      label: 'Dismiss',
+      child: FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        shortcuts: _shortcuts,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (ActivateIntent _) {
+              widget.onDismiss?.call();
+              return null;
+            },
+          ),
+        },
+        onShowFocusHighlight: _handleFocusHighlight,
+        child: GestureDetector(
+          behavior: .opaque,
+          onTap: widget.onDismiss,
+          child: FocusIndicator(
+            isFocused: _focused,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: 24.0,
+                minHeight: 24.0,
+              ),
+              child: Icon(Icons.close, color: widget.iconColor, size: 16.0),
             ),
           ),
-        );
-      },
-      child: _buildCard(context),
-    );
-  }
-
-  Widget _buildCard(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = theme.colors;
-    final JustSpacingScheme spacing = theme.spacing;
-    final JustRadiusScheme radius = theme.radius;
-    final JustShadowScheme shadows = theme.shadows;
-
-    final JustToastTheme? globalTheme = Theme.of(context)
-        .extension<JustToastTheme>();
-
-    // Resolve variant style from theme extension
-    JustToastStyle? variantThemeStyle;
-    switch (widget.entry.variant) {
-      case .info:
-        variantThemeStyle = globalTheme?.infoStyle;
-        break;
-      case .success:
-        variantThemeStyle = globalTheme?.successStyle;
-        break;
-      case .warning:
-        variantThemeStyle = globalTheme?.warningStyle;
-        break;
-      case .error:
-        variantThemeStyle = globalTheme?.errorStyle;
-        break;
-    }
-
-    final JustToastStyle? entryStyle = widget.entry.style;
-
-    // Resolve visual styles
-    final Color defaultVariantBg = switch (widget.entry.variant) {
-      .success => colors.success.withValues(alpha: 0.1),
-      .error => colors.error.withValues(alpha: 0.1),
-      .warning => colors.warning.withValues(alpha: 0.1),
-      .info => colors.info.withValues(alpha: 0.08),
-    };
-    final Color defaultBg = Color.alphaBlend(defaultVariantBg, colors.card);
-    final Color bgColor =
-        entryStyle?.backgroundColor ??
-        variantThemeStyle?.backgroundColor ??
-        defaultBg;
-    final Color borderColor =
-        entryStyle?.borderColor ??
-        variantThemeStyle?.borderColor ??
-        colors.borderDefault;
-    final BorderRadius borderRadius =
-        entryStyle?.borderRadius ??
-        variantThemeStyle?.borderRadius ??
-        .all(radius.md);
-    final EdgeInsets padding =
-        entryStyle?.padding ??
-        variantThemeStyle?.padding ??
-        .symmetric(horizontal: spacing.md, vertical: spacing.sm);
-    final TextStyle textStyle =
-        entryStyle?.textStyle ??
-        variantThemeStyle?.textStyle ??
-        JustFluidTypo.bodySm(context).copyWith(color: colors.textPrimary);
-    final double maxWidth =
-        entryStyle?.maxWidth ?? variantThemeStyle?.maxWidth ?? 360.0;
-    final double minWidth =
-        entryStyle?.minWidth ?? variantThemeStyle?.minWidth ?? 280.0;
-    final List<BoxShadow> toastShadows =
-        entryStyle?.shadows ?? variantThemeStyle?.shadows ?? shadows.md;
-
-    // Default icons
-    Widget defaultIcon;
-    switch (widget.entry.variant) {
-      case .success:
-        defaultIcon = Icon(
-          Icons.check_circle_outline,
-          color: colors.success,
-          size: 20.0,
-        );
-        break;
-      case .warning:
-        defaultIcon = Icon(
-          Icons.warning_amber_outlined,
-          color: colors.warning,
-          size: 20.0,
-        );
-        break;
-      case .error:
-        defaultIcon = Icon(
-          Icons.error_outline,
-          color: colors.error,
-          size: 20.0,
-        );
-        break;
-      case .info:
-        defaultIcon = Icon(Icons.info_outline, color: colors.info, size: 20.0);
-        break;
-    }
-
-    final Widget resolvedIcon = widget.entry.icon ?? defaultIcon;
-
-    final JustPresetTokens presetTokens = theme.presetTokens;
-    final BorderSide borderSide = BorderSide(
-      color: presetTokens.showsDefaultBorder ? colors.textPrimary : borderColor,
-      width: presetTokens.borderWidth,
-    );
-
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        constraints: BoxConstraints(
-          minWidth: minWidth,
-          maxWidth: maxWidth,
-          minHeight: 48.0,
-        ),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: borderRadius,
-          border: .fromBorderSide(borderSide),
-          boxShadow: theme.resolveShadows(toastShadows, isPressed: false),
-        ),
-        padding: padding,
-        child: Row(
-          mainAxisSize: .min,
-          children: <Widget>[
-            resolvedIcon,
-            SizedBox(width: spacing.sm),
-            Expanded(child: Text(widget.entry.message, style: textStyle)),
-            if (widget.entry.action != null) ...<Widget>[
-              SizedBox(width: spacing.sm),
-              widget.entry.action!,
-            ] else ...<Widget>[
-              SizedBox(width: spacing.sm),
-              GestureDetector(
-                onTap: widget.onDismiss,
-                child: Icon(
-                  Icons.close,
-                  color: colors.textSecondary,
-                  size: 16.0,
-                ),
-              ),
-            ],
-          ],
         ),
       ),
     );
   }
 }
 
-/// Scope widget that binds a [JustToastController] and handles the Flutter context/ticker binding.
+class _ToastVisuals {
+  final Color bgColor;
+  final Color borderColor;
+  final double borderWidth;
+  final BorderRadius borderRadius;
+  final EdgeInsets padding;
+  final TextStyle textStyle;
+  final TextStyle descriptionTextStyle;
+  final double minWidth;
+  final double maxWidth;
+  final List<BoxShadow> shadows;
+
+  const _ToastVisuals({
+    required this.bgColor,
+    required this.borderColor,
+    required this.borderWidth,
+    required this.borderRadius,
+    required this.padding,
+    required this.textStyle,
+    required this.descriptionTextStyle,
+    required this.minWidth,
+    required this.maxWidth,
+    required this.shadows,
+  });
+}
+
+/// Standalone visual card surface for a toast notification.
+class const JustToastSurface({
+  super.key,
+
+  /// Primary message text displayed in the toast.
+  required final String message,
+
+  /// Optional secondary description text displayed below [message].
+  final String? description,
+
+  /// Semantic variant controlling default icon, tint, and theme lookup.
+  final ToastVariant variant = .info,
+
+  /// Per-instance style overrides.
+  final JustToastStyle? style,
+
+  /// Custom text style applied to [description].
+  final TextStyle? descriptionTextStyle,
+
+  /// Optional leading icon widget. Defaults to a variant-appropriate icon.
+  final Widget? icon,
+
+  /// Optional trailing action widget replacing the default close button.
+  final Widget? action,
+
+  /// Callback invoked when the default close button is tapped.
+  final VoidCallback? onDismiss,
+
+  /// Whether to display the default close button when [action] is null.
+  final bool showCloseButton = true,
+
+  /// Whether to announce toast updates as a screen-reader live region.
+  final bool liveRegion = false,
+}) extends StatelessWidget {
+  JustToastStyle? _variantStyle(JustToastTheme? globalTheme) {
+    return switch (variant) {
+      .info => globalTheme?.infoStyle,
+      .success => globalTheme?.successStyle,
+      .warning => globalTheme?.warningStyle,
+      .error => globalTheme?.errorStyle,
+    };
+  }
+
+  ({Color fill, Color title, IconData icon}) _variantRoles(
+    JustColorScheme colors,
+  ) => switch (variant) {
+    .success => (
+      fill: colors.successTint,
+      title: colors.success,
+      icon: Icons.check_circle_outline,
+    ),
+    .warning => (
+      fill: colors.warningTint,
+      title: colors.warning,
+      icon: Icons.warning_amber_outlined,
+    ),
+    .error => (
+      fill: colors.errorTint,
+      title: colors.error,
+      icon: Icons.cancel_outlined,
+    ),
+    .info => (
+      fill: colors.raised,
+      title: colors.textPrimary,
+      icon: Icons.info_outline,
+    ),
+  };
+
+  _ToastVisuals _resolveVisuals(
+    BuildContext context,
+    JustColorScheme colors,
+    ({Color fill, Color title, IconData icon}) roles,
+  ) {
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustToastStyle? themeStyle = _variantStyle(
+      context.justThemeExtension<JustToastTheme>(),
+    );
+    final double maxWidth = style?.maxWidth ?? themeStyle?.maxWidth ?? 360.0;
+    final double rawMin = style?.minWidth ?? themeStyle?.minWidth ?? 280.0;
+    final Color fg =
+        style?.foregroundColor ?? themeStyle?.foregroundColor ?? roles.title;
+    return _ToastVisuals(
+      bgColor:
+          style?.backgroundColor ?? themeStyle?.backgroundColor ?? roles.fill,
+      borderColor:
+          style?.borderColor ??
+          themeStyle?.borderColor ??
+          presetTokens.resolveContainerBorderColor(colors),
+      borderWidth:
+          style?.borderWidth ??
+          themeStyle?.borderWidth ??
+          presetTokens.containerBorderWidth,
+      borderRadius:
+          style?.borderRadius ??
+          themeStyle?.borderRadius ??
+          presetTokens.resolveBorderRadius(radius),
+      padding:
+          style?.padding ??
+          themeStyle?.padding ??
+          .symmetric(horizontal: spacing.md, vertical: spacing.sm),
+      textStyle:
+          style?.textStyle ??
+          themeStyle?.textStyle ??
+          typography.bodySm.copyWith(color: fg, fontWeight: .w600),
+      descriptionTextStyle:
+          descriptionTextStyle ??
+          typography.bodySm.copyWith(color: colors.textPrimary),
+      minWidth: rawMin > maxWidth ? maxWidth : rawMin,
+      maxWidth: maxWidth,
+      shadows:
+          style?.shadows ??
+          themeStyle?.shadows ??
+          presetTokens.resolveShadow(shadows, .md, isPressed: false),
+    );
+  }
+
+  Widget _buildBody(TextStyle textStyle, TextStyle descStyle) {
+    if (description == null) {
+      return Text(message, style: textStyle);
+    }
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      children: <Widget>[
+        Text(message, style: textStyle),
+        const SizedBox(height: 2),
+        Text(description!, style: descStyle),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final ({Color fill, Color title, IconData icon}) roles = _variantRoles(
+      colors,
+    );
+    final _ToastVisuals visuals = _resolveVisuals(context, colors, roles);
+    final Widget resolvedIcon =
+        icon ?? Icon(roles.icon, color: roles.title, size: 20.0);
+
+    final Widget card = Container(
+      constraints: BoxConstraints(
+        minWidth: visuals.minWidth,
+        maxWidth: visuals.maxWidth,
+        minHeight: 48.0,
+      ),
+      decoration: BoxDecoration(
+        color: visuals.bgColor,
+        borderRadius: visuals.borderRadius,
+        border: visuals.borderWidth > 0
+            ? .fromBorderSide(
+                BorderSide(
+                  color: visuals.borderColor,
+                  width: visuals.borderWidth,
+                ),
+              )
+            : null,
+        boxShadow: visuals.shadows,
+      ),
+      padding: visuals.padding,
+      child: Row(
+        mainAxisSize: .min,
+        crossAxisAlignment: description != null ? .start : .center,
+        children: <Widget>[
+          resolvedIcon,
+          SizedBox(width: spacing.sm),
+          Expanded(
+            child: _buildBody(visuals.textStyle, visuals.descriptionTextStyle),
+          ),
+          if (action != null) ...<Widget>[
+            SizedBox(width: spacing.sm),
+            action!,
+          ] else if (showCloseButton) ...<Widget>[
+            SizedBox(width: spacing.sm),
+            _ToastCloseButton(
+              iconColor: colors.textSecondary,
+              onDismiss: onDismiss,
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (!liveRegion) return card;
+    return Semantics(liveRegion: true, child: card);
+  }
+}
+
 /// Scope widget that binds a [JustToastController] and handles the Flutter context/ticker binding.
 class const JustToastScope({
   super.key,
@@ -774,16 +1025,19 @@ class _JustToastScopeState extends State<JustToastScope>
   void didUpdateWidget(covariant JustToastScope oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != oldWidget.controller) {
-      final JustToastController? oldCtrl =
-          oldWidget.controller ?? _internalController;
+      final JustToastController? oldInternal = _internalController;
+      final JustToastController? oldCtrl = oldWidget.controller ?? oldInternal;
       oldCtrl?.forceDismissAll();
       oldCtrl?._vsync = null;
       oldCtrl?._overlayState = null;
+      oldCtrl?._scopeContext = null;
+      oldInternal?.dispose();
 
       _initController();
     }
     _effectiveController._vsync = this;
     _effectiveController._overlayState = Overlay.maybeOf(context);
+    _effectiveController._scopeContext = context;
   }
 
   @override
@@ -795,13 +1049,17 @@ class _JustToastScopeState extends State<JustToastScope>
       _effectiveController.forceDismissAll();
     }
     _effectiveController._overlayState = newOverlay;
+    _effectiveController._scopeContext = context;
   }
 
   @override
   void dispose() {
+    final JustToastController? internal = _internalController;
     _effectiveController.forceDismissAll();
     _effectiveController._vsync = null;
     _effectiveController._overlayState = null;
+    _effectiveController._scopeContext = null;
+    internal?.dispose();
     _internalController = null;
     super.dispose();
   }

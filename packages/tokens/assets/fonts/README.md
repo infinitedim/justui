@@ -15,10 +15,10 @@ does not ship them.
 Downloaded from the upstream GitHub releases on 2026-10-24 and copied
 unmodified.
 
-| Files | Release | Archive SHA-256 |
-| ----- | ------- | --------------- |
-| `PlusJakartaSans-{Regular,Medium,SemiBold,Bold}.ttf`, `PlusJakartaSans-OFL.txt` (from `OFL.txt`) | https://github.com/tokotype/PlusJakartaSans/releases/tag/2.7.1, `PlusJakartaSans-2.7.1.zip`, folder `ttf/` | `4bfc5cdf97d750423bb3d1d40ed8e529bc92288924d9c65e18ff486acefac66c` |
-| `IBMPlexMono-{Regular,Medium}.ttf`, `IBMPlexMono-OFL.txt` (from `LICENSE.txt`) | https://github.com/IBM/plex/releases/tag/%40ibm%2Fplex-mono%402.5.0, `ibm-plex-mono.zip`, folder `fonts/complete/ttf/` | `6d23f01257663d8cc49a0d64c22ced630b79e0e2a0ac08a0da86e9a38bbc481c` |
+| Files                                                                                            | Release                                                                                                                | Archive SHA-256                                                    |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `PlusJakartaSans-{Regular,Medium,SemiBold,Bold}.ttf`, `PlusJakartaSans-OFL.txt` (from `OFL.txt`) | https://github.com/tokotype/PlusJakartaSans/releases/tag/2.7.1, `PlusJakartaSans-2.7.1.zip`, folder `ttf/`             | `4bfc5cdf97d750423bb3d1d40ed8e529bc92288924d9c65e18ff486acefac66c` |
+| `IBMPlexMono-{Regular,Medium}.ttf`, `IBMPlexMono-OFL.txt` (from `LICENSE.txt`)                   | https://github.com/IBM/plex/releases/tag/%40ibm%2Fplex-mono%402.5.0, `ibm-plex-mono.zip`, folder `fonts/complete/ttf/` | `6d23f01257663d8cc49a0d64c22ced630b79e0e2a0ac08a0da86e9a38bbc481c` |
 
 Both families are licensed under the SIL Open Font License 1.1 (see the
 `*-OFL.txt` files).

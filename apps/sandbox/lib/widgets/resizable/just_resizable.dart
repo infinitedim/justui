@@ -1,8 +1,7 @@
-// justui-meta: registry=bad869e9122f29593e8d4cfcea9e8e540369fbaab75013524b1dcabc7cca4070 local=e2c94c19d3623b71a61cac8e6a89d306a6c5d238b0ea221be7f54d93ccf79d8b
+// justui-meta: registry=0d03ebc404761444d2d77a387c297f10219a5c1a3fb45637918dce0c688fc9e4 local=bb16222c219da280084ccf77f7f2aaa2193bc53e80f8b981def59f1aaa051008
 import 'dart:collection' show UnmodifiableListView;
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/services.dart'
     show
         HardwareKeyboard,
@@ -555,6 +554,11 @@ class JustResizable extends StatefulWidget {
   /// Distance in pixels adjusted when Shift is held with arrow keypress.
   final double? keyboardShiftStep;
 
+  /// Template for the screen reader label of each splitter handle. `{index}` is
+  /// replaced with the 1-based splitter position (for example
+  /// `'Pemisah panel {index}'`).
+  final String splitterSemanticsLabel;
+
   /// Builder callback for customized splitter handle rendering (Open/Closed escape hatch).
   final Widget Function(
     BuildContext context,
@@ -579,6 +583,7 @@ class JustResizable extends StatefulWidget {
     this.doubleTapBehavior,
     this.keyboardStep,
     this.keyboardShiftStep,
+    this.splitterSemanticsLabel = 'Splitter divider {index}',
     this.handleBuilder,
   });
 
@@ -662,7 +667,7 @@ class _JustResizableState extends State<JustResizable> {
 
   void _onSplitterDoubleTap(int index) {
     final JustResizableTheme theme =
-        Theme.of(context).extension<JustResizableTheme>() ?? .defaults;
+        context.justThemeExtension<JustResizableTheme>() ?? .defaults;
     final JustResizableDoubleTapBehavior behavior =
         widget.doubleTapBehavior ??
         widget.style?.doubleTapBehavior ??
@@ -700,16 +705,19 @@ class _JustResizableState extends State<JustResizable> {
         }
 
         final JustResizableTheme theme =
-            Theme.of(context).extension<JustResizableTheme>() ?? .defaults;
-        final bool isNeobrutalism = context.justPreset == .neobrutalism;
-        final double defaultThickness = isNeobrutalism ? 2.5 : 1.0;
+            context.justThemeExtension<JustResizableTheme>() ?? .defaults;
+        final JustPresetTokens presetTokens = context.justPresetTokens;
+        final double defaultThickness = presetTokens.containerBorderWidth;
+        // The stock extension ships with a 1px fallback. Let the preset
+        // decide the width unless a custom theme supplies a thickness.
+        final bool hasThemeThickness =
+            !identical(theme, JustResizableTheme.defaults) &&
+            theme.dividerThickness > 0.0;
         final double thickness =
             widget.dividerThickness ??
             widget.style?.dividerThickness ??
             theme.style?.dividerThickness ??
-            (theme.dividerThickness > 0.0
-                ? theme.dividerThickness
-                : defaultThickness);
+            (hasThemeThickness ? theme.dividerThickness : defaultThickness);
         final double hitSize = widget.handleHitSize;
         final JustResizableHandleVariant variant =
             widget.handleVariant ??
@@ -745,60 +753,94 @@ class _JustResizableState extends State<JustResizable> {
         );
 
         _flexChildren.clear();
+        final bool isHorizontal = widget.direction == .horizontal;
+        final double overlayExtent = math.max(thickness, hitSize);
+        final double halfOverlay = (overlayExtent - thickness) / 2.0;
+        final List<Widget> splitterOverlays = <Widget>[];
+        double splitterOffset = 0.0;
+
         for (int i = 0; i < widget.children.length; i++) {
           final JustResizablePanel panel = widget.children[i];
           final double size = _pixelSizes[i];
           final bool isCollapsed = _effectiveController.isCollapsed(i);
+          final double effectiveSize = isCollapsed ? 0.0 : size;
 
           _flexChildren.add(
             SizedBox(
-              width: widget.direction == .horizontal
-                  ? (isCollapsed ? 0.0 : size)
-                  : null,
-              height: widget.direction == .vertical
-                  ? (isCollapsed ? 0.0 : size)
-                  : null,
+              width: isHorizontal ? effectiveSize : null,
+              height: !isHorizontal ? effectiveSize : null,
               child: Offstage(
                 offstage: isCollapsed,
                 child: TickerMode(enabled: !isCollapsed, child: panel),
               ),
             ),
           );
+          splitterOffset += effectiveSize;
 
           if (i < widget.children.length - 1) {
+            // Reserve exact divider thickness inside the Flex so panel math
+            // stays invariant, while painting splitters above all panels in
+            // the outer Stack so grip pills, focus rings and hit boxes are
+            // never occluded by the following panel.
+            _flexChildren.add(
+              SizedBox(
+                width: isHorizontal ? thickness : null,
+                height: !isHorizontal ? thickness : null,
+              ),
+            );
             final bool isLocked =
                 !panel.resizable || !widget.children[i + 1].resizable;
             final double fraction = _effectiveController.fractions.length > i
                 ? _effectiveController.fractions[i]
                 : 0.0;
-            _flexChildren.add(
-              _ResizableSplitter(
-                key: ValueKey<int>(i),
-                index: i,
-                direction: widget.direction,
-                thickness: thickness,
-                hitSize: hitSize,
-                variant: variant,
-                style: widget.style,
-                resizable: !isLocked,
-                keyboardStep: keyboardStep,
-                keyboardShiftStep: keyboardShiftStep,
-                fraction: fraction,
-                handleBuilder: widget.handleBuilder,
-                onDragStart: _onSplitterDragStart,
-                onDragUpdate: _onSplitterDragUpdate,
-                onDragEnd: _onSplitterDragEnd,
-                onDoubleTap: _onSplitterDoubleTap,
+            final double overlayStart = splitterOffset - halfOverlay;
+            splitterOverlays.add(
+              Positioned(
+                left: isHorizontal ? overlayStart : 0.0,
+                right: isHorizontal ? null : 0.0,
+                top: isHorizontal ? 0.0 : overlayStart,
+                bottom: isHorizontal ? 0.0 : null,
+                width: isHorizontal ? overlayExtent : null,
+                height: isHorizontal ? null : overlayExtent,
+                child: _ResizableSplitter(
+                  key: ValueKey<int>(i),
+                  index: i,
+                  direction: widget.direction,
+                  thickness: thickness,
+                  hitSize: hitSize,
+                  variant: variant,
+                  style: widget.style,
+                  resizable: !isLocked,
+                  keyboardStep: keyboardStep,
+                  keyboardShiftStep: keyboardShiftStep,
+                  fraction: fraction,
+                  semanticsLabel: widget.splitterSemanticsLabel.replaceAll(
+                    '{index}',
+                    '${i + 1}',
+                  ),
+                  handleBuilder: widget.handleBuilder,
+                  onDragStart: _onSplitterDragStart,
+                  onDragUpdate: _onSplitterDragUpdate,
+                  onDragEnd: _onSplitterDragEnd,
+                  onDoubleTap: _onSplitterDoubleTap,
+                ),
               ),
             );
+            splitterOffset += thickness;
           }
         }
 
-        return Flex(
-          direction: widget.direction,
-          crossAxisAlignment: .stretch,
-          mainAxisSize: .max,
-          children: _flexChildren,
+        return Stack(
+          clipBehavior: .none,
+          children: <Widget>[
+            Flex(
+              direction: widget.direction,
+              crossAxisAlignment: .stretch,
+              mainAxisSize: .max,
+              children: _flexChildren,
+            ),
+            ...splitterOverlays,
+          ],
         );
       },
     );
@@ -816,6 +858,7 @@ class _ResizableSplitter extends StatefulWidget {
   final double keyboardStep;
   final double keyboardShiftStep;
   final double fraction;
+  final String semanticsLabel;
   final ValueChanged<int>? onDragStart;
   final void Function(int index, double delta)? onDragUpdate;
   final ValueChanged<int>? onDragEnd;
@@ -840,6 +883,7 @@ class _ResizableSplitter extends StatefulWidget {
     this.keyboardStep = 16.0,
     this.keyboardShiftStep = 4.0,
     this.fraction = 0.5,
+    required this.semanticsLabel,
     this.onDragStart,
     this.onDragUpdate,
     this.onDragEnd,
@@ -967,27 +1011,14 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
     widget.onDragEnd?.call(widget.index);
   }
 
-  Widget _buildGrip({
-    required bool isHorizontal,
-    required Color gripBg,
-    required Color gripBorder,
-    required Color dotColor,
-    required double gripBorderWidth,
-    required BorderRadius gripRadius,
-    required Widget line,
-  }) {
-    final double gripW =
-        widget.style?.gripSize?.width ?? (isHorizontal ? 12.0 : 22.0);
-    final double gripH =
-        widget.style?.gripSize?.height ?? (isHorizontal ? 22.0 : 12.0);
-
+  Widget _buildGripDots(bool isHorizontal, Color dotColor) {
     final Container dot = Container(
       width: 2.5,
       height: 2.5,
       decoration: BoxDecoration(color: dotColor, shape: .circle),
     );
 
-    final Flex dots = isHorizontal
+    return isHorizontal
         ? Column(
             mainAxisSize: .min,
             mainAxisAlignment: .center,
@@ -998,20 +1029,48 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
             mainAxisAlignment: .center,
             children: <Widget>[dot, const SizedBox(width: 3.0), dot],
           );
+  }
+
+  Widget _buildGrip({
+    required bool isHorizontal,
+    required double gripW,
+    required double gripH,
+    required Color gripBg,
+    required Color gripBorder,
+    required Color dotColor,
+    required double gripBorderWidth,
+    required BorderRadius gripRadius,
+    required Widget line,
+  }) {
+    final Widget gripPill = FocusIndicator(
+      isFocused: _isFocused,
+      borderRadius: gripRadius,
+      child: Container(
+        width: gripW,
+        height: gripH,
+        decoration: BoxDecoration(
+          color: gripBg,
+          border: .all(color: gripBorder, width: gripBorderWidth),
+          borderRadius: gripRadius,
+        ),
+        child: Center(child: _buildGripDots(isHorizontal, dotColor)),
+      ),
+    );
 
     return Stack(
+      clipBehavior: .none,
       alignment: .center,
       children: <Widget>[
         Center(child: line),
-        Container(
-          width: gripW,
-          height: gripH,
-          decoration: BoxDecoration(
-            color: gripBg,
-            border: Border.all(color: gripBorder, width: gripBorderWidth),
-            borderRadius: gripRadius,
-          ),
-          child: Center(child: dots),
+        // The splitter box is only `thickness` (1-2.5 px) wide so panel math
+        // stays exact; OverflowBox lets the centered grip pill render at its
+        // full size without being crushed to the divider width.
+        OverflowBox(
+          minWidth: gripW,
+          maxWidth: gripW,
+          minHeight: gripH,
+          maxHeight: gripH,
+          child: gripPill,
         ),
       ],
     );
@@ -1020,23 +1079,24 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
   @override
   Widget build(BuildContext context) {
     final JustColorScheme colors = context.justColors;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustResizableTheme theme =
+        context.justThemeExtension<JustResizableTheme>() ?? .defaults;
+    final JustResizableStyle? themeStyle = theme.style;
 
     final Color baseDividerColor =
         widget.style?.dividerColor ??
-        (isNeobrutalism ? colors.textPrimary : colors.borderDefault);
+        themeStyle?.dividerColor ??
+        presetTokens.resolveControlBorderColor(colors);
     final Color activeDividerColor =
         widget.style?.activeDividerColor ??
-        (isNeobrutalism ? colors.textPrimary : colors.borderFocus);
+        themeStyle?.activeDividerColor ??
+        colors.inverse;
     final Color effectiveLineColor = (_isHovered || _isDragging || _isFocused)
         ? activeDividerColor
         : baseDividerColor;
 
     final bool isHorizontal = widget.direction == .horizontal;
-    final double halfDiff = math.max(
-      0.0,
-      (widget.hitSize - widget.thickness) / 2.0,
-    );
 
     Widget handleContent;
     if (widget.handleBuilder != null) {
@@ -1058,24 +1118,48 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
       if (widget.variant == .line) {
         handleContent = Center(child: line);
       } else {
-        final Color gripBg =
-            widget.style?.gripColor ??
-            (isNeobrutalism ? colors.card : colors.elevated);
+        final Color baseGripBg =
+            widget.style?.gripColor ?? themeStyle?.gripColor ?? colors.raised;
+        final Color activeGripBg =
+            widget.style?.activeGripColor ??
+            themeStyle?.activeGripColor ??
+            baseGripBg;
+        final Color gripBg = (_isHovered || _isDragging || _isFocused)
+            ? activeGripBg
+            : baseGripBg;
+
         final Color gripBorder = (_isHovered || _isDragging || _isFocused)
-            ? (widget.style?.activeGripBorderColor ?? activeDividerColor)
-            : (widget.style?.gripBorderColor ?? baseDividerColor);
+            ? (widget.style?.activeGripBorderColor ??
+                  themeStyle?.activeGripBorderColor ??
+                  activeDividerColor)
+            : (widget.style?.gripBorderColor ??
+                  themeStyle?.gripBorderColor ??
+                  baseDividerColor);
         final Color dotColor =
             widget.style?.gripDotColor ??
+            themeStyle?.gripDotColor ??
             ((_isHovered || _isDragging || _isFocused)
-                ? (isNeobrutalism ? colors.textPrimary : colors.borderFocus)
-                : (isNeobrutalism ? colors.textPrimary : colors.textSecondary));
-        final double gripBorderWidth = isNeobrutalism ? 2.5 : 1.0;
+                ? colors.inverse
+                : colors.textSecondary);
+        final double gripBorderWidth = presetTokens.containerBorderWidth;
         final BorderRadius gripRadius =
             widget.style?.gripRadius ??
-            (isNeobrutalism ? .zero : const .all(.circular(3.0)));
+            themeStyle?.gripRadius ??
+            presetTokens.resolveBorderRadius(context.justRadius);
+
+        final double gripW =
+            widget.style?.gripSize?.width ??
+            themeStyle?.gripSize?.width ??
+            (isHorizontal ? 12.0 : 22.0);
+        final double gripH =
+            widget.style?.gripSize?.height ??
+            themeStyle?.gripSize?.height ??
+            (isHorizontal ? 22.0 : 12.0);
 
         handleContent = _buildGrip(
           isHorizontal: isHorizontal,
+          gripW: gripW,
+          gripH: gripH,
           gripBg: gripBg,
           gripBorder: gripBorder,
           dotColor: dotColor,
@@ -1086,27 +1170,36 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
       }
     }
 
-    final BorderRadius focusRadius = widget.variant == .grip
-        ? (widget.style?.gripRadius ??
-              (isNeobrutalism ? .zero : const .all(.circular(3.0))))
-        : BorderRadius.zero;
-
-    final FocusIndicator indicatorWrapped = FocusIndicator(
-      isFocused: _isFocused,
-      borderRadius: focusRadius,
-      child: handleContent,
-    );
-
     final bool isCustomHandle = widget.handleBuilder != null;
+    final bool usesGripPill = !isCustomHandle && widget.variant == .grip;
+
+    final BorderRadius focusRadius = usesGripPill
+        ? (widget.style?.gripRadius ??
+              themeStyle?.gripRadius ??
+              presetTokens.resolveBorderRadius(context.justRadius))
+        : .zero;
+
+    // `_buildGrip` wraps the centered pill inside `FocusIndicator` so the ring
+    // outlines the pill rather than the 1 px divider strip.
+    final Widget indicatorWrapped = usesGripPill
+        ? handleContent
+        : FocusIndicator(
+            isFocused: _isFocused,
+            borderRadius: focusRadius,
+            child: handleContent,
+          );
 
     return Semantics(
       slider: true,
-      label: 'Splitter divider ${widget.index + 1}',
+      enabled: widget.resizable,
+      label: widget.semanticsLabel,
       value: '${(widget.fraction * 100).round()}%',
-      increasedValue:
-          '${math.min(100, ((widget.fraction + 0.05) * 100).round())}%',
-      decreasedValue:
-          '${math.max(0, ((widget.fraction - 0.05) * 100).round())}%',
+      increasedValue: widget.resizable
+          ? '${math.min(100, ((widget.fraction + 0.05) * 100).round())}%'
+          : null,
+      decreasedValue: widget.resizable
+          ? '${math.max(0, ((widget.fraction - 0.05) * 100).round())}%'
+          : null,
       onIncrease: widget.resizable
           ? () => widget.onDragUpdate?.call(widget.index, widget.keyboardStep)
           : null,
@@ -1118,64 +1211,56 @@ class _ResizableSplitterState extends State<_ResizableSplitter> {
         canRequestFocus: widget.resizable,
         onFocusChange: _handleFocusChange,
         onKeyEvent: _handleKeyEvent,
-        child: SizedBox(
-          width: isHorizontal ? widget.thickness : null,
-          height: !isHorizontal ? widget.thickness : null,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: .center,
-            children: <Widget>[
-              if (isCustomHandle)
-                indicatorWrapped
-              else
-                IgnorePointer(child: indicatorWrapped),
-              Positioned(
-                left: isHorizontal ? -halfDiff : 0.0,
-                right: isHorizontal ? -halfDiff : 0.0,
-                top: !isHorizontal ? -halfDiff : 0.0,
-                bottom: !isHorizontal ? -halfDiff : 0.0,
-                child: MouseRegion(
-                  cursor: _cursor,
-                  onEnter: _handleMouseEnter,
-                  onExit: _handleMouseExit,
-                  child: GestureDetector(
-                    behavior: .translucent,
-                    onTap: () {
-                      if (widget.resizable && !_focusNode.hasFocus) {
-                        _focusNode.requestFocus();
-                      }
-                    },
-                    onDoubleTap: _handleDoubleTap,
-                    onHorizontalDragStart: isHorizontal && widget.resizable
-                        ? _handleDragStart
-                        : null,
-                    onHorizontalDragUpdate: isHorizontal && widget.resizable
-                        ? _handleHorizontalDragUpdate
-                        : null,
-                    onHorizontalDragEnd: isHorizontal && widget.resizable
-                        ? _handleDragEnd
-                        : null,
-                    onHorizontalDragCancel: isHorizontal && widget.resizable
-                        ? _handleDragCancel
-                        : null,
-                    onVerticalDragStart: !isHorizontal && widget.resizable
-                        ? _handleDragStart
-                        : null,
-                    onVerticalDragUpdate: !isHorizontal && widget.resizable
-                        ? _handleVerticalDragUpdate
-                        : null,
-                    onVerticalDragEnd: !isHorizontal && widget.resizable
-                        ? _handleDragEnd
-                        : null,
-                    onVerticalDragCancel: !isHorizontal && widget.resizable
-                        ? _handleDragCancel
-                        : null,
-                    child: const SizedBox.expand(),
-                  ),
+        child: Stack(
+          clipBehavior: .none,
+          alignment: .center,
+          children: <Widget>[
+            if (isCustomHandle)
+              indicatorWrapped
+            else
+              IgnorePointer(child: indicatorWrapped),
+            Positioned.fill(
+              child: MouseRegion(
+                cursor: _cursor,
+                onEnter: _handleMouseEnter,
+                onExit: _handleMouseExit,
+                child: GestureDetector(
+                  behavior: .translucent,
+                  onTap: () {
+                    if (widget.resizable && !_focusNode.hasFocus) {
+                      _focusNode.requestFocus();
+                    }
+                  },
+                  onDoubleTap: _handleDoubleTap,
+                  onHorizontalDragStart: isHorizontal && widget.resizable
+                      ? _handleDragStart
+                      : null,
+                  onHorizontalDragUpdate: isHorizontal && widget.resizable
+                      ? _handleHorizontalDragUpdate
+                      : null,
+                  onHorizontalDragEnd: isHorizontal && widget.resizable
+                      ? _handleDragEnd
+                      : null,
+                  onHorizontalDragCancel: isHorizontal && widget.resizable
+                      ? _handleDragCancel
+                      : null,
+                  onVerticalDragStart: !isHorizontal && widget.resizable
+                      ? _handleDragStart
+                      : null,
+                  onVerticalDragUpdate: !isHorizontal && widget.resizable
+                      ? _handleVerticalDragUpdate
+                      : null,
+                  onVerticalDragEnd: !isHorizontal && widget.resizable
+                      ? _handleDragEnd
+                      : null,
+                  onVerticalDragCancel: !isHorizontal && widget.resizable
+                      ? _handleDragCancel
+                      : null,
+                  child: const SizedBox.expand(),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

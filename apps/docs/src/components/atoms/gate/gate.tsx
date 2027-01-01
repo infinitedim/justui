@@ -1,5 +1,5 @@
 import { Scissors } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import type { GateLinesProps, GateProps } from './gate.types';
 
 const line =

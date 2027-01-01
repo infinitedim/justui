@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useSlidingPill } from '@/lib/use-sliding-pill';
+import { useSlidingPill } from '@/lib/hooks/use-sliding-pill';
 
 function Harness({ value }: { value: string }) {
   const group = useRef<HTMLDivElement | null>(null);

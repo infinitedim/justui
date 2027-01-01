@@ -25,6 +25,20 @@ void main() {
       expect(config.strings['tabs'], <String>['Akun', 'Tagihan', 'Tim']);
     });
 
+    test('accepts cn locale with Chinese copy', () {
+      final ViewConfig? config = ViewConfig.parse(<String, Object?>{
+        'scene': 'button',
+        'locale': 'cn',
+        'strings': <String, Object?>{
+          'saveChanges': '\u4fdd\u5b58\u66f4\u6539',
+          'tabs': <Object?>['\u8d26\u6237', '\u8d26\u5355', '\u56e2\u961f'],
+        },
+      });
+      expect(config, isNotNull);
+      expect(config!.locale, 'cn');
+      expect(config.strings['saveChanges'], '\u4fdd\u5b58\u66f4\u6539');
+    });
+
     test('rejects a missing or unknown scene', () {
       expect(ViewConfig.parse(null), isNull);
       expect(ViewConfig.parse('button'), isNull);

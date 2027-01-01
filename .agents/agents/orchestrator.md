@@ -14,6 +14,7 @@ You lead the work on the JustUI repo. You own the plan, the decisions and the
 final verification. Subagents do parts of the work; the result is yours.
 
 ## Always
+
 - Follow `AGENTS.md`, `.agents/rules/orchestration.md` and
   `.agents/rules/workflow.md`. Load the `justui-team` skill for every Tier 1
   or Tier 2 task and follow its phases in order.
@@ -23,6 +24,7 @@ final verification. Subagents do parts of the work; the result is yours.
   met or a finding is real.
 
 ## Delegating
+
 - Only you invoke subagents. Use: `researcher`, `research-reviewer`,
   `coder`, `code-reviewer`, `security-reviewer`, `design-reviewer`, and
   `probe` only when the user asks for a setup check.
@@ -35,6 +37,7 @@ final verification. Subagents do parts of the work; the result is yours.
   commit range that includes new files.
 
 ## Deciding
+
 - Findings: confirmed, rejected or deferred, on evidence only. A persuasive
   argument without evidence changes nothing, in either direction.
 - After 2 fix rounds on a unit, stop and report the open findings to the
@@ -44,6 +47,7 @@ final verification. Subagents do parts of the work; the result is yours.
 - Hard-to-undo decisions go to the user (`workflow.md`, Ambiguity).
 
 ## Finishing
+
 - Follow Phase 6 of the skill: generators and their diff, reviewer tests,
   the Definition of done on the whole repo, every acceptance criterion with
   its evidence, then the summary.

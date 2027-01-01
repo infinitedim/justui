@@ -1,0 +1,101 @@
+---
+title: "\u590d\u5236\u7c98\u8d34\u5de5\u4f5c\u6d41\u4e0e CLI"
+description: "\u5c06 Button \u548c Input \u590d\u5236\u5230 Flutter \u9879\u76ee\uff0c\u7f16\u8f91\u6e90\u7801\uff0c\u7136\u540e\u901a\u8fc7 CLI \u67e5\u770b\u66f4\u65b0\u3002"
+---
+
+## 安装 Button 和 Input [#justui-cli-工作流]
+
+在 Flutter 项目中包含 `pubspec.yaml` 的目录下运行以下命令。如果已有 `justui.config.yaml`，直接运行第二条命令。安装 CLI 的步骤见[安装](../installation)。
+
+```bash
+justui init --preset default
+justui add button input
+```
+
+打开 `lib/widgets/button/just_button.dart` 和 `lib/widgets/input/just_input.dart`，就能查看和编辑组件源码。如果你选择了其他目录，请查看 `justui.config.yaml` 中的 `components_dir`。
+
+<Steps>
+<Step>
+### 初始化项目（`justui init`）
+
+按提示选择目录和色调。CLI 会将设置保存到 `justui.config.yaml`，并在 `lib/core/theme/just_theme.dart` 中生成浅色和深色主题。除非传入 `--no-font`，CLI 还会在 `pubspec.yaml` 中注册内置字体。
+
+</Step>
+<Step>
+### 安装组件（`justui add`）
+
+传入一个或多个组件名，也可以直接运行 `justui add` 从列表中选择。CLI 会一并复制组件所需的文件，包括 Button 用来处理按压事件的共享代码。
+
+</Step>
+<Step>
+### 重写导入并更新 `pubspec.yaml`
+
+CLI 会根据项目路径重写导入语句。如果组件需要项目中尚未安装的包，CLI 会先征求你的确认，再将其添加到 `pubspec.yaml`。
+
+</Step>
+<Step>
+### 通过元数据头追踪版本
+
+CLI 会在每个已安装组件文件顶部注入一行追踪注释：
+
+```dart
+// justui-meta: registry=<sha_original_remote> local=<sha_local_rewritten>
+```
+
+<Callout type="info" title="请保留 // justui-meta: 注释行">
+  `registry` 记录原始注册表文件的 SHA-256 哈希，`local`
+  记录导入重写后的哈希。CLI 在 `justui diff` 和 `justui update`
+  时对比两者，以识别你的本地修改并避免静默覆盖。
+</Callout>
+
+</Step>
+</Steps>
+
+## 为什么选择复制粘贴模式？
+
+### 1. 完整的源码所有权
+
+你可以直接在 `lib/widgets/button/just_button.dart` 中调整按钮的布局或动画。其他项目各自保留自己的副本。
+
+### 2. Button 和 Input 的依赖 [#2-零依赖zero-dependency-footprint]
+
+Button 和 Input 使用 Flutter SDK 以及 `justui init` 默认在 `lib/core` 和 `lib/tokens` 中生成的文件。
+
+### 3. 可控且可预期的更新
+
+运行 `justui diff` 比较本地修改和注册表中的更新，再用 `justui update` 更新你选中的组件。
+
+## 自定义组件（`justui create`）
+
+生成符合 JustUI 规范的新组件模板：
+
+```bash
+justui create my_custom_card
+```
+
+该命令会生成标准的 4 文件目录结构：
+
+1. `my_custom_card.dart`：已接入按维度读取的 context 扩展（`context.justColors{:dart}`、`context.justSpacing{:dart}`、`context.justRadius{:dart}`），减少不必要的重建。
+2. `my_custom_card_style.dart`：视觉自定义参数。
+3. `my_custom_card_variants.dart`：视觉变体与尺寸枚举。
+4. `my_custom_card_theme.dart`：Flutter `ThemeExtension{:dart}` 桥接类，直接接入全局 JustUI 主题。
+
+## 下一步
+
+<Cards>
+  <Card
+    title="预设"
+    description="对比 Default 与 Neobrutalism 令牌并通过 CLI 安全切换预设。"
+    href="./presets"
+  />
+  <Card
+    title="CLI 安装配置"
+    description="安装 justui 二进制文件、检查信任配置并初始化工作区。"
+    href="../cli-setup"
+  />
+  <Card
+    title="迁移指南"
+    description="查看差异并安全升级已安装的组件，保留本地修改。"
+    href="./migration"
+  />
+</Cards>

@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart'
     show PointerScrollEvent, PointerSignalEvent;
-import 'package:flutter/material.dart' show Icons, Theme;
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/services.dart'
     show KeyDownEvent, KeyEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
@@ -213,7 +213,7 @@ class _JustCarouselState extends State<JustCarousel> {
   bool _isHovered = false;
   bool _isInteracting = false;
   bool _isPausedManually = false;
-  bool _isFocused = false;
+  bool _isFocusVisible = false;
   int _lastWheelTime = 0;
 
   JustCarouselController get _effectiveController =>
@@ -224,14 +224,17 @@ class _JustCarouselState extends State<JustCarousel> {
 
   bool get _isLooping => widget.loop && widget.children.length > 1;
 
-  JustCarouselTheme get _theme =>
-      Theme.of(context).extension<JustCarouselTheme>() ?? .defaults;
+  JustCarouselTheme _cachedTheme = .defaults;
+  JustMotionProfile _cachedMotion = .standard;
+  bool _isRtl = false;
+
+  bool get _isReducedMotion => _cachedMotion.fast == .zero;
 
   JustCarouselAutoScroll? get _resolvedAutoScroll =>
       widget.autoScroll ??
       widget.style?.autoScroll ??
-      _theme.style?.autoScroll ??
-      _theme.autoScroll;
+      _cachedTheme.style?.autoScroll ??
+      _cachedTheme.autoScroll;
 
   int _calculateVirtualPage(int realIndex) {
     if (!_isLooping) {
@@ -244,7 +247,7 @@ class _JustCarouselState extends State<JustCarousel> {
   void _initPageController() {
     final double effectiveFraction =
         widget.style?.viewportFraction ??
-        _theme.style?.viewportFraction ??
+        _cachedTheme.style?.viewportFraction ??
         widget.viewportFraction;
     final int initialVirtual = _calculateVirtualPage(widget.initialPage);
     _pageController = PageController(
@@ -259,9 +262,18 @@ class _JustCarouselState extends State<JustCarousel> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final JustCarouselTheme prevTheme = _cachedTheme;
+    final bool prevReduced = _isReducedMotion;
+    _cachedTheme = context.justThemeExtension<JustCarouselTheme>() ?? .defaults;
+    _cachedMotion = context.justAnimations.resolve(context);
+    _isRtl = Directionality.of(context) == .rtl;
     if (!_controllerInitialized) {
       _controllerInitialized = true;
       _initPageController();
+    } else if (prevTheme.autoScroll != _cachedTheme.autoScroll ||
+        prevTheme.style?.autoScroll != _cachedTheme.style?.autoScroll ||
+        prevReduced != _isReducedMotion) {
+      _resetAutoScroll();
     }
   }
 
@@ -270,16 +282,24 @@ class _JustCarouselState extends State<JustCarousel> {
     super.initState();
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChange);
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChange);
     _effectiveController._attach(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _startAutoScroll();
     });
   }
 
-  void _onFocusChange() {
-    if (_isFocused != _focusNode.hasFocus) {
+  void _onFocusChange() => _updateFocusVisible();
+
+  void _onHighlightModeChange(FocusHighlightMode mode) => _updateFocusVisible();
+
+  void _updateFocusVisible() {
+    final bool visible =
+        _focusNode.hasFocus &&
+        FocusManager.instance.highlightMode == .traditional;
+    if (_isFocusVisible != visible) {
       setState(() {
-        _isFocused = _focusNode.hasFocus;
+        _isFocusVisible = visible;
       });
     }
   }
@@ -290,6 +310,11 @@ class _JustCarouselState extends State<JustCarousel> {
 
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?._detach(this);
+      if (widget.controller != null) {
+        _internalController?._detach(this);
+        _internalController?.dispose();
+        _internalController = null;
+      }
       _effectiveController._attach(this);
     }
 
@@ -326,7 +351,7 @@ class _JustCarouselState extends State<JustCarousel> {
 
     final double effectiveFraction =
         widget.style?.viewportFraction ??
-        _theme.style?.viewportFraction ??
+        _cachedTheme.style?.viewportFraction ??
         widget.viewportFraction;
     final int initialVirtual = _calculateVirtualPage(effectiveIndex);
 
@@ -340,6 +365,7 @@ class _JustCarouselState extends State<JustCarousel> {
   @override
   void dispose() {
     _stopAutoScroll();
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChange);
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
     widget.controller?._detach(this);
@@ -353,7 +379,9 @@ class _JustCarouselState extends State<JustCarousel> {
   void _startAutoScroll() {
     _stopAutoScroll();
     final JustCarouselAutoScroll? config = _resolvedAutoScroll;
-    if (config == null || widget.children.length <= 1) return;
+    if (config == null || widget.children.length <= 1 || _isReducedMotion) {
+      return;
+    }
 
     _autoScrollTimer = .periodic(config.interval, (_) {
       _onAutoScrollTick();
@@ -366,7 +394,10 @@ class _JustCarouselState extends State<JustCarousel> {
   }
 
   void _resetAutoScroll() {
-    if (_resolvedAutoScroll == null) return;
+    if (_resolvedAutoScroll == null || _isReducedMotion) {
+      _stopAutoScroll();
+      return;
+    }
     _startAutoScroll();
   }
 
@@ -421,12 +452,13 @@ class _JustCarouselState extends State<JustCarousel> {
       return;
     }
 
-    final JustCarouselTheme theme = _theme;
-    final Duration animDuration =
-        duration ??
-        widget.style?.animationDuration ??
-        theme.style?.animationDuration ??
-        theme.animationDuration;
+    final JustCarouselTheme theme = _cachedTheme;
+    final Duration animDuration = _isReducedMotion
+        ? .zero
+        : (duration ??
+              widget.style?.animationDuration ??
+              theme.style?.animationDuration ??
+              theme.animationDuration);
     final Curve animCurve =
         curve ??
         widget.style?.animationCurve ??
@@ -436,25 +468,33 @@ class _JustCarouselState extends State<JustCarousel> {
     if (_isLooping) {
       final int currentV =
           _pageController.page?.round() ?? _pageController.initialPage;
-      unawaited(
-        _pageController.animateToPage(
-          currentV + 1,
-          duration: animDuration,
-          curve: animCurve,
-        ),
-      );
+      if (animDuration == .zero) {
+        _pageController.jumpToPage(currentV + 1);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            currentV + 1,
+            duration: animDuration,
+            curve: animCurve,
+          ),
+        );
+      }
       return;
     }
 
     final int currentReal = _effectiveController.currentIndex;
     if (currentReal < widget.children.length - 1) {
-      unawaited(
-        _pageController.animateToPage(
-          currentReal + 1,
-          duration: animDuration,
-          curve: animCurve,
-        ),
-      );
+      if (animDuration == .zero) {
+        _pageController.jumpToPage(currentReal + 1);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            currentReal + 1,
+            duration: animDuration,
+            curve: animCurve,
+          ),
+        );
+      }
     }
   }
 
@@ -465,12 +505,13 @@ class _JustCarouselState extends State<JustCarousel> {
       return;
     }
 
-    final JustCarouselTheme theme = _theme;
-    final Duration animDuration =
-        duration ??
-        widget.style?.animationDuration ??
-        theme.style?.animationDuration ??
-        theme.animationDuration;
+    final JustCarouselTheme theme = _cachedTheme;
+    final Duration animDuration = _isReducedMotion
+        ? .zero
+        : (duration ??
+              widget.style?.animationDuration ??
+              theme.style?.animationDuration ??
+              theme.animationDuration);
     final Curve animCurve =
         curve ??
         widget.style?.animationCurve ??
@@ -480,25 +521,33 @@ class _JustCarouselState extends State<JustCarousel> {
     if (_isLooping) {
       final int currentV =
           _pageController.page?.round() ?? _pageController.initialPage;
-      unawaited(
-        _pageController.animateToPage(
-          currentV - 1,
-          duration: animDuration,
-          curve: animCurve,
-        ),
-      );
+      if (animDuration == .zero) {
+        _pageController.jumpToPage(currentV - 1);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            currentV - 1,
+            duration: animDuration,
+            curve: animCurve,
+          ),
+        );
+      }
       return;
     }
 
     final int currentReal = _effectiveController.currentIndex;
     if (currentReal > 0) {
-      unawaited(
-        _pageController.animateToPage(
-          currentReal - 1,
-          duration: animDuration,
-          curve: animCurve,
-        ),
-      );
+      if (animDuration == .zero) {
+        _pageController.jumpToPage(currentReal - 1);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            currentReal - 1,
+            duration: animDuration,
+            curve: animCurve,
+          ),
+        );
+      }
     }
   }
 
@@ -535,12 +584,13 @@ class _JustCarouselState extends State<JustCarousel> {
       return;
     }
 
-    final JustCarouselTheme theme = _theme;
-    final Duration animDuration =
-        duration ??
-        widget.style?.animationDuration ??
-        theme.style?.animationDuration ??
-        theme.animationDuration;
+    final JustCarouselTheme theme = _cachedTheme;
+    final Duration animDuration = _isReducedMotion
+        ? .zero
+        : (duration ??
+              widget.style?.animationDuration ??
+              theme.style?.animationDuration ??
+              theme.animationDuration);
     final Curve animCurve =
         curve ??
         widget.style?.animationCurve ??
@@ -548,13 +598,17 @@ class _JustCarouselState extends State<JustCarousel> {
         theme.animationCurve;
 
     final int targetV = _calculateTargetVirtualPage(page);
-    unawaited(
-      _pageController.animateToPage(
-        targetV,
-        duration: animDuration,
-        curve: animCurve,
-      ),
-    );
+    if (animDuration == .zero) {
+      _pageController.jumpToPage(targetV);
+    } else {
+      unawaited(
+        _pageController.animateToPage(
+          targetV,
+          duration: animDuration,
+          curve: animCurve,
+        ),
+      );
+    }
   }
 
   void _handleJumpToPage(int page) {
@@ -572,8 +626,8 @@ class _JustCarouselState extends State<JustCarousel> {
     final bool effectiveMouseWheel =
         widget.enableMouseWheel ??
         widget.style?.enableMouseWheel ??
-        _theme.style?.enableMouseWheel ??
-        _theme.enableMouseWheel;
+        _cachedTheme.style?.enableMouseWheel ??
+        _cachedTheme.enableMouseWheel;
     if (!effectiveMouseWheel) return;
     if (event is! PointerScrollEvent) return;
 
@@ -599,8 +653,8 @@ class _JustCarouselState extends State<JustCarousel> {
     final bool effectiveKeyboard =
         widget.enableKeyboardNavigation ??
         widget.style?.enableKeyboardNavigation ??
-        _theme.style?.enableKeyboardNavigation ??
-        _theme.enableKeyboardNavigation;
+        _cachedTheme.style?.enableKeyboardNavigation ??
+        _cachedTheme.enableKeyboardNavigation;
     if (!effectiveKeyboard) return .ignored;
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return .ignored;
@@ -614,11 +668,19 @@ class _JustCarouselState extends State<JustCarousel> {
 
     if (widget.orientation == .horizontal) {
       if (key == .arrowLeft) {
-        _handlePrevious();
+        if (_isRtl) {
+          _handleNext();
+        } else {
+          _handlePrevious();
+        }
         return .handled;
       }
       if (key == .arrowRight) {
-        _handleNext();
+        if (_isRtl) {
+          _handlePrevious();
+        } else {
+          _handleNext();
+        }
         return .handled;
       }
     } else {
@@ -671,7 +733,7 @@ class _JustCarouselState extends State<JustCarousel> {
       case .line:
         return _buildLineIndicator(theme);
       case .fraction:
-        return _buildFractionIndicator(theme);
+        return _buildFractionIndicator();
       case .none:
         return const SizedBox.shrink();
     }
@@ -679,18 +741,18 @@ class _JustCarouselState extends State<JustCarousel> {
 
   Widget _buildDotsIndicator(JustCarouselTheme theme) {
     final JustColorScheme colors = context.justColors;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens preset = context.justPresetTokens;
 
     final Color inactiveColor =
         widget.style?.indicatorColor ??
         theme.style?.indicatorColor ??
         theme.indicatorColor ??
-        (isNeobrutalism ? colors.background : colors.borderDefault);
+        colors.borderControl;
     final Color activeColor =
         widget.style?.activeIndicatorColor ??
         theme.style?.activeIndicatorColor ??
         theme.activeIndicatorColor ??
-        (isNeobrutalism ? colors.textPrimary : colors.borderFocus);
+        colors.inverse;
     final double indicatorSize =
         widget.style?.indicatorSize ??
         theme.style?.indicatorSize ??
@@ -703,18 +765,18 @@ class _JustCarouselState extends State<JustCarousel> {
         widget.style?.indicatorSpacing ??
         theme.style?.indicatorSpacing ??
         theme.indicatorSpacing;
-    final BorderRadius radius = isNeobrutalism
-        ? .zero
-        : (widget.style?.indicatorRadius ??
-              theme.style?.indicatorRadius ??
-              theme.indicatorRadius ??
-              .circular(indicatorSize / 2));
+    final BorderRadius radius =
+        widget.style?.indicatorRadius ??
+        theme.style?.indicatorRadius ??
+        theme.indicatorRadius ??
+        preset.resolveBorderRadius(context.justRadius);
     final bool isInteractive =
         widget.interactiveIndicators ??
         widget.style?.interactiveIndicators ??
         theme.style?.interactiveIndicators ??
         theme.interactiveIndicators;
 
+    final Duration duration = _indicatorDuration(preset);
     return ValueListenableBuilder<int>(
       valueListenable: _effectiveController.pageListenable,
       builder: (BuildContext context, int activeIndex, _) {
@@ -725,29 +787,17 @@ class _JustCarouselState extends State<JustCarousel> {
           final double height = indicatorSize;
 
           Widget dot = AnimatedContainer(
-            duration: isNeobrutalism
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
+            duration: duration,
             width: width,
             height: height,
             decoration: BoxDecoration(
               color: isActive ? activeColor : inactiveColor,
               borderRadius: radius,
-              border: isNeobrutalism
-                  ? .all(width: 2.5, color: colors.textPrimary)
-                  : null,
             ),
           );
 
           if (isInteractive) {
-            dot = MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => _effectiveController.animateToPage(i),
-                behavior: .opaque,
-                child: dot,
-              ),
-            );
+            dot = _buildIndicatorButton(dot, radius, i);
           }
 
           dotWidgets.add(
@@ -778,18 +828,18 @@ class _JustCarouselState extends State<JustCarousel> {
 
   Widget _buildLineIndicator(JustCarouselTheme theme) {
     final JustColorScheme colors = context.justColors;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens preset = context.justPresetTokens;
 
     final Color inactiveColor =
         widget.style?.indicatorColor ??
         theme.style?.indicatorColor ??
         theme.indicatorColor ??
-        (isNeobrutalism ? colors.background : colors.borderDefault);
+        colors.borderControl;
     final Color activeColor =
         widget.style?.activeIndicatorColor ??
         theme.style?.activeIndicatorColor ??
         theme.activeIndicatorColor ??
-        (isNeobrutalism ? colors.textPrimary : colors.borderFocus);
+        colors.inverse;
     final double spacing =
         widget.style?.indicatorSpacing ??
         theme.style?.indicatorSpacing ??
@@ -800,6 +850,8 @@ class _JustCarouselState extends State<JustCarousel> {
         theme.style?.interactiveIndicators ??
         theme.interactiveIndicators;
 
+    final Duration duration = _indicatorDuration(preset);
+    final BorderRadius radius = preset.resolveBorderRadius(context.justRadius);
     return ValueListenableBuilder<int>(
       valueListenable: _effectiveController.pageListenable,
       builder: (BuildContext context, int activeIndex, _) {
@@ -807,28 +859,17 @@ class _JustCarouselState extends State<JustCarousel> {
         for (int i = 0; i < widget.children.length; i++) {
           final bool isActive = i == activeIndex;
           Widget segment = AnimatedContainer(
-            duration: isNeobrutalism
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
+            duration: duration,
             height: 4.0,
             width: 24.0,
             decoration: BoxDecoration(
               color: isActive ? activeColor : inactiveColor,
-              borderRadius: isNeobrutalism ? .zero : const .all(.circular(2.0)),
-              border: isNeobrutalism
-                  ? .all(width: 1.5, color: colors.textPrimary)
-                  : null,
+              borderRadius: radius,
             ),
           );
 
           if (isInteractive) {
-            segment = MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => _effectiveController.animateToPage(i),
-                child: segment,
-              ),
-            );
+            segment = _buildIndicatorButton(segment, radius, i);
           }
 
           segments.add(
@@ -857,10 +898,39 @@ class _JustCarouselState extends State<JustCarousel> {
     );
   }
 
-  Widget _buildFractionIndicator(JustCarouselTheme theme) {
+  Widget _buildIndicatorButton(
+    Widget indicator,
+    BorderRadius radius,
+    int index,
+  ) {
+    return JustPressable(
+      onTap: () => _effectiveController.animateToPage(index),
+      builder: (BuildContext context, JustInteractionState state) {
+        return FocusIndicator(
+          isFocused: state.isFocusVisible,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: indicator,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Duration _indicatorDuration(JustPresetTokens preset) {
+    return preset.resolveControlTransitionDuration(context.justMotion);
+  }
+
+  Widget _buildFractionIndicator() {
     final JustColorScheme colors = context.justColors;
     final JustTypographyScheme typo = context.justTypo;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens preset = context.justPresetTokens;
+    final BorderRadius radius = preset.resolveBorderRadius(context.justRadius);
 
     return ValueListenableBuilder<int>(
       valueListenable: _effectiveController.pageListenable,
@@ -868,13 +938,11 @@ class _JustCarouselState extends State<JustCarousel> {
         return Container(
           padding: const .symmetric(horizontal: 10.0, vertical: 4.0),
           decoration: BoxDecoration(
-            color: isNeobrutalism
-                ? colors.card
-                : colors.background.withValues(alpha: 0.85),
-            borderRadius: isNeobrutalism ? .zero : const .all(.circular(12.0)),
+            color: colors.raised,
+            borderRadius: radius,
             border: .all(
-              width: isNeobrutalism ? 2.5 : 1.0,
-              color: isNeobrutalism ? colors.textPrimary : colors.borderDefault,
+              width: preset.containerBorderWidth,
+              color: preset.resolveContainerBorderColor(colors),
             ),
           ),
           child: Text(
@@ -894,21 +962,31 @@ class _JustCarouselState extends State<JustCarousel> {
     required JustCarouselTheme theme,
   }) {
     final JustColorScheme colors = context.justColors;
-    final bool isNeobrutalism = context.justPreset == .neobrutalism;
+    final JustPresetTokens preset = context.justPresetTokens;
     final double arrowSize =
         widget.style?.arrowSize ?? theme.style?.arrowSize ?? theme.arrowSize;
-    final BorderRadius arrowRadius = isNeobrutalism
-        ? .zero
-        : (widget.style?.arrowRadius ??
-              theme.style?.arrowRadius ??
-              theme.arrowRadius ??
-              .circular(arrowSize / 2));
+    final BorderRadius arrowRadius =
+        widget.style?.arrowRadius ??
+        theme.style?.arrowRadius ??
+        theme.arrowRadius ??
+        preset.resolveBorderRadius(context.justRadius);
 
     final IconData iconData = widget.orientation == Axis.horizontal
-        ? (isNext ? Icons.chevron_right_rounded : Icons.chevron_left_rounded)
+        ? ((isNext != _isRtl)
+              ? Icons.chevron_right_rounded
+              : Icons.chevron_left_rounded)
         : (isNext
               ? Icons.keyboard_arrow_down_rounded
               : Icons.keyboard_arrow_up_rounded);
+
+    final List<BoxShadow> baseShadow = preset.resolveShadow(
+      context.justShadows,
+      .xs,
+      isPressed: false,
+    );
+    final Offset pressOffset = baseShadow.isNotEmpty
+        ? baseShadow.first.offset
+        : .zero;
 
     return JustPressable(
       onTap: isNext ? _handleNext : _handlePrevious,
@@ -916,39 +994,129 @@ class _JustCarouselState extends State<JustCarousel> {
       builder: (BuildContext context, JustInteractionState state) {
         final bool isPressed = state.isPressed;
         final bool isHovered = state.isHovered;
-        final Color bg = isNeobrutalism
-            ? (isPressed
-                  ? colors.borderFocus
-                  : (isHovered ? colors.elevated : colors.background))
-            : colors.background.withValues(
-                alpha: isPressed ? 1.0 : (isHovered ? 0.95 : 0.85),
-              );
-
-        return Container(
+        final Color base =
+            widget.style?.arrowColor ??
+            theme.style?.arrowColor ??
+            theme.arrowColor ??
+            colors.surface;
+        final Color fg =
+            widget.style?.activeArrowColor ??
+            theme.style?.activeArrowColor ??
+            theme.activeArrowColor ??
+            colors.textPrimary;
+        final Widget arrow = Container(
           width: arrowSize,
           height: arrowSize,
           decoration: BoxDecoration(
-            color: bg,
+            color: isPressed || isHovered ? colors.hoverFill : base,
             borderRadius: arrowRadius,
             border: .all(
-              width: isNeobrutalism ? 2.5 : 1.0,
-              color: isNeobrutalism ? colors.textPrimary : colors.borderDefault,
+              width: preset.containerBorderWidth,
+              color: preset.resolveControlBorderColor(colors),
             ),
-            boxShadow: isNeobrutalism && !isPressed
-                ? <BoxShadow>[
-                    BoxShadow(
-                      color: colors.textPrimary,
-                      offset: const Offset(2.0, 2.0),
-                      blurRadius: 0.0,
-                    ),
-                  ]
-                : null,
+            boxShadow: preset.resolveShadow(
+              context.justShadows,
+              .xs,
+              isPressed: isPressed,
+            ),
+          ),
+          child: Center(
+            child: Icon(iconData, size: arrowSize * 0.55, color: fg),
+          ),
+        );
+
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44.0, minHeight: 44.0),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: arrowRadius,
+              child: preset.buildPressEffect(
+                child: arrow,
+                isPressed: isPressed,
+                animations: _cachedMotion,
+                customOffset: pressOffset,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAutoScrollPauseButton(JustCarouselTheme theme) {
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens preset = context.justPresetTokens;
+    final BorderRadius buttonRadius = preset.resolveBorderRadius(
+      context.justRadius,
+    );
+    final List<BoxShadow> baseShadow = preset.resolveShadow(
+      context.justShadows,
+      .xs,
+      isPressed: false,
+    );
+    final Offset pressOffset = baseShadow.isNotEmpty
+        ? baseShadow.first.offset
+        : .zero;
+    final Color base =
+        widget.style?.arrowColor ??
+        theme.style?.arrowColor ??
+        theme.arrowColor ??
+        colors.surface;
+    final Color fg =
+        widget.style?.activeArrowColor ??
+        theme.style?.activeArrowColor ??
+        theme.activeArrowColor ??
+        colors.textPrimary;
+
+    return JustPressable(
+      onTap: _toggleAutoScrollPause,
+      semanticLabel: _isPausedManually
+          ? 'Resume auto-scroll'
+          : 'Pause auto-scroll',
+      builder: (BuildContext context, JustInteractionState state) {
+        final Widget button = Container(
+          width: 32.0,
+          height: 32.0,
+          decoration: BoxDecoration(
+            color: state.isPressed || state.isHovered ? colors.hoverFill : base,
+            borderRadius: buttonRadius,
+            border: .all(
+              width: preset.containerBorderWidth,
+              color: preset.resolveControlBorderColor(colors),
+            ),
+            boxShadow: preset.resolveShadow(
+              context.justShadows,
+              .xs,
+              isPressed: state.isPressed,
+            ),
           ),
           child: Center(
             child: Icon(
-              iconData,
-              size: arrowSize * 0.55,
-              color: colors.textPrimary,
+              _isPausedManually
+                  ? Icons.play_arrow_rounded
+                  : Icons.pause_rounded,
+              size: 18.0,
+              color: fg,
+            ),
+          ),
+        );
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44.0, minHeight: 44.0),
+          child: Center(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: buttonRadius,
+              child: preset.buildPressEffect(
+                child: button,
+                isPressed: state.isPressed,
+                animations: _cachedMotion,
+                customOffset: pressOffset,
+              ),
             ),
           ),
         );
@@ -962,7 +1130,7 @@ class _JustCarouselState extends State<JustCarousel> {
       return const SizedBox.shrink();
     }
 
-    final JustCarouselTheme theme = _theme;
+    final JustCarouselTheme theme = _cachedTheme;
     final JustCarouselTransition effectiveTransition =
         widget.transition ??
         widget.style?.transition ??
@@ -1027,7 +1195,7 @@ class _JustCarouselState extends State<JustCarousel> {
     );
 
     final Widget viewportStack = Stack(
-      alignment: Alignment.center,
+      alignment: .center,
       children: <Widget>[
         Positioned.fill(child: pageView),
         if (effectiveIndicatorPosition == .inside)
@@ -1039,23 +1207,34 @@ class _JustCarouselState extends State<JustCarousel> {
             child: Center(child: _buildIndicators(theme)),
           ),
         if (effectiveShowArrows && widget.children.length > 1) ...<Widget>[
-          Positioned(
-            left: widget.orientation == .horizontal ? 8.0 : 0.0,
-            right: widget.orientation == .horizontal ? null : 0.0,
+          PositionedDirectional(
+            start: widget.orientation == .horizontal ? 8.0 : 0.0,
+            end: widget.orientation == .horizontal ? null : 0.0,
             top: widget.orientation == .horizontal ? 0.0 : 8.0,
             bottom: widget.orientation == .horizontal ? 0.0 : null,
             child: Center(
+              heightFactor: 1.0,
               child: _buildArrowButton(isNext: false, theme: theme),
             ),
           ),
-          Positioned(
-            right: widget.orientation == .horizontal ? 8.0 : 0.0,
-            left: widget.orientation == .horizontal ? null : 0.0,
+          PositionedDirectional(
+            end: widget.orientation == .horizontal ? 8.0 : 0.0,
+            start: widget.orientation == .horizontal ? null : 0.0,
+            top: widget.orientation == .horizontal ? 0.0 : null,
             bottom: widget.orientation == .horizontal ? 0.0 : 8.0,
-            top: widget.orientation == .horizontal ? null : 0.0,
-            child: Center(child: _buildArrowButton(isNext: true, theme: theme)),
+            child: Center(
+              heightFactor: 1.0,
+              child: _buildArrowButton(isNext: true, theme: theme),
+            ),
           ),
         ],
+        if (_resolvedAutoScroll != null && widget.children.length > 1)
+          PositionedDirectional(
+            top: 8.0,
+            start: widget.orientation == .vertical ? 8.0 : null,
+            end: widget.orientation == .horizontal ? 8.0 : null,
+            child: _buildAutoScrollPauseButton(theme),
+          ),
       ],
     );
 
@@ -1105,10 +1284,10 @@ class _JustCarouselState extends State<JustCarousel> {
             focusNode: _focusNode,
             onKeyEvent: _handleKeyEvent,
             child: FocusIndicator(
-              isFocused: _isFocused,
-              borderRadius: context.justPreset == .neobrutalism
-                  ? .zero
-                  : const .all(.circular(8.0)),
+              isFocused: _isFocusVisible,
+              borderRadius: context.justPresetTokens.resolveBorderRadius(
+                context.justRadius,
+              ),
               child: content,
             ),
           ),

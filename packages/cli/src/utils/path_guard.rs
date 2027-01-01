@@ -5,11 +5,109 @@
 //! - `safe_join` normalizes paths lexically and rejects symlinks anywhere in the path.
 //! - `atomic_write` writes through a temporary file in the destination directory and persists atomically.
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use tempfile::NamedTempFile;
 use thiserror::Error;
+
+#[cfg(windows)]
+const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+
+/// Returns `true` if `segment` matches a Windows reserved device name (case-insensitive)
+/// before its first `.` (e.g. `CON`, `nul.dart`, `COM1`, `lpt9.json`).
+pub(crate) fn is_windows_reserved_name(segment: &str) -> bool {
+    let stem = segment.split('.').next().unwrap_or(segment).trim_end();
+    matches!(
+        stem.to_ascii_uppercase().as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
+fn validate_raw_rel_str(raw: &str, full_path: &Path) -> Result<(), PathGuardError> {
+    if raw.contains(['\\', ':', '\0']) {
+        return Err(PathGuardError::InvalidPath(full_path.display().to_string()));
+    }
+    Ok(())
+}
+
+fn normalize_native_separators(raw: &str, sep: char) -> String {
+    if sep == '\\' {
+        raw.replace('\\', "/")
+    } else {
+        raw.to_string()
+    }
+}
+
+fn validate_single_segment(segment: &str) -> Result<(), PathGuardError> {
+    if segment.is_empty() || segment == "." || segment.contains('/') {
+        return Err(PathGuardError::InvalidPath(segment.to_string()));
+    }
+    if segment == ".." {
+        return Err(PathGuardError::PathEscape(segment.to_string()));
+    }
+    validate_normal_segment(OsStr::new(segment), Path::new(segment))
+}
+
+fn validate_normal_segment(seg: &OsStr, full_path: &Path) -> Result<(), PathGuardError> {
+    let Some(s) = seg.to_str() else {
+        return Err(PathGuardError::InvalidPath(full_path.display().to_string()));
+    };
+    if s.contains(['\\', ':', '\0']) || s.ends_with(['.', ' ']) || is_windows_reserved_name(s) {
+        return Err(PathGuardError::InvalidPath(full_path.display().to_string()));
+    }
+    Ok(())
+}
+
+fn is_symlink_or_reparse_point(meta: &std::fs::Metadata) -> bool {
+    if meta.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt as _;
+        if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+            return true;
+        }
+    }
+    false
+}
+
+pub(crate) fn check_not_symlink(path: &Path) -> Result<(), PathGuardError> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if is_symlink_or_reparse_point(&meta) => {
+            Err(PathGuardError::SymlinkForbidden(path.display().to_string()))
+        }
+        Ok(_) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(source) => Err(PathGuardError::Io {
+            path: path.to_path_buf(),
+            source,
+        }),
+    }
+}
 
 /// Errors arising from path guard and atomic persistence operations.
 #[derive(Debug, Error)]
@@ -44,23 +142,34 @@ pub enum PathGuardError {
 pub struct ProjectRelPath(PathBuf);
 
 impl ProjectRelPath {
-    /// Constructs and validates a `ProjectRelPath`.
+    /// Constructs and validates a slash-only `ProjectRelPath`.
+    ///
+    /// Rejects `\`, `:`, and `\0` before component parsing so Windows cannot
+    /// split backslash-separated inputs into normal segments.
     ///
     /// # Errors
     /// Returns `PathGuardError::PathEscape` or `PathGuardError::InvalidPath` if the path
-    /// is absolute or escapes via `..`.
+    /// is absolute, contains forbidden characters, is invalid UTF-8, or escapes via `..`.
     pub fn new(path: impl AsRef<Path>) -> Result<Self, PathGuardError> {
         let path = path.as_ref();
         if path.is_absolute() {
             return Err(PathGuardError::PathEscape(path.display().to_string()));
         }
+        let Some(raw) = path.to_str() else {
+            return Err(PathGuardError::InvalidPath(path.display().to_string()));
+        };
+        validate_raw_rel_str(raw, path)?;
+        Self::parse_components(path)
+    }
 
+    fn parse_components(path: &Path) -> Result<Self, PathGuardError> {
         let mut depth: usize = 0;
         let mut normalized = PathBuf::new();
 
         for comp in path.components() {
             match comp {
                 Component::Normal(c) => {
+                    validate_normal_segment(c, path)?;
                     depth += 1;
                     normalized.push(c);
                 }
@@ -87,21 +196,73 @@ impl ProjectRelPath {
 
     /// Constructs a `ProjectRelPath` from a path that may be absolute if it resides within `root`.
     ///
+    /// Normalizes the OS path separator only on the `strip_prefix` result of an absolute path;
+    /// relative inputs remain strictly slash-only.
+    ///
     /// # Errors
-    /// Returns `PathGuardError::PathEscape` if the path falls outside `root` or escapes via `..`.
+    /// Returns `PathGuardError::PathEscape` if the path falls outside `root` or escapes via `..`,
+    /// or `PathGuardError::InvalidPath` if the relative path is invalid.
     pub fn from_project_root(
         root: impl AsRef<Path>,
         path: impl AsRef<Path>,
     ) -> Result<Self, PathGuardError> {
         let root = root.as_ref();
         let path = path.as_ref();
-        let rel = if path.is_absolute() {
-            path.strip_prefix(root)
-                .map_err(|_| PathGuardError::PathEscape(path.display().to_string()))?
-        } else {
-            path
+        if path.is_absolute() {
+            let rel = path
+                .strip_prefix(root)
+                .map_err(|_| PathGuardError::PathEscape(path.display().to_string()))?;
+            let Some(raw) = rel.to_str() else {
+                return Err(PathGuardError::InvalidPath(path.display().to_string()));
+            };
+            let normalized = normalize_native_separators(raw, std::path::MAIN_SEPARATOR);
+            return Self::new(normalized);
+        }
+        Self::new(path)
+    }
+
+    /// Constructs a `ProjectRelPath` from a single validated normal path segment.
+    ///
+    /// # Errors
+    /// Returns `PathGuardError::InvalidPath` or `PathGuardError::PathEscape` if `segment`
+    /// is not a valid single normal segment.
+    pub(crate) fn from_segment(segment: &str) -> Result<Self, PathGuardError> {
+        validate_single_segment(segment)?;
+        Ok(Self(PathBuf::from(segment)))
+    }
+
+    /// Appends a single validated normal path segment to this relative path.
+    ///
+    /// Rejects `/`, `\`, `:`, `\0`, empty segments, `.`, `..`, trailing `.` or space,
+    /// and Windows reserved device names.
+    ///
+    /// # Errors
+    /// Returns `PathGuardError::InvalidPath` or `PathGuardError::PathEscape` if `segment`
+    /// is not a valid single normal segment.
+    pub(crate) fn join_segment(&self, segment: &str) -> Result<Self, PathGuardError> {
+        validate_single_segment(segment)?;
+        let mut joined = self.0.clone();
+        joined.push(segment);
+        Ok(Self(joined))
+    }
+
+    /// Appends `suffix` to the final path segment (e.g. `".bak"`) and re-validates it.
+    ///
+    /// # Errors
+    /// Returns `PathGuardError::InvalidPath` if `suffix` is empty, contains separators or
+    /// forbidden characters, or yields an invalid final segment.
+    pub(crate) fn with_suffix(&self, suffix: &str) -> Result<Self, PathGuardError> {
+        if suffix.is_empty() || suffix.contains(['/', '\\', ':', '\0']) {
+            return Err(PathGuardError::InvalidPath(suffix.to_string()));
+        }
+        let Some(file_name) = self.0.file_name().and_then(OsStr::to_str) else {
+            return Err(PathGuardError::InvalidPath(self.0.display().to_string()));
         };
-        Self::new(rel)
+        let next_name = format!("{file_name}{suffix}");
+        let mut updated = self.0.clone();
+        updated.set_file_name(&next_name);
+        validate_normal_segment(OsStr::new(&next_name), &updated)?;
+        Ok(Self(updated))
     }
 
     /// Returns the underlying normalized `Path`.
@@ -175,16 +336,16 @@ impl fmt::Display for Sha256Hex {
 /// # Errors
 /// Returns `PathGuardError::SymlinkForbidden` if symlinks are detected, or `PathGuardError::Io` on metadata failure.
 pub fn safe_join(root: &Path, rel: &ProjectRelPath) -> Result<PathBuf, PathGuardError> {
+    if !root.as_os_str().is_empty() && root != Path::new(".") {
+        check_not_symlink(root)?;
+    }
+
     let mut current = root.to_path_buf();
 
     for component in rel.as_path().components() {
         if let Component::Normal(seg) = component {
             current.push(seg);
-            if current.is_symlink() {
-                return Err(PathGuardError::SymlinkForbidden(
-                    current.display().to_string(),
-                ));
-            }
+            check_not_symlink(&current)?;
         }
     }
 
@@ -199,7 +360,10 @@ pub fn safe_join(root: &Path, rel: &ProjectRelPath) -> Result<PathBuf, PathGuard
 /// # Errors
 /// Returns `PathGuardError::Io` if temporary file creation, write, flush, or persistence fails.
 pub fn atomic_write(dest: &Path, content: impl AsRef<[u8]>) -> Result<(), PathGuardError> {
-    let parent = dest.parent().unwrap_or_else(|| Path::new("."));
+    let parent = match dest.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
     if !parent.exists() {
         std::fs::create_dir_all(parent).map_err(|source| PathGuardError::Io {
             path: parent.to_path_buf(),
@@ -223,6 +387,13 @@ pub fn atomic_write(dest: &Path, content: impl AsRef<[u8]>) -> Result<(), PathGu
         source,
     })?;
 
+    temp.as_file()
+        .sync_all()
+        .map_err(|source| PathGuardError::Io {
+            path: temp.path().to_path_buf(),
+            source,
+        })?;
+
     temp.persist(dest).map_err(|e| PathGuardError::Io {
         path: dest.to_path_buf(),
         source: e.error,
@@ -232,63 +403,5 @@ pub fn atomic_write(dest: &Path, content: impl AsRef<[u8]>) -> Result<(), PathGu
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use tempfile::tempdir;
-
-    #[test]
-    fn test_project_rel_path_valid() {
-        assert!(ProjectRelPath::new("lib/widgets/button.dart").is_ok());
-        assert!(ProjectRelPath::new("foo/./bar/baz.dart").is_ok());
-        assert_eq!(
-            ProjectRelPath::new("foo/./bar/../baz.dart")
-                .unwrap()
-                .as_path(),
-            Path::new("foo/baz.dart")
-        );
-    }
-
-    #[test]
-    fn test_project_rel_path_rejects_escapes_and_absolute() {
-        assert!(ProjectRelPath::new("/etc/passwd").is_err());
-        assert!(ProjectRelPath::new("../escaping.dart").is_err());
-        assert!(ProjectRelPath::new("foo/../../escaping.dart").is_err());
-        assert!(ProjectRelPath::new("").is_err());
-    }
-
-    #[test]
-    fn test_sha256_hex_valid() {
-        let valid = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-        assert!(Sha256Hex::new(valid).is_ok());
-        assert_eq!(
-            Sha256Hex::from_bytes(b"").as_str(),
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        );
-    }
-
-    #[test]
-    fn test_sha256_hex_invalid() {
-        assert!(Sha256Hex::new("short").is_err());
-        assert!(Sha256Hex::new(&"g".repeat(64)).is_err());
-    }
-
-    #[test]
-    fn test_atomic_write_creates_and_overwrites() {
-        let dir = tempdir().unwrap();
-        let target = dir.path().join("nested/folder/file.txt");
-
-        assert!(atomic_write(&target, b"hello world").is_ok());
-        assert_eq!(std::fs::read_to_string(&target).unwrap(), "hello world");
-
-        assert!(atomic_write(&target, b"new content").is_ok());
-        assert_eq!(std::fs::read_to_string(&target).unwrap(), "new content");
-    }
-
-    #[test]
-    fn test_safe_join_normal() {
-        let dir = tempdir().unwrap();
-        let rel = ProjectRelPath::new("nested/file.txt").unwrap();
-        let joined = safe_join(dir.path(), &rel).unwrap();
-        assert_eq!(joined, dir.path().join("nested/file.txt"));
-    }
-}
+#[path = "path_guard_tests.rs"]
+mod tests;

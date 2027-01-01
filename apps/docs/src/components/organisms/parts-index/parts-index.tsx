@@ -1,19 +1,49 @@
-import { getComponentsPageDictionary } from '@/lib/components-page-translations';
-import { formatMessage } from '@/lib/format-message';
-import { getKitDictionary } from '@/lib/kit-translations';
-import { PART_GROUPS } from '@/lib/part-groups';
-import { PART_COUNT } from '@/lib/parts';
-import { getSiteDictionary } from '@/lib/site-translations';
+import { getComponentsPageDictionary } from '@/lib/helpers/components-page-translations';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { getKitDictionary } from '@/lib/helpers/kit-translations';
+import { getLandingDictionary } from '@/lib/helpers/landing-translations';
+import { PART_GROUPS } from '@/lib/constants';
+import { PART_COUNT } from '@/lib/constants/parts';
+import { getSiteDictionary } from '@/lib/helpers/site-translations';
 import { PartRunner } from './part-runner';
+import { PartsEmptyState, PartsFilterBar } from './parts-filter';
+import {
+  PartsFilterProvider,
+  type FilterGroupSummary,
+} from './parts-filter-context';
 import type { PartCopy, PartsIndexProps } from './parts-index.types';
 
+function renderRunners(
+  copy: PartCopy,
+  isLanding: boolean,
+  headingLevel: 'h2' | 'h3'
+) {
+  return (
+    <div
+      className={
+        isLanding
+          ? 'mt-[clamp(40px,5vw,64px)] flex flex-col gap-10'
+          : 'mt-8 flex flex-col gap-10'
+      }
+    >
+      {PART_GROUPS.map((group) => (
+        <PartRunner
+          key={group.id}
+          group={group}
+          copy={copy}
+          headingLevel={headingLevel}
+        />
+      ))}
+    </div>
+  );
+}
+
 /**
- * The components page (landing v3 "Parts index"): every public part on six
- * runners, live in the visitor's preset. Each label copies
- * `justui add <part>`; the arrow beside it opens the part's docs. The nav
- * and footer "Components" links land here.
+ * Every public part on six runners, live in the visitor's preset. Rendered
+ * as `#parts` (`h2`/`h3`) on landing and as the full components page
+ * (`h1`/`h2`) at `/[lang]/docs/components`.
  */
-export function PartsIndex({ lang }: PartsIndexProps) {
+export function PartsIndex({ lang, variant = 'page' }: PartsIndexProps) {
   const page = getComponentsPageDictionary(lang);
   const copy: PartCopy = {
     lang,
@@ -21,21 +51,65 @@ export function PartsIndex({ lang }: PartsIndexProps) {
     kit: getKitDictionary(lang),
     copied: getSiteDictionary(lang).copied,
   };
-  return (
-    <div className="mx-auto max-w-360 px-[clamp(20px,4vw,48px)] pt-[clamp(40px,5vw,64px)] pb-[clamp(72px,9vw,128px)]">
+  const isLanding = variant === 'landing';
+  const leadTemplate = isLanding
+    ? getLandingDictionary(lang).landingPartsLead
+    : page.lead;
+  const Heading = isLanding ? 'h2' : 'h1';
+  const runners = renderRunners(copy, isLanding, isLanding ? 'h3' : 'h2');
+  const filterGroups: readonly FilterGroupSummary[] = PART_GROUPS.map(
+    (group) => ({
+      id: group.id,
+      letter: group.letter,
+      name: page.groups[group.id],
+      slugs: group.slugs,
+    })
+  );
+
+  const content = (
+    <div
+      className={
+        isLanding
+          ? 'mx-auto max-w-360 px-[clamp(20px,4vw,48px)] py-[clamp(72px,9vw,128px)]'
+          : 'mx-auto max-w-360 px-[clamp(20px,4vw,48px)] pt-[clamp(40px,5vw,64px)] pb-[clamp(72px,9vw,128px)]'
+      }
+    >
       <div className="flex max-w-[64ch] flex-col gap-4">
-        <h1 className="max-w-[20ch] text-[clamp(32px,4.2vw,56px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
+        <Heading
+          id={isLanding ? 'landing-parts' : undefined}
+          className="max-w-[20ch] text-[clamp(32px,4.2vw,56px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance"
+        >
           {page.title}
-        </h1>
+        </Heading>
         <p className="text-ip-text-secondary text-[17px] leading-[1.6] text-pretty">
-          {formatMessage(page.lead, { count: PART_COUNT })}
+          {formatMessage(leadTemplate, { count: PART_COUNT })}
         </p>
       </div>
-      <div className="mt-[clamp(40px,5vw,64px)] flex flex-col gap-10">
-        {PART_GROUPS.map((group) => (
-          <PartRunner key={group.id} group={group} copy={copy} />
-        ))}
-      </div>
+      {isLanding ? (
+        runners
+      ) : (
+        <PartsFilterProvider groups={filterGroups}>
+          <PartsFilterBar copy={page.filter} />
+          <div className="mt-6">
+            <PartsEmptyState copy={page.filter} />
+          </div>
+          {runners}
+        </PartsFilterProvider>
+      )}
     </div>
   );
+
+  if (isLanding) {
+    return (
+      <section
+        id="parts"
+        aria-labelledby="landing-parts"
+        className="bg-ip-canvas border-ip-border-subtle scroll-mt-20 border-t"
+      >
+        {content}
+      </section>
+    );
+  }
+
+  return content;
 }

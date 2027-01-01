@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter/material.dart' show Theme;
 
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
@@ -7,7 +6,9 @@ import 'package:just_ui_core/src/theme/theme_data.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart'
     show JustColorScheme, JustMotionProfile;
 
+import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
+import '../shared/_shared_focus_indicator.dart';
 import '../shared/_shared_pressable.dart';
 import 'just_bottom_nav_style.dart';
 import 'just_bottom_nav_theme.dart';
@@ -60,6 +61,9 @@ class JustBottomNav extends StatefulWidget {
   /// Custom style overrides.
   final JustBottomNavStyle? style;
 
+  /// Optional accessible label for the bottom navigation container.
+  final String? semanticsLabel;
+
   /// Creates a [JustBottomNav] component.
   const JustBottomNav({
     super.key,
@@ -70,6 +74,7 @@ class JustBottomNav extends StatefulWidget {
     this.showLabels = true,
     this.hapticFeedback = true,
     this.style,
+    this.semanticsLabel,
   }) : assert(
          items.length >= 3 && items.length <= 5,
          'JustBottomNav must have between 3 and 5 items.',
@@ -90,25 +95,19 @@ class _JustBottomNavState extends State<JustBottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustBottomNavTheme? navTheme = Theme.of(context)
-        .extension<JustBottomNavTheme>();
-    final JustColorScheme colors = JustThemeProvider.of(
+    final JustBottomNavTheme? navTheme = context
+        .justThemeExtension<JustBottomNavTheme>();
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations.resolve(
       context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustMotionProfile animations = customTheme.animations;
+    );
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     // Resolve theme-specific styles
     JustBottomNavStyle? themeStyle;
@@ -127,13 +126,19 @@ class _JustBottomNavState extends State<JustBottomNav> {
     }
 
     final Color activeColor =
-        widget.style?.activeColor ??
-        themeStyle?.activeColor ??
-        colors.borderFocus;
+        widget.style?.activeColor ?? themeStyle?.activeColor ?? colors.inverse;
     final Color inactiveColor =
         widget.style?.inactiveColor ??
         themeStyle?.inactiveColor ??
         colors.textSecondary;
+    final bool showActiveIndicator =
+        widget.style?.showActiveIndicator ??
+        themeStyle?.showActiveIndicator ??
+        true;
+    final Color activeIndicatorColor =
+        widget.style?.activeIndicatorColor ??
+        themeStyle?.activeIndicatorColor ??
+        activeColor;
     final double iconSize =
         widget.style?.iconSize ?? themeStyle?.iconSize ?? 24.0;
     final double defaultHeight = widget.variant == .floating ? 64.0 : 56.0;
@@ -143,21 +148,31 @@ class _JustBottomNavState extends State<JustBottomNav> {
     final Color containerBg =
         widget.style?.backgroundColor ??
         themeStyle?.backgroundColor ??
-        colors.elevated;
+        colors.raised;
+    final Color resolvedBorderColor =
+        widget.style?.borderColor ??
+        themeStyle?.borderColor ??
+        presetTokens.resolveContainerBorderColor(colors);
+    final BorderRadius itemFocusRadius = presetTokens.resolveBorderRadius(
+      radius,
+    );
     final BorderRadius containerBorderRadius =
         widget.style?.borderRadius ??
         themeStyle?.borderRadius ??
-        (widget.variant == .floating ? .all(radius.full) : .zero);
+        (widget.variant == .floating && !presetTokens.usesSharpGeometry
+            ? .all(radius.full)
+            : .zero);
 
     final TextStyle finalTextStyle =
         widget.style?.textStyle ??
         themeStyle?.textStyle ??
         typography.caption.copyWith(fontWeight: .w500);
 
-    final Duration resolvedDuration =
-        widget.style?.animationDuration ??
-        themeStyle?.animationDuration ??
-        animations.fast;
+    final Duration resolvedDuration = disableAnimations
+        ? Duration.zero
+        : (widget.style?.animationDuration ??
+              themeStyle?.animationDuration ??
+              animations.fast);
     final Curve resolvedCurve =
         widget.style?.animationCurve ??
         themeStyle?.animationCurve ??
@@ -205,69 +220,54 @@ class _JustBottomNavState extends State<JustBottomNav> {
                 : item.icon,
           ),
           if (item.badge != null)
-            Positioned(top: -4, right: -4, child: item.badge!),
+            PositionedDirectional(top: -4, end: -4, child: item.badge!),
         ],
       );
 
-      final Widget labelContent = AnimatedDefaultTextStyle(
-        style: finalTextStyle.copyWith(
-          color: isSelected ? activeColor : inactiveColor,
+      final Widget labelContent = ExcludeSemantics(
+        child: AnimatedDefaultTextStyle(
+          style: finalTextStyle.copyWith(
+            color: isSelected ? activeColor : inactiveColor,
+            fontWeight: isSelected ? .w600 : finalTextStyle.fontWeight,
+          ),
+          duration: resolvedDuration,
+          curve: resolvedCurve,
+          child: Text(item.label, maxLines: 1, overflow: .ellipsis),
         ),
-        duration: resolvedDuration,
-        curve: resolvedCurve,
-        child: Text(item.label, maxLines: 1, overflow: .ellipsis),
       );
 
       final Widget itemWidget = JustPressable(
         onTap: () => _handleItemTap(i),
         builder: (BuildContext context, JustInteractionState state) {
-          Widget content;
-          if (widget.variant == .shifting) {
-            content = Column(
-              mainAxisAlignment: .center,
-              children: <Widget>[
-                iconContent,
-                ClipRect(
-                  child: AnimatedAlign(
-                    alignment: .center,
-                    heightFactor: isSelected ? 1.0 : 0.0,
-                    duration: resolvedDuration,
-                    curve: resolvedCurve,
-                    child: Padding(
-                      padding: .only(top: spacing.xs),
-                      child: labelContent,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          } else {
-            content = Column(
-              mainAxisAlignment: .center,
-              children: <Widget>[
-                iconContent,
-                if (widget.showLabels) ...<Widget>[
-                  SizedBox(width: spacing.xs),
-                  Padding(
-                    padding: .only(top: spacing.xs),
-                    child: labelContent,
-                  ),
-                ],
-              ],
-            );
-          }
+          final Widget content = _buildItemContent(
+            isSelected: isSelected,
+            iconContent: iconContent,
+            labelContent: labelContent,
+            spacing: spacing,
+            radius: radius,
+            presetTokens: presetTokens,
+            resolvedDuration: resolvedDuration,
+            resolvedCurve: resolvedCurve,
+            showActiveIndicator: showActiveIndicator,
+            activeIndicatorColor: activeIndicatorColor,
+          );
 
           return Semantics(
             label: item.label,
             selected: isSelected,
             button: true,
-            child: customTheme.buildPressEffect(
-              isPressed: state.isPressed,
-              child: Container(
-                color: const Color(
-                  0x00000000,
-                ), // Transparent to allow full tap detection
-                child: content,
+            child: FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: itemFocusRadius,
+              child: presetTokens.buildPressEffect(
+                isPressed: state.isPressed,
+                animations: animations,
+                child: Container(
+                  color: const Color(
+                    0x00000000,
+                  ), // Transparent to allow full tap detection
+                  child: content,
+                ),
               ),
             ),
           );
@@ -293,49 +293,141 @@ class _JustBottomNavState extends State<JustBottomNav> {
     }
 
     final Border borderStyle = widget.variant == .floating
-        ? .all(color: colors.borderDefault, width: presetTokens.borderWidth)
+        ? .all(
+            color: resolvedBorderColor,
+            width: presetTokens.containerBorderWidth,
+          )
         : Border(
             top: BorderSide(
-              color: colors.borderDefault,
-              width: presetTokens.borderWidth,
+              color: resolvedBorderColor,
+              width: presetTokens.containerBorderWidth,
             ),
           );
 
     final Widget contentBar = Container(
-      height: height,
+      constraints: BoxConstraints(minHeight: height),
       padding: widget.style?.padding ?? themeStyle?.padding,
       decoration: BoxDecoration(
         color: containerBg,
         borderRadius: containerBorderRadius,
         border: borderStyle,
         boxShadow: widget.variant == .floating
-            ? customTheme.resolveShadows(
-                customTheme.shadows.md,
-                isPressed: false,
-              )
+            ? presetTokens.resolveShadow(shadows, .md, isPressed: false)
             : null,
       ),
-      child: Row(
-        mainAxisAlignment: .spaceEvenly,
-        crossAxisAlignment: .stretch,
-        children: navItems,
+      child: IntrinsicHeight(
+        child: Row(
+          mainAxisAlignment: .spaceEvenly,
+          crossAxisAlignment: .stretch,
+          children: navItems,
+        ),
       ),
     );
 
-    // Apply safe area depending on layout format
-    if (widget.variant == .floating) {
-      return SafeArea(
-        top: false,
-        child: Padding(
-          padding: .symmetric(horizontal: spacing.lg, vertical: spacing.sm),
-          child: contentBar,
-        ),
-      );
-    } else {
-      return Container(
-        color: containerBg,
-        child: SafeArea(top: false, child: contentBar),
+    final Widget wrappedBar = widget.variant == .floating
+        ? SafeArea(
+            top: false,
+            child: Padding(
+              padding: .symmetric(horizontal: spacing.lg, vertical: spacing.sm),
+              child: contentBar,
+            ),
+          )
+        : Container(
+            color: containerBg,
+            child: SafeArea(top: false, child: contentBar),
+          );
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.semanticsLabel,
+      child: wrappedBar,
+    );
+  }
+
+  Widget _buildItemContent({
+    required bool isSelected,
+    required Widget iconContent,
+    required Widget labelContent,
+    required JustSpacingScheme spacing,
+    required JustRadiusScheme radius,
+    required JustPresetTokens presetTokens,
+    required Duration resolvedDuration,
+    required Curve resolvedCurve,
+    required bool showActiveIndicator,
+    required Color activeIndicatorColor,
+  }) {
+    final Widget? indicator = showActiveIndicator
+        ? _buildActiveIndicator(
+            isSelected: isSelected,
+            color: activeIndicatorColor,
+            presetTokens: presetTokens,
+            radius: radius,
+            duration: resolvedDuration,
+            curve: resolvedCurve,
+          )
+        : null;
+
+    if (widget.variant == .shifting) {
+      return Column(
+        mainAxisAlignment: .center,
+        children: <Widget>[
+          iconContent,
+          ClipRect(
+            child: AnimatedAlign(
+              alignment: .center,
+              heightFactor: isSelected ? 1.0 : 0.0,
+              duration: resolvedDuration,
+              curve: resolvedCurve,
+              child: Padding(
+                padding: .only(top: spacing.xs),
+                child: labelContent,
+              ),
+            ),
+          ),
+          ?indicator,
+        ],
       );
     }
+
+    return Column(
+      mainAxisAlignment: .center,
+      children: <Widget>[
+        iconContent,
+        if (widget.showLabels)
+          Padding(
+            padding: .only(top: spacing.xs),
+            child: labelContent,
+          ),
+        ?indicator,
+      ],
+    );
+  }
+
+  Widget _buildActiveIndicator({
+    required bool isSelected,
+    required Color color,
+    required JustPresetTokens presetTokens,
+    required JustRadiusScheme radius,
+    required Duration duration,
+    required Curve curve,
+  }) {
+    final double indicatorHeight = presetTokens
+        .resolveTabIndicatorThickness(null)
+        .clamp(3.0, double.infinity);
+    final BorderRadius indicatorRadius = presetTokens.resolveBorderRadius(
+      radius,
+    );
+
+    return Padding(
+      padding: const .only(top: 2.0),
+      child: AnimatedContainer(
+        duration: duration,
+        curve: curve,
+        width: isSelected ? 20.0 : 0.0,
+        height: indicatorHeight,
+        decoration: BoxDecoration(color: color, borderRadius: indicatorRadius),
+      ),
+    );
   }
 }

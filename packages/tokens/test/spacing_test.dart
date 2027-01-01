@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
@@ -21,6 +21,22 @@ void main() {
     test('EdgeInsets helper covers all parameters and combinations', () {
       final EdgeInsets all = JustSpacing.insets(all: JustSpacing.md);
       expect(all, equals(const EdgeInsets.all(12.0)));
+
+      final EdgeInsets allOverrides = JustSpacing.insets(
+        all: JustSpacing.md,
+        h: JustSpacing.lg,
+        v: JustSpacing.sm,
+      );
+      expect(allOverrides, equals(const EdgeInsets.all(12.0)));
+
+      final EdgeInsets horizontalOnly = JustSpacing.insets(h: JustSpacing.lg);
+      expect(
+        horizontalOnly,
+        equals(const EdgeInsets.symmetric(horizontal: 16.0)),
+      );
+
+      final EdgeInsets verticalOnly = JustSpacing.insets(v: JustSpacing.sm);
+      expect(verticalOnly, equals(const EdgeInsets.symmetric(vertical: 8.0)));
 
       final EdgeInsets symmetric = JustSpacing.insets(
         h: JustSpacing.lg,

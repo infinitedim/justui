@@ -1,18 +1,25 @@
 ---
 title: Introduction
-description: Welcome to JustUI, a Flutter UI component library based on the copy-paste philosophy.
+description: JustUI copies Flutter components into your project as Dart files you can edit.
 ---
 
-# Introduction
+<GetStartedLinks installation="Installation" quickStart="Quick Start" />
 
-**JustUI** is a collection of Flutter UI components designed with premium aesthetics, high accessibility, and maximum performance. JustUI is not installed as a third-party package but instead uses a **copy-paste** workflow inspired by shadcn/ui.
+## Try a button
 
-## Why JustUI?
+Edit the label, switch presets and open the Dart code to see what changed.
 
-1. **Zero-Dependency Footprint**: JustUI components do not rely on third-party pub.dev packages beyond the built-in Flutter SDK.
-2. **Full Customization**: Because the component source code lives directly in your project, you are free to change parameters, visuals, and logic without any limitations.
-3. **Modern Design**: Provides advanced visual presets, including the **Neobrutalism** style with sharp contrasts, solid shadows, and smooth transitions.
+<ComponentPlayground slug="button" lang="en" />
 
-## Next Steps
+## What goes into your app [#core-design-principles]
 
-Let's set up the CLI tool and initialize it in your project through the [Installation](./installation) page.
+- **Component source.** Run `justui add button` to copy the Dart files for JustButton into your project. Edit the layout and behavior in your editor.
+- **Minimal Dependency Footprint**: Requires Flutter `>= 3.47.0` (the `material_ui` `^1.11.0` minimum floor). Docs snippets target Flutter `3.50+` with `package:material_ui/material_ui.dart`; the CLI auto-rewrites imports to `package:flutter/material.dart` for Flutter &lt; 3.50 or projects without `material_ui`. `just_ui_core` depends on `material_ui` (`^1.11.0`) and `just_ui_tokens` keeps `material_ui` in `dev_dependencies` only, with no other direct `pub.dev` runtime dependencies.
+- **Ink and Paper Identity**: All components share warm monochrome semantic color roles, `Plus Jakarta Sans` for UI and prose, and `IBM Plex Mono` for code, token names, and commands.
+- **Two Visual Presets**: Switch between `default` (1.0 dp subtle borders, rounded corners, soft ink shadows, scale press) and `neobrutalism` (2.5 dp ink borders, sharp corners, solid offset shadows, translate press) through the same `JustPresetTokens` contract.
+
+## Explore the library [#next-steps]
+
+- [Components](./components) - Try controls and copy their Dart code.
+- [Color tokens](./tokens/colors) - Check light and dark colors side by side.
+- [Presets](./guides/presets) - Compare borders, shadows and press feedback.

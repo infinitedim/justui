@@ -13,6 +13,9 @@ export interface KitCardProps {
 export interface KitToastProps {
   title: string;
   body: string;
+  tone?: 'success' | 'warning';
+  /** Let a shared live region announce mirrored toasts once. */
+  announce?: boolean;
   size?: KitSurfaceSize;
   className?: string;
 }

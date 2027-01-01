@@ -1,0 +1,25 @@
+---
+source: packages/cli/tests/inspection_output_tests.rs
+expression: diagnostics
+---
+{
+  "cli_version": "[CLI version]",
+  "config": {
+    "components_dir": null,
+    "file": "justui.config.yaml",
+    "shared_dir": null,
+    "status": "not_found",
+    "tokens_dir": null
+  },
+  "project": {
+    "file": "pubspec.yaml",
+    "name": null,
+    "status": "not_found"
+  },
+  "registry": {
+    "component_count": null,
+    "index_version": null,
+    "status": "unreachable"
+  },
+  "version": 1
+}

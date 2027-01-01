@@ -1,0 +1,92 @@
+---
+title: 阴影
+description: InkShadowScheme 浅色与深色档位、NeobrutalismShadowScheme 偏移阴影、按压辅助方法以及已弃用的旧方案。
+---
+
+JustUI 通过 `JustShadowScheme{:dart}` 表示层级，并在 `JustThemeData.inkAndPaper{:dart}` 中根据当前预设和明暗模式自动选择对应方案。
+
+<ShadowsPreview lang="cn" />
+
+## 选择阴影档位
+
+- Default 中的 `xs` 和 `sm` 没有阴影。抬升表面可从 `context.justShadows.md{:dart}` 开始；覆盖层需要更明显的层级时再用更高档位。
+- Neobrutalism 中的 `sm` 提供 4 dp 偏移，适合可按压的主要控件。抬升表面和覆盖层可使用 `md` 及更高档位。
+- 按压演示在两个预设中都使用 `sm`：Default 缩小平面控件；Neobrutalism 在阴影消失时移动控件。
+
+## 1. Default 预设（`InkShadowScheme{:dart}`）
+
+`InkShadowScheme(colors, brightness){:dart}` 在浅色模式下基于 `colors.textPrimary`（`#11100f`）生成 **6% 不透明度** 的单层深墨阴影，在深色模式下基于 `JustBrandPalette.inkShadowDark{:dart}`（`#11100f`）生成 **40% 不透明度** 的深墨阴影，与 CSS `--ip-ink-shadow`（`--just-opposite-ink`）保持一致。`xs` 和 `sm` 为平面无阴影（`const <BoxShadow>[]{:dart}`）。`md` 至 `xxl` 的 `blurRadius` 为高程的两倍（`2x`），且 `spreadRadius: 0.0`。
+
+| 档位  | 用途        | 偏移           | 模糊半径  |
+| :---- | :---------- | :------------- | :-------- |
+| `xs`  | 平面底层    | 无             | -         |
+| `sm`  | 平面控件    | 无             | -         |
+| `md`  | 抬升表面    | 向下 `4.0` dp  | `8.0` dp  |
+| `lg`  | 气泡框/菜单 | 向下 `10.0` dp | `20.0` dp |
+| `xl`  | 对话框      | 向下 `20.0` dp | `40.0` dp |
+| `xxl` | 浮动抽屉    | 向下 `25.0` dp | `50.0` dp |
+
+`JustShadows{:dart}` 中也提供了对应的编译期常量（浅色 `xs`..`xxl` 使用 `JustBrandPalette.inkShadowLight{:dart}`，深色 `xsDark`..`xxlDark` 使用 `JustBrandPalette.inkShadowDark{:dart}`，二者均基于 `n174` `#11100f`）。
+
+## 2. Neobrutalism 预设
+
+`NeobrutalismShadowScheme{:dart}` 绘制无模糊、无扩散的纯色墨色偏移阴影。由 `NeobrutalismPresetTokens{:dart}` 构建时，`shadowColor` 取自 `colors.textPrimary`；直接实例化时默认使用 `JustBrandPalette.n174{:dart}`。
+
+| 档位  | 用途             | 偏移              |
+| :---- | :--------------- | :---------------- |
+| `xs`  | 轻微次级层次     | `(2.0, 2.0)` dp   |
+| `sm`  | 可按压的主要控件 | `(4.0, 4.0)` dp   |
+| `md`  | 抬升卡片与气泡框 | `(6.0, 6.0)` dp   |
+| `lg`  | 菜单与对话框     | `(8.0, 8.0)` dp   |
+| `xl`  | 模态框           | `(10.0, 10.0)` dp |
+| `xxl` | 浮动抽屉与提示条 | `(12.0, 12.0)` dp |
+
+在 Neobrutalism 预设下，按下主要控件时控件会平移到阴影偏移处，同时阴影归零。搭配调用 `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed){:dart}` 与 `theme.buildPressEffect(...){:dart}` 可在两种预设中保持位移和阴影变化一致（在 Default 中，`sm` 没有阴影，`buildPressEffect` 缩放至 `0.97`）。
+
+## 3. 在 Flutter 中使用
+
+仅需订阅 `JustThemeAspect.shadows{:dart}` 时读取 `context.justShadows`，为可按压控件配合使用 `theme.resolveShadows` 和 `theme.buildPressEffect`：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class PressableSurface extends StatelessWidget {
+  const PressableSurface({
+    super.key,
+    required this.isPressed,
+    required this.child,
+  });
+
+  final bool isPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final JustThemeData theme = context.justTheme;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens tokens = theme.presetTokens;
+
+    return theme.buildPressEffect(
+      isPressed: isPressed,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: .all(
+            color: tokens.resolveControlBorderColor(colors),
+            width: tokens.borderWidth,
+          ),
+          borderRadius: tokens.resolveBorderRadius(context.justRadius),
+          boxShadow: theme.resolveShadows(shadows.sm, isPressed: isPressed),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+```
+
+## 4. 已弃用的方案
+
+`DefaultShadowSchemeLight{:dart}`、`DefaultShadowSchemeDark{:dart}` 和 `TintedShadowScheme{:dart}` 已弃用，计划在下一个次版本中移除。请直接使用 `InkShadowScheme{:dart}`，或通过 `JustThemeData.inkAndPaper{:dart}` 构建主题以自动匹配当前预设和明暗模式。

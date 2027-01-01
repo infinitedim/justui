@@ -3,13 +3,23 @@ title: Progress
 description: Indikator yang menampilkan status kemajuan dalam format linier atau melingkar, mendukung nilai pasti (determinate) maupun putaran memuat tidak pasti (indeterminate).
 ---
 
-# Progress
+## Instalasi
 
-Komponen Progress menampilkan status kemajuan dari tugas atau operasi yang sedang berjalan. Komponen ini mendukung format batang linier dan format spinner melingkar, dengan opsi untuk menampilkan teks label status, mengatur skala ukuran, serta beralih antara persentase pasti dan status pemuatan berulang.
+Pasang komponen melalui CLI:
 
----
+```bash
+justui add progress
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada indikator progres dan kode Dart.
+
+<ComponentPlayground slug="progress" lang="id" />
 
 ## Deskripsi
+
+Komponen Progress menampilkan status kemajuan dari tugas atau operasi yang sedang berjalan. Komponen ini mendukung format batang linier dan format spinner melingkar, dengan opsi untuk menampilkan teks label status, mengatur skala ukuran, serta beralih antara persentase pasti dan status pemuatan berulang.
 
 - **`JustProgress`**: Secara default merender batang kemajuan linier horizontal (`JustProgressVariant.linear`).
 - **`JustProgress.circular`**: Konstruktor bernama yang merender spinner kemajuan melingkar (`JustProgressVariant.circular`).
@@ -19,33 +29,26 @@ Komponen Progress menampilkan status kemajuan dari tugas atau operasi yang sedan
 
 ## Penggunaan
 
-### Instalasi
-
-Pasang komponen melalui CLI:
-
-```bash
-justui add progress
-```
-
 ### Penggunaan Dasar
 
 Buat batang kemajuan linier standar dengan nilai kemajuan pasti (antara `0.0` dan `1.0` secara default):
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/progress/just_progress.dart';
 
 Widget buildBasicProgress(BuildContext context) {
   return Column(
     spacing: context.justSpacing.md,
     children: const [
-      // Progress Bar Linier (Selesai 50%)
+      // Linear Progress Bar (50% complete)
       JustProgress(
         value: 0.5,
-        showLabel: true, // Menampilkan '50%'
+        showLabel: true, // Displays '50%'
       ),
 
-      // Progress Bar Linier Indeterminate (Berputar secara kontinu)
+      // Indeterminate Linear Loader (Loops continuously)
       JustProgress(
         value: null,
       ),
@@ -59,23 +62,24 @@ Widget buildBasicProgress(BuildContext context) {
 Gunakan `JustProgress.circular` untuk membuat spinner kemajuan melingkar:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/progress/just_progress.dart';
 
 Widget buildCircularProgress(BuildContext context) {
   return Row(
     spacing: context.justSpacing.lg,
     children: const [
-      // Progress Melingkar Determinate
+      // Determinate Circular Progress
       JustProgress.circular(
         value: 0.75,
-        size: JustProgressSize.lg,
+        size: .lg,
       ),
 
-      // Spinner Melingkar Indeterminate
+      // Indeterminate Circular Spinner
       JustProgress.circular(
         value: null,
-        size: JustProgressSize.md,
+        size: .md,
       ),
     ],
   );

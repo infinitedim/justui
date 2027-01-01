@@ -1,0 +1,128 @@
+---
+title: Testing
+description: Uji komponen JustUI dengan JustThemeProvider, cek rasio kontras, dan cakup state responsif serta reduced motion.
+---
+
+Widget yang membaca context extension JustUI (`context.justColors{:dart}`, `context.justSpacing{:dart}`, `context.justTypo{:dart}`, `context.justRadius{:dart}`, `context.justPreset{:dart}`) memerlukan ancestor `JustThemeProvider{:dart}` di dalam test.
+
+## Bungkus widget dengan `JustThemeProvider{:dart}`
+
+Buat helper kecil yang memasang `JustThemeProvider{:dart}` sesuai preset dan brightness yang diuji. Tambahkan `MaterialApp{:dart}` dengan `theme.toThemeData(){:dart}` jika widget atau test memakai API Material seperti `Scaffold{:dart}`:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+
+Widget buildTestApp(
+  Widget child, {
+  JustThemeData? theme,
+  JustThemeMode themeMode = .light,
+}) {
+  final JustThemeData effective =
+      theme ?? JustThemeData.inkAndPaper(brightness: .light);
+
+  return MaterialApp(
+    theme: effective.toThemeData(),
+    home: JustThemeProvider(
+      initialThemeMode: themeMode,
+      lightTheme: effective,
+      darkTheme: JustThemeData.inkAndPaper(
+        brightness: .dark,
+        preset: effective.preset,
+      ),
+      child: Scaffold(body: Center(child: child)),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('invokes onPressed for default and neobrutalism presets', (
+    WidgetTester tester,
+  ) async {
+    for (final JustThemePreset preset in JustThemePreset.values) {
+      bool tapped = false;
+      final JustThemeData theme = JustThemeData.inkAndPaper(
+        brightness: .light,
+        preset: preset,
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustButton(label: 'Save', onPressed: () => tapped = true),
+          theme: theme,
+        ),
+      );
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(tapped, isTrue);
+    }
+  });
+}
+```
+
+## Cek kontras warna secara programatik
+
+Extension `JustColorAccessibility{:dart}` pada `Color{:dart}` menyediakan tiga helper untuk unit test:
+
+| Method                       | Signature                                                                     | Ambang batas                            |
+| ---------------------------- | ----------------------------------------------------------------------------- | --------------------------------------- |
+| `contrastRatioWith{:dart}`   | `double contrastRatioWith(Color other){:dart}`                                | Mengembalikan `1.0` sampai `21.0`       |
+| `isAccessibleWith{:dart}`    | `bool isAccessibleWith(Color other, {bool isLargeText = false}){:dart}`       | WCAG AA: `4.5:1` normal, `3.0:1` besar  |
+| `isAccessibleAaaWith{:dart}` | `bool isAccessibleAaaWith(Color background, {bool largeText = false}){:dart}` | WCAG AAA: `7.0:1` normal, `4.5:1` besar |
+
+<Callout type="info" title="Perbedaan nama parameter">
+  `isAccessibleWith(..., isLargeText: ...){:dart}` memakai `isLargeText`, sedangkan `isAccessibleAaaWith(..., largeText: ...){:dart}` memakai `largeText`. Periksa nama parameter saat berpindah antara asersi AA dan AAA.
+</Callout>
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+void main() {
+  test('Ink and Paper text and control borders meet contrast targets', () {
+    for (final Brightness brightness in Brightness.values) {
+      final JustColorScheme colors = JustThemeData.inkAndPaper(
+        brightness: brightness,
+      ).colors;
+
+      expect(colors.textPrimary.isAccessibleAaaWith(colors.canvas), isTrue);
+      expect(colors.borderControl.contrastRatioWith(colors.canvas), greaterThanOrEqualTo(3.0));
+    }
+  });
+}
+```
+
+## Yang dihitung otomatis oleh `JustThemeProvider{:dart}`
+
+Saat menulis test responsif atau aksesibilitas, ingat bahwa `JustThemeProvider{:dart}` otomatis menghitung:
+
+- `spacing.resolve(width){:dart}` dan `radius.resolve(width){:dart}` dari `MediaQuery.maybeSizeOf(context)?.width ?? 1024.0{:dart}`.
+- `animations.resolve(context){:dart}`, yang mengembalikan `JustMotionProfile.reduced{:dart}` ketika `MediaQuery.disableAnimationsOf(context){:dart}` bernilai true.
+- `applyHighContrastOverrides(){:dart}` saat mode high contrast platform atau `MediaQuery` aktif.
+
+Uji kedua mode `Brightness.light{:dart}` dan `Brightness.dark{:dart}`, kedua preset (`JustThemePreset.default_{:dart}` dan `JustThemePreset.neobrutalism{:dart}`), serta interaksi keyboard dan semantics untuk setiap komponen interaktif.
+
+## Terkait
+
+<Cards>
+  <Card
+    title="Accessibility"
+    description="Target kontras, target sentuh, focus ring, dan semantics pembaca layar."
+    href="./accessibility"
+  />
+  <Card
+    title="Presets"
+    description="Bandingkan preset Default dan Neobrutalism di mode terang dan gelap."
+    href="./presets"
+  />
+  <Card
+    title="Colors"
+    description="Peran warna Ink and Paper beserta rasio kontras yang terdokumentasi."
+    href="../tokens/colors"
+  />
+</Cards>

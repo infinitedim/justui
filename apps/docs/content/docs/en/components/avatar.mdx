@@ -3,13 +3,23 @@ title: Avatar
 description: A flexible user profile photo component with image failure tolerance, deterministic initial colors, and avatar grouping support.
 ---
 
-# Avatar
+## Add to your project
 
-The `JustAvatar` and `JustAvatarGroup` components are used to visually represent users or entities. They are designed with a robust automatic fallback mechanism (using name initials or a custom vector drawing when an image fails to load) and a consistent initial color algorithm.
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add avatar
+```
+
+## Playground
+
+Change a prop and watch the avatar and the Dart code update.
+
+<ComponentPlayground slug="avatar" lang="en" />
 
 ## Description
+
+The `JustAvatar` and `JustAvatarGroup` components are used to visually represent users or entities. They are designed with a robust automatic fallback mechanism (using name initials or a custom vector drawing when an image fails to load) and a consistent initial color algorithm.
 
 - **`JustAvatar`**: A single round or rounded-square profile photo element. Supports remote image loading, automatic text initials, an alternative icon, and activity status indicators (such as online/offline).
 - **`JustAvatarGroup`**: A container for stacking multiple avatars horizontally with a maximum display limit and an automatic overflow count badge (`+X`).
@@ -23,8 +33,10 @@ The `JustAvatar` and `JustAvatarGroup` components are used to visually represent
 Basic usage example of `JustAvatar` with an image URL, name initials, or an icon:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
 
 Widget buildBasicAvatars(BuildContext context) {
   return Row(
@@ -56,8 +68,10 @@ Widget buildBasicAvatars(BuildContext context) {
 Advanced usage example showing activity status, a square shape, and stacked avatar grouping:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/avatar/just_avatar_group.dart';
 
 Widget buildAdvancedAvatars(BuildContext context) {
   return Column(
@@ -66,9 +80,9 @@ Widget buildAdvancedAvatars(BuildContext context) {
       // Square Avatar with Online Status
       JustAvatar(
         name: 'Rian Hidayat',
-        shape: JustAvatarShape.square,
-        size: JustAvatarSize.lg,
-        statusDot: JustAvatarStatus.online,
+        shape: .rounded,
+        size: .lg,
+        statusDot: .online,
       ),
 
       // Avatar Grouping with Maximum Display
@@ -80,7 +94,7 @@ Widget buildAdvancedAvatars(BuildContext context) {
           JustAvatar(name: 'Dedi Setiadi'),
         ],
         maxDisplay: 3, // Displays 3 avatars, the rest (+1) as a count badge
-        size: JustAvatarSize.md,
+        size: .md,
         overlap: 10.0, // Horizontal overlap distance between avatars
       ),
     ],

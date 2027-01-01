@@ -3,13 +3,23 @@ title: Slider
 description: A custom slider component supporting single-value and range modes with integrated haptic feedback and visual presets.
 ---
 
-# Slider
+## Add to your project
 
-`JustSlider` is a high-performance, custom slider component built without wrapping the native Material Design `Slider`. It is constructed using `GestureDetector` and `LayoutBuilder` to provide full control over interactions and rendering. It supports both single-value selection and range-value selection in a single widget, and adapts to **Default** and **Neobrutalism** presets out of the box.
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add slider
+```
+
+## Playground
+
+Switch between single and range modes, resize the track, and test divisions.
+
+<ComponentPlayground slug="slider" lang="en" />
 
 ## Description
+
+`JustSlider` is a high-performance, custom slider component built without wrapping the native Material Design `Slider`. It is constructed using `GestureDetector` and `LayoutBuilder` to provide full control over interactions and rendering. It supports both single-value selection and range-value selection in a single widget, and adapts to **Default** and **Neobrutalism** presets out of the box.
 
 - **`JustSlider`**: Standard slider component for selecting a single value.
 - **`JustSlider.range`**: A named constructor for selecting a range of values between a start and end point using two thumbs.
@@ -25,7 +35,7 @@ A simple example of using `JustSlider` to select a single numeric value.
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/slider/just_slider.dart';
 
 class SliderBasicExample extends StatefulWidget {
   const SliderBasicExample({super.key});
@@ -59,7 +69,7 @@ An example of using `JustSlider.range` to select a range of values with two thum
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/slider/just_slider.dart';
 
 class SliderRangeExample extends StatefulWidget {
   const SliderRangeExample({super.key});
@@ -92,8 +102,10 @@ class _SliderRangeExampleState extends State<SliderRangeExample> {
 An advanced example showing discrete snapping (`divisions`), a floating value tooltip (`showTooltip`), and global styling configurations using `JustSliderTheme`.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/widgets/slider/just_slider.dart';
+import 'package:your_app/widgets/slider/just_slider_style.dart';
+import 'package:your_app/widgets/slider/just_slider_theme.dart';
 
 class SliderAdvancedExample extends StatefulWidget {
   const SliderAdvancedExample({super.key});
@@ -144,31 +156,35 @@ class _SliderAdvancedExampleState extends State<SliderAdvancedExample> {
 
 ### JustSlider
 
-| Property       | Data Type               | Default Value       | Description                                                                                              |
-| :------------- | :---------------------- | :------------------ | :------------------------------------------------------------------------------------------------------- |
-| `value`        | `double?`               | _Required_          | The current value of the slider.                                                                         |
-| `onChanged`    | `ValueChanged<double>?` | _Required_          | Callback invoked when the slider value changes.                                                          |
-| `min`          | `double`                | `0.0`               | The minimum value of the slider.                                                                         |
-| `max`          | `double`                | `1.0`               | The maximum value of the slider.                                                                         |
-| `divisions`    | `int?`                  | `null`              | The number of discrete divisions. If specified, the slider snaps to these steps.                         |
-| `showTooltip`  | `bool`                  | `false`             | Whether to display a floating value tooltip above the active thumb while dragging.                       |
-| `enableHaptic` | `bool?`                 | `null`              | Explicitly enables or disables haptic feedback. If `null`, falls back to `JustSliderTheme.enableHaptic`. |
-| `size`         | `JustSliderSize`        | `JustSliderSize.md` | The physical size classification of the slider: `.sm`, `.md`, or `.lg`.                                  |
-| `style`        | `JustSliderStyle?`      | `null`              | Custom style overrides for this specific instance.                                                       |
+| Property                    | Data Type                        | Default Value       | Description                                                                                                                           |
+| :-------------------------- | :------------------------------- | :------------------ | :------------------------------------------------------------------------------------------------------------------------------------ |
+| `value`                     | `double?`                        | _Required_          | The current value of the slider.                                                                                                      |
+| `onChanged`                 | `ValueChanged<double>?`          | _Required_          | Callback invoked when the slider value changes.                                                                                       |
+| `min`                       | `double`                         | `0.0`               | The minimum value of the slider.                                                                                                      |
+| `max`                       | `double`                         | `1.0`               | The maximum value of the slider.                                                                                                      |
+| `divisions`                 | `int?`                           | `null`              | The number of discrete divisions. If specified, the slider snaps to these steps.                                                      |
+| `showTooltip`               | `bool`                           | `false`             | Whether to display a floating value tooltip above the active thumb while dragging.                                                    |
+| `enableHaptic`              | `bool?`                          | `null`              | Explicitly enables or disables haptic feedback. If `null`, falls back to `JustSliderTheme.enableHaptic`.                              |
+| `size`                      | `JustSliderSize`                 | `JustSliderSize.md` | The physical size classification of the slider: `.sm`, `.md`, or `.lg`.                                                               |
+| `style`                     | `JustSliderStyle?`               | `null`              | Custom style overrides for this specific instance.                                                                                    |
+| `semanticLabel`             | `String?`                        | `null`              | Accessible label announced by screen readers and propagated to the slider `<input type="range">` element on Flutter Web.              |
+| `semanticFormatterCallback` | `String Function(double value)?` | `null`              | Optional formatter for screen reader value announcements (for example `'60%'`). Defaults to one decimal place (`toStringAsFixed(1)`). |
 
 ### JustSlider.range
 
-| Property         | Data Type                        | Default Value       | Description                                                                        |
-| :--------------- | :------------------------------- | :------------------ | :--------------------------------------------------------------------------------- |
-| `rangeValues`    | `JustRangeValues?`               | _Required_          | The current start and end range values of the slider.                              |
-| `onRangeChanged` | `ValueChanged<JustRangeValues>?` | _Required_          | Callback invoked when the range values change.                                     |
-| `min`            | `double`                         | `0.0`               | The minimum value of the slider.                                                   |
-| `max`            | `double`                         | `1.0`               | The maximum value of the slider.                                                   |
-| `divisions`      | `int?`                           | `null`              | The number of discrete divisions to split the track.                               |
-| `showTooltip`    | `bool`                           | `false`             | Whether to display a floating value tooltip above the active thumb while dragging. |
-| `enableHaptic`   | `bool?`                          | `null`              | Explicitly enables or disables haptic feedback.                                    |
-| `size`           | `JustSliderSize`                 | `JustSliderSize.md` | The physical size classification of the slider (`.sm`, `.md`, or `.lg`).           |
-| `style`          | `JustSliderStyle?`               | `null`              | Custom style overrides for this specific instance.                                 |
+| Property                    | Data Type                        | Default Value       | Description                                                                                                              |
+| :-------------------------- | :------------------------------- | :------------------ | :----------------------------------------------------------------------------------------------------------------------- |
+| `rangeValues`               | `JustRangeValues?`               | _Required_          | The current start and end range values of the slider.                                                                    |
+| `onRangeChanged`            | `ValueChanged<JustRangeValues>?` | _Required_          | Callback invoked when the range values change.                                                                           |
+| `min`                       | `double`                         | `0.0`               | The minimum value of the slider.                                                                                         |
+| `max`                       | `double`                         | `1.0`               | The maximum value of the slider.                                                                                         |
+| `divisions`                 | `int?`                           | `null`              | The number of discrete divisions to split the track.                                                                     |
+| `showTooltip`               | `bool`                           | `false`             | Whether to display a floating value tooltip above the active thumb while dragging.                                       |
+| `enableHaptic`              | `bool?`                          | `null`              | Explicitly enables or disables haptic feedback.                                                                          |
+| `size`                      | `JustSliderSize`                 | `JustSliderSize.md` | The physical size classification of the slider (`.sm`, `.md`, or `.lg`).                                                 |
+| `style`                     | `JustSliderStyle?`               | `null`              | Custom style overrides for this specific instance.                                                                       |
+| `semanticLabel`             | `String?`                        | `null`              | Accessible label announced by screen readers and propagated to the slider `<input type="range">` element on Flutter Web. |
+| `semanticFormatterCallback` | `String Function(double value)?` | `null`              | Optional formatter applied to both `start` and `end` values in screen reader announcements.                              |
 
 ### JustSliderStyle
 
@@ -196,7 +212,7 @@ class _SliderAdvancedExampleState extends State<SliderAdvancedExample> {
   - The thumb is a perfect circle with a soft, organic drop shadow.
   - Features a smooth scale-up animation (`scale: 1.15`) when the thumb is pressed or dragged.
 - **Neobrutalism Preset**:
-  - The track is rectangular with slightly rounded corners (`radius.xs`) and a thick `2.5px` solid black border.
+  - The track is rectangular with slightly rounded corners (`radius.xs`) and a `2.0px` solid black border.
   - The thumb is a chunky square with a thick `2.5px` solid black border and a solid `(2.5, 2.5)` offset shadow.
   - When pressed, the solid shadow collapses to zero, and the thumb visually translates by `(2.5, 2.5)`.
 
@@ -214,5 +230,7 @@ Haptics are triggered on the following events:
 ### Accessibility (WCAG AA Compliance)
 
 1. **Touch Target Size**: The slider widget has a fixed height of `48.0px` to guarantee a comfortable touch target size (meeting WCAG AA requirements) on mobile and touch-screen devices.
-2. **Visual Value Assistance**: An optional floating tooltip provides immediate visual feedback of the exact numeric value while dragging.
-3. **Proximity-Based Selection**: In range mode, if the user taps near overlapping thumbs, the system automatically selects the thumb closest to the touch coordinate to prevent interaction lock.
+2. **Screen Reader Labels & Formatting**: Pass `semanticLabel` to give the slider an accessible name (propagated to `<input type="range" role="slider">` on Flutter Web 3.50+) and `semanticFormatterCallback` to format announced values (for example percentages or currencies).
+3. **Keyboard & Reduced Motion**: Supports Arrow keys (including key repeat), `Home` (`min`), and `End` (`max`) when focused, and resolves thumb motion through `animations.resolve(context)` to honor reduced motion preferences.
+4. **Visual Value Assistance**: An optional floating tooltip provides immediate visual feedback of the exact numeric value while dragging.
+5. **Proximity-Based Selection**: In range mode, if the user taps near overlapping thumbs, the system automatically selects the thumb closest to the touch coordinate to prevent interaction lock.

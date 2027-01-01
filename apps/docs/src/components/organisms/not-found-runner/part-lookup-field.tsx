@@ -4,11 +4,14 @@ import {
   StatusMessage,
   type StatusTone,
 } from '@/components/atoms/status-message';
-import { cn } from '@/lib/cn';
-import { formatMessage } from '@/lib/format-message';
-import type { NotFoundDictionary } from '@/lib/not-found-translations';
-import { classifyPartLookup, normalizePartQuery } from '@/lib/part-lookup';
-import { partCode } from '@/lib/parts';
+import { cn } from '@/lib/helpers/cn';
+import { formatMessage } from '@/lib/helpers/format-message';
+import type { NotFoundDictionary } from '@/lib/interfaces';
+import {
+  classifyPartLookup,
+  normalizePartQuery,
+} from '@/lib/helpers/part-lookup';
+import { partCode } from '@/lib/helpers/parts';
 import type { PartLookupFieldProps } from './not-found-runner.types';
 
 interface LookupMessage {
@@ -57,7 +60,7 @@ export function PartLookupField({ value, onChange, t }: PartLookupFieldProps) {
     <div className="flex flex-col gap-2">
       <label
         htmlFor={id}
-        className="text-ip-text-secondary text-[13px] font-semibold"
+        className="text-ip-text-secondary text-[13px] leading-[normal] font-semibold"
       >
         {t.lookup}
       </label>
@@ -85,7 +88,11 @@ export function PartLookupField({ value, onChange, t }: PartLookupFieldProps) {
           )}
         />
       </div>
-      <div id={`${id}-status`} role="status" className="min-h-4.5">
+      <div
+        id={`${id}-status`}
+        role="status"
+        className={message ? undefined : 'sr-only'}
+      >
         {message ? (
           <StatusMessage tone={message.tone}>{message.text}</StatusMessage>
         ) : null}

@@ -23,6 +23,123 @@ const files = listFiles(srcDir).map((full) => ({
   text: fs.readFileSync(full, 'utf8'),
 }));
 
+const COLOR_ALLOWANCES: Array<{
+  rule: string;
+  pattern: RegExp;
+  counts: Record<string, number>;
+}> = [
+  {
+    rule: 'accent utility',
+    pattern:
+      /\b[a-z:-]*(?:bg|text|border|fill|caret|accent|outline|ring|decoration)-accent[a-z/0-9-]*/g,
+    counts: {},
+  },
+  {
+    // Docs includes the MDX component map and PartsIndex's shared runner
+    // parts. The non-docs allowance belongs to the 404 validation input.
+    rule: 'status utility',
+    pattern:
+      /\b(?:bg|text|border)-(?:\(--ip-part-danger-[a-z-]+\)|(?:ip-)?(?:success|warning|error|info|destructive)(?:-[a-z-]+)?\b)/g,
+    counts: {
+      'components/atoms/status-message/status-message.tsx': 3,
+      // Form validation state demo pairs error/success tokens with icons and text.
+      'components/docs/guides/form-validation-fields.tsx': 5,
+      'components/docs/just-button-preview.tsx': 2,
+      // Invalid editable playground drafts use the documented error border.
+      'components/docs/playground/controls.tsx': 1,
+      // Select error state preview uses the documented error border.
+      'components/docs/playground/inputs/select-playground.tsx': 1,
+      // Toast error variant uses the documented error status pair.
+      'components/docs/playground/overlays/toast-fallback.tsx': 2,
+      'components/organisms/not-found-runner/part-lookup-field.tsx': 1,
+      'components/runner-kit/kit-fields/kit-fields.tsx': 2,
+      'components/runner-kit/kit-surfaces/kit-surfaces.tsx': 3,
+      'lib/constants/kit-classes.ts': 5,
+    },
+  },
+  {
+    rule: 'bg-black utility',
+    pattern: /\bbg-black\b/g,
+    counts: {},
+  },
+  {
+    rule: 'bg-white utility',
+    pattern: /\bbg-white\b/g,
+    counts: {},
+  },
+  {
+    rule: 'text-white utility',
+    pattern: /\btext-white\b/g,
+    counts: {},
+  },
+  {
+    rule: 'focus-visible:outline-accent utility',
+    pattern: /\bfocus-visible:outline-accent\b/g,
+    counts: {},
+  },
+];
+
+/**
+ * FR-6.8: font-mono is reserved for code, shell commands, terminal output,
+ * file paths, token/role names, Dart identifiers, and keyboard shortcuts.
+ */
+const MONO_ALLOWED: Record<string, number> = {
+  'components/docs/checkout-demo-parts.tsx': 1,
+  'components/docs/guides/preset-compare.tsx': 3,
+  'components/docs/guides/tint-preview.tsx': 2,
+  'components/docs/guides/touch-target-overlay.tsx': 1,
+  'components/docs/highlight.tsx': 1,
+  'components/docs/playground/display/skeleton-fallback.tsx': 1,
+  'components/docs/playground/layout/scroll-area-fallback.tsx': 1,
+  'components/docs/search/search-dialog-footer.tsx': 2,
+  'components/molecules/search-trigger/search-trigger.tsx': 1,
+  'components/organisms/cut-sequence/cut-cli-panel.tsx': 4,
+  'components/organisms/feature-rows/stage-details.tsx': 3,
+  'components/organisms/feature-rows/what-you-get-stage.tsx': 1,
+  'components/organisms/install-command/install-command.tsx': 1,
+  'components/organisms/install-steps/install-step.tsx': 3,
+  'components/organisms/not-found-runner/nearest-part.tsx': 1,
+  'components/organisms/not-found-runner/not-found-statement.tsx': 1,
+  'components/organisms/not-found-runner/part-lookup-field.tsx': 1,
+  'components/organisms/runner-box/cut-bar.tsx': 2,
+  'components/organisms/site-footer/footer-install.tsx': 1,
+  'components/organisms/two-runners/assembly-spine.tsx': 1,
+  'components/runner-kit/kit-disclosure/kit-panes.tsx': 1,
+};
+
+describe('color migration ratchets', () => {
+  it.each(COLOR_ALLOWANCES)(
+    'locks the current $rule count',
+    ({ rule, pattern, counts }) => {
+      const actual = Object.fromEntries(
+        files
+          .map(
+            ({ rel, text }) =>
+              [rel, [...text.matchAll(pattern)].length] as const
+          )
+          .filter(([, count]) => count > 0)
+      );
+      expect(
+        actual,
+        `${rule}: lower stale allowances or migrate new uses`
+      ).toEqual(counts);
+    }
+  );
+
+  it('keeps font-mono strictly scoped to code, commands, paths, tokens, and keys', () => {
+    const monoPattern = /\b(?<!--)font-mono\b/g;
+    const actual = Object.fromEntries(
+      files
+        .map(
+          ({ rel, text }) =>
+            [rel, [...text.matchAll(monoPattern)].length] as const
+        )
+        .filter(([, count]) => count > 0)
+    );
+    expect(actual).toEqual(MONO_ALLOWED);
+  });
+});
+
 /** Docs demos under components/docs are MDX content, outside the audited UI. */
 const uiFiles = files.filter(
   (f) => f.rel.endsWith('.tsx') && !f.rel.startsWith('components/docs/')
@@ -164,7 +281,7 @@ describe('style guards (component boundaries)', () => {
       (f) =>
         f.rel.startsWith('lib/flutter-bridge/') ||
         f.rel.startsWith('components/molecules/live-part/') ||
-        f.rel === 'lib/use-live-part.ts'
+        f.rel === 'lib/hooks/use-live-part.ts'
     );
     expect(bridge.length).toBeGreaterThanOrEqual(6);
     for (const file of bridge) {

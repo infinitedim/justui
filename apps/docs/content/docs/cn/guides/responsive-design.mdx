@@ -1,0 +1,120 @@
+---
+title: "\u54cd\u5e94\u5f0f\u8bbe\u8ba1\u4e0e\u65ad\u70b9"
+description: "\u4f7f\u7528 JustBreakpoints\u30014px \u7f51\u683c\u95f4\u8ddd\u3001\u6d41\u5f0f\u6392\u7248\u4ee5\u53ca JustUI \u54cd\u5e94\u5f0f\u7ec4\u4ef6\u6784\u5efa\u81ea\u9002\u5e94 Flutter \u5e03\u5c40\u3002"
+---
+
+JustUI 在 `just_ui_tokens` 中提供了响应式布局辅助工具，并结合组件级自适应能力，让界面从窄屏手机平滑适配到宽屏桌面窗口，无需重复编写检测逻辑。
+
+<Callout type="info" title="Token 参考">
+  如需完整的 Token 数值表与交互式间距预览，请参阅 [断点](../tokens/breakpoints)
+  和 [间距](../tokens/spacing)。
+</Callout>
+
+## 屏幕尺寸断点（`JustBreakpoints{:dart}`）
+
+`JustBreakpoints{:dart}`（位于 `breakpoints.dart`）定义了五个编译期宽度阈值：
+
+<BreakpointsPreview lang="cn" />
+
+| 断点 Token                   | 宽度        | 设备类别                     |
+| :--------------------------- | :---------- | :--------------------------- |
+| `JustBreakpoints.sm{:dart}`  | `640.0` px  | 横屏手机或小尺寸平板电脑     |
+| `JustBreakpoints.md{:dart}`  | `768.0` px  | 竖屏平板电脑（如 iPad Mini） |
+| `JustBreakpoints.lg{:dart}`  | `1024.0` px | 横屏平板电脑或标准桌面窗口   |
+| `JustBreakpoints.xl{:dart}`  | `1280.0` px | 宽屏桌面显示器               |
+| `JustBreakpoints.xxl{:dart}` | `1536.0` px | 高分辨率或超宽屏显示器       |
+
+### 在 Flutter 中使用
+
+在 `build` 中读取 `MediaQuery.sizeOf(context).width{:dart}` 以切换布局：
+
+```dart
+Widget build(BuildContext context) {
+  final double screenWidth = MediaQuery.sizeOf(context).width;
+
+  if (screenWidth >= JustBreakpoints.lg) {
+    return const DesktopLayout();
+  } else if (screenWidth >= JustBreakpoints.md) {
+    return const TabletLayout();
+  } else {
+    return const MobileLayout();
+  }
+}
+```
+
+## 间距网格（`JustSpacing{:dart}`）
+
+JustUI 通过 `JustSpacing{:dart}` 和 `JustGap{:dart}` 的 `SizedBox` 辅助常量采用 **4px 网格** 定义外边距、内边距与元素间距：
+
+- `xxs` / `JustGap.xxs{:dart}`（`2.0` px）：行内图标或紧凑辅助文本间距。
+- `xs` / `JustGap.xs{:dart}`（`4.0` px）：辅助元素或紧凑徽标间距。
+- `sm` / `JustGap.sm{:dart}`（`8.0` px）：小内容块之间的间隔。
+- `md` / `JustGap.md{:dart}`（`12.0` px）：徽标、小卡片或按钮的默认内边距。
+- `lg` / `JustGap.lg{:dart}`（`16.0` px）：主卡片、容器或页面边缘的默认内边距。
+- `xl` / `JustGap.xl{:dart}`（`24.0` px）：宽卡片内边距、大标题或区块间距。
+- `xxl` / `JustGap.xxl{:dart}`（`32.0` px）：主要页面区块之间的分隔间距。
+- `xxxl` / `JustGap.xxxl{:dart}`（`48.0` px）：页面外层布局边界。
+- `huge` / `JustGap.huge{:dart}`（`64.0` px）：Hero 或落地页区块的垂直节奏间距。
+
+### 基于 Token 的内边距
+
+使用 `JustSpacing.insets{:dart}` 代替手写内边距数值：
+
+```dart
+padding: JustSpacing.insets(h: JustSpacing.lg, v: JustSpacing.md)
+// Produces EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0)
+```
+
+## 流式排版
+
+`TextStyle{:dart}` 上的 `JustFluidTypography{:dart}` 扩展与 `JustFluidTypo{:dart}` 辅助类可根据视口宽度平滑缩放字号。
+
+### 线性插值（`fluid{:dart}`）
+
+`.fluid(){:dart}` 在屏幕宽度从 `minWidth`（默认 `640.0` px）过渡到 `maxWidth`（默认 `1024.0` px）时，在 `minSize` 与 `maxSize` 之间线性插值计算字号。
+
+### 自适应行高（`withAdaptiveHeight{:dart}`）
+
+行高会随缩放后的字号（包含系统 `TextScaler{:dart}` 缩放）自动收紧：
+
+- **小号文本（`<= 12px`）** 使用较宽松的行高（`1.6`），保证小标签清晰易读。
+- **大号文本（`>= 36px`）** 使用较紧凑的行高（`1.15`），避免多行大标题之间出现过多空白。
+
+## 组件级内置响应式能力
+
+### `JustSidebar{:dart}` 自动折叠
+
+- 当屏幕宽度 `<= JustBreakpoints.md{:dart}`（`768.0` px）时，无论 `isCollapsed` 取值如何，`JustSidebar{:dart}` 都会自动折叠到 `collapsedWidth`（`68.0` px）。
+- 隐藏的菜单标签会在悬停时通过 `JustTooltipOverlay{:dart}` 显示，保持紧凑屏幕上的可用导航。
+
+### `JustSeparator{:dart}` 动态方向
+
+使用 `JustSeparator.responsive(){:dart}`（将 `direction` 保持为 `null`，默认 `breakpoint` 为 `640.0` px）：
+
+- 低于 `breakpoint`（`< 640.0` px）时渲染为**水平方向**，用于分隔移动端堆叠内容。
+- 达到或超过 `breakpoint`（`>= 640.0` px）时渲染为**垂直方向**，用于分隔平板和桌面端的并排分栏。
+
+## 相关指南 [#相关文档]
+
+<Cards>
+  <Card
+    title="断点"
+    description="完整的 JustBreakpoints 标度以及 LayoutBuilder 与 MediaQuery 示例。"
+    href="../tokens/breakpoints"
+  />
+  <Card
+    title="间距"
+    description="交互式 4px 间距标度与 JustSpacing.insets 预览。"
+    href="../tokens/spacing"
+  />
+  <Card
+    title="Sidebar"
+    description="支持自动折叠的侧边导航组件 API 参考。"
+    href="../components/sidebar"
+  />
+  <Card
+    title="Separator"
+    description="配置水平、垂直与响应式分隔线。"
+    href="../components/separator"
+  />
+</Cards>

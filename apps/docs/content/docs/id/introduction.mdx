@@ -1,18 +1,25 @@
 ---
 title: Pendahuluan
-description: Selamat datang di JustUI, pustaka komponen Flutter UI berbasis filosofi copy-paste.
+description: JustUI menyalin komponen Flutter ke proyek kamu dalam bentuk file Dart yang bisa langsung kamu edit.
 ---
 
-# Pendahuluan
+<GetStartedLinks installation="Instalasi" quickStart="Quick Start" />
 
-**JustUI** adalah sekumpulan komponen UI Flutter yang dirancang dengan estetika premium, aksesibilitas tinggi, dan performa maksimal. JustUI tidak diinstal sebagai package pihak ketiga melainkan menggunakan alur kerja **copy-paste** yang terinspirasi dari shadcn/ui.
+## Coba tombol
 
-## Mengapa JustUI?
+Ubah label, ganti preset, lalu buka kode Dart untuk melihat perubahannya.
 
-1. **Zero-Dependency Footprint**: Komponen JustUI tidak mengandalkan package pub.dev pihak ketiga selain bawaan Flutter SDK.
-2. **Kustomisasi Penuh**: Karena kode sumber komponen berada langsung di proyek kamu, kamu bebas mengubah parameter, visual, maupun logikanya tanpa hambatan.
-3. **Desain Modern**: Menyediakan preset visual tingkat lanjut, termasuk gaya **Neobrutalism** dengan kontras tajam, bayangan solid, dan transisi halus.
+<ComponentPlayground slug="button" lang="id" />
 
-## Langkah Selanjutnya
+## Isi proyek setelah instalasi [#prinsip-desain-utama]
 
-Mari kita siapkan CLI tool dan lakukan inisialisasi pada proyek kamu melalui halaman [Instalasi](./installation).
+- **Kode komponen.** Jalankan `justui add button` untuk menyalin file Dart JustButton ke proyek kamu. Kamu bisa mengubah tampilan dan perilakunya langsung di editor.
+- **Ketergantungan Minimal**: Membutuhkan Flutter `>= 3.47.0` (batas minimum `material_ui` `^1.11.0`). Contoh kode di dokumentasi menargetkan Flutter `3.50+` dengan `package:material_ui/material_ui.dart`; CLI otomatis menulis ulang import ke `package:flutter/material.dart` untuk Flutter &lt; 3.50 atau proyek tanpa `material_ui`. `just_ui_core` bergantung pada `material_ui` (`^1.11.0`) dan `just_ui_tokens` hanya menaruh `material_ui` di `dev_dependencies`, tanpa dependensi runtime langsung `pub.dev` lainnya.
+- **Identitas Ink and Paper**: Semua komponen berbagi role warna monokrom hangat, `Plus Jakarta Sans` untuk antarmuka dan teks, serta `IBM Plex Mono` untuk kode, nama token, dan perintah.
+- **Dua Preset Visual**: Beralih antara `default` (border halus 1.0 dp, sudut membulat, bayangan tinta lembut, efek tekan skala) dan `neobrutalism` (border tinta 2.5 dp, sudut tajam, bayangan offset solid, efek tekan geser) lewat kontrak `JustPresetTokens` yang sama.
+
+## Jelajahi pustaka [#langkah-selanjutnya]
+
+- [Komponen](./components) - Coba komponen dan salin kode Dart.
+- [Token warna](./tokens/colors) - Bandingkan warna tema terang dan gelap.
+- [Preset](./guides/presets) - Bandingkan garis tepi, bayangan, dan respons saat ditekan.

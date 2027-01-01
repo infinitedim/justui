@@ -3,7 +3,7 @@
 // Client leaf: opens the fumadocs search dialog from the page nav.
 import { Search } from 'lucide-react';
 import { useSearchContext } from 'fumadocs-ui/contexts/search';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import type { SearchTriggerProps } from './search-trigger.types';
 
 /** "Search docs" button with the Ctrl K hint; Ctrl K itself is global. */

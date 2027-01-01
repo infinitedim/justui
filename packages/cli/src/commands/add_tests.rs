@@ -59,6 +59,7 @@ fn test_add_run_uninitialized_and_conflict_resolution() {
         raw_code,
         &meta_content,
         true,
+        false,
     )
     .unwrap();
     assert!(!will_write);
@@ -66,7 +67,7 @@ fn test_add_run_uninitialized_and_conflict_resolution() {
 
     // 3. Test resolve_conflict_dry when target file exists with metadata up-to-date
     let (will_write_dry, conflict, _, status_dry) =
-        resolve_conflict_dry(&file_path, "just_button.dart", &hash, raw_code, true).unwrap();
+        resolve_conflict_dry(&file_path, "just_button.dart", &hash, raw_code, true, false).unwrap();
     assert!(!will_write_dry);
     assert!(!conflict);
     assert_eq!(status_dry, OperationStatus::UpToDate);
@@ -205,7 +206,7 @@ fn test_add_component_execution_flow_all_types() {
         "class ThemeData {}",
     )
     .unwrap();
-    std::fs::write("pubspec.yaml", "name: my_app\n").unwrap();
+    std::fs::write("pubspec.yaml", "name: my_app\ndependencies:\n").unwrap();
 
     let config_yaml = format!(
         "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: primary\nregistry_url: {}\n",
@@ -362,7 +363,17 @@ fn test_add_component_checksum_and_unknown_dependency() {
             ]
         }"#;
 
+    let valid = "class Valid {}";
+    let first_file = format!(
+        r#"{{"name":"valid.dart","path":"components/valid.dart","checksum":"sha256:{}"}},"#,
+        sha256_hex(valid.as_bytes())
+    );
+    let index_json = index_json.replace(
+        "{\n                                \"name\": \"corrupt.dart\"",
+        &format!("{first_file}{{\n                                \"name\": \"corrupt.dart\""),
+    );
     std::fs::write(reg_dir.join("index.json"), index_json).unwrap();
+    std::fs::write(reg_dir.join("components/valid.dart"), valid).unwrap();
     std::fs::write(reg_dir.join("components/corrupt.dart"), "some content").unwrap();
 
     let config_yaml = format!(
@@ -383,6 +394,7 @@ fn test_add_component_checksum_and_unknown_dependency() {
         )
         .is_err()
     );
+    assert!(!std::path::Path::new("lib/widgets/bad_checksum/valid.dart").exists());
 
     // 2. Unknown dependency error
     assert!(
@@ -425,6 +437,7 @@ fn test_add_component_all_conflict_branches() {
         raw,
         &meta_unmodified,
         true,
+        false,
     )
     .unwrap();
     assert!(write1);
@@ -441,12 +454,14 @@ fn test_add_component_all_conflict_branches() {
         raw,
         &meta_modified,
         true,
+        false,
     )
     .unwrap();
     assert!(!write2);
     assert_eq!(status2, OperationStatus::ConflictResolvedSkip);
 
-    // Case 3: File without metadata, content differs -> ConflictResolvedOverwrite (returns true)
+    // Case 3 (U2-code-3 / U2-sec-3): File without metadata, content differs, auto_yes=true
+    // without --overwrite -> SkippedLocalCustomization to stay consistent with dry-run.
     std::fs::write(&target, "different content without meta").unwrap();
     let (write3, status3) = resolve_conflict(
         &target,
@@ -455,17 +470,18 @@ fn test_add_component_all_conflict_branches() {
         raw,
         &meta_modified,
         true,
+        false,
     )
     .unwrap();
-    assert!(write3);
-    assert_eq!(status3, OperationStatus::ConflictResolvedOverwrite);
+    assert!(!write3);
+    assert_eq!(status3, OperationStatus::SkippedLocalCustomization);
 
     // Case 4: resolve_conflict_dry with metadata modified locally and registry unchanged
     let meta_same_reg =
         import_rewriter::inject_metadata(local_clean, &expected_hash, dummy_loc_hash);
     std::fs::write(&target, &meta_same_reg).unwrap();
     let (write4, conflict4, _, status4) =
-        resolve_conflict_dry(&target, "test.dart", &expected_hash, raw, true).unwrap();
+        resolve_conflict_dry(&target, "test.dart", &expected_hash, raw, true, false).unwrap();
     assert!(!write4);
     assert!(!conflict4);
     assert_eq!(status4, OperationStatus::SkippedLocalCustomization);
@@ -473,7 +489,7 @@ fn test_add_component_all_conflict_branches() {
     // Case 5: resolve_conflict_dry without metadata modified
     std::fs::write(&target, "different content").unwrap();
     let (write5, conflict5, _, status5) =
-        resolve_conflict_dry(&target, "test.dart", &expected_hash, raw, true).unwrap();
+        resolve_conflict_dry(&target, "test.dart", &expected_hash, raw, true, false).unwrap();
     assert!(!write5);
     assert!(!conflict5);
     assert_eq!(status5, OperationStatus::SkippedLocalCustomization);
@@ -506,6 +522,7 @@ fn test_add_conflict_interactive_and_non_auto_yes() {
         raw,
         &meta_unmodified,
         false,
+        false,
     )
     .unwrap();
     assert!(write1);
@@ -521,6 +538,7 @@ fn test_add_conflict_interactive_and_non_auto_yes() {
         &expected_hash,
         raw,
         &meta_same_reg,
+        false,
         false,
     )
     .unwrap();
@@ -538,6 +556,7 @@ fn test_add_conflict_interactive_and_non_auto_yes() {
         raw,
         &meta_modified,
         false,
+        false,
     )
     .unwrap();
     assert!(!write3);
@@ -546,14 +565,14 @@ fn test_add_conflict_interactive_and_non_auto_yes() {
     // 4. File without metadata, content identical to expected
     std::fs::write(&target, raw).unwrap();
     let (write4, status4) =
-        resolve_conflict(&target, "test.dart", &expected_hash, raw, raw, false).unwrap();
+        resolve_conflict(&target, "test.dart", &expected_hash, raw, raw, false, false).unwrap();
     assert!(!write4);
     assert_eq!(status4, OperationStatus::UpToDate);
 
     // 5. File without metadata, content differs (auto_yes = false, conflict_prompt fallback "s")
     std::fs::write(&target, "different raw content").unwrap();
     let (write5, status5) =
-        resolve_conflict(&target, "test.dart", &expected_hash, raw, raw, false).unwrap();
+        resolve_conflict(&target, "test.dart", &expected_hash, raw, raw, false, false).unwrap();
     assert!(!write5);
     assert_eq!(status5, OperationStatus::ConflictResolvedSkip);
 }
@@ -715,7 +734,7 @@ fn test_add_progress_bar_and_theme_file_candidates_and_error_handling() {
     // Create theme file at lib/core/theme_data_material.dart
     std::fs::create_dir_all("lib/core").unwrap();
     std::fs::write("lib/core/theme_data_material.dart", "class ThemeData {}").unwrap();
-    std::fs::write("pubspec.yaml", "name: app\n").unwrap();
+    std::fs::write("pubspec.yaml", "name: app\ndependencies:\n").unwrap();
 
     let config_yaml = format!(
         "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\nregistry_url: {}\n",
@@ -723,8 +742,8 @@ fn test_add_progress_bar_and_theme_file_candidates_and_error_handling() {
     );
     std::fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
 
-    // Run with overwrite = true (sets auto_yes = true)
-    assert!(run(vec!["custom".to_string()], false, false, false, true, false).is_ok());
+    // Run with overwrite = true and auto_yes = true (non-TTY pub deps require -y).
+    assert!(run(vec!["custom".to_string()], false, false, false, true, true).is_ok());
 
     // Verify normalized file name just_helper.dart exists in shared_dir
     assert!(std::path::Path::new("lib/widgets/shared/just_helper.dart").exists());
@@ -906,16 +925,19 @@ fn test_add_diff_formatting_and_dry_run_conflicts() {
     // 2. show_diff = true for existing modified file -> calls print_unified_diff
     assert!(run(vec!["widget".to_string()], false, true, false, false, true).is_ok());
 
-    // 3. dry_run = true with conflict -> stats.conflicts += 1
+    // 3. dry_run = true with auto_yes = true and conflict -> skipped (matching real -y)
     assert!(run(vec!["widget".to_string()], true, false, false, false, true).is_ok());
+
+    // 3b. dry_run = true with auto_yes = false and conflict -> reports conflict
+    assert!(run(vec!["widget".to_string()], true, false, false, false, false).is_ok());
 
     // 4. dry_run = true with up-to-date file -> stats.skipped += 1
     let meta_uptodate = import_rewriter::inject_metadata(v1_code, &v1_hash, &v1_hash);
     std::fs::write(&local_file, &meta_uptodate).unwrap();
     assert!(run(vec!["widget".to_string()], true, false, false, false, true).is_ok());
 
-    // 5. pub_deps with missing pubspec.yaml -> triggers warning branch in pubspec_editor
-    assert!(run(vec!["widget".to_string()], false, false, false, false, true).is_ok());
+    // A missing pubspec makes a requested dependency installation fail.
+    assert!(run(vec!["widget".to_string()], false, false, false, false, true).is_err());
 }
 
 #[test]
@@ -995,9 +1017,9 @@ fn test_add_run_summary_output_and_auto_select_all() {
     );
     std::fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
 
-    // Calling run with components = vec![], auto_yes = true, dry_run = false
-    // Triggers auto-select all components + logger::summary output loop!
-    assert!(run(vec![], false, false, false, false, true).is_ok());
+    // Calling run with all = true, auto_yes = true, dry_run = false
+    // triggers logger::summary output loop.
+    assert!(run(vec![], false, false, true, false, true).is_ok());
 }
 
 #[test]
@@ -1153,6 +1175,7 @@ fn test_add_resolve_conflict_matrix() {
         orig_code,
         &meta1,
         true,
+        false,
     )
     .unwrap();
     assert!(!write);
@@ -1166,6 +1189,7 @@ fn test_add_resolve_conflict_matrix() {
         orig_code,
         &meta1,
         true,
+        false,
     )
     .unwrap();
     assert!(!write);
@@ -1182,12 +1206,14 @@ fn test_add_resolve_conflict_matrix() {
         orig_code,
         &meta3,
         true,
+        false,
     )
     .unwrap();
     assert!(write);
     assert_eq!(status, OperationStatus::Overwritten);
 
-    // 4. No metadata present: local file differs from expected_hash -> ConflictResolvedOverwrite (auto_yes=true)
+    // 4. (U2-code-3 / U2-sec-3) No metadata present: local file differs -> SkippedLocalCustomization
+    // when auto_yes=true without --overwrite, matching resolve_conflict_dry.
     std::fs::write(&file_path, "class RawButton {}").unwrap();
     let (write, status) = resolve_conflict(
         &file_path,
@@ -1196,10 +1222,25 @@ fn test_add_resolve_conflict_matrix() {
         orig_code,
         "class RawButton {}",
         true,
+        false,
     )
     .unwrap();
-    assert!(write);
-    assert_eq!(status, OperationStatus::ConflictResolvedOverwrite);
+    assert!(!write);
+    assert_eq!(status, OperationStatus::SkippedLocalCustomization);
+
+    // 4b. With --overwrite=true, differing file without metadata is overwritten.
+    let (write_ow, status_ow) = resolve_conflict(
+        &file_path,
+        "just_button.dart",
+        reg_hash_new,
+        orig_code,
+        "class RawButton {}",
+        false,
+        true,
+    )
+    .unwrap();
+    assert!(write_ow);
+    assert_eq!(status_ow, OperationStatus::ConflictResolvedOverwrite);
 
     // 5. Dry run conflict resolution for existing modified file
     let (write_dry, _conflict_dry, _, status_dry) = resolve_conflict_dry(
@@ -1208,6 +1249,7 @@ fn test_add_resolve_conflict_matrix() {
         reg_hash_old,
         orig_code,
         true,
+        false,
     )
     .unwrap();
     assert!(!write_dry);
@@ -1316,8 +1358,9 @@ fn test_add_run_initialized_all_flags() {
         .is_err()
     );
 
-    // 6. Run add empty names without --all and auto_yes = true
-    assert!(run(vec![], false, false, false, false, true).is_ok());
+    // 6. Run add empty names without --all and auto_yes = true -> usage error (exit code 2)
+    let err = run(vec![], false, false, false, false, true).unwrap_err();
+    assert_eq!(crate::errors::exit_code_for_error(&err), 2);
 }
 
 #[test]
@@ -1350,4 +1393,873 @@ fn test_resolve_dependencies_cycle_detection() {
     let err = res.unwrap_err().to_string();
     assert!(err.contains("dependency cycle detected"));
     assert!(err.contains("a -> b -> c -> a"));
+}
+
+#[test]
+fn test_add_adapts_material_import_to_project() {
+    let _lock = crate::utils::TEST_MUTEX
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+
+    let theme_code = "import 'package:material_ui/material_ui.dart' show ThemeExtension;\nclass JustButtonTheme extends ThemeExtension<JustButtonTheme> {}\n";
+    let theme_hash = sha256_hex(theme_code.as_bytes());
+    std::fs::write(
+        reg_dir.join("components/button/just_button_theme.dart"),
+        theme_code,
+    )
+    .unwrap();
+
+    let index_json = format!(
+        r#"{{
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [
+                {{
+                    "name": "button",
+                    "version": "1.0.0",
+                    "description": "Button",
+                    "category": "primitive",
+                    "internal": false,
+                    "supportedPresets": ["default"],
+                    "registryDependencies": [],
+                    "pubDependencies": {{}},
+                    "files": {{
+                        "default": [
+                            {{
+                                "name": "just_button_theme.dart",
+                                "path": "components/button/just_button_theme.dart",
+                                "checksum": "sha256:{theme_hash}"
+                            }}
+                        ]
+                    }}
+                }}
+            ]
+        }}"#
+    );
+    std::fs::write(reg_dir.join("index.json"), index_json).unwrap();
+
+    let config_yaml = format!(
+        "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+        reg_dir.to_str().unwrap().replace('\\', "/")
+    );
+    std::fs::write(JustUIConfig::CONFIG_FILE_NAME, config_yaml).unwrap();
+
+    // 1. Project on Flutter 3.50 WITHOUT material_ui in pubspec -> rewrites to package:flutter/material.dart
+    std::fs::write(
+        "pubspec.yaml",
+        "name: test_app\nenvironment:\n  flutter: '>=3.50.0'\ndependencies:\n  flutter:\n    sdk: flutter\n",
+    )
+    .unwrap();
+    assert!(run(vec!["button".to_string()], false, false, false, true, true).is_ok());
+    let installed_fallback =
+        std::fs::read_to_string("lib/widgets/button/just_button_theme.dart").unwrap();
+    assert!(
+        installed_fallback.contains("import 'package:flutter/material.dart' show ThemeExtension;")
+    );
+
+    // 2. Project on Flutter 3.50 WITH material_ui in pubspec -> keeps package:material_ui/material_ui.dart
+    std::fs::remove_dir_all("lib/widgets").unwrap();
+    std::fs::write(
+        "pubspec.yaml",
+        "name: test_app\nenvironment:\n  flutter: '>=3.50.0'\ndependencies:\n  flutter:\n    sdk: flutter\n  material_ui: ^1.11.0\n",
+    )
+    .unwrap();
+    assert!(run(vec!["button".to_string()], false, false, false, true, true).is_ok());
+    let installed_material_ui =
+        std::fs::read_to_string("lib/widgets/button/just_button_theme.dart").unwrap();
+    assert!(
+        installed_material_ui
+            .contains("import 'package:material_ui/material_ui.dart' show ThemeExtension;")
+    );
+}
+
+#[test]
+fn test_add_respects_declined_pub_deps_prompt() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    let code = "class JustButton {}\n";
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), code).unwrap();
+
+    let mut pub_deps = std::collections::HashMap::new();
+    pub_deps.insert("some_pkg".to_string(), "^1.0.0".to_string());
+    let index = RegistryIndex {
+        version: "1.0.0".to_string(),
+        presets: vec!["default".to_string()],
+        components: vec![crate::registry::RegistryComponent {
+            name: "button".to_string(),
+            version: "1.0.0".to_string(),
+            description: "Button".to_string(),
+            category: "primitive".to_string(),
+            internal: false,
+            supported_presets: vec!["default".to_string()],
+            registry_dependencies: vec![],
+            pub_dependencies: pub_deps,
+            files: std::collections::HashMap::from([(
+                "default".to_string(),
+                vec![crate::registry::RegistryFile {
+                    name: "just_button.dart".to_string(),
+                    path: "components/button/just_button.dart".to_string(),
+                    checksum: format!("sha256:{}", sha256_hex(code.as_bytes())),
+                }],
+            )]),
+        }],
+    };
+    let original_pubspec = "name: test_app\ndependencies:\n  flutter:\n    sdk: flutter\n";
+    std::fs::write("pubspec.yaml", original_pubspec).unwrap();
+
+    let opts = AddComponentOptions {
+        dirs: InstallDirs {
+            components: "lib/widgets",
+            tokens: "lib/tokens",
+            shared: "lib/widgets/shared",
+        },
+        dry_run: false,
+        show_diff: false,
+        auto_yes: true,
+        pb: None,
+        preset: "default",
+        dart_target: crate::utils::env_resolver::DartTarget::Standard,
+        pub_deps_policy: PubDepsPolicy::Skip,
+    };
+    let client = RegistryClient::new(reg_dir.to_string_lossy().to_string());
+    let mut visited = HashSet::new();
+    let res = add_component_with_options("button", &index, &client, &mut visited, &opts);
+    assert!(res.is_ok());
+    assert_eq!(
+        std::fs::read_to_string("pubspec.yaml").unwrap(),
+        original_pubspec
+    );
+}
+
+#[test]
+fn test_add_overwrite_replaces_modified_meta_file_and_writes_backup() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+
+    let reg_code = "class JustButton {}\n";
+    let reg_hash = sha256_hex(reg_code.as_bytes());
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), reg_code).unwrap();
+
+    let make_index = |hash: &str| {
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "1.0.0",
+                "description": "Button",
+                "category": "primitive",
+                "internal": false,
+                "supportedPresets": ["default"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": format!("sha256:{hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap()
+    };
+    std::fs::write(reg_dir.join("index.json"), make_index(&reg_hash)).unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let local_path = std::path::Path::new("lib/widgets/button/just_button.dart");
+    std::fs::create_dir_all(local_path.parent().unwrap()).unwrap();
+    let modified_same_reg = import_rewriter::inject_metadata(
+        "class LocalCustomButton {}\n",
+        &reg_hash,
+        "1111111111111111111111111111111111111111111111111111111111111111",
+    );
+    std::fs::write(local_path, &modified_same_reg).unwrap();
+
+    // --overwrite alone (auto_yes = false) must overwrite locally modified file and save .bak.
+    assert!(run(vec!["button".to_string()], false, false, false, true, false).is_ok());
+
+    let bak_path = std::path::Path::new("lib/widgets/button/just_button.dart.bak");
+    assert!(bak_path.exists(), "overwrite must create a .bak backup");
+    assert_eq!(
+        std::fs::read_to_string(bak_path).unwrap(),
+        modified_same_reg
+    );
+    let updated = std::fs::read_to_string(local_path).unwrap();
+    assert!(
+        updated.contains("class JustButton {}"),
+        "expected overwritten content, got: {updated}"
+    );
+
+    // Also cover modified file when registry hash changed.
+    std::fs::remove_file(bak_path).unwrap();
+    let modified_old_reg = import_rewriter::inject_metadata(
+        "class LocalOldRegButton {}\n",
+        "2222222222222222222222222222222222222222222222222222222222222222",
+        "3333333333333333333333333333333333333333333333333333333333333333",
+    );
+    std::fs::write(local_path, &modified_old_reg).unwrap();
+    assert!(run(vec!["button".to_string()], false, false, false, true, false).is_ok());
+    assert_eq!(std::fs::read_to_string(bak_path).unwrap(), modified_old_reg);
+    assert!(
+        std::fs::read_to_string(local_path)
+            .unwrap()
+            .contains("class JustButton {}")
+    );
+}
+
+#[test]
+fn test_add_auto_yes_alone_skips_modified_meta_file() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    let reg_code = "class JustButton {}\n";
+    let reg_hash = sha256_hex(reg_code.as_bytes());
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), reg_code).unwrap();
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "1.0.0",
+                "description": "Button",
+                "category": "primitive",
+                "internal": false,
+                "supportedPresets": ["default"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": format!("sha256:{reg_hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let local_path = std::path::Path::new("lib/widgets/button/just_button.dart");
+    std::fs::create_dir_all(local_path.parent().unwrap()).unwrap();
+    let modified = import_rewriter::inject_metadata(
+        "class KeepMyButton {}\n",
+        &reg_hash,
+        "4444444444444444444444444444444444444444444444444444444444444444",
+    );
+    std::fs::write(local_path, &modified).unwrap();
+
+    assert!(run(vec!["button".to_string()], false, false, false, false, true).is_ok());
+    assert_eq!(std::fs::read_to_string(local_path).unwrap(), modified);
+    assert!(!std::path::Path::new("lib/widgets/button/just_button.dart.bak").exists());
+}
+
+#[test]
+fn test_add_auto_yes_or_overwrite_without_components_or_all_exits_2() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    let reg_code = "class JustButton {}\n";
+    let reg_hash = sha256_hex(reg_code.as_bytes());
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), reg_code).unwrap();
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "1.0.0",
+                "description": "Button",
+                "category": "primitive",
+                "internal": false,
+                "supportedPresets": ["default"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": format!("sha256:{reg_hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let err_yes = run(vec![], false, false, false, false, true)
+        .expect_err("add -y without components or --all must fail");
+    assert_eq!(crate::errors::exit_code_for_error(&err_yes), 2);
+
+    let err_overwrite = run(vec![], false, false, false, true, false)
+        .expect_err("add --overwrite without components or --all must fail");
+    assert_eq!(crate::errors::exit_code_for_error(&err_overwrite), 2);
+
+    assert!(!std::path::Path::new("lib/widgets/button/just_button.dart").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn test_add_overwrite_rejects_symlink_backup_target() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let project_dir = temp_dir.path().join("project");
+    let outside_dir = temp_dir.path().join("outside");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    std::fs::create_dir_all(&outside_dir).unwrap();
+    let _guard = set_dir(&project_dir);
+
+    let reg_dir = project_dir.join("registry");
+    std::fs::create_dir_all(reg_dir.join("components/button")).unwrap();
+    let reg_code = "class JustButton {}\n";
+    let reg_hash = sha256_hex(reg_code.as_bytes());
+    std::fs::write(reg_dir.join("components/button/just_button.dart"), reg_code).unwrap();
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "1.0.0",
+                "description": "Button",
+                "category": "primitive",
+                "internal": false,
+                "supportedPresets": ["default"],
+                "registryDependencies": [],
+                "pubDependencies": {},
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "components/button/just_button.dart",
+                        "checksum": format!("sha256:{reg_hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\ndart_target: standard\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let local_path = std::path::Path::new("lib/widgets/button/just_button.dart");
+    std::fs::create_dir_all(local_path.parent().unwrap()).unwrap();
+    let modified = import_rewriter::inject_metadata(
+        "class KeepOriginal {}\n",
+        &reg_hash,
+        "5555555555555555555555555555555555555555555555555555555555555555",
+    );
+    std::fs::write(local_path, &modified).unwrap();
+
+    let outside_file = outside_dir.join("secret.txt");
+    std::fs::write(&outside_file, "do not overwrite").unwrap();
+    std::os::unix::fs::symlink(&outside_file, "lib/widgets/button/just_button.dart.bak").unwrap();
+
+    let err = run(vec!["button".to_string()], false, false, false, true, false)
+        .expect_err("overwrite must refuse symlink .bak destination");
+    assert!(
+        err.to_string().to_ascii_lowercase().contains("symlink")
+            || format!("{err:#}").to_ascii_lowercase().contains("symlink"),
+        "unexpected error: {err:#}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&outside_file).unwrap(),
+        "do not overwrite"
+    );
+    assert_eq!(std::fs::read_to_string(local_path).unwrap(), modified);
+}
+
+#[test]
+fn test_add_details_respects_no_color_and_new_file_header_is_english() {
+    let _lock = crate::utils::lock_test_mutex();
+    logger::init(false, 0, true);
+    let details = vec![
+        OperationDetail {
+            file_name: "just_button.dart".to_string(),
+            status: OperationStatus::Copied,
+            path: "lib/widgets/button/just_button.dart".to_string(),
+        },
+        OperationDetail {
+            file_name: "just_card.dart".to_string(),
+            status: OperationStatus::UpToDate,
+            path: "lib/widgets/card/just_card.dart".to_string(),
+        },
+    ];
+    let lines = format_add_detail_lines(&details);
+    for line in &lines {
+        assert!(
+            !line.contains("\x1B["),
+            "expected no ANSI escapes when --no-color is enabled, got: {line:?}"
+        );
+    }
+    assert!(lines.iter().any(|l| l.contains("1 file(s) added/updated:")));
+    assert!(lines.iter().any(|l| l.contains("1 file(s) skipped:")));
+
+    assert_eq!(
+        format_new_file_header("just_button.dart"),
+        "[registry] just_button.dart (new file)"
+    );
+}
+
+#[test]
+fn test_load_add_config_rejects_invalid_yaml_and_unsupported_version() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    std::fs::write(JustUIConfig::CONFIG_FILE_NAME, "bad: [yaml:").unwrap();
+    let err = load_add_config().unwrap_err();
+    assert!(err.chain().any(|cause| matches!(
+        cause.downcast_ref::<crate::errors::ConfigError>(),
+        Some(crate::errors::ConfigError::Yaml { .. })
+    )));
+
+    std::fs::write(JustUIConfig::CONFIG_FILE_NAME, "version: 2\n").unwrap();
+    let err = load_add_config().unwrap_err();
+    assert!(err.chain().any(|cause| matches!(
+        cause.downcast_ref::<crate::errors::ConfigError>(),
+        Some(crate::errors::ConfigError::UnsupportedVersion {
+            found: 2,
+            max_supported: 1
+        })
+    )));
+}
+
+#[test]
+fn test_is_dir_nested_uses_path_components() {
+    assert!(is_dir_nested("lib/widgets", "lib/widgets/shared"));
+    assert!(is_dir_nested("./lib/widgets", "lib/widgets/shared"));
+    assert!(!is_dir_nested("lib/widgets", "lib/widgets_extra/shared"));
+    assert!(!is_dir_nested("lib/widgets", "lib/widgets/../other/shared"));
+}
+
+#[test]
+fn test_confirm_missing_pub_deps_fails_on_invalid_or_unreadable_pubspec() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let index = RegistryIndex {
+        version: "1.0.0".to_string(),
+        presets: vec!["default".to_string()],
+        components: vec![],
+    };
+
+    std::fs::write("pubspec.yaml", "name: [broken").unwrap();
+    let err = confirm_missing_pub_deps(&[], &index, true).unwrap_err();
+    assert!(format!("{err:#}").contains("parsing"), "{err:#}");
+
+    std::fs::remove_file("pubspec.yaml").unwrap();
+    std::fs::create_dir("pubspec.yaml").unwrap();
+    let err = confirm_missing_pub_deps(&[], &index, true).unwrap_err();
+    assert!(format!("{err:#}").contains("reading"), "{err:#}");
+}
+
+#[test]
+fn test_resolve_meta_conflict_post_dart_format_is_up_to_date() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let target = temp_dir.path().join("just_messy.dart");
+
+    let unformatted = "class Messy{final int a;Messy(this.a,this.a);}\n";
+    let formatted = "class Messy {\n  final int a;\n  Messy(this.a, this.a);\n}\n";
+    let reg_hash = sha256_hex(unformatted.as_bytes());
+    let local_hash = sha256_hex(formatted.as_bytes());
+    let on_disk = import_rewriter::inject_metadata(formatted, &reg_hash, &local_hash);
+    std::fs::write(&target, &on_disk).unwrap();
+
+    let (should_write, status) = resolve_conflict(
+        &target,
+        "just_messy.dart",
+        &reg_hash,
+        unformatted,
+        &on_disk,
+        true,
+        false,
+    )
+    .unwrap();
+    assert!(!should_write);
+    assert_eq!(status, OperationStatus::UpToDate);
+
+    let (dry_write, dry_conflict, _, dry_status) = resolve_conflict_dry(
+        &target,
+        "just_messy.dart",
+        &reg_hash,
+        unformatted,
+        true,
+        false,
+    )
+    .unwrap();
+    assert!(!dry_write);
+    assert!(!dry_conflict);
+    assert_eq!(dry_status, OperationStatus::UpToDate);
+}
+
+#[test]
+fn test_dry_run_auto_yes_skips_tracked_conflict() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let target = temp_dir.path().join("just_button.dart");
+
+    let old_reg = "1".repeat(64);
+    let new_reg = "2".repeat(64);
+    let on_disk =
+        import_rewriter::inject_metadata("class LocalMod {}\n", &old_reg, &"3".repeat(64));
+    std::fs::write(&target, &on_disk).unwrap();
+
+    let (dry_write, dry_conflict, _, dry_status) = resolve_conflict_dry(
+        &target,
+        "just_button.dart",
+        &new_reg,
+        "class Upstream {}\n",
+        true,
+        false,
+    )
+    .unwrap();
+    assert!(!dry_write);
+    assert!(!dry_conflict);
+    assert_eq!(dry_status, OperationStatus::ConflictResolvedSkip);
+
+    let (interactive_write, interactive_conflict, _, _) = resolve_conflict_dry(
+        &target,
+        "just_button.dart",
+        &new_reg,
+        "class Upstream {}\n",
+        false,
+        false,
+    )
+    .unwrap();
+    assert!(interactive_write);
+    assert!(interactive_conflict);
+}
+
+#[test]
+fn test_add_unmodified_update_creates_backup() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(&reg_dir).unwrap();
+    let v2 = "class ButtonV2 {}\n";
+    let v2_hash = sha256_hex(v2.as_bytes());
+    std::fs::write(reg_dir.join("just_button.dart"), v2).unwrap();
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "button",
+                "version": "2.0.0",
+                "files": {
+                    "default": [{
+                        "name": "just_button.dart",
+                        "path": "just_button.dart",
+                        "checksum": format!("sha256:{v2_hash}")
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let v1 = "class ButtonV1 {}\n";
+    let v1_hash = sha256_hex(v1.as_bytes());
+    let local_path = std::path::Path::new("lib/widgets/button/just_button.dart");
+    std::fs::create_dir_all(local_path.parent().unwrap()).unwrap();
+    let original = import_rewriter::inject_metadata(v1, &v1_hash, &v1_hash);
+    std::fs::write(local_path, &original).unwrap();
+
+    // overwrite = false, auto_yes = true -> unmodified update still writes .bak.
+    assert!(run(vec!["button".to_string()], false, false, false, false, true).is_ok());
+    let bak = std::path::Path::new("lib/widgets/button/just_button.dart.bak");
+    assert!(bak.exists(), "unmodified update must create .bak");
+    assert_eq!(std::fs::read_to_string(bak).unwrap(), original);
+    assert!(
+        std::fs::read_to_string(local_path)
+            .unwrap()
+            .contains("ButtonV2")
+    );
+}
+
+#[test]
+fn test_install_pub_dependencies_preserves_original_backup_for_multiple_deps() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let original_pubspec = "name: test_app\ndependencies:\n  flutter:\n    sdk: flutter\n";
+    std::fs::write("pubspec.yaml", original_pubspec).unwrap();
+
+    let mut deps = std::collections::HashMap::new();
+    deps.insert("pkg_a".to_string(), "^1.0.0".to_string());
+    deps.insert("pkg_b".to_string(), "^2.0.0".to_string());
+    install_pub_dependencies(&deps).unwrap();
+
+    let updated = std::fs::read_to_string("pubspec.yaml").unwrap();
+    assert!(updated.contains("pkg_a"), "{updated}");
+    assert!(updated.contains("pkg_b"), "{updated}");
+    assert_eq!(
+        std::fs::read_to_string("pubspec.yaml.bak").unwrap(),
+        original_pubspec,
+        "pubspec.yaml.bak must preserve pre-command content when adding 2+ deps"
+    );
+}
+
+#[test]
+fn test_add_checksum_mismatch_returns_cli_integrity_error() {
+    let _lock = crate::utils::lock_test_mutex();
+    let _trust = crate::utils::trust_store::TestTrustGuard::new();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(&reg_dir).unwrap();
+    std::fs::write(reg_dir.join("bad.dart"), "class Tampered {}\n").unwrap();
+    std::fs::write(
+        reg_dir.join("index.json"),
+        serde_json::to_string(&serde_json::json!({
+            "version": "1.0.0",
+            "presets": ["default"],
+            "components": [{
+                "name": "bad",
+                "version": "1.0.0",
+                "files": {
+                    "default": [{
+                        "name": "bad.dart",
+                        "path": "bad.dart",
+                        "checksum": format!("sha256:{}", "a".repeat(64))
+                    }]
+                }
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::write("pubspec.yaml", "name: test_app\n").unwrap();
+    std::fs::write(
+        JustUIConfig::CONFIG_FILE_NAME,
+        format!(
+            "components_dir: lib/widgets\nshared_dir: lib/widgets/shared\ntokens_dir: lib/tokens\nregistry_url: {}\n",
+            reg_dir.display()
+        ),
+    )
+    .unwrap();
+
+    let err = run(vec!["bad".to_string()], false, false, false, false, true).unwrap_err();
+    assert_eq!(crate::errors::exit_code_for_error(&err), 4, "{err:#}");
+    assert!(
+        err.chain().any(|c| matches!(
+            c.downcast_ref::<crate::errors::CliError>(),
+            Some(crate::errors::CliError::Integrity { .. })
+        )),
+        "expected CliError::Integrity, got: {err:#}"
+    );
+}
+
+#[test]
+fn test_download_component_files_works_in_current_thread_tokio_runtime() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(&reg_dir).unwrap();
+    std::fs::write(reg_dir.join("a.dart"), "class A {}\n").unwrap();
+    let client = RegistryClient::new(reg_dir.to_string_lossy().to_string());
+    let files = vec![crate::registry::RegistryFile {
+        name: "a.dart".to_string(),
+        path: "a.dart".to_string(),
+        checksum: format!("sha256:{}", sha256_hex(b"class A {}\n")),
+    }];
+
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let fetched = rt.block_on(async { download_component_files(&client, &files) });
+    assert_eq!(fetched.unwrap(), vec!["class A {}\n".to_string()]);
+}
+
+#[test]
+fn test_execute_add_batch_reports_succeeded_and_failed_components() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    let reg_dir = temp_dir.path().join("registry");
+    std::fs::create_dir_all(&reg_dir).unwrap();
+    let good_code = "class Good {}\n";
+    let good_hash = sha256_hex(good_code.as_bytes());
+    std::fs::write(reg_dir.join("good.dart"), good_code).unwrap();
+    std::fs::write(reg_dir.join("bad.dart"), "class Bad {}\n").unwrap();
+    let index: RegistryIndex = serde_json::from_value(serde_json::json!({
+        "version": "1.0.0",
+        "presets": ["default"],
+        "components": [
+            {
+                "name": "good",
+                "version": "1.0.0",
+                "files": { "default": [{ "name": "good.dart", "path": "good.dart", "checksum": format!("sha256:{good_hash}") }] }
+            },
+            {
+                "name": "bad",
+                "version": "1.0.0",
+                "files": { "default": [{ "name": "bad.dart", "path": "bad.dart", "checksum": format!("sha256:{}", "0".repeat(64)) }] }
+            }
+        ]
+    }))
+    .unwrap();
+    let client = RegistryClient::new(reg_dir.to_string_lossy().to_string());
+    let config = JustUIConfig::default();
+    let opts = AddComponentOptions {
+        dirs: InstallDirs {
+            components: "lib/widgets",
+            tokens: "lib/tokens",
+            shared: "lib/widgets/shared",
+        },
+        dry_run: false,
+        show_diff: false,
+        auto_yes: true,
+        pb: None,
+        preset: "default",
+        dart_target: crate::utils::env_resolver::DartTarget::Standard,
+        pub_deps_policy: PubDepsPolicy::Skip,
+    };
+    let err = execute_add_batch(
+        &["good".to_string(), "bad".to_string()],
+        &index,
+        &client,
+        &config,
+        None,
+        &opts,
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(crate::errors::exit_code_for_error(&err), 4, "{err:#}");
+    let msg = format!("{err:#}");
+    assert!(msg.contains("good") && msg.contains("bad"), "{msg}");
+}
+
+#[test]
+fn test_maybe_register_theme_extension_propagates_read_error_and_uses_target_dir() {
+    let _lock = crate::utils::lock_test_mutex();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let _guard = set_dir(temp_dir.path());
+
+    // 1. Read error on directory at target_path must propagate.
+    std::fs::create_dir_all("lib/tokens/bad_theme.dart").unwrap();
+    let err = maybe_register_theme_extension(
+        std::path::Path::new("lib/tokens/bad_theme.dart"),
+        "class FallbackTheme extends ThemeExtension<FallbackTheme> {}",
+        "lib/tokens",
+        "lib/tokens",
+        "my_app",
+        "bad_theme.dart",
+        false,
+    )
+    .unwrap_err();
+    assert!(format!("{err:#}").contains("reading theme file"), "{err:#}");
+
+    // 2. Token component registers URI derived from target_dir and theme file in tokens_dir.
+    std::fs::create_dir_all("lib/tokens/theme").unwrap();
+    let material_file = std::path::Path::new("lib/tokens/theme/theme_data_material.dart");
+    std::fs::write(material_file, "// CLI:REGISTER_EXTENSIONS\n").unwrap();
+    let theme_path = std::path::Path::new("lib/tokens/just_token_theme.dart");
+    let theme_src = "class JustTokenTheme extends ThemeExtension<JustTokenTheme> {}\n";
+    std::fs::write(theme_path, theme_src).unwrap();
+
+    maybe_register_theme_extension(
+        theme_path,
+        theme_src,
+        "lib/tokens",
+        "lib/tokens",
+        "my_app",
+        "just_token_theme.dart",
+        false,
+    )
+    .unwrap();
+    let registered = std::fs::read_to_string(material_file).unwrap();
+    assert!(
+        registered.contains("package:my_app/tokens/just_token_theme.dart"),
+        "{registered}"
+    );
+    assert!(
+        registered.contains("JustTokenTheme.defaults"),
+        "{registered}"
+    );
 }

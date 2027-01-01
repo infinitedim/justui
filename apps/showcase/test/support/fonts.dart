@@ -11,7 +11,7 @@ const Map<String, List<String>> bridgeFontFiles = <String, List<String>>{
     'PlusJakartaSans-SemiBold.ttf',
     'PlusJakartaSans-Bold.ttf',
   ],
-  'IBMPlexMono': <String>['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf'],
+  'IBMPlexMono': <String>['IBMPlexMono-Regular.ttf'],
   'Roboto': <String>['PlusJakartaSans-Regular.ttf'],
 };
 

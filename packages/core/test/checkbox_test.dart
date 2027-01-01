@@ -1,6 +1,6 @@
 import 'dart:ui' show CheckedState, Tristate;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/src/semantics/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -344,6 +344,104 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(JustCheckbox), findsOneWidget);
     });
+
+    testWidgets('Does not overwrite caller-supplied FocusNode.onKeyEvent', (
+      WidgetTester tester,
+    ) async {
+      bool callerSawKey = false;
+      bool? value = false;
+      KeyEventResult callerHandler(FocusNode node, KeyEvent event) {
+        callerSawKey = true;
+        return .ignored;
+      }
+
+      final FocusNode externalNode = FocusNode(onKeyEvent: callerHandler);
+      addTearDown(externalNode.dispose);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          JustCheckbox(
+            value: value,
+            focusNode: externalNode,
+            onChanged: (bool? v) => value = v,
+          ),
+        ),
+      );
+
+      expect(externalNode.onKeyEvent, same(callerHandler));
+      externalNode.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(callerSawKey, isTrue);
+      expect(value, isTrue);
+    });
+
+    testWidgets(
+      'Labelled checkbox merges semantics without hardcoded Checkbox label',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildTestApp(
+              JustCheckbox(
+                value: true,
+                label: const Text('Accept terms'),
+                onChanged: (_) {},
+              ),
+            ),
+          );
+          final List<SemanticsData> nodes = <SemanticsData>[];
+          bool visit(SemanticsNode node) {
+            nodes.add(node.getSemanticsData());
+            node.visitChildren(visit);
+            return true;
+          }
+
+          visit(tester.getSemantics(find.byType(JustCheckbox)));
+          final Iterable<SemanticsData> tappable = nodes.where(
+            (SemanticsData d) => d.hasAction(SemanticsAction.tap),
+          );
+          expect(tappable, hasLength(1));
+          expect(tappable.single.label, equals('Accept terms'));
+          expect(
+            nodes.map((SemanticsData d) => d.label),
+            isNot(contains('Checkbox')),
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'onChanged null dims opacity to 0.5 and long label avoids overflow',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            const MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: SizedBox(
+                width: 180,
+                child: JustCheckbox(
+                  value: false,
+                  label: Text('Very long checkbox label wrapping safely'),
+                  onChanged: null,
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final Opacity op = tester.widget<Opacity>(
+          find.descendant(
+            of: find.byType(JustCheckbox),
+            matching: find.byType(Opacity),
+          ),
+        );
+        expect(op.opacity, equals(0.5));
+      },
+    );
   });
 
   group('JustCheckbox - Neobrutalism Preset & Theming', () {

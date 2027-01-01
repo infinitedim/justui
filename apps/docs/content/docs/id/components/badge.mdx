@@ -3,13 +3,23 @@ title: Badge
 description: Lencana visual kecil untuk indikasi status, pelabelan kategori, atau penumpukan titik pemberitahuan.
 ---
 
-# Badge
+## Tambahkan ke proyek
 
-Komponen `JustBadge` adalah lencana visual kecil yang digunakan untuk menyoroti status, memberikan tag kategori, atau menampilkan indikator pemberitahuan. Komponen ini dirancang fleksibel, mendukung berbagai variasi warna status, mode garis luar, hingga animasi denyut pendaran (_pulsing halo_).
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add badge
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada badge dan kode Dart.
+
+<ComponentPlayground slug="badge" lang="id" />
 
 ## Deskripsi
+
+Komponen `JustBadge` adalah lencana visual kecil yang digunakan untuk menyoroti status, memberikan tag kategori, atau menampilkan indikator pemberitahuan. Komponen ini dirancang fleksibel, mendukung berbagai variasi warna status, mode garis luar, hingga animasi denyut pendaran (_pulsing halo_).
 
 - **`JustBadge`**: Lencana standar yang menampilkan label teks ringkas, ikon tambahan, dan opsional tombol tutup (_dismiss_) untuk menghapus tag.
 - **`JustBadge.dot`**: Varian ringkas tanpa teks yang berfungsi sebagai indikator titik status (seperti indikator online/offline atau pemberitahuan belum dibaca).
@@ -24,33 +34,35 @@ Komponen `JustBadge` adalah lencana visual kecil yang digunakan untuk menyoroti 
 Contoh penggunaan dasar `JustBadge` dengan berbagai warna status dan varian gaya:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/badge/just_badge.dart';
 
 Widget buildBasicBadges(BuildContext context) {
   return Row(
     spacing: context.justSpacing.sm,
     children: [
-      // Varian Solid (Warna Penuh)
+      // Solid Variant (Full Color)
       JustBadge(
-        label: 'Terbaru',
-        color: JustBadgeColor.primary,
-        variant: JustBadgeVariant.solid,
+        label: 'New',
+        color: .primary,
+        variant: .solid,
       ),
 
-      // Varian Soft (Warna Transparan Lembut)
+      // Soft Variant (Soft Transparent Color)
       JustBadge(
-        label: 'Berhasil',
-        color: JustBadgeColor.success,
-        variant: JustBadgeVariant.soft,
-        leading: const Icon(Icons.check, size: 12),
+        label: 'Success',
+        color: .success,
+        variant: .soft,
+        leading: const Icon(Icons.check, size: 12.0),
       ),
 
-      // Varian Outline
+      // Outline Variant
       JustBadge(
         label: 'Draft',
-        color: JustBadgeColor.neutral,
-        variant: JustBadgeVariant.outline,
+        color: .neutral,
+        variant: .outline,
       ),
     ],
   );
@@ -62,8 +74,10 @@ Widget buildBasicBadges(BuildContext context) {
 Contoh penggunaan lanjutan yang menunjukkan fitur dismissible, titik pemberitahuan berdenyut (_pulse_), dan penumpukan overlay pada ikon:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/badge/just_badge.dart';
 
 class BadgeAdvancedDemo extends StatefulWidget {
   const BadgeAdvancedDemo({super.key});
@@ -80,12 +94,12 @@ class _BadgeAdvancedDemoState extends State<BadgeAdvancedDemo> {
     return Column(
       spacing: context.justSpacing.md,
       children: [
-        // Badge dengan Tombol Hapus (Dismissible)
+        // Badge with Dismiss Button
         if (_showTag)
           JustBadge(
-            label: 'Filter Aktif',
-            color: JustBadgeColor.info,
-            variant: JustBadgeVariant.soft,
+            label: 'Active Filter',
+            color: .info,
+            variant: .soft,
             onDismiss: () {
               setState(() {
                 _showTag = false;
@@ -93,13 +107,13 @@ class _BadgeAdvancedDemoState extends State<BadgeAdvancedDemo> {
             },
           ),
 
-        // Penumpukan Indikator Pemberitahuan pada Ikon (Overlay)
+        // Notification Indicator Stacked on Icon (Overlay)
         JustBadge.overlay(
           badge: const JustBadge.dot(
-            color: JustBadgeColor.error,
-            pulse: true, // Animasi pendaran halo aktif
+            color: .error,
+            pulse: true, // Pulsing halo animation active
           ),
-          child: const Icon(Icons.notifications, size: 32),
+          child: const Icon(Icons.notifications, size: 32.0),
         ),
       ],
     );

@@ -1,126 +1,282 @@
-#![expect(
-    clippy::format_push_string,
-    clippy::items_after_statements,
-    clippy::manual_let_else,
-    clippy::missing_panics_doc,
-    clippy::too_many_lines,
-    clippy::unwrap_used,
-    reason = "legacy: fix when touched"
-)]
+//! Dart constructor transpiler converting between conventional and primary-constructor syntax.
+//!
+//! # Invariants
+//! - Only converts classes whose shape is unambiguously supported; all other code is returned unchanged.
+//! - Uses a shared Dart-aware scanner so comments, raw strings, triple-quoted strings, escapes,
+//!   and `${...}` interpolations are never mistaken for code delimiters.
 
 use regex::Regex;
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::cmp::Ordering;
+use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
+use std::sync::LazyLock;
 
 use crate::utils::env_resolver::DartTarget;
 use crate::utils::logger;
 
-fn field_regex() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(
-            r"(?m)(?:^|\n)([ \t]*(?:///.*?\r?\n[ \t]*)*(?:@\w+\s+)*)final\s+([^;{}=]+?)\s+([a-zA-Z0-9_]+)\s*(?:=\s*([^;{}]+?))?\s*;",
-        )
-        .unwrap()
-    })
+static FIELD_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?m)(?:^|\n)([ \t]*(?:(?:///[^\r\n]*\r?\n|@[A-Za-z_][A-Za-z0-9_.]*(?:\([^;\r\n()]*\))?[ \t]*(?:\r?\n|[ \t]+))[ \t]*)*)final\s+([^;{}=]+?)\s+([a-zA-Z0-9_]+)\s*(?:=\s*([^;{}]+?))?\s*;",
+    )
+    .expect("invariant: field regex is valid")
+});
+
+static CLASS_HEADER_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?m)^([ \t]*)((?:(?:abstract|sealed|base|interface|final|mixin)\s+)*)class\s+(const\s+)?([A-Za-z_][A-Za-z0-9_]*)",
+    )
+    .expect("invariant: class header regex is valid")
+});
+
+static NEW_CTOR_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?m)^([ \t]*)((?:(?:const|factory|external)[ \t]+)*)new\b[ \t]*([A-Za-z_][A-Za-z0-9_]*)?[ \t]*\(",
+    )
+    .expect("invariant: new constructor regex is valid")
+});
+
+pub(crate) fn is_dart_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
 }
 
-/// Finds the index of the matching closing brace `}` for the opening brace at `open_brace_idx`.
-/// Skips braces inside single-line comments, block comments, and string literals.
-fn find_matching_brace(code: &str, open_brace_idx: usize) -> Option<usize> {
-    find_matching_delimiter(code, open_brace_idx, b'{', b'}')
+fn match_quote_delim(bytes: &[u8], i: usize) -> Option<(&'static [u8], bool)> {
+    let rest = bytes.get(i..)?;
+    if rest.starts_with(b"'''") {
+        Some((b"'''", true))
+    } else if rest.starts_with(b"\"\"\"") {
+        Some((b"\"\"\"", true))
+    } else if rest.starts_with(b"'") {
+        Some((b"'", false))
+    } else if rest.starts_with(b"\"") {
+        Some((b"\"", false))
+    } else {
+        None
+    }
 }
 
-/// Finds the index of the delimiter closing the one at `open_idx`, skipping
-/// comments and string literals.
-fn find_matching_delimiter(code: &str, open_idx: usize, open: u8, close: u8) -> Option<usize> {
-    let open_brace_idx = open_idx;
-    let bytes = code.as_bytes();
-    let mut depth = 0;
-    let mut i = open_brace_idx;
-    let len = bytes.len();
+fn skip_line_comment(bytes: &[u8], start: usize) -> usize {
+    let mut j = start + 2;
+    while j < bytes.len() && bytes[j] != b'\n' {
+        j += 1;
+    }
+    j
+}
 
-    while i < len {
-        match bytes[i] {
-            b'/' if i + 1 < len && bytes[i + 1] == b'/' => {
-                i += 2;
-                while i < len && bytes[i] != b'\n' {
-                    i += 1;
-                }
-            }
-            b'/' if i + 1 < len && bytes[i + 1] == b'*' => {
-                i += 2;
-                while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                    i += 1;
-                }
-                if i + 1 < len {
-                    i += 2;
-                }
-            }
-            b'\'' | b'"' => {
-                let quote = bytes[i];
-                let is_triple = i + 2 < len && bytes[i + 1] == quote && bytes[i + 2] == quote;
-                if is_triple {
-                    i += 3;
-                    while i + 2 < len
-                        && !(bytes[i] == quote && bytes[i + 1] == quote && bytes[i + 2] == quote)
-                    {
-                        if bytes[i] == b'\\' {
-                            i += 2;
-                        } else {
-                            i += 1;
-                        }
-                    }
-                    if i + 2 < len {
-                        i += 3;
-                    }
-                } else {
-                    i += 1;
-                    while i < len && bytes[i] != quote && bytes[i] != b'\n' {
-                        if bytes[i] == b'\\' {
-                            i += 2;
-                        } else {
-                            i += 1;
-                        }
-                    }
-                    if i < len && bytes[i] == quote {
-                        i += 1;
-                    }
-                }
-            }
-            b if b == open => {
-                depth += 1;
-                i += 1;
-            }
-            b if b == close => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(i);
-                }
-                i += 1;
-            }
-            _ => {
-                i += 1;
-            }
+fn skip_block_comment(bytes: &[u8], start: usize) -> usize {
+    let mut depth = 1usize;
+    let mut j = start + 2;
+    while j + 1 < bytes.len() && depth > 0 {
+        if bytes[j] == b'/' && bytes[j + 1] == b'*' {
+            depth += 1;
+            j += 2;
+        } else if bytes[j] == b'*' && bytes[j + 1] == b'/' {
+            depth -= 1;
+            j += 2;
+        } else {
+            j += 1;
         }
+    }
+    if depth == 0 { j } else { bytes.len() }
+}
+
+fn skip_raw_string(bytes: &[u8], start: usize, delim: &[u8], is_triple: bool) -> usize {
+    let mut j = start + delim.len();
+    while j < bytes.len() {
+        if bytes[j..].starts_with(delim) {
+            return j + delim.len();
+        }
+        if !is_triple && bytes[j] == b'\n' {
+            return j;
+        }
+        j += 1;
+    }
+    bytes.len()
+}
+
+struct StringFrame {
+    delim: &'static [u8],
+    is_triple: bool,
+    in_interp: bool,
+    brace_depth: usize,
+}
+
+fn is_raw_string_start(bytes: &[u8], i: usize) -> bool {
+    bytes.get(i) == Some(&b'r')
+        && (i == 0 || !is_dart_ident_byte(bytes[i - 1]))
+        && matches!(bytes.get(i + 1), Some(b'\'' | b'"'))
+}
+
+fn skip_dart_string_with_interp(
+    bytes: &[u8],
+    start: usize,
+    delim: &'static [u8],
+    is_triple: bool,
+) -> usize {
+    let mut stack = vec![StringFrame {
+        delim,
+        is_triple,
+        in_interp: false,
+        brace_depth: 0,
+    }];
+    let mut j = start + delim.len();
+
+    while j < bytes.len() && !stack.is_empty() {
+        let Some(frame) = stack.last_mut() else {
+            break;
+        };
+        if !frame.in_interp {
+            if bytes[j] == b'\\' {
+                j = (j + 2).min(bytes.len());
+            } else if bytes[j] == b'$' && bytes.get(j + 1) == Some(&b'{') {
+                frame.in_interp = true;
+                frame.brace_depth = 1;
+                j += 2;
+            } else if bytes[j..].starts_with(frame.delim) {
+                j += frame.delim.len();
+                stack.pop();
+            } else if !frame.is_triple && bytes[j] == b'\n' {
+                stack.pop();
+            } else {
+                j += 1;
+            }
+            continue;
+        }
+
+        if bytes[j..].starts_with(b"//") {
+            j = skip_line_comment(bytes, j);
+        } else if bytes[j..].starts_with(b"/*") {
+            j = skip_block_comment(bytes, j);
+        } else if is_raw_string_start(bytes, j)
+            && let Some((d, triple)) = match_quote_delim(bytes, j + 1)
+        {
+            j = skip_raw_string(bytes, j + 1, d, triple);
+        } else if let Some((d, triple)) = match_quote_delim(bytes, j) {
+            j += d.len();
+            stack.push(StringFrame {
+                delim: d,
+                is_triple: triple,
+                in_interp: false,
+                brace_depth: 0,
+            });
+        } else if bytes[j] == b'{' {
+            frame.brace_depth += 1;
+            j += 1;
+        } else if bytes[j] == b'}' {
+            frame.brace_depth -= 1;
+            j += 1;
+            if frame.brace_depth == 0 {
+                frame.in_interp = false;
+            }
+        } else {
+            j += 1;
+        }
+    }
+
+    j
+}
+
+/// Advances past a Dart comment or string literal starting at byte offset `i`.
+///
+/// Handles `//` line comments, nested `/* ... */` block comments, raw strings,
+/// single/double and triple-quoted strings, escapes, and `${...}` interpolations.
+pub(crate) fn advance_dart_non_code(bytes: &[u8], i: usize) -> Option<usize> {
+    let rest = bytes.get(i..)?;
+    if rest.starts_with(b"//") {
+        return Some(skip_line_comment(bytes, i));
+    }
+    if rest.starts_with(b"/*") {
+        return Some(skip_block_comment(bytes, i));
+    }
+    if is_raw_string_start(bytes, i)
+        && let Some((delim, is_triple)) = match_quote_delim(bytes, i + 1)
+    {
+        return Some(skip_raw_string(bytes, i + 1, delim, is_triple));
+    }
+    if let Some((delim, is_triple)) = match_quote_delim(bytes, i) {
+        return Some(skip_dart_string_with_interp(bytes, i, delim, is_triple));
     }
     None
 }
 
-/// Finds the index of the matching closing angle bracket `>` for the opening `<` at `open_angle_idx`.
-/// Skips angle brackets inside comments and string literals.
+/// Collects sorted, non-overlapping byte ranges for all comments and string literals.
+pub(crate) fn scan_non_code_ranges(code: &str) -> Vec<(usize, usize)> {
+    let bytes = code.as_bytes();
+    let mut ranges = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_dart_non_code(bytes, i) {
+            ranges.push((i, next_i));
+            i = next_i.max(i + 1);
+        } else {
+            i += 1;
+        }
+    }
+    ranges
+}
+
+pub(crate) fn in_non_code(ranges: &[(usize, usize)], offset: usize) -> bool {
+    ranges
+        .binary_search_by(|&(start, end)| {
+            if offset < start {
+                Ordering::Greater
+            } else if offset >= end {
+                Ordering::Less
+            } else {
+                Ordering::Equal
+            }
+        })
+        .is_ok()
+}
+
+fn find_matching_brace(code: &str, open_brace_idx: usize) -> Option<usize> {
+    find_matching_delimiter(code, open_brace_idx, b'{', b'}')
+}
+
+fn find_matching_delimiter(code: &str, open_idx: usize, open: u8, close: u8) -> Option<usize> {
+    let bytes = code.as_bytes();
+    if bytes.get(open_idx) != Some(&open) {
+        return None;
+    }
+    let mut depth = 0usize;
+    let mut i = open_idx;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_dart_non_code(bytes, i) {
+            i = next_i;
+            continue;
+        }
+        let b = bytes[i];
+        if b == open {
+            depth += 1;
+        } else if b == close {
+            depth -= 1;
+            if depth == 0 {
+                return Some(i);
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
 fn find_matching_angle(code: &str, open_angle_idx: usize) -> Option<usize> {
     let bytes = code.as_bytes();
-    let len = bytes.len();
-    let mut depth = 0;
+    if bytes.get(open_angle_idx) != Some(&b'<') {
+        return None;
+    }
+    let mut depth = 0usize;
     let mut i = open_angle_idx;
-
-    while i < len {
+    while i < bytes.len() {
+        if let Some(next_i) = advance_dart_non_code(bytes, i) {
+            i = next_i;
+            continue;
+        }
         match bytes[i] {
+            b'<' if matches!(bytes.get(i + 1), Some(b'=' | b'<')) => i += 2,
             b'<' => {
                 depth += 1;
                 i += 1;
             }
+            b'>' if i > 0 && bytes[i - 1] == b'=' => i += 1,
             b'>' => {
                 depth -= 1;
                 if depth == 0 {
@@ -128,97 +284,103 @@ fn find_matching_angle(code: &str, open_angle_idx: usize) -> Option<usize> {
                 }
                 i += 1;
             }
-            b'{' | b';' => {
-                return None;
-            }
-            _ => {
-                i += 1;
-            }
+            b'{' | b';' => return None,
+            _ => i += 1,
         }
     }
     None
 }
 
-/// Splits a constructor parameter list by top-level commas, respecting nested parentheses,
-/// brackets, braces, strings, and comments.
-fn split_parameters(raw: &str) -> Vec<String> {
-    let mut chunks = Vec::new();
-    let bytes = raw.as_bytes();
-    let len = bytes.len();
-    let mut start = 0;
-    let mut paren_depth: usize = 0;
-    let mut brace_depth: usize = 0;
-    let mut bracket_depth: usize = 0;
-    let mut in_string = false;
-    let mut string_char = b' ';
-    let mut in_line_comment = false;
-    let mut in_block_comment = false;
+fn find_top_level_byte(code: &str, start: usize, targets: &[u8]) -> Option<usize> {
+    let bytes = code.as_bytes();
+    let mut i = start;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_dart_non_code(bytes, i) {
+            i = next_i;
+            continue;
+        }
+        if targets.contains(&bytes[i]) {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Returns the `{}` nesting depth at `offset` within `text`, ignoring comments and strings.
+fn brace_depth_at(text: &str, offset: usize) -> usize {
+    let bytes = &text.as_bytes()[..offset.min(text.len())];
+    let mut depth = 0usize;
     let mut i = 0;
-
-    while i < len {
-        let b = bytes[i];
-        if in_line_comment {
-            if b == b'\n' {
-                in_line_comment = false;
-            }
-            i += 1;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_dart_non_code(bytes, i) {
+            i = next_i;
             continue;
         }
-        if in_block_comment {
-            if b == b'*' && i + 1 < len && bytes[i + 1] == b'/' {
-                in_block_comment = false;
-                i += 2;
-                continue;
-            }
-            i += 1;
-            continue;
-        }
-        if in_string {
-            if b == b'\\' {
-                i += 2;
-                continue;
-            }
-            if b == string_char {
-                in_string = false;
-            }
-            i += 1;
-            continue;
-        }
-
-        if b == b'/' && i + 1 < len && bytes[i + 1] == b'/' {
-            in_line_comment = true;
-            i += 2;
-            continue;
-        }
-        if b == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
-            in_block_comment = true;
-            i += 2;
-            continue;
-        }
-        if b == b'\'' || b == b'"' {
-            in_string = true;
-            string_char = b;
-            i += 1;
-            continue;
-        }
-
-        match b {
-            b'(' => paren_depth += 1,
-            b')' => paren_depth = paren_depth.saturating_sub(1),
-            b'{' => brace_depth += 1,
-            b'}' => brace_depth = brace_depth.saturating_sub(1),
-            b'[' => bracket_depth += 1,
-            b']' => bracket_depth = bracket_depth.saturating_sub(1),
-            b',' if paren_depth == 0 && brace_depth == 0 && bracket_depth == 0 => {
-                let chunk = raw[start..i].trim();
-                if !chunk.is_empty() {
-                    chunks.push(chunk.to_string());
-                }
-                start = i + 1;
-            }
+        match bytes[i] {
+            b'{' => depth += 1,
+            b'}' => depth = depth.saturating_sub(1),
             _ => {}
         }
         i += 1;
+    }
+    depth
+}
+
+#[derive(Default)]
+struct DelimDepth {
+    paren: usize,
+    brace: usize,
+    bracket: usize,
+    angle: usize,
+}
+
+impl DelimDepth {
+    fn is_zero(&self) -> bool {
+        self.paren == 0 && self.brace == 0 && self.bracket == 0 && self.angle == 0
+    }
+
+    fn step(&mut self, bytes: &[u8], i: usize) -> usize {
+        match bytes[i] {
+            b'(' => self.paren += 1,
+            b')' => self.paren = self.paren.saturating_sub(1),
+            b'{' => self.brace += 1,
+            b'}' => self.brace = self.brace.saturating_sub(1),
+            b'[' => self.bracket += 1,
+            b']' => self.bracket = self.bracket.saturating_sub(1),
+            b'<' if matches!(bytes.get(i + 1), Some(b'=' | b'<')) => return 2,
+            b'<' => self.angle += 1,
+            b'>' if i > 0 && bytes[i - 1] == b'=' => {}
+            b'>' => self.angle = self.angle.saturating_sub(1),
+            _ => {}
+        }
+        1
+    }
+}
+
+/// Splits a constructor parameter list by top-level commas, respecting nested parentheses,
+/// brackets, braces, angle brackets, strings, and comments.
+fn split_parameters(raw: &str) -> Vec<String> {
+    let bytes = raw.as_bytes();
+    let mut chunks = Vec::new();
+    let mut depth = DelimDepth::default();
+    let mut start = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_dart_non_code(bytes, i) {
+            i = next_i;
+            continue;
+        }
+        if bytes[i] == b',' && depth.is_zero() {
+            let chunk = raw[start..i].trim();
+            if !chunk.is_empty() {
+                chunks.push(chunk.to_string());
+            }
+            start = i + 1;
+            i += 1;
+            continue;
+        }
+        i += depth.step(bytes, i);
     }
     let last = raw[start..].trim();
     if !last.is_empty() {
@@ -227,14 +389,37 @@ fn split_parameters(raw: &str) -> Vec<String> {
     chunks
 }
 
-/// Field info discovered within a class.
+/// Finds the first top-level `=` that introduces a default value (not `==`, `=>`, `<=`, `>=`, `!=`).
+fn find_default_separator(decl: &str) -> Option<usize> {
+    let bytes = decl.as_bytes();
+    let mut depth = DelimDepth::default();
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(next_i) = advance_dart_non_code(bytes, i) {
+            i = next_i;
+            continue;
+        }
+        if bytes[i] == b'=' && depth.is_zero() {
+            let next = bytes.get(i + 1).copied();
+            let prev = if i > 0 { Some(bytes[i - 1]) } else { None };
+            let is_operator = matches!(next, Some(b'=' | b'>'))
+                || matches!(prev, Some(b'=' | b'!' | b'<' | b'>'));
+            if !is_operator {
+                return Some(i);
+            }
+        }
+        i += depth.step(bytes, i);
+    }
+    None
+}
+
 struct FieldInfo {
+    leading_meta: Vec<String>,
     type_name: String,
     default_value: Option<String>,
     span: (usize, usize),
 }
 
-/// Information about a single class in the file.
 struct ClassInfo {
     full_start: usize,
     open_brace_idx: usize,
@@ -245,47 +430,35 @@ struct ClassInfo {
     heritage: String,
 }
 
-/// Transpiles Dart code using standard constructor syntax into primary constructor syntax.
-///
-/// Features:
-/// - Class-scoped boundary tracking: only modifies text within the class's `{ ... }` curly braces.
-/// - Never deletes fields belonging to sibling classes.
-/// - Supports complex field types including function signatures (`bool Function(TimeOfDay)?`).
-/// - Strict Fail-Safe Guard: If a constructor has initializer lists (`: assert(...)`, `: value = null`),
-///   multiple generative constructors, redirecting constructors (`: this(...)`), or constructor bodies,
-///   the class is left completely untouched as a standard constructor (100% valid Dart 3+).
-/// - Preserves `const` when converting (`class const ClassName(...)`).
-/// - Places generic type parameters before primary constructor parameters (`class const Dropdown<T>(...)`).
-pub fn transpile_to_primary_constructor(code: &str) -> String {
-    let class_header_regex = match Regex::new(
-        r"(?ms)^[ \t]*((?:(?:abstract|sealed|base|interface|final|mixin)\s+)*)class\s+(?:const\s+)?([a-zA-Z_][a-zA-Z0-9_]*)",
-    ) {
-        Ok(r) => r,
-        Err(_) => return code.to_string(),
-    };
+fn first_non_ws_offset(text: &str, from: usize) -> usize {
+    text[from..]
+        .bytes()
+        .position(|b| !b.is_ascii_whitespace())
+        .map_or(from, |rel| from + rel)
+}
 
-    let mut classes: Vec<ClassInfo> = Vec::new();
+fn extract_leading_meta(raw_prefix: &str) -> Vec<String> {
+    raw_prefix
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect()
+}
 
-    for cap in class_header_regex.captures_iter(code) {
-        let full_match = match cap.get(0) {
-            Some(m) => m,
-            None => continue,
+fn collect_primary_candidate_classes(code: &str, non_code: &[(usize, usize)]) -> Vec<ClassInfo> {
+    let mut classes = Vec::new();
+    for cap in CLASS_HEADER_REGEX.captures_iter(code) {
+        let (Some(full_match), Some(name_match)) = (cap.get(0), cap.get(4)) else {
+            continue;
         };
-
-        let full_start = full_match.start();
-        let modifiers = cap.get(1).map_or("", |m| m.as_str()).to_string();
-        let class_name = match cap.get(2) {
-            Some(m) => m.as_str().to_string(),
-            None => continue,
-        };
-
-        let mut cursor = cap.get(2).unwrap().end();
-        let code_after = &code[cursor..];
-        let trimmed = code_after.trim_start();
-        let whitespace_len = code_after.len() - trimmed.len();
-        cursor += whitespace_len;
-
-        let type_params = if cursor < code.len() && code.as_bytes()[cursor] == b'<' {
+        if in_non_code(non_code, first_non_ws_offset(code, full_match.start())) {
+            continue;
+        }
+        let modifiers = cap.get(2).map_or("", |m| m.as_str()).to_string();
+        let class_name = name_match.as_str().to_string();
+        let mut cursor = first_non_ws_offset(code, name_match.end());
+        let type_params = if code.as_bytes().get(cursor) == Some(&b'<') {
             match find_matching_angle(code, cursor) {
                 Some(end_angle) => {
                     let tp = code[cursor..=end_angle].to_string();
@@ -297,394 +470,281 @@ pub fn transpile_to_primary_constructor(code: &str) -> String {
         } else {
             String::new()
         };
-
-        let next_open_brace = match code[cursor..].find('{') {
-            Some(idx) => cursor + idx,
-            None => continue,
+        let Some(open_brace_idx) = find_top_level_byte(code, cursor, b"{") else {
+            continue;
         };
-
-        let raw_heritage = code[cursor..next_open_brace].trim();
-        // If heritage begins with '(', this is already a primary constructor class: skip!
+        let raw_heritage = code[cursor..open_brace_idx].trim();
         if raw_heritage.starts_with('(') {
             continue;
         }
-
-        let heritage = raw_heritage.to_string();
-        let open_brace_idx = next_open_brace;
-
-        let close_brace_idx = match find_matching_brace(code, open_brace_idx) {
-            Some(idx) => idx,
-            None => continue,
+        let Some(close_brace_idx) = find_matching_brace(code, open_brace_idx) else {
+            continue;
         };
-
         classes.push(ClassInfo {
-            full_start,
+            full_start: full_match.start(),
             open_brace_idx,
             close_brace_idx,
             modifiers,
             class_name,
             type_params,
-            heritage,
+            heritage: raw_heritage.to_string(),
         });
     }
+    classes.sort_by_key(|c| std::cmp::Reverse(c.full_start));
+    classes
+}
 
+fn find_single_generative_ctor(
+    class_body: &str,
+    non_code_body: &[(usize, usize)],
+    class_name: &str,
+) -> Option<(usize, bool, usize)> {
+    let ctor_pattern = format!(
+        r"(?m)(?:^|\n)([ \t]*(?:///[^\r\n]*\r?\n[ \t]*)*)(const\s+)?{}(\.[a-zA-Z0-9_]+)?\s*\(",
+        regex::escape(class_name)
+    );
+    let ctor_find_regex = Regex::new(&ctor_pattern).ok()?;
+    let mut generative_ctors = Vec::new();
+    for cap in ctor_find_regex.captures_iter(class_body) {
+        let Some(full) = cap.get(0) else {
+            continue;
+        };
+        let start = full.start();
+        let open_paren_idx = full.end() - 1;
+        if in_non_code(non_code_body, open_paren_idx)
+            || brace_depth_at(class_body, open_paren_idx) != 0
+        {
+            continue;
+        }
+        let trimmed_prefix = class_body[..start].trim_end();
+        if [
+            "factory", "return", "=", "=>", "new", ":", "(", ",", "[", "?", "throw",
+        ]
+        .iter()
+        .any(|tok| trimmed_prefix.ends_with(tok))
+        {
+            continue;
+        }
+        let is_const = cap.get(2).is_some();
+        let named_sub = cap.get(3).is_some();
+        generative_ctors.push((start, is_const, named_sub, open_paren_idx));
+    }
+    if generative_ctors.len() != 1 {
+        return None;
+    }
+    let (start, is_const, named_sub, open_paren_idx) = generative_ctors.remove(0);
+    (!named_sub).then_some((start, is_const, open_paren_idx))
+}
+
+fn collect_class_fields(
+    class_body: &str,
+    non_code_body: &[(usize, usize)],
+) -> HashMap<String, FieldInfo> {
+    let mut fields = HashMap::new();
+    for cap in FIELD_REGEX.captures_iter(class_body) {
+        let (Some(full_cap), Some(type_cap), Some(name_cap)) = (cap.get(0), cap.get(2), cap.get(3))
+        else {
+            continue;
+        };
+        if in_non_code(non_code_body, name_cap.start())
+            || brace_depth_at(class_body, name_cap.start()) != 0
+        {
+            continue;
+        }
+        let leading_meta = cap
+            .get(1)
+            .map_or_else(Vec::new, |m| extract_leading_meta(m.as_str()));
+        let type_name = type_cap
+            .as_str()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let default_value = cap.get(4).map(|m| m.as_str().trim().to_string());
+        fields.insert(
+            name_cap.as_str().to_string(),
+            FieldInfo {
+                leading_meta,
+                type_name,
+                default_value,
+                span: (full_cap.start(), full_cap.end()),
+            },
+        );
+    }
+    fields
+}
+
+fn push_field_param(
+    out: &mut Vec<String>,
+    f_info: &FieldInfo,
+    required: bool,
+    name: &str,
+    default_override: Option<&str>,
+) {
+    for meta in &f_info.leading_meta {
+        out.push(format!("  {meta}"));
+    }
+    let req_kw = if required { "required " } else { "" };
+    let default_val = default_override.or(f_info.default_value.as_deref());
+    if let Some(d_val) = default_val {
+        out.push(format!(
+            "  {req_kw}final {} {name} = {d_val},",
+            f_info.type_name
+        ));
+    } else {
+        out.push(format!("  {req_kw}final {} {name},", f_info.type_name));
+    }
+}
+
+struct PrimaryParamBuild {
+    params: Vec<String>,
+    field_spans: Vec<(usize, usize)>,
+}
+
+fn build_primary_params(
+    named_params_content: &str,
+    fields: &HashMap<String, FieldInfo>,
+) -> Option<PrimaryParamBuild> {
+    let mut new_params = Vec::new();
+    let mut field_spans = Vec::new();
+    let mut seen_fields = HashSet::new();
+
+    for chunk in split_parameters(named_params_content) {
+        let trimmed = chunk.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.starts_with("super.") || trimmed.starts_with("required super.") {
+            new_params.push(format!("  {trimmed},"));
+        } else if let Some(rest) = trimmed.strip_prefix("required this.") {
+            let p_name = rest.trim();
+            let f_info = fields.get(p_name)?;
+            if !seen_fields.insert(p_name.to_string()) {
+                return None;
+            }
+            push_field_param(&mut new_params, f_info, true, p_name, None);
+            field_spans.push(f_info.span);
+        } else {
+            let rest = trimmed.strip_prefix("this.")?.trim();
+            let (p_name, d_override) = match find_default_separator(rest) {
+                Some(idx) => (rest[..idx].trim(), Some(rest[idx + 1..].trim())),
+                None => (rest, None),
+            };
+            let f_info = fields.get(p_name)?;
+            if (d_override.is_some() && f_info.default_value.is_some())
+                || !seen_fields.insert(p_name.to_string())
+            {
+                return None;
+            }
+            push_field_param(&mut new_params, f_info, false, p_name, d_override);
+            field_spans.push(f_info.span);
+        }
+    }
+
+    (!new_params.is_empty()).then_some(PrimaryParamBuild {
+        params: new_params,
+        field_spans,
+    })
+}
+
+fn clean_class_body(body: &str) -> String {
+    let mut cleaned = Vec::new();
+    let mut prev_empty = false;
+    for line in body.lines() {
+        if line.trim().is_empty() {
+            if !prev_empty {
+                cleaned.push("");
+                prev_empty = true;
+            }
+        } else {
+            cleaned.push(line);
+            prev_empty = false;
+        }
+    }
+    cleaned.join("\n")
+}
+
+fn try_convert_class_to_primary(class_info: &ClassInfo, class_body: &str) -> Option<String> {
+    let non_code_body = scan_non_code_ranges(class_body);
+    let (ctor_start, is_const, open_paren_idx) =
+        find_single_generative_ctor(class_body, &non_code_body, &class_info.class_name)?;
+    let close_paren_idx = find_matching_delimiter(class_body, open_paren_idx, b'(', b')')?;
+    let after_paren = class_body[close_paren_idx + 1..].trim_start();
+    if !after_paren.starts_with(';') {
+        return None;
+    }
+    let semi_offset = find_top_level_byte(class_body, close_paren_idx + 1, b";")?;
+    let inner = class_body[open_paren_idx + 1..close_paren_idx].trim();
+    if !inner.starts_with('{') || !inner.ends_with('}') {
+        return None;
+    }
+    let fields = collect_class_fields(class_body, &non_code_body);
+    let built = build_primary_params(&inner[1..inner.len() - 1], &fields)?;
+    let (new_params, field_spans) = (built.params, built.field_spans);
+
+    let mut spans = Vec::with_capacity(field_spans.len() + 1);
+    spans.push((ctor_start, semi_offset + 1));
+    spans.extend(field_spans);
+    spans.sort_by_key(|&(s, _)| s);
+    if spans.windows(2).any(|w| w[0].1 > w[1].0) {
+        return None;
+    }
+    spans.reverse();
+    let mut new_body = class_body.to_string();
+    for (s, e) in spans {
+        if s < e && e <= new_body.len() {
+            new_body.replace_range(s..e, "");
+        }
+    }
+    let cleaned_body = clean_class_body(&new_body);
+    let class_kw = if is_const { "class const" } else { "class" };
+    let modifiers = if class_info.modifiers.is_empty() {
+        String::new()
+    } else {
+        format!("{} ", class_info.modifiers.trim())
+    };
+    let heritage = if class_info.heritage.is_empty() {
+        String::new()
+    } else {
+        format!(" {}", class_info.heritage)
+    };
+    Some(format!(
+        "{modifiers}{class_kw} {}{}({{\n{}\n}}){heritage} {{{cleaned_body}\n}}",
+        class_info.class_name,
+        class_info.type_params,
+        new_params.join("\n")
+    ))
+}
+
+/// Transpiles Dart code using standard constructor syntax into primary constructor syntax.
+///
+/// Leaves unsupported classes and untouched regions completely unchanged.
+#[must_use]
+pub fn transpile_to_primary_constructor(code: &str) -> String {
+    let non_code = scan_non_code_ranges(code);
+    let classes = collect_primary_candidate_classes(code, &non_code);
     if classes.is_empty() {
         return code.to_string();
     }
 
-    // Process classes from right to left so byte indices don't shift
-    classes.sort_by_key(|c| std::cmp::Reverse(c.full_start));
-
     let mut result = code.to_string();
-
+    let mut modified_any = false;
     for class_info in classes {
         let class_body = &result[class_info.open_brace_idx + 1..class_info.close_brace_idx];
-
-        // Helper to check if an offset in class_body is at depth 0
-        let is_at_depth_zero = |offset: usize| -> bool {
-            let mut depth = 0;
-            let mut in_line_comment = false;
-            let mut in_block_comment = false;
-            let mut in_string = false;
-            let mut string_char = ' ';
-            let bytes = &class_body.as_bytes()[..offset];
-            let mut i = 0;
-            while i < bytes.len() {
-                let b = bytes[i];
-                if in_line_comment {
-                    if b == b'\n' {
-                        in_line_comment = false;
-                    }
-                } else if in_block_comment {
-                    if b == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
-                        in_block_comment = false;
-                        i += 1;
-                    }
-                } else if in_string {
-                    if b == b'\\' {
-                        i += 1;
-                    } else if b as char == string_char {
-                        in_string = false;
-                    }
-                } else if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
-                    in_line_comment = true;
-                    i += 1;
-                } else if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
-                    in_block_comment = true;
-                    i += 1;
-                } else if b == b'"' || b == b'\'' {
-                    in_string = true;
-                    string_char = b as char;
-                } else if b == b'{' {
-                    depth += 1;
-                } else if b == b'}' && depth > 0 {
-                    depth -= 1;
-                }
-                i += 1;
-            }
-            depth == 0
-        };
-
-        // 1. Scan constructors inside class_body strictly at depth 0
-        let ctor_pattern = format!(
-            r"(?m)(?:^|\n)([ \t]*(?:///.*?\r?\n[ \t]*)*)(const\s+)?{}(\.[a-zA-Z0-9_]+)?\s*\(",
-            regex::escape(&class_info.class_name)
-        );
-        let ctor_find_regex = match Regex::new(&ctor_pattern) {
-            Ok(r) => r,
-            Err(_) => continue,
-        };
-
-        let mut generative_ctors = Vec::new();
-
-        for cap in ctor_find_regex.captures_iter(class_body) {
-            let full = cap.get(0).unwrap();
-            let start = full.start();
-
-            // Strictly ignore any match inside a method/body (depth > 0)
-            if !is_at_depth_zero(start) {
-                continue;
-            }
-
-            // Verify not preceded by factory, return, =, =>, new, :, (, ,, [, ?, throw
-            let prefix_end = start;
-            let prefix = &class_body[..prefix_end];
-            let trimmed_prefix = prefix.trim_end();
-            if trimmed_prefix.ends_with("factory")
-                || trimmed_prefix.ends_with("return")
-                || trimmed_prefix.ends_with('=')
-                || trimmed_prefix.ends_with("=>")
-                || trimmed_prefix.ends_with("new")
-                || trimmed_prefix.ends_with(':')
-                || trimmed_prefix.ends_with('(')
-                || trimmed_prefix.ends_with(',')
-                || trimmed_prefix.ends_with('[')
-                || trimmed_prefix.ends_with('?')
-                || trimmed_prefix.ends_with("throw")
-            {
-                continue;
-            }
-
-            let is_const = cap.get(2).is_some();
-            let named_sub = cap.get(3).map(|m| m.as_str().to_string());
-            let open_paren_idx = full.end() - 1;
-
-            generative_ctors.push((start, is_const, named_sub, open_paren_idx));
-        }
-
-        // Fail-safe: if there are multiple generative constructors, leave untouched!
-        if generative_ctors.len() != 1 {
-            continue;
-        }
-
-        let (ctor_start, is_const, named_sub, open_paren_idx) = generative_ctors.remove(0);
-
-        // Fail-safe: primary constructor cannot be named
-        if named_sub.is_some() {
-            continue;
-        }
-
-        // Find matching closing ')' for the constructor parameters
-        let ctor_params_raw = {
-            let bytes = class_body.as_bytes();
-            let len = bytes.len();
-            let mut depth = 0;
-            let mut close_idx = None;
-            let mut i = open_paren_idx;
-            while i < len {
-                if bytes[i] == b'(' {
-                    depth += 1;
-                } else if bytes[i] == b')' {
-                    depth -= 1;
-                    if depth == 0 {
-                        close_idx = Some(i);
-                        break;
-                    }
-                }
-                i += 1;
-            }
-            match close_idx {
-                Some(idx) => (class_body[open_paren_idx + 1..idx].to_string(), idx),
-                None => continue,
-            }
-        };
-
-        let (raw_params, ctor_close_paren_idx) = ctor_params_raw;
-
-        // Check what comes after the closing ')'
-        let after_paren = class_body[ctor_close_paren_idx + 1..].trim_start();
-        if after_paren.starts_with(':') {
-            // Fail-safe: Initializer list (: assert(...), : value = null, : this(...), : super(...))
-            continue;
-        }
-        if after_paren.starts_with('{') {
-            // Fail-safe: Constructor has a body block { ... }
-            continue;
-        }
-        if !after_paren.starts_with(';') {
-            // Fail-safe: Unexpected constructor terminator
-            continue;
-        }
-
-        // Determine full end of constructor statement including ';'
-        let ctor_semi_offset = match class_body[ctor_close_paren_idx + 1..].find(';') {
-            Some(idx) => ctor_close_paren_idx + 1 + idx,
-            None => continue,
-        };
-        let ctor_full_span = (ctor_start, ctor_semi_offset + 1);
-
-        // Parameters must be named parameters enclosed in '{ ... }'
-        let inner_params_trimmed = raw_params.trim();
-        if !inner_params_trimmed.starts_with('{') || !inner_params_trimmed.ends_with('}') {
-            continue;
-        }
-        let named_params_content = &inner_params_trimmed[1..inner_params_trimmed.len() - 1];
-
-        // 2. Discover fields in this class body strictly at depth 0
-        let field_regex = field_regex();
-
-        let mut fields: HashMap<String, FieldInfo> = HashMap::new();
-        for field_cap in field_regex.captures_iter(class_body) {
-            let full_cap = field_cap.get(0).unwrap();
-            if !is_at_depth_zero(full_cap.start()) {
-                continue;
-            }
-
-            let type_str = field_cap.get(2).unwrap().as_str();
-            let name_str = field_cap.get(3).unwrap().as_str().to_string();
-            let default_val = field_cap.get(4).map(|m| m.as_str().trim().to_string());
-
-            // Normalize type string whitespace (e.g. multi-line Function signatures)
-            let normalized_type = type_str.split_whitespace().collect::<Vec<_>>().join(" ");
-
-            fields.insert(
-                name_str,
-                FieldInfo {
-                    type_name: normalized_type,
-                    default_value: default_val,
-                    span: (full_cap.start(), full_cap.end()),
-                },
+        if let Some(new_class) = try_convert_class_to_primary(&class_info, class_body) {
+            result.replace_range(
+                class_info.full_start..=class_info.close_brace_idx,
+                &new_class,
             );
-        }
-
-        // 3. Transpile parameters and verify every 'this.name' can be resolved
-        let param_chunks = split_parameters(named_params_content);
-        let mut new_params: Vec<String> = Vec::new();
-        let mut fields_to_remove_spans: Vec<(usize, usize)> = Vec::new();
-        let mut can_transpile = true;
-
-        for chunk in param_chunks {
-            let trimmed = chunk.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-
-            if trimmed.starts_with("super.") {
-                new_params.push(format!("  {trimmed},"));
-            } else if trimmed.starts_with("required this.") {
-                let p_name = trimmed.trim_start_matches("required this.").trim();
-                if let Some(f_info) = fields.get(p_name) {
-                    new_params.push(format!("  required final {} {},", f_info.type_name, p_name));
-                    fields_to_remove_spans.push(f_info.span);
-                } else {
-                    can_transpile = false;
-                    break;
-                }
-            } else if trimmed.starts_with("this.") {
-                let rest = trimmed.trim_start_matches("this.").trim();
-                if let Some((p_name, default_val)) = rest.split_once('=') {
-                    let p_name = p_name.trim();
-                    let d_val = default_val.trim();
-                    if let Some(f_info) = fields.get(p_name) {
-                        new_params.push(format!(
-                            "  final {} {} = {},",
-                            f_info.type_name, p_name, d_val
-                        ));
-                        fields_to_remove_spans.push(f_info.span);
-                    } else {
-                        can_transpile = false;
-                        break;
-                    }
-                } else {
-                    let p_name = rest.trim();
-                    if let Some(f_info) = fields.get(p_name) {
-                        if let Some(ref d_val) = f_info.default_value {
-                            new_params.push(format!(
-                                "  final {} {} = {},",
-                                f_info.type_name, p_name, d_val
-                            ));
-                        } else {
-                            new_params.push(format!("  final {} {},", f_info.type_name, p_name));
-                        }
-                        fields_to_remove_spans.push(f_info.span);
-                    } else {
-                        can_transpile = false;
-                        break;
-                    }
-                }
-            } else {
-                new_params.push(format!("  {trimmed},"));
-            }
-        }
-
-        if !can_transpile || new_params.is_empty() {
-            continue;
-        }
-
-        // 4. Modify class body: remove constructor and converted fields strictly by byte spans at depth 0
-        let mut spans_to_remove = Vec::new();
-        spans_to_remove.push(ctor_full_span);
-        for span in fields_to_remove_spans {
-            spans_to_remove.push(span);
-        }
-
-        // Fail-safe: ensure no removal spans overlap
-        let mut sorted_spans = spans_to_remove.clone();
-        sorted_spans.sort_by_key(|&(s, _)| s);
-        let mut has_overlap = false;
-        for i in 0..sorted_spans.len().saturating_sub(1) {
-            if sorted_spans[i].1 > sorted_spans[i + 1].0 {
-                has_overlap = true;
-                break;
-            }
-        }
-        if has_overlap {
-            continue;
-        }
-
-        // Sort descending so removals do not invalidate earlier offsets
-        spans_to_remove.sort_by_key(|&(start, _)| std::cmp::Reverse(start));
-        let mut new_body = class_body.to_string();
-        for (s, e) in spans_to_remove {
-            if s < e && e <= new_body.len() {
-                new_body.replace_range(s..e, "");
-            }
-        }
-
-        // 5. Construct primary constructor class header
-        let class_kw = if is_const { "class const" } else { "class" };
-        let modifiers_str = if class_info.modifiers.is_empty() {
-            String::new()
-        } else {
-            format!("{} ", class_info.modifiers.trim())
-        };
-
-        let primary_header = if class_info.heritage.is_empty() {
-            format!(
-                "{}{} {}{}({{\n{}\n}}) {{",
-                modifiers_str,
-                class_kw,
-                class_info.class_name,
-                class_info.type_params,
-                new_params.join("\n")
-            )
-        } else {
-            format!(
-                "{}{} {}{}({{\n{}\n}}) {} {{",
-                modifiers_str,
-                class_kw,
-                class_info.class_name,
-                class_info.type_params,
-                new_params.join("\n"),
-                class_info.heritage
-            )
-        };
-
-        let new_class_content = format!("{primary_header}{new_body}\n}}");
-        result.replace_range(
-            class_info.full_start..=class_info.close_brace_idx,
-            &new_class_content,
-        );
-    }
-
-    // Clean up excessive empty lines created by removals
-    let lines: Vec<&str> = result.lines().collect();
-    let mut cleaned_lines = Vec::new();
-    let mut prev_empty = false;
-    for line in lines {
-        if line.trim().is_empty() {
-            if !prev_empty {
-                cleaned_lines.push("");
-                prev_empty = true;
-            }
-        } else {
-            cleaned_lines.push(line);
-            prev_empty = false;
+            modified_any = true;
         }
     }
-
-    let mut final_res = cleaned_lines.join("\n");
-    if code.ends_with('\n') && !final_res.ends_with('\n') {
-        final_res.push('\n');
+    if !modified_any {
+        return code.to_string();
     }
-    final_res
+    result
 }
 
 /// Rewrites code for the project's configured [`DartTarget`].
-///
-/// Registry sources are authored with primary constructors. `Standard` projects receive
-/// conventional constructors; classes that cannot be converted are reported via a warning
-/// because they still require the `primary-constructors` experiment.
 pub fn apply_dart_target(code: &str, target: DartTarget) -> String {
     match target {
         DartTarget::Primary => transpile_to_primary_constructor(code),
@@ -702,9 +762,7 @@ pub fn apply_dart_target(code: &str, target: DartTarget) -> String {
     }
 }
 
-/// A single primary-constructor parameter.
 enum PrimaryParam {
-    /// `[required] final Type name [= default]` — becomes a field plus `this.name`.
     Field {
         comments: Vec<String>,
         required: bool,
@@ -712,8 +770,10 @@ enum PrimaryParam {
         name: String,
         default_value: Option<String>,
     },
-    /// `[required] super.name [= default]` — forwarded unchanged.
-    Super { comments: Vec<String>, text: String },
+    Super {
+        comments: Vec<String>,
+        text: String,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -723,87 +783,94 @@ enum ParamGroup {
     OptionalPositional,
 }
 
-/// Finds the first top-level `=` that introduces a default value (not `==`, `=>`, `<=`, `>=`, `!=`).
-fn find_default_separator(decl: &str) -> Option<usize> {
-    let bytes = decl.as_bytes();
-    let mut depth = 0usize;
-    let mut in_string: Option<u8> = None;
+fn strip_leading_comments(chunk: &str) -> &str {
+    let bytes = chunk.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
-        let b = bytes[i];
-        if let Some(q) = in_string {
-            if b == b'\\' {
-                i += 2;
-                continue;
-            }
-            if b == q {
-                in_string = None;
-            }
+        if bytes[i].is_ascii_whitespace() {
             i += 1;
-            continue;
+        } else if bytes[i..].starts_with(b"//") {
+            i = skip_line_comment(bytes, i);
+        } else if bytes[i..].starts_with(b"/*") {
+            i = skip_block_comment(bytes, i);
+        } else {
+            break;
         }
-        match b {
-            b'\'' | b'"' => in_string = Some(b),
-            b'(' | b'[' | b'{' => depth += 1,
-            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            b'=' if depth == 0 => {
-                let next = bytes.get(i + 1).copied();
-                let prev = if i > 0 { Some(bytes[i - 1]) } else { None };
-                let is_operator = matches!(next, Some(b'=' | b'>'))
-                    || matches!(prev, Some(b'=' | b'!' | b'<' | b'>'));
-                if !is_operator {
-                    return Some(i);
-                }
-            }
-            _ => {}
-        }
-        i += 1;
     }
-    None
+    chunk[i..].trim_end()
 }
 
-/// Parses one parameter chunk (as produced by [`split_parameters`]). Returns `None` when the
-/// chunk only holds comments, and `Err(())` when the parameter shape is not supported.
-fn parse_primary_param(chunk: &str) -> Result<Option<PrimaryParam>, ()> {
-    let mut comments = Vec::new();
-    let mut decl_lines = Vec::new();
-    for line in chunk.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        if decl_lines.is_empty() && trimmed.starts_with("//") {
-            comments.push(trimmed.to_string());
+fn consume_leading_meta(chunk: &str) -> (Vec<String>, &str) {
+    let bytes = chunk.as_bytes();
+    let mut meta = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_whitespace() {
+            i += 1;
+        } else if bytes[i..].starts_with(b"//") {
+            let end = skip_line_comment(bytes, i);
+            meta.push(chunk[i..end].trim().to_string());
+            i = end;
+        } else if bytes[i..].starts_with(b"/*") {
+            let end = skip_block_comment(bytes, i);
+            meta.push(chunk[i..end].trim().to_string());
+            i = end;
+        } else if bytes[i] == b'@' {
+            let mut end = i + 1;
+            while end < bytes.len() && (is_dart_ident_byte(bytes[end]) || bytes[end] == b'.') {
+                end += 1;
+            }
+            if bytes.get(end) == Some(&b'(') {
+                let Some(close) = find_matching_delimiter(chunk, end, b'(', b')') else {
+                    break;
+                };
+                end = close + 1;
+            }
+            meta.push(chunk[i..end].trim().to_string());
+            i = end;
         } else {
-            decl_lines.push(trimmed);
+            break;
         }
     }
-    if decl_lines.is_empty() {
+    (meta, chunk[i..].trim())
+}
+
+fn parse_primary_param(chunk: &str) -> Result<Option<PrimaryParam>, ()> {
+    let (comments, decl_raw) = consume_leading_meta(chunk);
+    if decl_raw.is_empty() {
         return Ok(None);
     }
-    let decl = decl_lines.join(" ");
-
-    let (required, rest) = match decl.strip_prefix("required ") {
-        Some(rest) => (true, rest.trim_start()),
-        None => (false, decl.as_str()),
+    let (required, rest) = match decl_raw.strip_prefix("required") {
+        Some(tail) if tail.as_bytes().first().is_some_and(u8::is_ascii_whitespace) => {
+            (true, tail.trim_start())
+        }
+        _ => (false, decl_raw),
     };
-
     if rest.starts_with("super.") {
-        return Ok(Some(PrimaryParam::Super {
-            comments,
-            text: decl.clone(),
-        }));
+        let text = decl_raw
+            .lines()
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join(" ");
+        return Ok(Some(PrimaryParam::Super { comments, text }));
     }
-
-    let rest = rest.strip_prefix("final ").ok_or(())?.trim_start();
-    let (signature, default_value) = match find_default_separator(rest) {
+    let rest = rest
+        .strip_prefix("final")
+        .filter(|tail| tail.as_bytes().first().is_some_and(u8::is_ascii_whitespace))
+        .ok_or(())?
+        .trim_start();
+    let (signature_raw, default_value) = match find_default_separator(rest) {
         Some(idx) => (
             rest[..idx].trim_end(),
             Some(rest[idx + 1..].trim().to_string()),
         ),
         None => (rest.trim_end(), None),
     };
-
+    let signature = signature_raw
+        .lines()
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join(" ");
     let name_start = signature
         .char_indices()
         .rev()
@@ -816,7 +883,6 @@ fn parse_primary_param(chunk: &str) -> Result<Option<PrimaryParam>, ()> {
     if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) {
         return Err(());
     }
-
     Ok(Some(PrimaryParam::Field {
         comments,
         required,
@@ -826,22 +892,28 @@ fn parse_primary_param(chunk: &str) -> Result<Option<PrimaryParam>, ()> {
     }))
 }
 
-/// Splits the raw text between a primary constructor's parentheses into grouped parameters.
 fn parse_primary_params(raw: &str) -> Result<Vec<(ParamGroup, PrimaryParam)>, ()> {
     let mut params = Vec::new();
     for chunk in split_parameters(raw) {
         let body = strip_leading_comments(&chunk);
-        let (group, inner) = if body.starts_with('{') && body.ends_with('}') {
-            (ParamGroup::Named, &body[1..body.len() - 1])
-        } else if body.starts_with('[') && body.ends_with(']') {
-            (ParamGroup::OptionalPositional, &body[1..body.len() - 1])
-        } else {
+        let group_spec = match body.as_bytes().first().copied() {
+            Some(b'{') => Some((ParamGroup::Named, b'{', b'}')),
+            Some(b'[') => Some((ParamGroup::OptionalPositional, b'[', b']')),
+            _ => None,
+        };
+        let Some((group, open, close)) = group_spec else {
             if let Some(param) = parse_primary_param(&chunk)? {
                 params.push((ParamGroup::Positional, param));
             }
             continue;
         };
-        for inner_chunk in split_parameters(inner) {
+        let Some(end) = find_matching_delimiter(body, 0, open, close) else {
+            return Err(());
+        };
+        if !strip_leading_comments(&body[end + 1..]).is_empty() {
+            return Err(());
+        }
+        for inner_chunk in split_parameters(&body[1..end]) {
             if let Some(param) = parse_primary_param(&inner_chunk)? {
                 params.push((group, param));
             }
@@ -850,18 +922,38 @@ fn parse_primary_params(raw: &str) -> Result<Vec<(ParamGroup, PrimaryParam)>, ()
     Ok(params)
 }
 
-fn strip_leading_comments(chunk: &str) -> &str {
-    let mut rest = chunk.trim_start();
-    while rest.starts_with("//") {
-        rest = match rest.find('\n') {
-            Some(idx) => rest[idx + 1..].trim_start(),
-            None => "",
-        };
+fn render_standard_param(param: &PrimaryParam, param_indent: &str) -> String {
+    let mut out = String::new();
+    match param {
+        PrimaryParam::Field {
+            required,
+            name,
+            default_value,
+            ..
+        } => {
+            out.push_str(param_indent);
+            if *required {
+                out.push_str("required ");
+            }
+            out.push_str("this.");
+            out.push_str(name);
+            if let Some(default_value) = default_value {
+                out.push_str(" = ");
+                out.push_str(default_value);
+            }
+        }
+        PrimaryParam::Super { comments, text } => {
+            for comment in comments {
+                let _ = writeln!(out, "{param_indent}{comment}");
+            }
+            out.push_str(param_indent);
+            out.push_str(text);
+        }
     }
-    rest.trim_end()
+    out.push(',');
+    out
 }
 
-/// Renders the field declarations and the generative constructor for a converted class.
 fn render_standard_members(
     indent: &str,
     class_name: &str,
@@ -870,7 +962,6 @@ fn render_standard_members(
 ) -> String {
     let member_indent = format!("{indent}  ");
     let param_indent = format!("{indent}    ");
-
     let mut fields = Vec::new();
     for (_, param) in params {
         if let PrimaryParam::Field {
@@ -882,53 +973,20 @@ fn render_standard_members(
         {
             let mut field = String::new();
             for comment in comments {
-                field.push_str(&format!("{member_indent}{comment}\n"));
+                let _ = writeln!(field, "{member_indent}{comment}");
             }
             if type_name.is_empty() {
-                field.push_str(&format!("{member_indent}final {name};"));
+                let _ = write!(field, "{member_indent}final {name};");
             } else {
-                field.push_str(&format!("{member_indent}final {type_name} {name};"));
+                let _ = write!(field, "{member_indent}final {type_name} {name};");
             }
             fields.push(field);
         }
     }
-
-    let render_param = |param: &PrimaryParam| -> String {
-        let mut out = String::new();
-        match param {
-            PrimaryParam::Field {
-                required,
-                name,
-                default_value,
-                ..
-            } => {
-                out.push_str(&param_indent);
-                if *required {
-                    out.push_str("required ");
-                }
-                out.push_str("this.");
-                out.push_str(name);
-                if let Some(default_value) = default_value {
-                    out.push_str(" = ");
-                    out.push_str(default_value);
-                }
-            }
-            PrimaryParam::Super { comments, text } => {
-                for comment in comments {
-                    out.push_str(&format!("{param_indent}{comment}\n"));
-                }
-                out.push_str(&param_indent);
-                out.push_str(text);
-            }
-        }
-        out.push(',');
-        out
-    };
-
     let positional: Vec<String> = params
         .iter()
         .filter(|(g, _)| *g == ParamGroup::Positional)
-        .map(|(_, p)| render_param(p))
+        .map(|(_, p)| render_standard_param(p, &param_indent))
         .collect();
     let optional_group = params
         .iter()
@@ -937,112 +995,75 @@ fn render_standard_members(
     let optional: Vec<String> = params
         .iter()
         .filter(|(g, _)| *g != ParamGroup::Positional)
-        .map(|(_, p)| render_param(p))
+        .map(|(_, p)| render_standard_param(p, &param_indent))
         .collect();
-
     let const_kw = if is_const { "const " } else { "" };
-    let ctor = if params.is_empty() {
-        format!("{member_indent}{const_kw}{class_name}();")
-    } else {
-        let mut ctor = format!("{member_indent}{const_kw}{class_name}(\n");
-        if !positional.is_empty() {
-            ctor.push_str(&positional.join("\n"));
-            ctor.push('\n');
-        }
-        if let Some(group) = optional_group {
-            let (open, close) = if group == ParamGroup::Named {
-                ('{', '}')
-            } else {
-                ('[', ']')
-            };
-            if positional.is_empty() {
-                ctor = format!("{member_indent}{const_kw}{class_name}({open}\n");
-            } else {
-                ctor.pop();
-                ctor.push_str(&format!(" {open}\n"));
-            }
-            ctor.push_str(&optional.join("\n"));
-            ctor.push_str(&format!("\n{member_indent}{close});"));
-        } else {
-            ctor.push_str(&format!("{member_indent});"));
-        }
-        ctor
-    };
-
+    let ctor = render_ctor_block(
+        &member_indent,
+        const_kw,
+        class_name,
+        &positional,
+        optional_group,
+        &optional,
+    );
     let documented = params
         .iter()
         .any(|(_, p)| matches!(p, PrimaryParam::Field { comments, .. } if !comments.is_empty()));
-    let field_separator = if documented { "\n\n" } else { "\n" };
+    let sep = if documented { "\n\n" } else { "\n" };
     if fields.is_empty() {
         ctor
     } else {
-        format!("{}\n\n{}", fields.join(field_separator), ctor)
+        format!("{}\n\n{ctor}", fields.join(sep))
     }
 }
 
-/// Returns the `{}` nesting depth at `offset` within `text`, ignoring comments and strings.
-fn brace_depth_at(text: &str, offset: usize) -> usize {
-    let bytes = &text.as_bytes()[..offset.min(text.len())];
-    let mut depth = 0usize;
-    let mut in_string: Option<u8> = None;
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if let Some(q) = in_string {
-            if b == b'\\' {
-                i += 2;
-                continue;
-            }
-            if b == q || b == b'\n' {
-                in_string = None;
-            }
-            i += 1;
-            continue;
-        }
-        match b {
-            b'/' if bytes.get(i + 1) == Some(&b'/') => {
-                while i < bytes.len() && bytes[i] != b'\n' {
-                    i += 1;
-                }
-                continue;
-            }
-            b'/' if bytes.get(i + 1) == Some(&b'*') => {
-                i += 2;
-                while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                    i += 1;
-                }
-                i += 2;
-                continue;
-            }
-            b'\'' | b'"' => in_string = Some(b),
-            b'{' => depth += 1,
-            b'}' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-        i += 1;
+fn render_ctor_block(
+    member_indent: &str,
+    const_kw: &str,
+    class_name: &str,
+    positional: &[String],
+    optional_group: Option<ParamGroup>,
+    optional: &[String],
+) -> String {
+    if positional.is_empty() && optional_group.is_none() {
+        return format!("{member_indent}{const_kw}{class_name}();");
     }
-    depth
+    let mut ctor = format!("{member_indent}{const_kw}{class_name}(\n");
+    if !positional.is_empty() {
+        ctor.push_str(&positional.join("\n"));
+        ctor.push('\n');
+    }
+    if let Some(group) = optional_group {
+        let (open, close) = if group == ParamGroup::Named {
+            ('{', '}')
+        } else {
+            ('[', ']')
+        };
+        if positional.is_empty() {
+            ctor = format!("{member_indent}{const_kw}{class_name}({open}\n");
+        } else {
+            ctor.pop();
+            let _ = writeln!(ctor, " {open}");
+        }
+        ctor.push_str(&optional.join("\n"));
+        let _ = write!(ctor, "\n{member_indent}{close});");
+    } else {
+        let _ = write!(ctor, "{member_indent});");
+    }
+    ctor
 }
 
-/// Rewrites primary-constructor style member declarations `[const] new name(` / `new(`
-/// into conventional `[const] ClassName.name(` / `ClassName(`. Only class-member level
-/// (depth 0 of `body`) matches are rewritten, so `new` expressions inside methods are kept.
 fn rewrite_new_constructors(body: &str, class_name: &str) -> String {
-    static NEW_CTOR: OnceLock<Regex> = OnceLock::new();
-    let re = NEW_CTOR.get_or_init(|| {
-        Regex::new(
-            r"(?m)^([ \t]*)((?:(?:const|factory|external)[ \t]+)*)new\b[ \t]*([A-Za-z_][A-Za-z0-9_]*)?[ \t]*\(",
-        )
-        .unwrap()
-    });
-
+    let non_code = scan_non_code_ranges(body);
     let mut result = String::with_capacity(body.len());
     let mut last = 0;
-    for cap in re.captures_iter(body) {
+    for cap in NEW_CTOR_REGEX.captures_iter(body) {
         let Some(full) = cap.get(0) else {
             continue;
         };
-        if brace_depth_at(body, full.start()) != 0 {
+        if in_non_code(&non_code, first_non_ws_offset(body, full.start()))
+            || brace_depth_at(body, full.start()) != 0
+        {
             continue;
         }
         result.push_str(&body[last..full.start()]);
@@ -1060,132 +1081,118 @@ fn rewrite_new_constructors(body: &str, class_name: &str) -> String {
     result
 }
 
-/// Transpiles Dart code written with primary constructors back into conventional constructors
-/// so it compiles without the `primary-constructors` experiment.
-///
-/// Supported parameter shapes (the only ones used by the registry sources):
-/// `[required] final Type name [= default]` and `[required] super.name`, in positional, named
-/// `{}` or optional positional `[]` groups, optionally preceded by `//` or `///` comments.
-///
-/// Classes with any other shape are left untouched and their names are returned so the caller
-/// can warn the user.
-pub fn transpile_to_standard_constructor(code: &str) -> (String, Vec<String>) {
-    static HEADER: OnceLock<Regex> = OnceLock::new();
-    let header = HEADER.get_or_init(|| {
-        Regex::new(
-            r"(?m)^([ \t]*)((?:(?:abstract|sealed|base|interface|final|mixin)\s+)*)class\s+(const\s+)?([A-Za-z_][A-Za-z0-9_]*)",
-        )
-        .unwrap()
-    });
+struct Conversion {
+    start: usize,
+    end: usize,
+    replacement: String,
+}
 
-    struct Conversion {
-        start: usize,
-        end: usize,
-        replacement: String,
+fn convert_conventional_class_members(
+    code: &str,
+    cursor: usize,
+    class_name: &str,
+) -> Option<Conversion> {
+    let open_brace = find_top_level_byte(code, cursor, b"{;")?;
+    if code.as_bytes()[open_brace] != b'{' {
+        return None;
     }
+    let close_brace = find_matching_brace(code, open_brace)?;
+    let body = &code[open_brace + 1..close_brace];
+    let rewritten = rewrite_new_constructors(body, class_name);
+    (rewritten != body).then_some(Conversion {
+        start: open_brace + 1,
+        end: close_brace,
+        replacement: rewritten,
+    })
+}
 
-    let mut conversions: Vec<Conversion> = Vec::new();
-    let mut skipped: Vec<String> = Vec::new();
+fn convert_class_to_standard(
+    code: &str,
+    cap: &regex::Captures<'_>,
+) -> Result<Option<Conversion>, String> {
+    let (Some(full), Some(name_match)) = (cap.get(0), cap.get(4)) else {
+        return Ok(None);
+    };
+    let indent = cap.get(1).map_or("", |m| m.as_str());
+    let modifiers = cap.get(2).map_or("", |m| m.as_str());
+    let is_const = cap.get(3).is_some();
+    let class_name = name_match.as_str();
+    let mut cursor = first_non_ws_offset(code, name_match.end());
+    let type_params = if code.as_bytes().get(cursor) == Some(&b'<') {
+        let Some(end) = find_matching_angle(code, cursor) else {
+            return Ok(None);
+        };
+        let tp = &code[cursor..=end];
+        cursor = end + 1;
+        tp
+    } else {
+        ""
+    };
+    let open_paren = first_non_ws_offset(code, cursor);
+    if code.as_bytes().get(open_paren) != Some(&b'(') {
+        return Ok(convert_conventional_class_members(code, cursor, class_name));
+    }
+    let Some(close_paren) = find_matching_delimiter(code, open_paren, b'(', b')') else {
+        return Err(class_name.to_string());
+    };
+    let Ok(params) = parse_primary_params(&code[open_paren + 1..close_paren]) else {
+        return Err(class_name.to_string());
+    };
+    let Some(terminator) = find_top_level_byte(code, close_paren + 1, b"{;") else {
+        return Err(class_name.to_string());
+    };
+    let heritage = code[close_paren + 1..terminator].trim();
+    let (body_rest, end) = if code.as_bytes()[terminator] == b'{' {
+        let Some(close_brace) = find_matching_brace(code, terminator) else {
+            return Err(class_name.to_string());
+        };
+        let rest = code[terminator + 1..=close_brace].trim_start_matches(['\r', '\n']);
+        (rewrite_new_constructors(rest, class_name), close_brace + 1)
+    } else {
+        (format!("{indent}}}"), terminator + 1)
+    };
+    let members = render_standard_members(indent, class_name, is_const, &params);
+    let heritage_part = if heritage.is_empty() {
+        String::new()
+    } else {
+        format!(" {heritage}")
+    };
+    let separator = if body_rest.trim_start().starts_with('}') {
+        "\n"
+    } else {
+        "\n\n"
+    };
+    Ok(Some(Conversion {
+        start: full.start(),
+        end,
+        replacement: format!(
+            "{indent}{modifiers}class {class_name}{type_params}{heritage_part} {{\n{members}{separator}{body_rest}"
+        ),
+    }))
+}
 
-    for cap in header.captures_iter(code) {
-        let (Some(full), Some(name_match)) = (cap.get(0), cap.get(4)) else {
+/// Transpiles Dart code written with primary constructors back into conventional constructors.
+///
+/// Classes with unsupported shapes are left untouched and their names are returned so the caller
+/// can warn the user.
+#[must_use]
+pub fn transpile_to_standard_constructor(code: &str) -> (String, Vec<String>) {
+    let non_code = scan_non_code_ranges(code);
+    let mut conversions = Vec::new();
+    let mut skipped = Vec::new();
+    for cap in CLASS_HEADER_REGEX.captures_iter(code) {
+        let Some(full) = cap.get(0) else {
             continue;
         };
-        let indent = cap.get(1).map_or("", |m| m.as_str());
-        let modifiers = cap.get(2).map_or("", |m| m.as_str());
-        let is_const = cap.get(3).is_some();
-        let class_name = name_match.as_str();
-
-        let mut cursor = name_match.end();
-        let type_params = if code.as_bytes().get(cursor) == Some(&b'<') {
-            match find_matching_angle(code, cursor) {
-                Some(end) => {
-                    let tp = &code[cursor..=end];
-                    cursor = end + 1;
-                    tp
-                }
-                None => continue,
-            }
-        } else {
-            ""
-        };
-
-        let after_name = &code[cursor..];
-        let open_paren = cursor + (after_name.len() - after_name.trim_start().len());
-        if code.as_bytes().get(open_paren) != Some(&b'(') {
-            // Conventional class declaration: only `new`-style member constructors need work.
-            let Some(open_brace) = code[cursor..].find(['{', ';']).map(|i| cursor + i) else {
-                continue;
-            };
-            if code.as_bytes()[open_brace] != b'{' {
-                continue;
-            }
-            let Some(close_brace) = find_matching_brace(code, open_brace) else {
-                continue;
-            };
-            let body = &code[open_brace + 1..close_brace];
-            let rewritten = rewrite_new_constructors(body, class_name);
-            if rewritten != body {
-                conversions.push(Conversion {
-                    start: open_brace + 1,
-                    end: close_brace,
-                    replacement: rewritten,
-                });
-            }
+        if in_non_code(&non_code, first_non_ws_offset(code, full.start())) {
             continue;
         }
-
-        let Some(close_paren) = find_matching_delimiter(code, open_paren, b'(', b')') else {
-            skipped.push(class_name.to_string());
-            continue;
-        };
-
-        let Ok(params) = parse_primary_params(&code[open_paren + 1..close_paren]) else {
-            skipped.push(class_name.to_string());
-            continue;
-        };
-
-        let tail = &code[close_paren + 1..];
-        let Some(terminator_offset) = tail.find(['{', ';']) else {
-            skipped.push(class_name.to_string());
-            continue;
-        };
-        let terminator = close_paren + 1 + terminator_offset;
-        let heritage = code[close_paren + 1..terminator].trim();
-
-        let (body_rest, end) = if code.as_bytes()[terminator] == b'{' {
-            let Some(close_brace) = find_matching_brace(code, terminator) else {
-                skipped.push(class_name.to_string());
-                continue;
-            };
-            let rest = code[terminator + 1..=close_brace].trim_start_matches(['\r', '\n']);
-            (rewrite_new_constructors(rest, class_name), close_brace + 1)
-        } else {
-            (format!("{indent}}}"), terminator + 1)
-        };
-
-        let members = render_standard_members(indent, class_name, is_const, &params);
-        let heritage_part = if heritage.is_empty() {
-            String::new()
-        } else {
-            format!(" {heritage}")
-        };
-        let separator = if body_rest.trim_start().starts_with('}') {
-            "\n"
-        } else {
-            "\n\n"
-        };
-        let replacement = format!(
-            "{indent}{modifiers}class {class_name}{type_params}{heritage_part} {{\n{members}{separator}{body_rest}"
-        );
-
-        conversions.push(Conversion {
-            start: full.start(),
-            end,
-            replacement,
-        });
+        match convert_class_to_standard(code, &cap) {
+            Ok(Some(conv)) => conversions.push(conv),
+            Ok(None) => {}
+            Err(name) => skipped.push(name),
+        }
     }
-
     let mut result = code.to_string();
     for conversion in conversions.into_iter().rev() {
         result.replace_range(conversion.start..conversion.end, &conversion.replacement);

@@ -1,21 +1,33 @@
 'use client';
 
-// Client leaf: the props panel and the copy button keep local state.
-import { useState } from 'react';
-import { cn } from '@/lib/cn';
-import { CodeLines } from './highlight';
+// Client leaf: controls edit the Button adapter's configuration.
+import { ArrowRight, CircleX, Plus } from 'lucide-react';
+import { KitButton } from '@/components/runner-kit/kit-actions';
+import { cn } from '@/lib/helpers/cn';
+import { dartString } from '@/lib/helpers/playground-code';
+import { playgroundTranslations } from '@/lib/constants/playground-translations';
+import type { PlaygroundDictionary } from '@/lib/interfaces';
+import {
+  AdvancedControls,
+  BooleanField,
+  ChoiceField,
+  ControlGroup,
+  SelectField,
+  TextField,
+} from './playground/controls';
 import type { JustButtonSize, JustButtonVariant } from './just-button-preview';
 
-const VARIANTS: JustButtonVariant[] = [
+const VARIANTS = [
   'primary',
   'secondary',
   'ghost',
   'destructive',
   'link',
-];
-const SIZES: JustButtonSize[] = ['xs', 'sm', 'md', 'lg', 'xl'];
+] as const;
+const SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
+const ICONS = ['none', 'add', 'arrowForward'] as const;
+type IconChoice = (typeof ICONS)[number];
 
-/** The JustButton props the playground can change. */
 export interface PlaygroundProps {
   variant: JustButtonVariant;
   size: JustButtonSize;
@@ -23,159 +35,151 @@ export interface PlaygroundProps {
   loading: boolean;
   disabled: boolean;
   fullWidth: boolean;
+  leading?: IconChoice;
+  trailing?: IconChoice;
 }
 
 /** The Dart call for the chosen props; defaults are left out. */
 export function dartCode(props: PlaygroundProps): string {
-  const lines = [`  label: '${props.label}',`];
+  const lines = [`  label: ${dartString(props.label)},`];
   if (props.variant !== 'primary') lines.push(`  variant: .${props.variant},`);
   if (props.size !== 'md') lines.push(`  size: .${props.size},`);
   if (props.loading) lines.push('  isLoading: true,');
   if (props.disabled) lines.push('  isDisabled: true,');
   if (props.fullWidth) lines.push('  isFullWidth: true,');
+  if (props.leading && props.leading !== 'none')
+    lines.push(
+      `  leading: const Icon(Icons.${props.leading === 'add' ? 'add' : 'arrow_forward'}),`
+    );
+  if (props.trailing && props.trailing !== 'none')
+    lines.push(
+      `  trailing: const Icon(Icons.${props.trailing === 'add' ? 'add' : 'arrow_forward'}),`
+    );
   lines.push('  onPressed: () {},');
   return `JustButton(\n${lines.join('\n')}\n)`;
-}
-
-interface ChipProps {
-  active: boolean;
-  onClick: () => void;
-  children: string;
-}
-
-function Chip({ active, onClick, children }: ChipProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'h-7 rounded-(--just-radius-sm) border-(length:--just-border-width) px-2.5 font-mono text-xs',
-        active
-          ? 'bg-accent text-accent-foreground border-border font-semibold'
-          : 'bg-card text-secondary border-fill'
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-interface GroupProps {
-  label: string;
-  children: React.ReactNode;
-}
-
-function Group({ label, children }: GroupProps) {
-  return (
-    <div>
-      <div className="text-muted mb-2 font-mono text-xs font-medium">
-        {label}
-      </div>
-      <div className="flex flex-wrap gap-1.5">{children}</div>
-    </div>
-  );
 }
 
 interface PropsPanelProps {
   props: PlaygroundProps;
   onChange: (patch: Partial<PlaygroundProps>) => void;
+  dictionary?: PlaygroundDictionary;
 }
 
-/** Chips and the label field that edit the playground props. */
-export function PropsPanel({ props, onChange }: PropsPanelProps) {
+export function PropsPanel({
+  props,
+  onChange,
+  dictionary: t = playgroundTranslations.en,
+}: PropsPanelProps) {
   return (
-    <div className="border-border grid gap-x-7 gap-y-5 border-b-(length:--just-border-width) p-5 sm:grid-cols-2">
-      <Group label="variant">
-        {VARIANTS.map((v) => (
-          <Chip
-            key={v}
-            active={props.variant === v}
-            onClick={() => onChange({ variant: v })}
-          >
-            {v}
-          </Chip>
-        ))}
-      </Group>
-      <Group label="size">
-        {SIZES.map((s) => (
-          <Chip
-            key={s}
-            active={props.size === s}
-            onClick={() => onChange({ size: s })}
-          >
-            {s}
-          </Chip>
-        ))}
-      </Group>
-      <div>
-        <label
-          htmlFor="playground-label"
-          className="text-muted mb-2 block font-mono text-xs font-medium"
-        >
-          label
-        </label>
-        <input
-          id="playground-label"
-          value={props.label}
-          onChange={(e) => onChange({ label: e.target.value })}
-          className="bg-background text-foreground border-border focus:ring-accent/40 h-8 w-full rounded-(--just-radius-md) border-(length:--just-border-width) px-2.5 font-mono text-[13px] outline-none focus:ring-2"
+    <>
+      <ControlGroup label={t.appearance}>
+        <SelectField
+          label={t.variant}
+          options={VARIANTS}
+          value={props.variant}
+          onChange={(variant) => onChange({ variant })}
         />
+        <ChoiceField
+          label={t.size}
+          options={SIZES}
+          value={props.size}
+          onChange={(size) => onChange({ size })}
+        />
+      </ControlGroup>
+      <div className="min-w-0 space-y-4">
+        <ControlGroup label={t.content}>
+          <TextField
+            label={t.label}
+            value={props.label}
+            hint={t.textHint}
+            onChange={(label) => onChange({ label })}
+          />
+        </ControlGroup>
+        <ControlGroup label={t.behavior}>
+          <div className="grid grid-cols-2 gap-3">
+            <BooleanField
+              label={t.loading}
+              checked={props.loading}
+              onChange={(loading) => onChange({ loading })}
+            />
+            <BooleanField
+              label={t.disabled}
+              checked={props.disabled}
+              onChange={(disabled) => onChange({ disabled })}
+            />
+          </div>
+        </ControlGroup>
       </div>
-      <Group label="state">
-        <Chip
-          active={props.loading}
-          onClick={() => onChange({ loading: !props.loading })}
-        >
-          isLoading
-        </Chip>
-        <Chip
-          active={props.disabled}
-          onClick={() => onChange({ disabled: !props.disabled })}
-        >
-          isDisabled
-        </Chip>
-        <Chip
-          active={props.fullWidth}
-          onClick={() => onChange({ fullWidth: !props.fullWidth })}
-        >
-          isFullWidth
-        </Chip>
-      </Group>
-    </div>
+      <AdvancedControls label={t.advanced} className="@xl:col-span-2">
+        <BooleanField
+          label={t.fullWidth}
+          checked={props.fullWidth}
+          onChange={(fullWidth) => onChange({ fullWidth })}
+        />
+        <div className="grid gap-3 @xl:grid-cols-2">
+          <SelectField
+            label={t.leading}
+            options={ICONS}
+            value={props.leading ?? 'none'}
+            onChange={(leading) => onChange({ leading })}
+          />
+          <SelectField
+            label={t.trailing}
+            options={ICONS}
+            value={props.trailing ?? 'none'}
+            onChange={(trailing) => onChange({ trailing })}
+          />
+        </div>
+      </AdvancedControls>
+    </>
   );
 }
 
-interface CopyCodeProps {
-  code: string;
+function PreviewIcon({ icon }: { icon: IconChoice | 'destructive' }) {
+  if (icon === 'none') return null;
+  const Icon =
+    icon === 'add' ? Plus : icon === 'arrowForward' ? ArrowRight : CircleX;
+  return <Icon size={18} aria-hidden="true" className="shrink-0" />;
 }
 
-/** The Dart code with a copy button in its corner. */
-export function CopyCode({ code }: CopyCodeProps) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code);
-    } catch {
-      /* clipboard unavailable: ignore */
-    }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
-  }
-
+export function ButtonFallback({ props }: { props: PlaygroundProps }) {
+  const inactive = props.disabled || props.loading;
+  const leading =
+    props.leading && props.leading !== 'none'
+      ? props.leading
+      : props.variant === 'destructive'
+        ? 'destructive'
+        : 'none';
   return (
-    <div className="bg-background relative">
-      <button
-        type="button"
-        onClick={() => {
-          void copy();
-        }}
-        className="bg-card text-secondary border-border absolute top-2.5 right-2.5 h-6.5 rounded-(--just-radius-sm) border-(length:--just-border-width) px-2.5 font-mono text-xs font-medium"
-      >
-        {copied ? 'Copied' : 'Copy'}
-      </button>
-      <CodeLines code={code} />
+    <div className="w-full max-w-full overflow-x-auto p-1">
+      <div className="flex w-max min-w-full justify-center">
+        <KitButton
+          variant={props.variant}
+          size={props.size}
+          disabled={inactive}
+          aria-busy={props.loading || undefined}
+          aria-label={props.loading ? props.label : undefined}
+          className={cn(
+            'shrink-0',
+            props.fullWidth && 'min-w-full',
+            inactive &&
+              'bg-ip-sunken text-ip-text-disabled border-ip-border-subtle hover:bg-ip-sunken cursor-not-allowed shadow-none active:transform-none'
+          )}
+        >
+          {props.loading ? (
+            <span
+              aria-hidden="true"
+              className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+            />
+          ) : (
+            <>
+              <PreviewIcon icon={leading} />
+              <span>{props.label}</span>
+              <PreviewIcon icon={props.trailing ?? 'none'} />
+            </>
+          )}
+        </KitButton>
+      </div>
     </div>
   );
 }

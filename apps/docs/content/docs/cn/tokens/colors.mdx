@@ -1,0 +1,69 @@
+---
+title: "\u989c\u8272"
+description: "\u67e5\u770b Ink and Paper \u7684\u989c\u8272\u89d2\u8272\u53ca\u5176\u5728\u6d45\u8272\u548c\u6df1\u8272\u6a21\u5f0f\u4e0b\u7684\u5bf9\u6bd4\u5ea6\u3002"
+---
+
+在浅色模式下，Ink and Paper 采用暖纸色（`#fbfaf8`）和墨色（`#11100f`）。在深色模式下，画布变暗，文字变亮。通过 `context.justColors` 读取颜色角色，使组件跟随当前主题。
+
+## 按用途选择颜色角色
+
+- **表面：** 用 `canvas` 作为页面背景，`surface` 承载内容，`raised` 用于浮动界面，`sunken` 用于下沉区域。
+- **文字与控件：** 使用 `textPrimary`、`textSecondary` 或 `textTertiary` 显示文字。用 `borderControl` 标明控件边界，`borderSubtle` 绘制分隔线，`focusRing` 标记键盘焦点。
+- **交互：** 用 `inverse` 搭配 `onInverse` 填充重点元素，用 `selection` 标示选中内容。通过 `theme.presetTokens.resolveParts(theme.colors){:dart}` 获取当前预设的按钮和控件颜色。
+- **状态：** 为 `error`、`success` 或 `warning` 搭配图标和文字标签，背景使用对应的淡色角色。一般提示采用中性色。
+
+<ColorRoleSpecimen lang="cn" />
+
+## 在 Flutter 中使用颜色角色
+
+通过 `context.justColors` 读取颜色角色，让组件自动跟随当前浅色或深色主题：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class SurfaceBanner extends StatelessWidget {
+  const SurfaceBanner({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+
+    return Container(
+      padding: JustSpacing.insets(all: JustSpacing.lg),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: .all(color: colors.borderSubtle),
+        borderRadius: .all(JustRadius.md),
+      ),
+      child: Text(
+        message,
+        style: context.justTypo.bodyMd.copyWith(color: colors.textPrimary),
+      ),
+    );
+  }
+}
+```
+
+## 颜色角色与对比度
+
+每个比值表示涉及该角色的所有已定义前景和背景组合中的最低对比度。默认目标为文字至少 7:1，控件边界和焦点指示至少 3:1。禁用文字、浅分隔线和遮罩没有必须满足的配对要求。
+
+<ColorRoleTable
+  lang="cn"
+  labels={{
+    role: '\u89d2\u8272',
+    light: '\u6d45\u8272',
+    dark: '\u6df1\u8272',
+    contrast: '\u6700\u4f4e\u914d\u5bf9\u5bf9\u6bd4\u5ea6',
+    noRule: '\u65e0\u5df2\u5b9a\u4e49\u914d\u5bf9',
+  }}
+/>
+
+## 检查自定义组合
+
+用 `foreground.isAccessibleAaaWith(background){:dart}` 检查普通文字是否达到 7:1。使用 `foreground.contrastRatioWith(background){:dart}` 获取具体比值。修改颜色角色后，请检查浅色和深色模式。
+
+`JustColorPalette{:dart}` 和旧颜色角色的 getter 已弃用。替代方式见[迁移到 Ink and Paper](../guides/migrate-ink-and-paper)。

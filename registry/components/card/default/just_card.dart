@@ -1,22 +1,15 @@
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
+import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
 import '../shared/_shared_pressable.dart';
 import '../shared/_shared_focus_indicator.dart';
 import 'just_card_style.dart';
 import 'just_card_theme.dart';
 
-/// A highly customizable, beautiful Card component adhering to JustUI design system.
-///
-/// Supports elevated, outlined, and filled visual variants, custom header/footer
-/// sections with dividers, and interactive pressed (scale-down) and hover/focus states.
-///
-/// Can be composed semantically using [JustCardHeader], [JustCardTitle], [JustCardDescription],
-/// [JustCardContent], and [JustCardFooter] for advanced card designs.
 /// A highly customizable, beautiful Card component adhering to JustUI design system.
 ///
 /// Supports elevated, outlined, and filled visual variants, custom header/footer
@@ -138,51 +131,35 @@ class const JustCard({
   @override
   Widget build(BuildContext context) {
     // Resolve theme extension values
-    final JustCardTheme? globalCardTheme = Theme.of(context)
-        .extension<JustCardTheme>();
+    final JustCardTheme? globalCardTheme = context
+        .justThemeExtension<JustCardTheme>();
     final JustCardStyle? themeStyle = globalCardTheme?.style;
 
     // Aspect-based subscriptions for optimal rebuild performance
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = theme.colors;
-    final JustSpacingScheme spacing = theme.spacing;
-    final JustRadiusScheme radius = theme.radius;
-    final JustShadowScheme shadows = theme.shadows;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile animations = context.justAnimations;
 
     final bool isInteractive = onTap != null;
 
     // Resolve base colors and shadows depending on the card variant
-    Color defaultBg;
-    Color defaultBorderColor;
-    double defaultBorderWidth;
-    List<BoxShadow> defaultShadows;
+    final Color defaultBg;
+    final List<BoxShadow> defaultShadows;
 
     switch (variant) {
       case .elevated:
-        defaultBg = colors.card;
-        defaultBorderColor = presetTokens.showsDefaultBorder
-            ? colors.borderDefault
-            : const Color(0x00000000);
-        defaultBorderWidth = presetTokens.showsDefaultBorder
-            ? presetTokens.borderWidth
-            : 0.0;
-        defaultShadows = shadows.sm;
+        defaultBg = colors.surface;
+        defaultShadows = shadows.md;
         break;
       case .outlined:
-        defaultBg = colors.card;
-        defaultBorderColor = colors.borderDefault;
-        defaultBorderWidth = presetTokens.borderWidth;
+        defaultBg = colors.surface;
         defaultShadows = const <BoxShadow>[];
         break;
       case .filled:
-        defaultBg = colors.muted;
-        defaultBorderColor = presetTokens.showsDefaultBorder
-            ? colors.borderDefault
-            : const Color(0x00000000);
-        defaultBorderWidth = presetTokens.showsDefaultBorder
-            ? presetTokens.borderWidth
-            : 0.0;
+        defaultBg = colors.sunken;
         defaultShadows = const <BoxShadow>[];
         break;
     }
@@ -191,9 +168,13 @@ class const JustCard({
     final Color resolvedBgColor =
         style?.backgroundColor ?? themeStyle?.backgroundColor ?? defaultBg;
     final Color resolvedBorderColor =
-        style?.borderColor ?? themeStyle?.borderColor ?? defaultBorderColor;
+        style?.borderColor ??
+        themeStyle?.borderColor ??
+        presetTokens.resolveContainerBorderColor(colors);
     final double resolvedBorderWidth =
-        style?.borderWidth ?? themeStyle?.borderWidth ?? defaultBorderWidth;
+        style?.borderWidth ??
+        themeStyle?.borderWidth ??
+        presetTokens.containerBorderWidth;
     final BorderRadius resolvedBorderRadius =
         style?.borderRadius ??
         themeStyle?.borderRadius ??
@@ -214,73 +195,38 @@ class const JustCard({
     final Color resolvedHeaderDividerColor =
         style?.headerDividerColor ??
         themeStyle?.headerDividerColor ??
-        colors.borderDefault;
+        colors.borderSubtle;
     final Color resolvedFooterDividerColor =
         style?.footerDividerColor ??
         themeStyle?.footerDividerColor ??
-        colors.borderDefault;
+        colors.borderSubtle;
 
-    Widget buildCardContent(bool isHovered, bool isPressed, bool isFocused) {
-      final JustTypographyScheme typography = JustThemeProvider.of(
-        context,
-        aspect: .typography,
-      ).theme.typography;
-      // Interactive overrides
-      List<BoxShadow> currentShadows =
-          style?.shadows ?? themeStyle?.shadows ?? defaultShadows;
-      Color currentBorderColor = resolvedBorderColor;
-      double currentBorderWidth = resolvedBorderWidth;
+    final JustTypographyScheme typography = context.justTypo;
+    final List<BoxShadow>? customShadows =
+        style?.shadows ?? themeStyle?.shadows;
+    final List<BoxShadow> baseShadows = customShadows ?? defaultShadows;
+    final List<BoxShadow> hoverShadows =
+        customShadows ?? (variant == .elevated ? shadows.lg : defaultShadows);
 
-      if (isInteractive) {
-        if (isHovered || isFocused) {
-          if (variant == .elevated) {
-            currentShadows = shadows.md;
-          }
-          currentBorderColor = colors.borderFocus;
-          if (currentBorderWidth == 0.0) {
-            currentBorderWidth = 1.0;
-          }
-        }
-      }
+    final double dividerThickness = presetTokens.resolveSeparatorThickness(1.0);
 
-      // Resolve shadows for press state
-      List<BoxShadow> resolvedShadows;
-      if (style?.shadows != null || themeStyle?.shadows != null) {
-        if (isPressed) {
-          if (presetTokens.showsDefaultBorder) {
-            resolvedShadows = const <BoxShadow>[];
-          } else {
-            resolvedShadows = currentShadows
-                .map(
-                  (BoxShadow s) => s.copyWith(
-                    blurRadius: s.blurRadius * 0.6,
-                    offset: s.offset * 0.5,
-                  ),
-                )
-                .toList();
-          }
-        } else {
-          resolvedShadows = currentShadows;
-        }
-      } else {
-        if (variant == .elevated || presetTokens.showsDefaultBorder) {
-          resolvedShadows = presetTokens.resolveShadow(
-            shadows,
-            (isHovered || isFocused) ? .lg : .md,
-            isPressed: isPressed,
-          );
-        } else {
-          resolvedShadows = const <BoxShadow>[];
-        }
-      }
-
-      final BorderSide borderSide = currentBorderWidth > 0.0
-          ? BorderSide(color: currentBorderColor, width: currentBorderWidth)
+    Widget buildCardContent(bool isHovered, bool isPressed) {
+      final List<BoxShadow> activeShadows = isHovered
+          ? hoverShadows
+          : baseShadows;
+      final Offset pressOffset = activeShadows.isEmpty
+          ? .zero
+          : activeShadows.last.offset;
+      final List<BoxShadow> resolvedShadows =
+          isPressed && presetTokens.usesHardOffsetShadows
+          ? const <BoxShadow>[]
+          : presetTokens.resolvePressedShadows(
+              activeShadows,
+              isPressed: isPressed,
+            );
+      final BorderSide borderSide = resolvedBorderWidth > 0.0
+          ? BorderSide(color: resolvedBorderColor, width: resolvedBorderWidth)
           : .none;
-
-      final double dividerHeight = presetTokens.borderWidth > 0.0
-          ? presetTokens.borderWidth
-          : 1.0;
 
       final Container cardLayout = Container(
         width: width,
@@ -306,14 +252,14 @@ class const JustCard({
                     child: header!,
                   ),
                   Container(
-                    height: dividerHeight,
+                    height: dividerThickness,
                     color: resolvedHeaderDividerColor,
                   ),
                 ],
                 Padding(padding: resolvedPadding, child: child),
                 if (footer != null) ...<Widget>[
                   Container(
-                    height: dividerHeight,
+                    height: dividerThickness,
                     color: resolvedFooterDividerColor,
                   ),
                   JustCardFooter(
@@ -333,7 +279,8 @@ class const JustCard({
         return presetTokens.buildPressEffect(
           child: cardLayout,
           isPressed: isPressed,
-          animations: theme.animations,
+          animations: animations,
+          customOffset: pressOffset,
           customScale: scaleFactor,
         );
       }
@@ -352,18 +299,14 @@ class const JustCard({
             return FocusIndicator(
               isFocused: state.isFocusVisible,
               borderRadius: resolvedBorderRadius,
-              child: buildCardContent(
-                state.isHovered,
-                state.isPressed,
-                state.isFocused,
-              ),
+              child: buildCardContent(state.isHovered, state.isPressed),
             );
           },
         ),
       );
     }
 
-    return buildCardContent(false, false, false);
+    return buildCardContent(false, false);
   }
 }
 
@@ -384,8 +327,8 @@ class const JustCardHeader({
       context,
       aspect: .spacing,
     ).theme.spacing;
-    final JustCardTheme? globalCardTheme = Theme.of(context)
-        .extension<JustCardTheme>();
+    final JustCardTheme? globalCardTheme = context
+        .justThemeExtension<JustCardTheme>();
     final JustCardStyle? themeStyle = globalCardTheme?.style;
 
     final EdgeInsets resolvedPadding =
@@ -469,8 +412,8 @@ class const JustCardContent({
       context,
       aspect: .spacing,
     ).theme.spacing;
-    final JustCardTheme? globalCardTheme = Theme.of(context)
-        .extension<JustCardTheme>();
+    final JustCardTheme? globalCardTheme = context
+        .justThemeExtension<JustCardTheme>();
     final JustCardStyle? themeStyle = globalCardTheme?.style;
 
     final EdgeInsets resolvedPadding =
@@ -497,8 +440,8 @@ class const JustCardFooter({
       context,
       aspect: .spacing,
     ).theme.spacing;
-    final JustCardTheme? globalCardTheme = Theme.of(context)
-        .extension<JustCardTheme>();
+    final JustCardTheme? globalCardTheme = context
+        .justThemeExtension<JustCardTheme>();
     final JustCardStyle? themeStyle = globalCardTheme?.style;
 
     final EdgeInsets resolvedPadding =

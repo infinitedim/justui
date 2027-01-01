@@ -136,6 +136,7 @@ README, with their SHA-256; a font change updates both.
 ## Repo settings (maintainer-managed, agents cannot change)
 
 Report it if you notice one of these is off:
+
 - Immutable releases on.
 - Ruleset on `v*` tags: create, update and delete restricted to the
   maintainer; force push blocked.

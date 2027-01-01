@@ -1,157 +1,92 @@
 ---
 title: Shadows
-description: Gallery of two-layer stacked multi-layer shadows, seed color shadow generator, and solid neobrutalism shadows in JustUI.
+description: InkShadowScheme light and dark tiers, NeobrutalismShadowScheme offset shadows, press-state helpers, and deprecated legacy schemes.
 ---
 
-The JustUI shadow system is designed to provide visual depth, reinforce element elevation hierarchy, and enrich interface aesthetics. JustUI supports three shadow methods: default two-layer stacked multi-layer shadows, dynamic seed-colored glow shadows, and flat solid shadows characteristic of the neobrutalism style.
+JustUI models elevation through `JustShadowScheme{:dart}` and picks the scheme automatically in `JustThemeData.inkAndPaper{:dart}` based on the active preset and brightness.
 
----
+<ShadowsPreview lang="en" />
 
-## 1. Multi-Layer Shadow Gallery (`JustShadows`)
+## Choose a tier
 
-To create smooth and premium depth in default mode, JustUI combines **two `BoxShadow` layers** simultaneously. The first layer serves as a bottom boundary physical emphasis (key shadow), while the second layer forms the ambient glow shadow around the element (ambient shadow).
+- In Default, `xs` and `sm` stay flat. Start with `context.justShadows.md{:dart}` for a raised surface; use larger tiers when an overlay needs more separation.
+- In Neobrutalism, `sm` is the 4 dp offset for a primary pressable control. Use `md` and above for raised surfaces and overlays.
+- The press demo uses `sm` in both presets. Default scales a flat control; Neobrutalism moves the control into its collapsing shadow.
 
-### Light Mode Shadow Scale
+## 1. Default Preset (`InkShadowScheme{:dart}`)
 
-Using solid black hexadecimal opacity to achieve clean contrast on light surfaces:
+`InkShadowScheme(colors, brightness){:dart}` derives a single dark-ink layer from `colors.textPrimary` (`#11100f`) at **6% alpha in light mode** and from `JustBrandPalette.inkShadowDark{:dart}` (`#11100f`) at **40% alpha in dark mode**, matching CSS `--ip-ink-shadow` (`--just-opposite-ink`). Levels `xs` and `sm` are flat (`const <BoxShadow>[]{:dart}`). For `md` through `xxl`, `blurRadius` equals `2x` elevation with `spreadRadius: 0.0`.
 
-- **xs** (Subtle Depth):
-  - Layer 1: Offset `(0, 1)`, blur `2.0`, spread `0.0`, color `Color(0x0D000000)` (5% black).
-- **sm** (Cards & Dropdowns):
-  - Layer 1: Offset `(0, 1)`, blur `2.0`, spread `0.0`, color `Color(0x08000000)` (3% black).
-  - Layer 2: Offset `(0, 2)`, blur `4.0`, spread `0.0`, color `Color(0x14000000)` (8% black).
-- **md** (Interactive Popovers):
-  - Layer 1: Offset `(0, 4)`, blur `6.0`, spread `-1.0`, color `Color(0x1A000000)` (10% black).
-  - Layer 2: Offset `(0, 2)`, blur `4.0`, spread `-1.0`, color `Color(0x0F000000)` (6% black).
-- **lg** (Menus & Dialogs):
-  - Layer 1: Offset `(0, 10)`, blur `15.0`, spread `-3.0`, color `Color(0x1A000000)` (10% black).
-  - Layer 2: Offset `(0, 4)`, blur `6.0`, spread `-2.0`, color `Color(0x0F000000)` (6% black).
-- **xl** (Modals):
-  - Layer 1: Offset `(0, 20)`, blur `25.0`, spread `-5.0`, color `Color(0x1A000000)` (10% black).
-  - Layer 2: Offset `(0, 10)`, blur `10.0`, spread `-5.0`, color `Color(0x0F000000)` (6% black).
-- **xxl** (Toasts & Floating Sheets):
-  - Layer 1: Offset `(0, 25)`, blur `50.0`, spread `-12.0`, color `Color(0x40000000)` (25% black).
+| Tier  | Use             | Offset         | Blur      |
+| :---- | :-------------- | :------------- | :-------- |
+| `xs`  | Flat base       | None           | -         |
+| `sm`  | Flat control    | None           | -         |
+| `md`  | Raised surface  | `4.0` dp down  | `8.0` dp  |
+| `lg`  | Popover or menu | `10.0` dp down | `20.0` dp |
+| `xl`  | Dialog          | `20.0` dp down | `40.0` dp |
+| `xxl` | Floating sheet  | `25.0` dp down | `50.0` dp |
 
-### Dark Mode Shadow Scale
+Static compile-time equivalents also exist in `JustShadows{:dart}` (`xs`..`xxl` with `JustBrandPalette.inkShadowLight{:dart}` and `xsDark`..`xxlDark` with `JustBrandPalette.inkShadowDark{:dart}`, both based on `n174` `#11100f`).
 
-Using higher solid black opacity to provide stronger depth emphasis on dark surfaces:
+## 2. Neobrutalism Preset
 
-- **xsDark**: Layer 1: Offset `(0, 1)`, blur `2.0`, color `Color(0x33000000)` (20% black).
-- **smDark**: Layer 1: Offset `(0, 1)`, blur `2.0`, color `Color(0x1F000000)` (12% black); Layer 2: Offset `(0, 2)`, blur `4.0`, color `Color(0x3D000000)` (24% black).
-- **mdDark**: Layer 1: Offset `(0, 4)`, blur `6.0`, spread `-1.0`, color `Color(0x40000000)` (25% black); Layer 2: Offset `(0, 2)`, blur `4.0`, spread `-1.0`, color `Color(0x26000000)` (15% black).
-- **lgDark**: Layer 1: Offset `(0, 10)`, blur `15.0`, spread `-3.0`, color `Color(0x4D000000)` (30% black); Layer 2: Offset `(0, 4)`, blur `6.0`, spread `-2.0`, color `Color(0x33000000)` (20% black).
-- **xlDark**: Layer 1: Offset `(0, 20)`, blur `25.0`, spread `-5.0`, color `Color(0x59000000)` (35% black); Layer 2: Offset `(0, 10)`, blur `10.0`, spread `-5.0`, color `Color(0x40000000)` (25% black).
-- **xxlDark**: Layer 1: Offset `(0, 25)`, blur `50.0`, spread `-12.0`, color `Color(0x80000000)` (50% black).
+`NeobrutalismShadowScheme{:dart}` paints solid ink offset shadows with zero blur and zero spread. When created by `NeobrutalismPresetTokens{:dart}`, `shadowColor` comes from `colors.textPrimary`; direct construction defaults to `JustBrandPalette.n174{:dart}`.
 
----
+| Tier  | Use                        | Offset            |
+| :---- | :------------------------- | :---------------- |
+| `xs`  | Subtle secondary depth     | `(2.0, 2.0)` dp   |
+| `sm`  | Primary pressable control  | `(4.0, 4.0)` dp   |
+| `md`  | Raised cards and popovers  | `(6.0, 6.0)` dp   |
+| `lg`  | Menus and dialogs          | `(8.0, 8.0)` dp   |
+| `xl`  | Modals                     | `(10.0, 10.0)` dp |
+| `xxl` | Floating sheets and toasts | `(12.0, 12.0)` dp |
 
-## 2. Seed Color Shadow Generator (`JustShadows.generate`)
+Under Neobrutalism, pressing a primary control translates it into the shadow offset as the shadow collapses. Calling `theme.resolveShadows(theme.shadows.sm, isPressed: isPressed){:dart}` together with `theme.buildPressEffect(...){:dart}` keeps translation and shadow collapse aligned in both presets (in Default, `sm` is flat and `buildPressEffect` scales to `0.97`).
 
-JustUI supports creating soft brand-colored glow shadows (tinted glow shadow) using the `JustShadows.generate` generator method.
+## 3. Usage in Flutter
 
-This method accepts parameters:
-
-- `seedColor` (`Color`): Base brand color.
-- `elevation` (`double`): Shadow elevation level (represented on a scale of 1 to 24).
-- `isDark` (`bool`): Determines the target background brightness.
-
-### Generator How It Works
-
-The system combines one standard neutral key shadow with one ambient shadow tinted using the `seedColor`:
+Read `context.justShadows` when you only need to subscribe to `JustThemeAspect.shadows{:dart}`, and use `theme.resolveShadows` plus `theme.buildPressEffect` for pressable controls:
 
 ```dart
-// Internal shadow generator implementation
-BoxShadow(
-  offset: ambientOffset,
-  blurRadius: ambientBlur,
-  spreadRadius: ambientSpread,
-  // Leverages modern color API to adjust glow opacity
-  color: seedColor.withValues(alpha: ambientOpacity),
-)
-```
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
 
-This method keeps the color glow beneath elements proportional and harmonious with your application's brand color without breaking contrast.
+class PressableSurface extends StatelessWidget {
+  const PressableSurface({
+    super.key,
+    required this.isPressed,
+    required this.child,
+  });
 
----
-
-## 3. Neobrutalism Solid Shadows (`NeobrutalismShadowScheme`)
-
-Under the **Neobrutalism** visual preset, JustUI abandons soft fine-scale shadow aesthetics and switches to flat solid shadows with no blur (`blurRadius: 0.0`).
-
-### Neobrutalism Shadow Characteristics
-
-- **Shape**: Sharp corners with thick offset shifts.
-- **Color**: Uses solid black (`Color(0xFF000000)`) in light mode and solid white (`Color(0xFFFFFFFF)`) in dark mode.
-- **Elevation Scale**:
-  - `xs`: Offset `(1.0, 1.0)`
-  - `sm`: Offset `(2.0, 2.0)`
-  - `md`: Offset `(3.0, 3.0)`
-  - `lg`: Offset `(4.0, 4.0)`
-  - `xl`: Offset `(6.0, 6.0)`
-  - `xxl`: Offset `(8.0, 8.0)`
-
----
-
-## 4. Pressed Animation Synchronization (Pressed Effect)
-
-One of the advantages of the JustUI Neobrutalism preset is the tightly integrated synchronization between widget physical movement and its behavior when pressed (`isPressed`):
-
-1. **Shadow Collapse**: When the widget is pressed, the solid neobrutalism shadow offset slides and shrinks to **`Offset.zero`** (the shadow hides directly behind the widget).
-2. **Geometry Translation**: Simultaneously with the shadow collapse, the widget is physically translated shifting right-down by the original offset distance (`Matrix4.translationValues(offset.dx, offset.dy, 0.0)`).
-3. **Preventing Visual Jitter**: This translation movement and shadow collapse are synchronized using instant animation duration **`JustDuration.instant` (50ms)**. This high reaction speed ensures there are no misaligned visual shifts (jitter), making the interaction feel extremely responsive and solid.
-
-```dart
-// Example of pressed effect visualization in JustThemeData:
-Widget buildPressEffect({
-  required Widget child,
-  required bool isPressed,
-}) {
-  if (preset == JustThemePreset.neobrutalism) {
-    return AnimatedContainer(
-      duration: animations.instant, // 50ms
-      transform: Matrix4.translationValues(
-        isPressed ? shadowOffset.dx : 0.0,
-        isPressed ? shadowOffset.dy : 0.0,
-        0.0,
-      ),
-      child: child,
-    );
-  }
-  // Default mode uses shrinking scale effect
-  return AnimatedScale(
-    scale: isPressed ? 0.97 : 1.0,
-    duration: animations.instant,
-    child: child,
-  );
-}
-```
-
----
-
-## 5. Best Practice Example for Consuming Shadows in Flutter
-
-Consume shadows using the `justShadows` aspect on your widget build context:
-
-```dart
-class ShadowedCard extends StatelessWidget {
-  const ShadowedCard({super.key});
+  final bool isPressed;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    // Registering widget ONLY on the shadow theme aspect
-    final shadows = context.justShadows;
+    final JustThemeData theme = context.justTheme;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens tokens = theme.presetTokens;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: context.justColors.card,
-        border: Border.all(color: context.justColors.borderDefault),
-        boxShadow: shadows.md, // Consuming medium shadow
-      ),
-      child: const Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Text('Dynamic Shadowed Card'),
+    return theme.buildPressEffect(
+      isPressed: isPressed,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: .all(
+            color: tokens.resolveControlBorderColor(colors),
+            width: tokens.borderWidth,
+          ),
+          borderRadius: tokens.resolveBorderRadius(context.justRadius),
+          boxShadow: theme.resolveShadows(shadows.sm, isPressed: isPressed),
+        ),
+        child: child,
       ),
     );
   }
 }
 ```
+
+## 4. Deprecated Schemes
+
+`DefaultShadowSchemeLight{:dart}`, `DefaultShadowSchemeDark{:dart}`, and `TintedShadowScheme{:dart}` are deprecated and marked for removal in the next minor release. Use `InkShadowScheme{:dart}` directly, or build themes through `JustThemeData.inkAndPaper{:dart}` so the shadow scheme matches the active preset and brightness.

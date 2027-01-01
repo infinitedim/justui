@@ -7,7 +7,11 @@ const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === 'true',
 });
 
-const withMDX = createMDX();
+const withMDX = createMDX({
+  macro: {
+    include: ['**/src/lib/constants/source.ts'],
+  },
+});
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -24,7 +28,7 @@ const cspProduction = `
   style-src 'self' 'unsafe-inline';
   img-src 'self' blob: data: https://github.com https://raw.githubusercontent.com https://avatars.githubusercontent.com https://opengraph.githubassets.com;
   font-src 'self' data:;
-  connect-src 'self' https://vitals.vercel-insights.com https://api.github.com https://raw.githubusercontent.com;
+  connect-src 'self' https://vitals.vercel-insights.com;
   frame-src 'self';
   object-src 'none';
   base-uri 'self';
@@ -42,7 +46,7 @@ const cspDevelopment = `
   style-src 'self' 'unsafe-inline';
   img-src 'self' blob: data: https:;
   font-src 'self' data:;
-  connect-src 'self' ws: wss: https://api.github.com https://raw.githubusercontent.com;
+  connect-src 'self' ws: wss:;
   frame-src 'self';
   object-src 'none';
   base-uri 'self';
@@ -50,6 +54,47 @@ const cspDevelopment = `
 `;
 
 const defaultLocale = 'en';
+
+const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
+const REVALIDATE_CACHE = 'public, max-age=0, must-revalidate';
+
+interface HeaderEntry {
+  source: string;
+  headers: Array<{ key: string; value: string }>;
+}
+
+function flutterAssetHeaders(): HeaderEntry[] {
+  return [
+    {
+      source: '/flutter/main.dart.:hash([0-9a-f]{8}).:ext(mjs|wasm)',
+      headers: [{ key: 'Cache-Control', value: IMMUTABLE_CACHE }],
+    },
+    {
+      source: '/flutter/assets/:path*',
+      headers: [{ key: 'Cache-Control', value: REVALIDATE_CACHE }],
+    },
+    {
+      source: '/flutter/assets/:path+.:hash([0-9a-f]{8}).:ext',
+      headers: [{ key: 'Cache-Control', value: IMMUTABLE_CACHE }],
+    },
+    {
+      source: '/flutter/assets/NOTICES.:hash([0-9a-f]{8})',
+      headers: [{ key: 'Cache-Control', value: IMMUTABLE_CACHE }],
+    },
+    {
+      source: '/flutter/flutter_bootstrap.js',
+      headers: [{ key: 'Cache-Control', value: REVALIDATE_CACHE }],
+    },
+    {
+      source: '/flutter/canvaskit/:path*',
+      headers: [{ key: 'Cache-Control', value: REVALIDATE_CACHE }],
+    },
+    {
+      source: '/flutter/canvaskit/:hash([0-9a-f]{8})/:path*',
+      headers: [{ key: 'Cache-Control', value: IMMUTABLE_CACHE }],
+    },
+  ];
+}
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -101,7 +146,7 @@ const nextConfig: NextConfig = {
       permanent: false,
     });
     redirects.push({
-      source: '/:lang(en|id)/components/:path*',
+      source: '/:lang(en|id|cn)/components/:path*',
       destination: '/:lang/docs/components/:path*',
       permanent: false,
     });
@@ -111,7 +156,7 @@ const nextConfig: NextConfig = {
       permanent: false,
     });
     redirects.push({
-      source: '/:lang(en|id)/studio/:path*',
+      source: '/:lang(en|id|cn)/studio/:path*',
       destination: '/:lang',
       permanent: false,
     });
@@ -163,13 +208,16 @@ const nextConfig: NextConfig = {
         ];
 
     // Fingerprinted build output under /_next/static already gets
-    // `immutable` caching from Next.js. Files in public/ keep stable names,
-    // so they must not be cached as immutable.
+    // `immutable` caching from Next.js. `--web-content-hash` hashes
+    // `main.dart.<hash>.(mjs|wasm)` and `/flutter/assets/*` so they can safely
+    // use `immutable` caching, while unhashed bootstrap and CanvasKit files
+    // stay `must-revalidate` across deploys.
     const headersList = [
       {
         source: '/(.*)',
         headers: [...baselineHeaders, ...productionHeaders],
       },
+      ...flutterAssetHeaders(),
     ];
 
     return Promise.resolve(headersList);

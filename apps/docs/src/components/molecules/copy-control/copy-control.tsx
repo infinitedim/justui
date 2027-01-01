@@ -2,8 +2,8 @@
 
 // Client leaf: clipboard access and the copied state.
 import { Check, Copy } from 'lucide-react';
-import { cn } from '@/lib/cn';
-import { useCopyText } from '@/lib/use-copy-text';
+import { cn } from '@/lib/helpers/cn';
+import { useCopyText } from '@/lib/hooks/use-copy-text';
 import type {
   CopyControlProps,
   CopyControlVariant,

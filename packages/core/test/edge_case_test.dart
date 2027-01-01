@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/scroll/just_scroll_area.dart';
@@ -13,7 +13,7 @@ void main() {
     testWidgets(
       'Concurrent Theme Seed Mutation & High Contrast Eviction mid-frame during Overlay Disposal and In-Flight Ticker',
       (WidgetTester tester) async {
-        JustThemeData currentTheme = JustThemeData.light;
+        JustThemeData currentTheme = .light;
         bool isMounted = true;
         String selectedVal = 'Item A';
         double sliderVal = 40.0;
@@ -89,7 +89,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1));
 
         // 4. Mid-frame: Mutate theme seed + apply high contrast + unmount widget tree
-        currentTheme = JustThemeData.fromSeed(
+        currentTheme = .fromSeed(
           const Color(0xFFFF0055),
           isDark: false,
         ).applyHighContrastOverrides();

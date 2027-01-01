@@ -1,6 +1,6 @@
 /// Copy shown inside the scenes.
 ///
-/// The docs page sends its `KitDictionary` (`apps/docs/src/lib/kit-translations.ts`)
+/// The docs page sends its `KitDictionary` (`apps/docs/src/lib/constants/kit-translations.ts`)
 /// in each view's `initialData`, so EN, ID and later locales come from one
 /// source. These EN defaults only cover standalone runs (the harness, tests)
 /// and keys a page did not send.
@@ -62,6 +62,19 @@ class const KitStrings({
     'slidesLabel': 'Slides',
     'weekdays': <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     'dayLabel': '{month} {day}, {year}',
+    'splitterLabel': 'Panel divider {index}',
+    'scrollAreaLabel': 'Scrollable component paths',
+    'timePickerLabel': 'Select time',
+    'hourLabel': 'Hour',
+    'minuteLabel': 'Minute',
+    'periodLabel': 'Period',
+    'amLabel': 'AM',
+    'pmLabel': 'PM',
+    'dialModeTooltip': 'Switch to dial mode',
+    'inputModeTooltip': 'Switch to input mode',
+    'spinnerModeTooltip': 'Switch to spinner mode',
+    'nextValueLabel': 'Next value',
+    'previousValueLabel': 'Previous value',
   };
 
   /// The text for [key]: the page value, else the EN default, else [key].

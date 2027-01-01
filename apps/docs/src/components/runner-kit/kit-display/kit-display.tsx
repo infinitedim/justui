@@ -1,6 +1,6 @@
 import { Copy } from 'lucide-react';
-import { cn } from '@/lib/cn';
-import { kitLabel } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { kitLabel } from '@/lib/constants/kit-classes';
 import { KitIconButton } from '@/components/runner-kit/kit-actions';
 import type {
   KitAvatarGroupProps,

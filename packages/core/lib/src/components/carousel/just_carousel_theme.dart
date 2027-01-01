@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show ThemeExtension;
+import 'package:material_ui/material_ui.dart' show ThemeExtension;
 import 'package:flutter/widgets.dart';
 
 import 'package:just_ui_core/just_ui_core.dart';
@@ -83,34 +83,24 @@ class const JustCarouselTheme({
   /// Creates a theme resolved from [JustThemeData].
   factory JustCarouselTheme.fromTheme(JustThemeData theme) {
     final JustColorScheme colors = theme.colors;
-    final JustRadiusScheme radius = theme.radius;
+    final BorderRadius radius = theme.presetTokens.resolveBorderRadius(
+      theme.radius,
+    );
 
     return JustCarouselTheme(
-      indicatorColor: colors.borderDefault,
-      activeIndicatorColor: colors.borderFocus,
-      indicatorRadius: .all(radius.full),
-      arrowColor: colors.background,
+      indicatorColor: colors.borderControl,
+      activeIndicatorColor: colors.inverse,
+      indicatorRadius: radius,
+      arrowColor: colors.surface,
       activeArrowColor: colors.textPrimary,
-      arrowRadius: .all(radius.md),
+      arrowRadius: radius,
     );
   }
 
-  /// Creates a theme matching the neobrutalism preset specifications.
-  factory JustCarouselTheme.neobrutalism(JustThemeData theme) {
-    final JustColorScheme colors = theme.colors;
-
-    return JustCarouselTheme(
-      indicatorColor: colors.background,
-      activeIndicatorColor: colors.textPrimary,
-      indicatorRadius: .zero,
-      indicatorSize: 10.0,
-      activeIndicatorSize: 10.0,
-      arrowColor: colors.background,
-      activeArrowColor: colors.textPrimary,
-      arrowRadius: .zero,
-      arrowSize: 36.0,
-    );
-  }
+  /// Resolves the styles for the given theme's preset.
+  @Deprecated('Use JustCarouselTheme.fromTheme')
+  factory JustCarouselTheme.neobrutalism(JustThemeData theme) =>
+      .fromTheme(theme);
 
   @override
   JustCarouselTheme copyWith({

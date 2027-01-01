@@ -1,0 +1,180 @@
+---
+title: Forms and Validation
+description: Validasi JustFormInput, JustSelect, dan kontrol form JustUI lain dengan Flutter Form serta pengumuman error yang aksesibel.
+---
+
+JustUI terintegrasi langsung dengan API `Form{:dart}` dan `FormField{:dart}` bawaan Flutter tanpa membawa form state manager terpisah. Cek dukungan validasi bawaan tiap kontrol sebelum merancang form kamu.
+
+## Dukungan validasi bawaan
+
+| Kontrol                                                                                                                              | `errorText`                 | `validator` / wrapper `FormField`    | Catatan                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| `JustInput{:dart}`                                                                                                                   | Ya                          | Tidak (pakai `JustFormInput{:dart}`) | Mengumumkan `errorText` lewat `SemanticsService.announce{:dart}`          |
+| `JustFormInput{:dart}`                                                                                                               | Dikelola `FormField{:dart}` | Ya (`FormField<String>{:dart}`)      | Mendukung `.text`, `.password`, `.search`, `.number`, `.textarea`, `.otp` |
+| `JustSelect{:dart}`                                                                                                                  | Ya                          | Tidak                                | Bungkus dengan `FormField<T>{:dart}` saat validasi di dalam `Form{:dart}` |
+| `JustCheckbox`, `JustRadio`, `JustRadioGroup`, `JustSwitch`, `JustSlider`, `JustDatePicker`, `JustDateRangePicker`, `JustTimePicker` | Tidak                       | Tidak                                | Bungkus dengan `FormField<T>{:dart}` dan tampilkan pesan error di bawah   |
+
+<FormValidationDemo lang="id" />
+
+## Gunakan `JustFormInput{:dart}`
+
+`JustFormInput{:dart}` (berada di `just_input.dart`) menghubungkan `JustInput{:dart}` ke `FormField<String>{:dart}` Flutter:
+
+- Meneruskan `validator`, `initialValue`, `onSaved`, `enabled`, `label`, `hint`, `helper`, `controller`, `focusNode`, `size`, `style`, dan `variant`.
+- Memanggil `field.didChange(value){:dart}` saat input berubah dan meneruskan `field.errorText{:dart}` ke `JustInput{:dart}`.
+
+<Callout type="warn" title="Keterbatasan JustFormInput">
+  `variant: .otp{:dart}` mematok `length: 6{:dart}`, dan `JustFormInput{:dart}` tidak meneruskan `prefix`, `suffix`, `prefixIcon`, `suffixIcon`, `successText`, atau `onSubmitted`. Bungkus `JustInput{:dart}` dengan `FormField<String>{:dart}` buatan kamu sendiri jika butuh parameter tersebut.
+</Callout>
+
+## Bungkus kontrol tanpa `FormField{:dart}` bawaan
+
+Gabungkan `JustFormInput{:dart}` dengan wrapper `FormField<T>{:dart}` standar untuk `JustSelect{:dart}` dan `JustCheckbox{:dart}`:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/checkbox/just_checkbox.dart';
+import 'package:your_app/widgets/input/just_input.dart';
+import 'package:your_app/widgets/select/just_select.dart';
+
+class SignupForm extends StatefulWidget {
+  const SignupForm({super.key});
+
+  @override
+  State<SignupForm> createState() => _SignupFormState();
+}
+
+class _SignupFormState extends State<SignupForm> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  void _submit() {
+    if (_formKey.currentState?.validate() ?? false) {
+      _formKey.currentState?.save();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustTypographyScheme typography = context.justTypo;
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: spacing.md,
+        children: <Widget>[
+          JustFormInput(
+            label: 'Email',
+            hint: 'name@example.com',
+            validator: (String? value) {
+              if (value == null || !value.contains('@')) {
+                return 'Enter a valid email address.';
+              }
+              return null;
+            },
+          ),
+          FormField<String>(
+            validator: (String? value) =>
+                value == null ? 'Select a role.' : null,
+            builder: (FormFieldState<String> field) {
+              return JustSelect<String>(
+                label: 'Role',
+                placeholder: 'Choose a role',
+                value: field.value,
+                errorText: field.errorText,
+                options: const <JustSelectOption<String>>[
+                  JustSelectOption<String>(value: 'dev', label: 'Developer'),
+                  JustSelectOption<String>(value: 'design', label: 'Designer'),
+                ],
+                onChanged: field.didChange,
+              );
+            },
+          ),
+          FormField<bool>(
+            initialValue: false,
+            validator: (bool? value) =>
+                value == true ? null : 'Accept the terms to continue.',
+            builder: (FormFieldState<bool> field) {
+              return Column(
+                crossAxisAlignment: .start,
+                spacing: spacing.xs,
+                children: <Widget>[
+                  JustCheckbox(
+                    value: field.value ?? false,
+                    label: const Text('Accept terms of service'),
+                    onChanged: (bool? checked) =>
+                        field.didChange(checked ?? false),
+                  ),
+                  if (field.errorText != null)
+                    Row(
+                      spacing: spacing.xs,
+                      children: <Widget>[
+                        Icon(
+                          Icons.error_outline,
+                          size: 16.0,
+                          color: colors.error,
+                        ),
+                        Text(
+                          field.errorText!,
+                          style: typography.bodySm.copyWith(
+                            color: colors.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+          JustButton(
+            label: 'Create account',
+            isFullWidth: true,
+            onPressed: _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+## Checklist aksesibilitas untuk error
+
+- Pasangkan `colors.error{:dart}` dengan ikon dan teks error yang terlihat agar state tidak bergantung pada warna saja.
+- `JustInput{:dart}` mengumumkan `errorText` secara otomatis lewat `SemanticsService.announce(widget.errorText!, .ltr){:dart}`. Untuk pesan error `FormField{:dart}` kustom, umumkan error baru saat validasi gagal atau ekspos lewat semantics.
+- Biarkan teks `helper` terlihat saat tidak ada error, dan kembalikan instruksi perbaikan yang ringkas dari `validator`.
+
+## Terkait
+
+<Cards>
+  <Card
+    title="Accessibility"
+    description="Target kontras, target sentuh, focus ring, dan semantics pembaca layar."
+    href="./accessibility"
+  />
+  <Card
+    title="Testing"
+    description="Uji widget form di dalam JustThemeProvider pada berbagai preset dan brightness."
+    href="./testing"
+  />
+  <Card
+    title="Input"
+    description="Props dan varian untuk JustInput serta JustFormInput."
+    href="../components/input"
+  />
+  <Card
+    title="Select"
+    description="Kontrol dropdown satu pilihan dengan dukungan errorText."
+    href="../components/select"
+  />
+  <Card
+    title="Checkbox"
+    description="Status checkbox, interaksi keyboard, dan pasangan label."
+    href="../components/checkbox"
+  />
+</Cards>

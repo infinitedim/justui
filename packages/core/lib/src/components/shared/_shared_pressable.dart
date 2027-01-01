@@ -68,6 +68,7 @@ class _JustPressableState extends State<JustPressable> {
       }
       _focusNode = widget.focusNode ?? FocusNode();
       _focusNode.addListener(_onFocusChanged);
+      _onFocusChanged();
     }
   }
 
@@ -163,6 +164,7 @@ class _JustPressableState extends State<JustPressable> {
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
         child: GestureDetector(
+          behavior: .opaque,
           onTapDown: _handleTapDown,
           onTapUp: _handleTapUp,
           onTapCancel: _handleTapCancel,

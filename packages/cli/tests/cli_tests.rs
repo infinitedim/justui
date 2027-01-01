@@ -559,7 +559,7 @@ mod cli_integration {
             .success()
             .stderr(predicate::str::contains("added successfully"))
             .stderr(predicate::str::contains("button"))
-            .stderr(predicate::str::contains("→  button"));
+            .stderr(predicate::str::contains("\u{2192}  button"));
 
         let written = dir.path().join("lib/ui/button/just_button.dart");
         assert!(written.exists(), "button file should have been written");
@@ -723,12 +723,12 @@ mod cli_integration {
                         "default": [{
                             "name": "just_button.dart",
                             "path": "components/button/default/just_button.dart",
-                            "checksum": "sha256:aabbcc"
+                            "checksum": "sha256:aabbcc0000000000000000000000000000000000000000000000000000000000"
                         }],
                         "neobrutalism": [{
                             "name": "just_button.dart",
                             "path": "components/button/neobrutalism/just_button.dart",
-                            "checksum": "sha256:ddeeff"
+                            "checksum": "sha256:ddeeff0000000000000000000000000000000000000000000000000000000000"
                         }]
                     }
                 }]
@@ -879,6 +879,20 @@ mod cli_integration {
         let content = std::fs::read_to_string(&installed_file).unwrap();
         assert!(content.contains(default_content));
 
+        std::fs::create_dir_all(dir.path().join("lib/core/theme")).unwrap();
+        std::fs::write(
+            dir.path().join("lib/core/theme/just_theme.dart"),
+            "final justThemeLight = JustThemeData.fromSeed(\n  const Color(0xFF3B82F6),\n  isDark: false,\n);\n",
+        )
+        .unwrap();
+
+        justui()
+            .current_dir(dir.path())
+            .args(["preset", "apply", "neobrutalism"])
+            .assert()
+            .code(2)
+            .stderr(predicates::str::contains("use -y to run non-interactively"));
+
         justui()
             .current_dir(dir.path())
             .args(["preset", "apply", "neobrutalism", "--yes"])
@@ -895,6 +909,10 @@ mod cli_integration {
 
         let content_after = std::fs::read_to_string(&installed_file).unwrap();
         assert!(content_after.contains(neobrutalism_content));
+
+        let theme_after =
+            std::fs::read_to_string(dir.path().join("lib/core/theme/just_theme.dart")).unwrap();
+        assert!(theme_after.contains("preset: JustThemePreset.neobrutalism,"));
     }
 
     #[test]
@@ -962,7 +980,7 @@ mod cli_integration {
                             "default": [{
                                 "name": "just_button.dart",
                                 "path": "components/button/just_button.dart",
-                                "checksum": "sha256:111"
+                                "checksum": "sha256:ca890f2270338c2d66e19d5267b5a50bbd5d501cbd6babb8f0495702cea5c2a5"
                             }]
                         }
                     },
@@ -978,7 +996,7 @@ mod cli_integration {
                             "default": [{
                                 "name": "just_input.dart",
                                 "path": "components/input/just_input.dart",
-                                "checksum": "sha256:222"
+                                "checksum": "sha256:b3828c0a8e29e414ff9d8cb1016a1d2fd7eb48578bc5ca118baeaac7fdcf754f"
                             }]
                         }
                     }
@@ -1166,8 +1184,12 @@ mod cli_integration {
             .assert()
             .success()
             .stderr(predicates::str::contains("All components are up-to-date!"));
+    }
 
-        // Test `upgrade --check`
+    #[test]
+    #[ignore = "hits live github.com/releases/latest"]
+    fn upgrade_check_live() {
+        let dir = tempfile::TempDir::new().unwrap();
         justui()
             .current_dir(dir.path())
             .args(["upgrade", "--check"])
@@ -1293,8 +1315,17 @@ mod cli_integration {
         let pubspec = std::fs::read_to_string(dir.path().join("pubspec.yaml")).unwrap();
         assert!(pubspec.contains("flutter_svg"));
 
-        // Test update command when a local component is outdated
-        std::fs::write(&button_file, "// outdated local copy\nclass JustButton {}").unwrap();
+        // Test update command when a tracked local component is outdated
+        let outdated_body = "// outdated local copy\nclass JustButton {}\n";
+        let local_hash =
+            justui_cli::utils::path_guard::Sha256Hex::from_bytes(outdated_body.as_bytes());
+        let old_registry_hash = "0".repeat(64);
+        let tracked_outdated = justui_cli::utils::import_rewriter::inject_metadata(
+            outdated_body,
+            &old_registry_hash,
+            local_hash.as_str(),
+        );
+        std::fs::write(&button_file, tracked_outdated).unwrap();
 
         // `justui list` should report button as modified/outdated
         justui()
@@ -1415,7 +1446,13 @@ mod cli_integration {
             .assert()
             .success();
 
-        // 4. Test `create --dry-run` and custom category
+        // 4. Test `create --dry-run` (without removed --category flag)
+        justui()
+            .current_dir(dir.path())
+            .args(["create", "my_custom_widget", "--dry-run"])
+            .assert()
+            .success();
+
         justui()
             .current_dir(dir.path())
             .args([
@@ -1426,7 +1463,16 @@ mod cli_integration {
                 "--dry-run",
             ])
             .assert()
-            .success();
+            .code(2);
+
+        // 5. Verify `search --help` example includes a query argument
+        justui()
+            .args(["search", "--help"])
+            .assert()
+            .success()
+            .stdout(predicates::str::contains(
+                "justui search button --category primitive",
+            ));
     }
 
     #[test]
@@ -1668,15 +1714,201 @@ mod cli_integration {
 
         justui()
             .current_dir(temp_dir.path())
-            .args(["init", "--seed", "#e11d48", "--dark", "-y"])
+            .args(["init", "--seed", "#3b82f6", "--dark", "-y"])
             .assert()
-            .success();
+            .success()
+            .stderr(predicate::str::contains("--seed is deprecated").count(1))
+            .stderr(predicate::str::contains(
+                "--seed is deprecated; using tint hue 260.",
+            ));
 
         let theme_file =
             std::fs::read_to_string(temp_dir.path().join("lib/core/theme/just_theme.dart"))
                 .unwrap();
-        assert!(theme_file.contains("0xFFE11D48"));
+        assert!(theme_file.contains("tint: JustTint(hue: 260)"));
         assert!(theme_file.contains("final JustThemeData justTheme = justThemeDark;"));
+    }
+
+    #[test]
+    fn init_preserves_pre_ink_and_paper_config_bytes() {
+        let project = tempfile::tempdir().unwrap();
+        let path = project.path();
+        std::fs::write(path.join("pubspec.yaml"), "name: test_app\n").unwrap();
+
+        justui()
+            .current_dir(path)
+            .args([
+                "init",
+                "-y",
+                "--preset",
+                "neo",
+                "--color-space",
+                "oklch",
+                "--components-dir",
+                "ui",
+                "--tokens-dir",
+                "design",
+                "--dart-target",
+                "standard",
+                "--tint",
+                "graphite",
+                "--no-font",
+            ])
+            .assert()
+            .success();
+
+        // The pre-Ink-and-Paper config format pinned the registry to the CLI release.
+        let baseline = concat!(
+            "# JustUI Scaffolding Configuration\n",
+            "# Version 1\n\n",
+            "version: 1\n\n",
+            "# Target directory where copied components will be placed\n",
+            "components_dir: lib/ui\n\n",
+            "# Target directory where copied token primitives will be placed\n",
+            "tokens_dir: lib/design\n\n",
+            "# Target directory for internal shared helpers\n",
+            "# All shared files are placed flat inside this directory\n",
+            "shared_dir: lib/ui/shared\n\n",
+            "# Base registry URL/path to download component sources from\n",
+            "registry_url: https://raw.githubusercontent.com/infinitedim/justui/v",
+            env!("CARGO_PKG_VERSION"),
+            "/registry\n\n",
+            "# Active style preset to use (e.g., 'default', 'neobrutalism')\n",
+            "preset: neobrutalism\n\n",
+            "# Legacy/compatibility color space engine ('hsl', 'oklch', 'hsluv'); Ink and Paper tints always use OKLCH\n",
+            "color_space: oklch\n\n",
+            "# Target Dart constructor syntax ('primary' or 'standard')\n",
+            "dart_target: standard\n",
+        );
+        assert_eq!(
+            std::fs::read_to_string(path.join("justui.config.yaml")).unwrap(),
+            baseline,
+        );
+    }
+
+    #[test]
+    fn init_tint_conflicts_and_invalid_hues_are_usage_errors() {
+        for (args, expected) in [
+            (
+                vec!["--tint", "warm", "--tint-hue", "0"],
+                vec!["--tint", "--tint-hue"],
+            ),
+            (
+                vec!["--tint", "warm", "--seed", "#fff"],
+                vec!["--tint", "--seed"],
+            ),
+            (
+                vec!["--tint-hue", "359", "--seed", "#fff"],
+                vec!["--tint-hue", "--seed"],
+            ),
+            (vec!["--tint-hue", "360"], vec!["--tint-hue"]),
+            (vec!["--tint-hue", "-1"], vec!["--tint-hue"]),
+            (vec!["--tint-hue", "3.5"], vec!["--tint-hue"]),
+        ] {
+            let assertion = justui().arg("init").args(args).assert().code(2);
+            for diagnostic in expected {
+                assert!(
+                    String::from_utf8_lossy(&assertion.get_output().stderr).contains(diagnostic),
+                    "{diagnostic}: {:?}",
+                    assertion.get_output()
+                );
+            }
+        }
+        justui()
+            .args(["init", "--help"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains(
+                "(deprecated, use --tint or --tint-hue)",
+            ));
+        justui()
+            .args(["init", "-h"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("--seed").not());
+    }
+
+    #[test]
+    fn init_bundles_fonts_and_ink_and_paper_roles() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let pubspec = path.join("pubspec.yaml");
+        let original = "name: test_app\nflutter:\n  uses-material-design: true\n";
+        std::fs::write(&pubspec, original).unwrap();
+
+        justui()
+            .current_dir(path)
+            .args(["init", "-y", "--dart-target", "standard"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("[auto] Using tint: warm"));
+        let current_pubspec = std::fs::read_to_string(&pubspec).unwrap();
+        assert!(current_pubspec.contains("uses-material-design: true"));
+        assert!(current_pubspec.contains("family: PlusJakartaSans"));
+        assert!(current_pubspec.contains("family: IBMPlexMono"));
+        assert_eq!(
+            std::fs::read_to_string(path.join("pubspec.yaml.bak")).unwrap(),
+            original
+        );
+
+        let sources =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tokens/assets/fonts");
+        let fonts = path.join("assets/fonts");
+        let files = std::fs::read_dir(&fonts)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(files.len(), 8);
+        for file in files {
+            assert_ne!(file.file_name(), "README.md");
+            assert_eq!(
+                std::fs::read(file.path()).unwrap(),
+                std::fs::read(sources.join(file.file_name())).unwrap()
+            );
+        }
+        let tokens =
+            std::fs::read_to_string(path.join("lib/tokens/colors/color_tokens.dart")).unwrap();
+        assert!(tokens.contains("part 'color_schemes.dart';"));
+        let roles =
+            std::fs::read_to_string(path.join("lib/tokens/colors/color_schemes.dart")).unwrap();
+        assert!(roles.contains("Color get inverse;"));
+        assert!(roles.contains("Color get focusRing;"));
+        let tint = std::fs::read_to_string(path.join("lib/core/theme/tint.dart")).unwrap();
+        assert!(!tint.contains("this :"));
+        assert!(!tint.contains("class const"));
+
+        justui()
+            .current_dir(path)
+            .args(["init", "-y"])
+            .assert()
+            .success();
+        assert_eq!(std::fs::read_to_string(&pubspec).unwrap(), current_pubspec);
+    }
+
+    #[test]
+    fn init_no_font_keeps_pubspec_bytes_and_achromatic_seed_uses_warm() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let pubspec = path.join("pubspec.yaml");
+        let original = b"name: test_app\r\n# Keep this formatting.\r\nflutter: {}\r\n";
+        std::fs::write(&pubspec, original).unwrap();
+
+        justui()
+            .current_dir(path)
+            .args(["init", "-y", "--no-font", "--seed", "#808080"])
+            .assert()
+            .success()
+            .stderr(predicate::str::contains("--seed is deprecated").count(1))
+            .stderr(predicate::str::contains(
+                "--seed is deprecated; using warm tint.",
+            ));
+        assert_eq!(std::fs::read(&pubspec).unwrap(), original);
+        assert!(!path.join("pubspec.yaml.bak").exists());
+        assert!(!path.join("assets/fonts").exists());
+        let template =
+            std::fs::read_to_string(path.join("lib/core/theme/just_theme.dart")).unwrap();
+        assert!(template.contains("JustThemeData.inkAndPaper("));
+        assert!(!template.contains("tint:"));
     }
 
     #[test]
@@ -1703,7 +1935,7 @@ mod cli_integration {
                             "default": [{
                                 "name": "just_button.dart",
                                 "path": "components/button/just_button.dart",
-                                "checksum": "sha256:111"
+                                "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
                             }]
                         }
                     }
@@ -1849,7 +2081,7 @@ mod cli_integration {
                         "default": [{
                             "name": "just_button.dart",
                             "path": "components/button/just_button.dart",
-                            "checksum": "sha256:111"
+                            "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
                         }]
                     }
                 }]
@@ -1914,6 +2146,44 @@ mod cli_integration {
 
         let ok_res = get_with_retry(&client, &format!("{}/index.json", mock_server.uri())).await;
         assert!(ok_res.is_ok(), "200 HTTP response should be Ok");
+    }
+
+    #[tokio::test]
+    async fn wiremock_registry_fetch_does_not_fallback_to_main() {
+        use justui_cli::registry::RegistryClient;
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let mock_server = MockServer::start().await;
+        let version = env!("CARGO_PKG_VERSION");
+
+        Mock::given(method("GET"))
+            .and(path(format!("/v{version}/registry/index.json")))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&mock_server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/main/registry/index.json"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_string(r#"{"version":"1.0.0","components":[],"presets":[]}"#),
+            )
+            .expect(0)
+            .mount(&mock_server)
+            .await;
+
+        let client = RegistryClient::new(format!("{}/v{version}/registry", mock_server.uri()));
+        let err = client
+            .fetch_file_content_async("index.json")
+            .await
+            .expect_err("404 on versioned tag must error and never fall back to /main/");
+        assert_eq!(
+            justui_cli::errors::exit_code_for_error(&err),
+            3,
+            "remote registry HTTP failure must map to exit code 3, got: {err:#}"
+        );
     }
 
     proptest::proptest! {
@@ -1992,5 +2262,209 @@ mod cli_integration {
             config_dir.join("trusted_registries.json").exists(),
             "--trust-registry must persist trust in the isolated config dir"
         );
+    }
+
+    fn setup_preset_cli_fixture(
+        preset_name: &str,
+        default_code: &str,
+        target_code: &str,
+        target_checksum_override: Option<&str>,
+        pub_deps: &serde_json::Value,
+    ) -> TempDir {
+        use sha2::{Digest, Sha256};
+
+        let sha = |body: &str| -> String {
+            let mut h = Sha256::new();
+            h.update(body.as_bytes());
+            format!("sha256:{}", hex::encode(h.finalize()))
+        };
+
+        let dir = TempDir::new().unwrap();
+        let reg = dir.path().join("registry");
+        std::fs::create_dir_all(reg.join("components/button/default")).unwrap();
+        std::fs::create_dir_all(reg.join("components/button/target")).unwrap();
+
+        let default_hash = sha(default_code);
+        let target_hash = target_checksum_override
+            .map_or_else(|| sha(target_code), std::string::ToString::to_string);
+
+        std::fs::write(
+            reg.join("index.json"),
+            serde_json::to_string(&serde_json::json!({
+                "version": "1.0.0",
+                "presets": ["default", preset_name],
+                "components": [{
+                    "name": "button",
+                    "version": "0.1.0",
+                    "description": "Button",
+                    "category": "primitives",
+                    "supportedPresets": ["default", preset_name],
+                    "registryDependencies": [],
+                    "pubDependencies": pub_deps,
+                    "files": {
+                        "default": [{
+                            "name": "just_button.dart",
+                            "path": "components/button/default/just_button.dart",
+                            "checksum": default_hash
+                        }],
+                        preset_name: [{
+                            "name": "just_button.dart",
+                            "path": "components/button/target/just_button.dart",
+                            "checksum": target_hash
+                        }]
+                    }
+                }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            reg.join("components/button/default/just_button.dart"),
+            default_code,
+        )
+        .unwrap();
+        std::fs::write(
+            reg.join("components/button/target/just_button.dart"),
+            target_code,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("pubspec.yaml"),
+            "name: test_app\ndependencies:\n  flutter:\n    sdk: flutter\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("justui.config.yaml"),
+            format!(
+                "version: 1\ncomponents_dir: lib/ui\ntokens_dir: lib/tokens\nshared_dir: lib/ui/shared\nregistry_url: {}\npreset: default\n",
+                reg.display()
+            ),
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.path().join("lib/ui/button")).unwrap();
+        std::fs::write(
+            dir.path().join("lib/ui/button/just_button.dart"),
+            default_code,
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn preset_apply_rejects_untrusted_registry_and_invalid_preset_identifier() {
+        let dir = setup_preset_cli_fixture(
+            "neobrutalism",
+            "class DefaultButton {}",
+            "class UntrustedButton {}",
+            None,
+            &serde_json::json!({}),
+        );
+        let config_dir = dir.path().join("isolated_config");
+
+        let mut untrusted_cmd = Command::cargo_bin("justui").unwrap();
+        untrusted_cmd
+            .current_dir(dir.path())
+            .env("JUSTUI_CONFIG_DIR", &config_dir)
+            .env_remove("JUSTUI_TRUST_REGISTRY")
+            .args(["preset", "apply", "neobrutalism", "--yes"])
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains(
+                "is untrusted and requires confirmation",
+            ));
+
+        let bad_preset = "evil\ninjected_key: true";
+        let dir2 = setup_preset_cli_fixture(
+            bad_preset,
+            "class DefaultButton {}",
+            "class OverwrittenButton {}",
+            None,
+            &serde_json::json!({}),
+        );
+        justui()
+            .current_dir(dir2.path())
+            .args(["preset", "apply", bad_preset, "--yes"])
+            .assert()
+            .failure();
+
+        let cfg = std::fs::read_to_string(dir2.path().join("justui.config.yaml")).unwrap();
+        assert!(!cfg.contains("injected_key"));
+        assert!(cfg.contains("preset: default"));
+        let btn =
+            std::fs::read_to_string(dir2.path().join("lib/ui/button/just_button.dart")).unwrap();
+        assert!(!btn.contains("OverwrittenButton"));
+    }
+
+    #[test]
+    fn preset_apply_prompts_before_editing_pubspec_and_preserves_integrity_code() {
+        let dir = setup_preset_cli_fixture(
+            "neobrutalism",
+            "class DefaultButton {}",
+            "class NeoButton {}",
+            None,
+            &serde_json::json!({ "extra_pkg": "^1.0.0" }),
+        );
+        justui()
+            .current_dir(dir.path())
+            .env("JUSTUI_FORCE_INTERACTIVE", "1")
+            .write_stdin("y\nn\n")
+            .args(["preset", "apply", "neobrutalism"])
+            .assert()
+            .success();
+
+        let pubspec_after = std::fs::read_to_string(dir.path().join("pubspec.yaml")).unwrap();
+        assert!(!pubspec_after.contains("extra_pkg"));
+
+        let dir_bad_hash = setup_preset_cli_fixture(
+            "neobrutalism",
+            "class DefaultButton {}",
+            "class NeoButton {}",
+            Some("sha256:not-a-valid-hex"),
+            &serde_json::json!({}),
+        );
+        justui()
+            .current_dir(dir_bad_hash.path())
+            .args(["preset", "apply", "neobrutalism", "--yes"])
+            .assert()
+            .code(4);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preset_apply_refuses_symlinks_without_mutating_config_or_outside_files() {
+        use std::os::unix::fs::symlink;
+
+        let dir = setup_preset_cli_fixture(
+            "neobrutalism",
+            "class DefaultButton {}",
+            "class NeoButton {}",
+            None,
+            &serde_json::json!({}),
+        );
+        let outside_dir = TempDir::new().unwrap();
+        let outside_theme = outside_dir.path().join("outside_theme.dart");
+        let original_outside = "final x = JustThemeData();\n";
+        std::fs::write(&outside_theme, original_outside).unwrap();
+
+        std::fs::create_dir_all(dir.path().join("lib/core/theme")).unwrap();
+        symlink(
+            &outside_theme,
+            dir.path().join("lib/core/theme/just_theme.dart"),
+        )
+        .unwrap();
+
+        justui()
+            .current_dir(dir.path())
+            .args(["preset", "apply", "neobrutalism", "--yes"])
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("symlink detected in path"));
+
+        assert_eq!(
+            std::fs::read_to_string(&outside_theme).unwrap(),
+            original_outside
+        );
+        let cfg_after = std::fs::read_to_string(dir.path().join("justui.config.yaml")).unwrap();
+        assert!(cfg_after.contains("preset: default"));
     }
 }

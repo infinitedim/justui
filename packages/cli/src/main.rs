@@ -5,10 +5,10 @@
 )]
 
 use anyhow::Context;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use std::io::Write;
 use std::path::PathBuf;
-use std::process;
+use std::process::ExitCode;
 
 use justui_cli::{commands, errors, utils};
 
@@ -44,7 +44,7 @@ struct Cli {
     #[arg(short = 'v', long = "verbose", action = clap::ArgAction::Count, global = true)]
     verbose: u8,
 
-    /// Output results in machine-readable JSON format
+    /// Output list, search, info, or AI results in machine-readable JSON format
     #[arg(long = "json", global = true)]
     json: bool,
 
@@ -73,6 +73,10 @@ enum Commands {
     )]
     Version,
 
+    /// Generate local project references and editor rules for AI assistants
+    #[command(subcommand, subcommand_help_heading = "Project Setup & Scaffolding")]
+    Ai(commands::ai::AiCommand),
+
     /// Initialize `JustUI` configuration and theme tokens in a Flutter project
     #[command(
         alias = "i",
@@ -83,7 +87,7 @@ enum Commands {
         /// Visual style preset to apply during initialization (default, neobrutalism)
         #[arg(long)]
         preset: Option<commands::init::PresetArg>,
-        /// Color space engine for dynamic palette generation (hsl, oklch, hsluv)
+        /// Saved for compatibility; does not affect Ink and Paper theme colors
         #[arg(long = "color-space")]
         color_space: Option<commands::init::ColorSpaceArg>,
         /// Target UI components directory
@@ -95,9 +99,22 @@ enum Commands {
         /// Target Dart constructor syntax override (primary, standard)
         #[arg(long = "dart-target")]
         dart_target: Option<utils::env_resolver::DartTarget>,
-        /// Primary brand seed color in hex format (e.g. #3b82f6 or 3b82f6)
-        #[arg(long = "seed")]
+        /// Brand seed color (deprecated, use --tint or --tint-hue)
+        #[arg(long = "seed", hide_short_help = true, conflicts_with_all = ["tint", "tint_hue"])]
         seed: Option<String>,
+        /// Shift neutral warmth only; status colors and contrast stay fixed
+        #[arg(long, conflicts_with = "tint_hue")]
+        tint: Option<commands::init::TintArg>,
+        /// Neutral tint hue in degrees (0-359); status colors and contrast stay fixed
+        #[arg(
+            long = "tint-hue",
+            allow_negative_numbers = true,
+            value_parser = clap::value_parser!(u16).range(0..=359)
+        )]
+        tint_hue: Option<u16>,
+        /// Skip bundling and registering the default fonts
+        #[arg(long = "no-font")]
+        no_font: bool,
         /// Configure dark mode by default
         #[arg(long = "dark")]
         dark: bool,
@@ -149,8 +166,8 @@ enum Commands {
         /// Preview component addition without writing files to disk
         #[arg(long = "dry-run")]
         dry_run: bool,
-        /// Display file diffs before applying changes
-        #[arg(long = "diff")]
+        /// Preview component addition with file diffs and no writes
+        #[arg(long = "diff", visible_alias = "show-diff")]
         show_diff: bool,
         /// Add all available components
         #[arg(long = "all")]
@@ -176,9 +193,6 @@ enum Commands {
     Create {
         /// Name of the new component to scaffold
         component_name: Option<String>,
-        /// Category for the component
-        #[arg(long = "category")]
-        category: Option<String>,
         /// Preview component creation without writing files
         #[arg(long = "dry-run")]
         dry_run: bool,
@@ -207,15 +221,12 @@ enum Commands {
         /// Filter components by category
         #[arg(long = "category")]
         category: Option<String>,
-        /// Output component list in JSON format
-        #[arg(long = "json")]
-        json: bool,
     },
 
     /// Search for components in the registry by keyword or category
     #[command(
         subcommand_help_heading = "Discovery & Inspection",
-        after_help = "EXAMPLES:\n  justui search button\n  justui search --category primitive"
+        after_help = "EXAMPLES:\n  justui search button\n  justui search button --category primitive"
     )]
     Search {
         /// Search keyword query
@@ -279,17 +290,33 @@ enum Commands {
         #[arg(long)]
         dir: Option<PathBuf>,
     },
+
+    /// Generate a new registry signing seed and its public key (internal utility)
+    #[command(name = "generate-registry-key", hide = true)]
+    GenerateRegistryKey,
 }
 
 use commands::preset::PresetSubcommands;
 
+fn finish_output() -> ExitCode {
+    let result = utils::logger::take_stdout_error().map_or_else(|| std::io::stdout().flush(), Err);
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(e) => {
+            utils::logger::error(&format!("failed to write stdout: {e}"));
+            ExitCode::FAILURE
+        }
+    }
+}
+
 #[tokio::main]
-async fn main() {
+async fn main() -> ExitCode {
     let default_panic = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let payload = info.to_string();
         if payload.contains("Broken pipe") || payload.contains("os error 32") {
-            process::exit(0);
+            return;
         }
         let _ = crossterm::terminal::disable_raw_mode();
 
@@ -308,7 +335,17 @@ async fn main() {
         }
     }));
 
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) => {
+            let code = u8::try_from(error.exit_code()).unwrap_or(1);
+            return match error.print() {
+                Ok(()) => ExitCode::from(code),
+                Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            };
+        }
+    };
     utils::logger::init(cli.quiet, cli.verbose, cli.no_color);
     if cli.trust_registry {
         utils::trust_store::set_trust_registry_flag(true);
@@ -323,26 +360,57 @@ async fn main() {
             path.display(),
             e
         ));
-        process::exit(1);
+        return ExitCode::FAILURE;
     }
 
     if cli.version_flag {
-        if let Err(e) = commands::upgrade::run(true, false) {
-            utils::logger::error(&e.to_string());
-            process::exit(1);
+        if cli.json {
+            utils::logger::error("--json is not supported for this command");
+            utils::logger::hint("supported commands: list, search, info, ai");
+            return ExitCode::from(2);
         }
-        return;
+        if let Err(e) = commands::upgrade::run(true, false) {
+            let code = errors::exit_code_for_error(&e);
+            utils::logger::error(&e.to_string());
+            return ExitCode::from(u8::try_from(code).unwrap_or(1));
+        }
+        return finish_output();
     }
 
     let Some(command) = cli.command else {
-        use clap::CommandFactory;
-        Cli::command().print_help().ok();
+        if cli.json {
+            utils::logger::error("--json is not supported for this command");
+            utils::logger::hint("supported commands: list, search, info, ai");
+            return ExitCode::from(2);
+        }
+        if let Err(e) = Cli::command().print_help() {
+            if e.kind() == std::io::ErrorKind::BrokenPipe {
+                return ExitCode::SUCCESS;
+            }
+            utils::logger::error(&format!("failed to print help: {e}"));
+            return ExitCode::FAILURE;
+        }
         utils::logger::stdout("");
-        return;
+        return finish_output();
     };
+
+    if cli.json
+        && !matches!(
+            command,
+            Commands::List { .. }
+                | Commands::Search { .. }
+                | Commands::Info { .. }
+                | Commands::Ai(_)
+        )
+    {
+        utils::logger::error("--json is not supported for this command");
+        utils::logger::hint("supported commands: list, search, info, ai");
+        return ExitCode::from(2);
+    }
 
     let result = match command {
         Commands::Version => commands::upgrade::run(true, false),
+        Commands::Ai(command) => commands::ai::run(command, cli.json),
         Commands::Init {
             preset,
             color_space,
@@ -351,6 +419,9 @@ async fn main() {
             experimental,
             dart_target,
             seed,
+            tint,
+            tint_hue,
+            no_font,
             dark,
         } => commands::init::run(commands::init::InitArgs {
             preset,
@@ -361,6 +432,9 @@ async fn main() {
             experimental,
             dart_target,
             seed,
+            tint,
+            tint_hue,
+            no_font,
             dark,
         }),
         Commands::Add {
@@ -370,24 +444,25 @@ async fn main() {
             all,
             overwrite,
         } => commands::add::run(components, dry_run, show_diff, all, overwrite, auto_yes),
-        Commands::List { category, json } => commands::list::run(category, json || cli.json),
+        Commands::List { category } => commands::list::run(category, cli.json),
         Commands::Diff { component, accept } => {
-            commands::diff::run(component, cli.verbose > 0, accept, auto_yes)
+            commands::diff::run(component.as_deref(), cli.verbose > 0, accept, auto_yes)
         }
         Commands::Update => commands::update::run(auto_yes),
         Commands::Upgrade { check_only, force } => commands::upgrade::run(check_only, force),
         Commands::Create {
             component_name,
-            category,
             dry_run,
-        } => commands::create::run(component_name, category, dry_run, auto_yes),
+        } => commands::create::run(component_name, dry_run, auto_yes),
         Commands::View {
             component,
             file,
             raw,
-        } => commands::view::run(component, file, raw, auto_yes),
-        Commands::Search { query, category } => commands::search::run(query, category),
-        Commands::Info { component } => commands::info::run(component),
+        } => commands::view::run(&component, file.as_deref(), raw, auto_yes),
+        Commands::Search { query, category } => {
+            commands::search::run(&query, category.as_deref(), cli.json)
+        }
+        Commands::Info { component } => commands::info::run(component.as_deref(), cli.json),
         Commands::Preset {
             subcommand,
             name,
@@ -397,18 +472,64 @@ async fn main() {
         } => commands::preset::run(subcommand, name, apply, list, info, auto_yes),
         Commands::Doctor => commands::doctor::run(),
         Commands::SignRegistry { dir } => sign_registry_command(dir),
+        Commands::GenerateRegistryKey => {
+            generate_registry_key_command();
+            Ok(())
+        }
     };
 
+    if let Some(e) = utils::logger::take_stdout_error() {
+        if e.kind() == std::io::ErrorKind::BrokenPipe {
+            return ExitCode::SUCCESS;
+        }
+        utils::logger::error(&format!("failed to write stdout: {e}"));
+        return ExitCode::FAILURE;
+    }
     if let Err(e) = result {
+        if let Some(reported) = e.downcast_ref::<commands::ai::JsonErrorReported>() {
+            return ExitCode::from(u8::try_from(reported.0).unwrap_or(1));
+        }
         let code = errors::exit_code_for_error(&e);
         utils::logger::error(&e.to_string());
-        process::exit(code);
+        return ExitCode::from(u8::try_from(code).unwrap_or(1));
     }
 
-    let _ = std::io::stdout().flush();
+    finish_output()
+}
+
+fn generate_registry_key_command() {
+    let keypair = ed25519_compact::KeyPair::generate();
+    let seed = keypair.sk.seed();
+    let seed_hex = hex::encode(seed.as_ref());
+    let public_key = keypair.pk.as_ref();
+
+    utils::logger::stdout(&format!("JUSTUI_REGISTRY_SIGNING_SEED={seed_hex}"));
+    utils::logger::stdout("JUSTUI_REGISTRY_PUBKEY = &[");
+    for chunk in public_key.chunks(8) {
+        let bytes = chunk
+            .iter()
+            .map(|byte| format!("0x{byte:02x}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        utils::logger::stdout(&format!("    {bytes},"));
+    }
+    utils::logger::stdout("];");
 }
 
 fn sign_registry_command(dir: Option<PathBuf>) -> anyhow::Result<()> {
+    let env_seed = std::env::var("JUSTUI_REGISTRY_SIGNING_SEED").ok();
+    sign_registry_with_seed(dir, env_seed.as_deref())
+}
+
+fn sign_registry_with_seed(
+    dir: Option<PathBuf>,
+    seed_override: Option<&str>,
+) -> anyhow::Result<()> {
+    let seed_raw = seed_override.context(
+        "JUSTUI_REGISTRY_SIGNING_SEED environment variable must be set to sign the registry",
+    )?;
+    let keypair = utils::crypto::keypair_from_seed_str(seed_raw)?;
+
     let registry_dir = dir.unwrap_or_else(|| {
         if std::path::Path::new("registry/index.json").exists() {
             PathBuf::from("registry")
@@ -423,9 +544,8 @@ fn sign_registry_command(dir: Option<PathBuf>) -> anyhow::Result<()> {
 
     let content =
         std::fs::read(&index_path).with_context(|| format!("Reading {}", index_path.display()))?;
-    let keypair = utils::crypto::official_keypair();
     let sig_hex = utils::crypto::sign_content(&content, &keypair);
-    std::fs::write(&sig_path, format!("{sig_hex}\n"))
+    utils::path_guard::atomic_write(&sig_path, format!("{sig_hex}\n"))
         .with_context(|| format!("Writing {}", sig_path.display()))?;
 
     utils::logger::success(&format!(
@@ -444,5 +564,24 @@ mod tests {
     #[test]
     fn verify_cli() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn sign_registry_requires_seed_and_signs_validly() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let reg_dir = temp_dir.path().join("registry");
+        std::fs::create_dir_all(&reg_dir).unwrap();
+        std::fs::write(reg_dir.join("index.json"), b"{\"components\":[]}").unwrap();
+
+        assert!(sign_registry_with_seed(Some(reg_dir.clone()), None).is_err());
+
+        let test_seed = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        assert!(sign_registry_with_seed(Some(reg_dir.clone()), Some(test_seed)).is_ok());
+
+        let sig = std::fs::read_to_string(reg_dir.join("index.json.sig")).unwrap();
+        let kp = utils::crypto::keypair_from_seed_str(test_seed).unwrap();
+        let mut pubkey = [0u8; 32];
+        pubkey.copy_from_slice(kp.pk.as_ref());
+        assert!(utils::crypto::verify_signature(b"{\"components\":[]}", &sig, &pubkey).is_ok());
     }
 }

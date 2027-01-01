@@ -3,13 +3,23 @@ title: Icon Button
 description: Dedicated icon button component with required tooltip accessibility and touch feedback.
 ---
 
-# Icon Button
+## Add to your project
 
-The `JustIconButton` component is a specialized, compact button tailored for actions represented solely by icons. It enforces strict accessibility standards by requiring a descriptive tooltip for screen readers and assistive technologies.
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add icon-button
+```
+
+## Playground
+
+Change a prop and watch the icon button and the Dart code update.
+
+<ComponentPlayground slug="icon-button" lang="en" />
 
 ## Description
+
+The `JustIconButton` component is a specialized, compact button tailored for actions represented solely by icons. It enforces strict accessibility standards by requiring a descriptive tooltip for screen readers and assistive technologies.
 
 - **Icon Focus**: Displays a single centered icon without textual labels, maintaining compact spatial proportions.
 - **Accessibility Assertion**: Enforces non-null `tooltip` parameter to ensure all icon-only buttons remain accessible to screen readers.
@@ -25,8 +35,9 @@ The `JustIconButton` component is a specialized, compact button tailored for act
 Simple icon button with required tooltip:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
 
 Widget buildBasicIconButton(BuildContext context) {
   return JustIconButton(
@@ -42,8 +53,10 @@ Widget buildBasicIconButton(BuildContext context) {
 Icon buttons with size, variant, loading state, and custom styling:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
 
 Widget buildAdvancedIconButtons(BuildContext context) {
   return Row(
@@ -96,6 +109,38 @@ Widget buildAdvancedIconButtons(BuildContext context) {
 | `isDisabled`   | `bool`              | `false`       | Explicitly disables interactions and applies muted styling.                            |
 | `enableHaptic` | `bool?`             | `null`        | Controls haptic vibration on press. Falls back to theme configuration.                 |
 | `style`        | `JustButtonStyle?`  | `null`        | Per-instance style overrides for custom backgrounds or borders.                        |
+
+---
+
+## Theming
+
+`JustIconButton` shares `JustButtonTheme` and `JustButtonStyle` from the `button` component (there is no separate `JustIconButtonTheme` class):
+
+- **Variant slot**: Because `JustIconButton` defaults to `variant: .ghost`, `JustButtonTheme.ghostStyle` sets its default theme override. Other variants resolve through `styleFor(variant)`.
+- **Fields used**: `JustIconButton` reads `backgroundColor`, `foregroundColor`, `borderColor`, `borderRadius`, and `elevation` from `JustButtonStyle`. It does not read `padding` or `textStyle` because its square box comes from `size`. `elevation` has no effect on `.ghost` (the default variant) or `.link`, because button shadow resolution returns no shadows for those variants.
+- **Resolution order**: instance `style` -> `JustButtonTheme.styleFor(variant)` -> `JustThemeData` defaults (`colors`, `radius`, `shadows`, `presetTokens`). Haptics resolve as instance `enableHaptic` -> `JustButtonTheme.enableHaptic` -> `presetTokens.selectionHapticDefault`.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button_style.dart';
+import 'package:your_app/widgets/button/just_button_theme.dart';
+
+ThemeData buildIconButtonTheme() {
+  final justTheme = JustThemeData.inkAndPaper(brightness: .light);
+  return justTheme.toThemeData(
+    additionalExtensions: const [
+      JustButtonTheme(
+        ghostStyle: JustButtonStyle(
+          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+        ),
+        enableHaptic: false,
+      ),
+    ],
+  );
+}
+```
 
 ---
 

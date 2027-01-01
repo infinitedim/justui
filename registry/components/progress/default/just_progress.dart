@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
 import '../../theme/theme_data.dart';
+import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
 import '../../theme/preset_tokens.dart';
 import 'just_progress_style.dart';
@@ -75,10 +75,17 @@ class JustProgress extends StatefulWidget {
 class _JustProgressState extends State<JustProgress>
     with SingleTickerProviderStateMixin {
   AnimationController? _indeterminateController;
+  bool _disableAnimations = false;
+  Duration _indeterminateDuration = JustDuration.slower;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final JustMotionProfile motion = context.justMotion;
+    _disableAnimations =
+        motion.slower == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    _indeterminateDuration = motion.slower;
     _updateAnimationController();
   }
 
@@ -90,10 +97,22 @@ class _JustProgressState extends State<JustProgress>
 
   void _updateAnimationController() {
     if (widget.value == null) {
-      _indeterminateController ??= AnimationController(
-        vsync: this,
-        duration: JustDuration.slower,
-      )..repeat();
+      final AnimationController controller = _indeterminateController ??=
+          AnimationController(
+            vsync: this,
+            duration: _indeterminateDuration == .zero
+                ? JustDuration.slower
+                : _indeterminateDuration,
+          );
+      if (_disableAnimations) {
+        controller.stop();
+        controller.value = 0.25;
+      } else {
+        controller.duration = _indeterminateDuration;
+        if (!controller.isAnimating) {
+          controller.repeat();
+        }
+      }
     } else {
       _indeterminateController?.dispose();
       _indeterminateController = null;
@@ -121,40 +140,23 @@ class _JustProgressState extends State<JustProgress>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
-    final JustProgressTheme? progressTheme = Theme.of(context)
-        .extension<JustProgressTheme>();
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustProgressTheme? progressTheme = context
+        .justThemeExtension<JustProgressTheme>();
     final JustProgressStyle? themeStyle = progressTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustMotionProfile motion = context.justMotion;
 
     // Resolve Style Properties
     final Color finalTrackColor =
-        widget.style?.trackColor ??
-        themeStyle?.trackColor ??
-        (presetTokens.showsDefaultBorder
-            ? const Color(0x00000000)
-            : colors.borderDefault.withValues(alpha: 0.3));
+        widget.style?.trackColor ?? themeStyle?.trackColor ?? colors.sunken;
 
     final Color finalFillColor =
-        widget.style?.fillColor ??
-        themeStyle?.fillColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderFocus);
+        widget.style?.fillColor ?? themeStyle?.fillColor ?? colors.inverse;
 
     final Color finalLabelColor =
         widget.style?.labelColor ??
@@ -173,6 +175,7 @@ class _JustProgressState extends State<JustProgress>
               spacing,
               radius,
               typography,
+              motion,
               presetTokens,
               finalTrackColor,
               finalFillColor,
@@ -184,6 +187,7 @@ class _JustProgressState extends State<JustProgress>
               spacing,
               radius,
               typography,
+              motion,
               presetTokens,
               finalTrackColor,
               finalFillColor,
@@ -198,6 +202,7 @@ class _JustProgressState extends State<JustProgress>
     JustSpacingScheme spacing,
     JustRadiusScheme radius,
     JustTypographyScheme typography,
+    JustMotionProfile motion,
     JustPresetTokens presetTokens,
     Color trackBg,
     Color fillBg,
@@ -217,21 +222,25 @@ class _JustProgressState extends State<JustProgress>
         break;
     }
 
-    final BorderRadius defaultRadius = presetTokens.showsDefaultBorder
-        ? .zero
-        : .all(radius.full);
+    final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(
+      radius,
+      isPill: true,
+    );
     final BorderRadius finalRadius =
         widget.style?.borderRadius ??
         themeStyleBorderRadius(context) ??
         defaultRadius;
 
+    final double borderWidth = height <= 4.0 ? 0.5 : 1.0;
+
     final Widget bar = Container(
       height: height,
       decoration: BoxDecoration(
         color: trackBg,
-        border: presetTokens.showsDefaultBorder
-            ? .all(color: colors.textPrimary, width: presetTokens.borderWidth)
-            : null,
+        border: .all(
+          color: presetTokens.resolveControlBorderColor(colors),
+          width: borderWidth,
+        ),
         borderRadius: finalRadius,
       ),
       clipBehavior: Clip.antiAlias,
@@ -241,8 +250,10 @@ class _JustProgressState extends State<JustProgress>
             // Determinate Linear Progress
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0.0, end: _fraction),
-              duration: widget.animationDuration ?? JustDuration.fast,
-              curve: Curves.easeOutCubic,
+              duration: _disableAnimations
+                  ? .zero
+                  : (widget.animationDuration ?? motion.fast),
+              curve: motion.defaultCurve,
               builder: (BuildContext context, double value, Widget? child) {
                 return FractionallySizedBox(
                   widthFactor: value,
@@ -317,6 +328,7 @@ class _JustProgressState extends State<JustProgress>
     JustSpacingScheme spacing,
     JustRadiusScheme radius,
     JustTypographyScheme typography,
+    JustMotionProfile motion,
     JustPresetTokens presetTokens,
     Color trackBg,
     Color fillBg,
@@ -345,8 +357,10 @@ class _JustProgressState extends State<JustProgress>
       // Determinate Circular Progress
       indicator = TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0.0, end: _fraction),
-        duration: widget.animationDuration ?? const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: _disableAnimations
+            ? .zero
+            : (widget.animationDuration ?? motion.fast),
+        curve: motion.defaultCurve,
         builder: (BuildContext context, double value, Widget? child) {
           return CustomPaint(
             size: Size(diameter, diameter),
@@ -376,24 +390,38 @@ class _JustProgressState extends State<JustProgress>
     }
 
     if (widget.showLabel && widget.value != null) {
-      return SizedBox(
-        width: diameter,
-        height: diameter,
-        child: Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            indicator,
-            Text(
-              _resolvedLabel,
-              style:
-                  (widget.size == .lg ? typography.bodySm : typography.caption)
-                      .copyWith(
-                        color: labelColor,
-                        fontWeight: presetTokens.progressLabelWeight,
-                      ),
-            ),
-          ],
-        ),
+      final TextStyle labelStyle =
+          (widget.size == .lg ? typography.bodySm : typography.caption)
+              .copyWith(
+                color: labelColor,
+                fontWeight: presetTokens.progressLabelWeight,
+              );
+      if (widget.size == .lg) {
+        return SizedBox(
+          width: diameter,
+          height: diameter,
+          child: Stack(
+            alignment: .center,
+            children: <Widget>[
+              indicator,
+              Padding(
+                padding: .all(strokeWidth + 2.0),
+                child: FittedBox(
+                  fit: .scaleDown,
+                  child: Text(_resolvedLabel, style: labelStyle),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return Row(
+        mainAxisSize: .min,
+        children: <Widget>[
+          SizedBox(width: diameter, height: diameter, child: indicator),
+          SizedBox(width: spacing.sm),
+          Text(_resolvedLabel, style: labelStyle),
+        ],
       );
     }
 
@@ -401,8 +429,8 @@ class _JustProgressState extends State<JustProgress>
   }
 
   BorderRadius? themeStyleBorderRadius(BuildContext context) {
-    final JustProgressTheme? progressTheme = Theme.of(context)
-        .extension<JustProgressTheme>();
+    final JustProgressTheme? progressTheme = context
+        .justThemeExtension<JustProgressTheme>();
     return progressTheme?.style?.borderRadius;
   }
 }

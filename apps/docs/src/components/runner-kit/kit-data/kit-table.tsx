@@ -1,5 +1,5 @@
-import { cn } from '@/lib/cn';
-import { kitCardTitle } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { kitCardTitle } from '@/lib/constants/kit-classes';
 import type { KitTableProps, KitTimePickerProps } from './kit-data.types';
 
 const cell = 'px-2.5 py-[7px] text-left';
@@ -41,7 +41,7 @@ export function KitTable({ columns, rows, className }: KitTableProps) {
                 className={cn(
                   cell,
                   index < rows.length - 1 && rule,
-                  'font-mono text-xs'
+                  'text-xs tabular-nums'
                 )}
               >
                 {value}

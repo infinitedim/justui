@@ -1,5 +1,4 @@
-// justui-meta: registry=f41ebe55b7f934ca4f6501fb0b23bd6c1fb5a58e9c16e6a7d829cd990723b252 local=7812323770fd50b1182cbd0d1ce0630ded14ff9c0a96913a66f82624e2703589
-import 'package:flutter/material.dart' show Theme;
+// justui-meta: registry=5a1d214f37da74ca6c1e587bfe553614c35e18cc5dda907b744a49703dbec8db local=359e2e81b84b4f8ac6f7b5e3097ca2f6977658d1556e8ad8b76e2c6014ed54a8
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -21,7 +20,7 @@ class JustSeparator extends StatelessWidget {
   /// The thickness of the divider line. Defaults to 1.0.
   final double thickness;
 
-  /// Custom color of the divider line. Defaults to [JustColorScheme.borderDefault].
+  /// Custom color of the divider line. Defaults to the preset's container border.
   final Color? color;
 
   /// Leading indent space before the line starts. Defaults to 0.0.
@@ -78,32 +77,24 @@ class JustSeparator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Resolve theme extension configurations
-    final JustSeparatorTheme? globalSeparatorTheme = Theme.of(context)
-        .extension<JustSeparatorTheme>();
+    final JustSeparatorTheme? globalSeparatorTheme = context
+        .justThemeExtension<JustSeparatorTheme>();
     final JustSeparatorStyle? themeStyle = globalSeparatorTheme?.style;
 
-    // Aspect-based subscriptions
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typo = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typo = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
-    // Preference hierarchy resolution
     final Color resolvedColor =
-        style?.color ?? themeStyle?.color ?? color ?? colors.borderDefault;
+        style?.color ??
+        themeStyle?.color ??
+        color ??
+        presetTokens.resolveContainerBorderColor(colors);
     final double resolvedThickness =
         style?.thickness ??
         themeStyle?.thickness ??
-        JustThemeProvider.of(context).theme.presetTokens
-            .resolveSeparatorThickness(thickness);
+        presetTokens.resolveSeparatorThickness(thickness);
     final double resolvedIndent = style?.indent ?? themeStyle?.indent ?? indent;
     final double resolvedEndIndent =
         style?.endIndent ?? themeStyle?.endIndent ?? endIndent;

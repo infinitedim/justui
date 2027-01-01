@@ -3,9 +3,9 @@
 // Client leaf: the accordion and the carousel keep open/current state.
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { cn } from '@/lib/cn';
-import { formatMessage } from '@/lib/format-message';
-import { kitSurface } from '@/lib/kit-classes';
+import { cn } from '@/lib/helpers/cn';
+import { formatMessage } from '@/lib/helpers/format-message';
+import { kitSurface } from '@/lib/constants/kit-classes';
 import type {
   KitAccordionProps,
   KitCarouselProps,
@@ -74,7 +74,7 @@ export function KitCarousel({
         aria-live="polite"
         className={cn(
           kitSurface,
-          'text-ip-text-primary flex h-[72px] w-[200px] items-center justify-center text-sm font-semibold shadow-(--ip-shadow-md)'
+          'text-ip-text-primary flex h-18 w-50 items-center justify-center text-sm font-semibold shadow-(--ip-shadow-md)'
         )}
       >
         {formatMessage(slideTemplate, { index: current + 1, total })}
@@ -87,13 +87,18 @@ export function KitCarousel({
             aria-label={formatMessage(dotTemplate, { index: index + 1 })}
             aria-current={index === current ? 'true' : undefined}
             onClick={() => setCurrent(index)}
-            className={cn(
-              'neo:rounded-none neo:border-2 neo:border-ip-text-primary size-2.5 cursor-pointer rounded-full',
-              index === current
-                ? 'bg-ip-inverse'
-                : 'bg-ip-border-control neo:bg-ip-surface'
-            )}
-          />
+            className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'neo:rounded-none neo:border-2 neo:border-ip-text-primary size-2.5 rounded-full',
+                index === current
+                  ? 'bg-ip-inverse'
+                  : 'bg-ip-border-control neo:bg-ip-surface'
+              )}
+            />
+          </button>
         ))}
       </div>
     </div>

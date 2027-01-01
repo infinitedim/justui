@@ -3,13 +3,23 @@ title: Time Picker
 description: Komponen pemilih waktu dengan dukungan mode putaran dial, roda gulir spinner, dan input teks angka dalam format 12 jam atau 24 jam.
 ---
 
-# Time Picker
+## Tambahkan ke proyek
 
-Komponen `JustTimePicker` menyediakan mekanisme pemilihan waktu yang presisi melalui berbagai pilihan antarmuka. Komponen ini mendukung tampilan jam bundar interaktif (dial), roda gulir vertikal tiga kolom dengan penahan magnetik (spinner), serta kolom input angka langsung, baik dalam format 12 jam (AM/PM) maupun 24 jam.
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add time-picker
+```
+
+## Playground
+
+Bandingkan mode spinner, dial, dan input pada berbagai varian dan format 12h/24h.
+
+<ComponentPlayground slug="time-picker" lang="id" />
 
 ## Deskripsi
+
+Komponen `JustTimePicker` menyediakan mekanisme pemilihan waktu yang presisi melalui berbagai pilihan antarmuka. Komponen ini mendukung tampilan jam bundar interaktif (dial), roda gulir vertikal tiga kolom dengan penahan magnetik (spinner), serta kolom input angka langsung, baik dalam format 12 jam (AM/PM) maupun 24 jam.
 
 - **Banyak Pilihan Mode Interaksi**:
   - **Mode Dial (`.dial`)**: Jam bundar interaktif dengan jarum jam dan menit yang dapat diputar secara halus.
@@ -28,10 +38,10 @@ Komponen `JustTimePicker` menyediakan mekanisme pemilihan waktu yang presisi mel
 Pemilih waktu dropdown dengan tampilan jarum jam 12 jam:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/time-picker/just_time_picker.dart';
 
-Widget buildBasicTimePicker(BuildContext context, TimeOfDay? selectedTime, ValueChanged<TimeOfDay> onTimeChanged) {
+Widget buildBasicTimePicker(BuildContext context, JustTimeOfDay? selectedTime, ValueChanged<JustTimeOfDay> onTimeChanged) {
   return JustTimePicker(
     value: selectedTime,
     onChanged: onTimeChanged,
@@ -46,17 +56,17 @@ Widget buildBasicTimePicker(BuildContext context, TimeOfDay? selectedTime, Value
 Pemilih waktu modal dengan spinner 24 jam dan batas rentang operasional:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/time-picker/just_time_picker.dart';
 
-Widget buildAdvancedTimePicker(BuildContext context, TimeOfDay? activeTime, ValueChanged<TimeOfDay> onTimeChanged) {
+Widget buildAdvancedTimePicker(BuildContext context, JustTimeOfDay? activeTime, ValueChanged<JustTimeOfDay> onTimeChanged) {
   return JustTimePicker(
     value: activeTime,
     onChanged: onTimeChanged,
     variant: .modal,
     mode: .spinner,
-    firstTime: const TimeOfDay(hour: 8, minute: 0),
-    lastTime: const TimeOfDay(hour: 18, minute: 0),
+    firstTime: const JustTimeOfDay(hour: 8, minute: 0),
+    lastTime: const JustTimeOfDay(hour: 18, minute: 0),
   );
 }
 ```
@@ -67,20 +77,72 @@ Widget buildAdvancedTimePicker(BuildContext context, TimeOfDay? activeTime, Valu
 
 ### JustTimePicker
 
-| Properti                  | Tipe Data                   | Nilai Default | Deskripsi                                                             |
-| :------------------------ | :-------------------------- | :------------ | :-------------------------------------------------------------------- |
-| `value`                   | `TimeOfDay?`                | `null`        | Nilai waktu yang sedang aktif.                                        |
-| `onChanged`               | `ValueChanged<TimeOfDay>?`  | `null`        | Callback yang dipanggil saat nilai waktu dipilih.                     |
-| `variant`                 | `JustTimePickerVariant`     | `.dropdown`   | Varian tampilan (`.inline`, `.modal`, `.dropdown`, `.responsive`).    |
-| `mode`                    | `JustTimePickerMode`        | `.dial`       | Paradigma interaksi (`.dial`, `.spinner`, `.input`).                  |
-| `firstTime`               | `TimeOfDay?`                | `null`        | Batas awal waktu yang dapat dipilih.                                  |
-| `lastTime`                | `TimeOfDay?`                | `null`        | Batas akhir waktu yang dapat dipilih.                                 |
-| `selectableTimePredicate` | `bool Function(TimeOfDay)?` | `null`        | Predikat untuk menonaktifkan jam/menit tertentu.                      |
-| `style`                   | `JustTimePickerStyle?`      | `null`        | Kustomisasi visual untuk jarum jam, angka dial, dan kolom roda putar. |
+| Properti                  | Tipe Data                       | Nilai Default                  | Deskripsi                                                                                               |
+| :------------------------ | :------------------------------ | :----------------------------- | :------------------------------------------------------------------------------------------------------ |
+| `value`                   | `JustTimeOfDay?`                | `null`                         | Nilai waktu yang sedang aktif.                                                                          |
+| `onChanged`               | `ValueChanged<JustTimeOfDay>?`  | `null`                         | Callback yang dipanggil saat nilai waktu dipilih.                                                       |
+| `variant`                 | `JustTimePickerVariant`         | `.inline`                      | Varian tampilan (`.inline`, `.modal`, `.dropdown`, `.responsive`).                                      |
+| `mode`                    | `JustTimePickerMode`            | `.dial`                        | Paradigma interaksi (`.dial`, `.spinner`, `.input`).                                                    |
+| `timeFormat`              | `JustTimeFormat`                | `JustTimeFormat.twelveHour`    | Format jam: `.twelveHour` (12 jam AM/PM) atau `.twentyFourHour` (24 jam).                               |
+| `firstTime`               | `JustTimeOfDay?`                | `null`                         | Batas awal waktu yang dapat dipilih.                                                                    |
+| `lastTime`                | `JustTimeOfDay?`                | `null`                         | Batas akhir waktu yang dapat dipilih.                                                                   |
+| `selectableTimePredicate` | `bool Function(JustTimeOfDay)?` | `null`                         | Predikat untuk menonaktifkan jam/menit tertentu.                                                        |
+| `showContainer`           | `bool`                          | `true`                         | Menentukan apakah kontainer kartu luar dirender pada mode `.inline`.                                    |
+| `locale`                  | `JustTimePickerLocale`          | `const JustTimePickerLocale()` | String lokal tanpa dependensi untuk label segmen, tombol aksi, dan tooltip.                             |
+| `semanticsLabel`          | `String?`                       | `null`                         | Label aksesibilitas opsional untuk kontainer inline atau tombol pemicu dropdown, responsive, dan modal. |
+| `style`                   | `JustTimePickerStyle?`          | `null`                         | Kustomisasi visual untuk jarum jam, angka dial, dan kolom roda putar.                                   |
+
+### JustTimePickerStyle, TimePickerSpinner & JustTimePickerLocale
+
+- **`JustTimePickerStyle.overAndUnderCenterOpacity`** (`double?`, bawaan `null`, nilai efektif `0.82`): Mengatur opasitas baris di atas dan bawah baris aktif pada roda spinner agar kontras teks di luar pusat tetap memenuhi WCAG 1.4.3.
+- **`TimePickerSpinner.showContainer`** (`bool`, bawaan `true`): Mengatur apakah `TimePickerSpinner` mandiri menampilkan border dan latar kartu luar (otomatis disetel `false` saat dipakai di dalam `JustTimePicker` agar tidak ada kartu bertumpuk).
+- **`JustTimePickerLocale`**: Kamu bisa menyesuaikan `hourLabel`, `minuteLabel`, `periodLabel`, `amLabel`, `pmLabel`, `cancelLabel`, `confirmLabel`, tooltip pergantian mode, serta `nextValueLabel` (bawaan `'Next value'`) dan `previousValueLabel` (bawaan `'Previous value'`) untuk deskripsi semantik naik/turun pada `TimePickerDial`.
+
+---
+
+## Tema
+
+`JustTimePicker`, `TimePickerDial`, `TimePickerSpinner`, dan `TimePickerInput` membaca `JustTimePickerTheme` melalui `context.justThemeExtension<JustTimePickerTheme>()`.
+
+- **`JustTimePickerTheme`** (`ThemeExtension<JustTimePickerTheme>`):
+  - `inlineStyle` (`JustTimePickerStyle?`, bawaan `null`): style fallback yang dibaca oleh `JustTimePicker`, `TimePickerDial`, `TimePickerSpinner`, dan `TimePickerInput` saat field `style` pada widget bernilai `null`. Ada dua pengecualian yang membaca `widget.style` langsung dan melewati `inlineStyle`: `TimePickerInput` membaca `widget.style?.padding` langsung, serta `TimePickerDial` membaca `widget.style?.dialSize ?? 240.0` langsung di `didUpdateWidget`, auto-advance, dan handler keyboard, serta meng-hardcode `240.0` di `initState` (sementara deteksi sentuh gestur dan render memakai ukuran dial hasil resolusi).
+  - `modalStyle` (`JustTimePickerStyle?`, bawaan `null`): dideklarasikan pada extension, tetapi saat ini belum dibaca oleh widget pemilih waktu.
+  - `dropdownStyle` (`JustTimePickerStyle?`, bawaan `null`): dideklarasikan pada extension, tetapi saat ini belum dibaca oleh widget pemilih waktu.
+  - `defaultMode` (`JustTimePickerMode?`, bawaan `null`): dideklarasikan pada extension, tetapi saat ini belum dibaca oleh widget pemilih waktu (`JustTimePicker.mode` memiliki nilai bawaan `.dial`).
+  - `enableHaptic` (`bool`, bawaan `false`): dibaca oleh `TimePickerDial`, `TimePickerSpinner`, dan `TimePickerInput`. Resolusi mengikuti `widget.enableHaptic ?? timePickerTheme?.enableHaptic ?? presetTokens.selectionHapticDefault` (`false` pada default, `true` pada neobrutalism), sehingga mendaftarkan `JustTimePickerTheme` dengan nilai bawaan `enableHaptic = false` akan menimpa `presetTokens.selectionHapticDefault`.
+- **`JustTimePickerStyle`**: mendukung `backgroundColor`, `dialFaceColor`, `handColor`, `dialTextColor`, `selectedTextColor`, `periodActiveColor`, `borderColor`, `borderRadius`, `padding`, `dialSize`, `spinnerRowHeight`, dan `overAndUnderCenterOpacity`. Properti `elevation` dideklarasikan pada `JustTimePickerStyle`, tetapi saat ini belum dibaca oleh widget pemilih waktu.
+- **Token preset**: kontainer inline memakai `colors.raised`, `presetTokens.resolveContainerBorderColor(colors)`, `presetTokens.containerBorderWidth` (`1.0` default, `2.5` neobrutalism), `presetTokens.resolveBorderRadius(radius)`, dan `presetTokens.resolveShadow(shadows, .md, isPressed: false)`. Kontrol header aktif memakai `colors.inverse` dan `colors.onInverse`, sedangkan kontrol nonaktif memakai `colors.sunken`.
+
+```dart
+import 'package:material_ui/material_ui.dart' show ThemeData;
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/time-picker/just_time_picker.dart';
+
+ThemeData buildTimePickerThemeData() {
+  final JustThemeData justTheme = JustThemeData.light;
+  return justTheme.toThemeData(
+    additionalExtensions: [
+      JustTimePickerTheme(
+        inlineStyle: JustTimePickerStyle(
+          backgroundColor: justTheme.colors.raised,
+          borderColor: justTheme.colors.borderControl,
+          periodActiveColor: justTheme.colors.inverse,
+          selectedTextColor: justTheme.colors.onInverse,
+          overAndUnderCenterOpacity: 0.82,
+        ),
+        enableHaptic: true,
+      ),
+    ],
+  );
+}
+```
 
 ---
 
 ## Aksesibilitas
 
-- **Input Keyboard Langsung**: Pada mode dial dan input, pengetikan angka langsung mengarahkan jarum ke nilai jam atau menit yang sesuai.
-- **Pengumuman Pembaca Layar**: Perubahan waktu diumumkan secara jelas sebagai format jam dan menit dengan penanda AM/PM atau notasi 24 jam.
+- **Semantik Slider pada Roda Spinner**: Setiap kolom di `TimePickerSpinner` (jam, menit, dan periode pada format 12 jam) memakai `Semantics(container: true, slider: true)` lengkap dengan nilai aktif, nilai berikutnya/sebelumnya, serta aksi `onIncrease`/`onDecrease`, sementara item mentah di dalamnya dibungkus `ExcludeSemantics` agar tidak dibacakan ganda.
+- **Kontras Luar Pusat WCAG 1.4.3**: Baris di atas dan di bawah nilai aktif pada roda spinner memakai bawaan `overAndUnderCenterOpacity: 0.82` (bisa kamu ubah lewat `JustTimePickerStyle`) supaya angka di sekitarnya tetap terbaca jelas.
+- **FocusIndicator yang Jelas**: Fokus keyboard menampilkan `FocusIndicator` pada roda spinner, dial melingkar, tombol segmen/periode/mode di header, serta tombol pemicu dropdown, responsive, dan modal.
+- **Navigasi Keyboard & Key-Repeat**: `TimePickerDial` maupun `TimePickerSpinner` menangani `KeyDownEvent` dan `KeyRepeatEvent` untuk tombol `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`, `PageUp`/`PageDown`, `Home`/`End`, serta `Enter`/`Space`. Pada mode `.input`, kamu bisa mengetik angka jam dan menit secara langsung.
+- **Pengumuman Pembaca Layar & Reduced Motion**: Perubahan waktu diumumkan dalam format 12 jam atau 24 jam. Saat _reduced motion_ aktif, `animations.resolve(context)` memangkas durasi animasi jarum dial, roda spinner, dan tombol periode ke `Duration.zero` (roda langsung berpindah lewat `jumpToItem`).

@@ -1,0 +1,75 @@
+---
+title: Breakpoints
+description: Konstanta batas lebar layar di JustBreakpoints lengkap dengan contoh LayoutBuilder dan MediaQuery.
+---
+
+`JustBreakpoints{:dart}` mendefinisikan lima batas lebar minimum yang inklusif. Bandingkan dengan logical pixel Flutter dari `LayoutBuilder{:dart}` atau `MediaQuery.sizeOf(context){:dart}`, bukan resolusi fisik perangkat. Penggaris di bawah memakai CSS pixel browser sebagai ilustrasi.
+
+## 1. Skala Breakpoint (`JustBreakpoints{:dart}`)
+
+<BreakpointsPreview lang="id" />
+
+Lebar di bawah `sm` memakai rentang dasar. Pilih breakpoint berdasarkan ruang yang tersedia untuk widget, bukan nama perangkat. Gunakan tombol lebar untuk melihat perubahan pada tiap batas.
+
+Skema spacing fluid (`FluidSpacingScheme{:dart}`), radius fluid (`FluidRadiusScheme{:dart}`), dan fluid typography (`JustFluidTypo{:dart}`) melakukan interpolasi linear antara `640.0` px (`sm`) dan `1024.0` px (`lg`).
+
+## 2. Penggunaan dengan `LayoutBuilder{:dart}` dan `MediaQuery{:dart}`
+
+Gunakan `LayoutBuilder{:dart}` saat widget perlu menyesuaikan lebar kontainer induknya, dan `MediaQuery.sizeOf(context).width{:dart}` saat perlu mengikuti lebar penuh jendela:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class AdaptivePane extends StatelessWidget {
+  const AdaptivePane({
+    super.key,
+    required this.navigation,
+    required this.content,
+  });
+
+  final Widget navigation;
+  final Widget content;
+
+  @override
+  Widget build(BuildContext context) {
+    final double windowWidth = MediaQuery.sizeOf(context).width;
+    final EdgeInsets padding = JustSpacing.insets(
+      h: windowWidth >= JustBreakpoints.xl ? JustSpacing.xxl : JustSpacing.lg,
+      v: JustSpacing.lg,
+    );
+
+    return Padding(
+      padding: padding,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          if (constraints.maxWidth >= JustBreakpoints.lg) {
+            return Row(
+              children: <Widget>[
+                SizedBox(width: 240.0, child: navigation),
+                JustGap.xl,
+                Expanded(child: content),
+              ],
+            );
+          }
+
+          return Column(
+            children: <Widget>[
+              navigation,
+              JustGap.lg,
+              Expanded(child: content),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+```
+
+## 3. Perilaku Bawaan Komponen
+
+- `JustSidebar{:dart}` otomatis menciut saat lebar layar `<= JustBreakpoints.md{:dart}` (`768.0` px).
+- `JustSeparator.responsive(){:dart}` berpindah antara horizontal (`< 640.0` px) dan vertikal (`>= 640.0` px) dengan `breakpoint` default `640.0` px (setara dengan `JustBreakpoints.sm{:dart}`).
+
+Lihat [Responsive Design](../guides/responsive-design) untuk panduan tata letak lengkap, grid spacing, dan fluid typography.

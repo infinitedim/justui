@@ -86,6 +86,9 @@ void main(List<String> args) async {
   }
   print('');
 
+  // Track computed versions in memory so --dry-run reports accurate registry bumps.
+  final Map<String, String> bumpedVersions = <String, String>{};
+
   // Apply bumps ke pubspec.yaml
   for (final MapEntry<String, String> entry in bumpMap.entries) {
     final String pkgName = entry.key;
@@ -130,6 +133,7 @@ void main(List<String> args) async {
     }
 
     final String newVersion = '$major.$minor.$patch';
+    bumpedVersions[pkgName] = newVersion;
     final String newContent = content.replaceFirst(
       RegExp(r'^version:\s*\d+\.\d+\.\d+', multiLine: true),
       'version: $newVersion',
@@ -145,37 +149,27 @@ void main(List<String> args) async {
     }
   }
 
-  if (bumpMap.containsKey('just_ui_core')) {
+  final String? coreVer = bumpedVersions['just_ui_core'];
+  if (coreVer != null) {
     final File indexFile = File(p.join(projectRoot, 'registry', 'index.json'));
     if (indexFile.existsSync()) {
       final String indexContent = await indexFile.readAsString();
       final Map<String, dynamic> indexJson =
           jsonDecode(indexContent) as Map<String, dynamic>;
-      final File corePubspec = File(
-        p.join(projectRoot, dartPackages['just_ui_core']!),
-      );
-      final String coreContent = await corePubspec.readAsString();
-      final RegExpMatch? coreMatch = RegExp(
-        r'^version:\s*([^\s]+)',
-        multiLine: true,
-      ).firstMatch(coreContent);
-      if (coreMatch != null) {
-        final String coreVer = coreMatch.group(1)!;
-        indexJson['version'] = coreVer;
-        final List<dynamic> compList =
-            indexJson['components'] as List<dynamic>? ?? <dynamic>[];
-        for (final dynamic comp in compList) {
-          if (comp is Map<String, dynamic>) {
-            comp['version'] = coreVer;
-          }
+      indexJson['version'] = coreVer;
+      final List<dynamic> compList =
+          indexJson['components'] as List<dynamic>? ?? <dynamic>[];
+      for (final dynamic comp in compList) {
+        if (comp is Map<String, dynamic>) {
+          comp['version'] = coreVer;
         }
-        if (!isDryRun) {
-          const JsonEncoder encoder = JsonEncoder.withIndent('  ');
-          await indexFile.writeAsString('${encoder.convert(indexJson)}\n');
-          print('  ✔ Updated registry/index.json to $coreVer');
-        } else {
-          print('  [dry-run] Would update registry/index.json to $coreVer');
-        }
+      }
+      if (!isDryRun) {
+        const JsonEncoder encoder = JsonEncoder.withIndent('  ');
+        await indexFile.writeAsString('${encoder.convert(indexJson)}\n');
+        print('  ✔ Updated registry/index.json to $coreVer');
+      } else {
+        print('  [dry-run] Would update registry/index.json to $coreVer');
       }
     }
   }

@@ -1,4 +1,4 @@
-// justui-meta: registry=f8cc37503bc15df57d800a4abee7531f9926dbe958d883bcf81f47ea23fc8fa7 local=7bad91de717a1e55f79baa448e80035f3cadd84f196ed6025e8189a640fffce4
+// justui-meta: registry=7fa7916ecd710eabc9f080ddcf4847ec1333c5e287ddd3acb3a7cdb95f67ce41 local=0001291e1be1da56281c1541c5ef93bb16748bf5d0c7fa9b9a5c7df879f0754c
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -26,12 +26,8 @@ class JustAvatarGroup extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final int displayCount = avatars.length > maxDisplay
         ? maxDisplay
@@ -84,8 +80,8 @@ class JustAvatarGroup extends StatelessWidget {
           border:
               original.border ??
               BorderSide(
-                color: colors.background,
-                width: presetTokens.borderWidth,
+                color: colors.canvas,
+                width: presetTokens.containerBorderWidth,
               ),
           statusDot: original.statusDot,
           backgroundColor: original.backgroundColor,
@@ -99,10 +95,10 @@ class JustAvatarGroup extends StatelessWidget {
           name: '+$remaining',
           size: size,
           shape: avatars.isNotEmpty ? avatars.first.shape : .circle,
-          backgroundColor: colors.borderDefault,
+          backgroundColor: colors.sunken,
           border: BorderSide(
-            color: colors.background,
-            width: presetTokens.borderWidth,
+            color: colors.canvas,
+            width: presetTokens.containerBorderWidth,
           ),
         );
       }

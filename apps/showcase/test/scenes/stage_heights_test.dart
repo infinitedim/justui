@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart' show Material;
+import 'package:material_ui/material_ui.dart' show Material;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
@@ -32,7 +32,8 @@ const String _docs = '../docs/src';
 
 /// Slugs of `WIDE_PARTS` in the docs part groups.
 Set<String> wideParts() {
-  final String source = File('$_docs/lib/part-groups.ts').readAsStringSync();
+  final String source = File('$_docs/lib/helpers/part-groups.ts')
+      .readAsStringSync();
   final String set = source.substring(
     source.indexOf('const WIDE_PARTS'),
     source.indexOf(']);', source.indexOf('const WIDE_PARTS')),
@@ -46,10 +47,14 @@ Set<String> wideParts() {
 /// The [lang] block of the docs `kitTranslations`, one `key: value,` per
 /// line (the same parse as `strings_drift_test.dart`).
 Map<String, Object> kitCopy(String lang) {
-  final String source = File('$_docs/lib/kit-translations.ts')
+  final String source = File('$_docs/lib/constants/kit-translations.ts')
       .readAsStringSync();
   final int start = source.indexOf('  $lang: {');
-  final int end = lang == 'en' ? source.indexOf('  id: {') : source.length;
+  final int nextLocale = source.indexOf(
+    RegExp(r'^  [a-z]{2}: \{', multiLine: true),
+    start + 1,
+  );
+  final int end = nextLocale == -1 ? source.length : nextLocale;
   final RegExp entry = RegExp(r"^    (\w+): (\[.*\]|'.*'),$", multiLine: true);
   final RegExp quoted = RegExp(r"'([^']*)'");
   return <String, Object>{
@@ -95,6 +100,89 @@ Future<Size> measure(
   return sceneSize(tester);
 }
 
+const Map<String, double> _shadowBudgetY = <String, double>{
+  'dialog': 8.0,
+  'select': 6.0,
+  'sheet': 8.0,
+  'sidebar': 8.0,
+  'time-picker': 6.0,
+  'toast': 6.0,
+  'tooltip': 4.0,
+};
+
+void _growthAndLocaleTests(Map<String, double> heights, double fallback) {
+  for (final MapEntry<String, double> entry in _shadowBudgetY.entries) {
+    final String scene = entry.key;
+    final double shadowY = entry.value;
+    final double stage = heights[scene] ?? fallback;
+    testWidgets('$scene clears bottom shadow by >= ${shadowY.toInt()} px', (
+      WidgetTester tester,
+    ) async {
+      final Size size = await measure(tester, scene, .neobrutalism, 320);
+      expect(size.height + 2 * shadowY + 8, lessThanOrEqualTo(stage));
+    });
+  }
+
+  // Growth and localized copy (EN/ID/CN) that a visitor can encounter.
+  for (final String lang in <String>['en', 'id', 'cn']) {
+    for (final JustThemePreset preset in JustThemePreset.values) {
+      testWidgets('input with its error fits ($lang, ${preset.name})', (
+        WidgetTester tester,
+      ) async {
+        await measure(tester, 'input', preset, 320, strings: kitCopy(lang));
+        await tester.enterText(find.byType(EditableText), 'Just UI');
+        await tester.pumpAndSettle();
+        final double stage = heights['input'] ?? fallback;
+        expect(sceneSize(tester).height + 8, lessThanOrEqualTo(stage));
+      });
+
+      testWidgets('open accordion fits ($lang, ${preset.name})', (
+        WidgetTester tester,
+      ) async {
+        final Map<String, Object> copy = kitCopy(lang);
+        await measure(tester, 'accordion', preset, 320, strings: copy);
+        await tester.tap(find.text(copy['accordionQuestion']! as String));
+        await tester.pumpAndSettle();
+        final double stage = heights['accordion'] ?? fallback;
+        expect(sceneSize(tester).height + 8, lessThanOrEqualTo(stage));
+      });
+
+      testWidgets('open select fits ($lang, ${preset.name})', (
+        WidgetTester tester,
+      ) async {
+        final Map<String, Object> copy = kitCopy(lang);
+        await measure(tester, 'select', preset, 320, strings: copy);
+        await tester.tap(find.text(copy['weekly']! as String));
+        await tester.pumpAndSettle();
+        final double stage = heights['select'] ?? fallback;
+        expect(find.text(copy['monthly']! as String), findsOneWidget);
+        expect(
+          sceneSize(tester).height + 2 * _shadowBudgetY['select']! + 8,
+          lessThanOrEqualTo(stage),
+        );
+      });
+
+      testWidgets('toast copy fits ($lang, ${preset.name})', (
+        WidgetTester tester,
+      ) async {
+        final Size size = await measure(
+          tester,
+          'toast',
+          preset,
+          320,
+          strings: kitCopy(lang),
+        );
+        final double stage = heights['toast'] ?? fallback;
+        expect(size.width, lessThanOrEqualTo(240));
+        expect(
+          size.height + 2 * _shadowBudgetY['toast']! + 8,
+          lessThanOrEqualTo(stage),
+        );
+      });
+    }
+  }
+}
+
 /// Every live scene fits the stage the components page gives it, in both
 /// presets. Views are 320 x 344 on every page (LivePart: the engine shares
 /// one surface between views), so a scene gets 320 px and must stay inside
@@ -125,29 +213,5 @@ void main() {
     }
   }
 
-  // Growth a visitor can trigger, with the copy each locale sends.
-  for (final String lang in <String>['en', 'id']) {
-    for (final JustThemePreset preset in JustThemePreset.values) {
-      testWidgets('input with its error fits ($lang, ${preset.name})', (
-        WidgetTester tester,
-      ) async {
-        await measure(tester, 'input', preset, 320, strings: kitCopy(lang));
-        await tester.enterText(find.byType(EditableText), 'Just UI');
-        await tester.pumpAndSettle();
-        final double stage = heights['input'] ?? fallback;
-        expect(sceneSize(tester).height + 8, lessThanOrEqualTo(stage));
-      });
-
-      testWidgets('open accordion fits ($lang, ${preset.name})', (
-        WidgetTester tester,
-      ) async {
-        final Map<String, Object> copy = kitCopy(lang);
-        await measure(tester, 'accordion', preset, 320, strings: copy);
-        await tester.tap(find.text(copy['accordionQuestion']! as String));
-        await tester.pumpAndSettle();
-        final double stage = heights['accordion'] ?? fallback;
-        expect(sceneSize(tester).height + 8, lessThanOrEqualTo(stage));
-      });
-    }
-  }
+  _growthAndLocaleTests(heights, fallback);
 }

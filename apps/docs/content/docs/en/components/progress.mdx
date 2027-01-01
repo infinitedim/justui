@@ -3,13 +3,23 @@ title: Progress
 description: An indicator that displays progress status in linear or circular format, supporting both determinate values and indeterminate loading loops.
 ---
 
-# Progress
+## Installation
 
-The Progress component displays the status of an ongoing task or operation. It supports linear bar formats and circular spinner formats, with options to show status label text, configure sizing scales, and switch between determinate percentages and looping indeterminate loading states.
+Install the component via the CLI:
 
----
+```bash
+justui add progress
+```
+
+## Playground
+
+Change a prop and watch the progress indicator and the Dart code update.
+
+<ComponentPlayground slug="progress" lang="en" />
 
 ## Description
+
+The Progress component displays the status of an ongoing task or operation. It supports linear bar formats and circular spinner formats, with options to show status label text, configure sizing scales, and switch between determinate percentages and looping indeterminate loading states.
 
 - **`JustProgress`**: By default, renders a horizontal linear progress bar (`JustProgressVariant.linear`).
 - **`JustProgress.circular`**: A named constructor that renders a circular progress spinner (`JustProgressVariant.circular`).
@@ -19,21 +29,14 @@ The Progress component displays the status of an ongoing task or operation. It s
 
 ## Usage
 
-### Installation
-
-Install the component via the CLI:
-
-```bash
-justui add progress
-```
-
 ### Basic Usage
 
 Create a standard linear progress bar with a determinate progress value (between `0.0` and `1.0` by default):
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/progress/just_progress.dart';
 
 Widget buildBasicProgress(BuildContext context) {
   return Column(
@@ -59,8 +62,9 @@ Widget buildBasicProgress(BuildContext context) {
 Use `JustProgress.circular` to create a circular progress spinner:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/progress/just_progress.dart';
 
 Widget buildCircularProgress(BuildContext context) {
   return Row(
@@ -69,13 +73,13 @@ Widget buildCircularProgress(BuildContext context) {
       // Determinate Circular Progress
       JustProgress.circular(
         value: 0.75,
-        size: JustProgressSize.lg,
+        size: .lg,
       ),
 
       // Indeterminate Circular Spinner
       JustProgress.circular(
         value: null,
-        size: JustProgressSize.md,
+        size: .md,
       ),
     ],
   );

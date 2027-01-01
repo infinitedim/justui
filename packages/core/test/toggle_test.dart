@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 import 'package:just_ui_core/src/components/toggle/just_toggle.dart';
@@ -109,6 +109,137 @@ void main() {
       await tester.pumpAndSettle();
       expect(selected, equals(const <int>{1}));
     });
+
+    testWidgets('JustToggleGroup disables buttons when onChanged is null', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          const JustToggleGroup(
+            items: <JustToggleGroupItem>[
+              JustToggleGroupItem(child: Text('A')),
+              JustToggleGroupItem(child: Text('B')),
+            ],
+            selectedIndices: <int>{0},
+            onChanged: null,
+          ),
+        ),
+      );
+
+      final Iterable<JustToggle> toggles = tester.widgetList<JustToggle>(
+        find.byType(JustToggle),
+      );
+      for (final JustToggle toggle in toggles) {
+        expect(toggle.enabled, isFalse);
+        expect(toggle.onPressed, isNull);
+      }
+    });
+
+    testWidgets(
+      'JustToggle grows under large TextScaler and avoids shadowless press offset',
+      (WidgetTester tester) async {
+        final JustThemeData neo = JustThemeData.neobrutalismLight;
+        await tester.pumpWidget(
+          buildTestApp(
+            theme: neo,
+            MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.5)),
+              child: JustToggle(
+                selected: false,
+                onPressed: () {},
+                child: const Text('Scaled Toggle'),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byType(JustToggle)).height,
+          greaterThan(40.0),
+        );
+
+        // Press without shadow must NOT translate by (4, 4)
+        final TestGesture g = await tester.startGesture(
+          tester.getCenter(find.byType(JustToggle)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          find.descendant(
+            of: find.byType(JustToggle),
+            matching: find.byType(AnimatedContainer),
+          ),
+          findsNothing,
+        );
+        await g.up();
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'JustToggle disabled neobrutalism border uses textPrimary and RTL flips corners',
+      (WidgetTester tester) async {
+        final JustThemeData neo = JustThemeData.neobrutalismLight;
+        await tester.pumpWidget(
+          buildTestApp(
+            theme: neo,
+            const JustToggle(
+              selected: false,
+              enabled: false,
+              onPressed: null,
+              child: Text('Disabled'),
+            ),
+          ),
+        );
+        final BoxDecoration disabledDeco =
+            tester
+                    .widgetList<Container>(
+                      find.descendant(
+                        of: find.byType(JustToggle),
+                        matching: find.byType(Container),
+                      ),
+                    )
+                    .firstWhere((Container c) => c.decoration is BoxDecoration)
+                    .decoration!
+                as BoxDecoration;
+        expect(
+          (disabledDeco.border! as Border).top.color,
+          equals(neo.colors.textPrimary),
+        );
+
+        // RTL corners in default preset horizontal group
+        await tester.pumpWidget(
+          buildTestApp(
+            Directionality(
+              textDirection: .rtl,
+              child: JustToggleGroup(
+                items: const <JustToggleGroupItem>[
+                  JustToggleGroupItem(child: Text('First')),
+                  JustToggleGroupItem(child: Text('Last')),
+                ],
+                selectedIndices: const <int>{},
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        );
+        final List<BoxDecoration> decos = tester
+            .widgetList<Container>(
+              find.descendant(
+                of: find.byType(JustToggle),
+                matching: find.byType(Container),
+              ),
+            )
+            .map((Container c) => c.decoration)
+            .whereType<BoxDecoration>()
+            .toList();
+        final BorderRadius firstRadius = decos[0].borderRadius! as BorderRadius;
+        final BorderRadius lastRadius = decos[1].borderRadius! as BorderRadius;
+        expect(firstRadius.topRight, isNot(Radius.zero));
+        expect(firstRadius.topLeft, equals(Radius.zero));
+        expect(lastRadius.topLeft, isNot(Radius.zero));
+        expect(lastRadius.topRight, equals(Radius.zero));
+      },
+    );
   });
 
   group('JustToggleStyle & JustToggleTheme Unit Tests', () {
@@ -144,10 +275,12 @@ void main() {
         themeB.style?.selectedBackgroundColor,
         equals(const Color(0xFF111111)),
       );
+      expect(themeA.lerp(themeB, 0.0), equals(themeA));
+      expect(themeA.lerp(themeB, 1.0), equals(themeB));
       final JustToggleTheme lerped = themeA.lerp(themeB, 0.6);
       expect(
         lerped.style?.selectedBackgroundColor,
-        equals(const Color(0xFF111111)),
+        equals(Color.lerp(null, const Color(0xFF111111), 0.6)),
       );
     });
   });

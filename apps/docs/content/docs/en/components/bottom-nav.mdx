@@ -3,7 +3,21 @@ title: Bottom Navigation
 description: Bottom navigation bar with fixed, dynamically shifting, and custom floating layout options.
 ---
 
-# Bottom Navigation
+## Add to your project
+
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
+
+```bash
+justui add bottom-nav
+```
+
+## Playground
+
+Change a prop and watch the bottom navigation bar and the Dart code update.
+
+<ComponentPlayground slug="bottom-nav" lang="en" />
+
+## Description
 
 `JustBottomNav` is the main navigation component for mobile interfaces, positioned at the bottom of the screen. It is designed to simplify switching between main app pages by supporting a minimum of 3 to a maximum of 5 navigation items, and offering fixed, dynamically shifting, and floating style variants.
 
@@ -14,8 +28,8 @@ description: Bottom navigation bar with fixed, dynamically shifting, and custom 
 Basic usage example of `JustBottomNav` with the default fixed width style for 3 main menus.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:your_app/widgets/bottom-nav/just_bottom_nav.dart';
 
 class BasicBottomNavExample extends StatefulWidget {
   const BasicBottomNavExample({super.key});
@@ -64,9 +78,9 @@ class _BasicBottomNavExampleState extends State<BasicBottomNavExample> {
 Advanced usage example using the floating variant, haptic feedback, and icon alignment.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/bottom-nav/just_bottom_nav.dart';
 
 class AdvancedBottomNavExample extends StatefulWidget {
   const AdvancedBottomNavExample({super.key});
@@ -82,10 +96,10 @@ class _AdvancedBottomNavExampleState extends State<AdvancedBottomNavExample> {
   Widget build(BuildContext context) {
     return Scaffold(
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const .all(16.0),
         child: JustBottomNav(
           selectedIndex: _currentIndex,
-          variant: JustBottomNavVariant.floating,
+          variant: .floating,
           showLabels: true,
           onItemSelected: (index) {
             HapticFeedback.lightImpact(); // Provides light haptic vibration
@@ -133,6 +147,8 @@ class _AdvancedBottomNavExampleState extends State<AdvancedBottomNavExample> {
 | `onItemSelected` | `ValueChanged<int>?`      | `null`                       | Callback triggered when the user taps one of the menu items.                                                                                                                                                |
 | `variant`        | `JustBottomNavVariant`    | `JustBottomNavVariant.fixed` | Bottom navigation visual style: `.fixed` (fixed width), `.shifting` (expanding transition effect when selected, hides inactive text), or `.floating` (freely floating with a soft shadow above the screen). |
 | `showLabels`     | `bool`                    | `true`                       | Determines whether the label text below icons is visually displayed.                                                                                                                                        |
+| `style`          | `JustBottomNavStyle?`     | `null`                       | Per-instance style overrides for height, padding, colors, borders, indicator bar, typography, and motion.                                                                                                   |
+| `semanticsLabel` | `String?`                 | `null`                       | Optional accessible label announced for the bottom navigation container.                                                                                                                                    |
 
 ### JustBottomNavItem
 
@@ -142,14 +158,25 @@ class _AdvancedBottomNavExampleState extends State<AdvancedBottomNavExample> {
 | `icon`       | `Widget`  | _Required_    | Icon displayed when the menu is inactive.                      |
 | `activeIcon` | `Widget?` | `null`        | Alternative icon displayed when the menu is actively selected. |
 
+### JustBottomNavStyle
+
+`JustBottomNavStyle` supports per-instance overrides for bar dimensions, colors, typography, and active state styling, including:
+
+| Property               | Data Type | Default Value | Description                                                                                                                                   |
+| ---------------------- | --------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `borderColor`          | `Color?`  | `null`        | Custom border color for the navigation bar container (defaults to `colors.textPrimary` in Neobrutalism or `colors.borderDefault` in Default). |
+| `activeIndicatorColor` | `Color?`  | `null`        | Custom color for the compact active indicator bar beneath the selected item (defaults to `activeColor`).                                      |
+| `showActiveIndicator`  | `bool?`   | `null`        | Whether to render a compact active indicator bar beneath the selected item (defaults to `false`).                                             |
+
 ## Theming & Accessibility
 
 ### Preset & Style Customization
 
-- **Default Style**: Displays a thin top divider and a soft outer shadow (`JustShadows.sm`) with a background color that blends with the theme `colors.background`. Text and icon color transitions follow a linear interpolation of `JustDuration.normal` (250ms).
-- **Neobrutalism Style**: Features a thick dark black/white outer border (`2.5`), a high-contrast background, and a rigid solid shadow (`JustShadows.generate` with thick offset and no blur). On the `.floating` variant, contrast is forced to full value without dynamic HSL compensation, providing a bold pop-art aesthetic.
+- **Default Style**: Uses `colors.elevated` as the bar background, a `colors.borderDefault` top divider (or full pill outline on `.floating` with `BorderRadius.all(radius.full)`), and optional compact rounded active indicator bar via `JustBottomNavStyle.showActiveIndicator` and `activeIndicatorColor`.
+- **Neobrutalism Style**: Applies a crisp `colors.textPrimary` border (`presetTokens.borderWidth`), sharp `BorderRadius.zero` corners across the bar (including `.floating`), focus ring, and active indicator bar, plus a solid offset shadow on `.floating`. You can override the border color with `JustBottomNavStyle.borderColor`.
 
 ### WCAG AA Compliance
 
-- **Item Count Limit (Touch Area)**: This component enforces a strict assertion on the `items` parameter to ensure the menu count is between `3` and `5`. This guarantees balanced navigation width distribution on mobile device screens, so each item has a touch area width of at least 48x48 pixels (WCAG AA standard for mobile interactive elements).
-- **Semantics & Voice Description**: Each item is wrapped with a `Semantics` widget that declares the selected status (`selected: true/false`), a descriptive label, and the current navigation index to the operating system's voice system. The active text/icon contrast ratio against the background is guaranteed to be $\ge$ 4.5:1 for optimal readability for users with visual impairments.
+- **Item Count Limit (Touch Area)**: This component enforces an assertion on `items` to keep the destination count between `3` and `5`, preserving balanced widths and >= 48x48 touch targets on mobile screens.
+- **Visible Focus Indicator & Single-Label Semantics**: Each item renders a visible keyboard `FocusIndicator` when focused via keyboard navigation and wraps its content in `Semantics(label: item.label, selected: isSelected, button: true, excludeSemantics: true)` so screen readers announce a single clean label without duplicating child text nodes. The bar container exposes `Semantics(container: true, explicitChildNodes: true, label: semanticsLabel)`. Active text and icon contrast meets >= 4.5:1.
+- **Reduced Motion**: Respects `MediaQuery.disableAnimationsOf(context)` and `animations.resolve(context)`, collapsing icon, label, shifting flex, and active indicator transition durations to `Duration.zero` when reduced motion is enabled.

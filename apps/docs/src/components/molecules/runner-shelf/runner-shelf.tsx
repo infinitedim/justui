@@ -4,11 +4,12 @@
 import { useId, useRef } from 'react';
 import { PresetSwatch } from '@/components/atoms/preset-swatch';
 import { usePreset } from '@/components/providers';
-import { cn } from '@/lib/cn';
-import { animatePresetSwap } from '@/lib/preset-swap';
-import { PRESET_LABELS, PRESETS, type JustUIPreset } from '@/lib/presets';
-import { useRovingTabs } from '@/lib/use-roving-tabs';
-import { useSlidingPill } from '@/lib/use-sliding-pill';
+import { cn } from '@/lib/helpers/cn';
+import { animatePresetSwap } from '@/lib/helpers/preset-swap';
+import { PRESET_LABELS, PRESETS } from '@/lib/constants';
+import type { JustUIPreset } from '@/lib/types';
+import { useRovingTabs } from '@/lib/hooks/use-roving-tabs';
+import { useSlidingPill } from '@/lib/hooks/use-sliding-pill';
 import type { RunnerShelfProps } from './runner-shelf.types';
 
 /**

@@ -163,8 +163,92 @@ class JustMotionProfile {
     exit: Curves.linear,
     spring: Curves.linear,
     sharp: Curves.linear,
-    springPhysics: SpringDescription(mass: 1.0, stiffness: 1000, damping: 100),
+    // Critical damping is 2 * sqrt(stiffness * mass) ~= 63.2456; 63.25 gives
+    // zeta ~= 1.00007 for fastest settle with no overshoot.
+    springPhysics: SpringDescription(
+      mass: 1.0,
+      stiffness: 1000,
+      damping: 63.25,
+    ),
   );
+
+  /// Returns a copy of this motion profile with the given fields replaced.
+  JustMotionProfile copyWith({
+    Duration? instant,
+    Duration? fast,
+    Duration? normal,
+    Duration? slow,
+    Duration? slower,
+    Curve? defaultCurve,
+    Curve? enter,
+    Curve? exit,
+    Curve? spring,
+    Curve? sharp,
+    SpringDescription? springPhysics,
+  }) {
+    return JustMotionProfile(
+      instant: instant ?? this.instant,
+      fast: fast ?? this.fast,
+      normal: normal ?? this.normal,
+      slow: slow ?? this.slow,
+      slower: slower ?? this.slower,
+      defaultCurve: defaultCurve ?? this.defaultCurve,
+      enter: enter ?? this.enter,
+      exit: exit ?? this.exit,
+      spring: spring ?? this.spring,
+      sharp: sharp ?? this.sharp,
+      springPhysics: springPhysics ?? this.springPhysics,
+    );
+  }
+
+  /// Linearly interpolates between two [JustMotionProfile] instances.
+  ///
+  /// Durations and spring physics interpolate linearly for `t` in `[0.0, 1.0]`;
+  /// curves switch at `t < 0.5`. Returns [a] for `NaN` or `t <= 0.0`, and [b]
+  /// for `t >= 1.0`.
+  static JustMotionProfile lerp(
+    JustMotionProfile a,
+    JustMotionProfile b,
+    double t,
+  ) {
+    if (t.isNaN || t <= 0.0) {
+      return a;
+    }
+    if (t >= 1.0) {
+      return b;
+    }
+
+    Duration lerpDuration(Duration from, Duration to) {
+      final int deltaUs = to.inMicroseconds - from.inMicroseconds;
+      return Duration(
+        microseconds: (from.inMicroseconds + deltaUs * t).round(),
+      );
+    }
+
+    double lerpNum(double from, double to) => from + (to - from) * t;
+
+    final bool useA = t < 0.5;
+    return JustMotionProfile(
+      instant: lerpDuration(a.instant, b.instant),
+      fast: lerpDuration(a.fast, b.fast),
+      normal: lerpDuration(a.normal, b.normal),
+      slow: lerpDuration(a.slow, b.slow),
+      slower: lerpDuration(a.slower, b.slower),
+      defaultCurve: useA ? a.defaultCurve : b.defaultCurve,
+      enter: useA ? a.enter : b.enter,
+      exit: useA ? a.exit : b.exit,
+      spring: useA ? a.spring : b.spring,
+      sharp: useA ? a.sharp : b.sharp,
+      springPhysics: SpringDescription(
+        mass: lerpNum(a.springPhysics.mass, b.springPhysics.mass),
+        stiffness: lerpNum(
+          a.springPhysics.stiffness,
+          b.springPhysics.stiffness,
+        ),
+        damping: lerpNum(a.springPhysics.damping, b.springPhysics.damping),
+      ),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -181,7 +265,9 @@ class JustMotionProfile {
           exit == other.exit &&
           spring == other.spring &&
           sharp == other.sharp &&
-          springPhysics == other.springPhysics;
+          springPhysics.mass == other.springPhysics.mass &&
+          springPhysics.stiffness == other.springPhysics.stiffness &&
+          springPhysics.damping == other.springPhysics.damping;
 
   @override
   int get hashCode => Object.hash(
@@ -195,6 +281,24 @@ class JustMotionProfile {
     exit,
     spring,
     sharp,
-    springPhysics,
+    springPhysics.mass,
+    springPhysics.stiffness,
+    springPhysics.damping,
   );
+
+  @override
+  String toString() =>
+      'JustMotionProfile('
+      'instant: $instant, '
+      'fast: $fast, '
+      'normal: $normal, '
+      'slow: $slow, '
+      'slower: $slower, '
+      'defaultCurve: $defaultCurve, '
+      'enter: $enter, '
+      'exit: $exit, '
+      'spring: $spring, '
+      'sharp: $sharp, '
+      'springPhysics: $springPhysics'
+      ')';
 }

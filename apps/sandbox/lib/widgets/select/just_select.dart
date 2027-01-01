@@ -1,5 +1,8 @@
-// justui-meta: registry=74013ea57ecbe928b3fe8d5450a28647295a0e86dbd79310a8c022cf84c65ea1 local=c0940b5f690858ab4b914b51638accadef7b0087bc0a1258c636edc95af85b33
-import 'package:flutter/material.dart' show Icons, Theme;
+// justui-meta: registry=1d9c6bb187685f7b966ab67351d44636ac963708d11a870f8e47503b7c98af88 local=1c6d73790d5752efca0a8db1b0378f2d1fdd82f3b49089c802e8e9b99f2cc5fd
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart'
     show TextInputAction, TextInputType, KeyDownEvent, KeyEvent;
 import 'package:flutter/widgets.dart';
@@ -85,6 +88,9 @@ class JustSelect<T> extends StatefulWidget {
   /// Maximum height of the dropdown list. Defaults to 300.
   final int maxDropdownHeight;
 
+  /// Whether to render the open dropdown menu inline below the trigger in layout flow.
+  final bool inlineDropdown;
+
   /// Creates a [JustSelect] component.
   const JustSelect({
     super.key,
@@ -100,6 +106,7 @@ class JustSelect<T> extends StatefulWidget {
     this.style,
     this.prefixIcon,
     this.maxDropdownHeight = 300,
+    this.inlineDropdown = false,
   });
 
   @override
@@ -114,7 +121,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
   /// Internal dummy focus node required by the search box's [EditableText].
   /// Keyboard navigation/events are actually handled by the ancestor [Focus]
-  /// widget bound to [_searchFocusNode] — this node exists only so
+  /// widget bound to [_searchFocusNode] -- this node exists only so
   /// [EditableText] has a focus target to render a cursor against, and must
   /// be created once (not per-build) so it can be disposed.
   final FocusNode _searchEditableFocusNode = FocusNode();
@@ -123,15 +130,60 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
   String _searchQuery = '';
   int _focusedOptionIndex =
       -1; // Keyboard navigation index within filtered options
+  bool _isInlineOpen = false;
+
+  bool get _isOpen =>
+      widget.inlineDropdown ? _isInlineOpen : _overlayController.isShowing;
 
   @override
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
+    _triggerFocusNode.addListener(_onTriggerFocusChanged);
+  }
+
+  void _onTriggerFocusChanged() {
+    if (!mounted ||
+        _triggerFocusNode.hasFocus ||
+        widget.searchable ||
+        !_isOpen) {
+      return;
+    }
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            !_triggerFocusNode.hasFocus &&
+            !widget.searchable &&
+            _isOpen) {
+          _closeDropdown(restoreFocus: false);
+        }
+      });
+    } else {
+      _closeDropdown(restoreFocus: false);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant JustSelect<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.inlineDropdown != widget.inlineDropdown) {
+      _isInlineOpen = false;
+      if (_overlayController.isShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              widget.inlineDropdown &&
+              _overlayController.isShowing) {
+            _overlayController.hide();
+          }
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
+    _triggerFocusNode.removeListener(_onTriggerFocusChanged);
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     _triggerFocusNode.dispose();
@@ -160,7 +212,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
   void _toggleDropdown() {
     if (!widget.enabled) return;
-    if (_overlayController.isShowing) {
+    if (_isOpen) {
       _closeDropdown();
     } else {
       _openDropdown();
@@ -168,24 +220,44 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
   }
 
   void _openDropdown() {
-    setState(() {
-      _focusedOptionIndex = -1;
+    if (_searchController.text.isNotEmpty) {
       _searchController.clear();
+    }
+    final int selectedIdx = widget.value == null
+        ? -1
+        : widget.options.indexWhere(
+            (JustSelectOption<T> opt) =>
+                !opt.isDivider && opt.enabled && opt.value == widget.value,
+          );
+    setState(() {
+      _focusedOptionIndex = selectedIdx;
       _searchQuery = '';
+      if (widget.inlineDropdown) {
+        _isInlineOpen = true;
+      }
     });
-    _overlayController.show();
+    if (!widget.inlineDropdown) {
+      _overlayController.show();
+    }
     if (widget.searchable) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _searchEditableFocusNode.requestFocus();
+        if (mounted) _searchEditableFocusNode.requestFocus();
       });
     } else {
       _triggerFocusNode.requestFocus();
     }
   }
 
-  void _closeDropdown() {
-    _overlayController.hide();
-    _triggerFocusNode.requestFocus();
+  void _closeDropdown({bool restoreFocus = true}) {
+    setState(() {
+      _isInlineOpen = false;
+    });
+    if (_overlayController.isShowing) {
+      _overlayController.hide();
+    }
+    if (restoreFocus) {
+      _triggerFocusNode.requestFocus();
+    }
   }
 
   void _selectOption(JustSelectOption<T> option) {
@@ -200,7 +272,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     if (event is! KeyDownEvent) return .ignored;
 
     final List<JustSelectOption<T>> filtered = _filteredOptions;
-    if (!_overlayController.isShowing) {
+    if (!_isOpen) {
       if (event.logicalKey == .enter ||
           event.logicalKey == .space ||
           event.logicalKey == .arrowDown ||
@@ -254,7 +326,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     } while ((!filtered[newIndex].enabled || filtered[newIndex].isDivider) &&
         attempts < filtered.length);
 
-    if (attempts < filtered.length) {
+    if (filtered[newIndex].enabled && !filtered[newIndex].isDivider) {
       setState(() {
         _focusedOptionIndex = newIndex;
       });
@@ -281,25 +353,17 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustSelectTheme? selectTheme = Theme.of(context)
-        .extension<JustSelectTheme>();
+    final JustSelectTheme? selectTheme = context
+        .justThemeExtension<JustSelectTheme>();
     final JustSelectStyle? themeStyle = selectTheme?.style;
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustPresetTokens presetTokens = customTheme.presetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final (double height, TextStyle textStyle) = _selectSizeMetrics(
       widget.size,
@@ -308,7 +372,8 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(radius);
 
     final _SelectVisuals visuals = (
-      theme: customTheme,
+      shadows: shadows,
+      animations: animations,
       themeStyle: themeStyle,
       colors: colors,
       spacing: spacing,
@@ -319,11 +384,11 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
       bg:
           widget.style?.triggerBackgroundColor ??
           themeStyle?.triggerBackgroundColor ??
-          colors.background,
+          colors.surface,
       borderColor:
           widget.style?.triggerBorderColor ??
           themeStyle?.triggerBorderColor ??
-          colors.borderDefault,
+          presetTokens.resolveControlBorderColor(colors),
       textColor:
           widget.style?.textColor ??
           themeStyle?.textColor ??
@@ -331,7 +396,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
       placeholderColor:
           widget.style?.placeholderColor ??
           themeStyle?.placeholderColor ??
-          colors.textSecondary,
+          colors.textTertiary,
       borderRadius:
           widget.style?.borderRadius ??
           themeStyle?.borderRadius ??
@@ -347,45 +412,62 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
         );
 
     final bool hasError = widget.errorText != null;
-
-    return Semantics(
+    final Widget trigger = Semantics(
       container: true,
+      button: true,
+      expanded: _isOpen,
+      enabled: widget.enabled,
       label: widget.label ?? 'Select field',
       value: selectedOption?.label ?? 'None selected',
       hint: widget.enabled ? 'Double tap to open list of options' : 'Disabled',
-      enabled: widget.enabled,
-      child: Column(
-        crossAxisAlignment: .start,
-        mainAxisSize: .min,
-        children: <Widget>[
-          if (widget.label != null) ...<Widget>[
-            Text(
+      child: _buildTrigger(visuals, selectedOption, hasError),
+    );
+
+    return Column(
+      crossAxisAlignment: .start,
+      mainAxisSize: .min,
+      children: <Widget>[
+        if (widget.label != null) ...<Widget>[
+          ExcludeSemantics(
+            child: Text(
               widget.label!,
               style: typography.bodySm.copyWith(
                 fontWeight: .w600,
                 color: colors.textPrimary,
               ),
             ),
+          ),
+          SizedBox(height: spacing.xs),
+        ],
+        if (widget.inlineDropdown) ...<Widget>[
+          trigger,
+          if (_isOpen) ...<Widget>[
             SizedBox(height: spacing.xs),
+            _buildInlineDropdown(visuals),
           ],
+        ] else
           OverlayPortal.overlayChildLayoutBuilder(
             controller: _overlayController,
             overlayChildBuilder: (
               BuildContext context,
               OverlayChildLayoutInfo info,
             ) => _buildDropdown(context, info, visuals),
-            child: _buildTrigger(visuals, selectedOption, hasError),
+            child: trigger,
           ),
-          if (hasError) ...<Widget>[
-            SizedBox(height: spacing.xs),
-            Text(
-              widget.errorText!,
-              style: typography.caption.copyWith(color: colors.error),
-            ),
-          ],
+        if (hasError) ...<Widget>[
+          SizedBox(height: spacing.xs),
+          Text(
+            widget.errorText!,
+            style: typography.caption.copyWith(color: colors.error),
+          ),
         ],
-      ),
+      ],
     );
+  }
+
+  Duration _resolveDropdownDuration(BuildContext context, _SelectVisuals v) {
+    final JustMotionProfile motion = v.animations.resolve(context);
+    return motion.fast == .zero ? .zero : v.presetTokens.dropdownOpenDuration;
   }
 
   /// The always-visible trigger showing the selected option or placeholder.
@@ -399,16 +481,14 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
     final JustPresetTokens presetTokens = v.presetTokens;
 
     final BoxDecoration triggerDecoration = BoxDecoration(
-      color: widget.enabled ? v.bg : v.bg.withValues(alpha: 0.5),
+      color: widget.enabled ? v.bg : colors.sunken,
       border: .all(
-        color: hasError
-            ? colors.error
-            : (_overlayController.isShowing
-                  ? colors.borderFocus
-                  : v.borderColor),
-        width: presetTokens.borderWidth,
+        color: hasError ? colors.error : v.borderColor,
+        width: hasError
+            ? presetTokens.errorBorderWidth
+            : presetTokens.containerBorderWidth,
       ),
-      borderRadius: presetTokens.showsDefaultBorder ? .zero : v.borderRadius,
+      borderRadius: v.borderRadius,
     );
 
     // One Tab stop: the pressable owns the trigger node, draws the focus
@@ -419,6 +499,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
       enabled: widget.enabled,
       onTap: _toggleDropdown,
       builder: (BuildContext context, JustInteractionState state) {
+        final Duration dropdownDuration = _resolveDropdownDuration(context, v);
         Widget inner = Container(
           height: v.height,
           padding: .symmetric(horizontal: spacing.md),
@@ -430,58 +511,72 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
                 SizedBox(width: spacing.sm),
               ],
               Expanded(
-                child: selectedOption != null
-                    ? Row(
-                        children: <Widget>[
-                          if (selectedOption.icon != null) ...<Widget>[
-                            selectedOption.icon!,
-                            SizedBox(width: spacing.sm),
-                          ],
-                          Expanded(
-                            child: Text(
-                              selectedOption.label,
-                              style: v.textStyle.copyWith(color: v.textColor),
-                              overflow: .ellipsis,
+                child: ExcludeSemantics(
+                  child: selectedOption != null
+                      ? Row(
+                          children: <Widget>[
+                            if (selectedOption.icon != null) ...<Widget>[
+                              selectedOption.icon!,
+                              SizedBox(width: spacing.sm),
+                            ],
+                            Expanded(
+                              child: Text(
+                                selectedOption.label,
+                                style: v.textStyle.copyWith(
+                                  color: widget.enabled
+                                      ? v.textColor
+                                      : colors.textDisabled,
+                                ),
+                                overflow: .ellipsis,
+                              ),
                             ),
+                          ],
+                        )
+                      : Text(
+                          widget.placeholder ?? 'Select option...',
+                          style: v.textStyle.copyWith(
+                            color: widget.enabled
+                                ? v.placeholderColor
+                                : colors.textDisabled,
                           ),
-                        ],
-                      )
-                    : Text(
-                        widget.placeholder ?? 'Select option...',
-                        style: v.textStyle.copyWith(color: v.placeholderColor),
-                        overflow: .ellipsis,
-                      ),
+                          overflow: .ellipsis,
+                        ),
+                ),
               ),
               SizedBox(width: spacing.sm),
               // Chevron Icon
               AnimatedRotation(
-                turns: _overlayController.isShowing ? 0.5 : 0.0,
-                duration: presetTokens.dropdownOpenDuration,
+                turns: _isOpen ? 0.5 : 0.0,
+                duration: dropdownDuration,
                 curve: presetTokens.dropdownOpenCurve,
                 child: Icon(
                   Icons.expand_more,
                   size: widget.size == .sm ? 16 : 20,
                   color: hasError
                       ? colors.error
-                      : (widget.enabled
-                            ? v.textColor
-                            : v.textColor.withValues(alpha: 0.5)),
+                      : (widget.enabled ? v.textColor : colors.textDisabled),
                 ),
               ),
             ],
           ),
         );
 
-        if (presetTokens.showsDefaultBorder) {
-          inner = v.theme.buildPressEffect(
+        if (presetTokens.secondaryShadowDepth > 0 && widget.enabled) {
+          inner = presetTokens.buildPressEffect(
             isPressed: state.isPressed,
+            customOffset: Offset(
+              presetTokens.secondaryShadowDepth,
+              presetTokens.secondaryShadowDepth,
+            ),
+            animations: v.animations.resolve(context),
             child: Container(
               decoration: BoxDecoration(
-                boxShadow: v.theme.resolveShadows(
-                  v.theme.shadows.md,
+                boxShadow: presetTokens.resolveShadow(
+                  v.shadows,
+                  .sm,
                   isPressed: state.isPressed,
                 ),
-                borderRadius: .zero,
+                borderRadius: v.borderRadius,
               ),
               child: inner,
             ),
@@ -490,71 +585,70 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 
         return FocusIndicator(
           isFocused: state.isFocusVisible,
-          borderRadius: presetTokens.showsDefaultBorder
-              ? .zero
-              : v.borderRadius,
+          borderRadius: v.borderRadius,
           child: inner,
         );
       },
     );
   }
 
-  /// The floating option list, positioned below the trigger (or above it
-  /// when there is not enough room below).
-  Widget _buildDropdown(
-    BuildContext context,
-    OverlayChildLayoutInfo info,
+  /// Computes the intrinsic menu height for [filtered] options, capped by
+  /// [JustSelect.maxDropdownHeight].
+  double _computeIntrinsicDropdownHeight(
     _SelectVisuals v,
+    List<JustSelectOption<T>> filtered,
+  ) {
+    double height = 0.0;
+    if (filtered.isEmpty) {
+      height += 52.0;
+    } else {
+      for (final JustSelectOption<T> option in filtered) {
+        height += option.isDivider ? 1.0 + 2 * v.spacing.xs : v.height - 4.0;
+      }
+    }
+    if (widget.searchable) {
+      height += 36.0 + 2 * v.spacing.sm;
+    }
+    height += 2 * v.presetTokens.borderWidth;
+    return math.min(widget.maxDropdownHeight.toDouble(), height);
+  }
+
+  /// Renders the inline dropdown sized to the trigger's width inside layout flow.
+  Widget _buildInlineDropdown(_SelectVisuals v) {
+    final List<JustSelectOption<T>> filtered = _filteredOptions;
+    final double dropdownHeight = _computeIntrinsicDropdownHeight(v, filtered);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : .infinity;
+        return _buildDropdownBox(v, width, dropdownHeight);
+      },
+    );
+  }
+
+  /// Builds the decorated dropdown surface shared by overlay and inline modes.
+  Widget _buildDropdownBox(
+    _SelectVisuals v,
+    double triggerWidth,
+    double dropdownHeight,
   ) {
     final JustColorScheme colors = v.colors;
-    final JustSpacingScheme spacing = v.spacing;
     final JustPresetTokens presetTokens = v.presetTokens;
-
-    final Offset targetOffset = MatrixUtils.transformPoint(
-      info.childPaintTransform,
-      .zero,
-    );
-    final double triggerHeight = info.childSize.height;
-    final double triggerWidth = info.childSize.width;
-    final double screenHeight = MediaQuery.sizeOf(context).height;
-
-    // Calculate flip logic
-    final double dropdownHeight = widget.maxDropdownHeight.toDouble();
-    final double totalDropdownHeightNeeded = dropdownHeight + spacing.xs;
-    final bool fitsBelow =
-        targetOffset.dy + triggerHeight + totalDropdownHeightNeeded <=
-        screenHeight;
-    final bool fitsAbove = targetOffset.dy - totalDropdownHeightNeeded >= 0;
-    final double topPosition = (fitsBelow || !fitsAbove)
-        ? targetOffset.dy + triggerHeight + spacing.xs
-        : targetOffset.dy - dropdownHeight - spacing.xs;
-
     final List<JustSelectOption<T>> filtered = _filteredOptions;
-
     final BoxDecoration dropdownDecoration = BoxDecoration(
       color:
           widget.style?.dropdownBackgroundColor ??
           v.themeStyle?.dropdownBackgroundColor ??
-          colors.background,
+          colors.raised,
       border: .all(
-        color: presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault,
-        width: presetTokens.borderWidth,
+        color: colors.borderSubtle,
+        width: presetTokens.containerBorderWidth,
       ),
-      borderRadius: presetTokens.showsDefaultBorder ? .zero : v.borderRadius,
-      boxShadow: presetTokens.showsDefaultBorder
-          ? <BoxShadow>[
-              BoxShadow(
-                color: colors.textPrimary,
-                offset: const Offset(6, 6),
-                blurRadius: 0,
-              ),
-            ]
-          : v.theme.shadows.lg,
+      borderRadius: v.borderRadius,
+      boxShadow: v.shadows.lg,
     );
-
-    final Widget dropdownContent = Container(
+    return Container(
       width: triggerWidth,
       height: dropdownHeight,
       decoration: dropdownDecoration,
@@ -568,46 +662,87 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
               onKeyEvent: _handleKeyEvent,
               visuals: v,
             ),
-          Expanded(
-            child: filtered.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: .all(spacing.md),
-                      child: Text(
-                        'No options found',
-                        style: v.textStyle.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _optionScrollController,
-                    padding: .zero,
-                    itemCount: filtered.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      final JustSelectOption<T> option = filtered[index];
-                      if (option.isDivider) {
-                        return Container(
-                          height: 1,
-                          margin: .symmetric(vertical: spacing.xs),
-                          color: colors.borderDefault,
-                        );
-                      }
-                      return _SelectOptionTile<T>(
-                        option: option,
-                        isSelected: option.value == widget.value,
-                        isKeyboardFocused: index == _focusedOptionIndex,
-                        instanceStyle: widget.style,
-                        visuals: v,
-                        onTap: () => _selectOption(option),
-                      );
-                    },
-                  ),
-          ),
+          Expanded(child: _buildDropdownList(v, filtered)),
         ],
       ),
     );
+  }
+
+  /// Builds the scrollable options list or empty state inside the dropdown box.
+  Widget _buildDropdownList(
+    _SelectVisuals v,
+    List<JustSelectOption<T>> filtered,
+  ) {
+    final JustColorScheme colors = v.colors;
+    final JustSpacingScheme spacing = v.spacing;
+    if (filtered.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: .all(spacing.md),
+          child: Text(
+            'No options found',
+            style: v.textStyle.copyWith(color: colors.textSecondary),
+          ),
+        ),
+      );
+    }
+    return ExcludeFocus(
+      child: ListView.builder(
+        controller: _optionScrollController,
+        padding: .zero,
+        itemCount: filtered.length,
+        itemBuilder: (BuildContext context, int index) {
+          final JustSelectOption<T> option = filtered[index];
+          if (option.isDivider) {
+            return Container(
+              height: 1,
+              margin: .symmetric(vertical: spacing.xs),
+              color: colors.borderSubtle,
+            );
+          }
+          return _SelectOptionTile<T>(
+            option: option,
+            isSelected: option.value == widget.value,
+            isKeyboardFocused: index == _focusedOptionIndex,
+            instanceStyle: widget.style,
+            visuals: v,
+            onTap: () => _selectOption(option),
+          );
+        },
+      ),
+    );
+  }
+
+  /// The floating option list, positioned below the trigger (or above it
+  /// when there is not enough room below).
+  Widget _buildDropdown(
+    BuildContext context,
+    OverlayChildLayoutInfo info,
+    _SelectVisuals v,
+  ) {
+    final JustSpacingScheme spacing = v.spacing;
+    final JustPresetTokens presetTokens = v.presetTokens;
+
+    final Offset targetOffset = MatrixUtils.transformPoint(
+      info.childPaintTransform,
+      .zero,
+    );
+    final double triggerHeight = info.childSize.height;
+    final double triggerWidth = info.childSize.width;
+    final double screenHeight = MediaQuery.sizeOf(context).height;
+
+    final double dropdownHeight = _computeIntrinsicDropdownHeight(
+      v,
+      _filteredOptions,
+    );
+    final double totalDropdownHeightNeeded = dropdownHeight + spacing.xs;
+    final bool fitsBelow =
+        targetOffset.dy + triggerHeight + totalDropdownHeightNeeded <=
+        screenHeight;
+    final bool fitsAbove = targetOffset.dy - totalDropdownHeightNeeded >= 0;
+    final double topPosition = (fitsBelow || !fitsAbove)
+        ? targetOffset.dy + triggerHeight + spacing.xs
+        : targetOffset.dy - dropdownHeight - spacing.xs;
 
     return Stack(
       children: <Widget>[
@@ -621,7 +756,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
           top: topPosition,
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: 0.0, end: 1.0),
-            duration: presetTokens.dropdownOpenDuration,
+            duration: _resolveDropdownDuration(context, v),
             curve: presetTokens.dropdownOpenCurve,
             builder: (BuildContext context, double val, Widget? child) {
               return Opacity(
@@ -632,7 +767,7 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
                 ),
               );
             },
-            child: dropdownContent,
+            child: _buildDropdownBox(v, triggerWidth, dropdownHeight),
           ),
         ),
       ],
@@ -643,7 +778,8 @@ class _JustSelectState<T> extends State<JustSelect<T>> {
 /// Theme values resolved once per [JustSelect] build and shared by the
 /// trigger, dropdown, search field and option tiles.
 typedef _SelectVisuals = ({
-  JustThemeData theme,
+  JustShadowScheme shadows,
+  JustMotionProfile animations,
   JustSelectStyle? themeStyle,
   JustColorScheme colors,
   JustSpacingScheme spacing,
@@ -700,14 +836,12 @@ class _SelectSearchField extends StatelessWidget {
         child: Container(
           height: 36,
           decoration: BoxDecoration(
-            color: colors.background,
+            color: colors.surface,
             border: .all(
-              color: colors.borderDefault,
-              width: presetTokens.showsDefaultBorder ? 2.0 : 1.0,
+              color: colors.borderSubtle,
+              width: presetTokens.containerBorderWidth,
             ),
-            borderRadius: presetTokens.showsDefaultBorder
-                ? .zero
-                : .all(visuals.radius.sm),
+            borderRadius: presetTokens.resolveBorderRadius(visuals.radius),
           ),
           padding: .symmetric(horizontal: spacing.sm),
           child: Row(
@@ -719,8 +853,8 @@ class _SelectSearchField extends StatelessWidget {
                   controller: controller,
                   focusNode: editableFocusNode, // internal dummy focus
                   style: visuals.textStyle.copyWith(color: colors.textPrimary),
-                  cursorColor: colors.borderFocus,
-                  backgroundCursorColor: colors.background,
+                  cursorColor: colors.textPrimary,
+                  backgroundCursorColor: colors.borderControl,
                   textInputAction: TextInputAction.search,
                   keyboardType: TextInputType.text,
                 ),
@@ -734,7 +868,11 @@ class _SelectSearchField extends StatelessWidget {
 }
 
 /// A single selectable row inside the [JustSelect] dropdown.
-class _SelectOptionTile<T> extends StatelessWidget {
+///
+/// Intentionally avoids wrapping each option in [Focus] so the select control
+/// keeps one keyboard Tab stop on its trigger and never emits `tabindex="0"`
+/// option buttons inside `ExcludeFocus`.
+class _SelectOptionTile<T> extends StatefulWidget {
   final JustSelectOption<T> option;
   final bool isSelected;
   final bool isKeyboardFocused;
@@ -752,76 +890,100 @@ class _SelectOptionTile<T> extends StatelessWidget {
   });
 
   @override
+  State<_SelectOptionTile<T>> createState() => _SelectOptionTileState<T>();
+}
+
+class _SelectOptionTileState<T> extends State<_SelectOptionTile<T>> {
+  bool _isHovered = false;
+
+  @override
+  void didUpdateWidget(covariant _SelectOptionTile<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.option.enabled && _isHovered) {
+      _isHovered = false;
+    }
+  }
+
+  Widget _buildOptionContent(Color optionText) {
+    final JustSpacingScheme spacing = widget.visuals.spacing;
+
+    return Row(
+      children: <Widget>[
+        if (widget.option.icon != null) ...<Widget>[
+          widget.option.icon!,
+          SizedBox(width: spacing.sm),
+        ],
+        Expanded(
+          child: Text(
+            widget.option.label,
+            style: widget.visuals.textStyle.copyWith(
+              color: optionText,
+              fontWeight: widget.isSelected ? .w600 : .w400,
+            ),
+            overflow: .ellipsis,
+          ),
+        ),
+        if (widget.isSelected) ...<Widget>[
+          SizedBox(width: spacing.sm),
+          Icon(Icons.check, size: 16, color: optionText),
+        ],
+      ],
+    );
+  }
+
+  Color _resolveOptionBackground() {
+    final JustColorScheme colors = widget.visuals.colors;
+    final JustSelectStyle? themeStyle = widget.visuals.themeStyle;
+    if (widget.isSelected) {
+      return widget.instanceStyle?.selectedOptionColor ??
+          themeStyle?.selectedOptionColor ??
+          colors.hoverFill;
+    }
+    if (widget.option.enabled && (_isHovered || widget.isKeyboardFocused)) {
+      return widget.instanceStyle?.optionHoverColor ??
+          themeStyle?.optionHoverColor ??
+          colors.hoverFill;
+    }
+    return const Color(0x00000000);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final JustColorScheme colors = visuals.colors;
-    final JustSpacingScheme spacing = visuals.spacing;
-    final JustPresetTokens presetTokens = visuals.presetTokens;
-    final JustSelectStyle? themeStyle = visuals.themeStyle;
+    final JustSpacingScheme spacing = widget.visuals.spacing;
+    final Color optionText = widget.option.enabled
+        ? widget.visuals.textColor
+        : widget.visuals.colors.textDisabled;
 
-    final Color optionBg = isSelected
-        ? (presetTokens.showsDefaultBorder
-              ? colors.textPrimary
-              : (instanceStyle?.selectedOptionColor ??
-                    themeStyle?.selectedOptionColor ??
-                    colors.borderFocus.withValues(alpha: 0.15)))
-        : const Color(0x00000000);
-
-    final Color optionText = isSelected
-        ? (presetTokens.showsDefaultBorder
-              ? colors.textInverse
-              : (instanceStyle?.textColor ??
-                    themeStyle?.textColor ??
-                    colors.borderFocus))
-        : (option.enabled
-              ? visuals.textColor
-              : visuals.textColor.withValues(alpha: 0.4));
-
-    return JustPressable(
-      enabled: option.enabled,
-      onTap: onTap,
-      builder: (BuildContext context, JustInteractionState state) {
-        final bool showHover = state.isHovered || isKeyboardFocused;
-        final Color itemBg = showHover && !isSelected
-            ? (instanceStyle?.optionHoverColor ??
-                  themeStyle?.optionHoverColor ??
-                  colors.borderDefault.withValues(alpha: 0.1))
-            : optionBg;
-
-        return Container(
-          height: visuals.height - 4,
-          padding: .symmetric(horizontal: spacing.md),
-          decoration: BoxDecoration(
-            color: itemBg,
-            border: presetTokens.showsDefaultBorder && showHover
-                ? Border(
-                    left: BorderSide(color: colors.textPrimary, width: 3.0),
-                  )
-                : null,
+    return Semantics(
+      container: true,
+      selected: widget.isSelected,
+      button: true,
+      enabled: widget.option.enabled,
+      child: MouseRegion(
+        onEnter: (_) {
+          if (widget.option.enabled && !_isHovered) {
+            setState(() => _isHovered = true);
+          }
+        },
+        onExit: (_) {
+          if (_isHovered) {
+            setState(() => _isHovered = false);
+          }
+        },
+        cursor: widget.option.enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        child: GestureDetector(
+          behavior: .opaque,
+          onTap: widget.option.enabled ? widget.onTap : null,
+          child: Container(
+            height: widget.visuals.height - 4,
+            padding: .symmetric(horizontal: spacing.md),
+            color: _resolveOptionBackground(),
+            child: _buildOptionContent(optionText),
           ),
-          child: Row(
-            children: <Widget>[
-              if (option.icon != null) ...<Widget>[
-                option.icon!,
-                SizedBox(width: spacing.sm),
-              ],
-              Expanded(
-                child: Text(
-                  option.label,
-                  style: visuals.textStyle.copyWith(
-                    color: optionText,
-                    fontWeight: isSelected ? .w600 : .w400,
-                  ),
-                  overflow: .ellipsis,
-                ),
-              ),
-              if (isSelected && !presetTokens.showsDefaultBorder) ...<Widget>[
-                SizedBox(width: spacing.sm),
-                Icon(Icons.check, size: 16, color: optionText),
-              ],
-            ],
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

@@ -1,30 +1,39 @@
-#![expect(
-    clippy::items_after_statements,
-    clippy::too_many_lines,
-    clippy::unwrap_used,
-    reason = "legacy: fix when touched"
-)]
+//! Rewrites Dart import/export directives when copying components into a user project.
+//!
+//! # Invariants
+//! - Only rewrites real top-level `import`/`export` directives outside comments and string literals.
+//! - Matches opening and closing quotes symmetrically and preserves non-directive content verbatim.
 
 use regex::Regex;
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
 use crate::{
     registry::{RegistryComponent, RegistryFile, RegistryIndex},
+    utils::constructor_transpiler::{advance_dart_non_code, is_dart_ident_byte},
     utils::logger,
 };
 
-fn import_regex() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"(import|export)\s+['"]([^'"]+)['"]([^;]*);"#).unwrap())
-}
+static META_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^// justui-meta: registry=([0-9a-f]{64}) local=([0-9a-f]{64})\r?\n")
+        .expect("invariant: metadata header regex is valid")
+});
 
-fn meta_regex() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^// justui-meta: registry=([0-9a-f]{64}) local=([0-9a-f]{64})\r?\n").unwrap()
-    })
-}
+const CORE_BARREL_PATHS: &[&str] = &[
+    "just_ui_core.dart",
+    "theme/theme_provider.dart",
+    "theme/theme_data.dart",
+    "theme/theme_aspects.dart",
+    "theme/theme_data_material.dart",
+    "theme/preset_tokens.dart",
+    "theme/just_theme.dart",
+    "theme/schemes/spacing_scheme.dart",
+    "theme/schemes/shadow_scheme.dart",
+    "theme/schemes/radius_scheme.dart",
+    "theme/schemes/typography_scheme.dart",
+    "overlay/just_overlay_controller.dart",
+    "overlay/just_overlay_scope.dart",
+];
 
 pub struct JustUIMetadata {
     pub registry_hash: String,
@@ -32,13 +41,13 @@ pub struct JustUIMetadata {
 }
 
 /// Maps a path inside the `just_ui_core` / `just_ui_tokens` packages to its
-/// location in the user project. `init` extracts package files with the
-/// leading `src/` removed but keeps every other directory, so imports must
-/// preserve the same subpath (e.g. `src/theme/schemes/x.dart` -> `theme/schemes/x.dart`).
+/// location in the user project.
+#[must_use]
 pub fn local_package_subpath(subpath: &str) -> &str {
     subpath.strip_prefix("src/").unwrap_or(subpath)
 }
 
+#[must_use]
 pub fn normalize_shared_file_name(file_name: &str) -> String {
     if let Some(rest) = file_name.strip_prefix("_shared_") {
         format!("just_{rest}")
@@ -47,22 +56,25 @@ pub fn normalize_shared_file_name(file_name: &str) -> String {
     }
 }
 
+#[must_use]
 pub fn parse_metadata(content: &str) -> Option<JustUIMetadata> {
-    let caps = meta_regex().captures(content)?;
+    let caps = META_REGEX.captures(content)?;
     Some(JustUIMetadata {
         registry_hash: caps[1].to_string(),
         local_hash: caps[2].to_string(),
     })
 }
 
+#[must_use]
 pub fn strip_metadata(content: &str) -> String {
-    if meta_regex().is_match(content) {
-        meta_regex().replace(content, "").into_owned()
+    if META_REGEX.is_match(content) {
+        META_REGEX.replace(content, "").into_owned()
     } else {
         content.to_string()
     }
 }
 
+#[must_use]
 pub fn inject_metadata(content: &str, registry_hash: &str, local_hash: &str) -> String {
     let clean = strip_metadata(content);
     format!("// justui-meta: registry={registry_hash} local={local_hash}\n{clean}")
@@ -130,11 +142,7 @@ fn path_relative_unix(target: &str, from_dir: &str) -> String {
 }
 
 /// Canonicalizes a registry relative path into a flat logical path without any preset folder.
-///
-/// Examples:
-/// - "`components/accordion/neobrutalism/just_accordion.dart`" -> "`components/accordion/just_accordion.dart`"
-/// - "components/shared/default/_`shared_pressable.dart`" -> "components/shared/_`shared_pressable.dart`"
-/// - "`components/button/just_button_theme.dart`" -> "`components/button/just_button_theme.dart`"
+#[must_use]
 pub fn canonicalize_registry_path(path: &str) -> String {
     let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
     if parts.len() == 4 && parts[0] == "components" {
@@ -150,49 +158,30 @@ pub struct ResolvedTarget<'a> {
     pub file: RegistryFile,
 }
 
-/// Inverted Index for fast O(1) canonical registry path resolution.
+/// Inverted index for O(1) canonical registry path resolution.
 pub struct CanonicalRegistryResolver<'a> {
     index_by_logical_path: HashMap<String, ResolvedTarget<'a>>,
 }
 
 impl<'a> CanonicalRegistryResolver<'a> {
+    #[must_use]
     pub fn new(registry_index: &'a RegistryIndex, active_preset: &str) -> Self {
         let mut map = HashMap::new();
         for comp in &registry_index.components {
             for file in comp.files_for_preset(active_preset) {
                 let canonical = canonicalize_registry_path(&file.path);
-
-                // Primary canonical key
-                map.insert(
-                    canonical.clone(),
-                    ResolvedTarget {
-                        comp,
-                        file: file.clone(),
-                    },
-                );
-
-                // Also index normalized alias if internal/shared
+                let target = ResolvedTarget {
+                    comp,
+                    file: file.clone(),
+                };
+                map.insert(canonical.clone(), target.clone());
                 if comp.internal {
                     let dir = unix_dirname(&canonical);
                     let filename = canonical.split('/').next_back().unwrap_or(&canonical);
                     if let Some(stripped) = filename.strip_prefix("_shared_") {
-                        let just_key = format!("{dir}/just_{stripped}");
-                        map.insert(
-                            just_key,
-                            ResolvedTarget {
-                                comp,
-                                file: file.clone(),
-                            },
-                        );
+                        map.insert(format!("{dir}/just_{stripped}"), target);
                     } else if let Some(stripped) = filename.strip_prefix("just_") {
-                        let shared_key = format!("{dir}/_shared_{stripped}");
-                        map.insert(
-                            shared_key,
-                            ResolvedTarget {
-                                comp,
-                                file: file.clone(),
-                            },
-                        );
+                        map.insert(format!("{dir}/_shared_{stripped}"), target);
                     }
                 }
             }
@@ -202,37 +191,372 @@ impl<'a> CanonicalRegistryResolver<'a> {
         }
     }
 
+    #[must_use]
     pub fn resolve(&self, resolved_flat_path: &str) -> Option<&ResolvedTarget<'a>> {
         if let Some(target) = self.index_by_logical_path.get(resolved_flat_path) {
             return Some(target);
         }
-
-        // Secondary fallback: check alternate prefix
         let dir = unix_dirname(resolved_flat_path);
         let filename = resolved_flat_path
             .split('/')
             .next_back()
             .unwrap_or(resolved_flat_path);
-        if let Some(stripped) = filename.strip_prefix("_shared_") {
-            let just_key = format!("{dir}/just_{stripped}");
-            if let Some(target) = self.index_by_logical_path.get(&just_key) {
-                return Some(target);
+        let alt_key = if let Some(stripped) = filename.strip_prefix("_shared_") {
+            format!("{dir}/just_{stripped}")
+        } else {
+            let stripped = filename.strip_prefix("just_")?;
+            format!("{dir}/_shared_{stripped}")
+        };
+        self.index_by_logical_path.get(&alt_key)
+    }
+}
+
+struct Directive {
+    start: usize,
+    end: usize,
+    kw: &'static str,
+    uri: String,
+    trailing: String,
+}
+
+fn parse_directive_at(src: &str, start: usize) -> Option<Directive> {
+    let kw = if src[start..].starts_with("import") {
+        "import"
+    } else if src[start..].starts_with("export") {
+        "export"
+    } else {
+        return None;
+    };
+    let bytes = src.as_bytes();
+    let after_kw = start + kw.len();
+    if !bytes.get(after_kw).is_some_and(u8::is_ascii_whitespace) {
+        return None;
+    }
+    let mut q = after_kw;
+    while q < bytes.len() && bytes[q].is_ascii_whitespace() {
+        q += 1;
+    }
+    let quote = bytes.get(q).copied()?;
+    if quote != b'\'' && quote != b'"' {
+        return None;
+    }
+    let uri_start = q + 1;
+    let mut j = uri_start;
+    while j < bytes.len() && bytes[j] != quote && bytes[j] != b'\n' && bytes[j] != b'\r' {
+        if bytes[j] == b'\\' {
+            j = (j + 2).min(bytes.len());
+            continue;
+        }
+        j += 1;
+    }
+    if bytes.get(j) != Some(&quote) {
+        return None;
+    }
+    let uri = src[uri_start..j].to_string();
+    let trailing_start = j + 1;
+    let mut k = trailing_start;
+    while k < bytes.len() {
+        if let Some(next_k) = advance_dart_non_code(bytes, k) {
+            k = next_k;
+            continue;
+        }
+        if bytes[k] == b';' {
+            return Some(Directive {
+                start,
+                end: k + 1,
+                kw,
+                uri,
+                trailing: src[trailing_start..k].to_string(),
+            });
+        }
+        k += 1;
+    }
+    None
+}
+
+fn scan_directives(src: &str) -> Vec<Directive> {
+    let bytes = src.as_bytes();
+    let mut out = Vec::new();
+    let mut brace_depth = 0usize;
+    let mut at_stmt_boundary = true;
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        if bytes[i..].starts_with(b"//") || bytes[i..].starts_with(b"/*") {
+            i = advance_dart_non_code(bytes, i).unwrap_or(bytes.len());
+            continue;
+        }
+        if let Some(next_i) = advance_dart_non_code(bytes, i) {
+            at_stmt_boundary = false;
+            i = next_i;
+            continue;
+        }
+        match bytes[i] {
+            b'{' => {
+                brace_depth += 1;
+                at_stmt_boundary = false;
             }
-        } else if let Some(stripped) = filename.strip_prefix("just_") {
-            let shared_key = format!("{dir}/_shared_{stripped}");
-            if let Some(target) = self.index_by_logical_path.get(&shared_key) {
-                return Some(target);
+            b'}' => {
+                brace_depth = brace_depth.saturating_sub(1);
+                at_stmt_boundary = false;
+            }
+            b';' | b')' if brace_depth == 0 => {
+                at_stmt_boundary = true;
+            }
+            b'i' | b'e'
+                if brace_depth == 0
+                    && at_stmt_boundary
+                    && (i == 0 || (!is_dart_ident_byte(bytes[i - 1]) && bytes[i - 1] != b'.')) =>
+            {
+                if let Some(dir) = parse_directive_at(src, i) {
+                    i = dir.end;
+                    at_stmt_boundary = true;
+                    out.push(dir);
+                    continue;
+                }
+                if (src[i..].starts_with("import") || src[i..].starts_with("export"))
+                    && bytes.get(i + 6).is_some_and(u8::is_ascii_whitespace)
+                {
+                    // Recover at end of line after a malformed directive so later directives still scan.
+                    i = src[i..].find('\n').map_or(bytes.len(), |rel| i + rel + 1);
+                    at_stmt_boundary = true;
+                    continue;
+                }
+                at_stmt_boundary = false;
+            }
+            _ => {
+                at_stmt_boundary = false;
             }
         }
-
-        None
+        i += 1;
     }
+    out
+}
+
+fn trailing_is_empty(trailing: &str) -> bool {
+    let bytes = trailing.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_whitespace() {
+            i += 1;
+        } else if bytes[i..].starts_with(b"//") || bytes[i..].starts_with(b"/*") {
+            let Some(next_i) = advance_dart_non_code(bytes, i) else {
+                return false;
+            };
+            i = next_i;
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_core_barrel_path(path: &str) -> bool {
+    let trimmed = path.strip_prefix("components/").unwrap_or(path);
+    trimmed.starts_with("theme/")
+        || trimmed.starts_with("overlay/")
+        || trimmed.starts_with("schemes/")
+        || CORE_BARREL_PATHS.contains(&trimmed)
+}
+
+fn normalize_tokens_rel(tokens_dir: &str) -> String {
+    let norm = tokens_dir.replace('\\', "/");
+    let trimmed = norm.trim_matches('/');
+    if trimmed == "lib" {
+        String::new()
+    } else {
+        trimmed
+            .strip_prefix("lib/")
+            .map_or(trimmed, |rest| rest.trim_matches('/'))
+            .to_string()
+    }
+}
+
+struct RewriteCtx<'a> {
+    source_registry_path: &'a str,
+    current_component_name: &'a str,
+    current_file_dir: &'a str,
+    components_dir: &'a str,
+    tokens_dir: &'a str,
+    shared_dir: &'a str,
+    package_name: &'a str,
+    resolver: &'a CanonicalRegistryResolver<'a>,
+}
+
+fn rewrite_package_directive(dir: &Directive, ctx: &RewriteCtx<'_>) -> Option<String> {
+    if let Some(subpath) = dir.uri.strip_prefix("package:just_ui_tokens/") {
+        let tokens_rel = normalize_tokens_rel(ctx.tokens_dir);
+        let local_sub = local_package_subpath(subpath);
+        let uri = if tokens_rel.is_empty() {
+            format!("package:{}/{local_sub}", ctx.package_name)
+        } else {
+            format!("package:{}/{tokens_rel}/{local_sub}", ctx.package_name)
+        };
+        return Some(format!("{} '{uri}'{};", dir.kw, dir.trailing));
+    }
+    if let Some(subpath) = dir.uri.strip_prefix("package:just_ui_core/") {
+        let local_sub = local_package_subpath(subpath);
+        let uri = if is_core_barrel_path(local_sub) {
+            format!("package:{}/core/just_ui_core.dart", ctx.package_name)
+        } else {
+            format!("package:{}/core/{local_sub}", ctx.package_name)
+        };
+        return Some(format!("{} '{uri}'{};", dir.kw, dir.trailing));
+    }
+    (dir.uri == "package:just_ui_core").then(|| {
+        format!(
+            "{} 'package:{}/core/just_ui_core.dart'{};",
+            dir.kw, ctx.package_name, dir.trailing
+        )
+    })
+}
+
+fn rewrite_single_directive(dir: &Directive, raw_match: &str, ctx: &RewriteCtx<'_>) -> String {
+    if let Some(rewritten) = rewrite_package_directive(dir, ctx) {
+        return rewritten;
+    }
+    if dir.uri.starts_with("package:") || dir.uri.starts_with("dart:") {
+        return raw_match.to_string();
+    }
+
+    let flat_source_path = canonicalize_registry_path(ctx.source_registry_path);
+    let flat_source_dir = unix_dirname(&flat_source_path);
+    let resolved_flat_path = normalize_unix_path(&unix_join(flat_source_dir, &dir.uri));
+    if is_core_barrel_path(&resolved_flat_path) {
+        return format!(
+            "{} 'package:{}/core/just_ui_core.dart'{};",
+            dir.kw, ctx.package_name, dir.trailing
+        );
+    }
+
+    if let Some(target) = ctx.resolver.resolve(&resolved_flat_path) {
+        let comp = target.comp;
+        let target_dir = if comp.category == "tokens" || comp.category == "core" {
+            ctx.tokens_dir.to_string()
+        } else if comp.internal {
+            ctx.shared_dir.to_string()
+        } else {
+            format!("{}/{}", ctx.components_dir, comp.name)
+        };
+        let local_name = if comp.internal {
+            normalize_shared_file_name(&target.file.name)
+        } else {
+            target.file.name.clone()
+        };
+        let rel = path_relative_unix(&format!("{target_dir}/{local_name}"), ctx.current_file_dir);
+        return format!("{} '{rel}'{};", dir.kw, dir.trailing);
+    }
+
+    logger::warning(&format!(
+        "Relative {} \"{}\" in component \"{}\" (source file: \"{}\") could not be resolved in \
+         the registry. The import/export will be left as-is and may need manual fixing.",
+        dir.kw, dir.uri, ctx.current_component_name, ctx.source_registry_path
+    ));
+    raw_match.to_string()
+}
+
+fn collapse_blank_lines_in_range(text: &str, range_end: usize, had_trailing_nl: bool) -> String {
+    let split = range_end.min(text.len());
+    let (head, tail) = text.split_at(split);
+    let mut cleaned = Vec::new();
+    let mut prev_empty = false;
+    for line in head.lines() {
+        if line.trim().is_empty() {
+            if !prev_empty && !cleaned.is_empty() {
+                cleaned.push("");
+                prev_empty = true;
+            }
+        } else {
+            cleaned.push(line);
+            prev_empty = false;
+        }
+    }
+    let mut out = cleaned.join("\n");
+    if tail.is_empty() {
+        if had_trailing_nl && !out.ends_with('\n') && !out.is_empty() {
+            out.push('\n');
+        }
+        return out;
+    }
+    let head_ends_nl = head.ends_with('\n');
+    if head_ends_nl && !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(tail);
+    out
+}
+
+fn prune_directives(rewritten: &str, package_name: &str, had_trailing_nl: bool) -> String {
+    let full_core_target = format!("package:{package_name}/core/just_ui_core.dart");
+    let tokens_target = format!("package:{package_name}/tokens/just_ui_tokens.dart");
+    let core_theme_prefix = format!("package:{package_name}/core/theme/");
+    let core_overlay_prefix = format!("package:{package_name}/core/overlay/");
+
+    let directives = scan_directives(rewritten);
+    let Some(last_dir) = directives.last() else {
+        return rewritten.to_string();
+    };
+    let last_dir_end = last_dir.end;
+    let block_end = rewritten[last_dir_end..]
+        .find('\n')
+        .map_or(rewritten.len(), |rel| last_dir_end + rel + 1);
+
+    let has_full_core_import = directives
+        .iter()
+        .any(|d| d.kw == "import" && d.uri == full_core_target && trailing_is_empty(&d.trailing));
+
+    let mut seen_imports = HashSet::new();
+    let mut seen_exports = HashSet::new();
+    let mut seen_core_barrel = false;
+    let mut out = String::with_capacity(rewritten.len());
+    let mut cursor = 0;
+
+    for dir in &directives {
+        out.push_str(&rewritten[cursor..dir.start]);
+        let raw = &rewritten[dir.start..dir.end];
+        let norm_trailing = dir
+            .trailing
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let key = format!("{} '{}' {norm_trailing};", dir.kw, dir.uri);
+        let drop_it = if dir.kw == "import" {
+            let redundant_tokens = has_full_core_import && dir.uri == tokens_target;
+            let redundant_sub = has_full_core_import
+                && (dir.uri.starts_with(&core_theme_prefix)
+                    || dir.uri.starts_with(&core_overlay_prefix));
+            let dup_barrel = if dir.uri == full_core_target && trailing_is_empty(&dir.trailing) {
+                let was_seen = seen_core_barrel;
+                seen_core_barrel = true;
+                was_seen
+            } else {
+                false
+            };
+            redundant_tokens || redundant_sub || dup_barrel || !seen_imports.insert(key)
+        } else {
+            !seen_exports.insert(key)
+        };
+        if !drop_it {
+            out.push_str(raw);
+        }
+        cursor = dir.end;
+    }
+    let removed = rewritten
+        .len()
+        .saturating_sub(out.len() + (rewritten.len() - cursor));
+    out.push_str(&rewritten[cursor..]);
+    let new_block_end = block_end.saturating_sub(removed);
+    collapse_blank_lines_in_range(&out, new_block_end, had_trailing_nl)
 }
 
 #[allow(
     clippy::too_many_arguments,
     reason = "legacy rewrite engine requires path, component, and config context"
 )]
+#[must_use]
 pub fn rewrite(
     content: &str,
     source_registry_path: &str,
@@ -245,25 +569,22 @@ pub fn rewrite(
     package_name: &str,
 ) -> String {
     let clean_content = strip_metadata(content);
+    let directives = scan_directives(&clean_content);
+    if directives.is_empty() {
+        return clean_content;
+    }
 
     let current_component = registry_index
         .components
         .iter()
         .find(|c| c.name == current_component_name);
-
     let current_dir = match current_component {
-        Some(comp) => {
-            if comp.category == "tokens" || comp.category == "core" {
-                tokens_dir.to_string()
-            } else if comp.internal {
-                shared_dir.to_string()
-            } else {
-                format!("{components_dir}/{current_component_name}")
-            }
+        Some(comp) if comp.category == "tokens" || comp.category == "core" => {
+            tokens_dir.to_string()
         }
-        None => format!("{components_dir}/{current_component_name}"),
+        Some(comp) if comp.internal => shared_dir.to_string(),
+        _ => format!("{components_dir}/{current_component_name}"),
     };
-
     let filename = source_registry_path
         .split('/')
         .next_back()
@@ -274,203 +595,38 @@ pub fn rewrite(
         filename.to_string()
     };
     let current_file_path = format!("{current_dir}/{local_filename}");
-
-    const THEME_SUFFIXES: &[&str] = &[
-        "theme_provider.dart",
-        "theme_data.dart",
-        "theme_aspects.dart",
-        "theme_data_material.dart",
-        "preset_tokens.dart",
-        "spacing_scheme.dart",
-        "shadow_scheme.dart",
-        "radius_scheme.dart",
-        "typography_scheme.dart",
-        "just_overlay_controller.dart",
-        "just_overlay_scope.dart",
-        "just_theme.dart",
-        "just_ui_core.dart",
-    ];
-
     let current_file_dir = unix_dirname(&current_file_path);
     let resolver = CanonicalRegistryResolver::new(registry_index, preset);
+    let ctx = RewriteCtx {
+        source_registry_path,
+        current_component_name,
+        current_file_dir,
+        components_dir,
+        tokens_dir,
+        shared_dir,
+        package_name,
+        resolver: &resolver,
+    };
 
-    let rewritten = import_regex()
-        .replace_all(&clean_content, |caps: &regex::Captures| {
-            let kw = &caps[1];
-            let import_path = &caps[2];
-            let trailing = &caps[3];
-
-            // Rewrite just_ui_tokens and just_ui_core package imports to local package imports
-            if let Some(subpath) = import_path.strip_prefix("package:just_ui_tokens/") {
-                let tokens_rel = tokens_dir.strip_prefix("lib/").unwrap_or(tokens_dir);
-                return format!(
-                    "{} 'package:{}/{}/{}'{};",
-                    kw,
-                    package_name,
-                    tokens_rel,
-                    local_package_subpath(subpath),
-                    trailing
-                );
-            }
-            if let Some(subpath) = import_path.strip_prefix("package:just_ui_core/") {
-                let local_subpath = local_package_subpath(subpath);
-                // Files the core barrel already re-exports (THEME_SUFFIXES)
-                // must import the barrel directly rather than their specific
-                // subpath, otherwise a sibling barrel import (e.g. from a
-                // rewritten relative theme_provider.dart import below) makes
-                // this one an `unnecessary_import`.
-                if THEME_SUFFIXES
-                    .iter()
-                    .any(|suffix| local_subpath.ends_with(suffix))
-                    || local_subpath.contains("schemes/")
-                {
-                    return format!(
-                        "{kw} 'package:{package_name}/core/just_ui_core.dart'{trailing};"
-                    );
-                }
-                return format!("{kw} 'package:{package_name}/core/{local_subpath}'{trailing};");
-            }
-            if import_path == "package:just_ui_core" {
-                return format!("{kw} 'package:{package_name}/core/just_ui_core.dart'{trailing};");
-            }
-
-            if import_path.starts_with("package:") || import_path.starts_with("dart:") {
-                return caps[0].to_string();
-            }
-
-            let flat_source_path = canonicalize_registry_path(source_registry_path);
-            let flat_source_dir = unix_dirname(&flat_source_path);
-            let joined = unix_join(flat_source_dir, import_path);
-            let resolved_flat_path = normalize_unix_path(&joined);
-
-            let is_theme_import = resolved_flat_path.starts_with("components/theme/")
-                || resolved_flat_path.starts_with("theme/")
-                || resolved_flat_path.starts_with("overlay/")
-                || resolved_flat_path.contains("schemes/")
-                || THEME_SUFFIXES
-                    .iter()
-                    .any(|suffix| resolved_flat_path.ends_with(suffix));
-
-            if is_theme_import {
-                return format!("{kw} 'package:{package_name}/core/just_ui_core.dart'{trailing};");
-            }
-
-            if let Some(target) = resolver.resolve(&resolved_flat_path) {
-                let comp = target.comp;
-                let file = &target.file;
-
-                let target_dir = if comp.category == "tokens" || comp.category == "core" {
-                    tokens_dir.to_string()
-                } else if comp.internal {
-                    shared_dir.to_string()
-                } else {
-                    format!("{}/{}", components_dir, comp.name)
-                };
-
-                let local_target_file_name = if comp.internal {
-                    normalize_shared_file_name(&file.name)
-                } else {
-                    file.name.clone()
-                };
-
-                let target_file_path = format!("{target_dir}/{local_target_file_name}");
-                let relative_import = path_relative_unix(&target_file_path, current_file_dir);
-                return format!("{kw} '{relative_import}'{trailing};");
-            }
-
-            logger::warning(&format!(
-                "Relative {kw} \"{import_path}\" in component \"{current_component_name}\" \
-                 (source file: \"{source_registry_path}\") could not be resolved in the \
-                 registry. The import/export will be left as-is and may need manual fixing."
-            ));
-            caps[0].to_string()
-        })
-        .into_owned();
-
-    let full_core_target = format!("package:{package_name}/core/just_ui_core.dart");
-    let tokens_target = format!("package:{package_name}/tokens/just_ui_tokens.dart");
-    let core_theme_prefix = format!("package:{package_name}/core/theme/");
-    let core_overlay_prefix = format!("package:{package_name}/core/overlay/");
-
-    let has_full_core_import = import_regex().captures_iter(&rewritten).any(|caps| {
-        &caps[1] == "import" && caps[2] == full_core_target && !caps[3].contains("show")
-    });
-
-    let mut seen_imports = std::collections::HashSet::new();
-    let mut seen_core_barrel = false;
-
-    let pruned = import_regex()
-        .replace_all(&rewritten, |caps: &regex::Captures| {
-            let kw = &caps[1];
-            let import_path = &caps[2];
-            let trailing = &caps[3];
-
-            if kw == "import" {
-                // If core/just_ui_core.dart is imported in full, tokens/just_ui_tokens.dart is
-                // completely redundant (including multi-line show clauses) because the core
-                // barrel already re-exports the tokens library.
-                if has_full_core_import && import_path == tokens_target {
-                    return String::new();
-                }
-
-                // Subpaths inside core/theme and core/overlay are also redundant when the barrel is present.
-                if has_full_core_import
-                    && (import_path.starts_with(&core_theme_prefix)
-                        || import_path.starts_with(&core_overlay_prefix))
-                {
-                    return String::new();
-                }
-
-                // Collapse duplicate core barrel imports into a single one
-                if import_path == full_core_target && !trailing.contains("show") {
-                    if seen_core_barrel {
-                        return String::new();
-                    }
-                    seen_core_barrel = true;
-                    return caps[0].to_string();
-                }
-
-                // General deduplication of identical import statements (whitespace-normalized)
-                let normalized = format!(
-                    "{} '{}'{};",
-                    kw,
-                    import_path,
-                    trailing.split_whitespace().collect::<Vec<_>>().join(" ")
-                );
-                if seen_imports.contains(&normalized) {
-                    return String::new();
-                }
-                seen_imports.insert(normalized);
-            }
-            caps[0].to_string()
-        })
-        .into_owned();
-
-    let mut cleaned_lines = Vec::new();
-    let mut prev_empty = false;
-    for line in pruned.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            if !prev_empty && !cleaned_lines.is_empty() {
-                cleaned_lines.push("");
-                prev_empty = true;
-            }
-        } else {
-            cleaned_lines.push(line);
-            prev_empty = false;
-        }
+    let mut rewritten = String::with_capacity(clean_content.len());
+    let mut cursor = 0;
+    for dir in &directives {
+        rewritten.push_str(&clean_content[cursor..dir.start]);
+        rewritten.push_str(&rewrite_single_directive(
+            dir,
+            &clean_content[dir.start..dir.end],
+            &ctx,
+        ));
+        cursor = dir.end;
     }
-
-    let mut final_result = cleaned_lines.join("\n");
-    if clean_content.ends_with('\n') && !final_result.ends_with('\n') {
-        final_result.push('\n');
-    }
-    final_result
+    rewritten.push_str(&clean_content[cursor..]);
+    prune_directives(&rewritten, package_name, clean_content.ends_with('\n'))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     #[test]
     fn test_import_rewriter_path_helpers() {
@@ -518,7 +674,6 @@ mod tests {
         assert!(rewritten.contains("import 'package:my_app/tokens/colors.dart';"));
         assert!(rewritten.contains("import 'package:my_app/core/theme.dart';"));
         assert!(rewritten.contains("import 'unresolved.dart';"));
-        // Check line deduplication
         let count = rewritten
             .lines()
             .filter(|l| l.trim() == "import 'unresolved.dart';")
@@ -547,11 +702,6 @@ mod tests {
             "my_app",
         );
 
-        // `preset_tokens.dart` is one of the files the core barrel already
-        // re-exports (see THEME_SUFFIXES / just_ui_core.dart), so a direct
-        // package import of it collapses to the barrel import instead of
-        // staying a specific subpath — otherwise it would trigger
-        // `unnecessary_import` wherever the barrel is also imported.
         assert!(rewritten.contains("import 'package:my_app/core/just_ui_core.dart';"));
         assert!(!rewritten.contains("import 'package:my_app/core/theme/preset_tokens.dart';"));
         assert!(
@@ -562,11 +712,6 @@ mod tests {
 
     #[test]
     fn test_theme_suffix_package_import_collapses_and_dedupes_with_relative_theme_import() {
-        // Mirrors the real just_icon_button.dart / just_avatar_group.dart
-        // shape: a direct `package:just_ui_core/src/theme/...` import for a
-        // barrel-exported file, alongside a *relative* import of another
-        // barrel-exported file (theme_provider.dart). Both must collapse to
-        // the same single barrel import line, not two redundant imports.
         let index = RegistryIndex {
             version: "1.0".to_string(),
             presets: vec!["default".to_string()],
@@ -630,14 +775,11 @@ export 'just_carousel_style.dart';
         );
 
         assert!(rewritten.contains("import 'package:my_app/core/just_ui_core.dart';"));
-        // Redundant tokens import is pruned because core/just_ui_core.dart already re-exports it
         assert!(!rewritten.contains("import 'package:my_app/tokens/just_ui_tokens.dart';"));
-        // Trailing clauses preserved
         assert!(
             rewritten.contains("import 'package:flutter/widgets.dart' show BuildContext, Widget;")
         );
         assert!(rewritten.contains("import 'package:flutter/math.dart' as math;"));
-        // Export preserved
         assert!(rewritten.contains("export 'just_carousel_style.dart';"));
     }
 
@@ -716,8 +858,7 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
         );
     }
 
-    #[test]
-    fn test_cross_preset_shared_resolution_neobrutalism() {
+    fn make_cross_preset_index() -> RegistryIndex {
         let mut shared_files = HashMap::new();
         shared_files.insert(
             "default".to_string(),
@@ -734,7 +875,6 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
                 },
             ],
         );
-
         let shared_comp = RegistryComponent {
             name: "_shared_pressable".to_string(),
             version: "0.15.0".to_string(),
@@ -746,7 +886,6 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
             pub_dependencies: HashMap::new(),
             files: shared_files,
         };
-
         let mut accordion_files = HashMap::new();
         accordion_files.insert(
             "neobrutalism".to_string(),
@@ -756,7 +895,6 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
                 checksum: "sha256:222".to_string(),
             }],
         );
-
         let accordion_comp = RegistryComponent {
             name: "accordion".to_string(),
             version: "0.15.0".to_string(),
@@ -768,17 +906,19 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
             pub_dependencies: HashMap::new(),
             files: accordion_files,
         };
-
-        let index = RegistryIndex {
+        RegistryIndex {
             version: "1.0".to_string(),
             presets: vec!["default".to_string(), "neobrutalism".to_string()],
             components: vec![shared_comp, accordion_comp],
-        };
+        }
+    }
 
-        // Case A: Accordion in neobrutalism imports shared component (legacy prefix)
-        let content_a = "import '../shared/_shared_pressable.dart';\n";
+    #[test]
+    fn test_cross_preset_shared_resolution_neobrutalism() {
+        let index = make_cross_preset_index();
+
         let rewritten_a = rewrite(
-            content_a,
+            "import '../shared/_shared_pressable.dart';\n",
             "components/accordion/neobrutalism/just_accordion.dart",
             "accordion",
             &index,
@@ -793,10 +933,8 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
             "import '../shared/just_pressable.dart';"
         );
 
-        // Case B: Accordion in neobrutalism imports shared component (modern prefix)
-        let content_b = "import '../shared/just_pressable.dart';\n";
         let rewritten_b = rewrite(
-            content_b,
+            "import '../shared/just_pressable.dart';\n",
             "components/accordion/neobrutalism/just_accordion.dart",
             "accordion",
             &index,
@@ -823,7 +961,6 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
                 checksum: "sha256:333".to_string(),
             }],
         );
-
         let tooltip_comp = RegistryComponent {
             name: "tooltip".to_string(),
             version: "0.15.0".to_string(),
@@ -835,7 +972,6 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
             pub_dependencies: HashMap::new(),
             files: tooltip_files,
         };
-
         let mut shared_overlay_files = HashMap::new();
         shared_overlay_files.insert(
             "default".to_string(),
@@ -845,7 +981,6 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
                 checksum: "sha256:444".to_string(),
             }],
         );
-
         let shared_overlay_comp = RegistryComponent {
             name: "_shared_tooltip_overlay".to_string(),
             version: "0.15.0".to_string(),
@@ -857,16 +992,14 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
             pub_dependencies: HashMap::new(),
             files: shared_overlay_files,
         };
-
         let index = RegistryIndex {
             version: "1.0".to_string(),
             presets: vec!["default".to_string(), "neobrutalism".to_string()],
             components: vec![tooltip_comp, shared_overlay_comp],
         };
 
-        let content = "import '../tooltip/just_tooltip.dart';\n";
         let rewritten = rewrite(
-            content,
+            "import '../tooltip/just_tooltip.dart';\n",
             "components/shared/default/_shared_tooltip_overlay.dart",
             "_shared_tooltip_overlay",
             &index,
@@ -877,5 +1010,117 @@ import 'package:just_ui_tokens/just_ui_tokens.dart'
             "showcase",
         );
         assert_eq!(rewritten.trim(), "import '../tooltip/just_tooltip.dart';");
+    }
+
+    #[test]
+    fn test_hardened_rewriter_snapshot_comments_strings_quotes_and_clauses() {
+        let index = RegistryIndex {
+            version: "1.0".to_string(),
+            presets: vec!["default".to_string()],
+            components: vec![],
+        };
+        let content = "\
+// import 'package:just_ui_tokens/src/ignored.dart';
+import 'package:just_ui_core/just_ui_core.dart' show JustTheme;
+import 'package:just_ui_core/just_ui_core.dart' hide Foo;
+import 'package:just_ui_core/just_ui_core.dart' as core;
+import 'package:just_ui_core/just_ui_core.dart' deferred as lazy_core;
+import 'package:just_ui_tokens/just_ui_tokens.dart';
+import 'package:just_ui_core/src/my_theme_data.dart';
+import '../custom/theme_data.dart';
+import 'bad_quote\";
+export 'just_widget_style.dart';
+export 'just_widget_style.dart';
+
+const snippet = '''
+import 'package:just_ui_tokens/src/in_string.dart';
+''';
+
+
+class Demo {}
+";
+        let rewritten = rewrite(
+            content,
+            "components/demo/default/just_demo.dart",
+            "demo",
+            &index,
+            "lib/widgets",
+            r"lib\tokens",
+            "lib/widgets/shared",
+            "default",
+            "my_app",
+        );
+        insta::assert_snapshot!("import_rewriter_hardened", rewritten);
+    }
+
+    #[test]
+    fn test_full_core_import_with_comment_still_prunes_tokens_and_collapses_dupes() {
+        let index = RegistryIndex {
+            version: "1.0".to_string(),
+            presets: vec!["default".to_string()],
+            components: vec![],
+        };
+        let content = "\
+import 'package:just_ui_core/just_ui_core.dart' /* full */;
+import 'package:just_ui_core/just_ui_core.dart';
+import 'package:just_ui_tokens/just_ui_tokens.dart';
+";
+        let rewritten = rewrite(
+            content,
+            "components/demo/default/just_demo.dart",
+            "demo",
+            &index,
+            "lib/widgets",
+            "lib/tokens",
+            "lib/widgets/shared",
+            "default",
+            "my_app",
+        );
+        assert_eq!(
+            rewritten,
+            "import 'package:my_app/core/just_ui_core.dart' /* full */;\n"
+        );
+    }
+
+    proptest! {
+        #[test]
+        fn proptest_path_resolver_never_panics_or_emits_double_slashes(
+            parts in prop::collection::vec("[a-z0-9_]{1,8}|\\.|\\.\\.", 1..6),
+            from_parts in prop::collection::vec("[a-z0-9_]{1,8}", 1..5),
+        ) {
+            let raw = parts.join("/");
+            let normalized = normalize_unix_path(&raw);
+            prop_assert!(!normalized.is_empty());
+            prop_assert!(!normalized.contains("//"));
+            let from_dir = from_parts.join("/");
+            let rel = path_relative_unix(&normalized, &from_dir);
+            prop_assert!(!rel.is_empty());
+            prop_assert!(!rel.contains("//"));
+        }
+
+        #[test]
+        fn proptest_non_import_input_preserved_unchanged(
+            body in "[a-zA-Z0-9_ \n(){};:=.,'\"/]{0,120}"
+        ) {
+            prop_assume!(!body.contains("import"));
+            prop_assume!(!body.contains("export"));
+            let index = RegistryIndex {
+                version: "1.0".to_string(),
+                presets: vec!["default".to_string()],
+                components: vec![],
+            };
+            let out = rewrite(
+                &body,
+                "components/demo/just_demo.dart",
+                "demo",
+                &index,
+                "lib/widgets",
+                "lib/tokens",
+                "lib/widgets/shared",
+                "default",
+                "my_app",
+            );
+            prop_assert_eq!(out, body);
+        }
     }
 }

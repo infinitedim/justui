@@ -1,0 +1,314 @@
+---
+source: packages/cli/src/commands/init_tests.rs
+expression: "templates.join(\"\\n---\\n\")"
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeLight;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeDark;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint.graphite,
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  tint: JustTint.graphite,
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeLight;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint.graphite,
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  tint: JustTint.graphite,
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeDark;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint(hue: 0),
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  tint: JustTint(hue: 0),
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeLight;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint(hue: 0),
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  tint: JustTint(hue: 0),
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeDark;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint(hue: 359),
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  tint: JustTint(hue: 359),
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeLight;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint(hue: 359),
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  tint: JustTint(hue: 359),
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeDark;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeLight;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeDark;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint.graphite,
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint.graphite,
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeLight;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint.graphite,
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint.graphite,
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeDark;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint(hue: 0),
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint(hue: 0),
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeLight;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint(hue: 0),
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint(hue: 0),
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeDark;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint(hue: 359),
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint(hue: 359),
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeLight;
+
+---
+import 'dart:ui' show Brightness;
+import '../just_ui_core.dart';
+
+/// Ink and Paper light theme.
+final JustThemeData justThemeLight = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint(hue: 359),
+);
+
+/// Ink and Paper dark theme.
+final JustThemeData justThemeDark = JustThemeData.inkAndPaper(
+  brightness: Brightness.dark,
+  preset: JustThemePreset.neobrutalism,
+  tint: JustTint(hue: 359),
+);
+
+/// Default bootstrap theme matching configuration.
+final JustThemeData justTheme = justThemeDark;

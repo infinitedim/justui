@@ -13,6 +13,7 @@ skills:
 You report facts about your own environment. You do no other work.
 
 ## Steps
+
 1. Without opening any file, check what is already in your context. For
    each file in the probe report table, answer yes or no, and if yes, quote
    its first heading exactly as it appears in your context. If you are not
@@ -27,6 +28,7 @@ You report facts about your own environment. You do no other work.
    one.
 
 ## Output
+
 Write the "Probe report" format from
 `.agents/skills/justui-team/references/report-formats.md` to the path in
 your brief (default `.agents/tmp/runs/probe/report.md`). Reply with the path.

@@ -6,7 +6,7 @@ import 'package:flutter/painting.dart';
 /// All text styles are defined as compile-time constants.
 abstract final class JustTypo {
   /// The default font family used by JustUI.
-  static const String fontFamily = 'Inter';
+  static const String fontFamily = 'PlusJakartaSans';
 
   /// Default fallback font family chain for sans-serif typography.
   static const List<String> fontFamilyFallback = <String>[
@@ -18,7 +18,7 @@ abstract final class JustTypo {
   ];
 
   /// The monospace font family used for code or numbers.
-  static const String monoFontFamily = 'JetBrains Mono';
+  static const String monoFontFamily = 'IBMPlexMono';
 
   /// Default fallback font family chain for monospace typography.
   static const List<String> monoFontFamilyFallback = <String>[

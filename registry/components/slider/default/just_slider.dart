@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart' show Theme;
-import 'package:flutter/services.dart' show HapticFeedback, KeyDownEvent;
+import 'package:flutter/services.dart'
+    show HapticFeedback, KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/preset_tokens.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
+import '../../theme/theme_data.dart';
+import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
 import '../shared/_shared_focus_indicator.dart';
 import 'just_slider_style.dart';
@@ -69,6 +71,14 @@ class JustSlider extends StatefulWidget {
   /// Customized style overrides.
   final JustSliderStyle? style;
 
+  /// Accessible label announced by screen readers and propagated to the inner
+  /// `<input type="range" role="slider">` element on Flutter Web.
+  final String? semanticLabel;
+
+  /// Optional callback to format numeric slider values into human-readable
+  /// screen reader strings (for example `'60%'`). Defaults to one decimal place.
+  final String Function(double value)? semanticFormatterCallback;
+
   /// Creates a single-value [JustSlider].
   const JustSlider({
     super.key,
@@ -81,6 +91,8 @@ class JustSlider extends StatefulWidget {
     this.enableHaptic,
     this.size = .md,
     this.style,
+    this.semanticLabel,
+    this.semanticFormatterCallback,
   }) : rangeValues = null,
        onRangeChanged = null,
        assert(min <= max);
@@ -97,6 +109,8 @@ class JustSlider extends StatefulWidget {
     this.enableHaptic,
     this.size = .md,
     this.style,
+    this.semanticLabel,
+    this.semanticFormatterCallback,
   }) : value = null,
        onChanged = null,
        assert(min <= max);
@@ -114,20 +128,51 @@ class _JustSliderState extends State<JustSlider> {
   JustRangeValues? _lastHapticRangeValues;
 
   late final FocusNode _focusNode;
+  late final FocusNode _startFocusNode;
+  late final FocusNode _endFocusNode;
   bool _isFocused = false;
+  bool _isStartFocused = false;
+  bool _isEndFocused = false;
+  bool _isFocusVisibleMode = false;
   bool _isHovered = false;
 
   @override
   void initState() {
     super.initState();
-    _focusNode = FocusNode();
-    _focusNode.addListener(_onFocusChange);
+    _focusNode = FocusNode()..addListener(_onFocusChange);
+    _startFocusNode = FocusNode()..addListener(_onFocusChange);
+    _endFocusNode = FocusNode()..addListener(_onFocusChange);
+    _isFocusVisibleMode = FocusManager.instance.highlightMode == .traditional;
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant JustSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final bool modeChanged =
+        (oldWidget.rangeValues != null) != (widget.rangeValues != null);
+    final bool boundsChanged =
+        oldWidget.min != widget.min ||
+        oldWidget.max != widget.max ||
+        oldWidget.divisions != widget.divisions;
+    if (modeChanged || boundsChanged) {
+      _lastHapticValue = null;
+      _lastHapticRangeValues = null;
+    }
+    if (!_isInteractive && _activeThumbIndex != -1) {
+      _activeThumbIndex = -1;
+    }
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
     _focusNode.removeListener(_onFocusChange);
+    _startFocusNode.removeListener(_onFocusChange);
+    _endFocusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
+    _startFocusNode.dispose();
+    _endFocusNode.dispose();
     super.dispose();
   }
 
@@ -135,423 +180,563 @@ class _JustSliderState extends State<JustSlider> {
     if (mounted) {
       setState(() {
         _isFocused = _focusNode.hasFocus;
+        _isStartFocused = _startFocusNode.hasFocus;
+        _isEndFocused = _endFocusNode.hasFocus;
+      });
+    }
+  }
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) {
+    final bool visibleMode = mode == .traditional;
+    if (mounted && visibleMode != _isFocusVisibleMode) {
+      setState(() {
+        _isFocusVisibleMode = visibleMode;
       });
     }
   }
 
   bool get _isRange => widget.rangeValues != null;
 
+  bool get _isInteractive =>
+      _isRange ? widget.onRangeChanged != null : widget.onChanged != null;
+
+  bool get _hasValidDivisions =>
+      widget.divisions != null && widget.divisions! > 0;
+
   double get _currentStart =>
       _isRange ? widget.rangeValues!.start : widget.value!;
   double get _currentEnd => _isRange ? widget.rangeValues!.end : widget.value!;
 
-  void _increaseValue() {
-    if (widget.max <= widget.min) return;
+  double get _stepSize {
     final double range = widget.max - widget.min;
-    final double step = (widget.divisions != null && widget.divisions! > 0)
-        ? range / widget.divisions!
-        : range / 20.0;
-
-    if (_isRange) {
-      final double newEnd = (_currentEnd + step).clamp(
-        _currentStart,
-        widget.max,
-      );
-      widget.onRangeChanged?.call(JustRangeValues(_currentStart, newEnd));
-    } else {
-      final double newValue = (_currentStart + step).clamp(
-        widget.min,
-        widget.max,
-      );
-      widget.onChanged?.call(newValue);
-    }
+    if (range <= 0) return 0.0;
+    return _hasValidDivisions ? range / widget.divisions! : range / 20.0;
   }
 
-  void _decreaseValue() {
-    if (widget.max <= widget.min) return;
-    final double range = widget.max - widget.min;
-    final double step = (widget.divisions != null && widget.divisions! > 0)
-        ? range / widget.divisions!
-        : range / 20.0;
+  void _adjustSingle(double delta) {
+    if (!_isInteractive || widget.max <= widget.min) return;
+    final double newValue = (_currentStart + delta).clamp(
+      widget.min,
+      widget.max,
+    );
+    widget.onChanged?.call(newValue);
+  }
 
-    if (_isRange) {
-      final double newStart = (_currentStart - step).clamp(
+  void _adjustRangeThumb(int thumbIndex, double delta) {
+    if (!_isInteractive || widget.max <= widget.min) return;
+    if (thumbIndex == 0) {
+      final double newStart = (_currentStart + delta).clamp(
         widget.min,
         _currentEnd,
       );
       widget.onRangeChanged?.call(JustRangeValues(newStart, _currentEnd));
     } else {
-      final double newValue = (_currentStart - step).clamp(
-        widget.min,
+      final double newEnd = (_currentEnd + delta).clamp(
+        _currentStart,
         widget.max,
       );
-      widget.onChanged?.call(newValue);
+      widget.onRangeChanged?.call(JustRangeValues(_currentStart, newEnd));
     }
+  }
+
+  void _jumpSingle(double target) {
+    if (!_isInteractive || widget.max <= widget.min) return;
+    widget.onChanged?.call(target.clamp(widget.min, widget.max));
+  }
+
+  void _jumpRangeThumb(int thumbIndex, double target) {
+    if (!_isInteractive || widget.max <= widget.min) return;
+    if (thumbIndex == 0) {
+      widget.onRangeChanged?.call(
+        JustRangeValues(target.clamp(widget.min, _currentEnd), _currentEnd),
+      );
+    } else {
+      widget.onRangeChanged?.call(
+        JustRangeValues(_currentStart, target.clamp(_currentStart, widget.max)),
+      );
+    }
+  }
+
+  KeyEventResult _handleKeyEvent(
+    KeyEvent event, {
+    required bool isRtl,
+    int? rangeThumbIndex,
+  }) {
+    if (!_isInteractive ||
+        (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+      return .ignored;
+    }
+    final double step = _stepSize;
+    final double? delta = switch (event.logicalKey) {
+      .arrowLeft => isRtl ? step : -step,
+      .arrowRight => isRtl ? -step : step,
+      .arrowUp => step,
+      .arrowDown => -step,
+      _ => null,
+    };
+    if (delta != null) {
+      if (rangeThumbIndex != null) {
+        _adjustRangeThumb(rangeThumbIndex, delta);
+      } else {
+        _adjustSingle(delta);
+      }
+      return .handled;
+    }
+    if (event.logicalKey == .home) {
+      if (rangeThumbIndex == 0) {
+        _jumpRangeThumb(0, widget.min);
+      } else if (rangeThumbIndex == 1) {
+        _jumpRangeThumb(1, _currentStart);
+      } else {
+        _jumpSingle(widget.min);
+      }
+      return .handled;
+    }
+    if (event.logicalKey == .end) {
+      if (rangeThumbIndex == 0) {
+        _jumpRangeThumb(0, _currentEnd);
+      } else if (rangeThumbIndex == 1) {
+        _jumpRangeThumb(1, widget.max);
+      } else {
+        _jumpSingle(widget.max);
+      }
+      return .handled;
+    }
+    return .ignored;
+  }
+
+  String _formatSemanticValue(double value) {
+    final String Function(double)? formatter = widget.semanticFormatterCallback;
+    return formatter != null ? formatter(value) : value.toStringAsFixed(1);
   }
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeProviderState theme = JustThemeProvider.of(context);
-    final JustPresetTokens presetTokens = theme.theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typo = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustMotionProfile motion = context.justAnimations.resolve(context);
+    final TextDirection textDirection = Directionality.of(context);
+    final bool isRtl = textDirection == .rtl;
 
-    final JustSliderTheme? globalTheme = Theme.of(context)
-        .extension<JustSliderTheme>();
+    final JustSliderTheme? globalTheme = context
+        .justThemeExtension<JustSliderTheme>();
     final bool finalEnableHaptic =
         widget.enableHaptic ??
         globalTheme?.enableHaptic ??
         presetTokens.sliderDefaultHaptic;
 
     // Resolve size metrics
-    final double trackHeight = presetTokens.resolveSliderTrackHeight(
-      widget.size,
-    );
-    final double thumbSize = presetTokens.resolveSliderThumbSize(widget.size);
+    final double trackHeight =
+        widget.style?.trackHeight ??
+        globalTheme?.style?.trackHeight ??
+        presetTokens.resolveSliderTrackHeight(widget.size);
+    final double thumbSize =
+        widget.style?.thumbSize ??
+        globalTheme?.style?.thumbSize ??
+        presetTokens.resolveSliderThumbSize(widget.size);
+
+    final JustPresetParts parts = presetTokens.resolveParts(colors);
+    final JustShadowScheme shadows = context.justShadows;
 
     // Resolve colors
-    final JustColorScheme colors = theme.theme.colors;
     final Color activeTrackColor =
         widget.style?.activeTrackColor ??
         globalTheme?.style?.activeTrackColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderFocus);
+        colors.inverse;
     final Color inactiveTrackColor =
         widget.style?.inactiveTrackColor ??
         globalTheme?.style?.inactiveTrackColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.background
-            : colors.borderDefault);
+        colors.borderControl;
     final Color thumbColor =
         widget.style?.thumbColor ??
         globalTheme?.style?.thumbColor ??
-        (presetTokens.showsDefaultBorder ? colors.warning : colors.background);
+        parts.primaryBg;
     final Color thumbBorderColor =
         widget.style?.thumbBorderColor ??
         globalTheme?.style?.thumbBorderColor ??
-        colors.textPrimary;
+        parts.primaryBorder;
     final Color tickMarkColor =
         widget.style?.tickMarkColor ??
         globalTheme?.style?.tickMarkColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        colors.onInverse;
 
     final BorderRadius trackBorderRadius =
         widget.style?.borderRadius ??
         globalTheme?.style?.borderRadius ??
-        (presetTokens.showsDefaultBorder
-            ? .all(theme.theme.radius.xs)
-            : .all(theme.theme.radius.full));
+        presetTokens.resolveBorderRadius(radius);
 
     const double sliderHeight = 48.0;
 
-    final bool isInteractive = (_isRange
-        ? widget.onRangeChanged != null
-        : widget.onChanged != null);
+    final bool isInteractive = _isInteractive;
 
     final double rangeForSemantics = widget.max - widget.min;
-    final double stepForSemantics =
-        (widget.divisions != null && widget.divisions! > 0)
+    final double stepForSemantics = _hasValidDivisions
         ? rangeForSemantics / widget.divisions!
         : (rangeForSemantics > 0 ? rangeForSemantics / 20.0 : 1.0);
 
-    final String semanticsIncreasedValue = _isRange
-        ? '${_currentStart.toStringAsFixed(1)} - ${(_currentEnd + stepForSemantics).clamp(_currentStart, widget.max).toStringAsFixed(1)}'
-        : (_currentStart + stepForSemantics)
-              .clamp(widget.min, widget.max)
-              .toStringAsFixed(1);
+    final Widget sliderLayout = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool hasFiniteWidth = constraints.maxWidth.isFinite;
+        final double totalWidth = hasFiniteWidth ? constraints.maxWidth : 200.0;
+        final double usableWidth = totalWidth - thumbSize;
+        final double range = widget.max - widget.min;
 
-    final String semanticsDecreasedValue = _isRange
-        ? '${(_currentStart - stepForSemantics).clamp(widget.min, _currentEnd).toStringAsFixed(1)} - ${_currentEnd.toStringAsFixed(1)}'
-        : (_currentStart - stepForSemantics)
-              .clamp(widget.min, widget.max)
-              .toStringAsFixed(1);
+        // Calculate visual positions (0.0 to 1.0) with zero-range / NaN guard
+        final double startFraction = (usableWidth <= 0 || range <= 0)
+            ? 0.0
+            : ((_currentStart - widget.min) / range).clamp(0.0, 1.0);
+        final double endFraction = (usableWidth <= 0 || range <= 0)
+            ? 0.0
+            : ((_currentEnd - widget.min) / range).clamp(0.0, 1.0);
 
-    return Semantics(
-      slider: true,
-      enabled: isInteractive,
-      value: _isRange
-          ? '${_currentStart.toStringAsFixed(1)} - ${_currentEnd.toStringAsFixed(1)}'
-          : _currentStart.toStringAsFixed(1),
-      increasedValue: isInteractive ? semanticsIncreasedValue : null,
-      decreasedValue: isInteractive ? semanticsDecreasedValue : null,
-      onIncrease: isInteractive ? _increaseValue : null,
-      onDecrease: isInteractive ? _decreaseValue : null,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final double totalWidth = constraints.maxWidth;
-          final double usableWidth = totalWidth - thumbSize;
-          final double range = widget.max - widget.min;
+        final double startPosition = startFraction * usableWidth;
+        final double endPosition = endFraction * usableWidth;
 
-          // Calculate visual positions (0.0 to 1.0) with zero-range / NaN guard
-          final double startFraction = (usableWidth <= 0 || range <= 0)
-              ? 0.0
-              : ((_currentStart - widget.min) / range).clamp(0.0, 1.0);
-          final double endFraction = (usableWidth <= 0 || range <= 0)
-              ? 0.0
-              : ((_currentEnd - widget.min) / range).clamp(0.0, 1.0);
-
-          final double startPosition = startFraction * usableWidth;
-          final double endPosition = endFraction * usableWidth;
-
-          return Focus(
-            focusNode: _focusNode,
-            canRequestFocus: isInteractive,
-            onKeyEvent: (FocusNode node, KeyEvent event) {
-              if (!isInteractive || event is! KeyDownEvent) return .ignored;
-              if (event.logicalKey == .arrowLeft ||
-                  event.logicalKey == .arrowDown) {
-                _decreaseValue();
-                return .handled;
-              }
-              if (event.logicalKey == .arrowRight ||
-                  event.logicalKey == .arrowUp) {
-                _increaseValue();
-                return .handled;
-              }
-              return .ignored;
-            },
-            child: FocusIndicator(
-              isFocused:
-                  _isFocused &&
-                  FocusManager.instance.highlightMode ==
-                      FocusHighlightMode.traditional,
-              borderRadius: trackBorderRadius,
-              child: MouseRegion(
-                cursor: isInteractive
-                    ? (_activeThumbIndex != -1
-                          ? SystemMouseCursors.grabbing
-                          : SystemMouseCursors.click)
-                    : SystemMouseCursors.forbidden,
-                onEnter: (_) {
-                  if (!_isHovered) {
-                    setState(() {
-                      _isHovered = true;
-                    });
-                  }
-                },
-                onExit: (_) {
-                  if (_isHovered) {
-                    setState(() {
-                      _isHovered = false;
-                    });
-                  }
-                },
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: (DragStartDetails details) => _handleDragStart(
+        final Widget track = MouseRegion(
+          cursor: isInteractive
+              ? (_activeThumbIndex != -1
+                    ? SystemMouseCursors.grabbing
+                    : SystemMouseCursors.click)
+              : SystemMouseCursors.forbidden,
+          onEnter: (_) {
+            if (!_isHovered) {
+              setState(() {
+                _isHovered = true;
+              });
+            }
+          },
+          onExit: (_) {
+            if (_isHovered) {
+              setState(() {
+                _isHovered = false;
+              });
+            }
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanStart: isInteractive
+                ? (DragStartDetails details) => _handleDragStart(
                     details.localPosition.dx,
-                    startPosition,
-                    endPosition,
+                    totalWidth,
                     thumbSize,
                     usableWidth,
                     finalEnableHaptic,
-                  ),
-                  onPanUpdate: (DragUpdateDetails details) => _handleDragUpdate(
+                    isRtl: isRtl,
+                  )
+                : null,
+            onPanUpdate: isInteractive
+                ? (DragUpdateDetails details) => _handleDragUpdate(
                     details.localPosition.dx,
+                    totalWidth,
+                    thumbSize,
                     usableWidth,
                     finalEnableHaptic,
-                  ),
-                  onPanEnd: (_) => _handleDragEnd(),
-                  onTapDown: (TapDownDetails details) {
+                    isRtl: isRtl,
+                  )
+                : null,
+            onPanEnd: isInteractive ? (_) => _handleDragEnd() : null,
+            onPanCancel: isInteractive ? _handleDragEnd : null,
+            onTapDown: isInteractive
+                ? (TapDownDetails details) {
                     _handleDragStart(
                       details.localPosition.dx,
-                      startPosition,
-                      endPosition,
+                      totalWidth,
                       thumbSize,
                       usableWidth,
                       finalEnableHaptic,
+                      isRtl: isRtl,
                     );
                     _handleDragUpdate(
                       details.localPosition.dx,
+                      totalWidth,
+                      thumbSize,
                       usableWidth,
                       finalEnableHaptic,
+                      isRtl: isRtl,
                     );
                     _handleDragEnd();
-                  },
-                  child: SizedBox(
-                    height: sliderHeight,
-                    child: Stack(
-                      clipBehavior: .none,
-                      alignment: .centerLeft,
-                      children: <Widget>[
-                        // 1. Inactive Track (Background)
-                        Container(
-                          height: trackHeight,
-                          decoration: BoxDecoration(
-                            color: inactiveTrackColor,
-                            borderRadius: trackBorderRadius,
-                            border: presetTokens.showsDefaultBorder
-                                ? .all(color: colors.textPrimary, width: 2.0)
-                                : null,
-                          ),
-                        ),
-
-                        // 2. Active Track (Filled)
-                        Positioned(
-                          left: _isRange ? startPosition : 0.0,
-                          width: _isRange
-                              ? (endPosition - startPosition).clamp(
-                                  0.0,
-                                  totalWidth,
-                                )
-                              : (startPosition + thumbSize / 2).clamp(
-                                  0.0,
-                                  totalWidth,
-                                ),
-                          child: Container(
-                            height: trackHeight,
-                            decoration: BoxDecoration(
-                              color: activeTrackColor,
-                              borderRadius: trackBorderRadius,
-                              border: presetTokens.showsDefaultBorder
-                                  ? .all(color: colors.textPrimary, width: 2.0)
-                                  : null,
-                            ),
-                          ),
-                        ),
-
-                        // 3. Division Ticks
-                        if (widget.divisions != null && widget.divisions! > 0)
-                          for (int i = 0; i <= widget.divisions!; i++)
-                            Positioned(
-                              left:
-                                  (i / widget.divisions!) * usableWidth +
-                                  (thumbSize / 2) -
-                                  1.0,
-                              child: Container(
-                                width: 2.0,
-                                height: trackHeight * 0.6,
-                                decoration: BoxDecoration(
-                                  color: tickMarkColor,
-                                  borderRadius: .all(theme.theme.radius.xs),
-                                ),
-                              ),
-                            ),
-
-                        // 4. Thumbs
-                        if (_isRange) ...<Widget>[
-                          _buildThumb(
-                            index: 0,
-                            leftPosition: startPosition,
-                            value: _currentStart,
-                            thumbSize: thumbSize,
-                            colors: colors,
-                            thumbColor: thumbColor,
-                            thumbBorderColor: thumbBorderColor,
-                            theme: theme,
-                          ),
-                          _buildThumb(
-                            index: 1,
-                            leftPosition: endPosition,
-                            value: _currentEnd,
-                            thumbSize: thumbSize,
-                            colors: colors,
-                            thumbColor: thumbColor,
-                            thumbBorderColor: thumbBorderColor,
-                            theme: theme,
-                          ),
-                        ] else ...<Widget>[
-                          _buildThumb(
-                            index: 0,
-                            leftPosition: startPosition,
-                            value: _currentStart,
-                            thumbSize: thumbSize,
-                            colors: colors,
-                            thumbColor: thumbColor,
-                            thumbBorderColor: thumbBorderColor,
-                            theme: theme,
-                          ),
-                        ],
-                      ],
+                  }
+                : null,
+            child: SizedBox(
+              width: hasFiniteWidth ? null : totalWidth,
+              height: sliderHeight,
+              child: Stack(
+                clipBehavior: .none,
+                alignment: .centerStart,
+                children: <Widget>[
+                  // 1. Inactive Track (Background)
+                  Container(
+                    height: trackHeight,
+                    decoration: BoxDecoration(
+                      color: inactiveTrackColor,
+                      borderRadius: trackBorderRadius,
                     ),
                   ),
-                ),
+
+                  // 2. Active Track (Filled)
+                  Positioned.directional(
+                    textDirection: textDirection,
+                    start: _isRange ? startPosition + thumbSize / 2 : 0.0,
+                    width: _isRange
+                        ? (endPosition - startPosition).clamp(0.0, totalWidth)
+                        : (startPosition + thumbSize / 2).clamp(
+                            0.0,
+                            totalWidth,
+                          ),
+                    child: Container(
+                      height: trackHeight,
+                      decoration: BoxDecoration(
+                        color: activeTrackColor,
+                        borderRadius: trackBorderRadius,
+                      ),
+                    ),
+                  ),
+
+                  // 3. Division Ticks
+                  if (_hasValidDivisions)
+                    for (int i = 0; i <= widget.divisions!; i++)
+                      Positioned.directional(
+                        textDirection: textDirection,
+                        start:
+                            (i / widget.divisions!) * usableWidth +
+                            (thumbSize / 2) -
+                            1.0,
+                        child: Container(
+                          width: 2.0,
+                          height: trackHeight * 0.6,
+                          decoration: BoxDecoration(
+                            color: tickMarkColor,
+                            borderRadius: .all(radius.xs),
+                          ),
+                        ),
+                      ),
+
+                  // 4. Thumbs
+                  if (_isRange) ...<Widget>[
+                    _buildThumb(
+                      index: 0,
+                      startPosition: startPosition,
+                      value: _currentStart,
+                      thumbSize: thumbSize,
+                      textDirection: textDirection,
+                      isRtl: isRtl,
+                      isInteractive: isInteractive,
+                      stepForSemantics: stepForSemantics,
+                      colors: colors,
+                      typo: typo,
+                      thumbColor: thumbColor,
+                      thumbBorderColor: thumbBorderColor,
+                      presetTokens: presetTokens,
+                      shadows: shadows,
+                      motion: motion,
+                      radius: radius,
+                      spacing: spacing,
+                    ),
+                    _buildThumb(
+                      index: 1,
+                      startPosition: endPosition,
+                      value: _currentEnd,
+                      thumbSize: thumbSize,
+                      textDirection: textDirection,
+                      isRtl: isRtl,
+                      isInteractive: isInteractive,
+                      stepForSemantics: stepForSemantics,
+                      colors: colors,
+                      typo: typo,
+                      thumbColor: thumbColor,
+                      thumbBorderColor: thumbBorderColor,
+                      presetTokens: presetTokens,
+                      shadows: shadows,
+                      motion: motion,
+                      radius: radius,
+                      spacing: spacing,
+                    ),
+                  ] else
+                    _buildThumb(
+                      index: 0,
+                      startPosition: startPosition,
+                      value: _currentStart,
+                      thumbSize: thumbSize,
+                      textDirection: textDirection,
+                      isRtl: isRtl,
+                      isInteractive: isInteractive,
+                      stepForSemantics: stepForSemantics,
+                      colors: colors,
+                      typo: typo,
+                      thumbColor: thumbColor,
+                      thumbBorderColor: thumbBorderColor,
+                      presetTokens: presetTokens,
+                      shadows: shadows,
+                      motion: motion,
+                      radius: radius,
+                      spacing: spacing,
+                    ),
+                ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+
+        if (_isRange) {
+          return track;
+        }
+
+        return Focus(
+          focusNode: _focusNode,
+          canRequestFocus: isInteractive,
+          onKeyEvent: (FocusNode node, KeyEvent event) =>
+              _handleKeyEvent(event, isRtl: isRtl),
+          child: FocusIndicator(
+            isFocused: _isFocused && _isFocusVisibleMode,
+            borderRadius: trackBorderRadius,
+            child: track,
+          ),
+        );
+      },
+    );
+
+    if (_isRange) {
+      return sliderLayout;
+    }
+
+    return Semantics(
+      slider: true,
+      label: widget.semanticLabel,
+      enabled: isInteractive,
+      value: _formatSemanticValue(_currentStart),
+      increasedValue: isInteractive
+          ? _formatSemanticValue(
+              (_currentStart + stepForSemantics).clamp(widget.min, widget.max),
+            )
+          : null,
+      decreasedValue: isInteractive
+          ? _formatSemanticValue(
+              (_currentStart - stepForSemantics).clamp(widget.min, widget.max),
+            )
+          : null,
+      onIncrease: isInteractive ? () => _adjustSingle(_stepSize) : null,
+      onDecrease: isInteractive ? () => _adjustSingle(-_stepSize) : null,
+      child: sliderLayout,
     );
   }
 
   Widget _buildThumb({
     required int index,
-    required double leftPosition,
+    required double startPosition,
     required double value,
     required double thumbSize,
+    required TextDirection textDirection,
+    required bool isRtl,
+    required bool isInteractive,
+    required double stepForSemantics,
     required JustColorScheme colors,
+    required JustTypographyScheme typo,
     required Color thumbColor,
     required Color thumbBorderColor,
-    required JustThemeProviderState theme,
+    required JustPresetTokens presetTokens,
+    required JustShadowScheme shadows,
+    required JustMotionProfile motion,
+    required JustRadiusScheme radius,
+    required JustSpacingScheme spacing,
   }) {
     final bool isPressed = _activeThumbIndex == index;
-    final JustPresetTokens presetTokens = theme.theme.presetTokens;
+    final BorderRadius thumbRadius = presetTokens.resolveBorderRadius(radius);
 
-    Widget thumbWidget;
-
-    if (presetTokens.showsDefaultBorder) {
-      final Offset shadowOffset = isPressed ? .zero : const Offset(2.5, 2.5);
-      final Offset translation = isPressed ? const Offset(2.5, 2.5) : .zero;
-
-      thumbWidget = AnimatedContainer(
-        duration: theme.theme.animations.instant,
-        curve: theme.theme.animations.defaultCurve,
-        transform: Matrix4.translationValues(
-          translation.dx,
-          translation.dy,
-          0.0,
-        ),
+    final List<BoxShadow> baseShadows = presetTokens.resolveSurfaceShadows(
+      shadows.sm,
+      surfaceColor: thumbColor,
+      colors: colors,
+    );
+    final Offset pressOffset = baseShadows.isEmpty
+        ? .zero
+        : baseShadows.last.offset;
+    Widget thumbWidget = presetTokens.buildPressEffect(
+      isPressed: isPressed,
+      animations: motion,
+      customOffset: pressOffset,
+      customScale: 1.15,
+      child: AnimatedContainer(
+        duration: motion.instant,
+        curve: motion.defaultCurve,
         width: thumbSize,
         height: thumbSize,
         decoration: BoxDecoration(
           color: thumbColor,
-          borderRadius: .all(theme.theme.radius.xs),
-          border: .all(color: thumbBorderColor, width: 2.5),
-          boxShadow: isPressed
-              ? null
-              : <BoxShadow>[
-                  BoxShadow(
-                    color: colors.textPrimary,
-                    offset: shadowOffset,
-                    blurRadius: 0.0,
-                  ),
-                ],
+          borderRadius: thumbRadius,
+          border: .all(
+            color: thumbBorderColor,
+            width: presetTokens.containerBorderWidth,
+          ),
+          boxShadow: presetTokens.resolvePressedShadows(
+            baseShadows,
+            isPressed: isPressed,
+          ),
         ),
-      );
-    } else {
-      thumbWidget = AnimatedScale(
-        scale: isPressed ? 1.15 : 1.0,
-        duration: theme.theme.animations.instant,
-        curve: theme.theme.animations.defaultCurve,
-        child: Container(
-          width: thumbSize,
-          height: thumbSize,
-          decoration: BoxDecoration(
-            color: thumbColor,
-            shape: .circle,
-            border: .all(color: thumbBorderColor, width: 1.5),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: colors.textPrimary.withValues(alpha: 0.15),
-                offset: const Offset(0.0, 2.0),
-                blurRadius: 4.0,
-              ),
-            ],
+      ),
+    );
+
+    if (_isRange) {
+      final bool isStart = index == 0;
+      final String? baseLabel = widget.semanticLabel;
+      final String thumbLabel = baseLabel != null
+          ? '$baseLabel ${isStart ? 'start' : 'end'}'
+          : (isStart ? 'Start' : 'End');
+      final double minBound = isStart ? widget.min : _currentStart;
+      final double maxBound = isStart ? _currentEnd : widget.max;
+      final bool thumbFocusVisible =
+          (isStart ? _isStartFocused : _isEndFocused) && _isFocusVisibleMode;
+
+      thumbWidget = Semantics(
+        slider: true,
+        label: thumbLabel,
+        enabled: isInteractive,
+        value: _formatSemanticValue(value),
+        increasedValue: isInteractive
+            ? _formatSemanticValue(
+                (value + stepForSemantics).clamp(minBound, maxBound),
+              )
+            : null,
+        decreasedValue: isInteractive
+            ? _formatSemanticValue(
+                (value - stepForSemantics).clamp(minBound, maxBound),
+              )
+            : null,
+        onIncrease: isInteractive
+            ? () => _adjustRangeThumb(index, _stepSize)
+            : null,
+        onDecrease: isInteractive
+            ? () => _adjustRangeThumb(index, -_stepSize)
+            : null,
+        child: Focus(
+          focusNode: isStart ? _startFocusNode : _endFocusNode,
+          canRequestFocus: isInteractive,
+          onKeyEvent: (FocusNode node, KeyEvent event) =>
+              _handleKeyEvent(event, isRtl: isRtl, rangeThumbIndex: index),
+          child: FocusIndicator(
+            isFocused: thumbFocusVisible,
+            borderRadius: thumbRadius,
+            child: thumbWidget,
           ),
         ),
       );
     }
 
-    return Positioned(
-      left: leftPosition,
+    return Positioned.directional(
+      textDirection: textDirection,
+      start: startPosition,
       child: Stack(
         clipBehavior: .none,
         alignment: .center,
         children: <Widget>[
           thumbWidget,
           if (widget.showTooltip && isPressed)
-            Positioned(top: -36.0, child: _buildTooltip(value, colors, theme)),
+            Positioned(
+              top: -36.0,
+              child: _buildTooltip(value, colors, typo, thumbRadius, spacing),
+            ),
         ],
       ),
     );
@@ -560,74 +745,37 @@ class _JustSliderState extends State<JustSlider> {
   Widget _buildTooltip(
     double value,
     JustColorScheme colors,
-    JustThemeProviderState theme,
+    JustTypographyScheme typo,
+    BorderRadius radius,
+    JustSpacingScheme spacing,
   ) {
-    final String valueText = value.toStringAsFixed(
-      widget.divisions == null ? 1 : 0,
+    return Container(
+      padding: .symmetric(horizontal: spacing.sm, vertical: spacing.xxs),
+      decoration: BoxDecoration(color: colors.inverse, borderRadius: radius),
+      child: Text(
+        value.toStringAsFixed(_hasValidDivisions ? 0 : 1),
+        style: typo.caption.copyWith(
+          color: colors.onInverse,
+          fontWeight: .w500,
+        ),
+      ),
     );
-    final JustPresetTokens presetTokens = theme.theme.presetTokens;
-
-    if (presetTokens.showsDefaultBorder) {
-      return Container(
-        padding: .symmetric(
-          horizontal: theme.theme.spacing.xs,
-          vertical: theme.theme.spacing.xxs,
-        ),
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: .all(theme.theme.radius.xs),
-          border: .all(color: colors.textPrimary, width: 2.0),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: colors.textPrimary,
-              offset: const Offset(2.0, 2.0),
-              blurRadius: 0.0,
-            ),
-          ],
-        ),
-        child: Text(
-          valueText,
-          style: TextStyle(
-            color: colors.textPrimary,
-            fontSize: 12.0,
-            fontWeight: .bold,
-          ),
-        ),
-      );
-    } else {
-      return Container(
-        padding: .symmetric(
-          horizontal: theme.theme.spacing.sm,
-          vertical: theme.theme.spacing.xxs,
-        ),
-        decoration: BoxDecoration(
-          color: colors.textPrimary,
-          borderRadius: .all(theme.theme.radius.sm),
-        ),
-        child: Text(
-          valueText,
-          style: TextStyle(
-            color: colors.background,
-            fontSize: 11.0,
-            fontWeight: .w500,
-          ),
-        ),
-      );
-    }
   }
 
   void _handleDragStart(
     double localX,
-    double startPosition,
-    double endPosition,
+    double totalWidth,
     double thumbSize,
     double usableWidth,
-    bool enableHaptic,
-  ) {
-    if (usableWidth <= 0) return;
+    bool enableHaptic, {
+    required bool isRtl,
+  }) {
+    if (!_isInteractive || usableWidth <= 0) return;
 
-    // Find the touch position fraction
-    final double touchFraction = (localX - thumbSize / 2) / usableWidth;
+    final double effectiveLocalX = isRtl ? (totalWidth - localX) : localX;
+    // Find the touch position fraction using the same center offset as drag update.
+    final double touchFraction =
+        ((effectiveLocalX - thumbSize / 2) / usableWidth).clamp(0.0, 1.0);
     final double touchValue =
         widget.min + touchFraction * (widget.max - widget.min);
 
@@ -635,14 +783,11 @@ class _JustSliderState extends State<JustSlider> {
       // Determine which thumb is closer
       final double distToStart = (touchValue - _currentStart).abs();
       final double distToEnd = (touchValue - _currentEnd).abs();
-
-      if (distToStart <= distToEnd) {
-        _activeThumbIndex = 0;
-      } else {
-        _activeThumbIndex = 1;
-      }
+      _activeThumbIndex = distToStart <= distToEnd ? 0 : 1;
+      (_activeThumbIndex == 0 ? _startFocusNode : _endFocusNode).requestFocus();
     } else {
       _activeThumbIndex = 0;
+      _focusNode.requestFocus();
     }
 
     setState(() {});
@@ -651,14 +796,28 @@ class _JustSliderState extends State<JustSlider> {
     }
   }
 
-  void _handleDragUpdate(double localX, double usableWidth, bool enableHaptic) {
-    if (_activeThumbIndex == -1 || usableWidth <= 0) return;
+  void _handleDragUpdate(
+    double localX,
+    double totalWidth,
+    double thumbSize,
+    double usableWidth,
+    bool enableHaptic, {
+    required bool isRtl,
+  }) {
+    if (!_isInteractive ||
+        _activeThumbIndex == -1 ||
+        usableWidth <= 0 ||
+        widget.max <= widget.min) {
+      return;
+    }
 
-    final double fraction = (localX / usableWidth).clamp(0.0, 1.0);
+    final double effectiveLocalX = isRtl ? (totalWidth - localX) : localX;
+    final double fraction = ((effectiveLocalX - thumbSize / 2) / usableWidth)
+        .clamp(0.0, 1.0);
     double newValue = widget.min + fraction * (widget.max - widget.min);
 
     // Apply divisions snapping
-    if (widget.divisions != null) {
+    if (_hasValidDivisions) {
       final double step = (widget.max - widget.min) / widget.divisions!;
       final int steps = ((newValue - widget.min) / step).round();
       newValue = (widget.min + steps * step).clamp(widget.min, widget.max);
@@ -698,6 +857,7 @@ class _JustSliderState extends State<JustSlider> {
   }
 
   void _handleDragEnd() {
+    if (_activeThumbIndex == -1) return;
     setState(() {
       _activeThumbIndex = -1;
     });
@@ -706,7 +866,7 @@ class _JustSliderState extends State<JustSlider> {
   void _triggerHapticIfNeeded(JustRangeValues newValues, bool enableHaptic) {
     if (!enableHaptic) return;
 
-    if (widget.divisions != null) {
+    if (_hasValidDivisions) {
       if (_lastHapticRangeValues == null ||
           _lastHapticRangeValues!.start != newValues.start ||
           _lastHapticRangeValues!.end != newValues.end) {
@@ -731,7 +891,7 @@ class _JustSliderState extends State<JustSlider> {
   void _triggerHapticSingleSingleIfNeeded(double newValue, bool enableHaptic) {
     if (!enableHaptic) return;
 
-    if (widget.divisions != null) {
+    if (_hasValidDivisions) {
       if (_lastHapticValue == null || _lastHapticValue != newValue) {
         HapticFeedback.selectionClick();
         _lastHapticValue = newValue;

@@ -11,15 +11,16 @@ import {
   type GeneratedComponentCategory,
   type GeneratedRegistryEntry,
 } from '@/lib/components.generated';
+import { locales, defaultLocale } from '@/lib/constants/i18n';
 import {
-  locales,
-  defaultLocale,
   isLocale,
   localeStaticParams,
   localizedHref,
   switchLocalePath,
-  type Locale,
-} from '@/lib/i18n';
+  switchLocaleUrl,
+  withUrlSuffix,
+} from '@/lib/helpers/i18n';
+import type { Locale } from '@/lib/types';
 
 describe('Type Contract Checks (expectTypeOf)', () => {
   describe('components.generated.ts type contracts', () => {
@@ -59,9 +60,9 @@ describe('Type Contract Checks (expectTypeOf)', () => {
 
   describe('i18n helpers type contracts', () => {
     it('verifies Locale union and routing types', () => {
-      expectTypeOf<Locale>().toEqualTypeOf<'en' | 'id'>();
+      expectTypeOf<Locale>().toEqualTypeOf<'en' | 'id' | 'cn'>();
       expectTypeOf(defaultLocale).toEqualTypeOf<Locale>();
-      expectTypeOf(locales).toEqualTypeOf<readonly ['en', 'id']>();
+      expectTypeOf(locales).toEqualTypeOf<readonly ['en', 'id', 'cn']>();
 
       expectTypeOf(isLocale).toBeCallableWith('en');
       expectTypeOf(isLocale('en')).toBeBoolean();
@@ -75,6 +76,25 @@ describe('Type Contract Checks (expectTypeOf)', () => {
 
       expectTypeOf(switchLocalePath).toBeCallableWith('/en/docs', 'id');
       expectTypeOf(switchLocalePath('/en/docs', 'id')).toEqualTypeOf<Route>();
+
+      expectTypeOf(switchLocaleUrl).toBeCallableWith(
+        '/en/docs',
+        'id',
+        '?a=1',
+        '#top'
+      );
+      expectTypeOf(
+        switchLocaleUrl('/en/docs', 'id', '?a=1', '#top')
+      ).toEqualTypeOf<Route>();
+
+      expectTypeOf(withUrlSuffix).toBeCallableWith(
+        localizedHref('id', ''),
+        '?a=1',
+        '#top'
+      );
+      expectTypeOf(
+        withUrlSuffix(localizedHref('id', ''), '?a=1', '#top')
+      ).toEqualTypeOf<Route>();
     });
   });
 });

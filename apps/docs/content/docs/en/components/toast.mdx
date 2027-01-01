@@ -3,25 +3,7 @@ title: Toast
 description: Temporary, non-disruptive floating notifications displayed imperatively to inform users of system events or feedback.
 ---
 
-# Toast
-
-The Toast component provides brief feedback about an operation through temporary floating notifications at the edges of the viewport. It operates via an imperative controller and overlay system, offering smooth animations, drag-to-dismiss capabilities, and support for multiple stacking options.
-
----
-
-## Description
-
-Toasts are triggered imperatively rather than declared directly in the widget tree. The system consists of:
-
-- **`JustToastScope`**: A wrapper widget placed near the root of your application (or page) to capture the ticker provider context and manage overlay overlays.
-- **`JustToastController`**: An imperative manager that schedules, limits, and triggers notifications.
-- **`context.justToast`**: A `BuildContext` extension to easily invoke toast alerts from anywhere in the widget tree under a scope.
-
----
-
-## Usage
-
-### Installation
+## Installation
 
 Install the component via the CLI:
 
@@ -29,30 +11,62 @@ Install the component via the CLI:
 justui add toast
 ```
 
+## Playground
+
+Trigger a toast, switch its variant and position, and dismiss it with Escape or the close button.
+
+<ComponentPlayground slug="toast" lang="en" />
+
+## Description
+
+The Toast component provides brief feedback about an operation through temporary floating notifications at the edges of the viewport. It operates via an imperative controller and overlay system, offering smooth animations, drag-to-dismiss capabilities, and support for multiple stacking options.
+
+Toasts can be triggered imperatively or rendered directly in a widget tree with the inline surface widget. The system consists of:
+
+- **`JustToastScope`**: A wrapper widget placed near the root of your application (or page) to capture the ticker provider context and manage overlay overlays.
+- **`JustToastController`**: An imperative manager that schedules, limits, and triggers notifications.
+- **`context.justToast`**: A `BuildContext` extension to easily invoke toast alerts from anywhere in the widget tree under a scope.
+- **`JustToastSurface`**: A stateless surface widget that renders the themed toast banner (icon, message, optional `description`, close control, and action) inline without an overlay or dismissal timer.
+
+---
+
+## Usage
+
 ### Basic Usage
 
 First, ensure your application root or page is wrapped in a `JustToastScope`:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 Widget build(BuildContext context) {
   return JustToastScope(
     controller: JustToastController(
-      position: ToastPosition.bottomCenter,
+      position: .bottomCenter,
       limit: 3,
     ),
     child: const MyAppHome(),
   );
+}
+
+class MyAppHome extends StatelessWidget {
+  const MyAppHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your app home widget.
+    return const SizedBox.shrink();
+  }
 }
 ```
 
 Then, trigger a simple informational toast alert:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 Widget buildButton(BuildContext context) {
   return JustButton(
@@ -60,7 +74,7 @@ Widget buildButton(BuildContext context) {
     onPressed: () {
       context.justToast.show(
         message: 'Changes saved successfully!',
-        variant: ToastVariant.success,
+        variant: .success,
       );
     },
   );
@@ -72,19 +86,21 @@ Widget buildButton(BuildContext context) {
 You can customize the toast with a custom duration, prefix icons, and call-to-action buttons, or manually change stack limit behaviors:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
 
 void triggerAdvancedToast(BuildContext context) {
   context.justToast.show(
     message: 'Unable to connect to the server.',
-    variant: ToastVariant.error,
+    variant: .error,
     duration: const Duration(seconds: 5),
     icon: const Icon(Icons.cloud_off),
     action: JustButton(
       label: 'Retry',
-      size: JustButtonSize.sm,
-      variant: JustButtonVariant.ghost,
+      size: .sm,
+      variant: .ghost,
       onPressed: () {
         print('Retrying connection...');
         // Dismiss the active toasts programmatically if needed
@@ -92,6 +108,26 @@ void triggerAdvancedToast(BuildContext context) {
       },
     ),
     onDismissed: () => print('Toast was dismissed'),
+  );
+}
+```
+
+### Inline Surface (`JustToastSurface`)
+
+Use `JustToastSurface` to render a toast card inline in a widget tree with an optional secondary `description` line and custom `borderWidth`:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/toast/just_toast.dart';
+import 'package:your_app/widgets/toast/just_toast_style.dart';
+
+Widget buildInlineToast(BuildContext context) {
+  return const JustToastSurface(
+    message: 'Changes saved',
+    description: 'Project settings updated.',
+    variant: .success,
+    style: JustToastStyle(borderWidth: 2.0),
+    showCloseButton: false,
   );
 }
 ```
@@ -113,17 +149,35 @@ void triggerAdvancedToast(BuildContext context) {
 
 `context.justToast.show(...)` accepts the following parameters:
 
-| Parameter             | Data Type                      | Default Value          | Description                                                                                        |
-| :-------------------- | :----------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------- |
-| `message`             | `String`                       | _Required_             | The descriptive text message displayed in the notification.                                        |
-| `variant`             | `ToastVariant`                 | `ToastVariant.info`    | Color and status variant: `.info` (blue), `.success` (green), `.warning` (orange), `.error` (red). |
-| `duration`            | `Duration`                     | `Duration(seconds: 3)` | Time duration before the toast automatically fades out.                                            |
-| `style`               | `JustToastStyle?`              | `null`                 | Direct per-instance style overrides (padding, border, colors, shadow).                             |
-| `icon`                | `Widget?`                      | `null`                 | Prepend widget (typically a status icon) placed before the message text.                           |
-| `action`              | `Widget?`                      | `null`                 | Custom control widget (typically a text button) placed at the trailing end.                        |
-| `onDismissed`         | `VoidCallback?`                | `null`                 | Callback fired immediately after the toast has completed its exit transition.                      |
-| `animationController` | `AnimationController?`         | `null`                 | Overrides the default entry and exit transition timeline.                                          |
-| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                 | Custom layout animation transitions.                                                               |
+| Parameter             | Data Type                      | Default Value          | Description                                                                                                                     |
+| :-------------------- | :----------------------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| `message`             | `String`                       | _Required_             | The primary title/message text displayed in the notification.                                                                   |
+| `description`         | `String?`                      | `null`                 | Optional secondary description text rendered below `message`.                                                                   |
+| `variant`             | `ToastVariant`                 | `ToastVariant.info`    | Status and icon variant. `.info` uses neutral roles; `.success`, `.warning`, and `.error` use their corresponding status roles. |
+| `duration`            | `Duration`                     | `Duration(seconds: 3)` | Time duration before the toast automatically fades out.                                                                         |
+| `style`               | `JustToastStyle?`              | `null`                 | Direct per-instance style overrides (padding, borderColor, borderWidth, colors, shadow).                                        |
+| `icon`                | `Widget?`                      | `null`                 | Prepend widget (typically a status icon) placed before the message text.                                                        |
+| `action`              | `Widget?`                      | `null`                 | Custom control widget (typically a text button) placed at the trailing end.                                                     |
+| `onDismissed`         | `VoidCallback?`                | `null`                 | Callback fired immediately after the toast has completed its exit transition.                                                   |
+| `animationController` | `AnimationController?`         | `null`                 | Overrides the default entry and exit transition timeline.                                                                       |
+| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                 | Custom layout animation transitions.                                                                                            |
+
+### JustToastSurface
+
+`JustToastSurface(...)` accepts the following properties for inline rendering:
+
+| Property               | Data Type         | Default Value | Description                                                                         |
+| :--------------------- | :---------------- | :------------ | :---------------------------------------------------------------------------------- |
+| `message`              | `String`          | _Required_    | The primary message text displayed in the toast card.                               |
+| `description`          | `String?`         | `null`        | Optional secondary description text rendered below `message`.                       |
+| `variant`              | `ToastVariant`    | `.info`       | Semantic color and icon variant: `.info`, `.success`, `.warning`, `.error`.         |
+| `style`                | `JustToastStyle?` | `null`        | Per-instance style overrides including `borderColor`, `borderWidth`, and `shadows`. |
+| `descriptionTextStyle` | `TextStyle?`      | `null`        | Custom text style for the secondary `description` line.                             |
+| `icon`                 | `Widget?`         | `null`        | Optional custom leading icon overriding the variant default icon.                   |
+| `action`               | `Widget?`         | `null`        | Optional trailing control widget (such as a compact button).                        |
+| `onDismiss`            | `VoidCallback?`   | `null`        | Callback invoked when the close button is pressed.                                  |
+| `showCloseButton`      | `bool`            | `true`        | Whether to render the default close button when `action` is `null`.                 |
+| `liveRegion`           | `bool`            | `false`       | Enables a semantic live region wrapper for dynamic screen-reader updates.           |
 
 ---
 
@@ -139,7 +193,7 @@ The visual appearance of toasts automatically adjusts to the active theme preset
   - Features soft shadows (`shadows.md`) to float above standard elements.
 
 - **Neobrutalism Preset**:
-  - Rendered with a solid black border (`colors.textPrimary`) of thickness `2.5`.
+  - Uses a 2.5 dp border in the active ink color.
   - Drop shadow is rendered as a flat offset shadow (`shadows.sm`).
   - Utilizes immediate transitions (`animations.instant`) to eliminate visual lag.
 

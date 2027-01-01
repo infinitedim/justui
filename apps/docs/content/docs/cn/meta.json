@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "---\u5feb\u901f\u5f00\u59cb---",
+    "introduction",
+    "installation",
+    "quick-start",
+    "cli-setup",
+    "theming",
+    "---\u53c2\u8003---",
+    "components",
+    "tokens",
+    "guides"
+  ]
+}

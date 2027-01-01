@@ -2,9 +2,9 @@
 
 // Client leaf: selection state and the sliding ink pill.
 import { useRef } from 'react';
-import { cn } from '@/lib/cn';
-import { useRovingTabs } from '@/lib/use-roving-tabs';
-import { useSlidingPill } from '@/lib/use-sliding-pill';
+import { cn } from '@/lib/helpers/cn';
+import { useRovingTabs } from '@/lib/hooks/use-roving-tabs';
+import { useSlidingPill } from '@/lib/hooks/use-sliding-pill';
 import type { SegmentedPillProps } from './segmented-pill.types';
 
 /**

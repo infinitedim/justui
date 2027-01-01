@@ -3,13 +3,23 @@ title: Checkbox
 description: A design-system-themed multiple-choice indicator supporting active, inactive, and indeterminate (mixed) states, equipped with full keyboard navigation accessibility.
 ---
 
-# Checkbox
+## Add to your project
 
-The `JustCheckbox` component is a form control element that allows users to select one or more options from a list. It is designed independently from the Material SDK, supporting an indeterminate state, smooth canvas drawing animations, and keyboard-friendly navigation.
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add checkbox
+```
+
+## Playground
+
+Adjust size, label, and selection states to see `JustCheckbox` and the Dart snippet update live.
+
+<ComponentPlayground slug="checkbox" lang="en" />
 
 ## Description
+
+The `JustCheckbox` component is a form control element that allows users to select one or more options from a list. It is designed independently from the Material SDK, supporting an indeterminate state, smooth canvas drawing animations, and keyboard-friendly navigation.
 
 - **`JustCheckbox`**: An interactive checkbox that can be paired with a text label. In addition to supporting binary Checked (_true_) and Unchecked (_false_) states, this component also supports a Mixed/Partial (`null` / _indeterminate_) state that is useful for a parent option of a set of child options.
 
@@ -22,8 +32,8 @@ The `JustCheckbox` component is a form control element that allows users to sele
 Basic usage example of `JustCheckbox` for terms of service agreement:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/checkbox/just_checkbox.dart';
 
 class CheckboxBasicDemo extends StatefulWidget {
   const CheckboxBasicDemo({super.key});
@@ -55,8 +65,9 @@ class _CheckboxBasicDemoState extends State<CheckboxBasicDemo> {
 Advanced usage example for a hierarchical selection scenario with an indeterminate state:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/checkbox/just_checkbox.dart';
 
 class CheckboxGroupDemo extends StatefulWidget {
   const CheckboxGroupDemo({super.key});
@@ -87,7 +98,7 @@ class _CheckboxGroupDemoState extends State<CheckboxGroupDemo> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: .start,
       spacing: context.justSpacing.sm,
       children: [
         // Parent Checkbox with indeterminate status

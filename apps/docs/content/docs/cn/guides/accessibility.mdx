@@ -1,0 +1,85 @@
+---
+title: "\u65e0\u969c\u788d\u6307\u5357"
+description: "\u68c0\u67e5 Ink and Paper \u7684\u5bf9\u6bd4\u5ea6\u3001\u7126\u70b9\u3001\u89e6\u63a7\u76ee\u6807\u3001\u8bed\u4e49\u4e0e\u952e\u76d8\u5bfc\u822a\u3002"
+---
+
+## 颜色对比度
+
+Ink and Paper 文档列出的普通文字与背景组合以 WCAG 2.2 AAA 要求的 7:1 为目标。控件边界和焦点指示与相邻表面的对比度目标至少为 3:1。大号文字的 AAA 阈值为 4.5:1。请检查正式提供的每种明暗模式和色调下的自定义颜色。
+
+<Callout type="info" title="对比度检查辅助方法">
+  使用 `foreground.isAccessibleAaaWith(background){:dart}` 检查普通文字的 AAA 阈值（大号文字传入 `largeText: true{:dart}`）。检查控件边框与焦点环的原始对比度（至少 3:1）时使用 `foreground.contrastRatioWith(background){:dart}`。
+</Callout>
+
+## 焦点、强制颜色和状态
+
+键盘焦点环在 Default 中宽 2 dp，在 Neobrutalism 中宽 2.5 dp，在高对比度模式下宽 3 dp。确保焦点指示在相邻表面上清晰可见。在网页上，请启用系统颜色测试强制颜色模式，并检查交互式浮层的 Tab 顺序、激活、关闭和焦点恢复。
+
+为状态颜色搭配图标和可见文字，确保切换主题、启用强制颜色或存在色觉差异时，用户仍然可以了解状态。
+
+## 最小 48x48dp 触控目标
+
+移动端无障碍标准要求最小可交互触控目标为 **48x48 密度无关像素（dp）**。`JustButton{:dart}`（`xs` 或 `sm`）、`JustIconButton{:dart}`、`JustCheckbox{:dart}`、`JustSwitch{:dart}` 和 `JustRadio{:dart}` 等紧凑控件在内部保留了该点击区域：
+
+<TouchTargetOverlay lang="cn" />
+
+- **尺寸补偿**：交互控件使用 `ConstrainedBox{:dart}` 强制确保最小 48x48dp 的点击区域。
+- **透明点击内边距**：视觉尺寸以外的剩余目标区域仍保持触控响应，确保紧凑外观不影响点击准确度。
+
+## 屏幕阅读器语义
+
+JustUI 使用 Flutter 内置的 `Semantics{:dart}` 组件，将结构与标签暴露给 TalkBack（Android）和 VoiceOver（iOS）。
+
+### `JustIconButton{:dart}` 的强制 Tooltip 断言
+
+纯图标按钮没有可见文本标签，因此 `JustIconButton{:dart}` 要求传入 `tooltip` 参数，并通过**调试模式运行时断言**进行检查（`just_icon_button.dart`）：
+
+```dart
+assert(
+  tooltip != null,
+  'A tooltip must be provided for JustIconButton for accessibility.',
+);
+```
+
+当屏幕阅读器聚焦该按钮时，会朗读 `tooltip` 作为按钮的语义标签。
+
+### 表单输入的动态错误播报
+
+当 `JustInput{:dart}` 或 `JustFormInput{:dart}` 校验失败时，输入框会使用 Ink and Paper 的 `error` 语义角色并搭配图标与可见错误文字，同时直接向辅助技术播报该消息：
+
+```dart
+SemanticsService.announce(widget.errorText!, .ltr);
+```
+
+视障用户无需手动遍历屏幕查找错误文本，即可立即听到错误提示。
+
+## 键盘导航
+
+### 焦点节点（`FocusNode{:dart}`）
+
+`JustCheckbox{:dart}`、`JustRadio{:dart}`、`JustSwitch{:dart}` 和 `JustScrollArea{:dart}` 等交互控件通过 `FocusNode{:dart}` 管理焦点，并在获得焦点时绘制可见焦点环（`FocusIndicator{:dart}`）。
+
+### 键盘事件处理
+
+- **Space 与 Enter**：切换当前聚焦的 `JustCheckbox{:dart}`、`JustRadio{:dart}` 和 `JustSwitch{:dart}`。
+- **PageUp、PageDown 与方向键**：无需鼠标滚轮即可滚动 `JustScrollArea{:dart}` 内容（PageUp/PageDown 滚动一个视口高度，方向键用于细步滚动）。
+
+## 相关指南 [#相关文档]
+
+<Cards>
+  <Card
+    title="颜色"
+    description="Ink and Paper 语义颜色角色与文档化的对比度组合。"
+    href="../tokens/colors"
+  />
+  <Card
+    title="表单与校验"
+    description="使用可访问错误提示校验输入与自定义 FormField 控件。"
+    href="./forms-and-validation"
+  />
+  <Card
+    title="测试"
+    description="使用 JustThemeProvider 编写组件测试和对比度测试。"
+    href="./testing"
+  />
+</Cards>

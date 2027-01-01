@@ -1,6 +1,6 @@
 import { Gate } from '@/components/atoms/gate';
-import { cn } from '@/lib/cn';
-import { partCode } from '@/lib/parts';
+import { cn } from '@/lib/helpers/cn';
+import { partCode } from '@/lib/helpers/parts';
 import type { RunnerPartProps } from './runner-box.types';
 
 /** One live part hanging from its gate on the runner frame. */

@@ -382,3 +382,6 @@ $RECYCLE.BIN/
 
 # Lighthouse reports (bun run perf:lighthouse)
 /.lighthouse/
+
+# Playwright test artifacts
+/test-results/

@@ -59,67 +59,81 @@ class JustOverlayTransition extends StatefulWidget {
 class _JustOverlayTransitionState extends State<JustOverlayTransition>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  CurvedAnimation? _curvedAnimation;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
-  bool _motionResolved = false;
+  Curve _resolvedEnterCurve = Curves.easeOutCubic;
+  Curve _resolvedExitCurve = Curves.easeInCubic;
+  Duration _resolvedMotionDuration = const Duration(milliseconds: 150);
 
   @override
   void initState() {
     super.initState();
-    // Initialize with a placeholder duration; actual duration is resolved in didChangeDependencies.
     _controller = AnimationController(
       vsync: this,
-      duration: widget.duration ?? const Duration(milliseconds: 150),
+      duration: widget.duration ?? _resolvedMotionDuration,
     );
-    _setupAnimations(Curves.easeOutCubic, Curves.easeInCubic);
+    _setupAnimations(_resolvedEnterCurve, _resolvedExitCurve);
     if (widget.isVisible) {
       _controller.forward();
     }
   }
 
   void _setupAnimations(Curve enterCurve, Curve exitCurve) {
-    _fadeAnimation = CurvedAnimation(
+    _curvedAnimation?.dispose();
+    final CurvedAnimation curved = CurvedAnimation(
       parent: _controller,
       curve: widget.enterCurve ?? enterCurve,
       reverseCurve: widget.exitCurve ?? exitCurve,
     );
-    _scaleAnimation = Tween<double>(begin: 0.95, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: widget.enterCurve ?? enterCurve,
-        reverseCurve: widget.exitCurve ?? exitCurve,
-      ),
-    );
+    _curvedAnimation = curved;
+    _fadeAnimation = curved;
+    _scaleAnimation = Tween<double>(begin: 0.95, end: 1.0).animate(curved);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_motionResolved) {
-      _motionResolved = true;
-      final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
+    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
+      context,
+      aspect: .animations,
+    );
+    final bool disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (themeState != null) {
+      final JustMotionProfile motion = themeState.theme.animations.resolve(
         context,
-        aspect: .animations,
       );
-      if (themeState != null) {
-        final JustMotionProfile motion = themeState.theme.animations.resolve(
-          context,
-        );
-        final Duration resolvedDuration = widget.duration ?? motion.fast;
-        _controller.duration = resolvedDuration;
-        _setupAnimations(motion.enter, motion.exit);
-      }
+      _resolvedMotionDuration = motion.fast;
+      _resolvedEnterCurve = motion.enter;
+      _resolvedExitCurve = motion.exit;
     }
+    _controller.duration = disableAnimations
+        ? .zero
+        : (widget.duration ?? _resolvedMotionDuration);
+    _setupAnimations(_resolvedEnterCurve, _resolvedExitCurve);
   }
 
   @override
   void didUpdateWidget(covariant JustOverlayTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.duration != oldWidget.duration) {
+      final bool disableAnimations =
+          MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      _controller.duration = disableAnimations
+          ? .zero
+          : (widget.duration ?? _resolvedMotionDuration);
+    }
+    if (widget.enterCurve != oldWidget.enterCurve ||
+        widget.exitCurve != oldWidget.exitCurve) {
+      _setupAnimations(_resolvedEnterCurve, _resolvedExitCurve);
+    }
     if (widget.isVisible != oldWidget.isVisible) {
       if (widget.isVisible) {
         _controller.forward();
       } else {
         _controller.reverse().then((_) {
+          if (!mounted) return;
           widget.onExitComplete?.call();
         });
       }
@@ -128,6 +142,7 @@ class _JustOverlayTransitionState extends State<JustOverlayTransition>
 
   @override
   void dispose() {
+    _curvedAnimation?.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -135,7 +150,7 @@ class _JustOverlayTransitionState extends State<JustOverlayTransition>
   @override
   Widget build(BuildContext context) {
     // Respect reduced motion accessibility setting
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       return widget.child;
     }
 

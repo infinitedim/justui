@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { locales } from '@/lib/constants/i18n';
+import { PART_COUNT, PART_SLUGS } from '@/lib/constants/parts';
 import {
-  PART_COUNT,
-  PART_SLUGS,
   partCode,
   partDir,
   partFiles,
   partMainFile,
   partSharedDeps,
-} from '@/lib/parts';
+} from '@/lib/helpers/parts';
 import {
   classifyPartLookup,
   levenshteinDistance,
   nearestParts,
   normalizePartQuery,
-} from '@/lib/part-lookup';
+} from '@/lib/helpers/part-lookup';
 
 describe('parts', () => {
   it('lists the 33 public registry parts in alphabetical order', () => {
@@ -63,8 +63,19 @@ describe('part lookup', () => {
   it('normalizes requested paths and typed text', () => {
     expect(normalizePartQuery('/en/buton')).toBe('buton');
     expect(normalizePartQuery('/id/docs/date_picker/')).toBe('date-picker');
-    expect(normalizePartQuery('https://justui.vercel.app/en')).toBe('');
+    expect(normalizePartQuery('https://justui-dev.vercel.app/en')).toBe('');
     expect(normalizePartQuery('  Time Picker ')).toBe('time-picker');
+    expect(normalizePartQuery('/english')).toBe('english');
+  });
+
+  it.each(locales)('strips the %s locale from requested paths', (locale) => {
+    expect(normalizePartQuery(`/${locale}`)).toBe('');
+    expect(normalizePartQuery(`https://justui-dev.vercel.app/${locale}/`)).toBe(
+      ''
+    );
+    expect(normalizePartQuery(`/${locale.toUpperCase()}/date_picker`)).toBe(
+      'date-picker'
+    );
   });
 
   // Expected values come from running the `nearest()` reference in the

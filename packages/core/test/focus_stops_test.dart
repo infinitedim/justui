@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
@@ -9,8 +9,8 @@ import 'package:just_ui_core/src/components/select/just_select.dart';
 void main() {
   Widget app(Widget child) => MaterialApp(
     home: JustThemeProvider(
-      lightTheme: JustThemeData.light,
-      darkTheme: JustThemeData.dark,
+      lightTheme: .light,
+      darkTheme: .dark,
       child: Scaffold(body: SizedBox(width: 320, child: child)),
     ),
   );

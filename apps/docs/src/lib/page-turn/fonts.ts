@@ -38,8 +38,9 @@ function loadedFaces(): Set<string> {
   return keys;
 }
 
-function toDataUrl(url: string): Promise<string> {
-  return fetch(url)
+/** Fetches a same-origin font URL and converts it to a data URL. */
+export function toDataUrl(url: string): Promise<string> {
+  return fetch(url, { redirect: 'error', credentials: 'same-origin' })
     .then((response) => {
       if (!response.ok) throw new Error(`font ${response.status}`);
       return response.blob();

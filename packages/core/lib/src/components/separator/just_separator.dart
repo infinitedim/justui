@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/schemes/spacing_scheme.dart';
 import 'package:just_ui_core/src/theme/schemes/typography_scheme.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
+import '../../theme/preset_tokens.dart';
+import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
 import 'just_separator_style.dart';
 import 'just_separator_theme.dart';
@@ -23,7 +24,7 @@ class JustSeparator extends StatelessWidget {
   /// The thickness of the divider line. Defaults to 1.0.
   final double thickness;
 
-  /// Custom color of the divider line. Defaults to [JustColorScheme.borderDefault].
+  /// Custom color of the divider line. Defaults to the preset's container border.
   final Color? color;
 
   /// Leading indent space before the line starts. Defaults to 0.0.
@@ -80,32 +81,24 @@ class JustSeparator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Resolve theme extension configurations
-    final JustSeparatorTheme? globalSeparatorTheme = Theme.of(context)
-        .extension<JustSeparatorTheme>();
+    final JustSeparatorTheme? globalSeparatorTheme = context
+        .justThemeExtension<JustSeparatorTheme>();
     final JustSeparatorStyle? themeStyle = globalSeparatorTheme?.style;
 
-    // Aspect-based subscriptions
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typo = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typo = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
-    // Preference hierarchy resolution
     final Color resolvedColor =
-        style?.color ?? themeStyle?.color ?? color ?? colors.borderDefault;
+        style?.color ??
+        themeStyle?.color ??
+        color ??
+        presetTokens.resolveContainerBorderColor(colors);
     final double resolvedThickness =
         style?.thickness ??
         themeStyle?.thickness ??
-        JustThemeProvider.of(context).theme.presetTokens
-            .resolveSeparatorThickness(thickness);
+        presetTokens.resolveSeparatorThickness(thickness);
     final double resolvedIndent = style?.indent ?? themeStyle?.indent ?? indent;
     final double resolvedEndIndent =
         style?.endIndent ?? themeStyle?.endIndent ?? endIndent;
@@ -131,7 +124,10 @@ class JustSeparator extends StatelessWidget {
     if (resolvedDirection == .horizontal) {
       if (label == null) {
         return Padding(
-          padding: .only(left: resolvedIndent, right: resolvedEndIndent),
+          padding: EdgeInsetsDirectional.only(
+            start: resolvedIndent,
+            end: resolvedEndIndent,
+          ),
           child: SizedBox(
             width: width,
             height: height ?? resolvedThickness,
@@ -149,9 +145,9 @@ class JustSeparator extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Padding(
-                padding: .only(
-                  left: resolvedIndent,
-                  right: resolvedLabelPadding.left,
+                padding: EdgeInsetsDirectional.only(
+                  start: resolvedIndent,
+                  end: resolvedLabelPadding.left,
                 ),
                 child: Container(
                   height: resolvedThickness,
@@ -162,9 +158,9 @@ class JustSeparator extends StatelessWidget {
             Text(label!, style: resolvedLabelStyle),
             Expanded(
               child: Padding(
-                padding: .only(
-                  left: resolvedLabelPadding.right,
-                  right: resolvedEndIndent,
+                padding: EdgeInsetsDirectional.only(
+                  start: resolvedLabelPadding.right,
+                  end: resolvedEndIndent,
                 ),
                 child: Container(
                   height: resolvedThickness,

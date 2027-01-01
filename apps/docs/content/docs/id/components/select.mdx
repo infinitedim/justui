@@ -3,22 +3,7 @@ title: Select
 description: Komponen input pilih dropdown yang dibangun dengan OverlayPortal, mendukung pencarian kustom dan navigasi kibor penuh.
 ---
 
-# Select
-
-Komponen Select adalah elemen input pilih dropdown kustom yang dibangun tanpa mengandalkan `DropdownButton` Material bawaan Flutter. Menggunakan `OverlayPortal` secara internal, komponen ini menjamin konsistensi gaya visual dengan sistem desain, mendukung navigasi kibor penuh, serta menyediakan ikon awalan opsional, garis pemisah, dan pencarian teks.
-
----
-
-## Deskripsi
-
-- **`JustSelect<T>`**: Widget kontainer pilih dropdown yang mengelola pilihan, label, status validasi, dan opsi pencarian.
-- **`JustSelectOption<T>`**: Model data yang mewakili satu item opsi dropdown (mendukung teks label, ikon awalan, status terlarang, atau berfungsi sebagai pembatas divider).
-
----
-
-## Penggunaan
-
-### Instalasi
+## Instalasi
 
 Pasang komponen melalui CLI:
 
@@ -26,13 +11,30 @@ Pasang komponen melalui CLI:
 justui add select
 ```
 
+## Playground
+
+Ubah ukuran, nilai, placeholder, mode pencarian, status nonaktif, dan pesan error untuk `JustSelect`.
+
+<ComponentPlayground slug="select" lang="id" />
+
+## Deskripsi
+
+Komponen Select adalah elemen input pilih dropdown kustom yang dibangun tanpa mengandalkan `DropdownButton` Material bawaan Flutter. Menggunakan `OverlayPortal` secara internal, komponen ini menjamin konsistensi gaya visual dengan sistem desain, mendukung navigasi kibor penuh, serta menyediakan ikon awalan opsional, garis pemisah, dan pencarian teks.
+
+- **`JustSelect<T>`**: Widget kontainer pilih dropdown yang mengelola pilihan, label, status validasi, opsi pencarian, serta ekspansi inline opsional melalui `inlineDropdown`.
+- **`JustSelectOption<T>`**: Model data yang mewakili satu item opsi dropdown (mendukung teks label, ikon awalan, status terlarang, atau berfungsi sebagai pembatas divider).
+
+---
+
+## Penggunaan
+
 ### Penggunaan Dasar
 
 Gunakan `JustSelect` untuk memilih opsi dari daftar. Bungkus nilai parameter menggunakan sintaksis _Dart Dot Shorthand_ (seperti `.md` untuk ukuran):
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/select/just_select.dart';
 
 class SelectBasicDemo extends StatefulWidget {
   const SelectBasicDemo({super.key});
@@ -47,15 +49,15 @@ class _SelectBasicDemoState extends State<SelectBasicDemo> {
   @override
   Widget build(BuildContext context) {
     return JustSelect<String>(
-      label: 'Buah Favorit',
-      placeholder: 'Pilih buah...',
+      label: 'Favorite Fruit',
+      placeholder: 'Select a fruit...',
       value: _selectedFruit,
       options: const [
-        JustSelectOption(value: 'apple', label: 'Apel'),
-        JustSelectOption(value: 'banana', label: 'Pisang'),
+        JustSelectOption(value: 'apple', label: 'Apple'),
+        JustSelectOption(value: 'banana', label: 'Banana'),
         JustSelectOption.divider(),
-        JustSelectOption(value: 'cherry', label: 'Ceri', enabled: false), // Opsi nonaktif
-        JustSelectOption(value: 'orange', label: 'Jeruk'),
+        JustSelectOption(value: 'cherry', label: 'Cherry', enabled: false), // Disabled option
+        JustSelectOption(value: 'orange', label: 'Orange'),
       ],
       onChanged: (val) {
         setState(() {
@@ -72,8 +74,9 @@ class _SelectBasicDemoState extends State<SelectBasicDemo> {
 Kamu dapat mengaktifkan pencarian teks (sangat berguna untuk daftar panjang) dan menambahkan ikon awalan ke pemicu input select:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/select/just_select.dart';
 
 class SelectAdvancedDemo extends StatefulWidget {
   const SelectAdvancedDemo({super.key});
@@ -86,25 +89,65 @@ class _SelectAdvancedDemoState extends State<SelectAdvancedDemo> {
   String? _selectedLanguage;
 
   static const List<JustSelectOption<String>> _languages = [
-    JustSelectOption(value: 'en', label: 'Bahasa Inggris', icon: Icon(Icons.language)),
-    JustSelectOption(value: 'id', label: 'Bahasa Indonesia', icon: Icon(Icons.language)),
-    JustSelectOption(value: 'jp', label: 'Bahasa Jepang', icon: Icon(Icons.language)),
-    JustSelectOption(value: 'fr', label: 'Bahasa Prancis', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'en', label: 'English', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'id', label: 'Indonesian', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'jp', label: 'Japanese', icon: Icon(Icons.language)),
+    JustSelectOption(value: 'fr', label: 'French', icon: Icon(Icons.language)),
   ];
 
   @override
   Widget build(BuildContext context) {
     return JustSelect<String>(
-      label: 'Bahasa Preferensi',
+      label: 'Preferred Language',
       value: _selectedLanguage,
       options: _languages,
-      searchable: true, // Mengaktifkan bidang input pencarian
+      searchable: true, // Enables searching text input
       size: .md,
       prefixIcon: const Icon(Icons.translate),
       maxDropdownHeight: 250,
       onChanged: (val) {
         setState(() {
           _selectedLanguage = val;
+        });
+      },
+    );
+  }
+}
+```
+
+### Dropdown Inline
+
+Atur `inlineDropdown: true` untuk merender menu dropdown secara in-flow di bawah pemicu di dalam `Column` alih-alih di dalam overlay portal. Opsi ini berguna di dalam tata letak terbatas, scroll view, atau panel tertanam di mana overlay portal tidak dapat digunakan.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/select/just_select.dart';
+
+class SelectInlineDemo extends StatefulWidget {
+  const SelectInlineDemo({super.key});
+
+  @override
+  State<SelectInlineDemo> createState() => _SelectInlineDemoState();
+}
+
+class _SelectInlineDemoState extends State<SelectInlineDemo> {
+  String _billingCycle = 'monthly';
+
+  static const List<JustSelectOption<String>> _cycles = [
+    JustSelectOption(value: 'monthly', label: 'Monthly'),
+    JustSelectOption(value: 'yearly', label: 'Yearly'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return JustSelect<String>(
+      label: 'Billing cycle',
+      value: _billingCycle,
+      options: _cycles,
+      inlineDropdown: true,
+      onChanged: (val) {
+        setState(() {
+          _billingCycle = val;
         });
       },
     );
@@ -144,6 +187,7 @@ class _SelectAdvancedDemoState extends State<SelectAdvancedDemo> {
 | `style`             | `JustSelectStyle?`          | `null`        | Penyesuaian gaya langsung per-instans.                                                                 |
 | `prefixIcon`        | `Widget?`                   | `null`        | Widget grafis opsional di sebelah kiri pemicu input select.                                            |
 | `maxDropdownHeight` | `int`                       | `300`         | Batasan tinggi maksimum untuk panel dropdown yang dapat digulir.                                       |
+| `inlineDropdown`    | `bool`                      | `false`       | Merender menu dropdown terbuka secara inline di bawah pemicu alih-alih menggunakan overlay portal.     |
 
 ---
 
@@ -174,5 +218,7 @@ JustSelect mengimplementasikan kepatuhan kibor secara penuh:
 
 1. **Pengumuman Error A11y**:
    Jika `errorText` diisi, pengumuman pembaca layar dipicu via `SemanticsService` untuk memperingatkan pengguna tentang kesalahan input.
-2. **Posisi Overlay Dinamis**:
-   Daftar dropdown diposisikan secara dinamis relatif terhadap ruang layar. Jika pemicu select berada di dekat bagian bawah layar, dropdown akan melayang ke atas (`topPosition` dihitung dinamis) untuk mencegah bagian bawah terpotong.
+2. **Posisi Overlay Dinamis & Ekspansi Inline**:
+   Secara default (`inlineDropdown: false`), daftar dropdown diposisikan secara dinamis relatif terhadap ruang layar sehingga dropdown melayang ke atas (`topPosition` dihitung dinamis) saat dekat bagian bawah layar. Saat `inlineDropdown: true`, menu dirender di dalam `Column` widget dengan tinggi intrinsik yang dihitung dari opsi tersaring, kolom pencarian, dan garis batas hingga batas `maxDropdownHeight`.
+3. **Semantik Opsi**:
+   Setiap item opsi mengekspos `Semantics(selected: ...)` sesuai `value` aktif agar teknologi asistif mengumumkan item yang dipilih.

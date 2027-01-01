@@ -3,13 +3,23 @@ title: Radio
 description: Komponen seleksi eksklusif satu opsi dalam sebuah grup pilihan dengan animasi pembesaran radial yang halus dan dukungan navigasi keyboard bawaan.
 ---
 
-# Radio
+## Tambahkan ke proyek
 
-Komponen `JustRadio` dan `JustRadioGroup` digunakan untuk menyajikan sekumpulan opsi yang saling eksklusif, di mana pengguna hanya dapat memilih satu opsi saja dalam satu waktu. Komponen ini dirancang independen, memiliki animasi transisi yang mulus, serta mendukung penataan tata letak horizontal maupun vertikal.
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add radio
+```
+
+## Playground
+
+Ubah ukuran, label, pilihan, dan status nonaktif untuk melihat `JustRadio` beserta kode Dart yang sesuai.
+
+<ComponentPlayground slug="radio" lang="id" />
 
 ## Deskripsi
+
+Komponen `JustRadio` dan `JustRadioGroup` digunakan untuk menyajikan sekumpulan opsi yang saling eksklusif, di mana pengguna hanya dapat memilih satu opsi saja dalam satu waktu. Komponen ini dirancang independen, memiliki animasi transisi yang mulus, serta mendukung penataan tata letak horizontal maupun vertikal.
 
 - **`JustRadio`**: Tombol pilihan tunggal berbentuk lingkaran dasar. Dilengkapi dengan label pendamping dan mendukung animasi pembesaran titik tengah secara radial.
 - **`JustRadioGroup`**: Kontainer pengelompokan yang mengelola pilihan aktif dari sekumpulan opsi radio (`JustRadioOption`). Grup ini secara otomatis mengatur pergeseran nilai terpilih dan menyusun tata letak opsi secara fleksibel (vertikal atau horizontal).
@@ -23,8 +33,9 @@ Komponen `JustRadio` dan `JustRadioGroup` digunakan untuk menyajikan sekumpulan 
 Contoh penggunaan dasar `JustRadioGroup` untuk memilih satu jenis kelamin:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio/just_radio_group.dart';
 
 class RadioBasicDemo extends StatefulWidget {
   const RadioBasicDemo({super.key});
@@ -40,11 +51,11 @@ class _RadioBasicDemoState extends State<RadioBasicDemo> {
   Widget build(BuildContext context) {
     return JustRadioGroup<String>(
       value: _selectedGender,
-      direction: Axis.horizontal,
+      direction: .horizontal,
       spacing: context.justSpacing.md,
       options: const [
-        JustRadioOption(value: 'L', label: Text('Laki-laki')),
-        JustRadioOption(value: 'P', label: Text('Perempuan')),
+        JustRadioOption(value: 'L', label: Text('Male')),
+        JustRadioOption(value: 'P', label: Text('Female')),
       ],
       onChanged: (val) {
         setState(() {
@@ -61,8 +72,9 @@ class _RadioBasicDemoState extends State<RadioBasicDemo> {
 Contoh penggunaan tingkat lanjut menggunakan tipe data model objek kustom untuk memilih paket berlangganan dengan deskripsi tambahan di bawah label:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/radio/just_radio_group.dart';
 
 class SubscriptionPlan {
   final String id;
@@ -81,9 +93,9 @@ class RadioAdvancedDemo extends StatefulWidget {
 
 class _RadioAdvancedDemoState extends State<RadioAdvancedDemo> {
   static const List<SubscriptionPlan> _plans = [
-    SubscriptionPlan(id: 'free', title: 'Paket Gratis', price: 'Rp 0 / bulan'),
-    SubscriptionPlan(id: 'pro', title: 'Paket Pro', price: 'Rp 49.000 / bulan'),
-    SubscriptionPlan(id: 'biz', title: 'Paket Bisnis', price: 'Rp 149.000 / bulan'),
+    SubscriptionPlan(id: 'free', title: 'Free Plan', price: 'Rp 0 / month'),
+    SubscriptionPlan(id: 'pro', title: 'Pro Plan', price: 'Rp 49,000 / month'),
+    SubscriptionPlan(id: 'biz', title: 'Business Plan', price: 'Rp 149,000 / month'),
   ];
 
   SubscriptionPlan? _selectedPlan = _plans[0];
@@ -91,19 +103,19 @@ class _RadioAdvancedDemoState extends State<RadioAdvancedDemo> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: .start,
       spacing: context.justSpacing.sm,
       children: [
-        Text('Pilih Paket kamu:', style: context.justTypo.headingSm),
+        Text('Select Your Plan:', style: context.justTypo.headingSm),
         JustRadioGroup<SubscriptionPlan>(
           value: _selectedPlan,
-          direction: Axis.vertical,
+          direction: .vertical,
           spacing: context.justSpacing.sm,
           options: _plans.map((plan) {
             return JustRadioOption<SubscriptionPlan>(
               value: plan,
               label: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: .start,
                 children: [
                   Text(plan.title, style: context.justTypo.bodyMd),
                   Text(

@@ -1,5 +1,4 @@
-// justui-meta: registry=a9b5a92d7832136ce69efc63850fe09f7d7f21cc603b33259b0b729cbe3c0b1c local=0ece614e9bcfee4ebd947d553b746a265b0d88e0d700c84e7a9e532f6c14618f
-import 'package:flutter/material.dart' show Theme;
+// justui-meta: registry=f5f8c5c47b042367e122416b8d846ed8c183225c743990b7290a690f23cd19e5 local=221c0f3caacde697c25e1386253655d782fa236195bdcd12af7b1f1da9b99433
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -139,18 +138,14 @@ class _JustSkeletonState extends State<JustSkeleton>
       aspect: .animations,
     ).theme.animations;
 
-    final JustSkeletonTheme? globalTheme = Theme.of(context)
-        .extension<JustSkeletonTheme>();
+    final JustSkeletonTheme? globalTheme = context
+        .justThemeExtension<JustSkeletonTheme>();
     final JustSkeletonStyle? themeStyle = globalTheme?.style;
 
     // Resolve base colors
-    final bool isDark = colors.background.computeLuminance() < 0.5;
-    final Color defaultBase = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
-    final Color defaultHighlight = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFF1F5F9);
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
+    final Color defaultBase = isDark ? colors.raised : colors.sunken;
+    final Color defaultHighlight = colors.borderSubtle;
 
     final Color resolvedBase =
         widget.style?.backgroundColor ??
@@ -874,14 +869,10 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
       context,
       aspect: .colors,
     ).theme.colors;
-    final bool isDark = colors.background.computeLuminance() < 0.5;
+    final bool isDark = colors.canvas.computeLuminance() < 0.5;
 
-    final Color defaultBase = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
-    final Color defaultHighlight = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFF1F5F9);
+    final Color defaultBase = isDark ? colors.raised : colors.sunken;
+    final Color defaultHighlight = colors.borderSubtle;
 
     final Color baseColor = scope?.baseColor ?? defaultBase;
     final Color highlightColor = scope?.highlightColor ?? defaultHighlight;
@@ -904,27 +895,15 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
       decoration: decoration,
     );
 
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final bool usePulsing = theme.presetTokens.usePulsingSkeleton;
+    final bool usePulsing = context.justPresetTokens.usePulsingSkeleton;
 
     if (usePulsing) {
-      final JustMotionProfile animations = JustThemeProvider.of(
-        context,
-        aspect: .animations,
-      ).theme.animations;
+      final JustMotionProfile animations = context.justAnimations;
       final Duration targetDuration =
           scope?.resolvedStyle.duration ?? (animations.slower * 2);
 
       if (targetDuration == .zero) {
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: baseColor.withValues(alpha: 0.3),
-            borderRadius: widget.shape == .circle ? null : resolvedRadius,
-            shape: widget.shape,
-          ),
-        );
+        return baseContainer;
       }
 
       AnimationController? activeController;
@@ -951,16 +930,9 @@ class _JustSkeletonShapeState extends State<_JustSkeletonShape>
             final double value = activeController!.value;
             final double opacity =
                 0.3 + 0.3 * (1.0 - (2.0 * (value - 0.5).abs()));
-            return Container(
-              width: widget.width,
-              height: widget.height,
-              decoration: BoxDecoration(
-                color: baseColor.withValues(alpha: opacity),
-                borderRadius: widget.shape == .circle ? null : resolvedRadius,
-                shape: widget.shape,
-              ),
-            );
+            return Opacity(opacity: opacity, child: child);
           },
+          child: baseContainer,
         ),
       );
     }

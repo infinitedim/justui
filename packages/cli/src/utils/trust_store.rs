@@ -2,13 +2,15 @@
 //!
 //! # Invariants
 //! - Official registries (matching `is_official_registry`) are inherently trusted.
-//! - Non-default registries require explicit user trust recorded in user-level storage.
+//! - Non-default registries require explicit user trust. Previews do not persist it.
 //! - Non-TTY runs require `--trust-registry` to authorize untrusted custom registries.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+
+const TRUST_STORE_FILE_NAME: &str = "trusted_registries.json";
 
 static TRUST_REGISTRY_FLAG: AtomicBool = AtomicBool::new(false);
 
@@ -69,6 +71,8 @@ pub struct TrustStore {
     pub version: u32,
     #[serde(default)]
     pub trusted_registries: Vec<String>,
+    #[serde(skip)]
+    load_error: Option<String>,
 }
 
 fn default_version() -> u32 {
@@ -80,83 +84,159 @@ impl Default for TrustStore {
         Self {
             version: 1,
             trusted_registries: Vec::new(),
+            load_error: None,
         }
     }
 }
 
+fn normalize_registry_url(url: &str) -> String {
+    let trimmed = url.trim();
+    if let Ok(mut parsed) = reqwest::Url::parse(trimmed)
+        && matches!(parsed.scheme(), "http" | "https")
+    {
+        // reqwest::Url lowercases scheme/host and strips default ports (80/443).
+        let trimmed_path = parsed.path().trim_end_matches('/').to_string();
+        parsed.set_path(&trimmed_path);
+        return parsed.to_string().trim_end_matches('/').to_string();
+    }
+    trimmed.trim_end_matches('/').to_string()
+}
+
+fn resolve_config_dir(
+    test_dir: Option<PathBuf>,
+    env_get: impl Fn(&str) -> Option<String>,
+) -> Result<PathBuf> {
+    if let Some(custom) = test_dir {
+        return Ok(custom);
+    }
+
+    if let Some(custom) = env_get("JUSTUI_CONFIG_DIR")
+        && !custom.trim().is_empty()
+    {
+        return Ok(PathBuf::from(custom.trim()));
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(appdata) = env_get("APPDATA")
+            && !appdata.trim().is_empty()
+        {
+            return Ok(PathBuf::from(appdata.trim()).join("justui"));
+        }
+        if let Some(userprofile) = env_get("USERPROFILE")
+            && !userprofile.trim().is_empty()
+        {
+            return Ok(PathBuf::from(userprofile.trim()).join(".justui"));
+        }
+        anyhow::bail!(
+            "could not determine user config directory (set JUSTUI_CONFIG_DIR, APPDATA, or USERPROFILE)"
+        );
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Some(xdg) = env_get("XDG_CONFIG_HOME")
+            && !xdg.trim().is_empty()
+        {
+            return Ok(PathBuf::from(xdg.trim()).join("justui"));
+        }
+        if let Some(home) = env_get("HOME")
+            && !home.trim().is_empty()
+        {
+            return Ok(PathBuf::from(home.trim()).join(".config").join("justui"));
+        }
+        anyhow::bail!(
+            "could not determine user config directory (set JUSTUI_CONFIG_DIR, XDG_CONFIG_HOME, or HOME)"
+        );
+    }
+}
+
+fn safe_trust_store_path(dir: &std::path::Path) -> Result<PathBuf> {
+    let rel = crate::utils::path_guard::ProjectRelPath::new(TRUST_STORE_FILE_NAME)?;
+    let path = crate::utils::path_guard::safe_join(dir, &rel)?;
+    Ok(path)
+}
+
 impl TrustStore {
     /// Resolves platform-specific user configuration directory.
-    #[must_use]
-    pub fn config_dir() -> PathBuf {
+    ///
+    /// # Errors
+    /// Returns an error if no user configuration directory environment variable is set.
+    pub fn config_dir() -> Result<PathBuf> {
         #[cfg(test)]
-        if let Some(ref custom) = *TEST_CONFIG_DIR
+        let test_dir = TEST_CONFIG_DIR
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-        {
-            return custom.clone();
-        }
+            .clone();
+        #[cfg(not(test))]
+        let test_dir = None;
 
-        if let Ok(custom) = std::env::var("JUSTUI_CONFIG_DIR")
-            && !custom.trim().is_empty()
-        {
-            return PathBuf::from(custom.trim());
-        }
-
-        #[cfg(target_os = "windows")]
-        {
-            if let Ok(appdata) = std::env::var("APPDATA") {
-                return PathBuf::from(appdata).join("justui");
-            }
-            if let Ok(userprofile) = std::env::var("USERPROFILE") {
-                return PathBuf::from(userprofile).join(".justui");
-            }
-        }
-
-        #[cfg(not(target_os = "windows"))]
-        {
-            if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME")
-                && !xdg.trim().is_empty()
-            {
-                return PathBuf::from(xdg.trim()).join("justui");
-            }
-            if let Ok(home) = std::env::var("HOME")
-                && !home.trim().is_empty()
-            {
-                return PathBuf::from(home).join(".config").join("justui");
-            }
-        }
-
-        std::env::temp_dir().join(".justui")
+        resolve_config_dir(test_dir, |key| std::env::var(key).ok())
     }
 
     /// Path to `trusted_registries.json`.
-    #[must_use]
-    pub fn trust_store_path() -> PathBuf {
-        Self::config_dir().join("trusted_registries.json")
+    ///
+    /// # Errors
+    /// Returns an error if the user configuration directory cannot be resolved.
+    pub fn trust_store_path() -> Result<PathBuf> {
+        Ok(Self::config_dir()?.join(TRUST_STORE_FILE_NAME))
+    }
+
+    /// Loads the trust store from disk without silently resetting corrupt files.
+    ///
+    /// # Errors
+    /// Returns an error if the config directory cannot be resolved, the trust store
+    /// path is a symlink, reading fails with an error other than `NotFound`, or the JSON is invalid.
+    pub fn try_load() -> Result<Self> {
+        let dir = Self::config_dir()?;
+        let path = safe_trust_store_path(&dir)?;
+        let content = match std::fs::read_to_string(&path) {
+            Ok(content) => content,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(err) => {
+                return Err(anyhow::Error::new(err).context(format!("reading {}", path.display())));
+            }
+        };
+        serde_json::from_str(&content)
+            .with_context(|| format!("parsing trust store at {}", path.display()))
     }
 
     /// Loads the trust store from disk.
+    ///
+    /// Preserves unreadable or corrupt files by recording the load error so subsequent
+    /// `save()` calls refuse to overwrite the existing file.
     #[must_use]
     pub fn load() -> Self {
-        let path = Self::trust_store_path();
-        if !path.exists() {
-            return Self::default();
+        match Self::try_load() {
+            Ok(store) => store,
+            Err(err) => {
+                let message = format!("{err:#}");
+                crate::utils::logger::warning(&format!(
+                    "Failed to load trust store; existing file will not be overwritten: {message}"
+                ));
+                Self {
+                    load_error: Some(message),
+                    ..Self::default()
+                }
+            }
         }
-        std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|content| serde_json::from_str(&content).ok())
-            .unwrap_or_default()
     }
 
-    /// Saves the trust store to disk atomically.
+    /// Saves the trust store to disk atomically after verifying symlink safety.
     ///
     /// # Errors
-    /// Returns error if saving fails.
+    /// Returns an error if the store previously failed to load, the config directory or
+    /// store file is a symlink, or atomic persistence fails.
     pub fn save(&self) -> Result<()> {
-        let path = Self::trust_store_path();
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
+        if let Some(ref err) = self.load_error {
+            anyhow::bail!("refusing to overwrite unreadable trust store: {err}");
         }
+        let dir = Self::config_dir()?;
+        let _ = safe_trust_store_path(&dir)?;
+        std::fs::create_dir_all(&dir)
+            .with_context(|| format!("creating config directory {}", dir.display()))?;
+        let path = safe_trust_store_path(&dir)?;
+        debug_assert_eq!(path.parent(), Some(dir.as_path()));
         let json = serde_json::to_string_pretty(self)?;
         crate::utils::path_guard::atomic_write(&path, json)?;
         Ok(())
@@ -165,10 +245,10 @@ impl TrustStore {
     /// Checks if a registry URL is in the trusted registries list.
     #[must_use]
     pub fn is_trusted(&self, url: &str) -> bool {
-        let trimmed = url.trim().trim_end_matches('/');
+        let normalized = normalize_registry_url(url);
         self.trusted_registries
             .iter()
-            .any(|r| r.trim().trim_end_matches('/') == trimmed)
+            .any(|r| normalize_registry_url(r) == normalized)
     }
 
     /// Adds a registry URL to the trust store.
@@ -176,9 +256,9 @@ impl TrustStore {
     /// # Errors
     /// Returns error if persistence fails.
     pub fn add_trust(&mut self, url: &str) -> Result<()> {
-        let trimmed = url.trim().trim_end_matches('/').to_string();
-        if !self.is_trusted(&trimmed) {
-            self.trusted_registries.push(trimmed);
+        let normalized = normalize_registry_url(url);
+        if !self.is_trusted(&normalized) {
+            self.trusted_registries.push(normalized);
             self.save()?;
         }
         Ok(())
@@ -188,12 +268,21 @@ impl TrustStore {
 /// Checks whether a registry URL is currently trusted.
 #[must_use]
 pub fn is_registry_trusted(registry_url: &str) -> bool {
+    let normalized = normalize_registry_url(registry_url);
     if crate::utils::crypto::is_official_registry(registry_url)
-        || registry_url == crate::config::JustUIConfig::DEFAULT_REGISTRY_URL
+        || normalized == normalize_registry_url(crate::config::JustUIConfig::DEFAULT_REGISTRY_URL)
     {
         return true;
     }
-    TrustStore::load().is_trusted(registry_url)
+    match TrustStore::try_load() {
+        Ok(store) => store.is_trusted(registry_url),
+        Err(err) => {
+            crate::utils::logger::warning(&format!(
+                "Failed to load trust store; treating registry as untrusted: {err:#}"
+            ));
+            false
+        }
+    }
 }
 
 /// Ensures that a registry URL is trusted before performing operations.
@@ -204,24 +293,41 @@ pub fn is_registry_trusted(registry_url: &str) -> bool {
 /// # Errors
 /// Returns error if untrusted or user cancels.
 pub fn ensure_registry_trusted(registry_url: &str, trust_flag: bool) -> Result<()> {
+    ensure_trust(registry_url, trust_flag, TrustDuration::Persistent)
+}
+
+pub(crate) fn ensure_registry_trusted_for_preview(registry_url: &str) -> Result<()> {
+    ensure_trust(registry_url, false, TrustDuration::Preview)
+}
+
+#[derive(Clone, Copy)]
+enum TrustDuration {
+    Persistent,
+    Preview,
+}
+
+fn ensure_trust(registry_url: &str, trust_flag: bool, duration: TrustDuration) -> Result<()> {
     if crate::utils::crypto::is_official_registry(registry_url)
-        || registry_url == crate::config::JustUIConfig::DEFAULT_REGISTRY_URL
+        || normalize_registry_url(registry_url)
+            == normalize_registry_url(crate::config::JustUIConfig::DEFAULT_REGISTRY_URL)
     {
         return Ok(());
     }
 
     crate::utils::http_client::validate_url(registry_url)?;
 
-    let mut store = TrustStore::load();
+    let mut store = TrustStore::try_load()?;
     if store.is_trusted(registry_url) {
         return Ok(());
     }
 
     if trust_flag || get_trust_registry_flag() {
-        store.add_trust(registry_url)?;
-        crate::utils::logger::info(&format!(
-            "Added \"{registry_url}\" to trusted registries store."
-        ));
+        if matches!(duration, TrustDuration::Persistent) {
+            store.add_trust(registry_url)?;
+            crate::utils::logger::info(&format!(
+                "Added \"{registry_url}\" to trusted registries store."
+            ));
+        }
         return Ok(());
     }
 
@@ -239,70 +345,25 @@ pub fn ensure_registry_trusted(registry_url: &str, trust_flag: bool) -> Result<(
          Custom registries can distribute code that runs in your project."
     ));
 
-    let proceed =
-        crate::utils::prompt::confirm(&format!("Do you trust registry \"{registry_url}\"?"), false);
+    let question = match duration {
+        TrustDuration::Persistent => format!("Do you trust registry \"{registry_url}\"?"),
+        TrustDuration::Preview => {
+            format!("Do you trust registry \"{registry_url}\" for this preview?")
+        }
+    };
+    let proceed = crate::utils::prompt::confirm(&question, false)?;
 
     if proceed {
-        store.add_trust(registry_url)?;
-        crate::utils::logger::success(&format!("Trusted registry \"{registry_url}\"."));
+        if matches!(duration, TrustDuration::Persistent) {
+            store.add_trust(registry_url)?;
+            crate::utils::logger::success(&format!("Trusted registry \"{registry_url}\"."));
+        }
         Ok(())
     } else {
-        anyhow::bail!("custom registry \"{registry_url}\" was not trusted: operation cancelled");
+        Err(crate::errors::CliError::Cancelled.into())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_trust_store_lifecycle() {
-        let _lock = crate::utils::lock_test_mutex();
-        let temp_dir = tempfile::tempdir().unwrap();
-        set_test_config_dir(Some(temp_dir.path().to_path_buf()));
-
-        let mut store = TrustStore::load();
-        assert!(!store.is_trusted("https://custom.example.com"));
-
-        store.add_trust("https://custom.example.com").unwrap();
-        assert!(store.is_trusted("https://custom.example.com"));
-        assert!(store.is_trusted("https://custom.example.com/"));
-
-        let reloaded = TrustStore::load();
-        assert!(reloaded.is_trusted("https://custom.example.com"));
-
-        set_test_config_dir(None);
-    }
-
-    #[test]
-    fn test_ensure_registry_trusted_official() {
-        assert!(
-            ensure_registry_trusted(
-                "https://raw.githubusercontent.com/infinitedim/justui/v0.15.0/registry",
-                false
-            )
-            .is_ok()
-        );
-    }
-
-    #[test]
-    fn test_ensure_registry_trusted_non_interactive_fails() {
-        let _lock = crate::utils::lock_test_mutex();
-        set_trust_registry_flag(false);
-        let temp_dir = tempfile::tempdir().unwrap();
-        set_test_config_dir(Some(temp_dir.path().to_path_buf()));
-
-        let res = ensure_registry_trusted("https://untrusted.registry.io", false);
-        assert!(res.is_err());
-        assert!(
-            res.unwrap_err()
-                .downcast_ref::<crate::errors::CliError>()
-                .is_some()
-        );
-
-        let res_trusted = ensure_registry_trusted("https://untrusted.registry.io", true);
-        assert!(res_trusted.is_ok());
-
-        set_test_config_dir(None);
-    }
-}
+#[path = "trust_store_tests.rs"]
+mod tests;

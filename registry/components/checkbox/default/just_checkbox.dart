@@ -1,13 +1,12 @@
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
+import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
 import '../../theme/preset_tokens.dart';
 import '../shared/_shared_focus_indicator.dart';
-import '../shared/_shared_pressable.dart';
 import 'just_checkbox_style.dart';
 import 'just_checkbox_theme.dart';
 
@@ -22,7 +21,7 @@ import 'just_checkbox_theme.dart';
 class const JustCheckbox({
   super.key,
 
-  /// * `null` — Indeterminate (e.g. parent status)
+  /// * `null` -- Indeterminate (e.g. parent status)
   required final bool? value,
 
   /// If null, the checkbox is disabled.
@@ -54,6 +53,13 @@ class _JustCheckboxState extends State<JustCheckbox>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late FocusNode _focusNode;
+  final ValueNotifier<bool> _isHovered = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isPressed = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isFocusVisible = ValueNotifier<bool>(false);
+  late final Listenable _statesListenable;
+  bool? _themeEnableHaptic;
+
+  bool get _isInteractive => !widget.isDisabled && widget.onChanged != null;
 
   @override
   void initState() {
@@ -63,17 +69,42 @@ class _JustCheckboxState extends State<JustCheckbox>
       duration: JustDuration.fast,
       value: widget.value != false ? 1.0 : 0.0,
     );
-
+    _statesListenable = .merge(<Listenable?>[
+      _isHovered,
+      _isPressed,
+      _isFocusVisible,
+    ]);
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
     _initFocusNode();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = context.justMotion.fast;
+    _themeEnableHaptic = context
+        .justThemeExtension<JustCheckboxTheme>()
+        ?.enableHaptic;
+  }
+
   void _initFocusNode() {
-    _focusNode = widget.focusNode ?? FocusNode();
-    _focusNode.onKeyEvent = _handleKeyEvent;
+    _focusNode = widget.focusNode ?? FocusNode(canRequestFocus: _isInteractive);
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() => _updateFocusVisible();
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) =>
+      _updateFocusVisible();
+
+  void _updateFocusVisible() {
+    _isFocusVisible.value =
+        _focusNode.hasFocus &&
+        FocusManager.instance.highlightMode == .traditional;
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyDownEvent && !widget.isDisabled) {
+    if (event is KeyDownEvent && _isInteractive) {
       if (event.logicalKey == .space || event.logicalKey == .enter) {
         _handleToggle();
         return .handled;
@@ -86,11 +117,14 @@ class _JustCheckboxState extends State<JustCheckbox>
   void didUpdateWidget(JustCheckbox oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.focusNode != oldWidget.focusNode) {
-      _focusNode.onKeyEvent = null;
+      _focusNode.removeListener(_onFocusChanged);
       if (oldWidget.focusNode == null) {
         _focusNode.dispose();
       }
       _initFocusNode();
+      _updateFocusVisible();
+    } else if (widget.focusNode == null) {
+      _focusNode.canRequestFocus = _isInteractive;
     }
     if (widget.value != oldWidget.value) {
       if (widget.value != false) {
@@ -103,26 +137,25 @@ class _JustCheckboxState extends State<JustCheckbox>
 
   @override
   void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    _focusNode.removeListener(_onFocusChanged);
     _controller.dispose();
-    _focusNode.onKeyEvent = null;
     if (widget.focusNode == null) {
       _focusNode.dispose();
     }
+    _isHovered.dispose();
+    _isPressed.dispose();
+    _isFocusVisible.dispose();
     super.dispose();
   }
 
   void _handleToggle() {
-    if (widget.isDisabled || widget.onChanged == null) return;
+    if (!_isInteractive) return;
 
-    final JustCheckboxTheme? checkboxTheme = Theme.of(context)
-        .extension<JustCheckboxTheme>();
     final bool finalEnableHaptic =
         widget.enableHaptic ??
-        checkboxTheme?.enableHaptic ??
-        JustThemeProvider.read(context)
-            .theme
-            .presetTokens
-            .selectionHapticDefault;
+        _themeEnableHaptic ??
+        context.readTheme().presetTokens.selectionHapticDefault;
 
     if (finalEnableHaptic) {
       HapticFeedback.selectionClick();
@@ -138,25 +171,18 @@ class _JustCheckboxState extends State<JustCheckbox>
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustCheckboxTheme? checkboxTheme = Theme.of(context)
-        .extension<JustCheckboxTheme>();
+    final JustCheckboxTheme? checkboxTheme = context
+        .justThemeExtension<JustCheckboxTheme>();
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustRadiusScheme radius = customTheme.radius;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justMotion;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
-    final bool isInteractive = !widget.isDisabled && widget.onChanged != null;
+    final bool isInteractive = _isInteractive;
 
     // Resolve sizing values
     double boxSize;
@@ -183,157 +209,214 @@ class _JustCheckboxState extends State<JustCheckbox>
 
     // Resolve theme styles
     final JustCheckboxStyle? themeStyle = checkboxTheme?.style;
-    final bool hasBorderPreset = customTheme.presetTokens.showsDefaultBorder;
     final Color resolvedActiveColor =
-        widget.style?.activeColor ??
-        themeStyle?.activeColor ??
-        (hasBorderPreset ? colors.warning : colors.borderFocus);
+        widget.style?.activeColor ?? themeStyle?.activeColor ?? colors.inverse;
     final Color resolvedCheckColor =
-        widget.style?.checkColor ??
-        themeStyle?.checkColor ??
-        (hasBorderPreset ? colors.textPrimary : colors.textInverse);
+        widget.style?.checkColor ?? themeStyle?.checkColor ?? colors.onInverse;
     final Color resolvedBorderColor =
         widget.style?.borderColor ??
         themeStyle?.borderColor ??
-        colors.borderDefault;
+        presetTokens.resolveControlBorderColor(colors);
     final BorderRadius resolvedRadius =
         widget.style?.borderRadius ??
         themeStyle?.borderRadius ??
-        (hasBorderPreset ? .zero : .all(radius.xs));
+        presetTokens.resolveBorderRadius(radius);
     final TextStyle resolvedTextStyle =
         widget.style?.textStyle ??
         themeStyle?.textStyle ??
         textStyle.copyWith(color: colors.textPrimary);
 
-    return Semantics(
-      checked: widget.value == true,
-      mixed: widget.value == null,
-      enabled: isInteractive,
-      label: 'Checkbox',
-      child: JustPressable(
+    final List<BoxShadow>? customShadows =
+        widget.style?.shadows ?? themeStyle?.shadows;
+    final List<BoxShadow> uncheckedShadows = customShadows ?? shadows.xs;
+    final List<BoxShadow> checkedShadows =
+        widget.style?.activeShadows ??
+        themeStyle?.activeShadows ??
+        customShadows ??
+        (presetTokens.selectedDropsShadow ? const <BoxShadow>[] : shadows.xs);
+
+    return MergeSemantics(
+      child: Semantics(
+        checked: widget.value == true,
+        mixed: widget.value == null,
         enabled: isInteractive,
-        onTap: _handleToggle,
-        focusNode: _focusNode,
-        builder: (BuildContext context, JustInteractionState state) {
-          return Opacity(
-            opacity: widget.isDisabled ? 0.5 : 1.0,
-            child: Row(
-              mainAxisSize: .min,
-              crossAxisAlignment: .center,
-              children: <Widget>[
-                // Accessibility target constraint (minimum 48x48 touch target)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 48.0,
-                    minHeight: 48.0,
-                  ),
-                  child: Center(
-                    widthFactor: 1.0,
-                    heightFactor: 1.0,
-                    child: RepaintBoundary(
-                      child: FocusIndicator(
-                        isFocused: state.isFocusVisible,
-                        borderRadius: resolvedRadius,
-                        child: AnimatedBuilder(
-                          animation: _controller,
-                          builder: (BuildContext context, Widget? child) {
-                            final double progress = _controller.value;
-                            final bool isIndeterminate = widget.value == null;
-                            final bool hasBorder =
-                                customTheme.presetTokens.showsDefaultBorder;
-
-                            // Interpolate colors based on checked/indeterminate progress
-                            final Color currentBg = .lerp(
-                              const Color(0x00000000),
-                              resolvedActiveColor,
-                              progress,
-                            )!;
-
-                            final Color currentBorder = hasBorder
-                                ? colors.textPrimary
-                                : (state.isHovered
-                                      ? colors.textSecondary
-                                      : .lerp(
-                                          resolvedBorderColor,
-                                          resolvedActiveColor,
-                                          progress,
-                                        )!);
-
-                            final List<BoxShadow>? customShadows =
-                                progress > 0.5
-                                ? (widget.style?.activeShadows ??
-                                      themeStyle?.activeShadows ??
-                                      widget.style?.shadows ??
-                                      themeStyle?.shadows)
-                                : (widget.style?.shadows ??
-                                      themeStyle?.shadows);
-
-                            final List<BoxShadow> currentShadows =
-                                customShadows ??
-                                (hasBorder
-                                    ? customTheme.presetTokens.resolveShadow(
-                                        customTheme.shadows,
-                                        JustShadowLevel.sm,
-                                        isPressed: state.isPressed,
-                                      )
-                                    : const <BoxShadow>[]);
-
-                            final Container checkboxBox = Container(
-                              width: boxSize,
-                              height: boxSize,
-                              decoration: BoxDecoration(
-                                color: currentBg,
-                                borderRadius: resolvedRadius,
-                                border: .all(
-                                  color: currentBorder,
-                                  width: hasBorder
-                                      ? customTheme.presetTokens.borderWidth
-                                      : 1.5,
-                                ),
-                                boxShadow: currentShadows.isNotEmpty
-                                    ? currentShadows
-                                    : null,
+        label: widget.label == null ? 'Checkbox' : null,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _handleKeyEvent,
+          child: ExcludeFocus(
+            excluding: !isInteractive && widget.focusNode == null,
+            child: Focus.withExternalFocusNode(
+              focusNode: _focusNode,
+              child: MouseRegion(
+                onEnter: (_) {
+                  if (isInteractive) _isHovered.value = true;
+                },
+                onExit: (_) {
+                  _isHovered.value = false;
+                  _isPressed.value = false;
+                },
+                cursor: isInteractive
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                child: GestureDetector(
+                  onTapDown: (_) {
+                    if (isInteractive) _isPressed.value = true;
+                  },
+                  onTapUp: (_) => _isPressed.value = false,
+                  onTapCancel: () => _isPressed.value = false,
+                  onTap: isInteractive ? _handleToggle : null,
+                  child: AnimatedBuilder(
+                    animation: _statesListenable,
+                    builder: (BuildContext context, _) {
+                      final bool isHovered = isInteractive && _isHovered.value;
+                      final bool isPressed = isInteractive && _isPressed.value;
+                      final bool isFocusVisible =
+                          isInteractive && _isFocusVisible.value;
+                      final List<BoxShadow> pressedUnchecked = presetTokens
+                          .resolvePressedShadows(
+                            uncheckedShadows,
+                            isPressed: isPressed,
+                          );
+                      final List<BoxShadow> pressedChecked = presetTokens
+                          .resolvePressedShadows(
+                            checkedShadows,
+                            isPressed: isPressed,
+                          );
+                      return Opacity(
+                        opacity: isInteractive ? 1.0 : 0.5,
+                        child: Row(
+                          mainAxisSize: .min,
+                          crossAxisAlignment: .center,
+                          children: <Widget>[
+                            // Accessibility target constraint (minimum 48x48 touch target)
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 48.0,
+                                minHeight: 48.0,
                               ),
-                              child: isIndeterminate
-                                  ? CustomPaint(
-                                      painter: _IndeterminatePainter(
-                                        progress: progress,
-                                        color: resolvedCheckColor,
-                                        strokeWidth: strokeWidth,
-                                      ),
-                                    )
-                                  : CustomPaint(
-                                      painter: _CheckmarkPainter(
-                                        progress: progress,
-                                        color: resolvedCheckColor,
-                                        strokeWidth: strokeWidth,
-                                      ),
-                                    ),
-                            );
+                              child: Center(
+                                widthFactor: 1.0,
+                                heightFactor: 1.0,
+                                child: RepaintBoundary(
+                                  child: FocusIndicator(
+                                    isFocused: isFocusVisible,
+                                    borderRadius: resolvedRadius,
+                                    child: AnimatedBuilder(
+                                      animation: _controller,
+                                      builder:
+                                          (
+                                            BuildContext context,
+                                            Widget? child,
+                                          ) {
+                                            final double progress =
+                                                _controller.value;
+                                            final bool isIndeterminate =
+                                                widget.value == null;
 
-                            return customTheme.presetTokens.buildPressEffect(
-                              isPressed: state.isPressed,
-                              animations: customTheme.animations,
-                              customOffset: const Offset(1.0, 1.0),
-                              child: checkboxBox,
-                            );
-                          },
+                                            // Interpolate colors based on checked/indeterminate progress
+                                            final Color currentBg = .lerp(
+                                              const Color(0x00000000),
+                                              resolvedActiveColor,
+                                              progress,
+                                            )!;
+
+                                            final Color currentBorder =
+                                                progress > 0.5
+                                                ? resolvedActiveColor
+                                                : (isHovered
+                                                      ? colors.textPrimary
+                                                      : .lerp(
+                                                          resolvedBorderColor,
+                                                          resolvedActiveColor,
+                                                          progress,
+                                                        )!);
+
+                                            final bool active = progress > 0.5;
+                                            final List<BoxShadow> baseShadows =
+                                                active
+                                                ? checkedShadows
+                                                : uncheckedShadows;
+                                            final List<BoxShadow>
+                                            currentShadows = active
+                                                ? pressedChecked
+                                                : pressedUnchecked;
+
+                                            final Container
+                                            checkboxBox = Container(
+                                              width: boxSize,
+                                              height: boxSize,
+                                              decoration: BoxDecoration(
+                                                color: currentBg,
+                                                borderRadius: resolvedRadius,
+                                                border: .all(
+                                                  color: currentBorder,
+                                                  width: presetTokens
+                                                      .containerBorderWidth,
+                                                ),
+                                                boxShadow:
+                                                    currentShadows.isNotEmpty
+                                                    ? currentShadows
+                                                    : null,
+                                              ),
+                                              child: isIndeterminate
+                                                  ? CustomPaint(
+                                                      painter:
+                                                          _IndeterminatePainter(
+                                                            progress: progress,
+                                                            color:
+                                                                resolvedCheckColor,
+                                                            strokeWidth:
+                                                                strokeWidth,
+                                                          ),
+                                                    )
+                                                  : CustomPaint(
+                                                      painter: _CheckmarkPainter(
+                                                        progress: progress,
+                                                        color:
+                                                            resolvedCheckColor,
+                                                        strokeWidth:
+                                                            strokeWidth,
+                                                      ),
+                                                    ),
+                                            );
+
+                                            return presetTokens
+                                                .buildPressEffect(
+                                                  isPressed: isPressed,
+                                                  animations: animations,
+                                                  customOffset:
+                                                      baseShadows.isEmpty
+                                                      ? .zero
+                                                      : baseShadows.last.offset,
+                                                  child: checkboxBox,
+                                                );
+                                          },
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (widget.label != null) ...<Widget>[
+                              SizedBox(width: spacing.sm),
+                              Flexible(
+                                child: DefaultTextStyle(
+                                  style: resolvedTextStyle,
+                                  child: widget.label!,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
-                if (widget.label != null) ...<Widget>[
-                  SizedBox(width: spacing.sm),
-                  DefaultTextStyle(
-                    style: resolvedTextStyle,
-                    child: widget.label!,
-                  ),
-                ],
-              ],
+              ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
@@ -355,9 +438,24 @@ class const _CheckmarkPainter({
       ..strokeCap = .round
       ..strokeJoin = .round;
 
-    final Offset start = Offset(size.width * 0.26, size.height * 0.50);
-    final Offset pivot = Offset(size.width * 0.44, size.height * 0.68);
-    final Offset end = Offset(size.width * 0.74, size.height * 0.32);
+    final double halfStroke = strokeWidth / 2.0;
+    Offset clampPoint(double fx, double fy) {
+      final double rawX = size.width * fx;
+      final double rawY = size.height * fy;
+      if (size.width <= strokeWidth || size.height <= strokeWidth) {
+        return Offset(rawX, rawY);
+      }
+      return Offset(
+        rawX.clamp(halfStroke, size.width - halfStroke),
+        rawY.clamp(halfStroke, size.height - halfStroke),
+      );
+    }
+
+    // Container already insets CustomPaint by borderWidth on each side, so
+    // scale across the inner box while keeping stroke caps clear of the border.
+    final Offset start = clampPoint(0.18, 0.50);
+    final Offset pivot = clampPoint(0.42, 0.74);
+    final Offset end = clampPoint(0.82, 0.26);
 
     final Path path = Path();
     path.moveTo(start.dx, start.dy);

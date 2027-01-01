@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
@@ -42,6 +44,14 @@ void main() {
       );
       expect(
         JustDuration.scaleForDistance(
+          300.0,
+          min: JustDuration.fast,
+          max: JustDuration.slow,
+        ),
+        equals(const Duration(milliseconds: 200)),
+      );
+      expect(
+        JustDuration.scaleForDistance(
           600.0,
           min: JustDuration.fast,
           max: JustDuration.slow,
@@ -53,6 +63,85 @@ void main() {
           2000.0,
           min: JustDuration.fast,
           max: JustDuration.slow,
+        ),
+        equals(JustDuration.slow),
+      );
+    });
+
+    test('JustDuration.scaleForDistance handles non-finite inputs, invalid speeds, and inverted bounds', () {
+      expect(
+        JustDuration.scaleForDistance(double.nan),
+        equals(JustDuration.fast),
+      );
+      expect(
+        JustDuration.scaleForDistance(double.negativeInfinity),
+        equals(JustDuration.fast),
+      );
+      expect(
+        JustDuration.scaleForDistance(double.infinity),
+        equals(JustDuration.slow),
+      );
+      expect(
+        JustDuration.scaleForDistance(
+          double.infinity,
+          speedPixelsPerMs: double.infinity,
+        ),
+        equals(JustDuration.slow),
+      );
+      expect(
+        JustDuration.scaleForDistance(double.nan, speedPixelsPerMs: 0),
+        equals(JustDuration.fast),
+      );
+      expect(
+        JustDuration.scaleForDistance(300.0, speedPixelsPerMs: 0),
+        equals(JustDuration.slow),
+      );
+      expect(
+        JustDuration.scaleForDistance(300.0, speedPixelsPerMs: -1.5),
+        equals(JustDuration.slow),
+      );
+      expect(
+        JustDuration.scaleForDistance(300.0, speedPixelsPerMs: double.nan),
+        equals(JustDuration.slow),
+      );
+      expect(
+        JustDuration.scaleForDistance(
+          300.0,
+          speedPixelsPerMs: double.negativeInfinity,
+        ),
+        equals(JustDuration.slow),
+      );
+      expect(
+        JustDuration.scaleForDistance(300.0, speedPixelsPerMs: double.infinity),
+        equals(JustDuration.fast),
+      );
+      expect(
+        JustDuration.scaleForDistance(1e308, speedPixelsPerMs: 1e-10),
+        equals(JustDuration.slow),
+      );
+
+      // Inverted bounds (min > max) are swapped safely.
+      expect(
+        JustDuration.scaleForDistance(
+          0.0,
+          min: JustDuration.slow,
+          max: JustDuration.fast,
+        ),
+        equals(JustDuration.fast),
+      );
+      expect(
+        JustDuration.scaleForDistance(
+          300.0,
+          min: JustDuration.slow,
+          max: JustDuration.fast,
+        ),
+        equals(const Duration(milliseconds: 200)),
+      );
+      expect(
+        JustDuration.scaleForDistance(
+          2000.0,
+          min: JustDuration.slow,
+          max: JustDuration.fast,
         ),
         equals(JustDuration.slow),
       );
@@ -167,6 +256,127 @@ void main() {
           ),
         ),
       );
+    });
+
+    test(
+      'compact, neobrutalism, and reduced profiles expose expected values',
+      () {
+        const JustMotionProfile compact = JustMotionProfile.compact;
+        expect(compact.instant, equals(JustDuration.instant));
+        expect(compact.fast, equals(const Duration(milliseconds: 100)));
+        expect(compact.normal, equals(const Duration(milliseconds: 180)));
+        expect(compact.slow, equals(const Duration(milliseconds: 300)));
+        expect(compact.slower, equals(const Duration(milliseconds: 450)));
+        expect(compact.defaultCurve, equals(Curves.easeOutQuad));
+        expect(compact.enter, equals(Curves.easeOutCubic));
+        expect(compact.exit, equals(Curves.easeInCubic));
+        expect(compact.spring, equals(Curves.easeOutBack));
+        expect(compact.sharp, equals(JustCurves.sharp));
+        expect(compact.springPhysics, equals(JustSpring.snappy));
+
+        const JustMotionProfile neo = JustMotionProfile.neobrutalism;
+        expect(neo.instant, equals(const Duration(milliseconds: 40)));
+        expect(neo.fast, equals(const Duration(milliseconds: 100)));
+        expect(neo.normal, equals(const Duration(milliseconds: 150)));
+        expect(neo.slow, equals(const Duration(milliseconds: 250)));
+        expect(neo.slower, equals(const Duration(milliseconds: 400)));
+        expect(neo.defaultCurve, equals(Curves.linear));
+        expect(neo.enter, equals(Curves.easeOutQuad));
+        expect(neo.exit, equals(Curves.easeInQuad));
+        expect(neo.spring, equals(Curves.easeOutBack));
+        expect(neo.sharp, equals(Curves.linear));
+        expect(
+          neo.springPhysics,
+          equals(
+            const SpringDescription(mass: 0.5, stiffness: 600, damping: 40),
+          ),
+        );
+
+        const JustMotionProfile reduced = JustMotionProfile.reduced;
+        expect(reduced.defaultCurve, equals(Curves.linear));
+        expect(reduced.enter, equals(Curves.linear));
+        expect(reduced.exit, equals(Curves.linear));
+        expect(reduced.spring, equals(Curves.linear));
+        expect(reduced.sharp, equals(Curves.linear));
+
+        final SpringDescription physics = reduced.springPhysics;
+        final double criticalDamping =
+            2.0 * math.sqrt(physics.stiffness * physics.mass);
+        final double dampingRatio = physics.damping / criticalDamping;
+        expect(dampingRatio, greaterThanOrEqualTo(1.0));
+        expect(dampingRatio, closeTo(1.0, 0.001));
+      },
+    );
+
+    test('JustMotionProfile copyWith, lerp, and toString work as expected', () {
+      const JustMotionProfile std = JustMotionProfile.standard;
+      const JustMotionProfile red = JustMotionProfile.reduced;
+
+      expect(std.copyWith(), equals(std));
+      final JustMotionProfile copied = std.copyWith(
+        fast: const Duration(milliseconds: 120),
+        defaultCurve: Curves.easeInOut,
+        springPhysics: JustSpring.smooth,
+      );
+      expect(copied.fast, equals(const Duration(milliseconds: 120)));
+      expect(copied.normal, equals(std.normal));
+      expect(copied.defaultCurve, equals(Curves.easeInOut));
+      expect(copied.springPhysics, equals(JustSpring.smooth));
+
+      expect(JustMotionProfile.lerp(std, red, 0.0), equals(std));
+      expect(JustMotionProfile.lerp(std, red, -0.5), equals(std));
+      expect(JustMotionProfile.lerp(std, red, double.nan), equals(std));
+      expect(JustMotionProfile.lerp(std, red, 1.0), equals(red));
+      expect(JustMotionProfile.lerp(std, red, 1.5), equals(red));
+
+      final JustMotionProfile quarter = JustMotionProfile.lerp(std, red, 0.25);
+      expect(quarter.defaultCurve, equals(std.defaultCurve));
+      expect(quarter.fast, equals(const Duration(microseconds: 112500)));
+
+      final JustMotionProfile half = JustMotionProfile.lerp(std, red, 0.5);
+      expect(half.instant, equals(const Duration(milliseconds: 25)));
+      expect(half.fast, equals(const Duration(milliseconds: 75)));
+      expect(half.normal, equals(const Duration(milliseconds: 125)));
+      expect(half.slow, equals(const Duration(milliseconds: 200)));
+      expect(half.slower, equals(const Duration(milliseconds: 300)));
+      expect(half.defaultCurve, equals(red.defaultCurve));
+      expect(half.enter, equals(red.enter));
+      expect(half.exit, equals(red.exit));
+      expect(half.spring, equals(red.spring));
+      expect(half.sharp, equals(red.sharp));
+      expect(
+        half.springPhysics.mass,
+        closeTo((std.springPhysics.mass + red.springPhysics.mass) / 2, 1e-9),
+      );
+      expect(
+        half.springPhysics.stiffness,
+        closeTo(
+          (std.springPhysics.stiffness + red.springPhysics.stiffness) / 2,
+          1e-9,
+        ),
+      );
+      expect(
+        half.springPhysics.damping,
+        closeTo(
+          (std.springPhysics.damping + red.springPhysics.damping) / 2,
+          1e-9,
+        ),
+      );
+
+      // Value equality holds across freshly allocated SpringDescription instances.
+      final JustMotionProfile halfAgain = JustMotionProfile.lerp(std, red, 0.5);
+      expect(half, equals(halfAgain));
+      expect(half.hashCode, equals(halfAgain.hashCode));
+      expect(JustMotionProfile.lerp(std, std, 0.5), equals(std));
+      expect(
+        JustMotionProfile.lerp(std, std, 0.5).hashCode,
+        equals(std.hashCode),
+      );
+
+      final String text = std.toString();
+      expect(text, contains('JustMotionProfile('));
+      expect(text, contains('instant: ${std.instant}'));
+      expect(text, contains('springPhysics: ${std.springPhysics}'));
     });
   });
 }

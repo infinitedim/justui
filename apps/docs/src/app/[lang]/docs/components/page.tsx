@@ -4,10 +4,15 @@ import { PartsIndex } from '@/components/organisms/parts-index';
 import { SiteFooter } from '@/components/organisms/site-footer';
 import { SiteNav } from '@/components/organisms/site-nav';
 import { InkPaperPage } from '@/components/templates/ink-paper-page';
-import { getComponentsPageDictionary } from '@/lib/components-page-translations';
-import { formatMessage } from '@/lib/format-message';
-import { isLocale, localeStaticParams, localizedHref } from '@/lib/i18n';
-import { PART_COUNT } from '@/lib/parts';
+import { getComponentsPageDictionary } from '@/lib/helpers/components-page-translations';
+import { formatMessage } from '@/lib/helpers/format-message';
+import {
+  buildLocaleHrefs,
+  isLocale,
+  localeAlternates,
+  localeStaticParams,
+} from '@/lib/helpers/i18n';
+import { PART_COUNT } from '@/lib/constants/parts';
 
 const PATH = '/docs/components';
 
@@ -28,7 +33,7 @@ export async function generateMetadata({
     description,
     alternates: {
       canonical: `/${lang}${PATH}`,
-      languages: { en: `/en${PATH}`, id: `/id${PATH}` },
+      languages: localeAlternates(PATH),
     },
     openGraph: {
       title: `${t.metaTitle} | JustUI`,
@@ -50,10 +55,7 @@ export default async function ComponentsPage({
 }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const localeHrefs = {
-    en: localizedHref('en', PATH),
-    id: localizedHref('id', PATH),
-  };
+  const localeHrefs = buildLocaleHrefs(PATH);
   return (
     <InkPaperPage
       nav={<SiteNav lang={lang} localeHrefs={localeHrefs} />}

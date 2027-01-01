@@ -3,13 +3,23 @@ title: Input
 description: Advanced text input field supporting floating labels, FormField cloning with validation, and OTP digit segmentation.
 ---
 
-# Input
+## Add to your project
 
-The `JustInput` component is a high-performance text input element designed without wrapping the standard Material `TextField`. It directly interacts with Flutter's `EditableText` to minimize rendering overhead and maintain design system visual integrity.
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
 
----
+```bash
+justui add input
+```
+
+## Playground
+
+Edit the initial value and try input validation in the preview.
+
+<ComponentPlayground slug="input" lang="en" />
 
 ## Description
+
+The `JustInput` component is a high-performance text input element designed without wrapping the standard Material `TextField`. It directly interacts with Flutter's `EditableText` to minimize rendering overhead and maintain design system visual integrity.
 
 - **`JustInput`**: A basic text input field with support for floating labels, prefix/suffix icons, helper text, error text, success text, and an instant clear button.
 - **`JustFormInput`**: A wrapper variant of `JustInput` integrated with Flutter's `Form` system for input value validation needs.
@@ -24,14 +34,14 @@ The `JustInput` component is a high-performance text input element designed with
 Basic usage example of `JustInput` for standard text entry:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/input/just_input.dart';
 
 Widget buildBasicInput(BuildContext context) {
   return JustInput(
     label: 'Email Address',
     hint: 'name@domain.com',
-    keyboardType: TextInputType.emailAddress,
+    keyboardType: .emailAddress,
     onChanged: (value) => print('Email: $value'),
   );
 }
@@ -42,8 +52,11 @@ Widget buildBasicInput(BuildContext context) {
 Advanced usage example for a password input with form validation, and a separate OTP field:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Divider;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/input/just_input.dart';
 
 class InputAdvancedScreen extends StatefulWidget {
   const InputAdvancedScreen({super.key});
@@ -73,7 +86,7 @@ class _InputAdvancedScreenState extends State<InputAdvancedScreen> {
           JustFormInput(
             label: 'Password',
             hint: 'Enter at least 8 characters',
-            obscureText: true,
+            variant: .password,
             controller: _passwordController,
             validator: (val) {
               if (val == null || val.length < 8) {

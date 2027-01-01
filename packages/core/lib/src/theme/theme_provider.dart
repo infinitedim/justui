@@ -234,7 +234,13 @@ class JustThemeProviderState extends State<JustThemeProvider>
 
   /// Toggles between light and dark themes.
   void toggleTheme() {
-    setThemeMode(_themeMode == .light ? .dark : .light);
+    final bool isCurrentlyDark = switch (_themeMode) {
+      .dark => true,
+      .light => false,
+      .system =>
+        WidgetsBinding.instance.platformDispatcher.platformBrightness == .dark,
+    };
+    setThemeMode(isCurrentlyDark ? .light : .dark);
   }
 
   /// Replaces the active light/dark themes dynamically.
@@ -347,7 +353,7 @@ extension JustThemeContext on BuildContext {
       JustThemeProvider.of(
         this,
         aspect: JustThemeAspect.colors,
-      ).theme.colors.background.computeLuminance() <
+      ).theme.colors.canvas.computeLuminance() <
       0.5;
 
   /// Reads the active theme configuration without registering a rebuild dependency.

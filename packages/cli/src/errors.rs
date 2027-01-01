@@ -52,7 +52,7 @@ pub enum ConfigError {
     #[error("failed to parse configuration file '{path}': {source}")]
     Yaml {
         path: String,
-        source: serde_saphyr::Error,
+        source: Box<serde_saphyr::Error>,
     },
 
     /// Unsupported configuration version.
@@ -82,6 +82,10 @@ pub enum RegistryError {
     /// Failed to parse registry index JSON.
     #[error("failed to parse registry index: {0}")]
     Json(#[from] serde_json::Error),
+
+    /// A successful registry lookup did not contain the requested component.
+    #[error("component \"{0}\" not found in registry")]
+    ComponentNotFound(String),
 
     /// Local registry file not found.
     #[error("registry file not found at: {0}")]
@@ -114,53 +118,104 @@ pub enum RegistryError {
 /// - 130: cancelled by user
 #[must_use]
 pub fn exit_code_for_error(err: &anyhow::Error) -> i32 {
-    if let Some(cli_err) = err.downcast_ref::<CliError>() {
-        return match cli_err {
-            CliError::Usage(_) => 2,
-            CliError::Network(_) => 3,
-            CliError::Integrity { .. } => 4,
-            CliError::Conflict { .. } => 5,
-            CliError::Cancelled => 130,
-        };
+    if let Some(code) = typed_exit_code(err) {
+        return code;
     }
 
-    if let Some(reg_err) = err.downcast_ref::<RegistryError>() {
-        return match reg_err {
-            RegistryError::Unreachable(_)
-            | RegistryError::Http { .. }
-            | RegistryError::HttpStatus { .. } => 3,
-            RegistryError::SignatureVerification(_) | RegistryError::IntegrityFailure { .. } => 4,
-            RegistryError::Json(_) | RegistryError::FileNotFound(_) | RegistryError::Io(_) => 1,
-        };
+    // Do not run substring heuristics over raw IO errors whose paths may contain
+    // words like "conflict", "offline", or "cancelled".
+    if err
+        .chain()
+        .any(|cause| cause.downcast_ref::<std::io::Error>().is_some())
+    {
+        return 1;
     }
 
-    // Inspect error text or causes for known categories
-    let err_msg = format!("{err:#}");
-    if err_msg.contains("offline")
-        || err_msg.contains("unreachable")
-        || err_msg.contains("Failed to fetch from registry")
-        || err_msg.contains("Network requests disabled")
+    let lower = format!("{err:#}").to_ascii_lowercase();
+    if lower.contains("network requests disabled")
+        || lower.contains("justui_offline")
+        || lower.contains("registry unreachable")
+        || lower.contains("failed to fetch from registry")
     {
         return 3;
     }
 
-    if err_msg.contains("checksum")
-        || err_msg.contains("integrity")
-        || err_msg.contains("Signature")
-        || err_msg.contains("signature")
+    if lower.contains("checksum mismatch")
+        || lower.contains("integrity check failed")
+        || lower.contains("integrity verification failed")
+        || lower.contains("signature verification failed")
+        || lower.contains("missing cryptographic signature")
+        || lower.contains("invalid hex in registry signature")
+        || lower.contains("invalid ed25519 signature")
+        || lower.contains("tampered with")
     {
         return 4;
     }
 
-    if err_msg.contains("Conflict") || err_msg.contains("conflict") {
+    if lower.contains("file conflict")
+        || lower.contains("conflict detected")
+        || lower.contains("unresolved conflict")
+    {
         return 5;
     }
 
-    if err_msg.contains("cancelled") || err_msg.contains("canceled") {
+    if lower.contains("operation cancelled")
+        || lower.contains("operation canceled")
+        || lower.contains("cancelled by user")
+        || lower.contains("canceled by user")
+        || lower.contains("interrupted by user")
+    {
         return 130;
     }
 
     1
+}
+
+fn typed_exit_code(err: &anyhow::Error) -> Option<i32> {
+    for cause in err.chain() {
+        if let Some(cli_err) = cause.downcast_ref::<CliError>() {
+            return Some(match cli_err {
+                CliError::Usage(_) => 2,
+                CliError::Network(_) => 3,
+                CliError::Integrity { .. } => 4,
+                CliError::Conflict { .. } => 5,
+                CliError::Cancelled => 130,
+            });
+        }
+
+        if let Some(reg_err) = cause.downcast_ref::<RegistryError>() {
+            return Some(match reg_err {
+                RegistryError::Unreachable(_)
+                | RegistryError::Http { .. }
+                | RegistryError::HttpStatus { .. } => 3,
+                RegistryError::SignatureVerification(_)
+                | RegistryError::IntegrityFailure { .. } => 4,
+                RegistryError::Json(_)
+                | RegistryError::ComponentNotFound(_)
+                | RegistryError::FileNotFound(_)
+                | RegistryError::Io(_) => 1,
+            });
+        }
+
+        if cause
+            .downcast_ref::<crate::utils::http_client::HttpClientError>()
+            .is_some()
+        {
+            return Some(3);
+        }
+
+        if cause.downcast_ref::<ConfigError>().is_some()
+            || cause
+                .downcast_ref::<crate::utils::path_guard::PathGuardError>()
+                .is_some()
+            || cause
+                .downcast_ref::<crate::utils::theme_editor::ThemeEditorError>()
+                .is_some()
+        {
+            return Some(1);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -213,7 +268,51 @@ mod tests {
         let checksum_err = anyhow::anyhow!("checksum mismatch in file");
         assert_eq!(exit_code_for_error(&checksum_err), 4);
 
+        let capital_checksum_err =
+            anyhow::anyhow!("Security check failed: Checksum mismatch for downloaded file");
+        assert_eq!(exit_code_for_error(&capital_checksum_err), 4);
+
+        let wrapped_integrity = anyhow::Error::new(CliError::Integrity {
+            target: "a.dart".to_string(),
+            expected: "0".to_string(),
+            actual: "1".to_string(),
+        })
+        .context("outer context");
+        assert_eq!(exit_code_for_error(&wrapped_integrity), 4);
+
         let generic_err = anyhow::anyhow!("some random unexpected failure");
         assert_eq!(exit_code_for_error(&generic_err), 1);
+    }
+
+    #[test]
+    fn test_exit_code_typed_module_errors_and_io_path_words() {
+        let http_err = anyhow::Error::new(
+            crate::utils::http_client::HttpClientError::InsecureHttp("http://evil.com".to_string()),
+        );
+        assert_eq!(exit_code_for_error(&http_err), 3);
+
+        let cfg_err = anyhow::Error::new(ConfigError::UnsupportedVersion {
+            found: 2,
+            max_supported: 1,
+        });
+        assert_eq!(exit_code_for_error(&cfg_err), 1);
+
+        let path_err = anyhow::Error::new(crate::utils::path_guard::PathGuardError::PathEscape(
+            "../x".to_string(),
+        ));
+        assert_eq!(exit_code_for_error(&path_err), 1);
+
+        let theme_err = anyhow::Error::new(
+            crate::utils::theme_editor::ThemeEditorError::InvalidPreset("Bad".to_string()),
+        );
+        assert_eq!(exit_code_for_error(&theme_err), 1);
+
+        // IO errors with words like conflict/offline/cancelled in paths must stay exit code 1.
+        let io_err = anyhow::Error::new(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "/tmp/conflict/offline/cancelled/checksum.dart",
+        ))
+        .context("reading file");
+        assert_eq!(exit_code_for_error(&io_err), 1);
     }
 }

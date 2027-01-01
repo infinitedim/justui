@@ -1,13 +1,14 @@
-import 'package:flutter/material.dart' show Theme;
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/src/theme/theme_data.dart';
 import 'package:just_ui_tokens/just_ui_tokens.dart';
 
+import '../../theme/theme_data_material.dart';
 import '../../theme/theme_provider.dart';
 import '../../theme/preset_tokens.dart';
 import '../shared/_shared_focus_indicator.dart';
-import '../shared/_shared_pressable.dart';
 import 'just_switch_style.dart';
 import 'just_switch_theme.dart';
 
@@ -62,7 +63,14 @@ class _JustSwitchState extends State<JustSwitch>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late FocusNode _focusNode;
+  final ValueNotifier<bool> _isHovered = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isPressed = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isFocusVisible = ValueNotifier<bool>(false);
+  late final Listenable _statesListenable;
   bool _isDragging = false;
+  bool? _themeEnableHaptic;
+
+  bool get _isInteractive => !widget.isDisabled && widget.onChanged != null;
 
   @override
   void initState() {
@@ -72,17 +80,42 @@ class _JustSwitchState extends State<JustSwitch>
       duration: JustDuration.fast,
       value: widget.value ? 1.0 : 0.0,
     );
-
+    _statesListenable = .merge(<Listenable?>[
+      _isHovered,
+      _isPressed,
+      _isFocusVisible,
+    ]);
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
     _initFocusNode();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = context.justMotion.fast;
+    _themeEnableHaptic = context
+        .justThemeExtension<JustSwitchTheme>()
+        ?.enableHaptic;
+  }
+
   void _initFocusNode() {
-    _focusNode = widget.focusNode ?? FocusNode();
-    _focusNode.onKeyEvent = _handleKeyEvent;
+    _focusNode = widget.focusNode ?? FocusNode(canRequestFocus: _isInteractive);
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() => _updateFocusVisible();
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) =>
+      _updateFocusVisible();
+
+  void _updateFocusVisible() {
+    _isFocusVisible.value =
+        _focusNode.hasFocus &&
+        FocusManager.instance.highlightMode == .traditional;
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyDownEvent && !widget.isDisabled) {
+    if (event is KeyDownEvent && _isInteractive) {
       if (event.logicalKey == .space || event.logicalKey == .enter) {
         _handleToggle();
         return .handled;
@@ -95,11 +128,14 @@ class _JustSwitchState extends State<JustSwitch>
   void didUpdateWidget(JustSwitch oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.focusNode != oldWidget.focusNode) {
-      _focusNode.onKeyEvent = null;
+      _focusNode.removeListener(_onFocusChanged);
       if (oldWidget.focusNode == null) {
         _focusNode.dispose();
       }
       _initFocusNode();
+      _updateFocusVisible();
+    } else if (widget.focusNode == null) {
+      _focusNode.canRequestFocus = _isInteractive;
     }
     if (widget.value != oldWidget.value && !_isDragging) {
       if (widget.value) {
@@ -112,29 +148,28 @@ class _JustSwitchState extends State<JustSwitch>
 
   @override
   void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    _focusNode.removeListener(_onFocusChanged);
     _controller.dispose();
-    _focusNode.onKeyEvent = null;
     if (widget.focusNode == null) {
       _focusNode.dispose();
     }
+    _isHovered.dispose();
+    _isPressed.dispose();
+    _isFocusVisible.dispose();
     super.dispose();
   }
 
   void _handleToggle() {
-    if (widget.isDisabled || widget.onChanged == null) return;
+    if (!_isInteractive) return;
     _triggerToggle(!widget.value);
   }
 
   void _triggerToggle(bool newValue) {
-    final JustSwitchTheme? switchTheme = Theme.of(context)
-        .extension<JustSwitchTheme>();
     final bool finalEnableHaptic =
         widget.enableHaptic ??
-        switchTheme?.enableHaptic ??
-        JustThemeProvider.read(context)
-            .theme
-            .presetTokens
-            .selectionHapticDefault;
+        _themeEnableHaptic ??
+        context.readTheme().presetTokens.selectionHapticDefault;
 
     if (finalEnableHaptic) {
       HapticFeedback.selectionClick();
@@ -143,13 +178,18 @@ class _JustSwitchState extends State<JustSwitch>
   }
 
   void _handleDragStart(DragStartDetails details) {
-    if (widget.isDisabled || widget.onChanged == null) return;
+    if (!_isInteractive) return;
     _isDragging = true;
   }
 
-  void _handleDragUpdate(DragUpdateDetails details, double maxTravel) {
-    if (!_isDragging) return;
-    final double delta = details.primaryDelta ?? 0.0;
+  void _handleDragUpdate(
+    DragUpdateDetails details,
+    double maxTravel,
+    bool isRtl,
+  ) {
+    if (!_isDragging || maxTravel <= 0.0) return;
+    final double rawDelta = details.primaryDelta ?? 0.0;
+    final double delta = isRtl ? -rawDelta : rawDelta;
     _controller.value = (_controller.value + delta / maxTravel).clamp(0.0, 1.0);
   }
 
@@ -170,31 +210,28 @@ class _JustSwitchState extends State<JustSwitch>
     }
   }
 
+  void _handleDragCancel() {
+    if (!_isDragging) return;
+    _isDragging = false;
+    widget.value ? _controller.forward() : _controller.reverse();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final JustSwitchTheme? switchTheme = Theme.of(context)
-        .extension<JustSwitchTheme>();
+    final JustSwitchTheme? switchTheme = context
+        .justThemeExtension<JustSwitchTheme>();
 
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justMotion;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final bool isRtl = Directionality.of(context) == .rtl;
 
-    final bool isInteractive = !widget.isDisabled && widget.onChanged != null;
+    final bool isInteractive = _isInteractive;
 
-    final bool hasBorder = customTheme.presetTokens.showsDefaultBorder;
-    final double borderWidth = hasBorder
-        ? customTheme.presetTokens.borderWidth
-        : 0.0;
+    final double borderWidth = presetTokens.containerBorderWidth;
 
     // Resolve sizing values
     double trackWidth;
@@ -219,10 +256,13 @@ class _JustSwitchState extends State<JustSwitch>
         break;
     }
 
-    const double trackInnerPadding = 2.0;
-    final double resolvedThumbSize = hasBorder
-        ? trackHeight - (2 * borderWidth) - (2 * trackInnerPadding)
-        : trackHeight - (2 * trackInnerPadding);
+    final double trackInnerPadding = widget.size == .sm && borderWidth > 1.0
+        ? 1.0
+        : 2.0;
+    final double resolvedThumbSize = math.max(
+      0.0,
+      trackHeight - (2 * borderWidth) - (2 * trackInnerPadding),
+    );
 
     // Resolve theme styles
     final JustSwitchStyle? themeStyle = switchTheme?.style;
@@ -230,29 +270,28 @@ class _JustSwitchState extends State<JustSwitch>
         widget.activeColor ??
         widget.style?.activeTrackColor ??
         themeStyle?.activeTrackColor ??
-        (hasBorder ? colors.success : colors.borderFocus);
+        colors.inverse;
     final Color resolvedInactiveTrackColor =
         widget.style?.inactiveTrackColor ??
         themeStyle?.inactiveTrackColor ??
-        (hasBorder ? colors.background : colors.borderDefault);
+        colors.surface;
     final Color resolvedActiveThumbColor =
         widget.style?.activeThumbColor ??
         themeStyle?.activeThumbColor ??
-        colors.textInverse;
+        colors.onInverse;
     final Color resolvedInactiveThumbColor =
         widget.style?.inactiveThumbColor ??
         themeStyle?.inactiveThumbColor ??
-        colors.textInverse;
+        colors.surface;
     final TextStyle resolvedTextStyle =
         widget.style?.textStyle ??
         themeStyle?.textStyle ??
         textStyle.copyWith(color: colors.textPrimary);
 
-    final double maxTravel =
-        trackWidth -
-        trackInnerPadding * 2 -
-        resolvedThumbSize -
-        borderWidth * 2;
+    final double maxTravel = math.max(
+      0.0,
+      trackWidth - trackInnerPadding * 2 - resolvedThumbSize - borderWidth * 2,
+    );
 
     // One node for screen readers: the toggled state, the tap and the
     // visible label as its name (the track's own gesture node would
@@ -263,125 +302,171 @@ class _JustSwitchState extends State<JustSwitch>
         toggled: widget.value,
         enabled: isInteractive,
         label: widget.label == null ? 'Switch' : null,
-        child: JustPressable(
-          enabled: isInteractive,
-          onTap: _handleToggle,
-          focusNode: _focusNode,
-          builder: (BuildContext context, JustInteractionState state) {
-            return Opacity(
-              opacity: widget.isDisabled ? 0.5 : 1.0,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48.0),
-                child: Row(
-                  mainAxisSize: .min,
-                  crossAxisAlignment: .center,
-                  children: <Widget>[
-                    RepaintBoundary(
-                      child: FocusIndicator(
-                        isFocused: state.isFocusVisible,
-                        borderRadius: .all(.circular(trackHeight / 2)),
-                        child: GestureDetector(
-                          // The merged node above carries the tap for
-                          // screen readers; the drag is pointer-only.
-                          excludeFromSemantics: true,
-                          onTap: _handleToggle,
-                          onHorizontalDragStart: _handleDragStart,
-                          onHorizontalDragUpdate: (DragUpdateDetails details) =>
-                              _handleDragUpdate(details, maxTravel),
-                          onHorizontalDragEnd: _handleDragEnd,
-                          child: AnimatedBuilder(
-                            animation: _controller,
-                            builder: (BuildContext context, Widget? child) {
-                              final double rawProgress = _controller.value;
-                              final Curve curvedCurve = hasBorder
-                                  ? Curves.linear
-                                  : JustCurves.default_;
-                              final double progress = curvedCurve.transform(
-                                rawProgress,
-                              );
-
-                              // LERP track and thumb colors
-                              final Color currentTrackColor = .lerp(
-                                resolvedInactiveTrackColor,
-                                resolvedActiveTrackColor,
-                                rawProgress,
-                              )!;
-
-                              final Color currentThumbColor = .lerp(
-                                resolvedInactiveThumbColor,
-                                resolvedActiveThumbColor,
-                                rawProgress,
-                              )!;
-
-                              return Container(
-                                width: trackWidth,
-                                height: trackHeight,
-                                padding: const .all(trackInnerPadding),
-                                decoration: BoxDecoration(
-                                  color: currentTrackColor,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _handleKeyEvent,
+          child: ExcludeFocus(
+            excluding: !isInteractive && widget.focusNode == null,
+            child: Focus.withExternalFocusNode(
+              focusNode: _focusNode,
+              child: MouseRegion(
+                onEnter: (_) {
+                  if (isInteractive) _isHovered.value = true;
+                },
+                onExit: (_) {
+                  _isHovered.value = false;
+                  _isPressed.value = false;
+                },
+                cursor: isInteractive
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                child: GestureDetector(
+                  onTapDown: (_) {
+                    if (isInteractive) _isPressed.value = true;
+                  },
+                  onTapUp: (_) => _isPressed.value = false,
+                  onTapCancel: () => _isPressed.value = false,
+                  onTap: isInteractive ? _handleToggle : null,
+                  child: AnimatedBuilder(
+                    animation: _statesListenable,
+                    builder: (BuildContext context, _) {
+                      final bool isFocusVisible =
+                          isInteractive && _isFocusVisible.value;
+                      return Opacity(
+                        opacity: isInteractive ? 1.0 : 0.5,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48.0),
+                          child: Row(
+                            mainAxisSize: .min,
+                            crossAxisAlignment: .center,
+                            children: <Widget>[
+                              RepaintBoundary(
+                                child: FocusIndicator(
+                                  isFocused: isFocusVisible,
                                   borderRadius: .all(
                                     .circular(trackHeight / 2),
                                   ),
-                                  border: hasBorder
-                                      ? .all(
-                                          color: colors.textPrimary,
-                                          width: borderWidth,
-                                        )
-                                      : null,
-                                ),
-                                child: Align(
-                                  alignment: Alignment(
-                                    2.0 * progress - 1.0,
-                                    0.0,
-                                  ),
-                                  child: Container(
-                                    width: resolvedThumbSize,
-                                    height: resolvedThumbSize,
-                                    decoration: BoxDecoration(
-                                      color: currentThumbColor,
-                                      shape: .circle,
-                                      border: hasBorder
-                                          ? .all(
-                                              color: colors.textPrimary,
-                                              width: 1.5,
-                                            )
-                                          : null,
-                                      boxShadow: hasBorder
-                                          ? null
-                                          : customTheme.presetTokens
-                                                .resolveShadow(
-                                                  customTheme.shadows,
-                                                  JustShadowLevel.xs,
-                                                  isPressed: false,
-                                                ),
-                                    ),
-                                    child: widget.thumbIcon != null
-                                        ? Center(
-                                            child: widget.thumbIcon!(
-                                              widget.value,
+                                  child: GestureDetector(
+                                    // The merged node above carries the tap for
+                                    // screen readers; the drag is pointer-only.
+                                    excludeFromSemantics: true,
+                                    onTap: _handleToggle,
+                                    onHorizontalDragStart: _handleDragStart,
+                                    onHorizontalDragUpdate:
+                                        (DragUpdateDetails details) =>
+                                            _handleDragUpdate(
+                                              details,
+                                              maxTravel,
+                                              isRtl,
                                             ),
-                                          )
-                                        : null,
+                                    onHorizontalDragEnd: _handleDragEnd,
+                                    onHorizontalDragCancel: _handleDragCancel,
+                                    child: AnimatedBuilder(
+                                      animation: _controller,
+                                      builder: (BuildContext context, Widget? child) {
+                                        final double rawProgress =
+                                            _controller.value;
+                                        final double progress = animations
+                                            .defaultCurve
+                                            .transform(rawProgress);
+
+                                        // LERP track and thumb colors
+                                        final Color currentTrackColor = .lerp(
+                                          resolvedInactiveTrackColor,
+                                          resolvedActiveTrackColor,
+                                          rawProgress,
+                                        )!;
+
+                                        final Color currentThumbColor = .lerp(
+                                          resolvedInactiveThumbColor,
+                                          resolvedActiveThumbColor,
+                                          rawProgress,
+                                        )!;
+
+                                        return Container(
+                                          width: trackWidth,
+                                          height: trackHeight,
+                                          padding: .all(trackInnerPadding),
+                                          decoration: BoxDecoration(
+                                            color: currentTrackColor,
+                                            borderRadius: .all(
+                                              .circular(trackHeight / 2),
+                                            ),
+                                            border: .all(
+                                              color: presetTokens
+                                                  .resolveControlBorderColor(
+                                                    colors,
+                                                  ),
+                                              width: borderWidth,
+                                            ),
+                                          ),
+                                          child: Align(
+                                            alignment: Alignment(
+                                              isRtl
+                                                  ? 1.0 - 2.0 * progress
+                                                  : 2.0 * progress - 1.0,
+                                              0.0,
+                                            ),
+                                            child: Container(
+                                              width: resolvedThumbSize,
+                                              height: resolvedThumbSize,
+                                              decoration: BoxDecoration(
+                                                color: currentThumbColor,
+                                                shape: .circle,
+                                                border: .all(
+                                                  color: presetTokens
+                                                      .resolveControlBorderColor(
+                                                        colors,
+                                                      ),
+                                                  width: borderWidth,
+                                                ),
+                                                boxShadow:
+                                                    widget.value &&
+                                                        presetTokens
+                                                            .selectedDropsShadow
+                                                    ? null
+                                                    : presetTokens
+                                                          .resolveShadow(
+                                                            shadows,
+                                                            JustShadowLevel.xs,
+                                                            isPressed: false,
+                                                          ),
+                                              ),
+                                              child: widget.thumbIcon != null
+                                                  ? Center(
+                                                      child: widget.thumbIcon!(
+                                                        widget.value,
+                                                      ),
+                                                    )
+                                                  : null,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
                                   ),
                                 ),
-                              );
-                            },
+                              ),
+                              if (widget.label != null) ...<Widget>[
+                                SizedBox(width: spacing.sm),
+                                Flexible(
+                                  child: DefaultTextStyle(
+                                    style: resolvedTextStyle,
+                                    child: widget.label!,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                      ),
-                    ),
-                    if (widget.label != null) ...<Widget>[
-                      SizedBox(width: spacing.sm),
-                      DefaultTextStyle(
-                        style: resolvedTextStyle,
-                        child: widget.label!,
-                      ),
-                    ],
-                  ],
+                      );
+                    },
+                  ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );

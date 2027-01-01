@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/helpers/cn';
 import type { KitBreadcrumbProps } from './kit-navigation.types';
 
 /** Path trail; the current item is weighted and marked `aria-current`. */

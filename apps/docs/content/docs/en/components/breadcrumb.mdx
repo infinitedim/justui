@@ -3,7 +3,21 @@ title: Breadcrumb
 description: Hierarchical page trail navigation that supports automatic collapsing and nested dropdown menus.
 ---
 
-# Breadcrumb
+## Add to your project
+
+The CLI writes the source into your components directory. It does not touch `pubspec.yaml`.
+
+```bash
+justui add breadcrumb
+```
+
+## Playground
+
+Change a prop and watch the breadcrumb trail and the Dart code update.
+
+<ComponentPlayground slug="breadcrumb" lang="en" />
+
+## Description
 
 `JustBreadcrumb` is a hierarchical navigation component that helps users understand their current location within the application or site structure. It automatically collapses middle items when their count exceeds a specified maximum, and elegantly displays them again through a floating portal-based dropdown menu (`OverlayPortal`).
 
@@ -14,8 +28,8 @@ description: Hierarchical page trail navigation that supports automatic collapsi
 Basic usage example of `JustBreadcrumb` for ordered page navigation with the default separator.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/breadcrumb/just_breadcrumb.dart';
 
 class BasicBreadcrumbExample extends StatelessWidget {
   const BasicBreadcrumbExample({super.key});
@@ -46,8 +60,9 @@ class BasicBreadcrumbExample extends StatelessWidget {
 Advanced usage example with a maximum item limit (`maxItems`), additional icons, and a custom separator.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/breadcrumb/just_breadcrumb.dart';
 
 class AdvancedBreadcrumbExample extends StatelessWidget {
   const AdvancedBreadcrumbExample({super.key});
@@ -56,11 +71,11 @@ class AdvancedBreadcrumbExample extends StatelessWidget {
   Widget build(BuildContext context) {
     return JustBreadcrumb(
       maxItems: 3,
-      separator: const Icon(Icons.chevron_right, size: 16),
+      separator: const Icon(Icons.chevron_right, size: 16.0),
       items: [
         JustBreadcrumbItem(
           label: 'Home',
-          icon: const Icon(Icons.home, size: 14),
+          icon: const Icon(Icons.home, size: 14.0),
           onTap: () => _navigateTo(context, '/'),
         ),
         JustBreadcrumbItem(

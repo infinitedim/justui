@@ -1,12 +1,12 @@
 /// The visual style variants for [JustBadge].
 enum JustBadgeVariant {
-  /// Solid filled background with white text.
+  /// Solid inverse or sunken background with contrasting text.
   solid,
 
-  /// Outline border with transparent background and colored text.
+  /// Control border with a transparent background.
   outline,
 
-  /// Soft tinted background with colored text.
+  /// Subdued fill with primary text.
   soft,
 
   /// Simple circle dot without any text.
@@ -21,19 +21,23 @@ enum JustBadgeColor {
   /// Secondary theme color.
   secondary,
 
-  /// Success state color.
+  /// Success glyph with monochrome colors.
+  @Deprecated('Use a neutral badge with a leading status glyph.')
   success,
 
-  /// Warning state color.
+  /// Warning glyph with monochrome colors.
+  @Deprecated('Use a neutral badge with a leading status glyph.')
   warning,
 
-  /// Error state color.
+  /// Error glyph with monochrome colors.
+  @Deprecated('Use a neutral badge with a leading status glyph.')
   error,
 
-  /// Information state color.
+  /// Information glyph with monochrome colors.
+  @Deprecated('Use a neutral badge with a leading status glyph.')
   info,
 
-  /// Neutral slate color.
+  /// Neutral theme color.
   neutral,
 }
 

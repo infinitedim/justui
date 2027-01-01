@@ -37,10 +37,14 @@ Use the `justui create <name>` layout as the reference for new components.
   of writing `context.justPreset == .neobrutalism` branches in a component.
   Do not add new preset comparisons; existing ones are legacy.
 - Neobrutalism specifics:
-  - Border width 2.5 on containers and controls; 3.0 only for the sidebar
-    active accent and the table selected row.
+  - Border width 2.5 on containers and controls; 3.0 for `errorBorderWidth`,
+    the sidebar active bar, and the table selected row.
   - Borders use `colors.textPrimary` in every state. Never tint borders to
     primary or accent colors.
+  - Never read `showsDefaultBorder` in components; use specific members on
+    `JustPresetTokens` (such as `resolveParts`, `resolveContainerBorderColor`,
+    `resolveControlBorderColor`, `containerBorderWidth`, `focusRingWidth`,
+    `errorBorderWidth`).
   - Flutter paints borders inside the box. In tight containers (switch thumb,
     checkbox mark), subtract `2 * borderWidth` from inner sizes and offset by
     `borderWidth`.
@@ -81,9 +85,11 @@ are not (see `design.md`).
 - Respect reduced motion: resolve the motion profile with
   `animations.resolve(context)` (returns `JustMotionProfile.reduced` when
   `MediaQuery.disableAnimationsOf(context)` is true).
-- Text contrast is at least 4.5:1, UI boundaries and large text at least 3:1.
-  Check with `contrastRatioWith` / `isAccessibleWith` from `packages/tokens`;
+- Text contrast is at least 7:1, UI boundaries and focus rings at least 3:1.
+  Check with `contrastRatioWith` / `isAccessibleAaaWith` from `packages/tokens`;
   never state a ratio you did not compute.
+- Status colors (`success`, `warning`, `info`) are banned in components outside
+  the allow-list (`just_toast.dart`, and `error` for validation/destructive).
 - Minimum hit area 44x44 logical pixels for primary actions on touch; never
   below 24x24.
 
@@ -119,20 +125,14 @@ Never edit files in `registry/components/` by hand.
 in CI. Never edit `apps/sandbox/lib/core`, `lib/tokens` or `lib/widgets` by
 hand. Regenerate after changes to `packages/core` or the CLI:
 
-```bash
-cargo build --release
-cd apps/sandbox
-rm -rf lib/core lib/tokens lib/widgets
-../../target/release/justui init -y --preset neobrutalism --color-space oklch --dart-target standard
-sed -i 's#^registry_url:.*#registry_url: ../../registry#' justui.config.yaml
-../../target/release/justui add --all -y --trust-registry
-dart format lib && flutter analyze && flutter test
-```
-
-`rm -rf` here deletes generated folders only; it still counts as deleting
-files, so include it in your plan. `--trust-registry` is needed when the run
-is not interactive. The sandbox keeps the plain `flutter_lints` analysis of a
-user project, not the strict root options.
+Generate in a disposable copy of the sandbox inputs with package name
+`sandbox`, without a previous JustUI config or generated folders. Build the
+current CLI, run `justui init -y --preset neobrutalism --color-space oklch
+--dart-target standard`, point the copy at the verified local registry, then
+run `justui add --all -y --trust-registry`. Review the generated folders,
+fonts and pubspec before applying them to the sandbox. Run Dart format,
+Flutter analysis and the sandbox smoke test. Keep the workspace resolution
+in the tracked sandbox pubspec.
 
 ## apps/showcase (bridge)
 
@@ -144,11 +144,8 @@ is built into `apps/docs/public/flutter/` (see `docs-web.md`).
   through implementation imports (`package:just_ui_core/src/components/...`)
   with `// ignore_for_file: implementation_imports`.
   Invariant 3 still holds.
-- The Ink and Paper look lives in showcase (`lib/theme/`): a
-  `CustomColorScheme`, typography and component `ThemeExtension` overrides.
-  Do not change core or the docs runner-kit to match it. The constants are
-  locked to the `--ip-*` blocks in `apps/docs/src/app/globals.css` by a drift
-  test, and the role pairs by a contrast test.
+- Showcase uses `JustThemeData.inkAndPaper` and its drift test locks token
+  values to `apps/docs/src/app/tokens.generated.css` (plus the contrast test).
 - Register every core `*Theme.defaults` (what the CLI writes at
   `// CLI:REGISTER_EXTENSIONS`) through `toThemeData(additionalExtensions:)`;
   a drift test lists them.

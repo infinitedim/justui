@@ -105,7 +105,7 @@ mv "$TEMP_FILE" "$CARGO_TOML"
 echo "✔ Updated $CARGO_TOML"
 
 # Update Cargo.lock to match the new version
-cargo check --manifest-path "$CARGO_TOML" --quiet
+cargo update --workspace --offline --manifest-path "$CARGO_TOML" --quiet
 echo "✔ Updated Cargo.lock"
 echo ""
 echo "Cargo version updated successfully."

@@ -1,0 +1,40 @@
+---
+source: packages/cli/tests/command_contract_tests.rs
+expression: payload
+---
+{
+  "components": [
+    {
+      "category": "Primitives",
+      "description": "Interactive button component",
+      "files": {
+        "default": [
+          {
+            "checksum": "sha256:9a625b5fd16e038cf2a576bf68cb1a3ee2363aea3734d229965a6cc6233cdee1",
+            "name": "just_button.dart",
+            "path": "components/button/just_button.dart"
+          }
+        ],
+        "neobrutalism": [
+          {
+            "checksum": "sha256:cec1bf8a9b7b7d9c0903bc490ac6e9e6127aa5cac0d9acbb0323bd2cbfb6079d",
+            "name": "just_button.dart",
+            "path": "components/button/just_button_neo.dart"
+          }
+        ]
+      },
+      "internal": false,
+      "name": "button",
+      "pubDependencies": {
+        "intl": "^0.19.0"
+      },
+      "registryDependencies": [],
+      "supportedPresets": [
+        "default",
+        "neobrutalism"
+      ],
+      "version": "1.0.0"
+    }
+  ],
+  "version": 1
+}

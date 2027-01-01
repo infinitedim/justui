@@ -1,6 +1,6 @@
-// justui-meta: registry=f7236cfb5edc123e99b406ffa26ebaf4573264b678853f30b5b5beec69c75bd0 local=907d1d1da05c4d7faf94e0ee9a9736b63ab2e9d7252d42d4307f199a5dab2dd2
-import 'package:flutter/material.dart' show Theme;
-import 'package:flutter/services.dart' show HapticFeedback, KeyDownEvent;
+// justui-meta: registry=7491cb78f5a54810b2af629d22e46e1afa36d66b69d90cd22e15221e08eafa99 local=b543cec17808130938847f5c9fc864543c3c3420094f822ab2b094d045c55447
+import 'package:flutter/services.dart'
+    show HapticFeedback, KeyDownEvent, KeyRepeatEvent;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -68,6 +68,14 @@ class JustSlider extends StatefulWidget {
   /// Customized style overrides.
   final JustSliderStyle? style;
 
+  /// Accessible label announced by screen readers and propagated to the inner
+  /// `<input type="range" role="slider">` element on Flutter Web.
+  final String? semanticLabel;
+
+  /// Optional callback to format numeric slider values into human-readable
+  /// screen reader strings (for example `'60%'`). Defaults to one decimal place.
+  final String Function(double value)? semanticFormatterCallback;
+
   /// Creates a single-value [JustSlider].
   const JustSlider({
     super.key,
@@ -80,6 +88,8 @@ class JustSlider extends StatefulWidget {
     this.enableHaptic,
     this.size = .md,
     this.style,
+    this.semanticLabel,
+    this.semanticFormatterCallback,
   }) : rangeValues = null,
        onRangeChanged = null,
        assert(min <= max);
@@ -96,6 +106,8 @@ class JustSlider extends StatefulWidget {
     this.enableHaptic,
     this.size = .md,
     this.style,
+    this.semanticLabel,
+    this.semanticFormatterCallback,
   }) : value = null,
        onChanged = null,
        assert(min <= max);
@@ -188,59 +200,83 @@ class _JustSliderState extends State<JustSlider> {
     }
   }
 
+  void _jumpToMin() {
+    if (widget.max <= widget.min) return;
+    if (_isRange) {
+      widget.onRangeChanged?.call(JustRangeValues(widget.min, _currentEnd));
+    } else {
+      widget.onChanged?.call(widget.min);
+    }
+  }
+
+  void _jumpToMax() {
+    if (widget.max <= widget.min) return;
+    if (_isRange) {
+      widget.onRangeChanged?.call(JustRangeValues(_currentStart, widget.max));
+    } else {
+      widget.onChanged?.call(widget.max);
+    }
+  }
+
+  String _formatSemanticValue(double value) {
+    final String Function(double)? formatter = widget.semanticFormatterCallback;
+    return formatter != null ? formatter(value) : value.toStringAsFixed(1);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final JustThemeProviderState theme = JustThemeProvider.of(context);
-    final JustPresetTokens presetTokens = theme.theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustMotionProfile motion = context.justAnimations.resolve(context);
 
-    final JustSliderTheme? globalTheme = Theme.of(context)
-        .extension<JustSliderTheme>();
+    final JustSliderTheme? globalTheme = context
+        .justThemeExtension<JustSliderTheme>();
     final bool finalEnableHaptic =
         widget.enableHaptic ??
         globalTheme?.enableHaptic ??
         presetTokens.sliderDefaultHaptic;
 
     // Resolve size metrics
-    final double trackHeight = presetTokens.resolveSliderTrackHeight(
-      widget.size,
-    );
-    final double thumbSize = presetTokens.resolveSliderThumbSize(widget.size);
+    final double trackHeight =
+        widget.style?.trackHeight ??
+        globalTheme?.style?.trackHeight ??
+        presetTokens.resolveSliderTrackHeight(widget.size);
+    final double thumbSize =
+        widget.style?.thumbSize ??
+        globalTheme?.style?.thumbSize ??
+        presetTokens.resolveSliderThumbSize(widget.size);
+
+    final JustPresetParts parts = presetTokens.resolveParts(colors);
+    final JustShadowScheme shadows = context.justShadows;
 
     // Resolve colors
-    final JustColorScheme colors = theme.theme.colors;
     final Color activeTrackColor =
         widget.style?.activeTrackColor ??
         globalTheme?.style?.activeTrackColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderFocus);
+        colors.inverse;
     final Color inactiveTrackColor =
         widget.style?.inactiveTrackColor ??
         globalTheme?.style?.inactiveTrackColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.background
-            : colors.borderDefault);
+        colors.borderControl;
     final Color thumbColor =
         widget.style?.thumbColor ??
         globalTheme?.style?.thumbColor ??
-        (presetTokens.showsDefaultBorder ? colors.warning : colors.background);
+        parts.primaryBg;
     final Color thumbBorderColor =
         widget.style?.thumbBorderColor ??
         globalTheme?.style?.thumbBorderColor ??
-        colors.textPrimary;
+        parts.primaryBorder;
     final Color tickMarkColor =
         widget.style?.tickMarkColor ??
         globalTheme?.style?.tickMarkColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.textPrimary
-            : colors.borderDefault);
+        colors.onInverse;
 
     final BorderRadius trackBorderRadius =
         widget.style?.borderRadius ??
         globalTheme?.style?.borderRadius ??
-        (presetTokens.showsDefaultBorder
-            ? .all(theme.theme.radius.xs)
-            : .all(theme.theme.radius.full));
+        presetTokens.resolveBorderRadius(radius);
 
     const double sliderHeight = 48.0;
 
@@ -255,23 +291,24 @@ class _JustSliderState extends State<JustSlider> {
         : (rangeForSemantics > 0 ? rangeForSemantics / 20.0 : 1.0);
 
     final String semanticsIncreasedValue = _isRange
-        ? '${_currentStart.toStringAsFixed(1)} - ${(_currentEnd + stepForSemantics).clamp(_currentStart, widget.max).toStringAsFixed(1)}'
-        : (_currentStart + stepForSemantics)
-              .clamp(widget.min, widget.max)
-              .toStringAsFixed(1);
+        ? '${_formatSemanticValue(_currentStart)} - ${_formatSemanticValue((_currentEnd + stepForSemantics).clamp(_currentStart, widget.max))}'
+        : _formatSemanticValue(
+            (_currentStart + stepForSemantics).clamp(widget.min, widget.max),
+          );
 
     final String semanticsDecreasedValue = _isRange
-        ? '${(_currentStart - stepForSemantics).clamp(widget.min, _currentEnd).toStringAsFixed(1)} - ${_currentEnd.toStringAsFixed(1)}'
-        : (_currentStart - stepForSemantics)
-              .clamp(widget.min, widget.max)
-              .toStringAsFixed(1);
+        ? '${_formatSemanticValue((_currentStart - stepForSemantics).clamp(widget.min, _currentEnd))} - ${_formatSemanticValue(_currentEnd)}'
+        : _formatSemanticValue(
+            (_currentStart - stepForSemantics).clamp(widget.min, widget.max),
+          );
 
     return Semantics(
       slider: true,
+      label: widget.semanticLabel,
       enabled: isInteractive,
       value: _isRange
-          ? '${_currentStart.toStringAsFixed(1)} - ${_currentEnd.toStringAsFixed(1)}'
-          : _currentStart.toStringAsFixed(1),
+          ? '${_formatSemanticValue(_currentStart)} - ${_formatSemanticValue(_currentEnd)}'
+          : _formatSemanticValue(_currentStart),
       increasedValue: isInteractive ? semanticsIncreasedValue : null,
       decreasedValue: isInteractive ? semanticsDecreasedValue : null,
       onIncrease: isInteractive ? _increaseValue : null,
@@ -297,7 +334,10 @@ class _JustSliderState extends State<JustSlider> {
             focusNode: _focusNode,
             canRequestFocus: isInteractive,
             onKeyEvent: (FocusNode node, KeyEvent event) {
-              if (!isInteractive || event is! KeyDownEvent) return .ignored;
+              if (!isInteractive ||
+                  (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+                return .ignored;
+              }
               if (event.logicalKey == .arrowLeft ||
                   event.logicalKey == .arrowDown) {
                 _decreaseValue();
@@ -306,6 +346,14 @@ class _JustSliderState extends State<JustSlider> {
               if (event.logicalKey == .arrowRight ||
                   event.logicalKey == .arrowUp) {
                 _increaseValue();
+                return .handled;
+              }
+              if (event.logicalKey == .home) {
+                _jumpToMin();
+                return .handled;
+              }
+              if (event.logicalKey == .end) {
+                _jumpToMax();
                 return .handled;
               }
               return .ignored;
@@ -380,9 +428,6 @@ class _JustSliderState extends State<JustSlider> {
                           decoration: BoxDecoration(
                             color: inactiveTrackColor,
                             borderRadius: trackBorderRadius,
-                            border: presetTokens.showsDefaultBorder
-                                ? .all(color: colors.textPrimary, width: 2.0)
-                                : null,
                           ),
                         ),
 
@@ -403,9 +448,6 @@ class _JustSliderState extends State<JustSlider> {
                             decoration: BoxDecoration(
                               color: activeTrackColor,
                               borderRadius: trackBorderRadius,
-                              border: presetTokens.showsDefaultBorder
-                                  ? .all(color: colors.textPrimary, width: 2.0)
-                                  : null,
                             ),
                           ),
                         ),
@@ -423,7 +465,7 @@ class _JustSliderState extends State<JustSlider> {
                                 height: trackHeight * 0.6,
                                 decoration: BoxDecoration(
                                   color: tickMarkColor,
-                                  borderRadius: .all(theme.theme.radius.xs),
+                                  borderRadius: .all(radius.xs),
                                 ),
                               ),
                             ),
@@ -438,7 +480,11 @@ class _JustSliderState extends State<JustSlider> {
                             colors: colors,
                             thumbColor: thumbColor,
                             thumbBorderColor: thumbBorderColor,
-                            theme: theme,
+                            presetTokens: presetTokens,
+                            shadows: shadows,
+                            motion: motion,
+                            radius: radius,
+                            spacing: spacing,
                           ),
                           _buildThumb(
                             index: 1,
@@ -448,7 +494,11 @@ class _JustSliderState extends State<JustSlider> {
                             colors: colors,
                             thumbColor: thumbColor,
                             thumbBorderColor: thumbBorderColor,
-                            theme: theme,
+                            presetTokens: presetTokens,
+                            shadows: shadows,
+                            motion: motion,
+                            radius: radius,
+                            spacing: spacing,
                           ),
                         ] else ...<Widget>[
                           _buildThumb(
@@ -459,7 +509,11 @@ class _JustSliderState extends State<JustSlider> {
                             colors: colors,
                             thumbColor: thumbColor,
                             thumbBorderColor: thumbBorderColor,
-                            theme: theme,
+                            presetTokens: presetTokens,
+                            shadows: shadows,
+                            motion: motion,
+                            radius: radius,
+                            spacing: spacing,
                           ),
                         ],
                       ],
@@ -482,65 +536,45 @@ class _JustSliderState extends State<JustSlider> {
     required JustColorScheme colors,
     required Color thumbColor,
     required Color thumbBorderColor,
-    required JustThemeProviderState theme,
+    required JustPresetTokens presetTokens,
+    required JustShadowScheme shadows,
+    required JustMotionProfile motion,
+    required JustRadiusScheme radius,
+    required JustSpacingScheme spacing,
   }) {
     final bool isPressed = _activeThumbIndex == index;
-    final JustPresetTokens presetTokens = theme.theme.presetTokens;
 
-    Widget thumbWidget;
-
-    if (presetTokens.showsDefaultBorder) {
-      final Offset shadowOffset = isPressed ? .zero : const Offset(2.5, 2.5);
-      final Offset translation = isPressed ? const Offset(2.5, 2.5) : .zero;
-
-      thumbWidget = AnimatedContainer(
-        duration: theme.theme.animations.instant,
-        curve: theme.theme.animations.defaultCurve,
-        transform: Matrix4.translationValues(
-          translation.dx,
-          translation.dy,
-          0.0,
-        ),
+    final List<BoxShadow> baseShadows =
+        presetTokens.selectedDropsShadow && thumbColor == colors.inverse
+        ? const <BoxShadow>[]
+        : shadows.sm;
+    final Offset pressOffset = baseShadows.isEmpty
+        ? .zero
+        : baseShadows.last.offset;
+    final Widget thumbWidget = presetTokens.buildPressEffect(
+      isPressed: isPressed,
+      animations: motion,
+      customOffset: pressOffset,
+      customScale: 1.15,
+      child: AnimatedContainer(
+        duration: motion.instant,
+        curve: motion.defaultCurve,
         width: thumbSize,
         height: thumbSize,
         decoration: BoxDecoration(
           color: thumbColor,
-          borderRadius: .all(theme.theme.radius.xs),
-          border: .all(color: thumbBorderColor, width: 2.5),
-          boxShadow: isPressed
-              ? null
-              : <BoxShadow>[
-                  BoxShadow(
-                    color: colors.textPrimary,
-                    offset: shadowOffset,
-                    blurRadius: 0.0,
-                  ),
-                ],
-        ),
-      );
-    } else {
-      thumbWidget = AnimatedScale(
-        scale: isPressed ? 1.15 : 1.0,
-        duration: theme.theme.animations.instant,
-        curve: theme.theme.animations.defaultCurve,
-        child: Container(
-          width: thumbSize,
-          height: thumbSize,
-          decoration: BoxDecoration(
-            color: thumbColor,
-            shape: .circle,
-            border: .all(color: thumbBorderColor, width: 1.5),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: colors.textPrimary.withValues(alpha: 0.15),
-                offset: const Offset(0.0, 2.0),
-                blurRadius: 4.0,
-              ),
-            ],
+          borderRadius: presetTokens.resolveBorderRadius(radius),
+          border: .all(
+            color: thumbBorderColor,
+            width: presetTokens.containerBorderWidth,
+          ),
+          boxShadow: presetTokens.resolvePressedShadows(
+            baseShadows,
+            isPressed: isPressed,
           ),
         ),
-      );
-    }
+      ),
+    );
 
     return Positioned(
       left: leftPosition,
@@ -550,7 +584,15 @@ class _JustSliderState extends State<JustSlider> {
         children: <Widget>[
           thumbWidget,
           if (widget.showTooltip && isPressed)
-            Positioned(top: -36.0, child: _buildTooltip(value, colors, theme)),
+            Positioned(
+              top: -36.0,
+              child: _buildTooltip(
+                value,
+                colors,
+                presetTokens.resolveBorderRadius(radius),
+                spacing,
+              ),
+            ),
         ],
       ),
     );
@@ -559,60 +601,21 @@ class _JustSliderState extends State<JustSlider> {
   Widget _buildTooltip(
     double value,
     JustColorScheme colors,
-    JustThemeProviderState theme,
+    BorderRadius radius,
+    JustSpacingScheme spacing,
   ) {
-    final String valueText = value.toStringAsFixed(
-      widget.divisions == null ? 1 : 0,
+    return Container(
+      padding: .symmetric(horizontal: spacing.sm, vertical: spacing.xxs),
+      decoration: BoxDecoration(color: colors.inverse, borderRadius: radius),
+      child: Text(
+        value.toStringAsFixed(widget.divisions == null ? 1 : 0),
+        style: TextStyle(
+          color: colors.onInverse,
+          fontSize: 12.0,
+          fontWeight: .w500,
+        ),
+      ),
     );
-    final JustPresetTokens presetTokens = theme.theme.presetTokens;
-
-    if (presetTokens.showsDefaultBorder) {
-      return Container(
-        padding: .symmetric(
-          horizontal: theme.theme.spacing.xs,
-          vertical: theme.theme.spacing.xxs,
-        ),
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: .all(theme.theme.radius.xs),
-          border: .all(color: colors.textPrimary, width: 2.0),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: colors.textPrimary,
-              offset: const Offset(2.0, 2.0),
-              blurRadius: 0.0,
-            ),
-          ],
-        ),
-        child: Text(
-          valueText,
-          style: TextStyle(
-            color: colors.textPrimary,
-            fontSize: 12.0,
-            fontWeight: .bold,
-          ),
-        ),
-      );
-    } else {
-      return Container(
-        padding: .symmetric(
-          horizontal: theme.theme.spacing.sm,
-          vertical: theme.theme.spacing.xxs,
-        ),
-        decoration: BoxDecoration(
-          color: colors.textPrimary,
-          borderRadius: .all(theme.theme.radius.sm),
-        ),
-        child: Text(
-          valueText,
-          style: TextStyle(
-            color: colors.background,
-            fontSize: 11.0,
-            fontWeight: .w500,
-          ),
-        ),
-      );
-    }
   }
 
   void _handleDragStart(

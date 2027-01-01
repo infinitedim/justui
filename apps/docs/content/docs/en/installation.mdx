@@ -1,61 +1,63 @@
 ---
 title: Installation
-description: Step-by-step installation of the JustUI CLI and project initialization.
+description: Install the CLI, then run it in your Flutter project to generate the theme and configuration files.
 ---
 
-# Installation
+## 1. Install the CLI [#step-1-install-the-justui-cli]
 
-JustUI provides a fast, standalone command-line tool (CLI) written in Rust to copy components into your Flutter project quickly.
+### Install script [#via-install-script-recommended]
 
-## Step 1: Install the JustUI CLI
+Choose your platform and run the script in a terminal. The installer checks the download against its published SHA-256 checksum.
 
-### Via Install Script (Recommended)
-
-All binaries downloaded via our install scripts are cryptographically verified against published SHA-256 checksums before installation.
-
-```bash
-# macOS / Linux
-curl -fsSL https://justui.vercel.app/install.sh | sh
-
-# Windows (PowerShell)
-irm https://justui.vercel.app/install.ps1 | iex
-```
-
-### Build from Source (Zero-Trust)
-
-If you prefer building directly from source:
+<Tabs items={['macOS / Linux', 'Windows (PowerShell)']}>
+<Tab value="macOS / Linux">
 
 ```bash
-git clone https://github.com/infinitedim/justui.git
-cd justui/packages/cli
-cargo install --path .
+curl -fsSL https://justui-dev.vercel.app/install.sh | sh
 ```
 
-Verify the installation:
+</Tab>
+<Tab value="Windows (PowerShell)">
+
+```powershell
+irm https://justui-dev.vercel.app/install.ps1 | iex
+```
+
+</Tab>
+</Tabs>
+
+## 2. Check the version
+
+On macOS and Linux, `install.sh` installs `justui` to `~/.local/bin` and prints an `export PATH=...` line to add manually if that directory is not already in `PATH` (it does not edit shell profile files). On Windows, `install.ps1` adds the install directory to your User `PATH` if it is not already there.
+
+Open a new terminal and confirm that it prints the CLI version.
 
 ```bash
 justui --version
 ```
 
-## Step 2: Initialize Your Project
+`justui --version` also checks GitHub for a newer release unless `JUSTUI_OFFLINE=1` is set.
 
-Run the following command in the root directory of your Flutter project:
+## 3. Initialize your project [#step-2-initialize-your-project]
+
+Run this from the Flutter project directory that contains `pubspec.yaml`.
 
 ```bash
 justui init
 ```
 
-This wizard will create `justui.config.yaml` and bootstrap your theme file at `lib/core/theme/just_theme.dart`. You will also be prompted to choose a visual preset (`default` or `neobrutalism`).
+Check for these two files before you continue.
 
-## Step 3: Adding Components
+- `justui.config.yaml` - Component paths and preset
+- `lib/core/theme/just_theme.dart` - Light and dark themes
 
-To add a new component (for example, a button), use the `add` command:
+Continue to [Quick Start](./quick-start) to add your first button.
 
-```bash
-justui add button
-```
+## Setup options
 
-The component and its dependencies will be automatically copied to your configured components directory (default: `lib/widgets/button`).
+Choose a preset and tint in the wizard. For the graphite tint with other defaults, run `justui init -y --tint graphite`. Use `--tint-hue 210` for a custom hue. See the [CLI reference](./cli-setup) for all options.
+
+The CLI registers Plus Jakarta Sans and IBM Plex Mono from `assets/fonts/` in `pubspec.yaml`. Pass `--no-font` to manage fonts yourself.
 
 <Callout title="Package Name Placeholder" type="info">
   Code snippets throughout the documentation use `your_app` as a placeholder.
@@ -63,3 +65,25 @@ The component and its dependencies will be automatically copied to your configur
   Flutter package name from `pubspec.yaml` (for example: `import
   'package:my_project/core/just_ui_core.dart';`).
 </Callout>
+
+<Callout title="Flutter 3.47+ Minimum & 3.50+ material_ui Imports" type="info">
+  JustUI requires Flutter `>= 3.47.0` (the `material_ui` `^1.11.0` minimum
+  floor). Documentation snippets target Flutter 3.50+
+  (`package:flutter/widgets.dart` for Material-free code and
+  `package:material_ui/material_ui.dart` when Material icons or widgets are
+  used). The `justui` CLI automatically rewrites component imports to
+  `package:flutter/material.dart` if your project is on Flutter &lt; 3.50 or does
+  not depend on `material_ui`. When pasting doc examples into a Flutter &lt;
+  3.50 app, replace `package:material_ui/material_ui.dart` with
+  `package:flutter/material.dart`.
+</Callout>
+
+## Build from source [#build-from-source-zero-trust]
+
+If you have Rust and Cargo installed, you can build the CLI locally.
+
+```bash
+git clone https://github.com/infinitedim/justui.git
+cd justui/packages/cli
+cargo install --path .
+```

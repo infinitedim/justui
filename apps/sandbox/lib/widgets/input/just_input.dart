@@ -1,11 +1,13 @@
-// justui-meta: registry=81efc6f260c87ee4d97814eb4abeb682246e8045c12896c81f3eecc0e7f8bcc3 local=5637a11ca3f117a39c6ed5d4639393584828cf40ec396a9f636fcefceb62db9d
-import 'package:flutter/material.dart' show Icons;
+// justui-meta: registry=813cd016d4878e27f0f1016d2df1f7ee9e46a42937e7f35fdba2c55f2ca450e6 local=a22722c5c68f8d1ddf27222dd281df1bd160d1b296734dd5a5238a7538b63c24
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
+import '../shared/just_focus_indicator.dart';
 import 'just_input_style.dart';
+import 'just_input_theme.dart';
 import 'just_input_variants.dart';
 
 /// A highly customizable, theme-aware text input field supporting multiple variants and states.
@@ -420,20 +422,13 @@ class _JustInputState extends State<JustInput> {
       );
     }
 
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = JustThemeProvider.of(
-      context,
-      aspect: .colors,
-    ).theme.colors;
-    final JustTypographyScheme typography = JustThemeProvider.of(
-      context,
-      aspect: .typography,
-    ).theme.typography;
-    final JustSpacingScheme spacing = JustThemeProvider.of(
-      context,
-      aspect: .spacing,
-    ).theme.spacing;
-    final JustMotionProfile animations = theme.animations;
+    final JustColorScheme colors = context.justColors;
+    final JustTypographyScheme typography = context.justTypo;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final bool isMultiline = widget.maxLines != null && widget.maxLines! > 1;
     final (
@@ -447,37 +442,42 @@ class _JustInputState extends State<JustInput> {
       spacing,
     );
     final double paddingH = spacing.md; // 12px
-    final BorderRadius defaultRadius = .all(theme.radius.md);
+    final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(radius);
+    final JustInputStyle? themeStyle = context
+        .justThemeExtension<JustInputTheme>()
+        ?.inputStyle;
 
     // Custom styles
     final Color finalBg =
         widget.style?.backgroundColor ??
-        (widget.readOnly
-            ? colors.background.withValues(alpha: 0.5)
-            : colors.background);
+        themeStyle?.backgroundColor ??
+        (!widget.enabled || widget.readOnly ? colors.sunken : colors.surface);
     final BorderRadius finalRadius =
-        widget.style?.borderRadius ?? defaultRadius;
+        widget.style?.borderRadius ?? themeStyle?.borderRadius ?? defaultRadius;
     final TextStyle finalTextStyle =
         widget.style?.textStyle ??
+        themeStyle?.textStyle ??
         typography.bodyMd.copyWith(
           fontSize: fontSize,
-          color: colors.textPrimary,
+          color: widget.enabled ? colors.textPrimary : colors.textDisabled,
         );
     final TextStyle finalLabelStyle =
         widget.style?.labelStyle ??
+        themeStyle?.labelStyle ??
         typography.bodySm.copyWith(color: colors.textSecondary);
     final TextStyle finalHelperStyle =
         widget.style?.helperStyle ??
+        themeStyle?.helperStyle ??
         typography.caption.copyWith(color: colors.textSecondary);
     final EdgeInsetsGeometry finalPadding =
         widget.style?.contentPadding ??
+        themeStyle?.contentPadding ??
         .symmetric(horizontal: paddingH, vertical: paddingV);
 
     // Resolve state colors
-    final Color defaultBorder = colors.borderDefault;
-    final Color focusedBorder = colors.borderFocus;
-    final Color errorBorder = colors.borderError;
-    final Color successBorder = colors.success;
+    final Color defaultBorder = presetTokens.resolveControlBorderColor(colors);
+    final Color errorBorder = colors.error;
+    final Color successColor = colors.textPrimary;
 
     // Accessibility targets
     final bool needsMinTargetSize =
@@ -517,7 +517,7 @@ class _JustInputState extends State<JustInput> {
                       fontWeight: .w500,
                       color: widget.errorText != null
                           ? errorBorder
-                          : (isFocused ? focusedBorder : colors.textPrimary),
+                          : finalLabelStyle.color,
                     ),
                   ),
                 ),
@@ -531,10 +531,9 @@ class _JustInputState extends State<JustInput> {
                   builder: (BuildContext context, bool isFilled, _) {
                     final Color border = _resolveBorderColor(
                       isFocused: isFocused,
+                      themeStyle: themeStyle,
                       defaultBorder: defaultBorder,
-                      focusedBorder: focusedBorder,
                       errorBorder: errorBorder,
-                      successBorder: successBorder,
                     );
                     final Widget? leadingWidget = _buildLeading(
                       colors,
@@ -556,7 +555,6 @@ class _JustInputState extends State<JustInput> {
                           return _buildNativeTextField(
                             obscured,
                             finalTextStyle,
-                            fontSize,
                           );
                         },
                       );
@@ -564,7 +562,25 @@ class _JustInputState extends State<JustInput> {
                       textInput = _buildNativeTextField(
                         widget.obscureText,
                         finalTextStyle,
-                        fontSize,
+                      );
+                    }
+
+                    final String? hint = widget.hint;
+                    if (!isFilled && hint != null) {
+                      textInput = Stack(
+                        alignment: .centerLeft,
+                        children: <Widget>[
+                          ExcludeSemantics(
+                            child: Text(
+                              hint,
+                              style: finalTextStyle.copyWith(
+                                color: colors.textTertiary,
+                              ),
+                              overflow: .ellipsis,
+                            ),
+                          ),
+                          textInput,
+                        ],
                       );
                     }
 
@@ -577,34 +593,26 @@ class _JustInputState extends State<JustInput> {
                       ],
                     );
 
-                    final JustPresetTokens presetTokens = theme.presetTokens;
-                    final double borderWidth = presetTokens.showsDefaultBorder
-                        ? presetTokens.borderWidth
-                        : (isFocused ? 2.0 : 1.0);
-                    final Color finalBorderColor =
-                        presetTokens.showsDefaultBorder
-                        ? colors.textPrimary
-                        : border;
-                    final List<BoxShadow>? resolvedShadows =
-                        presetTokens.showsDefaultBorder
-                        ? (isFocused ? theme.shadows.sm : theme.shadows.xs)
-                        : null;
+                    final double borderWidth = widget.errorText != null
+                        ? presetTokens.errorBorderWidth
+                        : presetTokens.containerBorderWidth;
 
-                    return AnimatedContainer(
-                      duration: presetTokens.focusTransitionDuration,
-                      curve: animations.defaultCurve,
-                      alignment: .centerLeft,
-                      padding: finalPadding,
-                      decoration: BoxDecoration(
-                        color: finalBg,
-                        borderRadius: finalRadius,
-                        border: .all(
-                          color: finalBorderColor,
-                          width: borderWidth,
+                    return FocusIndicator(
+                      isFocused: isFocused && widget.enabled,
+                      borderRadius: finalRadius,
+                      child: AnimatedContainer(
+                        duration: presetTokens.focusTransitionDuration,
+                        curve: animations.defaultCurve,
+                        alignment: .centerLeft,
+                        padding: finalPadding,
+                        decoration: BoxDecoration(
+                          color: finalBg,
+                          borderRadius: finalRadius,
+                          border: .all(color: border, width: borderWidth),
+                          boxShadow: shadows.xs,
                         ),
-                        boxShadow: resolvedShadows,
+                        child: fieldContent,
                       ),
-                      child: fieldContent,
                     );
                   },
                 ),
@@ -620,7 +628,7 @@ class _JustInputState extends State<JustInput> {
                   controller: _controller,
                   style: finalHelperStyle,
                   errorColor: errorBorder,
-                  successColor: successBorder,
+                  successColor: successColor,
                   neutralColor: colors.textSecondary,
                   gap: spacing.sm,
                 ),
@@ -635,17 +643,25 @@ class _JustInputState extends State<JustInput> {
   /// Border color for the current validation and focus state.
   Color _resolveBorderColor({
     required bool isFocused,
+    required JustInputStyle? themeStyle,
     required Color defaultBorder,
-    required Color focusedBorder,
     required Color errorBorder,
-    required Color successBorder,
   }) {
     if (widget.errorText != null) {
-      return widget.style?.errorBorderColor ?? errorBorder;
+      return widget.style?.errorBorderColor ??
+          themeStyle?.errorBorderColor ??
+          errorBorder;
     }
-    if (widget.successText != null) return successBorder;
-    if (isFocused) return widget.style?.focusedBorderColor ?? focusedBorder;
-    return widget.style?.borderColor ?? defaultBorder;
+    if (isFocused) {
+      return widget.style?.focusedBorderColor ??
+          themeStyle?.focusedBorderColor ??
+          widget.style?.borderColor ??
+          themeStyle?.borderColor ??
+          defaultBorder;
+    }
+    return widget.style?.borderColor ??
+        themeStyle?.borderColor ??
+        defaultBorder;
   }
 
   /// Prefix icon/widget, or the implicit search icon for [JustInputVariant.search].
@@ -799,17 +815,13 @@ class _JustInputState extends State<JustInput> {
     return trailingWidget;
   }
 
-  Widget _buildNativeTextField(
-    bool obscure,
-    TextStyle textStyle,
-    double fontSize,
-  ) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    return EditableText(
+  Widget _buildNativeTextField(bool obscure, TextStyle textStyle) {
+    final JustColorScheme colors = context.justColors;
+    final Widget field = EditableText(
       controller: _controller,
       focusNode: _focusNode,
       obscureText: obscure,
-      obscuringCharacter: '•',
+      obscuringCharacter: '\u2022',
       autofocus: widget.autofocus,
       readOnly: widget.readOnly,
       maxLines: widget.maxLines,
@@ -817,16 +829,15 @@ class _JustInputState extends State<JustInput> {
       keyboardType: widget.keyboardType ?? .text,
       textInputAction: widget.textInputAction,
       style: textStyle,
-      cursorColor:
-          widget.style?.focusedBorderColor ??
-          (theme.presetTokens.showsDefaultBorder
-              ? theme.colors.textPrimary
-              : JustColorPalette.primary500),
-      backgroundCursorColor: const Color(0xFF888888),
+      cursorColor: colors.textPrimary,
+      backgroundCursorColor: colors.borderControl,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
       inputFormatters: widget.inputFormatters,
     );
+    return widget.enabled
+        ? field
+        : ExcludeFocus(child: IgnorePointer(child: field));
   }
 }
 
@@ -888,7 +899,27 @@ class _InputHelperRow extends StatelessWidget {
       children: <Widget>[
         if (message != null)
           Expanded(
-            child: Text(message, style: style.copyWith(color: messageColor)),
+            child: Row(
+              crossAxisAlignment: .start,
+              children: <Widget>[
+                if (errorText != null || successText != null) ...<Widget>[
+                  Icon(
+                    errorText != null
+                        ? Icons.cancel_outlined
+                        : Icons.check_circle_outline,
+                    color: messageColor,
+                    size: style.fontSize ?? 12.0,
+                  ),
+                  SizedBox(width: gap),
+                ],
+                Expanded(
+                  child: Text(
+                    message,
+                    style: style.copyWith(color: messageColor),
+                  ),
+                ),
+              ],
+            ),
           )
         else
           const Spacer(),
@@ -910,7 +941,6 @@ class _InputHelperRow extends StatelessWidget {
   }
 }
 
-/// A segmented OTP input row that automatically shifts focus.
 /// A segmented OTP input row that automatically shifts focus.
 class _OtpInputRow extends StatefulWidget {
   final int length;
@@ -1007,8 +1037,8 @@ class _OtpInputRowState extends State<_OtpInputRow> {
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustSpacingScheme spacing = theme.spacing;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustColorScheme colors = context.justColors;
 
     return Column(
       crossAxisAlignment: .start,
@@ -1075,8 +1105,8 @@ class _OtpInputRowState extends State<_OtpInputRow> {
             widget.errorText ?? widget.successText!,
             style: typographyThemeFallback(context).copyWith(
               color: widget.errorText != null
-                  ? theme.colors.error
-                  : theme.colors.success,
+                  ? colors.error
+                  : colors.textPrimary,
             ),
           ),
         ],
@@ -1085,7 +1115,12 @@ class _OtpInputRowState extends State<_OtpInputRow> {
   }
 
   TextStyle typographyThemeFallback(BuildContext context) {
-    return JustThemeProvider.of(context).theme.typography.caption;
+    final JustInputStyle? themeStyle = context
+        .justThemeExtension<JustInputTheme>()
+        ?.inputStyle;
+    return widget.style?.helperStyle ??
+        themeStyle?.helperStyle ??
+        context.justTypo.caption;
   }
 }
 
@@ -1113,7 +1148,8 @@ class JustFormInput extends FormField<String> {
              field.didChange(val);
            }
 
-           return JustInput(
+           return _buildFormVariantInput(
+             variant: variant,
              label: label,
              hint: hint,
              helper: helper,
@@ -1127,4 +1163,161 @@ class JustFormInput extends FormField<String> {
            );
          },
        );
+}
+
+Widget _buildFormVariantInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  return switch (variant) {
+    .otp => JustInput.otp(
+      length: 6,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .number || .textarea => _buildSpecializedFormInput(
+      variant: variant,
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .text || .password || .search => _buildTextualFormInput(
+      variant: variant,
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+  };
+}
+
+Widget _buildSpecializedFormInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  return switch (variant) {
+    .number => JustInput.number(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .textarea => JustInput.textarea(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    _ => throw ArgumentError.value(
+      variant,
+      'variant',
+      'Expected number/textarea',
+    ),
+  };
+}
+
+Widget _buildTextualFormInput({
+  required JustInputVariant variant,
+  required String? label,
+  required String? hint,
+  required String? helper,
+  required String? errorText,
+  required TextEditingController? controller,
+  required FocusNode? focusNode,
+  required bool enabled,
+  required ValueChanged<String> onChanged,
+  required JustInputSize size,
+  required JustInputStyle? style,
+}) {
+  return switch (variant) {
+    .password => JustInput.password(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .search => JustInput.search(
+      label: label,
+      hint: hint ?? 'Search...',
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    .text => JustInput(
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      onChanged: onChanged,
+      size: size,
+      style: style,
+    ),
+    _ => throw ArgumentError.value(
+      variant,
+      'variant',
+      'Expected text/password/search',
+    ),
+  };
 }

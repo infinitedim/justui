@@ -1,0 +1,117 @@
+---
+title: "\u8fc1\u79fb\u4e0e\u66f4\u65b0\u6307\u5357"
+description: "\u4f7f\u7528 CLI \u7ba1\u7406\u672c\u5730\u7ec4\u4ef6\u7248\u672c\u3001\u68c0\u6d4b\u81ea\u5b9a\u4e49\u4fee\u6539\u3001\u89e3\u51b3\u51b2\u7a81\u5e76\u66f4\u65b0 JustUI \u7ec4\u4ef6\u3002"
+---
+
+由于 JustUI 将源码直接复制到你的项目中，手动维护组件更新容易出错。`justui` CLI 会在每个安装的文件顶部写入基于哈希的元数据，让你识别上游更新并避免误覆盖本地修改。
+
+<Callout
+  type="info"
+  title={
+    '\u6b63\u5728\u5347\u7ea7\u57fa\u4e8e\u79cd\u5b50\u989c\u8272\u7684\u4e3b\u9898\uff1f'
+  }
+>
+  在检查单个组件更新前，请先按照[迁移到 Ink and
+  Paper](./migrate-ink-and-paper)完成主题迁移。
+</Callout>
+
+## Meta-hash 版本追踪机制
+
+运行 `justui add` 时，CLI 会在每个组件文件顶部写入元数据注释：
+
+```dart
+// justui-meta: registry=<sha_original_remote> local=<sha_local_rewritten>
+```
+
+- **`registry`**：下载该组件时，官方注册表中原始文件的 SHA-256 哈希。
+- **`local`**：CLI 完成导入路径重写（核心路径和组件间相对路径）后的本地副本 SHA-256 哈希。
+
+### 变更检测原理
+
+检查状态时，CLI 会计算磁盘上当前文件的 SHA-256 哈希，并与 `local` 对比：
+
+1. **无变更**：当前哈希与 `local` 一致，文件仍与安装时的注册表副本相同。
+2. **本地已修改**：当前哈希与 `local` 不同，说明你在本地修改过该文件。
+
+## 冲突检测与解决
+
+当上游组件发生变更（例如 `JustInput{:dart}` 的无障碍修复或新增参数）时，远程注册表哈希将不再匹配记录的 `registry` 哈希。
+
+如果存在上游更新**且**文件在本地被修改过，CLI 会标记为**潜在冲突**并弹出菜单，而不会直接覆盖：
+
+- **Overwrite（覆盖）**：下载最新版本、重写导入路径并替换本地文件。
+- **Skip（跳过）**：保留本地文件，忽略此次上游更新。
+- **Show Diff（查看差异）**：在终端逐行打印差异（绿色为新增，红色为删除），方便你手动迁移修改。
+
+<Callout
+  type="warn"
+  title={'Overwrite \u4f1a\u6e05\u9664\u672c\u5730\u4fee\u6539'}
+>
+  在交互提示中选择 **Overwrite**，或在 `justui diff` 中传入
+  `--accept`，都会直接替换本地修改而不进行合并。更新前请先查看差异或提交到 git。
+</Callout>
+
+## CLI 命令
+
+### 检查差异（`justui diff`）
+
+将本地组件文件与官方注册表对比：
+
+```bash
+justui diff [component_name]
+```
+
+省略 `[component_name]` 可检查所有已安装组件。默认情况下，`justui diff` 会报告每个文件的状态（最新、本地已修改、有可用更新、冲突或缺失）、显示精简差异并打开菜单：
+
+- `[a] Apply all changes`：将所有注册表更新应用到本地项目。
+- `[s] Select changes to apply`：选择性应用部分文件。
+- `[v] View full diff`：在终端查看完整差异。
+- `[q] Quit`：退出且不修改任何文件。
+
+传入 `--accept` 可跳过提示直接应用全部更新，传入 `--verbose`（`-v`）可打印完整逐行差异并退出：
+
+```bash
+justui diff input --verbose
+```
+
+### 更新过时组件（`justui update`）
+
+批量检查并更新已安装组件：
+
+```bash
+justui update
+```
+
+<Steps>
+  <Step>读取 `justui.config.yaml` 以定位你的 `components_dir`。</Step>
+  <Step>扫描已安装的组件文件并解析顶部的 `justui-meta` 注释行。</Step>
+  <Step>请求注册表，将本地记录的 `registry` 哈希与最新远程版本对比。</Step>
+  <Step>生成过时组件列表。</Step>
+  <Step>输出汇总表格，并在下载文件和重写导入前请求确认。</Step>
+</Steps>
+
+## 相关指南
+
+<Cards>
+  <Card
+    title={'\u8fc1\u79fb\u5230 Ink and Paper'}
+    description={
+      '\u5c06\u57fa\u4e8e\u79cd\u5b50\u989c\u8272\u7684\u4e3b\u9898\u548c\u65e7\u989c\u8272\u89d2\u8272\u8fc1\u79fb\u5230 Ink and Paper\u3002'
+    }
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title={'\u590d\u5236\u7c98\u8d34\u5de5\u4f5c\u6d41'}
+    description={
+      '\u4e86\u89e3 justui init\u3001add \u548c create \u5982\u4f55\u7ba1\u7406\u590d\u5236\u7684\u6e90\u7801\u3002'
+    }
+    href="./copy-paste-workflow"
+  />
+  <Card
+    title={'\u6545\u969c\u6392\u67e5'}
+    description={
+      '\u6392\u67e5 doctor \u8b66\u544a\u3001CLI \u9000\u51fa\u7801\u4ee5\u53ca\u66f4\u65b0\u51b2\u7a81\u3002'
+    }
+    href="./troubleshooting"
+  />
+</Cards>

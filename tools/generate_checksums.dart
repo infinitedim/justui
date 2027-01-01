@@ -29,6 +29,62 @@ enum FileOrigin { coreMirrored, registryNative }
 /// Resolved src/dest pair + origin classification for a single file entry.
 typedef ResolvedPaths = ({File srcFile, File destFile, FileOrigin origin});
 
+/// Compares files without buffering their contents in memory.
+Future<bool> filesHaveSameBytes(File first, File second) async {
+  if (await first.length() != await second.length()) return false;
+  return await _hashFile(first) == await _hashFile(second);
+}
+
+/// Rejects preset overrides that would install the same bytes as default.
+Future<List<String>> findIdenticalPresetFiles({
+  required List<dynamic> components,
+  required String projectRoot,
+}) async {
+  final List<String> errors = <String>[];
+  for (final dynamic component in components) {
+    final Map<String, dynamic> comp = component as Map<String, dynamic>;
+    final Map<String, dynamic> sections =
+        comp['files'] as Map<String, dynamic>? ?? <String, dynamic>{};
+    final List<dynamic> defaults =
+        sections['default'] as List<dynamic>? ?? <dynamic>[];
+    final List<dynamic> variants =
+        sections['neobrutalism'] as List<dynamic>? ?? <dynamic>[];
+
+    for (final dynamic variant in variants) {
+      final Map<String, dynamic> variantFile = variant as Map<String, dynamic>;
+      final String fileName = variantFile['name'] as String;
+      for (final dynamic defaultEntry in defaults) {
+        final Map<String, dynamic> defaultFile =
+            defaultEntry as Map<String, dynamic>;
+        if (defaultFile['name'] != fileName) continue;
+
+        final File defaultSource = _resolvePaths(
+          relPath: defaultFile['path'] as String,
+          preset: 'default',
+          isInternal: comp['internal'] == true,
+          projectRoot: projectRoot,
+        ).srcFile;
+        final File variantSource = _resolvePaths(
+          relPath: variantFile['path'] as String,
+          preset: 'neobrutalism',
+          isInternal: comp['internal'] == true,
+          projectRoot: projectRoot,
+        ).srcFile;
+        if (!defaultSource.existsSync() || !variantSource.existsSync()) {
+          continue;
+        }
+
+        if (await filesHaveSameBytes(defaultSource, variantSource)) {
+          errors.add(
+            '${comp['name']}: $fileName is identical in default and neobrutalism',
+          );
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 void main(List<String> args) async {
   final bool isDryRun = args.contains('--dry-run');
 
@@ -46,6 +102,17 @@ void main(List<String> args) async {
   final Map<String, dynamic> indexJson =
       jsonDecode(content) as Map<String, dynamic>;
   final List<dynamic> components = indexJson['components'] as List<dynamic>;
+
+  final List<String> identicalPresetFiles = await findIdenticalPresetFiles(
+    components: components,
+    projectRoot: projectRoot,
+  );
+  if (identicalPresetFiles.isNotEmpty) {
+    for (final String error in identicalPresetFiles) {
+      stderr.writeln('Identical preset file: $error');
+    }
+    exit(1);
+  }
 
   final File corePubspecFile = File(
     p.join(projectRoot, 'packages', 'core', 'pubspec.yaml'),
@@ -500,14 +567,15 @@ ResolvedPaths _resolvePaths({
   final File coreFile = File(
     p.join(projectRoot, 'packages', 'core', 'lib', 'src', srcRelPath),
   );
-  final bool sourcedFromCore = coreFile.existsSync();
+  final File registryFile = File(p.join(projectRoot, 'registry', relPath));
+  final bool hasPresetOverride =
+      preset == 'neobrutalism' && registryFile.existsSync();
+  final bool sourcedFromCore = coreFile.existsSync() && !hasPresetOverride;
   final FileOrigin origin = sourcedFromCore ? .coreMirrored : .registryNative;
 
-  final File srcFile = sourcedFromCore
-      ? coreFile
-      : File(p.join(projectRoot, 'registry', relPath));
+  final File srcFile = sourcedFromCore ? coreFile : registryFile;
 
-  final File destFile = File(p.join(projectRoot, 'registry', relPath));
+  final File destFile = registryFile;
 
   return (srcFile: srcFile, destFile: destFile, origin: origin);
 }

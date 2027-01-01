@@ -1,4 +1,4 @@
-import { SITE_URL } from '@/lib/site';
+import { SITE_URL } from '@/lib/constants/site';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ThemeProvider, PresetProvider } from '@/components/providers';

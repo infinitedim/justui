@@ -1,9 +1,10 @@
-// justui-meta: registry=29142aa1f9b6ff004cc49c2683e5591ff02d1cc1f3c427034c8b5356a59b14e6 local=1eb55cfec9c7e011f773a7274a22e9159f5d03dd14900b8446bc90f2bbb4f481
-import 'package:flutter/material.dart' show Icons;
+// justui-meta: registry=8fd6fb170d696c4e78f6c3b8c74fa9c6c85af04988dd2b6e0400858262469088 local=8d4ed276c156b9c55d9fd1e83bf7985854f29d38b03935b6d347a615307ae3f0
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
 import '../dialog/just_dialog.dart';
+import '../shared/just_focus_indicator.dart';
 import '../shared/just_overlay_transition.dart';
 import '../shared/just_pressable.dart';
 import '../sheet/just_sheet.dart';
@@ -169,7 +170,7 @@ class JustDatePicker extends StatefulWidget {
 
   /// Named constructor for responsive adaptive mode.
   ///
-  /// Automatically switches between floating popover (≥ 640px)
+  /// Automatically switches between floating popover (>= 640px)
   /// and draggable bottom sheet (< 640px) based on screen width.
   const JustDatePicker.responsive({
     Key? key,
@@ -271,12 +272,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
@@ -338,6 +334,10 @@ class _JustDatePickerState extends State<JustDatePicker> {
             }
 
             final DatePickerCalendar calendarWidget = _buildCalendarWidget();
+
+            final JustThemeProviderState? themeState =
+                JustThemeProvider.maybeRead(context);
+            final JustThemeData? theme = themeState?.theme;
 
             final StatefulWidget themedCalendar = theme != null
                 ? JustThemeProvider(
@@ -407,12 +407,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(
-      context,
-    );
-    final JustThemeData? theme = themeState?.theme;
-    final JustPresetTokens presetTokens =
-        (theme ?? context.justTheme).presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
@@ -455,6 +450,11 @@ class _JustDatePickerState extends State<JustDatePicker> {
 
         Widget content = SizedBox(width: .infinity, child: calendarWidget);
 
+        final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+          context,
+        );
+        final JustThemeData? theme = themeState?.theme;
+
         if (theme != null) {
           content = JustThemeProvider(
             lightTheme: theme,
@@ -488,6 +488,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
     required bool showChevron,
     VoidCallback? onTap,
   }) {
+    final BorderRadius borderRadius = presetTokens.resolveBorderRadius(radius);
     return Column(
       crossAxisAlignment: .start,
       mainAxisSize: .min,
@@ -505,49 +506,52 @@ class _JustDatePickerState extends State<JustDatePicker> {
         JustPressable(
           onTap: onTap ?? _toggleDropdown,
           builder: (BuildContext context, JustInteractionState state) {
-            return Container(
-              padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: presetTokens.resolveBorderRadius(radius),
-                border: presetTokens.showsDefaultBorder
-                    ? .all(
-                        color: colors.textPrimary,
-                        width: presetTokens.borderWidth,
-                      )
-                    : .all(
-                        color: colors.borderDefault,
-                        width: presetTokens.borderWidth,
-                      ),
-              ),
-              child: Row(
-                mainAxisSize: .min,
-                children: <Widget>[
-                  Icon(
-                    Icons.calendar_today_rounded,
-                    size: 16.0,
-                    color: colors.textSecondary,
+            return FocusIndicator(
+              isFocused: state.isFocusVisible,
+              borderRadius: borderRadius,
+              child: Container(
+                padding: .symmetric(
+                  horizontal: spacing.md,
+                  vertical: spacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: state.isHovered ? colors.hoverFill : colors.surface,
+                  borderRadius: borderRadius,
+                  border: .all(
+                    color: presetTokens.resolveControlBorderColor(colors),
+                    width: presetTokens.containerBorderWidth,
                   ),
-                  SizedBox(width: spacing.xs),
-                  Text(
-                    displayText,
-                    style: typo.bodyMd.copyWith(
-                      color: widget.value != null
-                          ? colors.textPrimary
-                          : colors.textSecondary,
-                    ),
-                  ),
-                  if (showChevron) ...<Widget>[
-                    SizedBox(width: spacing.md),
+                ),
+                child: Row(
+                  mainAxisSize: .min,
+                  children: <Widget>[
                     Icon(
-                      _overlayController.isShowing
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 18.0,
+                      Icons.calendar_today_rounded,
+                      size: 16.0,
                       color: colors.textSecondary,
                     ),
+                    SizedBox(width: spacing.xs),
+                    Text(
+                      displayText,
+                      style: typo.bodyMd.copyWith(
+                        fontFeatures: const <FontFeature>[.tabularFigures()],
+                        color: widget.value != null
+                            ? colors.textPrimary
+                            : colors.textTertiary,
+                      ),
+                    ),
+                    if (showChevron) ...<Widget>[
+                      SizedBox(width: spacing.md),
+                      Icon(
+                        _overlayController.isShowing
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 18.0,
+                        color: colors.textSecondary,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             );
           },
@@ -565,12 +569,13 @@ class _JustDatePickerState extends State<JustDatePicker> {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final String displayText = widget.value != null
         ? _formatDate(widget.value!)
         : (widget.placeholder ?? 'Select date');
+
+    final BorderRadius borderRadius = presetTokens.resolveBorderRadius(radius);
 
     return JustPressable(
       onTap: () async {
@@ -588,39 +593,39 @@ class _JustDatePickerState extends State<JustDatePicker> {
         }
       },
       builder: (BuildContext context, JustInteractionState state) {
-        return Container(
-          padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: presetTokens.resolveBorderRadius(radius),
-            border: presetTokens.showsDefaultBorder
-                ? .all(
-                    color: colors.textPrimary,
-                    width: presetTokens.borderWidth,
-                  )
-                : .all(
-                    color: colors.borderDefault,
-                    width: presetTokens.borderWidth,
-                  ),
-          ),
-          child: Row(
-            mainAxisSize: .min,
-            children: <Widget>[
-              Icon(
-                Icons.calendar_today_rounded,
-                size: 16.0,
-                color: colors.textSecondary,
+        return FocusIndicator(
+          isFocused: state.isFocusVisible,
+          borderRadius: borderRadius,
+          child: Container(
+            padding: .symmetric(horizontal: spacing.md, vertical: spacing.sm),
+            decoration: BoxDecoration(
+              color: state.isHovered ? colors.hoverFill : colors.surface,
+              borderRadius: borderRadius,
+              border: .all(
+                color: presetTokens.resolveControlBorderColor(colors),
+                width: presetTokens.containerBorderWidth,
               ),
-              SizedBox(width: spacing.xs),
-              Text(
-                displayText,
-                style: typo.bodyMd.copyWith(
-                  color: widget.value != null
-                      ? colors.textPrimary
-                      : colors.textSecondary,
+            ),
+            child: Row(
+              mainAxisSize: .min,
+              children: <Widget>[
+                Icon(
+                  Icons.calendar_today_rounded,
+                  size: 16.0,
+                  color: colors.textSecondary,
                 ),
-              ),
-            ],
+                SizedBox(width: spacing.xs),
+                Text(
+                  displayText,
+                  style: typo.bodyMd.copyWith(
+                    fontFeatures: const <FontFeature>[.tabularFigures()],
+                    color: widget.value != null
+                        ? colors.textPrimary
+                        : colors.textTertiary,
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -631,7 +636,7 @@ class _JustDatePickerState extends State<JustDatePicker> {
 /// Imperative helper to display a [JustDatePicker] inside a modal layer.
 ///
 /// Automatically uses a bottom sheet ([JustSheetScope]) on mobile (< 640px)
-/// and a centered dialog ([JustDialogScope]) on desktop/tablet (≥ 640px).
+/// and a centered dialog ([JustDialogScope]) on desktop/tablet (>= 640px).
 Future<DateTime?> showJustDatePicker({
   required BuildContext context,
   DateTime? initialDate,
@@ -643,7 +648,9 @@ Future<DateTime?> showJustDatePicker({
 }) async {
   DateTime? result;
 
-  final JustThemeProviderState? themeState = JustThemeProvider.maybeOf(context);
+  final JustThemeProviderState? themeState = JustThemeProvider.maybeRead(
+    context,
+  );
   final JustThemeData? theme = themeState?.theme;
 
   Widget wrapWithTheme(Widget child) {

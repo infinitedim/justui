@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Locale } from '@/lib/i18n';
+import type { Locale } from '@/lib/types';
 
 export interface InstallStepsProps {
   lang: Locale;
@@ -8,7 +8,9 @@ export interface InstallStepsProps {
 export interface InstallStepProps {
   number: number;
   title: string;
+  description: string;
   children: ReactNode;
+  writes: ReactNode;
 }
 
 export interface CommandBoxProps {
@@ -21,4 +23,9 @@ export interface CommandBoxProps {
 export interface WrittenFilesProps {
   label: string;
   children: ReactNode;
+}
+
+export interface WrittenLineProps {
+  path: string;
+  muted?: boolean;
 }

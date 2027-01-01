@@ -6,14 +6,24 @@
 // shell). The output is pruned to BUNDLE_KEEP and described in bundle.json
 // (sizes and SHA-256) for the budget check and the Vercel cache.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import {
   BUNDLE_KEEP,
-  BUNDLE_REQUIRED,
+  canonicalBundlePath,
   describeFile,
+  hashCanvasKitFiles,
+  injectCanvasKitBaseUrl,
   listFiles,
   matchesAny,
+  missingRequiredFiles,
   startupBrotli,
 } from './flutter-bundle';
 
@@ -57,6 +67,9 @@ function flutterVersion(): string {
 
 function build(): void {
   flutter(['pub', 'get', '--enforce-lockfile']);
+  // Clear prior build/web outputs so stale unhashed or old-hash artifacts
+  // from previous SDK builds are never carried into copyPruned().
+  rmSync(buildDir, { recursive: true, force: true });
   flutter([
     'build',
     'web',
@@ -64,6 +77,8 @@ function build(): void {
     '--release',
     '--no-web-resources-cdn',
     '--no-source-maps',
+    '--web-content-hash',
+    '--no-deprecated-js-interop',
     '--base-href',
     '/flutter/',
   ]);
@@ -72,15 +87,41 @@ function build(): void {
 function copyPruned(): string[] {
   const files = listFiles(buildDir);
   const kept = files.filter((file) => matchesAny(file, BUNDLE_KEEP));
-  const missing = BUNDLE_REQUIRED.filter((file) => !kept.includes(file));
+  const missing = missingRequiredFiles(kept);
   if (missing.length > 0) fail(`build is missing ${missing.join(', ')}`);
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const file of kept) {
+    const canonical = canonicalBundlePath(file);
+    if (seen.has(canonical)) duplicates.add(canonical);
+    seen.add(canonical);
+  }
+  if (duplicates.size > 0) {
+    fail(`build has duplicate outputs for ${[...duplicates].join(', ')}`);
+  }
+  const canvasKitHash = hashCanvasKitFiles(buildDir, kept);
+  const canvasKitBaseUrl = `/flutter/canvaskit/${canvasKitHash}/`;
+  const copied: string[] = [];
   rmSync(outDir, { recursive: true, force: true });
   for (const file of kept) {
-    mkdirSync(path.dirname(path.join(outDir, file)), { recursive: true });
-    cpSync(path.join(buildDir, file), path.join(outDir, file));
+    const destRel = file.startsWith('canvaskit/')
+      ? `canvaskit/${canvasKitHash}/${file.slice('canvaskit/'.length)}`
+      : file;
+    mkdirSync(path.dirname(path.join(outDir, destRel)), { recursive: true });
+    cpSync(path.join(buildDir, file), path.join(outDir, destRel));
+    copied.push(destRel);
   }
-  console.log(`Pruned ${files.length - kept.length} of ${files.length} files.`);
-  return kept;
+  const bootstrapPath = path.join(outDir, 'flutter_bootstrap.js');
+  const bootstrapSource = readFileSync(bootstrapPath, 'utf-8');
+  writeFileSync(
+    bootstrapPath,
+    injectCanvasKitBaseUrl(bootstrapSource, canvasKitBaseUrl),
+    'utf-8'
+  );
+  console.log(
+    `Pruned ${files.length - kept.length} of ${files.length} files (canvaskit hash: ${canvasKitHash}).`
+  );
+  return copied.sort();
 }
 
 function main(): void {

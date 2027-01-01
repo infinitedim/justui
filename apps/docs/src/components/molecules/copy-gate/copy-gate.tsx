@@ -3,8 +3,8 @@
 // Client leaf: clipboard access and the copied state.
 import { Check, Copy } from 'lucide-react';
 import { GateLines } from '@/components/atoms/gate';
-import { cn } from '@/lib/cn';
-import { useCopyText } from '@/lib/use-copy-text';
+import { cn } from '@/lib/helpers/cn';
+import { useCopyText } from '@/lib/hooks/use-copy-text';
 import type { CopyGateProps } from './copy-gate.types';
 
 /**
@@ -32,7 +32,7 @@ export function CopyGate({
         className="text-ip-text-primary hover:bg-ip-hover mt-[3px] flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-xs font-bold whitespace-nowrap transition-colors duration-150"
       >
         <span>{code}</span>{' '}
-        <code className="font-sans font-medium">{name}</code>{' '}
+        <span className="font-sans font-medium">{name}</span>{' '}
         <span className="sr-only">- {label}</span>
         <Icon
           size={12}

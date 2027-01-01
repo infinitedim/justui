@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show ThemeExtension;
+import 'package:material_ui/material_ui.dart' show ThemeExtension;
 
 import 'just_toggle_style.dart';
 
@@ -18,6 +18,19 @@ class const JustToggleTheme({
   @override
   JustToggleTheme lerp(ThemeExtension<JustToggleTheme>? other, double t) {
     if (other is! JustToggleTheme) return this;
-    return t < 0.5 ? this : other;
+    if (identical(this, other)) return this;
+    if (t == 0.0) return this;
+    if (t == 1.0) return other;
+    return JustToggleTheme(style: .lerp(style, other.style, t));
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is JustToggleTheme &&
+          runtimeType == other.runtimeType &&
+          style == other.style;
+
+  @override
+  int get hashCode => style.hashCode;
 }

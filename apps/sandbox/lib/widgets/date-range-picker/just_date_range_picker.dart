@@ -1,4 +1,4 @@
-// justui-meta: registry=422bae938281be9eb18990bb13ab2ca973a3a65b80abaa1d80e351ffbc67e156 local=8e6b56fe34aba89cdadb5184fc545fe0a4e29105be24e52d7789249ed4adf17a
+// justui-meta: registry=c5cdd62ac768119116629f7962539066dd37c20f052f74b8c81f6a7fbb6af949 local=8556fa20a3b9cc8208df53aced92f707203fa38f301f0c7af102f03b419839ff
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
 
@@ -126,8 +126,7 @@ class JustDateRangePicker extends StatelessWidget {
     final JustTypographyScheme typo = context.justTypo;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustRadiusScheme radius = context.justRadius;
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
 
     final DatePickerCalendar calendar = DatePickerCalendar(
       selectedRange: value,
@@ -155,17 +154,12 @@ class JustDateRangePicker extends StatelessWidget {
         final Container presetsColumn = Container(
           padding: .all(spacing.sm),
           decoration: BoxDecoration(
-            color: colors.card,
+            color: colors.raised,
             borderRadius: presetTokens.resolveBorderRadius(radius),
-            border: presetTokens.showsDefaultBorder
-                ? .all(
-                    color: colors.textPrimary,
-                    width: presetTokens.borderWidth,
-                  )
-                : .all(
-                    color: colors.borderDefault,
-                    width: presetTokens.borderWidth,
-                  ),
+            border: .all(
+              color: presetTokens.resolveContainerBorderColor(colors),
+              width: presetTokens.containerBorderWidth,
+            ),
           ),
           child: Column(
             mainAxisSize: .min,
@@ -189,7 +183,7 @@ class JustDateRangePicker extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: state.isHovered
-                                    ? colors.muted
+                                    ? colors.hoverFill
                                     : const Color(0x00000000),
                                 borderRadius: .all(context.justRadius.sm),
                               ),

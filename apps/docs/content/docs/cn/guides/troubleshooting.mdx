@@ -1,0 +1,95 @@
+---
+title: "\u6545\u969c\u6392\u67e5\u4e0e\u5e38\u89c1\u95ee\u9898"
+description: "\u6392\u67e5\u73af\u5883\u68c0\u67e5\u7ed3\u679c\u3001CLI \u9000\u51fa\u7801\u3001\u5b57\u4f53\u6ce8\u518c\u3001\u81ea\u9002\u5e94 Material \u5bfc\u5165\u4ee5\u53ca\u672c\u5730\u66f4\u65b0\u51b2\u7a81\u3002"
+---
+
+先在 Flutter 项目根目录运行 CLI 诊断命令：
+
+```bash
+justui doctor
+```
+
+## `justui doctor` 检查项
+
+| 类别          | 检查项                                          | 含义                                                                               |
+| ------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Toolchain     | `Flutter SDK` / `Dart SDK`                      | 确认 `PATH` 中可访问 `flutter` 和 `dart`                                           |
+| Project       | `pubspec.yaml`                                  | 验证命令是否在 Flutter 项目根目录运行                                              |
+| Dependencies  | `JustUI Packages`                               | 若 `pubspec.yaml` 缺少 `just_ui_tokens` 或 `just_ui_core` 则发出警告               |
+| Configuration | `justui.config.yaml`                            | 确认项目已完成初始化                                                               |
+| Directory     | `Components` / `Tokens` / `Shared`              | 检查磁盘上是否存在 `components_dir`、`tokens_dir` 和 `shared_dir`                  |
+| Design Tokens | `Ink and Paper Roles`                           | 检测在 Ink and Paper 之前复制的令牌（`color_tokens.dart` / `color_schemes.dart`）  |
+| Design Tokens | `Plus Jakarta Sans Font` / `IBM Plex Mono Font` | 检查 `pubspec.yaml` 中的字体注册，除非已在 `lib/core/theme/just_theme.dart` 中覆盖 |
+| Configuration | `Dart Target`                                   | 报告 `primary (Flutter 3.47+ / Dart 3.13+)` 或 `standard` 构造函数语法目标         |
+| Registry      | `Registry Source` / `Registry Index`            | 报告 `official` 或 `custom`、`trusted` 或 `untrusted` 以及索引可达性               |
+
+## CLI 退出码
+
+脚本和 CI 任务可以根据 CLI 定义的退出码进行分支处理：
+
+| 退出码 | 含义                                         | 常规处理                                 |
+| ------ | -------------------------------------------- | ---------------------------------------- |
+| `0`    | 成功                                         | 继续执行                                 |
+| `1`    | 一般错误（JSON 解析、组件不存在、IO）        | 查看终端输出的错误信息                   |
+| `2`    | 用法错误或无 TTY 环境下触发交互提示          | 修正参数，或在非交互式 Shell 中传入 `-y` |
+| `3`    | 网络错误、registry 不可达或非 2xx HTTP 响应  | 检查网络连接、代理设置或 `registry_url`  |
+| `4`    | 完整性校验失败（SHA-256 校验和或签名不匹配） | 立即停止并在重试前核实 registry 来源     |
+| `5`    | 文件冲突                                     | 运行 `justui diff` 并解决本地修改        |
+| `130`  | 用户取消                                     | 准备好后重新运行                         |
+
+<Callout
+  type="error"
+  title={'\u9000\u51fa\u7801 4\uff1a\u5b8c\u6574\u6027\u6821\u9a8c\u5931\u8d25'}
+>
+  校验和或签名不匹配意味着下载的内容与预期的注册表哈希不一致。请立即停止，核实
+  `registry_url` 和网络链路，且不要在重试前绕过校验。
+</Callout>
+
+## 常见问题
+
+<Accordions type="multiple">
+  <Accordion title={'\u4e3a\u4ec0\u4e48\u590d\u5236\u540e\u7684\u7ec4\u4ef6\u5bfc\u5165 package:flutter/material.dart \u800c\u4e0d\u662f material_ui\uff1f'}>
+    CLI 在写入导入前会检查 `pubspec.yaml`。如果 `dependencies` 中没有列出 `material_ui`，或 Flutter 版本约束低于 `3.50.0`，CLI 会自动将导入重写为 `package:flutter/material.dart`。文档示例代码面向 Flutter `3.50+` 和 `package:material_ui/material_ui.dart`。
+  </Accordion>
+  <Accordion title={'\u4e3a\u4ec0\u4e48\u5b57\u4f53\u56de\u9000\u5230\u4e86\u5e73\u53f0\u9ed8\u8ba4\u5b57\u4f53\uff1f'}>
+    除非传入 `--no-font`，`justui init` 会将 `PlusJakartaSans` 和 `IBMPlexMono` 复制到 `assets/fonts/` 并在 `pubspec.yaml` 中注册。运行 `justui doctor` 可检查缺少哪个字体族。如果你有意使用其他字体，请在 `lib/core/theme/just_theme.dart` 中覆盖 `fontFamily{:dart}` 和 `monoFontFamily{:dart}`，`doctor` 会跳过默认警告。
+  </Accordion>
+  <Accordion title={'\u5982\u4f55\u5904\u7406\u4e0d\u53d7\u4fe1\u4efb\u7684\u81ea\u5b9a\u4e49 registry \u9519\u8bef\uff1f'}>
+    官方 registry 默认受信任。使用自定义 `registry_url` 时，仅在你自己控制并已验证该 registry 来源的情况下才传入 `--trust-registry`。请勿对未经验证的 URL 使用 `--trust-registry`。
+  </Accordion>
+  <Accordion title={'\u5982\u4f55\u89e3\u51b3 justui update \u671f\u95f4\u7684\u672c\u5730\u51b2\u7a81\uff1f'}>
+    如果你在本地修改过已复制的组件文件，其元数据哈希将不再匹配 registry 副本。运行 `justui diff` 逐行查看差异，然后选择保留本地修改、覆盖文件或手动合并。详情请参阅[迁移与更新](./migration)。
+  </Accordion>
+  <Accordion title={'\u4e3a\u4ec0\u4e48 justui init \u5728 CI \u6216\u7ba1\u9053\u7ec8\u7aef\u4e2d\u5931\u8d25\uff1f'}>
+    没有附加 TTY 时，交互式提示会以退出码 `2` 失败。在非交互式环境中，请传入 `-y` 以及 `--preset`、`--tint` 或 `--dart-target` 等显式参数。
+  </Accordion>
+  <Accordion title={'\u5982\u4f55\u79fb\u9664\u7ec4\u4ef6\uff1f'}>
+    CLI 不提供 `remove` 命令，因为复制后的源码归你的项目所有。请删除 `components_dir` 下对应的组件文件夹，并在 `lib/core/theme/theme_data_material.dart` 中移除该组件的 `ThemeExtension{:dart}` 注册（如果存在）。
+  </Accordion>
+</Accordions>
+
+## 相关指南
+
+<Cards>
+  <Card
+    title={'CLI \u5b89\u88c5\u4e0e\u53c2\u8003'}
+    description={
+      'CLI \u7684\u5b8c\u6574\u547d\u4ee4\u4e0e\u53c2\u6570\u53c2\u8003\u3002'
+    }
+    href="../cli-setup"
+  />
+  <Card
+    title={'\u8fc1\u79fb\u4e0e\u66f4\u65b0'}
+    description={
+      '\u4e86\u89e3 meta-hash \u8ffd\u8e2a\u3001justui diff \u4ee5\u53ca\u51b2\u7a81\u89e3\u51b3\u3002'
+    }
+    href="./migration"
+  />
+  <Card
+    title={'\u8fc1\u79fb\u5230 Ink and Paper'}
+    description={
+      '\u5347\u7ea7\u65e7\u7248\u79cd\u5b50\u989c\u8272\u4e3b\u9898\u548c Ink and Paper \u4e4b\u524d\u7684\u4ee4\u724c\u3002'
+    }
+    href="./migrate-ink-and-paper"
+  />
+</Cards>

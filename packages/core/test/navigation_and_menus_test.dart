@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart'
-    show Colors, Icons, MaterialApp, Scaffold, ThemeData;
-import 'package:flutter/src/material/theme_data.dart';
+import 'dart:async' show unawaited;
+
+import 'package:material_ui/material_ui.dart'
+    show Colors, Icons, MaterialApp, Scaffold, ThemeData, ThemeExtension;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_ui_core/just_ui_core.dart';
@@ -60,7 +61,7 @@ Widget _buildNavWrapper({
   JustTableTheme? tableTheme,
   JustToggleTheme? toggleTheme,
 }) {
-  final JustThemeData activeTheme = theme ?? JustThemeData.light;
+  final JustThemeData activeTheme = theme ?? .light;
   return JustThemeProvider(
     lightTheme: activeTheme,
     child: MaterialApp(
@@ -227,8 +228,16 @@ void main() {
       expect(copied.lineStyle?.activeColor, equals(Colors.blue));
       expect(copied.pillStyle?.activeColor, equals(Colors.green));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).lineStyle?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.red, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).lineStyle?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.red, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustTabsTheme.defaults.lineStyle, isNull);
     });
@@ -301,8 +310,16 @@ void main() {
       expect(copied.defaultStyle?.backgroundColor, equals(Colors.white));
       expect(copied.floatingStyle?.backgroundColor, equals(Colors.grey));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).defaultStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).defaultStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustSidebarTheme.defaults.defaultStyle, isNull);
     });
@@ -360,8 +377,16 @@ void main() {
       expect(copied.fixedStyle?.backgroundColor, equals(Colors.white));
       expect(copied.floatingStyle?.backgroundColor, equals(Colors.blue));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).fixedStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).fixedStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustBottomNavTheme.defaults.fixedStyle, isNull);
     });
@@ -408,6 +433,45 @@ void main() {
       },
     );
 
+    testWidgets(
+      'JustBreadcrumbTheme applies default style and instance style overrides it',
+      (WidgetTester tester) async {
+        const Color themeColor = Color(0xFF112233);
+        const Color instanceColor = Color(0xFFAABBCC);
+
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            breadcrumbTheme: const JustBreadcrumbTheme(
+              style: JustBreadcrumbStyle(color: themeColor),
+            ),
+            child: Column(
+              children: <Widget>[
+                JustBreadcrumb(
+                  items: <JustBreadcrumbItem>[
+                    JustBreadcrumbItem(label: 'Home', onTap: () {}),
+                    const JustBreadcrumbItem(label: 'Current'),
+                  ],
+                ),
+                JustBreadcrumb(
+                  style: const JustBreadcrumbStyle(color: instanceColor),
+                  items: <JustBreadcrumbItem>[
+                    JustBreadcrumbItem(label: 'Docs', onTap: () {}),
+                    const JustBreadcrumbItem(label: 'Override'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final Text homeText = tester.widget<Text>(find.text('Home'));
+        expect(homeText.style?.color, equals(themeColor));
+
+        final Text docsText = tester.widget<Text>(find.text('Docs'));
+        expect(docsText.style?.color, equals(instanceColor));
+      },
+    );
+
     test('JustBreadcrumbTheme copyWith and lerp', () {
       const JustBreadcrumbTheme theme1 = JustBreadcrumbTheme(
         style: JustBreadcrumbStyle(activeColor: Colors.blue),
@@ -421,11 +485,102 @@ void main() {
       );
       expect(copied.style?.activeColor, equals(Colors.green));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.red, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.red, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustBreadcrumbTheme.defaults.style, isNull);
     });
+
+    testWidgets(
+      'Collapsed menu clamps inside narrow viewport with icon trail and neo shadow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 344);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          JustThemeProvider(
+            lightTheme: JustThemeData.inkAndPaper(
+              preset: .neobrutalism,
+              brightness: .dark,
+            ),
+            darkTheme: JustThemeData.inkAndPaper(
+              preset: .neobrutalism,
+              brightness: .dark,
+            ),
+            initialThemeMode: .dark,
+            child: Directionality(
+              textDirection: .ltr,
+              child: Overlay(
+                initialEntries: <OverlayEntry>[
+                  OverlayEntry(
+                    builder: (BuildContext context) => Align(
+                      alignment: .centerStart,
+                      child: Padding(
+                        padding: const .symmetric(horizontal: 6.0),
+                        child: JustBreadcrumb(
+                          maxItems: 3,
+                          separator: const Icon(Icons.chevron_right, size: 14),
+                          items: <JustBreadcrumbItem>[
+                            JustBreadcrumbItem(
+                              label: 'lib',
+                              icon: const Icon(Icons.folder_outlined, size: 16),
+                              onTap: () {},
+                            ),
+                            JustBreadcrumbItem(
+                              label: 'src',
+                              icon: const Icon(Icons.folder_outlined, size: 16),
+                              onTap: () {},
+                            ),
+                            JustBreadcrumbItem(
+                              label: 'components',
+                              icon: const Icon(Icons.folder_outlined, size: 16),
+                              onTap: () {},
+                            ),
+                            JustBreadcrumbItem(
+                              label: 'widgets',
+                              icon: const Icon(Icons.folder_outlined, size: 16),
+                              onTap: () {},
+                            ),
+                            const JustBreadcrumbItem(
+                              label: 'button',
+                              icon: Icon(Icons.code, size: 16),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('...'));
+        await tester.pumpAndSettle();
+
+        final Rect menuRect = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('components'),
+                matching: find.byType(Container),
+              )
+              .last,
+        );
+        // Neobrutalism md shadow extends 6px to the right of the container edge.
+        expect(menuRect.left, greaterThanOrEqualTo(8.0));
+        expect(menuRect.right + 6.0, lessThanOrEqualTo(320.0));
+      },
+    );
   });
 
   // =========================================================================
@@ -488,11 +643,380 @@ void main() {
       expect(copied.bottomStyle?.backgroundColor, equals(Colors.white));
       expect(copied.topStyle?.backgroundColor, equals(Colors.grey));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).bottomStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).bottomStyle?.backgroundColor,
+        equals(Color.lerp(Colors.white, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustSheetTheme.defaults.bottomStyle, isNull);
     });
+
+    test('JustSheetStyle holds optional borderColor and borderWidth', () {
+      const JustSheetStyle style = JustSheetStyle(
+        borderColor: Color(0xFF112233),
+        borderWidth: 2.5,
+      );
+      expect(style.borderColor, equals(const Color(0xFF112233)));
+      expect(style.borderWidth, equals(2.5));
+    });
+
+    testWidgets(
+      'JustSheetSurface renders inline with handle and directional border radius',
+      (WidgetTester tester) async {
+        final JustThemeData defaultTheme = .light;
+        final Finder boxFinder = find
+            .descendant(
+              of: find.byType(JustSheetSurface),
+              matching: find.byType(Container),
+            )
+            .first;
+        final Finder handleFinder = find.byWidgetPredicate(
+          (Widget w) =>
+              w is Container &&
+              w.constraints?.minWidth == 36.0 &&
+              w.constraints?.minHeight == 4.0,
+        );
+
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            theme: defaultTheme,
+            child: const Center(
+              child: JustSheetSurface(
+                direction: .bottom,
+                showHandle: true,
+                child: Text('Inline Sheet'),
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Inline Sheet'), findsOneWidget);
+        expect(find.byType(SafeArea), findsNothing);
+        expect(handleFinder, findsOneWidget);
+
+        final BoxDecoration bottomDeco =
+            tester.widget<Container>(boxFinder).decoration! as BoxDecoration;
+        expect(
+          bottomDeco.borderRadius,
+          equals(BorderRadius.vertical(top: defaultTheme.radius.lg)),
+        );
+
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            theme: defaultTheme,
+            child: const Center(
+              child: JustSheetSurface(
+                direction: .left,
+                showHandle: true,
+                child: Text('Left Sheet'),
+              ),
+            ),
+          ),
+        );
+        expect(handleFinder, findsNothing);
+        final BoxDecoration leftDeco =
+            tester.widget<Container>(boxFinder).decoration! as BoxDecoration;
+        expect(
+          leftDeco.borderRadius,
+          equals(BorderRadius.horizontal(right: defaultTheme.radius.lg)),
+        );
+      },
+    );
+
+    testWidgets(
+      'JustSheetSurface applies theme, style overrides, neobrutalism preset, and SafeArea',
+      (WidgetTester tester) async {
+        final Finder boxFinder = find
+            .descendant(
+              of: find.byType(JustSheetSurface),
+              matching: find.byType(Container),
+            )
+            .first;
+
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            sheetTheme: const JustSheetTheme(
+              bottomStyle: JustSheetStyle(
+                backgroundColor: Color(0xFF223344),
+                borderColor: Color(0xFF556677),
+                borderWidth: 2.0,
+              ),
+            ),
+            child: const Center(
+              child: JustSheetSurface(
+                style: JustSheetStyle(borderWidth: 0.0, borderRadius: .zero),
+                useSafeArea: true,
+                child: Text('Borderless Sheet'),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          find.descendant(
+            of: find.byType(JustSheetSurface),
+            matching: find.byType(SafeArea),
+          ),
+          findsOneWidget,
+        );
+        final BoxDecoration borderlessDeco =
+            tester.widget<Container>(boxFinder).decoration! as BoxDecoration;
+        expect(borderlessDeco.color, equals(const Color(0xFF223344)));
+        expect(borderlessDeco.border, isNull);
+      },
+    );
+
+    testWidgets('JustSheetSurface applies neobrutalism preset border', (
+      WidgetTester tester,
+    ) async {
+      final Finder boxFinder = find
+          .descendant(
+            of: find.byType(JustSheetSurface),
+            matching: find.byType(Container),
+          )
+          .first;
+      final JustThemeData neoTheme = JustThemeData.neobrutalismLight;
+      await tester.pumpWidget(
+        _buildNavWrapper(
+          theme: neoTheme,
+          child: const Center(
+            child: JustSheetSurface(child: Text('Neo Sheet')),
+          ),
+        ),
+      );
+      final BoxDecoration neoDeco =
+          tester.widget<Container>(boxFinder).decoration! as BoxDecoration;
+      expect(
+        neoDeco.border,
+        equals(
+          Border.all(
+            color: neoTheme.colors.textPrimary,
+            width: neoTheme.presetTokens.borderWidth,
+          ),
+        ),
+      );
+    });
+
+    testWidgets(
+      'JustSheetSurface handles bounded inline sizing and unbounded parent axes',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            child: Column(
+              mainAxisSize: .min,
+              children: <Widget>[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 240.0),
+                  child: const JustSheetSurface(
+                    direction: .bottom,
+                    showHandle: true,
+                    child: Text('Bounded Bottom'),
+                  ),
+                ),
+                const JustSheetSurface(
+                  direction: .left,
+                  child: Text('Unbounded Height Left'),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final Size boundedSize = tester.getSize(
+          find.byType(JustSheetSurface).first,
+        );
+        expect(boundedSize.width, equals(240.0));
+        expect(boundedSize.height, lessThan(120.0));
+        expect(find.text('Unbounded Height Left'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'JustSheetSurface enforces maxSize when size is null for vertical and horizontal directions',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            child: const MediaQuery(
+              data: MediaQueryData(size: Size(800.0, 600.0)),
+              child: Stack(
+                children: <Widget>[
+                  Align(
+                    alignment: .bottomCenter,
+                    child: JustSheetSurface(
+                      direction: .bottom,
+                      maxSize: 0.25,
+                      child: SizedBox(
+                        height: 400.0,
+                        child: Text('Tall Bottom'),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: .topCenter,
+                    child: JustSheetSurface(
+                      direction: .top,
+                      maxSize: 0.25,
+                      child: Text('Short Top'),
+                    ),
+                  ),
+                  Align(
+                    alignment: .centerLeft,
+                    child: JustSheetSurface(
+                      direction: .left,
+                      maxSize: 0.25,
+                      child: SizedBox(width: 400.0, child: Text('Wide Left')),
+                    ),
+                  ),
+                  Align(
+                    alignment: .centerRight,
+                    child: JustSheetSurface(
+                      direction: .right,
+                      maxSize: 0.25,
+                      child: Text('Hi'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final Finder surfaces = find.byType(JustSheetSurface);
+        final Size tallBottom = tester.getSize(surfaces.at(0));
+        final Size shortTop = tester.getSize(surfaces.at(1));
+        final Size wideLeft = tester.getSize(surfaces.at(2));
+        final Size shortRight = tester.getSize(surfaces.at(3));
+
+        expect(tallBottom.height, lessThanOrEqualTo(600.0 * 0.25 + 0.1));
+        expect(shortTop.height, lessThan(100.0));
+        expect(wideLeft.width, lessThanOrEqualTo(800.0 * 0.25 + 0.1));
+        expect(shortRight.width, lessThan(150.0));
+      },
+    );
+
+    testWidgets(
+      'showJustBottomSheet fallback delegates to JustSheetSurface and applies JustSheetTheme',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            sheetTheme: const JustSheetTheme(
+              topStyle: JustSheetStyle(backgroundColor: Color(0xFF334455)),
+            ),
+            child: Builder(
+              builder: (BuildContext context) {
+                return GestureDetector(
+                  onTap: () {
+                    showJustBottomSheet<void>(
+                      context: context,
+                      direction: .top,
+                      content: const Text('Fallback Top Sheet'),
+                    );
+                  },
+                  child: const Text('Show Fallback'),
+                );
+              },
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Show Fallback'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Fallback Top Sheet'), findsOneWidget);
+        expect(find.byType(JustSheetSurface), findsOneWidget);
+
+        final BoxDecoration deco =
+            tester
+                    .widget<Container>(
+                      find
+                          .descendant(
+                            of: find.byType(JustSheetSurface),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration;
+        expect(deco.color, equals(const Color(0xFF334455)));
+        expect(
+          deco.borderRadius,
+          equals(BorderRadius.vertical(bottom: JustThemeData.light.radius.lg)),
+        );
+
+        await tester.tapAt(const Offset(10, 500));
+        await tester.pumpAndSettle();
+        expect(find.text('Fallback Top Sheet'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'JustSheetController and showJustBottomSheet use Duration.zero when disableAnimations is true',
+      (WidgetTester tester) async {
+        final JustSheetController sheetController = JustSheetController();
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            child: MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: JustSheetScope(
+                controller: sheetController,
+                child: const Text('Sheet Host'),
+              ),
+            ),
+          ),
+        );
+
+        unawaited(
+          sheetController.show<void>(
+            content: const Text('Scoped Reduced Sheet'),
+          ),
+        );
+        await tester.pump();
+        final SlideTransition scopedSlide = tester.widget<SlideTransition>(
+          find.ancestor(
+            of: find.byType(JustSheetSurface),
+            matching: find.byType(SlideTransition),
+          ),
+        );
+        expect(scopedSlide.position.value, equals(Offset.zero));
+        sheetController.forceDismissAll();
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          _buildNavWrapper(
+            child: MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: Builder(
+                builder: (BuildContext context) => GestureDetector(
+                  onTap: () => showJustBottomSheet<void>(
+                    context: context,
+                    content: const Text('Fallback Reduced Sheet'),
+                  ),
+                  child: const Text('Open Fallback'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Fallback'));
+        await tester.pump();
+        await tester.pump();
+        final SlideTransition fallbackSlide = tester.widget<SlideTransition>(
+          find.ancestor(
+            of: find.byType(JustSheetSurface),
+            matching: find.byType(SlideTransition),
+          ),
+        );
+        expect(fallbackSlide.position.value, equals(Offset.zero));
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+      },
+    );
   });
 
   // =========================================================================
@@ -556,8 +1080,16 @@ void main() {
       expect(copied.infoStyle?.backgroundColor, equals(Colors.blue));
       expect(copied.successStyle?.backgroundColor, equals(Colors.green));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).infoStyle?.backgroundColor,
+        equals(Color.lerp(Colors.blue, Colors.indigo, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).infoStyle?.backgroundColor,
+        equals(Color.lerp(Colors.blue, Colors.indigo, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustToastTheme.defaults.infoStyle, isNull);
     });
@@ -605,8 +1137,16 @@ void main() {
       );
       expect(copied.style?.backgroundColor, equals(Colors.blueGrey));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.backgroundColor,
+        equals(Color.lerp(Colors.black87, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.backgroundColor,
+        equals(Color.lerp(Colors.black87, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustTooltipTheme.defaults.style, isNull);
     });
@@ -678,8 +1218,16 @@ void main() {
       );
       expect(copied.style?.borderColor, equals(Colors.blue));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.borderColor,
+        equals(Color.lerp(Colors.grey, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.borderColor,
+        equals(Color.lerp(Colors.grey, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustAccordionTheme.defaults.style, isNull);
     });
@@ -785,8 +1333,20 @@ void main() {
       expect(copied.style?.activeColor, equals(Colors.purple));
       expect(copied.enableHaptic, isTrue);
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      final JustRadioTheme lerpLow = theme1.lerp(theme2, 0.2);
+      expect(
+        lerpLow.style?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.green, 0.2)),
+      );
+      expect(lerpLow.enableHaptic, isFalse);
+      final JustRadioTheme lerpHigh = theme1.lerp(theme2, 0.8);
+      expect(
+        lerpHigh.style?.activeColor,
+        equals(Color.lerp(Colors.blue, Colors.green, 0.8)),
+      );
+      expect(lerpHigh.enableHaptic, isTrue);
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustRadioTheme.defaults.style, isNull);
     });
@@ -873,8 +1433,16 @@ void main() {
       );
       expect(copied.style?.headerBackgroundColor, equals(Colors.blue));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.headerBackgroundColor,
+        equals(Color.lerp(Colors.grey, Colors.black, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.headerBackgroundColor,
+        equals(Color.lerp(Colors.grey, Colors.black, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustTableTheme.defaults.style, isNull);
     });
@@ -970,8 +1538,16 @@ void main() {
       );
       expect(copied.style?.selectedBackgroundColor, equals(Colors.amber));
 
-      expect(theme1.lerp(theme2, 0.2), equals(theme1));
-      expect(theme1.lerp(theme2, 0.8), equals(theme2));
+      expect(theme1.lerp(theme2, 0.0), equals(theme1));
+      expect(theme1.lerp(theme2, 1.0), equals(theme2));
+      expect(
+        theme1.lerp(theme2, 0.2).style?.selectedBackgroundColor,
+        equals(Color.lerp(Colors.blue, Colors.green, 0.2)),
+      );
+      expect(
+        theme1.lerp(theme2, 0.8).style?.selectedBackgroundColor,
+        equals(Color.lerp(Colors.blue, Colors.green, 0.8)),
+      );
       expect(theme1.lerp(null, 0.5), equals(theme1));
       expect(JustToggleTheme.defaults.style, isNull);
     });

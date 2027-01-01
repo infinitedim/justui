@@ -1,5 +1,4 @@
-// justui-meta: registry=57856af3fbf6ef20cdd3c4c470dc793f843d4fa00ea62abb941cb83c15ffcc1d local=ec9c4a45fa4bcaaeaa12ae8380d1a6fff18dd3ca2bc0f39c3f7c996f8724a768
-import 'package:flutter/material.dart' show Theme;
+// justui-meta: registry=3204366741b40a2737241500f52f8281752bc71adf3e2a482d348bd337ff949e local=472298731639bd54a50ff57676f8927a20693dd732e805b05d2c853523a563cd
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -61,8 +60,8 @@ class JustIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final JustPresetTokens presetTokens = context.justPresetTokens;
-    final JustButtonTheme? buttonTheme = Theme.of(context)
-        .extension<JustButtonTheme>();
+    final JustButtonTheme? buttonTheme = context
+        .justThemeExtension<JustButtonTheme>();
     final JustButtonStyle? themeStyle = buttonTheme?.styleFor(variant);
     final bool finalEnableHaptic =
         enableHaptic ??
@@ -77,18 +76,14 @@ class JustIconButton extends StatelessWidget {
     final bool isInteractive = onPressed != null && !isDisabled && !isLoading;
 
     // Square button: width == height == sizeDimension.
-    final (
-      double sizeDimension,
-      double iconSize,
-      Radius cornerRadius,
-    ) = switch (size) {
+    final (double sizeDimension, double iconSize, Radius _) = switch (size) {
       .xs => (28.0, 14.0, radius.sm),
       .sm => (32.0, 16.0, radius.md),
       .md => (40.0, 18.0, radius.md),
       .lg => (48.0, 20.0, radius.md),
       .xl => (56.0, 22.0, radius.lg),
     };
-    final BorderRadius defaultRadius = .all(cornerRadius);
+    final BorderRadius defaultRadius = presetTokens.resolveBorderRadius(radius);
 
     final bool needsMinTargetSize = sizeDimension < 48.0;
 
@@ -155,82 +150,61 @@ class JustIconButton extends StatelessWidget {
                 );
               }
 
-              final double scale = isPressed ? 0.97 : 1.0;
-
-              // Shadows resolution (flat solid offset shadow for neobrutalism)
-              final JustShadowLevel shadowLevel = size == JustButtonSize.xs
-                  ? JustShadowLevel.xs
-                  : JustShadowLevel.sm;
-
-              final double? styleElevation =
+              final bool raised =
+                  presetTokens.primaryEmphasis == .elevatedSurface;
+              final double? elevation =
                   style?.elevation ?? themeStyle?.elevation;
-              final JustShadowLevel level = styleElevation != null
-                  ? (styleElevation <= 1.5
-                        ? JustShadowLevel.xs
-                        : JustShadowLevel.sm)
-                  : shadowLevel;
-
-              final bool hasShadow = styleElevation != null
-                  ? styleElevation > 0.0
-                  : (presetTokens.showsDefaultBorder &&
-                        variant != JustButtonVariant.link &&
-                        variant != JustButtonVariant.ghost);
-
-              final List<BoxShadow> resolvedShadows;
-              final Offset? pressOffset;
-              if (hasShadow) {
-                resolvedShadows = presetTokens.resolveShadow(
-                  shadows,
-                  level,
-                  isPressed: isPressed,
-                );
-                final List<BoxShadow> unpressed = presetTokens.resolveShadow(
-                  shadows,
-                  level,
-                  isPressed: false,
-                );
-                pressOffset = unpressed.isNotEmpty
-                    ? unpressed.first.offset
-                    : null;
-              } else {
-                resolvedShadows = const <BoxShadow>[];
-                pressOffset = null;
-              }
-
-              final double finalBorderWidth =
-                  presetTokens.showsDefaultBorder &&
-                      variant != JustButtonVariant.link
-                  ? presetTokens.borderWidth
-                  : (finalBorder != const Color(0x00000000) ? 1.0 : 0.0);
+              final List<BoxShadow> baseShadows = resolveJustButtonBaseShadows(
+                variant: variant,
+                colors: colors,
+                shadows: shadows,
+                presetTokens: presetTokens,
+                elevation: elevation,
+                isInteractive: isInteractive,
+              );
+              final Offset pressOffset = baseShadows.isEmpty
+                  ? .zero
+                  : baseShadows.last.offset;
+              final List<BoxShadow> resolvedShadows = presetTokens
+                  .resolvePressedShadows(baseShadows, isPressed: isPressed);
+              final double finalBorderWidth = presetTokens.containerBorderWidth;
+              final bool paintOutside =
+                  finalBg.a < 1 && resolvedShadows.isNotEmpty;
 
               return presetTokens.buildPressEffect(
                 isPressed: isPressed,
                 animations: animations,
                 customOffset: pressOffset,
-                customScale: scale,
-                child: AnimatedContainer(
-                  duration: presetTokens.showsDefaultBorder
-                      ? animations.instant
-                      : animations.fast,
-                  curve: animations.defaultCurve,
-                  width: sizeDimension,
-                  height: sizeDimension,
-                  decoration: BoxDecoration(
-                    color: finalBg,
-                    borderRadius: resolvedRadius,
-                    border:
-                        finalBorder != const Color(0x00000000) &&
-                            finalBorderWidth > 0.0
-                        ? .all(color: finalBorder, width: finalBorderWidth)
+                customScale: raised ? null : (isPressed ? 0.97 : 1.0),
+                child: FocusIndicator(
+                  isFocused: state.isFocusVisible,
+                  borderRadius: resolvedRadius,
+                  child: CustomPaint(
+                    painter: paintOutside
+                        ? JustButtonOuterShadow(
+                            radius: resolvedRadius,
+                            shadows: resolvedShadows,
+                          )
                         : null,
-                    boxShadow: resolvedShadows.isNotEmpty
-                        ? resolvedShadows
-                        : null,
-                  ),
-                  child: FocusIndicator(
-                    isFocused: state.isFocusVisible,
-                    borderRadius: resolvedRadius,
-                    child: Center(child: content),
+                    child: AnimatedContainer(
+                      duration: raised ? animations.instant : animations.fast,
+                      curve: animations.defaultCurve,
+                      width: sizeDimension,
+                      height: sizeDimension,
+                      decoration: BoxDecoration(
+                        color: finalBg,
+                        borderRadius: resolvedRadius,
+                        border:
+                            finalBorder != const Color(0x00000000) &&
+                                finalBorderWidth > 0.0
+                            ? .all(color: finalBorder, width: finalBorderWidth)
+                            : null,
+                        boxShadow: !paintOutside && resolvedShadows.isNotEmpty
+                            ? resolvedShadows
+                            : null,
+                      ),
+                      child: Center(child: content),
+                    ),
                   ),
                 ),
               );

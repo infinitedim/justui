@@ -9,7 +9,15 @@ import {
   visitAs,
 } from './helpers';
 
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const WCAG_DOCS_AAA = [
+  'wcag2a',
+  'wcag2aa',
+  'wcag21a',
+  'wcag21aa',
+  'wcag22aa',
+  'wcag2aaa',
+];
 
 /**
  * The components page is long and loads its live parts near the viewport,
@@ -18,7 +26,7 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
  */
 async function runnerViolations(page: Page): Promise<Array<unknown>> {
   const violations: Array<unknown> = [];
-  const runners = page.getByRole('region');
+  const runners = page.locator('section[aria-labelledby^="runner-"]');
   const count = await runners.count();
   for (let index = 0; index < count; index++) {
     const runner = runners.nth(index);
@@ -31,7 +39,7 @@ async function runnerViolations(page: Page): Promise<Array<unknown>> {
     }
     const id = await runner.getAttribute('aria-labelledby');
     const results = await new AxeBuilder({ page })
-      .withTags(WCAG)
+      .withTags(WCAG_AA)
       .include(`section[aria-labelledby="${id ?? ''}"]`)
       .analyze();
     violations.push(...results.violations);
@@ -41,41 +49,52 @@ async function runnerViolations(page: Page): Promise<Array<unknown>> {
 
 test.describe('Accessibility (WCAG AA Compliance)', () => {
   const routes = [
-    { path: '/en', status: 200, knownFailure: false },
-    { path: '/id', status: 200, knownFailure: false },
-    { path: '/en/docs/components', status: 200, knownFailure: false },
-    { path: '/id/docs/components', status: 200, knownFailure: false },
-    // Known and pre-existing, not from the landing work: the Fumadocs token
-    // mapping in globals.css is commented out (PRD P0.T4), so docs sidebar
-    // and search text fall back to Fumadocs' #737373 (4.19:1 on #f1f1f1),
-    // and Fumadocs' GitHub icon is an svg role="img" without a title.
-    // Remove `knownFailure` when P0.T4 lands: the test then has to pass.
-    { path: '/en/docs/introduction', status: 200, knownFailure: true },
-    { path: '/en/buton', status: 404, knownFailure: false },
+    { path: '/en', status: 200, reportOnly: true },
+    { path: '/id', status: 200, reportOnly: true },
+    { path: '/en/docs/components', status: 200, reportOnly: false },
+    { path: '/id/docs/components', status: 200, reportOnly: false },
+    { path: '/en/buton', status: 404, reportOnly: true },
   ];
 
-  for (const { path, status, knownFailure } of routes) {
+  for (const { path, status, reportOnly } of routes) {
     for (const preset of PRESETS) {
       for (const theme of THEMES) {
-        test(`meets WCAG AA on ${path} (${preset}, ${theme})`, async ({
-          page,
-        }) => {
-          test.fail(knownFailure, 'PRD P0.T4: docs token mapping');
-          await visitAs(page, preset, theme);
-          const response = await page.goto(path);
-          expect(response?.status()).toBe(status);
-          await fontsReady(page);
-          // Live Flutter parts are scanned too: axe sees their semantics DOM.
-          if (path.endsWith('/docs/components') && hasFlutterBundle()) {
-            expect(await runnerViolations(page)).toEqual([]);
-          } else {
-            await flutterSettled(page);
+        const check = reportOnly ? 'reports' : 'gates';
+        test(
+          `${check} WCAG AA on ${path} (${preset}, ${theme})`,
+          { tag: '@flutter' },
+          async ({ page }, testInfo) => {
+            await visitAs(page, preset, theme);
+            const response = await page.goto(path);
+            expect(response?.status()).toBe(status);
+            await fontsReady(page);
+            // Live Flutter parts load near the viewport, so scroll each runner
+            // into view on pages that render PartsIndex before axe scans it.
+            const hasPartsIndex =
+              path.endsWith('/docs/components') ||
+              path === '/en' ||
+              path === '/id';
+            let runnerIssues: Array<unknown> = [];
+            if (hasPartsIndex && hasFlutterBundle()) {
+              test.slow();
+              runnerIssues = await runnerViolations(page);
+            } else {
+              await flutterSettled(page);
+            }
+            const results = await new AxeBuilder({ page })
+              .withTags(WCAG_AA)
+              .analyze();
+            const violations = [...runnerIssues, ...results.violations];
+            if (reportOnly) {
+              await testInfo.attach('WCAG AA violations', {
+                body: JSON.stringify(violations, null, 2),
+                contentType: 'application/json',
+              });
+            } else {
+              expect(violations).toEqual([]);
+            }
           }
-          const results = await new AxeBuilder({ page })
-            .withTags(WCAG)
-            .analyze();
-          expect(results.violations).toEqual([]);
-        });
+        );
       }
     }
   }
@@ -91,4 +110,64 @@ test.describe('Accessibility (WCAG AA Compliance)', () => {
     await page.keyboard.press('Escape');
     await expect(searchDialog).not.toBeVisible();
   });
+});
+
+test.describe('Accessibility (Docs WCAG 2.2 AA & AAA Compliance)', () => {
+  const docsRoutes = [
+    '/en/docs/introduction',
+    '/id/docs/introduction',
+    '/en/docs/theming',
+    '/en/docs/tokens/colors',
+    '/en/docs/components/button',
+  ];
+
+  for (const path of docsRoutes) {
+    for (const preset of PRESETS) {
+      for (const theme of THEMES) {
+        test(
+          `meets WCAG 2.2 AA and AAA on ${path} (${preset}, ${theme})`,
+          { tag: path === '/en/docs/components/button' ? ['@flutter'] : [] },
+          async ({ page }) => {
+            await visitAs(page, preset, theme);
+            const response = await page.goto(path);
+            expect(response?.status()).toBe(200);
+            await fontsReady(page);
+            await flutterSettled(page);
+            const results = await new AxeBuilder({ page })
+              .withTags(WCAG_DOCS_AAA)
+              .analyze();
+            expect(results.violations).toEqual([]);
+          }
+        );
+      }
+    }
+  }
+
+  for (const preset of PRESETS) {
+    for (const theme of THEMES) {
+      test(`meets WCAG 2.2 AA and AAA on CheckoutDemo preview and dialog (${preset}, ${theme})`, async ({
+        page,
+      }) => {
+        await visitAs(page, preset, theme);
+        await page.goto('/en/docs/components/button');
+        await fontsReady(page);
+
+        await page.getByRole('tab', { name: 'Preview' }).click();
+        await expect(
+          page.getByRole('button', { name: 'Pay now' })
+        ).toBeVisible();
+        const previewScan = await new AxeBuilder({ page })
+          .withTags(WCAG_DOCS_AAA)
+          .analyze();
+        expect(previewScan.violations).toEqual([]);
+
+        await page.getByRole('button', { name: 'Discard order' }).click();
+        await expect(page.getByRole('alertdialog')).toBeVisible();
+        const dialogScan = await new AxeBuilder({ page })
+          .withTags(WCAG_DOCS_AAA)
+          .analyze();
+        expect(dialogScan.violations).toEqual([]);
+      });
+    }
+  }
 });

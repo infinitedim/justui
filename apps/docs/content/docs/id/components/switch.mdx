@@ -3,13 +3,23 @@ title: Switch
 description: Sakelar biner interaktif dengan dukungan gerakan geser jempol yang responsif, kustomisasi ikon tombol geser, dan kalkulasi proporsi neobrutalisme yang presisi.
 ---
 
-# Switch
+## Tambahkan ke proyek
 
-Komponen `JustSwitch` adalah sakelar biner interaktif yang digunakan untuk mengaktifkan atau menonaktifkan suatu opsi secara instan. Komponen ini dirancang dengan interaksi gerakan geser (_gesture drag_) yang realistis, animasi geseran yang mulus, dan dukungan aksesibilitas penuh.
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add switch
+```
+
+## Playground
+
+Ubah ukuran, label, status aktif, dan status nonaktif untuk melihat `JustSwitch` beserta kode Dart.
+
+<ComponentPlayground slug="switch" lang="id" />
 
 ## Deskripsi
+
+Komponen `JustSwitch` adalah sakelar biner interaktif yang digunakan untuk mengaktifkan atau menonaktifkan suatu opsi secara instan. Komponen ini dirancang dengan interaksi gerakan geser (_gesture drag_) yang realistis, animasi geseran yang mulus, dan dukungan aksesibilitas penuh.
 
 - **`JustSwitch`**: Sakelar geser (toggle) yang memberikan umpan balik visual instan. Komponen ini mendukung label teks pendamping di sisi samping, kustomisasi warna lintasan aktif (_activeColor_), serta penyisipan ikon di dalam tombol geser (_thumb_).
 
@@ -22,8 +32,8 @@ Komponen `JustSwitch` adalah sakelar biner interaktif yang digunakan untuk menga
 Contoh penggunaan dasar `JustSwitch` untuk mengaktifkan pengaturan notifikasi:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/switch/just_switch.dart';
 
 class SwitchBasicDemo extends StatefulWidget {
   const SwitchBasicDemo({super.key});
@@ -39,7 +49,7 @@ class _SwitchBasicDemoState extends State<SwitchBasicDemo> {
   Widget build(BuildContext context) {
     return JustSwitch(
       value: _isNotificationEnabled,
-      label: const Text('Izinkan Notifikasi'),
+      label: const Text('Allow Notifications'),
       onChanged: (val) {
         setState(() {
           _isNotificationEnabled = val;
@@ -55,8 +65,10 @@ class _SwitchBasicDemoState extends State<SwitchBasicDemo> {
 Contoh penggunaan tingkat lanjut yang menampilkan ikon khusus di dalam thumb, warna lintasan aktif kustom, dan ukuran variasi yang berbeda:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors, Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/switch/just_switch.dart';
 
 class SwitchAdvancedDemo extends StatefulWidget {
   const SwitchAdvancedDemo({super.key});
@@ -72,17 +84,17 @@ class _SwitchAdvancedDemoState extends State<SwitchAdvancedDemo> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: .start,
       spacing: context.justSpacing.md,
       children: [
-        // Switch dengan Ikon Kustom di dalam Thumb
+        // Switch with custom icon inside thumb
         JustSwitch(
           value: _isDarkMode,
-          size: JustSwitchSize.lg,
-          label: const Text('Mode Gelap'),
+          size: .lg,
+          label: const Text('Dark Mode'),
           thumbIcon: (val) => Icon(
             val ? Icons.dark_mode : Icons.light_mode,
-            size: 12,
+            size: 12.0,
             color: val ? Colors.indigo : Colors.orange,
           ),
           onChanged: (val) {
@@ -92,12 +104,12 @@ class _SwitchAdvancedDemoState extends State<SwitchAdvancedDemo> {
           },
         ),
 
-        // Switch dengan Warna Kustom & Ukuran Kecil
+        // Switch with custom color & small size
         JustSwitch(
           value: _isWifiOn,
-          size: JustSwitchSize.sm,
+          size: .sm,
           activeColor: Colors.teal,
-          label: const Text('Wi-Fi Aktif'),
+          label: const Text('Wi-Fi Active'),
           onChanged: (val) {
             setState(() {
               _isWifiOn = val;

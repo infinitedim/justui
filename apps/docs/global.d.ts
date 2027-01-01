@@ -19,3 +19,12 @@ interface NavigatorUAData {
 interface Navigator {
   readonly userAgentData?: NavigatorUAData;
 }
+
+interface WebAssemblyCompileOptions {
+  builtins?: string[];
+  importedStringConstants?: string;
+}
+
+declare namespace WebAssembly {
+  export type WebAssemblyCompileOptions = globalThis.WebAssemblyCompileOptions;
+}

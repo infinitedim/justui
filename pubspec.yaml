@@ -1,6 +1,7 @@
 name: justui
 environment:
   sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
 
 workspace:
   - packages/tokens
@@ -9,7 +10,7 @@ workspace:
   - apps/sandbox
 
 dev_dependencies:
-  melos: ^8.10.0
+  melos: ^8.11.1
   flutter_lints: ^6.0.0
 
 dependencies:

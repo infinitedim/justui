@@ -1,5 +1,4 @@
-// justui-meta: registry=ee4bf457c02a0840067d1d67be66725d53c1b19f560f393452777d6d9afda52a local=0d87c71970ae9e50acb2536543c32ebd88aeb25ad465ac7b39e03e23ca3b4867
-import 'package:flutter/material.dart' show Theme;
+// justui-meta: registry=ba114ae8709c85c065779aea31f132864d84f95734f3e7444e12cab641878e50 local=b2cb0d080a65337a989ebf8b7c96dd130f74429737056fd3678d0e3e3b6981e1
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
@@ -127,8 +126,8 @@ class _JustRadioState<T> extends State<JustRadio<T>>
   void _handleSelect() {
     if (widget.isDisabled || widget.onChanged == null) return;
     if (!_isSelected) {
-      final JustRadioTheme? radioTheme = Theme.of(context)
-          .extension<JustRadioTheme>();
+      final JustRadioTheme? radioTheme = context
+          .justThemeExtension<JustRadioTheme>();
       final bool finalEnableHaptic =
           widget.enableHaptic ??
           radioTheme?.enableHaptic ??
@@ -147,8 +146,8 @@ class _JustRadioState<T> extends State<JustRadio<T>>
 
   @override
   Widget build(BuildContext context) {
-    final JustRadioTheme? radioTheme = Theme.of(context)
-        .extension<JustRadioTheme>();
+    final JustRadioTheme? radioTheme = context
+        .justThemeExtension<JustRadioTheme>();
 
     final JustColorScheme colors = JustThemeProvider.of(
       context,
@@ -184,16 +183,16 @@ class _JustRadioState<T> extends State<JustRadio<T>>
         break;
     }
 
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+
     // Resolve theme styles
     final JustRadioStyle? themeStyle = radioTheme?.style;
     final Color resolvedActiveColor =
-        widget.style?.activeColor ??
-        themeStyle?.activeColor ??
-        colors.borderFocus;
+        widget.style?.activeColor ?? themeStyle?.activeColor ?? colors.inverse;
     final Color resolvedBorderColor =
         widget.style?.borderColor ??
         themeStyle?.borderColor ??
-        colors.borderDefault;
+        presetTokens.resolveControlBorderColor(colors);
     final Color resolvedDotColor =
         widget.style?.dotColor ?? themeStyle?.dotColor ?? resolvedActiveColor;
     final TextStyle resolvedTextStyle =
@@ -201,8 +200,13 @@ class _JustRadioState<T> extends State<JustRadio<T>>
         themeStyle?.textStyle ??
         textStyle.copyWith(color: colors.textPrimary);
 
-    final JustThemeData customTheme = JustThemeProvider.of(context).theme;
-    final bool hasBorder = customTheme.presetTokens.showsDefaultBorder;
+    final JustShadowScheme shadows = context.justShadows;
+    final JustMotionProfile animations = context.justAnimations;
+    final List<BoxShadow> restingShadows = presetTokens.resolveShadow(
+      shadows,
+      .xs,
+      isPressed: false,
+    );
 
     return Semantics(
       checked: _isSelected,
@@ -239,35 +243,22 @@ class _JustRadioState<T> extends State<JustRadio<T>>
                           builder: (BuildContext context, Widget? child) {
                             final double progress = _controller.value;
 
-                            final Color currentBorder = hasBorder
-                                ? colors.textPrimary
-                                : (state.isHovered
-                                      ? colors.textSecondary
-                                      : .lerp(
-                                          resolvedBorderColor,
-                                          resolvedActiveColor,
-                                          progress,
-                                        )!);
-
-                            final List<BoxShadow> currentShadows = hasBorder
-                                ? customTheme.presetTokens.resolveShadow(
-                                    customTheme.shadows,
-                                    JustShadowLevel.xs,
-                                    isPressed: state.isPressed,
-                                  )
-                                : const <BoxShadow>[];
+                            final List<BoxShadow> currentShadows =
+                                state.isPressed
+                                ? const <BoxShadow>[]
+                                : restingShadows;
 
                             final Container radioBox = Container(
                               width: circleSize,
                               height: circleSize,
                               decoration: BoxDecoration(
                                 shape: .circle,
-                                color: colors.card,
+                                color: state.isHovered
+                                    ? colors.hoverFill
+                                    : colors.surface,
                                 border: .all(
-                                  color: currentBorder,
-                                  width: hasBorder
-                                      ? customTheme.presetTokens.borderWidth
-                                      : 1.5,
+                                  color: resolvedBorderColor,
+                                  width: presetTokens.containerBorderWidth,
                                 ),
                                 boxShadow: currentShadows.isNotEmpty
                                     ? currentShadows
@@ -281,9 +272,9 @@ class _JustRadioState<T> extends State<JustRadio<T>>
                               ),
                             );
 
-                            return customTheme.presetTokens.buildPressEffect(
+                            return presetTokens.buildPressEffect(
                               isPressed: state.isPressed,
-                              animations: customTheme.animations,
+                              animations: animations,
                               customOffset: const Offset(1.0, 1.0),
                               child: radioBox,
                             );

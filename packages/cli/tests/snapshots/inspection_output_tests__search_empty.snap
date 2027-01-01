@@ -1,0 +1,8 @@
+---
+source: packages/cli/tests/inspection_output_tests.rs
+expression: "json(dir.path(), &[\"search\", \"button\", \"--category\", \"missing\"])"
+---
+{
+  "components": [],
+  "version": 1
+}

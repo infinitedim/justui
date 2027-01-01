@@ -3,13 +3,23 @@ title: Avatar
 description: Komponen foto profil pengguna yang fleksibel dengan toleransi kegagalan gambar, warna inisial deterministik, dan dukungan pengelompokan avatar.
 ---
 
-# Avatar
+## Tambahkan ke proyek
 
-Komponen `JustAvatar` dan `JustAvatarGroup` digunakan untuk merepresentasikan pengguna atau entitas secara visual. Komponen ini dirancang dengan mekanisme fallback otomatis yang andal (menggunakan inisial nama atau lukisan vektor kustom jika gambar gagal dimuat) serta algoritma warna inisial yang konsisten.
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
 
----
+```bash
+justui add avatar
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada avatar dan kode Dart.
+
+<ComponentPlayground slug="avatar" lang="id" />
 
 ## Deskripsi
+
+Komponen `JustAvatar` dan `JustAvatarGroup` digunakan untuk merepresentasikan pengguna atau entitas secara visual. Komponen ini dirancang dengan mekanisme fallback otomatis yang andal (menggunakan inisial nama atau lukisan vektor kustom jika gambar gagal dimuat) serta algoritma warna inisial yang konsisten.
 
 - **`JustAvatar`**: Elemen foto profil tunggal berbentuk bulat atau persegi bersudut. Mendukung pemuatan gambar jarak jauh, inisial teks otomatis, ikon alternatif, dan indikator status aktivitas (seperti online/offline).
 - **`JustAvatarGroup`**: Kontainer untuk menggabungkan beberapa avatar secara bertumpuk horizontal dengan batasan jumlah tampilan maksimum dan lencana jumlah sisa otomatis (`+X`).
@@ -23,28 +33,30 @@ Komponen `JustAvatar` dan `JustAvatarGroup` digunakan untuk merepresentasikan pe
 Contoh penggunaan dasar `JustAvatar` dengan URL gambar, inisial nama, maupun ikon:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
 
 Widget buildBasicAvatars(BuildContext context) {
   return Row(
     spacing: context.justSpacing.md,
     children: [
-      // Avatar dengan URL Gambar
+      // Avatar with Image URL
       JustAvatar(
         imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb',
         name: 'Sara Wijaya',
       ),
 
-      // Fallback ke Inisial Nama (Menghasilkan warna background konsisten)
+      // Fallback to Name Initials (Generates a consistent background color)
       JustAvatar(
         name: 'Budi Santoso',
       ),
 
-      // Fallback ke Ikon
+      // Fallback to Icon
       JustAvatar(
         icon: Icons.group_outlined,
-        name: 'Grup Pengembang',
+        name: 'Developer Group',
       ),
     ],
   );
@@ -56,22 +68,24 @@ Widget buildBasicAvatars(BuildContext context) {
 Contoh penggunaan tingkat lanjut yang menunjukkan status aktivitas, bentuk persegi bersudut (_square shape_), dan pengelompokan avatar bertumpuk (_Avatar Group_):
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/avatar/just_avatar_group.dart';
 
 Widget buildAdvancedAvatars(BuildContext context) {
   return Column(
     spacing: context.justSpacing.lg,
     children: [
-      // Avatar Kotak dengan Status Online
+      // Square Avatar with Online Status
       JustAvatar(
         name: 'Rian Hidayat',
-        shape: JustAvatarShape.square,
-        size: JustAvatarSize.lg,
-        statusDot: JustAvatarStatus.online,
+        shape: .rounded,
+        size: .lg,
+        statusDot: .online,
       ),
 
-      // Pengelompokan Avatar (Avatar Group) dengan Maksimal Tampilan
+      // Avatar Grouping with Maximum Display
       JustAvatarGroup(
         avatars: [
           JustAvatar(name: 'Ahmad Faiz'),
@@ -79,9 +93,9 @@ Widget buildAdvancedAvatars(BuildContext context) {
           JustAvatar(name: 'Citra Dewi'),
           JustAvatar(name: 'Dedi Setiadi'),
         ],
-        maxDisplay: 3, // Menampilkan 3 avatar, sisanya (+1) sebagai lencana angka
-        size: JustAvatarSize.md,
-        overlap: 10.0, // Jarak tumpang-tindih horizontal antar avatar
+        maxDisplay: 3, // Displays 3 avatars, the rest (+1) as a count badge
+        size: .md,
+        overlap: 10.0, // Horizontal overlap distance between avatars
       ),
     ],
   );
@@ -126,7 +140,7 @@ JustUI menjamin komponen `JustAvatar` tidak akan memicu kesalahan visual layar (
 2. **Kalkulasi Warna Deterministik**:
    Warna latar belakang inisial nama ditentukan secara konsisten menggunakan kode hash nama pengguna:
    ```text
-   Indeks Warna = name.hashCode.abs() % panjang_daftar_warna_tema
+   Color Index = name.hashCode.abs() % theme_color_list_length
    ```
    Hal ini menjamin bahwa setiap pengguna dengan nama yang sama akan selalu mendapatkan warna latar belakang avatar yang konsisten setiap kali aplikasi dimuat ulang.
 3. **Vektor Silhouette Kanvas (`PersonFallbackPainter`)**:

@@ -1,0 +1,21 @@
+---
+source: packages/cli/src/utils/constructor_transpiler_tests.rs
+assertion_line: 463
+expression: output
+---
+class const RichCard({
+  super.key,
+  /// Card heading.
+  @deprecated
+  required final String title,
+  /// Key-value metadata.
+  final Map<String, int> counts = const {'a': 1, 'b': 2},
+  final String pattern = r'a, b } c',
+  final String multiline = '''line 1
+line 2 }''',
+}) extends StatelessWidget {
+  Widget build(BuildContext context) {
+    final s = "nested ${'a' + /* } */ r'}'}";
+    return Text(s);
+  }
+}

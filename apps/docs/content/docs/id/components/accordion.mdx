@@ -3,13 +3,23 @@ title: Accordion
 description: Panel konten vertikal yang dapat disembunyikan atau ditampilkan, dioptimalkan untuk efisiensi ruang informasi.
 ---
 
-# Accordion
+## Instalasi
 
-Komponen Accordion mengelola panel konten yang ditumpuk secara vertikal yang dapat diperluas (expand) atau diciutkan (collapse). Komponen ini mendukung mode ekspansi tunggal maupun ganda, berbagai gaya tata letak (bordered, flush, atau contained), serta mendukung navigasi kibor secara penuh.
+Pasang komponen melalui CLI:
 
----
+```bash
+justui add accordion
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada accordion dan kode Dart.
+
+<ComponentPlayground slug="accordion" lang="id" />
 
 ## Deskripsi
+
+Komponen Accordion mengelola panel konten yang ditumpuk secara vertikal yang dapat diperluas (expand) atau diciutkan (collapse). Komponen ini mendukung mode ekspansi tunggal maupun ganda, berbagai gaya tata letak (bordered, flush, atau contained), serta mendukung navigasi kibor secara penuh.
 
 - **`JustAccordion`**: Komponen pembungkus utama yang menampung daftar item accordion.
 - **`JustAccordionItem`**: Model data yang mendefinisikan judul header, isi konten, ikon utama, subjudul, dan status interaktif untuk setiap bagian.
@@ -18,32 +28,24 @@ Komponen Accordion mengelola panel konten yang ditumpuk secara vertikal yang dap
 
 ## Penggunaan
 
-### Instalasi
-
-Pasang komponen melalui CLI:
-
-```bash
-justui add accordion
-```
-
 ### Penggunaan Dasar
 
 Buat accordion sederhana dengan batasan ekspansi tunggal (membuka satu bagian akan menciutkan bagian lainnya):
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/accordion/just_accordion.dart';
 
 Widget buildBasicAccordion(BuildContext context) {
   return JustAccordion(
     items: const [
       JustAccordionItem(
-        title: 'Apa itu JustUI?',
-        content: Text('JustUI adalah library komponen copy-paste untuk Flutter yang terinspirasi oleh shadcn/ui.'),
+        title: 'What is JustUI?',
+        content: Text('JustUI is a copy-paste component library for Flutter inspired by shadcn/ui.'),
       ),
       JustAccordionItem(
-        title: 'Apakah memerlukan dependensi eksternal?',
-        content: Text('Tidak, JustUI dirancang dengan zero-dependency footprint yang hanya mengandalkan Flutter SDK.'),
+        title: 'Does it require external dependencies?',
+        content: Text('No, JustUI is designed to have a zero-dependency footprint, relying only on Flutter SDK.'),
       ),
     ],
   );
@@ -55,8 +57,9 @@ Widget buildBasicAccordion(BuildContext context) {
 Konfigurasikan varian tata letak (misalnya `flush` atau `contained`), izinkan ekspansi ganda bersamaan, dan atur status awal ekspansi:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/accordion/just_accordion.dart';
 
 class AccordionAdvancedDemo extends StatelessWidget {
   const AccordionAdvancedDemo({super.key});
@@ -64,31 +67,31 @@ class AccordionAdvancedDemo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return JustAccordion(
-      variant: JustAccordionVariant.contained, // Dikelompokkan dalam satu kontainer
-      allowMultiple: true, // Membuka beberapa panel secara bersamaan
-      initialExpanded: const {0}, // Item pertama terbuka secara default
+      variant: .contained, // Grouped within a single container
+      allowMultiple: true, // Expand multiple panels simultaneously
+      initialExpanded: const {0}, // First item expanded by default
       items: const [
         JustAccordionItem(
-          title: 'Pengaturan Akun',
-          subtitle: Text('Kelola profil dan kredensial kamu'),
+          title: 'Account Settings',
+          subtitle: Text('Manage your profile and credentials'),
           leading: Icon(Icons.person_outline),
           content: Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('Ubah nama, alamat email, atau perbarui kata sandi kamu di sini.'),
+            padding: .symmetric(vertical: 8.0),
+            child: Text('Edit your name, email address, or update password here.'),
           ),
         ),
         JustAccordionItem(
-          title: 'Preferensi Notifikasi',
-          subtitle: Text('Atur peringatan email dan notifikasi push'),
+          title: 'Notification Preferences',
+          subtitle: Text('Configure email and push alerts'),
           leading: Icon(Icons.notifications_outlined),
           content: Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('Aktifkan atau nonaktifkan peringatan untuk peristiwa keamanan, pesan, dan laporan.'),
+            padding: .symmetric(vertical: 8.0),
+            child: Text('Toggle alerts for security events, messages, and reports.'),
           ),
         ),
       ],
       onChanged: (expandedIndices) {
-        print('Bagian aktif: $expandedIndices');
+        print('Active sections: $expandedIndices');
       },
     );
   }

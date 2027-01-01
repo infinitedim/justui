@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:just_ui_core/just_ui_core.dart';
 
 import '../input/just_input.dart';
+import '../shared/_shared_focus_indicator.dart';
+import '../shared/_shared_pressable.dart';
 import 'just_time_picker_style.dart';
 import 'just_time_picker_theme.dart';
 import 'just_time_picker_variants.dart';
@@ -75,6 +76,9 @@ class _TimePickerInputState extends State<TimePickerInput> {
 
   late JustTimeOfDay _currentTime;
   bool _isInternalUpdate = false;
+  bool? _themeEnableHaptic;
+  bool _presetHapticDefault = false;
+  bool _resolvedEnableHaptic = false;
 
   @override
   void initState() {
@@ -95,12 +99,29 @@ class _TimePickerInputState extends State<TimePickerInput> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _themeEnableHaptic = context
+        .justThemeExtension<JustTimePickerTheme>()
+        ?.enableHaptic;
+    _presetHapticDefault = context.justPresetTokens.selectionHapticDefault;
+    _resolvedEnableHaptic =
+        widget.enableHaptic ?? _themeEnableHaptic ?? _presetHapticDefault;
+  }
+
+  @override
   void didUpdateWidget(covariant TimePickerInput oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.enableHaptic != oldWidget.enableHaptic) {
+      _resolvedEnableHaptic =
+          widget.enableHaptic ?? _themeEnableHaptic ?? _presetHapticDefault;
+    }
     if (widget.selectedTime != oldWidget.selectedTime &&
         widget.selectedTime != null &&
         !_isInternalUpdate) {
       _currentTime = widget.selectedTime!;
+      _updateControllers();
+    } else if (widget.timeFormat != oldWidget.timeFormat) {
       _updateControllers();
     }
   }
@@ -276,139 +297,161 @@ class _TimePickerInputState extends State<TimePickerInput> {
   }
 
   void _triggerHaptic() {
-    final JustThemeData theme = context.justTheme;
-    final JustTimePickerTheme? timePickerTheme = Theme.of(context)
-        .extension<JustTimePickerTheme>();
-    final bool isHapticEnabled =
-        widget.enableHaptic ??
-        timePickerTheme?.enableHaptic ??
-        theme.presetTokens.selectionHapticDefault;
-
-    if (isHapticEnabled) {
+    if (_resolvedEnableHaptic) {
       HapticFeedback.selectionClick();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final JustThemeData theme = context.justTheme;
     final JustColorScheme colors = context.justColors;
     final JustSpacingScheme spacing = context.justSpacing;
     final JustTypographyScheme typo = context.justTypo;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final EdgeInsets resolvedPadding =
+        widget.style?.padding ?? .all(spacing.md);
 
     return Center(
       child: Padding(
-        padding: widget.style?.padding ?? .all(spacing.md),
-        child: Row(
-          mainAxisSize: .min,
-          mainAxisAlignment: .center,
-          crossAxisAlignment: .center,
-          children: <Widget>[
-            // Hour Input Column
-            SizedBox(
-              width: 80.0,
-              child: Column(
-                mainAxisSize: .min,
-                crossAxisAlignment: .center,
-                children: <Widget>[
-                  Semantics(
-                    label: widget.locale.hourLabel,
-                    child: JustInput.number(
-                      controller: _hourController,
-                      focusNode: _hourFocusNode,
-                      autofocus: widget.autofocus,
-                      textInputAction: .next,
-                      onChanged: _onHourChanged,
-                      onSubmitted: (_) => _minuteFocusNode.requestFocus(),
-                    ),
-                  ),
-                  SizedBox(height: spacing.xxs),
-                  Text(
-                    widget.locale.hourLabel,
-                    style: typo.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
+        padding: resolvedPadding,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double maxFieldWidth = constraints.maxWidth.isFinite
+                ? ((constraints.maxWidth - spacing.xs * 2 - 20.0) / 2).clamp(
+                    112.0,
+                    160.0,
+                  )
+                : 160.0;
+            final double fieldWidth = (116.0 * textScale).clamp(
+              112.0,
+              maxFieldWidth,
+            );
 
-            // Colon separator
-            Padding(
-              padding: .only(
-                left: spacing.xs,
-                right: spacing.xs,
-                bottom: spacing.lg,
-              ),
-              child: Text(
-                ':',
-                style: typo.headingLg.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
+            return Wrap(
+              alignment: .center,
+              crossAxisAlignment: .center,
+              spacing: spacing.sm,
+              runSpacing: spacing.sm,
+              children: <Widget>[
+                Wrap(
+                  alignment: .center,
+                  crossAxisAlignment: .center,
+                  spacing: spacing.xs,
+                  runSpacing: spacing.sm,
+                  children: <Widget>[
+                    SizedBox(
+                      width: fieldWidth,
+                      child: Column(
+                        mainAxisSize: .min,
+                        crossAxisAlignment: .center,
+                        children: <Widget>[
+                          Semantics(
+                            label: widget.locale.hourLabel,
+                            child: JustInput.number(
+                              controller: _hourController,
+                              focusNode: _hourFocusNode,
+                              autofocus: widget.autofocus,
+                              textInputAction: .next,
+                              onChanged: _onHourChanged,
+                              onSubmitted: (_) =>
+                                  _minuteFocusNode.requestFocus(),
+                            ),
+                          ),
+                          SizedBox(height: spacing.xxs),
+                          Text(
+                            widget.locale.hourLabel,
+                            style: typo.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: .only(
+                        left: spacing.xs,
+                        right: spacing.xs,
+                        bottom: spacing.lg,
+                      ),
+                      child: Text(
+                        ':',
+                        style: typo.headingLg.copyWith(
+                          fontWeight: .w700,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: fieldWidth,
+                      child: Column(
+                        mainAxisSize: .min,
+                        crossAxisAlignment: .center,
+                        children: <Widget>[
+                          Semantics(
+                            label: widget.locale.minuteLabel,
+                            child: JustInput.number(
+                              controller: _minuteController,
+                              focusNode: _minuteFocusNode,
+                              textInputAction: .done,
+                              onChanged: _onMinuteChanged,
+                              onSubmitted: (_) {
+                                _commitMinuteText();
+                                _minuteFocusNode.unfocus();
+                              },
+                            ),
+                          ),
+                          SizedBox(height: spacing.xxs),
+                          Text(
+                            widget.locale.minuteLabel,
+                            style: typo.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-
-            // Minute Input Column
-            SizedBox(
-              width: 80.0,
-              child: Column(
-                mainAxisSize: .min,
-                crossAxisAlignment: .center,
-                children: <Widget>[
-                  Semantics(
-                    label: widget.locale.minuteLabel,
-                    child: JustInput.number(
-                      controller: _minuteController,
-                      focusNode: _minuteFocusNode,
-                      textInputAction: .done,
-                      onChanged: _onMinuteChanged,
-                      onSubmitted: (_) {
-                        _commitMinuteText();
-                        _minuteFocusNode.unfocus();
-                      },
-                    ),
+                if (widget.timeFormat == .twelveHour)
+                  Padding(
+                    padding: .only(bottom: spacing.lg),
+                    child: _buildPeriodToggle(context),
                   ),
-                  SizedBox(height: spacing.xxs),
-                  Text(
-                    widget.locale.minuteLabel,
-                    style: typo.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-
-            // AM/PM Toggle Segment (12-hour format only)
-            if (widget.timeFormat == .twelveHour) ...<Widget>[
-              SizedBox(width: spacing.sm),
-              Padding(
-                padding: .only(bottom: spacing.lg),
-                child: _buildPeriodToggle(context, theme),
-              ),
-            ],
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildPeriodToggle(BuildContext context, JustThemeData theme) {
+  Widget _buildPeriodToggle(BuildContext context) {
     final JustColorScheme colors = context.justColors;
-    final JustRadiusScheme radius = theme.radius;
+    final JustRadiusScheme radius = context.justRadius;
     final JustTypographyScheme typo = context.justTypo;
-    final JustPresetTokens presetTokens = theme.presetTokens;
+    final JustPresetTokens presetTokens = context.justPresetTokens;
+    final JustMotionProfile motion = context.justAnimations.resolve(context);
+    final JustTimePickerTheme? themeExtension = context
+        .justThemeExtension<JustTimePickerTheme>();
 
-    final bool isAm = _currentTime.period == .am;
     final Color activeBg =
-        widget.style?.periodActiveColor ?? colors.borderFocus;
+        widget.style?.periodActiveColor ??
+        themeExtension?.inlineStyle?.periodActiveColor ??
+        colors.inverse;
     final Color activeFg =
-        widget.style?.selectedTextColor ?? colors.textInverse;
-    final Color inactiveBg = colors.muted;
+        widget.style?.selectedTextColor ??
+        themeExtension?.inlineStyle?.selectedTextColor ??
+        colors.onInverse;
+    final Color inactiveBg = colors.sunken;
     final Color inactiveFg =
-        widget.style?.dialTextColor ?? colors.textSecondary;
+        widget.style?.dialTextColor ??
+        themeExtension?.inlineStyle?.dialTextColor ??
+        colors.textSecondary;
     final Color borderColor =
         widget.style?.borderColor ??
-        (presetTokens.showsDefaultBorder
-            ? colors.borderDefault
-            : colors.borderDefault);
+        themeExtension?.inlineStyle?.borderColor ??
+        presetTokens.resolveControlBorderColor(colors);
+    final Duration toggleDuration = motion.fast;
 
     final BorderRadius resolvedRadius = presetTokens.resolveBorderRadius(
       radius,
@@ -418,69 +461,71 @@ class _TimePickerInputState extends State<TimePickerInput> {
       decoration: BoxDecoration(
         color: inactiveBg,
         borderRadius: resolvedRadius,
-        border: Border.all(
+        border: .all(
           color: borderColor,
-          width: presetTokens.showsDefaultBorder
-              ? presetTokens.borderWidth
-              : 1.0,
+          width: presetTokens.containerBorderWidth,
         ),
       ),
       child: Column(
         mainAxisSize: .min,
         children: <Widget>[
-          // AM button
-          Semantics(
-            button: true,
-            label: widget.locale.amLabel,
-            selected: isAm,
-            child: GestureDetector(
-              behavior: .opaque,
-              onTap: () => _setPeriod(.am),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                curve: Curves.easeInOut,
-                padding: const .symmetric(horizontal: 10.0, vertical: 6.0),
-                decoration: BoxDecoration(
-                  color: isAm ? activeBg : const Color(0x00000000),
-                  borderRadius: resolvedRadius,
-                ),
-                child: Text(
-                  widget.locale.amLabel,
-                  style: typo.bodySm.copyWith(
-                    color: isAm ? activeFg : inactiveFg,
-                    fontWeight: isAm ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
+          for (final JustDayPeriod period in JustDayPeriod.values)
+            _buildPeriodOption(
+              period: period,
+              label: period == .am
+                  ? widget.locale.amLabel
+                  : widget.locale.pmLabel,
+              activeFill: activeBg,
+              hoverFill: colors.hoverFill,
+              labelStyle: typo.bodySm.copyWith(
+                color: period == _currentTime.period ? activeFg : inactiveFg,
+                fontWeight: period == _currentTime.period ? .w700 : .w500,
               ),
+              borderRadius: resolvedRadius,
+              duration: toggleDuration,
+              curve: motion.defaultCurve,
             ),
-          ),
-          // PM button
-          Semantics(
-            button: true,
-            label: widget.locale.pmLabel,
-            selected: !isAm,
-            child: GestureDetector(
-              behavior: .opaque,
-              onTap: () => _setPeriod(.pm),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                curve: Curves.easeInOut,
-                padding: const .symmetric(horizontal: 10.0, vertical: 6.0),
-                decoration: BoxDecoration(
-                  color: !isAm ? activeBg : const Color(0x00000000),
-                  borderRadius: resolvedRadius,
-                ),
-                child: Text(
-                  widget.locale.pmLabel,
-                  style: typo.bodySm.copyWith(
-                    color: !isAm ? activeFg : inactiveFg,
-                    fontWeight: !isAm ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPeriodOption({
+    required JustDayPeriod period,
+    required String label,
+    required Color activeFill,
+    required Color hoverFill,
+    required TextStyle labelStyle,
+    required BorderRadius borderRadius,
+    required Duration duration,
+    required Curve curve,
+  }) {
+    final bool selected = period == _currentTime.period;
+    return Semantics(
+      button: true,
+      label: label,
+      selected: selected,
+      excludeSemantics: true,
+      child: JustPressable(
+        onTap: () => _setPeriod(period),
+        builder: (BuildContext context, JustInteractionState state) {
+          return FocusIndicator(
+            isFocused: state.isFocusVisible,
+            borderRadius: borderRadius,
+            child: AnimatedContainer(
+              duration: duration,
+              curve: curve,
+              padding: const .symmetric(horizontal: 10.0, vertical: 6.0),
+              decoration: BoxDecoration(
+                color: selected
+                    ? activeFill
+                    : (state.isHovered ? hoverFill : null),
+                borderRadius: borderRadius,
+              ),
+              child: Text(label, style: labelStyle),
+            ),
+          );
+        },
       ),
     );
   }

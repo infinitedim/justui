@@ -2,8 +2,8 @@
 
 // Client leaf: applies the visitor's preset to this region only.
 import { usePreset } from '@/components/providers';
-import { cn } from '@/lib/cn';
-import { presetScopeClass } from '@/lib/presets';
+import { cn } from '@/lib/helpers/cn';
+import { presetScopeClass } from '@/lib/helpers/presets';
 import type { PresetStageProps } from './preset-stage.types';
 
 /**

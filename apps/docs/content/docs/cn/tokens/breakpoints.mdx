@@ -1,0 +1,75 @@
+---
+title: 断点
+description: JustBreakpoints 的屏幕宽度断点常量，以及 LayoutBuilder 与 MediaQuery 的响应式示例。
+---
+
+`JustBreakpoints{:dart}` 定义了五个包含端点的最小宽度阈值。Flutter 的 `LayoutBuilder{:dart}` 和 `MediaQuery.sizeOf(context){:dart}` 使用逻辑像素，而不是设备的物理分辨率。下方标尺读取浏览器 CSS 像素，仅用于演示。
+
+## 1. 断点档位（`JustBreakpoints{:dart}`）
+
+<BreakpointsPreview lang="cn" />
+
+小于 `sm` 的宽度使用基础区间。根据组件可用空间选择断点，而不是按设备名称选择。使用宽度按钮查看每个阈值的变化。
+
+流式间距（`FluidSpacingScheme{:dart}`）、流式圆角（`FluidRadiusScheme{:dart}`）和流式排版（`JustFluidTypo{:dart}`）均在 `640.0` px（`sm`）至 `1024.0` px（`lg`）之间线性插值。
+
+## 2. 结合 `LayoutBuilder{:dart}` 和 `MediaQuery{:dart}` 使用
+
+需要响应父容器宽度时使用 `LayoutBuilder{:dart}`，需要响应整个窗口宽度时使用 `MediaQuery.sizeOf(context).width{:dart}`：
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+
+class AdaptivePane extends StatelessWidget {
+  const AdaptivePane({
+    super.key,
+    required this.navigation,
+    required this.content,
+  });
+
+  final Widget navigation;
+  final Widget content;
+
+  @override
+  Widget build(BuildContext context) {
+    final double windowWidth = MediaQuery.sizeOf(context).width;
+    final EdgeInsets padding = JustSpacing.insets(
+      h: windowWidth >= JustBreakpoints.xl ? JustSpacing.xxl : JustSpacing.lg,
+      v: JustSpacing.lg,
+    );
+
+    return Padding(
+      padding: padding,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          if (constraints.maxWidth >= JustBreakpoints.lg) {
+            return Row(
+              children: <Widget>[
+                SizedBox(width: 240.0, child: navigation),
+                JustGap.xl,
+                Expanded(child: content),
+              ],
+            );
+          }
+
+          return Column(
+            children: <Widget>[
+              navigation,
+              JustGap.lg,
+              Expanded(child: content),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+```
+
+## 3. 组件内置行为
+
+- `JustSidebar{:dart}` 在屏幕宽度 `<= JustBreakpoints.md{:dart}`（`768.0` px）时会自动折叠。
+- `JustSeparator.responsive(){:dart}` 的默认 `breakpoint` 为 `640.0` px（与 `JustBreakpoints.sm{:dart}` 相同），在 `< 640.0` px 时为水平方向，`>= 640.0` px 时为垂直方向。
+
+完整的布局指导、间距网格和流式排版请参阅[响应式设计](../guides/responsive-design)。

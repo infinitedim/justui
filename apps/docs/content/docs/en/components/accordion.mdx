@@ -3,13 +3,23 @@ title: Accordion
 description: Vertically stacked collapsible content panels controlled by headers, optimized for space-efficient information delivery.
 ---
 
-# Accordion
+## Installation
 
-The Accordion component manages vertically stacked content panels that can be expanded or collapsed. It offers single-choice or multi-choice expansion settings, supports various layout styles (bordered, flush, or contained), and features full keyboard toggle support.
+Install the component via the CLI:
 
----
+```bash
+justui add accordion
+```
+
+## Playground
+
+Change a prop and watch the accordion and the Dart code update.
+
+<ComponentPlayground slug="accordion" lang="en" />
 
 ## Description
+
+The Accordion component manages vertically stacked content panels that can be expanded or collapsed. It offers single-choice or multi-choice expansion settings, supports various layout styles (bordered, flush, or contained), and features full keyboard toggle support.
 
 - **`JustAccordion`**: The main grouping component wrapping a list of accordion items.
 - **`JustAccordionItem`**: A data model defining the header title, content body, leading icon, subtitle, and interactive state for a single collapsible section.
@@ -18,21 +28,13 @@ The Accordion component manages vertically stacked content panels that can be ex
 
 ## Usage
 
-### Installation
-
-Install the component via the CLI:
-
-```bash
-justui add accordion
-```
-
 ### Basic Usage
 
 Define a simple accordion with single-choice expansion limits (expanding one collapses the other):
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:your_app/widgets/accordion/just_accordion.dart';
 
 Widget buildBasicAccordion(BuildContext context) {
   return JustAccordion(
@@ -55,8 +57,9 @@ Widget buildBasicAccordion(BuildContext context) {
 Configure accordion layout variants (e.g. `flush` or `contained`), allow multiple concurrent expansions, and set initial expansion states:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:your_app/widgets/accordion/just_accordion.dart';
 
 class AccordionAdvancedDemo extends StatelessWidget {
   const AccordionAdvancedDemo({super.key});
@@ -64,7 +67,7 @@ class AccordionAdvancedDemo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return JustAccordion(
-      variant: JustAccordionVariant.contained, // Grouped within a single container
+      variant: .contained, // Grouped within a single container
       allowMultiple: true, // Expand multiple panels simultaneously
       initialExpanded: const {0}, // First item expanded by default
       items: const [
@@ -73,7 +76,7 @@ class AccordionAdvancedDemo extends StatelessWidget {
           subtitle: Text('Manage your profile and credentials'),
           leading: Icon(Icons.person_outline),
           content: Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+            padding: .symmetric(vertical: 8.0),
             child: Text('Edit your name, email address, or update password here.'),
           ),
         ),
@@ -82,7 +85,7 @@ class AccordionAdvancedDemo extends StatelessWidget {
           subtitle: Text('Configure email and push alerts'),
           leading: Icon(Icons.notifications_outlined),
           content: Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+            padding: .symmetric(vertical: 8.0),
             child: Text('Toggle alerts for security events, messages, and reports.'),
           ),
         ),

@@ -8,58 +8,78 @@ import 'package:flutter/painting.dart' show Color;
 /// - [c]: Chroma (0.0 = monochrome/gray, ~0.37+ = vivid color)
 /// - [h]: Hue angle in degrees (0.0 to 360.0)
 final class OklchColor {
+  /// Lightness coordinate in `[0.0, 1.0]`.
   final double l;
+
+  /// Chroma coordinate (`>= 0.0`, typically `0.0` to `~0.37+` in sRGB).
   final double c;
+
+  /// Hue angle in degrees, wrapped to `[0.0, 360.0)` for equality and hashing.
   final double h;
 
+  /// Creates an [OklchColor] from lightness [l], chroma [c], and hue [h].
   const OklchColor(this.l, this.c, this.h);
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is OklchColor &&
-        (other.l - l).abs() < 1e-6 &&
-        (other.c - c).abs() < 1e-6 &&
-        (other.h - h).abs() < 1e-6;
+        _normDouble(other.l) == _normDouble(l) &&
+        _normDouble(other.c) == _normDouble(c) &&
+        _normHue(other.h) == _normHue(h);
   }
 
   @override
-  int get hashCode => Object.hash(l, c, h);
+  int get hashCode => Object.hash(_normDouble(l), _normDouble(c), _normHue(h));
 
   @override
   String toString() =>
-      'OklchColor(L: ${l.toStringAsFixed(4)}, C: ${c.toStringAsFixed(4)}, H: ${h.toStringAsFixed(1)}°)';
+      'OklchColor(L: ${l.toStringAsFixed(4)}, C: ${c.toStringAsFixed(4)}, H: ${h.toStringAsFixed(1)} deg)';
+}
+
+double _normDouble(double value) => value == 0.0 ? 0.0 : value;
+
+double _normHue(double value) {
+  if (!value.isFinite) return 0.0;
+  final double wrapped = value % 360.0;
+  if (wrapped == 0.0 || wrapped >= 360.0) return 0.0;
+  return wrapped;
+}
+
+double _sanitizeUnit(double value, {double nanFallback = 0.0}) {
+  if (value.isNaN) return nanFallback;
+  if (value <= 0.0) return 0.0;
+  if (value >= 1.0) return 1.0;
+  return value;
 }
 
 /// Pure-Dart OKLCH conversion engine with analytical gamut mapping and
 /// perceptual color interpolation.
 ///
-/// ## Gamut Mapping — Analytical Halley's Method
+/// ## Gamut Mapping - Closed-Form Cubic Solver
 ///
-/// Uses Halley's method (cubic convergence) to analytically find the
-/// maximum in-gamut chroma for any lightness/hue pair, replacing the
-/// previous 16-iteration binary search approach.
+/// Analytically solves the cubic RGB channel boundary polynomials
+/// (Cardano / trigonometric method) to find the maximum in-gamut chroma
+/// for any lightness/hue pair.
 ///
-/// Based on Björn Ottosson's OKLab research and CSS Color Level 4 §12:
-/// - ~2.5x fewer FP ops per gamut map (vs binary search)
-/// - ~10⁻⁸ precision (vs ~10⁻⁵ for 16-step binary search)
+/// Based on Bjorn Ottosson's OKLab research and CSS Color Level 4 Section 12.
 ///
-/// ## Interpolation — Premultiplied Alpha
+/// ## Interpolation - Premultiplied Alpha
 ///
 /// Uses premultiplied alpha OKLCH interpolation (Porter-Duff compositing)
 /// to eliminate "halo" artifacts during fade-in/fade-out transitions.
 ///
 /// References:
-/// - Björn Ottosson, "A perceptual color space for image processing" (2020)
-/// - Björn Ottosson, "sRGB gamut clipping" (2021)
-/// - W3C CSS Color Module Level 4 §12 (CR 2024)
+/// - Bjorn Ottosson, "A perceptual color space for image processing" (2020)
+/// - Bjorn Ottosson, "sRGB gamut clipping" (2021)
+/// - W3C CSS Color Module Level 4 Section 12 (CR 2024)
 /// - Porter & Duff, "Compositing Digital Images" (1984)
 abstract final class OklchEngine {
   /// Converts a Flutter [Color] (sRGB) to [OklchColor].
   static OklchColor fromColor(Color color) {
-    final double r = color.r;
-    final double g = color.g;
-    final double b = color.b;
+    final double r = _sanitizeUnit(color.r);
+    final double g = _sanitizeUnit(color.g);
+    final double b = _sanitizeUnit(color.b);
 
     // 1. sRGB to Linear RGB (gamma expansion)
     final double rL = _sRgbToLinear(r);
@@ -88,11 +108,10 @@ abstract final class OklchEngine {
     final double C = math.sqrt(labA * labA + labB * labB);
     double H = 0.0;
     if (C >= 1e-6) {
-      H = math.atan2(labB, labA) * (180.0 / math.pi);
-      if (H < 0) H += 360.0;
+      H = _normHue(math.atan2(labB, labA) * (180.0 / math.pi));
     }
 
-    return OklchColor(L.clamp(0.0, 1.0), C < 1e-6 ? 0.0 : C, H);
+    return OklchColor(_sanitizeUnit(L), C.isFinite && C >= 1e-6 ? C : 0.0, H);
   }
 
   /// Converts an [OklchColor] back to a Flutter [Color] (sRGB) using
@@ -111,73 +130,86 @@ abstract final class OklchEngine {
   /// Faster than [toColor] but may cause hue shifts for out-of-gamut colors.
   /// Use when performance is critical and the input is known to be in-gamut.
   static Color toRawColor(OklchColor oklch, {double alpha = 1.0}) {
+    final double safeL = _sanitizeUnit(oklch.l);
+    final double safeC = oklch.c.isNaN || oklch.c <= 0.0
+        ? 0.0
+        : (oklch.c.isFinite ? oklch.c : 0.5);
+    final double safeH = _normHue(oklch.h);
+    final double safeAlpha = _sanitizeUnit(alpha, nanFallback: 1.0);
     final (double rL, double gL, double bL) = _oklchToLinearRgb(
-      oklch.l,
-      oklch.c,
-      oklch.h,
+      safeL,
+      safeC,
+      safeH,
     );
-    return _linearRgbToColor(rL, gL, bL, alpha);
+    return _linearRgbToColor(rL, gL, bL, safeAlpha);
   }
 
   /// Gamut mapping: reduces chroma while preserving lightness and hue
   /// until the color fits within the sRGB gamut.
   ///
-  /// Uses Halley's method (cubic convergence) to analytically solve for
-  /// the maximum in-gamut chroma per RGB channel boundary, achieving
-  /// ~10⁻⁸ precision in 2 iterations.
+  /// Solves the exact cubic RGB channel boundary equations in closed form
+  /// (Cardano / trigonometric method) to find the maximum in-gamut chroma.
   ///
   /// Based on:
-  /// - CSS Color Level 4 §12 (chroma reduction preserving L & H)
-  /// - Ottosson, "sRGB gamut clipping" (Halley refinement)
+  /// - CSS Color Level 4 Section 12 (chroma reduction preserving L & H)
+  /// - Ottosson, "sRGB gamut clipping"
   static Color gamutMap(OklchColor oklch, {double alpha = 1.0}) {
+    final double safeL = _sanitizeUnit(oklch.l);
+    final double safeH = _normHue(oklch.h);
+    final double safeAlpha = _sanitizeUnit(alpha, nanFallback: 1.0);
+    final double rawC = oklch.c.isNaN || oklch.c < 0.0 ? 0.0 : oklch.c;
+
     // Fast path: achromatic colors are always in gamut
-    if (oklch.c < 1e-6) {
-      return toRawColor(oklch, alpha: alpha);
+    if (rawC < 1e-6) {
+      return toRawColor(OklchColor(safeL, 0.0, safeH), alpha: safeAlpha);
     }
 
     // Check if already in gamut (skip analytical solve)
-    final (double rL, double gL, double bL) = _oklchToLinearRgb(
-      oklch.l,
-      oklch.c,
-      oklch.h,
-    );
-    if (_isLinearRgbInGamut(rL, gL, bL)) {
-      return _linearRgbToColor(rL, gL, bL, alpha);
+    if (rawC.isFinite) {
+      final (double rL, double gL, double bL) = _oklchToLinearRgb(
+        safeL,
+        rawC,
+        safeH,
+      );
+      if (_isLinearRgbInGamut(rL, gL, bL)) {
+        return _linearRgbToColor(rL, gL, bL, safeAlpha);
+      }
     }
 
-    // Analytically find the maximum in-gamut chroma at this L and H
-    final double maxC = maxChromaForLH(oklch.l, oklch.h);
+    // Analytically find the maximum in-gamut chroma at this L and H.
+    // Clamp to rawC so a boundary estimate can never inflate input chroma.
+    final double maxC = maxChromaForLH(safeL, safeH);
+    final double mappedC = rawC.isFinite ? math.min(rawC, maxC) : maxC;
     final (double rF, double gF, double bF) = _oklchToLinearRgb(
-      oklch.l,
-      maxC,
-      oklch.h,
+      safeL,
+      mappedC,
+      safeH,
     );
-    return _linearRgbToColor(rF, gF, bF, alpha);
+    return _linearRgbToColor(rF, gF, bF, safeAlpha);
   }
 
   /// Calculates the maximum sRGB-safe chroma for a given [lightness] and [hue]
-  /// using Halley's method for analytical convergence.
+  /// using a closed-form cubic root solver.
   ///
-  /// For each RGB channel, determines whether increasing chroma pushes the
-  /// channel toward 0 or 1, then solves the cubic boundary equation using
-  /// a linear initial guess refined by 2 iterations of Halley's method
-  /// (cubic convergence rate: error ∝ error³ per iteration).
+  /// For each RGB channel, solves both cubic boundary equations
+  /// (`channel(C) == 0` and `channel(C) == 1`) analytically via the Cardano /
+  /// trigonometric method in [_channelMaxChroma] and [_findMinPositiveCubicRoot],
+  /// then returns the smallest positive root across all three channels.
   ///
-  /// Achieves ~10⁻⁸ precision — approximately 1000× more precise than the
-  /// previous 16-iteration binary search approach, with ~2.5× fewer FP ops.
-  ///
-  /// Returns 0.0 at extreme lightness values (pure black/white).
+  /// Returns 0.0 at extreme lightness values (pure black/white) or for
+  /// non-finite inputs.
   static double maxChromaForLH(double lightness, double hue) {
+    if (!lightness.isFinite || !hue.isFinite) return 0.0;
     if (lightness <= 1e-6 || lightness >= 1.0 - 1e-6) return 0.0;
 
-    final double hRad = hue * (math.pi / 180.0);
+    final double hRad = _normHue(hue) * (math.pi / 180.0);
     final double a = math.cos(hRad);
     final double b = math.sin(hRad);
 
     // Direction coefficients in LMS' space (M2 inverse partial derivatives)
     //
     // For an OKLCH color at (L, C, h), the LMS' values are:
-    //   l' = L + C·kl,  m' = L + C·km,  s' = L + C·ks
+    //   l' = L + C*kl,  m' = L + C*km,  s' = L + C*ks
     //
     // Where kl, km, ks encode how chroma shifts each cone response.
     final double kl = 0.3963377774 * a + 0.2158037573 * b;
@@ -190,10 +222,10 @@ abstract final class OklchEngine {
 
     // For each RGB channel, find the chroma where it exits [0, 1].
     //
-    // Channel value at C=0 is L³ (all channels equal for achromatic colors).
-    // The derivative dChannel/dC = 3·L²·K determines direction:
-    //   K < 0 → channel decreases with C → will hit 0
-    //   K > 0 → channel increases with C → will hit 1
+    // Channel value at C=0 is L^3 (all channels equal for achromatic colors).
+    // The derivative dChannel/dC = 3*L^2*K determines direction:
+    //   K < 0 -> channel decreases with C -> will hit 0
+    //   K > 0 -> channel increases with C -> will hit 1
     //
     // Channel weight rows are the M1 inverse matrix.
     final double cR = _channelMaxChroma(
@@ -235,7 +267,7 @@ abstract final class OklchEngine {
     if (cG < maxC) maxC = cG;
     if (cB < maxC) maxC = cB;
 
-    return maxC > 0.0 ? maxC : 0.0;
+    return maxC.isFinite && maxC > 0.0 ? maxC : 0.0;
   }
 
   /// Calculates a pre-damped chroma value for a target lightness [targetL]
@@ -244,10 +276,12 @@ abstract final class OklchEngine {
   /// This is the legacy hue-unaware heuristic. Prefer [dampChromaHueAware]
   /// for more accurate results that respect the actual gamut boundary per hue.
   static double dampChroma(double seedChroma, double targetL) {
-    if (seedChroma <= 1e-6) return 0.0;
+    if (!seedChroma.isFinite || seedChroma <= 1e-6 || !targetL.isFinite) {
+      return 0.0;
+    }
     // Edge factor drops to 0 at L=0 and L=1, preserving full chroma near L=0.5
     final double edgeFactor = 1.0 - math.pow((2.0 * targetL - 1.0).abs(), 2.5);
-    return (seedChroma * edgeFactor.clamp(0.0, 1.0));
+    return seedChroma * edgeFactor.clamp(0.0, 1.0);
   }
 
   /// Improved chroma damping that respects the actual sRGB gamut boundary
@@ -260,7 +294,7 @@ abstract final class OklchEngine {
     double targetL,
     double hue,
   ) {
-    if (seedChroma <= 1e-6) return 0.0;
+    if (!seedChroma.isFinite || seedChroma <= 1e-6) return 0.0;
     final double maxC = maxChromaForLH(targetL, hue);
     return seedChroma.clamp(0.0, maxC);
   }
@@ -280,20 +314,20 @@ abstract final class OklchEngine {
   /// transitioning between opaque and transparent colors:
   ///
   /// ```
-  /// straight:       L' = lerp(La, Lb, t),  α' = lerp(αa, αb, t)
-  /// premultiplied:  L' = lerp(La·αa, Lb·αb, t) / α'
+  /// straight:       L' = lerp(La, Lb, t),  alpha' = lerp(alphaA, alphaB, t)
+  /// premultiplied:  L' = lerp(La*alphaA, Lb*alphaB, t) / alpha'
   /// ```
   ///
   /// The premultiplied approach correctly weights each color's contribution
   /// by its opacity, matching GPU blending behavior.
   static Color lerp(Color a, Color b, double t) {
-    if (t <= 0.0) return a;
+    if (t.isNaN || t <= 0.0) return a;
     if (t >= 1.0) return b;
 
     final OklchColor oklchA = fromColor(a);
     final OklchColor oklchB = fromColor(b);
-    final double alphaA = a.a;
-    final double alphaB = b.a;
+    final double alphaA = _sanitizeUnit(a.a);
+    final double alphaB = _sanitizeUnit(b.a);
 
     // Premultiplied alpha: encode L and C
     final double lPreA = oklchA.l * alphaA;
@@ -306,7 +340,7 @@ abstract final class OklchEngine {
     final double cPre = cPreA + (cPreB - cPreA) * t;
     final double alpha = alphaA + (alphaB - alphaA) * t;
 
-    // Shortest-arc hue interpolation (hue is angular — NOT premultiplied)
+    // Shortest-arc hue interpolation (hue is angular - NOT premultiplied)
     double dH = oklchB.h - oklchA.h;
     if (dH > 180.0) dH -= 360.0;
     if (dH < -180.0) dH += 360.0;
@@ -320,23 +354,21 @@ abstract final class OklchEngine {
     } else if (oklchB.c < 1e-6) {
       h = oklchA.h;
     } else {
-      h = oklchA.h + dH * t;
-      if (h < 0.0) h += 360.0;
-      if (h >= 360.0) h -= 360.0;
+      h = _normHue(oklchA.h + dH * t);
     }
 
-    // Decode premultiplied → straight
+    // Decode premultiplied -> straight
     if (alpha < 1e-6) {
       return const Color(0x00000000);
     }
-    final double l = (lPre / alpha).clamp(0.0, 1.0);
+    final double l = _sanitizeUnit(lPre / alpha);
     final double c = (cPre / alpha).clamp(0.0, 0.5);
 
     return gamutMap(OklchColor(l, c, h), alpha: alpha);
   }
 
   // ---------------------------------------------------------------------------
-  // Analytical gamut boundary solver (Halley's method)
+  // Analytical gamut boundary solver (closed-form cubic roots)
   // ---------------------------------------------------------------------------
 
   /// Finds the chroma at which a single RGB channel exits [0, 1] for the
@@ -345,11 +377,11 @@ abstract final class OklchEngine {
   /// The channel value is a cubic function of chroma C:
   ///
   /// ```
-  /// channel(C) = wl·(L + C·kl)³ + wm·(L + C·km)³ + ws·(L + C·ks)³
+  /// channel(C) = wl*(L + C*kl)^3 + wm*(L + C*km)^3 + ws*(L + C*ks)^3
   /// ```
   ///
-  /// At C=0, all channels equal L³ (achromatic gray).
-  /// As C increases, channels diverge — some toward 0, others toward 1.
+  /// At C=0, all channels equal L^3 (achromatic gray).
+  /// As C increases, channels diverge - some toward 0, others toward 1.
   ///
   /// Finds the minimum positive root for `channel(C) == target` by solving
   /// the cubic polynomial analytically (Cardano / trigonometric method).
@@ -361,21 +393,30 @@ abstract final class OklchEngine {
     double currentMin,
   ) {
     double minC = currentMin;
+    void consider(double r) {
+      if (r.isFinite && r > 1e-12 && r < minC) minC = r;
+    }
 
-    if (a.abs() < 1e-12) {
-      if (b.abs() < 1e-12) {
-        if (c.abs() > 1e-12) {
-          final double r = -d / c;
-          if (r > 1e-6 && r < minC) minC = r;
+    // Scale all degenerate checks to polynomial magnitude so near-black
+    // cubics (whose depressed discriminant scales as L^6) do not collapse.
+    final double scale = math.max(
+      math.max(a.abs(), b.abs()),
+      math.max(c.abs(), d.abs()),
+    );
+    if (scale == 0.0 || !scale.isFinite) return minC;
+
+    if (a.abs() <= 1e-12 * scale) {
+      if (b.abs() <= 1e-12 * scale) {
+        if (c.abs() > 1e-12 * scale) {
+          consider(-d / c);
         }
       } else {
         final double disc = c * c - 4.0 * b * d;
-        if (disc >= 0.0) {
-          final double s = math.sqrt(disc);
-          final double r1 = (-c + s) / (2.0 * b);
-          final double r2 = (-c - s) / (2.0 * b);
-          if (r1 > 1e-6 && r1 < minC) minC = r1;
-          if (r2 > 1e-6 && r2 < minC) minC = r2;
+        final double discScale = math.max(c * c, (4.0 * b * d).abs());
+        if (disc >= -1e-14 * discScale) {
+          final double s = math.sqrt(disc < 0.0 ? 0.0 : disc);
+          consider((-c + s) / (2.0 * b));
+          consider((-c - s) / (2.0 * b));
         }
       }
       return minC;
@@ -389,31 +430,35 @@ abstract final class OklchEngine {
     final double q = (2.0 * pa * pa * pa) / 27.0 - (pa * qa) / 3.0 + ra;
     final double p3 = p / 3.0;
     final double q2 = q / 2.0;
-    final double delta = q2 * q2 + p3 * p3 * p3;
+    final double q2Sq = q2 * q2;
+    final double p3Cu = p3 * p3 * p3;
+    final double delta = q2Sq + p3Cu;
+    final double deltaScale = math.max(q2Sq, p3Cu.abs());
     final double shift = pa / 3.0;
 
-    if (delta > 1e-14) {
+    if (delta > 1e-15 * deltaScale) {
       final double sDelta = math.sqrt(delta);
-      final double u = _cbrt(-q2 + sDelta);
-      final double v = _cbrt(-q2 - sDelta);
-      final double r = u + v - shift;
-      if (r > 1e-6 && r < minC) minC = r;
+      final double u;
+      final double v;
+      if (q2 >= 0.0) {
+        v = _cbrt(-q2 - sDelta);
+        u = v != 0.0 ? -p3 / v : 0.0;
+      } else {
+        u = _cbrt(-q2 + sDelta);
+        v = u != 0.0 ? -p3 / u : 0.0;
+      }
+      consider(u + v - shift);
     } else {
       final double phi = -p3 <= 0.0 ? 0.0 : math.sqrt(-p3);
-      if (phi > 1e-14) {
+      final double phiScale = math.max(shift.abs(), _cbrt(ra.abs()));
+      if (phi > 1e-15 * math.max(1e-15, phiScale)) {
         final double ratio = (-q2 / (phi * phi * phi)).clamp(-1.0, 1.0);
         final double theta = math.acos(ratio) / 3.0;
-        final double r1 = 2.0 * phi * math.cos(theta) - shift;
-        final double r2 =
-            2.0 * phi * math.cos(theta - 2.0 * math.pi / 3.0) - shift;
-        final double r3 =
-            2.0 * phi * math.cos(theta - 4.0 * math.pi / 3.0) - shift;
-        if (r1 > 1e-6 && r1 < minC) minC = r1;
-        if (r2 > 1e-6 && r2 < minC) minC = r2;
-        if (r3 > 1e-6 && r3 < minC) minC = r3;
+        consider(2.0 * phi * math.cos(theta) - shift);
+        consider(2.0 * phi * math.cos(theta - 2.0 * math.pi / 3.0) - shift);
+        consider(2.0 * phi * math.cos(theta - 4.0 * math.pi / 3.0) - shift);
       } else {
-        final double r = -shift;
-        if (r > 1e-6 && r < minC) minC = r;
+        consider(-shift);
       }
     }
     return minC;
@@ -422,7 +467,7 @@ abstract final class OklchEngine {
   /// Calculates the maximum chroma where an RGB channel exits the [0, 1] range.
   ///
   /// Channel value as a function of chroma C is an exact cubic:
-  /// `channel(C) = c3*C³ + c2*C² + c1*C + c0`
+  /// `channel(C) = c3*C^3 + c2*C^2 + c1*C + c0`
   ///
   /// Solves for boundaries `channel(C) == 0` and `channel(C) == 1` using
   /// closed-form cubic roots.
@@ -442,7 +487,7 @@ abstract final class OklchEngine {
     final double c2 = 3.0 * L * (wl * kl * kl + wm * km * km + ws * ks * ks);
     final double c3 = wl * kl * kl * kl + wm * km * km * km + ws * ks * ks * ks;
 
-    double minC = double.infinity;
+    double minC = .infinity;
     minC = _findMinPositiveCubicRoot(c3, c2, c1, c0, minC);
     minC = _findMinPositiveCubicRoot(c3, c2, c1, c0 - 1.0, minC);
     return minC;
@@ -516,6 +561,8 @@ abstract final class OklchEngine {
   }
 
   static double _linearToSRgb(double c) {
+    if (c.isNaN || c <= 0.0) return 0.0;
+    if (!c.isFinite) return 1.0;
     return c <= 0.0031308
         ? 12.92 * c
         : 1.055 * math.pow(c, 1.0 / 2.4).toDouble() - 0.055;

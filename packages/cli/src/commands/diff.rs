@@ -1,16 +1,15 @@
-#![expect(
-    clippy::missing_errors_doc,
-    clippy::needless_pass_by_value,
-    clippy::too_many_lines,
-    reason = "legacy: fix when touched"
-)]
-
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::collections::HashSet;
 
-use crate::commands::add::{add_component, sha256_hex};
+use crate::commands::add::{
+    AddComponentOptions, InstallDirs, PubDepsPolicy, add_component_with_overwrite_root_only,
+    confirm_missing_pub_deps, install_pub_dependencies, load_config_strict,
+    maybe_register_theme_extension, parse_expected_sha256, resolve_safe_project_file,
+    resolve_safe_project_path, sha256_hex, write_file_backup,
+};
 use crate::config::JustUIConfig;
-use crate::registry::RegistryClient;
+use crate::registry::{RegistryClient, RegistryIndex};
+use crate::utils::path_guard::{ProjectRelPath, Sha256Hex, atomic_write, safe_join};
 use crate::utils::{diff_formatter, import_rewriter, logger, prompt, pubspec_editor};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -24,10 +23,10 @@ pub enum DiffStatusType {
 
 struct DiffFileStatus {
     file: crate::registry::RegistryFile,
-    target_path: String,
+    target_path: ProjectRelPath,
     status_type: DiffStatusType,
     local_content: String,
-    expected_hash: String,
+    expected_hash: Sha256Hex,
 }
 
 /// Classifies a locally-installed file's sync status against the registry.
@@ -38,284 +37,474 @@ struct DiffFileStatus {
 /// never equals the registry's raw checksum by itself. Falls back to a
 /// direct content-hash comparison only for files with no metadata header
 /// (installs predating the header, or hand-added files).
-pub(crate) fn classify_status(local_content: &str, expected_hash: &str) -> DiffStatusType {
+pub(crate) fn classify_status(local_content: &str, expected_hash: &Sha256Hex) -> DiffStatusType {
     if let Some(meta) = import_rewriter::parse_metadata(local_content) {
         let local_clean = import_rewriter::strip_metadata(local_content);
         let current_local_hash = sha256_hex(local_clean.as_bytes());
-
         if current_local_hash == meta.local_hash {
-            if meta.registry_hash == expected_hash {
+            if meta.registry_hash == expected_hash.as_str() {
                 DiffStatusType::UpToDate
             } else {
                 DiffStatusType::UpdateAvailable
             }
-        } else if meta.registry_hash == expected_hash {
+        } else if meta.registry_hash == expected_hash.as_str() {
             DiffStatusType::LocallyModified
         } else {
             DiffStatusType::Conflict
         }
+    } else if sha256_hex(local_content.as_bytes()) == expected_hash.as_str() {
+        DiffStatusType::UpToDate
     } else {
-        let local_hash = sha256_hex(local_content.as_bytes());
-        if local_hash == expected_hash {
-            DiffStatusType::UpToDate
-        } else {
-            DiffStatusType::LocallyModified
-        }
+        DiffStatusType::LocallyModified
     }
 }
 
+/// Compares installed components against the registry and optionally applies updates.
+///
+/// # Errors
+/// Returns an error if the workspace config or registry index cannot be loaded,
+/// the registry is untrusted, a remote download fails or fails checksum checks,
+/// a local file cannot be read, a target path escapes the project root, or
+/// required `pubDependencies` lack confirmation in non-interactive mode.
 pub fn run(
-    component_name: Option<String>,
+    component_name: Option<&str>,
     verbose: bool,
     accept: bool,
     auto_yes: bool,
 ) -> Result<()> {
-    let auto_yes = auto_yes || accept;
-    let config_path = std::path::Path::new(JustUIConfig::CONFIG_FILE_NAME);
-    if !config_path.exists() {
-        anyhow::bail!(
-            "Project not initialized. Please run \"justui init\" in the root directory first."
-        );
-    }
-
-    let config = match std::fs::read_to_string(config_path) {
-        Ok(content) => JustUIConfig::from_yaml(&content),
-        Err(e) => {
-            anyhow::bail!("Failed to parse {}: {}", JustUIConfig::CONFIG_FILE_NAME, e);
-        }
-    };
+    let config = load_config_strict()?;
+    crate::utils::trust_store::ensure_registry_trusted(
+        &config.registry_url,
+        crate::utils::trust_store::get_trust_registry_flag(),
+    )?;
 
     let client = RegistryClient::new(config.registry_url.clone());
-    let index = match client.fetch_index() {
-        Ok(idx) => idx,
-        Err(e) => {
-            anyhow::bail!("Failed to run diff: {e}");
-        }
-    };
+    let index = client.fetch_index().context("failed to run diff")?;
 
-    let target_components: Vec<_> = if let Some(ref name) = component_name {
-        match index.components.iter().find(|c| c.name == *name) {
-            Some(c) => vec![c],
-            None => {
-                anyhow::bail!(
+    let target_components = select_target_components(&index, &config, component_name)?;
+    if target_components.is_empty() {
+        logger::info("No installed components found.");
+        return Ok(());
+    }
+    for component in target_components {
+        diff_single_component(
+            component, &index, &client, &config, verbose, accept, auto_yes,
+        )?;
+    }
+    Ok(())
+}
+
+fn is_component_installed(
+    component: &crate::registry::RegistryComponent,
+    config: &JustUIConfig,
+) -> Result<bool> {
+    let target_dir = component.install_dir(
+        &config.components_dir,
+        &config.tokens_dir,
+        &config.shared_dir,
+    );
+    for file in component.files_for_preset(&config.preset) {
+        let (_, local_path) =
+            resolve_safe_project_file(&target_dir, &component.local_file_name(&file.name))?;
+        match std::fs::symlink_metadata(&local_path) {
+            Ok(_) => return Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                return Err(e)
+                    .with_context(|| format!("checking local file {}", local_path.display()));
+            }
+        }
+    }
+    Ok(false)
+}
+
+fn select_target_components<'a>(
+    index: &'a RegistryIndex,
+    config: &JustUIConfig,
+    component_name: Option<&str>,
+) -> Result<Vec<&'a crate::registry::RegistryComponent>> {
+    if let Some(name) = component_name {
+        let found = index
+            .components
+            .iter()
+            .find(|c| c.name == name)
+            .ok_or_else(|| {
+                anyhow::anyhow!(
                     "Failed to run diff for \"{name}\": Component \"{name}\" not found in registry"
+                )
+            })?;
+        return Ok(vec![found]);
+    }
+    for dir in [
+        &config.components_dir,
+        &config.tokens_dir,
+        &config.shared_dir,
+    ] {
+        resolve_safe_project_path(std::path::Path::new(dir))?;
+    }
+    let mut installed = Vec::new();
+    for component in &index.components {
+        if is_component_installed(component, config)? {
+            installed.push(component);
+        }
+    }
+    Ok(installed)
+}
+
+fn render_component_diff(
+    files_status: &[DiffFileStatus],
+    changed_files: &[usize],
+    remote_rewritten_map: &std::collections::HashMap<usize, String>,
+    verbose: bool,
+) {
+    if verbose {
+        for &idx in changed_files {
+            if let Some(rr) = remote_rewritten_map.get(&idx) {
+                print_line_diff(
+                    &files_status[idx].file.name,
+                    &files_status[idx].local_content,
+                    rr,
                 );
             }
         }
     } else {
-        index.components.iter().collect()
-    };
+        show_all_diffs(files_status, changed_files, remote_rewritten_map, 3);
+    }
+}
 
-    for component in target_components {
-        let component_name = component.name.clone();
-        logger::info(&format!(
-            "Comparing component \"{component_name}\" with registry..."
-        ));
+fn diff_single_component(
+    component: &crate::registry::RegistryComponent,
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    config: &JustUIConfig,
+    verbose: bool,
+    accept: bool,
+    pub_deps_auto_yes: bool,
+) -> Result<()> {
+    logger::info(&format!(
+        "Comparing component \"{}\" with registry...",
+        component.name
+    ));
+    let target_dir = component.install_dir(
+        &config.components_dir,
+        &config.tokens_dir,
+        &config.shared_dir,
+    );
+    let files_status = collect_files_status(component, config, &target_dir)?;
+    log_files_status(&files_status);
 
-        let target_dir = component.install_dir(
-            &config.components_dir,
-            &config.tokens_dir,
-            &config.shared_dir,
+    let changed_files: Vec<usize> = files_status
+        .iter()
+        .enumerate()
+        .filter(|(_, fs)| fs.status_type != DiffStatusType::UpToDate)
+        .map(|(i, _)| i)
+        .collect();
+    if changed_files.is_empty() {
+        return Ok(());
+    }
+
+    let remote_rewritten_map = fetch_and_rewrite_changed_files(
+        &files_status,
+        &changed_files,
+        &component.name,
+        index,
+        client,
+        config,
+    )?;
+    render_component_diff(
+        &files_status,
+        &changed_files,
+        &remote_rewritten_map,
+        verbose,
+    );
+
+    if accept {
+        return apply_accepted_component(
+            &component.name,
+            index,
+            client,
+            config,
+            pub_deps_auto_yes,
+            true,
         );
+    }
+    if pub_deps_auto_yes {
+        return Ok(());
+    }
+    if prompt::is_interactive() {
+        prompt_diff_action(
+            component,
+            index,
+            config,
+            &target_dir,
+            &files_status,
+            &changed_files,
+            &remote_rewritten_map,
+            pub_deps_auto_yes,
+        )?;
+    }
+    Ok(())
+}
 
-        let mut files_status: Vec<DiffFileStatus> = Vec::new();
+fn collect_files_status(
+    component: &crate::registry::RegistryComponent,
+    config: &JustUIConfig,
+    target_dir: &str,
+) -> Result<Vec<DiffFileStatus>> {
+    let mut files_status = Vec::new();
+    for file in component.files_for_preset(&config.preset) {
+        let (target_rel, local_file_path) =
+            resolve_safe_project_file(target_dir, &component.local_file_name(&file.name))?;
+        let expected_hash = parse_expected_sha256(&file)?;
 
-        for file in component.files_for_preset(&config.preset) {
-            let local_file_name = component.local_file_name(&file.name);
-            let target_path = format!("{target_dir}/{local_file_name}");
-            let local_file_path = std::path::Path::new(&target_path);
-            let expected_hash = file.checksum.replace("sha256:", "").trim().to_string();
-
-            if !local_file_path.exists() {
+        let raw = match std::fs::read_to_string(&local_file_path) {
+            Ok(content) => content,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 files_status.push(DiffFileStatus {
                     file: file.clone(),
-                    target_path: target_path.clone(),
+                    target_path: target_rel,
                     status_type: DiffStatusType::Missing,
                     local_content: String::new(),
                     expected_hash,
                 });
                 continue;
             }
-
-            let raw = std::fs::read_to_string(local_file_path).unwrap_or_default();
-            let local_content = raw.replace("\r\n", "\n");
-
-            let status_type = classify_status(&local_content, &expected_hash);
-            let local_content_for_display =
-                if import_rewriter::parse_metadata(&local_content).is_some() {
-                    import_rewriter::strip_metadata(&local_content)
-                } else {
-                    local_content
-                };
-            files_status.push(DiffFileStatus {
-                file: file.clone(),
-                target_path: target_path.clone(),
-                status_type,
-                local_content: local_content_for_display,
-                expected_hash,
-            });
-        }
-
-        for fs in &files_status {
-            match fs.status_type {
-                DiffStatusType::UpToDate => {
-                    logger::success(&format!("{}: Up to date.", fs.file.name));
-                }
-                DiffStatusType::LocallyModified => {
-                    logger::warning(&format!("{}: Modified locally.", fs.file.name));
-                }
-                DiffStatusType::UpdateAvailable => {
-                    logger::info(&format!("{}: Update available.", fs.file.name));
-                }
-                DiffStatusType::Conflict => {
-                    logger::warning(&format!("{}: Conflict (both modified).", fs.file.name));
-                }
-                DiffStatusType::Missing => logger::warning(&format!(
-                    "File {} is missing locally (needs to be added).",
-                    fs.file.name
-                )),
+            Err(e) => {
+                return Err(e)
+                    .with_context(|| format!("reading local file {}", local_file_path.display()));
             }
-        }
+        };
+        let local_content = raw.replace("\r\n", "\n");
+        let status_type = classify_status(&local_content, &expected_hash);
+        let local_display = if import_rewriter::parse_metadata(&local_content).is_some() {
+            import_rewriter::strip_metadata(&local_content)
+        } else {
+            local_content
+        };
+        files_status.push(DiffFileStatus {
+            file: file.clone(),
+            target_path: target_rel,
+            status_type,
+            local_content: local_display,
+            expected_hash,
+        });
+    }
+    Ok(files_status)
+}
 
-        let changed_files: Vec<usize> = files_status
-            .iter()
-            .enumerate()
-            .filter(|(_, fs)| fs.status_type != DiffStatusType::UpToDate)
-            .map(|(i, _)| i)
-            .collect();
-
-        if changed_files.is_empty() {
-            return Ok(());
-        }
-
-        let pkg_name = pubspec_editor::get_package_name(std::path::Path::new("pubspec.yaml"))
-            .unwrap_or_else(|_| "flutter_app".to_string());
-
-        if verbose {
-            for &idx in &changed_files {
-                let fs = &files_status[idx];
-                if fs.status_type == DiffStatusType::Missing {
-                    continue;
-                }
-                let remote_raw = client.fetch_file_content(&fs.file.path).unwrap_or_default();
-                let mut remote_rewritten = import_rewriter::rewrite(
-                    &remote_raw,
-                    &fs.file.path,
-                    &component_name,
-                    &index,
-                    &config.components_dir,
-                    &config.tokens_dir,
-                    &config.shared_dir,
-                    &config.preset,
-                    &pkg_name,
-                );
-                remote_rewritten = crate::utils::constructor_transpiler::apply_dart_target(
-                    &remote_rewritten,
-                    config.dart_target,
-                );
-                print_line_diff(&fs.file.name, &fs.local_content, &remote_rewritten);
+fn log_files_status(files_status: &[DiffFileStatus]) {
+    for fs in files_status {
+        match fs.status_type {
+            DiffStatusType::UpToDate => logger::success(&format!("{}: Up to date.", fs.file.name)),
+            DiffStatusType::LocallyModified => {
+                logger::warning(&format!("{}: Modified locally.", fs.file.name));
             }
-            return Ok(());
-        }
-
-        let mut remote_rewritten_map: std::collections::HashMap<usize, String> =
-            std::collections::HashMap::new();
-        for &idx in &changed_files {
-            let fs = &files_status[idx];
-            if fs.status_type == DiffStatusType::Missing {
-                continue;
+            DiffStatusType::UpdateAvailable => {
+                logger::info(&format!("{}: Update available.", fs.file.name));
             }
-            let remote_raw = client.fetch_file_content(&fs.file.path).unwrap_or_default();
-            let mut rr = import_rewriter::rewrite(
-                &remote_raw,
-                &fs.file.path,
-                &component_name,
-                &index,
-                &config.components_dir,
-                &config.tokens_dir,
-                &config.shared_dir,
-                &config.preset,
-                &pkg_name,
-            );
-            rr = crate::utils::constructor_transpiler::apply_dart_target(&rr, config.dart_target);
-            remote_rewritten_map.insert(idx, rr);
-        }
-
-        show_all_diffs(&files_status, &changed_files, &remote_rewritten_map, 3);
-
-        if auto_yes {
-            logger::stdout("[auto] Applying all changes");
-            let mut visited: HashSet<String> = HashSet::new();
-
-            add_component(
-                &component_name,
-                &index,
-                &client,
-                &config.components_dir,
-                &config.tokens_dir,
-                &config.shared_dir,
-                &mut visited,
-                false,
-                false,
-                true,
-                &None,
-                &config.preset,
-                config.dart_target,
-            )?;
-            logger::success("All changes applied successfully.");
-            continue;
-        }
-
-        if !prompt::is_interactive() {
-            continue;
-        }
-
-        loop {
-            logger::stdout("\nOptions:");
-            logger::stdout("  [a] Apply all changes");
-            logger::stdout("  [s] Select changes to apply");
-            logger::stdout("  [v] View full diff");
-            logger::stdout("  [q] Quit");
-
-            let choice = prompt::ask("Choose option", "q").to_lowercase();
-
-            match choice.as_str() {
-                "q" => break,
-                "v" => {
-                    show_all_diffs(&files_status, &changed_files, &remote_rewritten_map, 99999);
-                }
-                "a" => {
-                    for &idx in &changed_files {
-                        let fs = &files_status[idx];
-                        if let Some(rr) = remote_rewritten_map.get(&idx) {
-                            apply_file_change(fs, rr, &component_name, &index)?;
-                        }
-                    }
-                    logger::success("All changes applied successfully.");
-                    break;
-                }
-                "s" => {
-                    for &idx in &changed_files {
-                        let fs = &files_status[idx];
-                        let confirm = prompt::confirm(
-                            &format!("Apply changes to \"{}\"?", fs.file.name),
-                            false,
-                        );
-                        if confirm && let Some(rr) = remote_rewritten_map.get(&idx) {
-                            apply_file_change(fs, rr, &component_name, &index)?;
-                        }
-                    }
-                    logger::success("Selected changes applied successfully.");
-                    break;
-                }
-                _ => {
-                    logger::error("Invalid option.");
-                }
+            DiffStatusType::Conflict => {
+                logger::warning(&format!("{}: Conflict (both modified).", fs.file.name));
             }
+            DiffStatusType::Missing => logger::warning(&format!(
+                "File {} is missing locally (needs to be added).",
+                fs.file.name
+            )),
         }
     }
+}
 
+fn fetch_and_rewrite_changed_files(
+    files_status: &[DiffFileStatus],
+    changed_files: &[usize],
+    component_name: &str,
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    config: &JustUIConfig,
+) -> Result<std::collections::HashMap<usize, String>> {
+    let pkg_name = pubspec_editor::get_package_name(std::path::Path::new("pubspec.yaml"))
+        .unwrap_or_else(|_| "flutter_app".to_string());
+    let material_target =
+        crate::utils::env_resolver::resolve_material_target(std::path::Path::new("."));
+    let mut map = std::collections::HashMap::new();
+    for &idx in changed_files {
+        let fs = &files_status[idx];
+        if fs.status_type == DiffStatusType::Missing {
+            continue;
+        }
+        let remote_raw = fetch_and_verify_remote_file(client, &fs.file.path, &fs.expected_hash)?;
+        let mut rr = import_rewriter::rewrite(
+            &remote_raw,
+            &fs.file.path,
+            component_name,
+            index,
+            &config.components_dir,
+            &config.tokens_dir,
+            &config.shared_dir,
+            &config.preset,
+            &pkg_name,
+        );
+        rr = crate::utils::constructor_transpiler::apply_dart_target(&rr, config.dart_target);
+        rr = crate::utils::env_resolver::apply_material_target(&rr, material_target);
+        map.insert(idx, rr);
+    }
+    Ok(map)
+}
+
+fn apply_accepted_component(
+    component_name: &str,
+    index: &RegistryIndex,
+    client: &RegistryClient,
+    config: &JustUIConfig,
+    pub_deps_auto_yes: bool,
+    accept_overwrite: bool,
+) -> Result<()> {
+    let resolved =
+        crate::commands::add::resolve_all_components(&[component_name.to_string()], index)?;
+    let install_pub_deps = confirm_missing_pub_deps(&resolved, index, pub_deps_auto_yes)?;
+    logger::stdout("[auto] Applying all changes");
+    let mut visited = HashSet::new();
+    let opts = AddComponentOptions {
+        dirs: InstallDirs {
+            components: &config.components_dir,
+            tokens: &config.tokens_dir,
+            shared: &config.shared_dir,
+        },
+        dry_run: false,
+        show_diff: false,
+        auto_yes: true,
+        pb: None,
+        preset: &config.preset,
+        dart_target: config.dart_target,
+        pub_deps_policy: if install_pub_deps {
+            PubDepsPolicy::Install
+        } else {
+            PubDepsPolicy::Skip
+        },
+    };
+    add_component_with_overwrite_root_only(
+        component_name,
+        index,
+        client,
+        &mut visited,
+        &opts,
+        accept_overwrite,
+    )?;
+    logger::success("All changes applied successfully.");
     Ok(())
+}
+
+#[expect(clippy::too_many_arguments, reason = "interactive diff action context")]
+fn apply_interactive_changes(
+    component: &crate::registry::RegistryComponent,
+    index: &RegistryIndex,
+    config: &JustUIConfig,
+    target_dir: &str,
+    files_status: &[DiffFileStatus],
+    selected_indices: &[usize],
+    remote_rewritten_map: &std::collections::HashMap<usize, String>,
+    pub_deps_auto_yes: bool,
+) -> Result<usize> {
+    let to_apply: Vec<usize> = selected_indices
+        .iter()
+        .copied()
+        .filter(|idx| remote_rewritten_map.contains_key(idx))
+        .collect();
+    if to_apply.is_empty() {
+        return Ok(0);
+    }
+
+    let install_pub_deps = confirm_missing_pub_deps(
+        std::slice::from_ref(&component.name),
+        index,
+        pub_deps_auto_yes,
+    )?;
+    let pkg_name = pubspec_editor::get_package_name(std::path::Path::new("pubspec.yaml"))
+        .unwrap_or_else(|_| "flutter_app".to_string());
+
+    for &idx in &to_apply {
+        let fs = &files_status[idx];
+        let rr = &remote_rewritten_map[&idx];
+        let (path, final_content) = write_diff_file_with_backup(fs, rr)?;
+        let local_file_name = component.local_file_name(&fs.file.name);
+        if local_file_name.ends_with("_theme.dart") {
+            maybe_register_theme_extension(
+                &path,
+                &final_content,
+                target_dir,
+                &config.tokens_dir,
+                &pkg_name,
+                &local_file_name,
+                false,
+            )?;
+        }
+    }
+    if install_pub_deps && !component.pub_dependencies.is_empty() {
+        install_pub_dependencies(&component.pub_dependencies)?;
+    }
+    Ok(to_apply.len())
+}
+
+#[expect(clippy::too_many_arguments, reason = "interactive diff prompt inputs")]
+fn prompt_diff_action(
+    component: &crate::registry::RegistryComponent,
+    index: &RegistryIndex,
+    config: &JustUIConfig,
+    target_dir: &str,
+    files_status: &[DiffFileStatus],
+    changed_files: &[usize],
+    remote_rewritten_map: &std::collections::HashMap<usize, String>,
+    pub_deps_auto_yes: bool,
+) -> Result<()> {
+    loop {
+        logger::stdout(
+            "\nOptions:\n  [a] Apply all changes\n  [s] Select changes to apply\n  [v] View full diff\n  [q] Quit",
+        );
+        match prompt::ask("Choose option", "q")?.to_lowercase().as_str() {
+            "q" => return Ok(()),
+            "v" => show_all_diffs(files_status, changed_files, remote_rewritten_map, 99999),
+            "a" => {
+                apply_interactive_changes(
+                    component,
+                    index,
+                    config,
+                    target_dir,
+                    files_status,
+                    changed_files,
+                    remote_rewritten_map,
+                    pub_deps_auto_yes,
+                )?;
+                logger::success("All changes applied successfully.");
+                return Ok(());
+            }
+            "s" => {
+                let mut chosen = Vec::new();
+                for &idx in changed_files {
+                    let fs = &files_status[idx];
+                    if remote_rewritten_map.contains_key(&idx)
+                        && prompt::confirm(
+                            &format!("Apply changes to \"{}\"?", fs.file.name),
+                            false,
+                        )?
+                    {
+                        chosen.push(idx);
+                    }
+                }
+                apply_interactive_changes(
+                    component,
+                    index,
+                    config,
+                    target_dir,
+                    files_status,
+                    &chosen,
+                    remote_rewritten_map,
+                    pub_deps_auto_yes,
+                )?;
+                logger::success("Selected changes applied successfully.");
+                return Ok(());
+            }
+            _ => logger::error("Invalid option."),
+        }
+    }
 }
 
 fn show_all_diffs(
@@ -336,59 +525,79 @@ fn show_all_diffs(
     }
 }
 
-fn print_line_diff(file_name: &str, local: &str, remote: &str) {
-    logger::stdout(&format!("\n--- Line-by-line diff for {file_name} ---"));
-    let local_norm = local.replace("\r\n", "\n");
-    let remote_norm = remote.replace("\r\n", "\n");
-    let local_lines: Vec<&str> = local_norm.split('\n').collect();
-    let remote_lines: Vec<&str> = remote_norm.split('\n').collect();
-    let max_lines = local_lines.len().max(remote_lines.len());
-
-    for i in 0..max_lines {
-        let local_line = local_lines.get(i).copied();
-        let remote_line = remote_lines.get(i).copied();
-
-        if local_line != remote_line {
-            match (local_line, remote_line) {
-                (None, Some(r)) => {
-                    logger::stdout(&format!("\x1B[32m+ [Line {}] {}\x1B[0m", i + 1, r));
-                }
-                (Some(l), None) => {
-                    logger::stdout(&format!("\x1B[31m- [Line {}] {}\x1B[0m", i + 1, l));
-                }
-                (Some(l), Some(r)) => {
-                    logger::stdout(&format!(
-                        "\x1B[31m- [Line {}] Local:    {}\x1B[0m",
-                        i + 1,
-                        l
-                    ));
-                    logger::stdout(&format!(
-                        "\x1B[32m+ [Line {}] Registry: {}\x1B[0m",
-                        i + 1,
-                        r
-                    ));
-                }
-                _ => {}
+fn format_line_diff_lines(file_name: &str, local: &str, remote: &str) -> Vec<String> {
+    let file_name = logger::terminal_text(file_name);
+    let mut lines = vec![format!("\n--- Line-by-line diff for {file_name} ---")];
+    for entry in diff_formatter::calculate_diff(local, remote) {
+        let text = logger::terminal_text(&entry.text);
+        match entry.kind {
+            diff_formatter::DiffKind::Unchanged => {}
+            diff_formatter::DiffKind::Removed => {
+                let output = format!("- [Line {}] {text}", entry.local_line_num);
+                lines.push(logger::paint_stdout(&output, 31).into_owned());
+            }
+            diff_formatter::DiffKind::Added => {
+                let output = format!("+ [Line {}] {text}", entry.remote_line_num);
+                lines.push(logger::paint_stdout(&output, 32).into_owned());
             }
         }
     }
-    logger::stdout("-----------------------------------------\n");
+    lines
 }
 
-fn apply_file_change(
+fn print_line_diff(file_name: &str, local: &str, remote: &str) {
+    for line in format_line_diff_lines(file_name, local, remote) {
+        logger::stdout(&line);
+    }
+}
+
+fn fetch_and_verify_remote_file(
+    client: &RegistryClient,
+    file_path: &str,
+    expected_hash: &Sha256Hex,
+) -> Result<String> {
+    let remote_raw = client
+        .fetch_file_content(file_path)
+        .with_context(|| format!("fetching {file_path}"))?;
+    let downloaded_hash = Sha256Hex::from_bytes(remote_raw.as_bytes());
+    if downloaded_hash != *expected_hash {
+        return Err(anyhow::Error::new(crate::errors::CliError::Integrity {
+            target: file_path.to_string(),
+            expected: expected_hash.to_string(),
+            actual: downloaded_hash.to_string(),
+        }));
+    }
+    Ok(remote_raw)
+}
+
+fn write_diff_file_with_backup(
     fs: &DiffFileStatus,
     remote_rewritten: &str,
-    _component_name: &str,
-    _index: &crate::registry::RegistryIndex,
-) -> Result<()> {
+) -> Result<(std::path::PathBuf, String)> {
     let local_hash = sha256_hex(remote_rewritten.as_bytes());
     let final_to_write =
-        import_rewriter::inject_metadata(remote_rewritten, &fs.expected_hash, &local_hash);
+        import_rewriter::inject_metadata(remote_rewritten, fs.expected_hash.as_str(), &local_hash);
 
-    let path = std::path::Path::new(&fs.target_path);
-    crate::utils::path_guard::atomic_write(path, &final_to_write)?;
-    crate::utils::dart_formatter::format_and_refresh_metadata(path);
+    let path = safe_join(std::path::Path::new("."), &fs.target_path)
+        .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
+    let backup_rel = fs
+        .target_path
+        .with_suffix(".bak")
+        .map_err(|e| anyhow::anyhow!("Invalid target path: {e}"))?;
+    let backup_path = safe_join(std::path::Path::new("."), &backup_rel)
+        .map_err(|e| anyhow::anyhow!("Unsafe target path: {e}"))?;
+    if path.exists() {
+        write_file_backup(&path, &backup_path, &fs.file.name)?;
+    }
+    atomic_write(&path, &final_to_write)?;
+    crate::utils::dart_formatter::format_and_refresh_metadata(&path)?;
     logger::stdout(&format!("  - Updated {}", fs.file.name));
+    Ok((path, final_to_write))
+}
+
+#[cfg(test)]
+fn apply_file_change(fs: &DiffFileStatus, remote_rewritten: &str) -> Result<()> {
+    let _ = write_diff_file_with_backup(fs, remote_rewritten)?;
     Ok(())
 }
 

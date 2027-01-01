@@ -3,7 +3,21 @@ title: Skeleton
 description: Pemuat kerangka struktural otomatis (structure-aware skeleton loader) untuk merepresentasikan status loading aplikasi secara natural.
 ---
 
-# Skeleton
+## Tambahkan ke proyek
+
+CLI menyimpan kode sumber di direktori komponen. File `pubspec.yaml` tetap sama.
+
+```bash
+justui add skeleton
+```
+
+## Playground
+
+Ubah properti untuk melihat perubahan pada skeleton dan kode Dart.
+
+<ComponentPlayground slug="skeleton" lang="id" />
+
+## Deskripsi
 
 `JustSkeleton` adalah komponen pemuat kerangka kerja (_skeleton loader_) yang mendeteksi struktur pohon widget di bawahnya secara otomatis (_structure-aware_) untuk merepresentasikan status pemuatan aplikasi secara alami. Komponen ini dapat menyinkronkan gelombang kilauan shimmer di seluruh layar atau dirender sebagai penampung manual.
 
@@ -14,8 +28,11 @@ description: Pemuat kerangka struktural otomatis (structure-aware skeleton loade
 Berikut adalah contoh penggunaan dasar `JustSkeleton` untuk membungkus komponen profil kartu secara otomatis saat memuat data.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors;
+import 'package:your_app/widgets/avatar/just_avatar.dart';
+import 'package:your_app/widgets/card/just_card.dart';
+import 'package:your_app/widgets/skeleton/just_skeleton.dart';
 
 class BasicSkeletonExample extends StatelessWidget {
   final bool isLoading;
@@ -39,14 +56,14 @@ class UserCardWidget extends StatelessWidget {
     return JustCard(
       child: Row(
         children: [
-          const JustAvatar(name: 'Budi Santoso', size: JustAvatarSize.lg),
-          const SizedBox(width: 16),
+          const JustAvatar(name: 'Budi Santoso', size: .lg),
+          const SizedBox(width: 16.0),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: .start,
               children: const [
-                Text('Budi Santoso', style: TextStyle(fontWeight: FontWeight.bold)),
-                SizedBox(height: 4),
+                Text('Budi Santoso', style: TextStyle(fontWeight: .bold)),
+                SizedBox(height: 4.0),
                 Text('Software Engineer', style: TextStyle(color: Colors.grey)),
               ],
             ),
@@ -60,11 +77,13 @@ class UserCardWidget extends StatelessWidget {
 
 ### Advanced
 
-Contoh penggunaan lanjutan menggunakan pembuat manual lingkaran (`JustSkeleton.circle`) atau baris (`JustSkeleton.line`) serta _escape hatches_ (`JustSkeletonIgnore` dan `JustSkeletonAtomic`) untuk merancang kerangka pemuatan yang kompleks.
+Contoh penggunaan lanjutan menggunakan pembuat manual lingkaran (`JustSkeleton.circle`) atau baris (`JustSkeleton.text`) serta _escape hatches_ (`JustSkeletonIgnore` dan `JustSkeletonAtomic`) untuk merancang kerangka pemuatan yang kompleks.
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Colors, Icons;
+import 'package:your_app/widgets/icon-button/just_icon_button.dart';
+import 'package:your_app/widgets/skeleton/just_skeleton.dart';
 
 class AdvancedSkeletonExample extends StatelessWidget {
   final bool isLoading;
@@ -76,45 +95,45 @@ class AdvancedSkeletonExample extends StatelessWidget {
     return JustSkeleton(
       loading: isLoading,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: .start,
         children: [
           Row(
             children: [
-              // Mengabaikan pemuatan skeleton agar tombol kembali tetap terlihat normal & interaktif
+              // Ignores skeleton loading so the back button remains visible normal & interactive
               JustSkeletonIgnore(
                 child: JustIconButton(
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () => Navigator.pop(context),
-                  tooltip: 'Kembali',
+                  tooltip: 'Back',
                 ),
               ),
-              const SizedBox(width: 12),
-              // Menggunakan pembuat lingkaran manual skeleton
+              const SizedBox(width: 12.0),
+              // Using manual circle skeleton builder
               const JustSkeleton.circle(size: 48.0),
-              const SizedBox(width: 12),
+              const SizedBox(width: 12.0),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: .start,
                   children: const [
-                    JustSkeleton.line(width: 120.0, height: 16.0),
-                    SizedBox(height: 8),
-                    JustSkeleton.line(width: 80.0, height: 12.0),
+                    JustSkeleton.text(width: 120.0, height: 16.0),
+                    SizedBox(height: 8.0),
+                    JustSkeleton.text(width: 80.0, height: 12.0),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          // Memaksa subtree yang kompleks melebur menjadi satu blok kotak abu-abu polos tunggal
+          const SizedBox(height: 24.0),
+          // Forces complex subtree to merge into a single solid gray block
           JustSkeletonAtomic(
             child: Container(
-              padding: const EdgeInsets.all(16),
+              padding: const .all(16),
               color: Colors.grey[200],
               child: Row(
                 children: const [
                   Icon(Icons.star, color: Colors.amber),
-                  SizedBox(width: 8),
-                  Text('Ulasan Bintang 5'),
+                  SizedBox(width: 8.0),
+                  Text('5 Star Review'),
                 ],
               ),
             ),
@@ -141,7 +160,7 @@ class AdvancedSkeletonExample extends StatelessWidget {
 - **`JustSkeletonIgnore`**: Membungkus widget anak agar terhindar dari proses masking skeleton (tetap interaktif dan tampak normal di layar).
 - **`JustSkeletonAtomic`**: Memaksa widget anak yang kompleks untuk dilebur menjadi satu bentuk geometris abu-abu sederhana tunggal (menyederhanakan visual).
 - **`JustSkeleton.circle(double size)`**: Konstruktor instan pembuat lingkaran placeholder abu-abu.
-- **`JustSkeleton.line(double width, double height)`**: Konstruktor instan pembuat garis persegi panjang placeholder abu-abu.
+- **`JustSkeleton.text(double? width, double? height)`**: Konstruktor instan pembuat garis teks persegi panjang placeholder abu-abu.
 
 ## Theming & Accessibility
 

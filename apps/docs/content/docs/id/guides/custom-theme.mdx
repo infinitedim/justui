@@ -1,86 +1,98 @@
 ---
-title: Kustomisasi Tema & Kontras Dinamis
-description: Panduan mendalam tentang arsitektur theming JustUI, inisialisasi warna dari seed, serta algoritma penjamin kontras WCAG AA.
+title: Tema Kustom
+description: Atur tint netral dan ubah role warna Ink and Paper.
 ---
 
-Sistem desain JustUI dilengkapi dengan mesin theming dinamis di dalam package `just_ui_core`. Pustaka ini tidak hanya memungkinkan kamu menghasilkan skema warna lengkap secara instan dari satu warna seed merek, tetapi juga secara aktif menjamin bahwa semua kombinasi warna yang dihasilkan memenuhi standar aksesibilitas kontras WCAG AA di runtime tanpa merusak estetika warna asal kamu.
+## Pilih tint
 
----
+Mulai dari `JustThemeData.inkAndPaper{:dart}`. `JustTint.warm{:dart}` memakai palet kertas hangat, `JustTint.graphite{:dart}` memakai palet netral yang lebih dingin, dan `JustTint(hue: 210, chroma: 0.0035){:dart}` menetapkan hue dan chroma OKLCH secara eksplisit. Hue harus berada dalam `[0, 360)` dan chroma dalam `[0, 0.010]`. Terapkan tint yang sama pada tema terang dan gelap.
 
-## Menghasilkan Tema dari Warna Seed
+<TintPreview lang="id" />
 
-JustUI menyediakan metode konstruktor factory `JustThemeData.fromSeed(Color seedColor)` yang memungkinkan pengembang mendefinisikan identitas visual aplikasi hanya dengan menyediakan satu warna primer dasar.
+## Ubah role tertentu
 
-### Cara Kerja Skala HSL
+Gunakan `CustomColorScheme.roles{:dart}` bersama `theme.copyWith(colors: ...){:dart}` untuk menetapkan nilai warna yang persis. Contoh di bawah mempertahankan palet aktif dan memperjelas pemisah dengan mengarahkan `borderSubtle` ke `borderControl`.
 
-Di balik layar, JustUI mengonversi warna RGB seed yang kamu berikan ke dalam ruang warna **HSL (Hue, Saturation, Lightness)**. Penggunaan ruang warna HSL sangat penting karena memungkinkan manipulasi nilai kecerahan (_lightness_) dan kejenuhan (_saturation_) warna secara mandiri tanpa mengubah rona dasar (_hue_) dari warna merek kamu.
+<Accordions type="single">
+<Accordion title="Contoh lengkap 25 role CustomColorScheme.roles">
 
-Dari warna seed dasar tersebut, JustUI secara otomatis memetakan dan menghasilkan palet warna komplementer untuk berbagai kebutuhan antarmuka, seperti:
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
 
-- **Warna Utama (Primary)**: Warna seed asli kamu.
-- **Warna Latar Belakang (Background)**: Warna netral yang sangat terang (pada mode terang) atau sangat gelap (pada mode gelap).
-- **Warna Permukaan (Surface/Card)**: Warna kontainer sekunder.
-- **Warna Teks (Text Primary/Secondary)**: Warna dengan kontras tinggi terhadap latar belakang.
-- **Warna Aksen/Status**: Warna sukses, info, peringatan, dan bahaya yang telah disesuaikan agar serasi dengan saturasi warna seed utama kamu.
+final JustThemeData graphiteTheme = JustThemeData.inkAndPaper(
+  brightness: Brightness.light,
+  tint: JustTint.graphite,
+);
 
----
+JustThemeData withStrongerDividers(JustThemeData theme) {
+  final JustColorScheme c = theme.colors;
+  return theme.copyWith(
+    colors: CustomColorScheme.roles(
+      canvas: c.canvas,
+      surface: c.surface,
+      raised: c.raised,
+      sunken: c.sunken,
+      hoverFill: c.hoverFill,
+      scrim: c.scrim,
+      selection: c.selection,
+      textPrimary: c.textPrimary,
+      textSecondary: c.textSecondary,
+      textTertiary: c.textTertiary,
+      textDisabled: c.textDisabled,
+      onInverse: c.onInverse,
+      borderSubtle: c.borderControl,
+      borderControl: c.borderControl,
+      focusRing: c.focusRing,
+      inverse: c.inverse,
+      inverseHover: c.inverseHover,
+      inversePressed: c.inversePressed,
+      error: c.error,
+      errorHover: c.errorHover,
+      errorTint: c.errorTint,
+      success: c.success,
+      successTint: c.successTint,
+      warning: c.warning,
+      warningTint: c.warningTint,
+    ),
+  );
+}
+```
 
-## Algoritma Penjamin Kontras Dinamis (Dynamic Contrast Enforcement)
+</Accordion>
+</Accordions>
 
-Salah satu tantangan terbesar dalam sistem tema dinamis adalah memastikan bahwa warna yang dihasilkan secara acak atau berdasarkan input pengguna tetap dapat dibaca dengan jelas. Batas fokus input (`borderFocus`) atau warna tombol yang terlalu pudar di atas latar belakang tertentu dapat menyulitkan pengguna dengan gangguan penglihatan.
+## Validasi tema terang dan gelap
 
-Untuk mengatasi hal ini, JustUI menyertakan modul penjamin kontras otomatis (`colors_dynamic.dart`) yang mengevaluasi rasio kontras warna terhadap latar belakangnya secara real-time.
+Periksa ulang kontras teks, fokus keyboard, dan label status pada latar sebenarnya setelah mengubah role apa pun. Jika kamu mengubah `textPrimary`, periksa juga skema shadow kustom yang mengambil warna tinta darinya.
 
-### Langkah-Langkah Algoritma Lightness Adjustment
+<Callout type="info" title="Uji kontras setelah mengubah role">
+  Gunakan `foreground.isAccessibleAaaWith(background){:dart}` (7.0:1 teks normal, 4.5:1 teks besar) atau `foreground.contrastRatioWith(background){:dart}` di unit test untuk memastikan setiap pasangan yang diubah tetap memenuhi target kontras di mode terang maupun gelap.
+</Callout>
 
-Jika rasio kontras awal antara warna elemen interaktif/teks terhadap warna latar belakang kontainer (`background`) berada di bawah batas minimum yang ditargetkan (misalnya, rasio kontras $\ge$ 3.0:1 untuk elemen visual/fokus, atau $\ge$ 4.5:1 untuk teks normal), sistem akan mengeksekusi algoritma berikut:
+Constructor `CustomColorScheme{:dart}` tanpa nama sudah deprecated. API lama `JustThemeData.fromSeed{:dart}` memakai hue seed sebagai tint netral. Gunakan role eksplisit untuk mempertahankan warna jenuh lama di bagian aplikasi yang memerlukannya.
 
-#### 1. Deteksi Arah Kecerahan
+## Terkait
 
-Pertama, algoritma menghitung luminansi relatif dari latar belakang (`bgLuminance = background.computeLuminance()`). Nilai luminansi ini berkisar dari `0.0` (hitam pekat) hingga `1.0` (putih pekat).
-
-- Jika `bgLuminance < 0.5` (latar belakang cenderung gelap), maka warna elemen harus dibuat lebih terang (`makeLighter = true`) agar kontrasnya naik.
-- Jika `bgLuminance >= 0.5` (latar belakang cenderung terang), maka warna elemen harus dibuat lebih gelap (`makeLighter = false`) agar kontrasnya naik.
-
-#### 2. Pencarian Biner Kecerahan (Binary Search Lightness)
-
-Untuk menjaga agar warna hasil penyesuaian tetap sedekat mungkin dengan warna seed asli kamu (mempertahankan Hue dan Saturation asli), algoritma menjalankan pencarian biner pada rentang Lightness HSL sebanyak **8 iterasi**:
-
-- Batas awal didefinisikan:
-  - Jika `makeLighter` aktif: batas bawah pencarian (`low`) diatur ke lightness awal warna seed, batas atas (`high`) disetel ke `1.0` (putih murni).
-  - Jika `makeLighter` nonaktif: batas bawah (`low`) disetel ke `0.0` (hitam murni), batas atas (`high`) diatur ke lightness awal warna seed.
-- Di setiap iterasi:
-  1. Hitung titik tengah kecerahan: `mid = (low + high) / 2`.
-  2. Konversi warna HSL baru dengan kecerahan `mid` tersebut kembali ke format RGB.
-  3. Evaluasi rasio kontras warna RGB baru tersebut terhadap warna latar belakang menggunakan formula WCAG:
-     ```text
-     Rasio Kontras = (L_terang + 0.05) / (L_gelap + 0.05)
-     ```
-  4. Sesuaikan batas pencarian:
-     - Jika warna baru telah memenuhi rasio target minimum:
-       - Jika mencari warna yang lebih terang: perkecil `high = mid` (mencari tingkat kecerahan yang lebih rendah namun tetap memenuhi kontras agar warna tidak terlalu putih).
-       - Jika mencari warna yang lebih gelap: perkecil `low = mid` (mencari tingkat kecerahan yang lebih tinggi namun tetap memenuhi kontras agar warna tidak terlalu hitam).
-     - Jika warna baru belum memenuhi rasio target minimum:
-       - Jika mencari warna yang lebih terang: tingkatkan `low = mid` (warna harus dibuat lebih terang lagi).
-       - Jika mencari warna yang lebih gelap: turunkan `high = mid` (warna harus dibuat lebih gelap lagi).
-
-#### 3. Batas Fallback Aman
-
-Jika setelah menyelesaikan 8 iterasi pencarian biner rasio kontras minimum tetap gagal dicapai (misalnya pada kombinasi warna seed ekstrem), sistem akan menggunakan mekanisme pengaman akhir:
-
-- Memaksa warna elemen menjadi **putih murni** (`0xFFFFFFFF`) jika latar belakang gelap.
-- Memaksa warna elemen menjadi **hitam murni** (`0xFF000000`) jika latar belakang terang.
-
----
-
-## Kapan Penyesuaian Kontras Dinamis Di-Bypass?
-
-Meskipun aksesibilitas adalah prioritas utama, ada kasus desain khusus di mana manipulasi kecerahan dinamis ini justru merusak estetika visual yang diinginkan. Kasus utama tersebut adalah **Preset Neobrutalism**.
-
-Di bawah preset visual `neobrutalism`, JustUI secara otomatis melewati (_bypass_) seluruh proses `_makeAccessible` pada berkas `colors_dynamic.dart` khusus untuk default/focus border.
-
-### Alasan Desain Neobrutalism Bypass:
-
-1. **Estetika Garis Tepi Tebal & Solid**: Desain neobrutalism sangat bergantung pada garis tepi (_border_) berwarna hitam pekat (`colors.textPrimary` atau `0xFF000000` pada mode terang) dan putih pekat (`0xFFFFFFFF` pada mode gelap) di semua status komponen (normal, hover, focused, error).
-2. **Menghindari Perubahan Warna Menjadi Tinted**: Jika algoritma kontras dinamis dibiarkan berjalan, ia akan mencoba mengubah warna hitam pekat tersebut menjadi warna berbasis tint primer untuk menyesuaikan kontras, yang akan merusak garis tepi hitam tebal yang menjadi ciri khas utama estetika neobrutalism.
-3. **Kombinasi Dimensi & Bayangan**: Kontras visual pada neobrutalism tidak hanya dijamin oleh warna border, tetapi juga oleh ketebalan garis tepi (standar ditetapkan sebesar `2.5` piksel) dan bayangan solid dengan offset tebal di belakangnya, sehingga pembacaan batas komponen tetap sangat jelas bagi pengguna tanpa memerlukan manipulasi lightness warna.
+<Cards>
+  <Card
+    title="Warna"
+    description="Tinjau tabel lengkap role warna semantik Ink and Paper serta pasangan kontras wajib."
+    href="../tokens/colors"
+  />
+  <Card
+    title="Presets"
+    description="Bandingkan token Default dan Neobrutalism lalu terapkan lewat kode atau CLI."
+    href="./presets"
+  />
+  <Card
+    title="Migrasi ke Ink and Paper"
+    description="Pindahkan tema lama berbasis seed ke JustThemeData.inkAndPaper dan role eksplisit."
+    href="./migrate-ink-and-paper"
+  />
+  <Card
+    title="Aksesibilitas"
+    description="Periksa rasio kontras, focus ring, semantik, dan area sentuh."
+    href="./accessibility"
+  />
+</Cards>

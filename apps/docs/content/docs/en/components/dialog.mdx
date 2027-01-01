@@ -3,25 +3,7 @@ title: Dialog
 description: Modal overlay panels to grab user attention or confirm actions, shown imperatively via JustDialogController.
 ---
 
-# Dialog
-
-The Dialog component is a modal screen overlay used to present critical information, request confirmation, or display form content. It operates via an imperative controller and overlay system, offering focus trapping, high accessibility compliance, and multiple screen positions.
-
----
-
-## Description
-
-Dialogs are shown imperatively rather than declared as static widgets. The dialog system consists of:
-
-- **`JustDialogScope`**: A wrapper widget that hooks the necessary animation ticker provider and overlay state bindings.
-- **`JustDialogController`**: The imperative overlay controller that pushes or dismisses dialog instances.
-- **`context.justDialog`**: A BuildContext extension to easily show dialogs.
-
----
-
-## Usage
-
-### Installation
+## Installation
 
 Install the component via the CLI:
 
@@ -29,13 +11,34 @@ Install the component via the CLI:
 justui add dialog
 ```
 
+## Playground
+
+Open the dialog, try its positions, and dismiss it with Escape or an action.
+
+<ComponentPlayground slug="dialog" lang="en" />
+
+## Description
+
+The Dialog component is a modal screen overlay used to present critical information, request confirmation, or display form content. It operates via an imperative controller and overlay system, offering focus trapping, high accessibility compliance, and multiple screen positions.
+
+Dialogs can be shown imperatively via an overlay controller or embedded directly in a widget tree with the inline surface widget. The dialog system consists of:
+
+- **`JustDialogScope`**: A wrapper widget that hooks the necessary animation ticker provider and overlay state bindings.
+- **`JustDialogController`**: The imperative overlay controller that pushes or dismisses dialog instances.
+- **`context.justDialog`**: A BuildContext extension to easily show dialogs.
+- **`JustDialogSurface`**: A stateless surface widget that renders dialog card chrome (background, border, rounding, shadow, padding, and optional top drag handle when `position` is `.bottom`) inline without an overlay barrier or focus trap.
+
+---
+
+## Usage
+
 ### Basic Usage
 
 First, ensure your application root or page is wrapped in a `JustDialogScope`:
 
 ```dart
 import 'package:flutter/widgets.dart';
-import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
 
 Widget build(BuildContext context) {
   return JustDialogScope(
@@ -43,13 +46,25 @@ Widget build(BuildContext context) {
     child: const MyAppHome(),
   );
 }
+
+class MyAppHome extends StatelessWidget {
+  const MyAppHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Replace with your app home widget.
+    return const SizedBox.shrink();
+  }
+}
 ```
 
 Then, trigger a confirmation dialog from a button:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
 
 Widget buildTrigger(BuildContext context) {
   return JustButton(
@@ -59,23 +74,23 @@ Widget buildTrigger(BuildContext context) {
         content: Padding(
           padding: .all(context.justSpacing.lg),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: .min,
             spacing: context.justSpacing.md,
             children: [
               Text('Confirm Sign Out', style: context.justTypo.headingMd),
               Text('Are you sure you want to sign out of your account?'),
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+                mainAxisAlignment: .end,
                 spacing: context.justSpacing.sm,
                 children: [
                   JustButton(
                     label: 'Cancel',
-                    variant: JustButtonVariant.ghost,
+                    variant: .ghost,
                     onPressed: () => Navigator.of(context).pop(false),
                   ),
                   JustButton(
                     label: 'Sign Out',
-                    variant: JustButtonVariant.destructive,
+                    variant: .destructive,
                     onPressed: () => Navigator.of(context).pop(true),
                   ),
                 ],
@@ -101,30 +116,78 @@ Widget buildTrigger(BuildContext context) {
 You can customize dialog positioning (e.g. anchoring at the bottom like a sheet) and adjust styling:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
 
 void showTopNotificationDialog(BuildContext context) {
   context.justDialog.show(
-    position: DialogPosition.top,
+    position: .top,
     barrierDismissable: true,
-    barrierColor: Colors.black26,
+    barrierColor: context.justColors.scrim,
     content: Container(
       padding: .all(context.justSpacing.md),
       child: Row(
         spacing: context.justSpacing.sm,
         children: [
-          const Icon(Icons.info_outline, color: Colors.blue),
+          Icon(Icons.info_outline, color: context.justColors.textPrimary),
           const Expanded(
             child: Text('New updates are available for your application.'),
           ),
           JustButton(
             label: 'Refresh',
-            size: JustButtonSize.sm,
+            size: .sm,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
       ),
+    ),
+  );
+}
+```
+
+### Inline Surface (`JustDialogSurface`)
+
+Use `JustDialogSurface` to embed the dialog card chrome directly inside a widget tree without an overlay barrier or focus trap:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:your_app/core/just_ui_core.dart';
+import 'package:your_app/widgets/button/just_button.dart';
+import 'package:your_app/widgets/dialog/just_dialog.dart';
+import 'package:your_app/widgets/dialog/just_dialog_style.dart';
+
+Widget buildInlineDialogCard(BuildContext context) {
+  return JustDialogSurface(
+    style: const JustDialogStyle(borderWidth: 2.0),
+    child: Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      spacing: context.justSpacing.md,
+      children: [
+        Text('Discard draft?', style: context.justTypo.headingMd),
+        const Text('Your unsaved changes will be lost.'),
+        Row(
+          mainAxisAlignment: .end,
+          spacing: context.justSpacing.sm,
+          children: [
+            JustButton(
+              label: 'Cancel',
+              variant: .ghost,
+              size: .sm,
+              onPressed: () {},
+            ),
+            JustButton(
+              label: 'Discard',
+              variant: .primary,
+              size: .sm,
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ],
     ),
   );
 }
@@ -138,15 +201,26 @@ void showTopNotificationDialog(BuildContext context) {
 
 `context.justDialog.show<T>(...)` accepts the following parameters:
 
-| Parameter             | Data Type                      | Default Value           | Description                                                                                     |
-| :-------------------- | :----------------------------- | :---------------------- | :---------------------------------------------------------------------------------------------- |
-| `content`             | `Widget`                       | _Required_              | The dialog body content widget tree.                                                            |
-| `position`            | `DialogPosition`               | `DialogPosition.center` | Placement of the dialog on the screen: `.center`, `.bottom`, `.top`.                            |
-| `barrierDismissable`  | `bool`                         | `true`                  | If `true`, clicking the semi-transparent background barrier automatically dismisses the dialog. |
-| `barrierColor`        | `Color?`                       | `null`                  | Overrides the default semi-transparent background overlay color.                                |
-| `style`               | `JustDialogStyle?`             | `null`                  | Direct per-instance style overrides (max height, width, padding, border, shadow, etc.).         |
-| `animationController` | `AnimationController?`         | `null`                  | Overrides the default entry and exit transition timeline.                                       |
-| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                  | Custom layout animation transitions.                                                            |
+| Parameter             | Data Type                      | Default Value           | Description                                                                                               |
+| :-------------------- | :----------------------------- | :---------------------- | :-------------------------------------------------------------------------------------------------------- |
+| `content`             | `Widget`                       | _Required_              | The dialog body content widget tree.                                                                      |
+| `position`            | `DialogPosition`               | `DialogPosition.center` | Placement of the dialog on the screen: `.center`, `.bottom`, `.top`.                                      |
+| `barrierDismissable`  | `bool`                         | `true`                  | If `true`, clicking the semi-transparent background barrier automatically dismisses the dialog.           |
+| `barrierColor`        | `Color?`                       | `null`                  | Overrides the default semi-transparent background overlay color.                                          |
+| `style`               | `JustDialogStyle?`             | `null`                  | Direct per-instance style overrides (max height, width, padding, borderColor, borderWidth, shadow, etc.). |
+| `animationController` | `AnimationController?`         | `null`                  | Overrides the default entry and exit transition timeline.                                                 |
+| `animationBuilder`    | `JustOverlayAnimationBuilder?` | `null`                  | Custom layout animation transitions.                                                                      |
+
+### JustDialogSurface
+
+`JustDialogSurface(...)` accepts the following properties for inline rendering:
+
+| Property      | Data Type          | Default Value | Description                                                                                                                            |
+| :------------ | :----------------- | :------------ | :------------------------------------------------------------------------------------------------------------------------------------- |
+| `child`       | `Widget`           | _Required_    | The dialog body content widget tree.                                                                                                   |
+| `position`    | `DialogPosition`   | `.center`     | Surface positioning mode (`.center`, `.bottom`, `.top`); `.bottom` renders the top drag handle bar.                                    |
+| `style`       | `JustDialogStyle?` | `null`        | Per-instance style overrides including `borderColor`, `borderWidth`, `padding`, and `shadows`.                                         |
+| `useSafeArea` | `bool`             | `false`       | Wraps inner content inside the surface container in a directional `SafeArea` (`top`/`bottom` for `.top`/`.bottom`) when set to `true`. |
 
 ---
 
@@ -162,7 +236,7 @@ The visual presentation of the dialog adjusts to the active preset:
   - The drop shadow is rendered dynamically using `shadows.lg` to float above other layers.
 
 - **Neobrutalism Preset**:
-  - The dialog container features a thick black border (`colors.textPrimary`) of thickness `2.5`.
+  - The dialog container uses a 2.5 dp border in the active ink color.
   - Drop shadow is rendered as a flat offset shadow (`shadows.lg`).
   - Utilizes immediate transitions (`animations.instant`) to eliminate visual lag.
 

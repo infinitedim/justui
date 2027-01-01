@@ -20,4 +20,5 @@ repeats or overrides a project rule.
   invoked as `/<skill-name>` (for example `/justui-team`).
 - Verify UI with the Playwright MCP tools as `mcp.md` describes. Do not use
   the built-in browser agent for verification.
-- Reply in English or Bahasa Indonesia if user ask with Bahasa Indonesia (chat replies, commits, code comments, docs)
+- Reply in English or Bahasa Indonesia if user ask with Bahasa Indonesia (chat replies, plans, commits, code comments, docs). Match the user's prompt language for plans (Bahasa Indonesia when the user writes in Bahasa Indonesia, English when the user writes in English).
+- When questions arise while creating a plan, run interactive `grill-me` (`ask_question` one question at a time) before finalizing the plan; never create an open questions section in the plan.

@@ -1,0 +1,22 @@
+{
+  "title": "Panduan",
+  "defaultOpen": true,
+  "pages": [
+    "---Alur Kerja & Inti---",
+    "copy-paste-workflow",
+    "presets",
+    "custom-theme",
+    "---Pola UI---",
+    "forms-and-validation",
+    "responsive-design",
+    "accessibility",
+    "testing",
+    "---Upgrade & Bantuan---",
+    "migration",
+    "migrate-ink-and-paper",
+    "troubleshooting",
+    "---Proyek---",
+    "contributing",
+    "changelog"
+  ]
+}

@@ -1,10 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:just_ui_core/just_ui_core.dart';
+import 'package:just_ui_tokens/just_ui_tokens.dart'
+    show JustColorScheme, JustDuration, JustMotionProfile;
 
+import '../../overlay/just_overlay_controller.dart';
+import '../../theme/preset_tokens.dart';
+import '../../theme/theme_data.dart';
+import '../../theme/theme_data_material.dart';
+import '../../theme/theme_provider.dart';
 import 'just_dialog_style.dart';
 import 'just_dialog_theme.dart';
 import 'just_dialog_variants.dart';
@@ -37,9 +42,25 @@ class _DialogInstance<T> {
 /// Imperative controller for managing dialogs.
 class JustDialogController extends JustOverlayController {
   OverlayState? _overlayState;
+  BuildContext? _scopeContext;
   TickerProvider? _vsync;
   final List<_DialogInstance<dynamic>> _activeDialogs =
       <_DialogInstance<dynamic>>[];
+
+  Duration _resolveDuration() {
+    final BuildContext? ctx = (_scopeContext?.mounted ?? false)
+        ? _scopeContext
+        : _overlayState?.context;
+    if (ctx == null || !ctx.mounted) return JustDuration.normal;
+    final JustMotionProfile? motion = JustThemeProvider.maybeOf(
+      ctx,
+      aspect: .animations,
+    )?.theme.animations.resolve(ctx);
+    final bool disableAnimations =
+        motion?.normal == .zero ||
+        (MediaQuery.maybeDisableAnimationsOf(ctx) ?? false);
+    return disableAnimations ? .zero : (motion?.normal ?? JustDuration.normal);
+  }
 
   @override
   bool get isVisible => _activeDialogs.isNotEmpty;
@@ -70,30 +91,29 @@ class JustDialogController extends JustOverlayController {
     final bool isLocalController = animationController == null;
     final AnimationController animController =
         animationController ??
-        AnimationController(vsync: _vsync!, duration: JustDuration.normal);
+        AnimationController(vsync: _vsync!, duration: _resolveDuration());
 
     late final _DialogInstance<T> instance;
 
     // 1. Barrier Entry
     final OverlayEntry barrierEntry = OverlayEntry(
       builder: (BuildContext context) {
-        final JustThemeData theme = JustThemeProvider.of(context).theme;
-        final JustColorScheme colors = theme.colors;
+        final JustColorScheme colors = context.justColors;
         final Color resolvedBarrierColor =
-            style?.barrierColor ??
-            barrierColor ??
-            colors.overlay.withValues(alpha: 0.5);
+            style?.barrierColor ?? barrierColor ?? colors.scrim;
 
         return FadeTransition(
-          opacity: CurvedAnimation(
-            parent: animController,
-            curve: Curves.linear,
-          ),
-          child: GestureDetector(
-            onTap: barrierDismissable
-                ? () => _dismissDialog(instance, null)
-                : null,
-            child: Container(color: resolvedBarrierColor),
+          opacity: animController,
+          child: BlockSemantics(
+            child: ModalBarrier(
+              color: resolvedBarrierColor,
+              dismissible: barrierDismissable,
+              semanticsLabel: 'Dismiss',
+              barrierSemanticsDismissible: barrierDismissable,
+              onDismiss: barrierDismissable
+                  ? () => _dismissDialog(instance, null)
+                  : null,
+            ),
           ),
         );
       },
@@ -142,6 +162,7 @@ class JustDialogController extends JustOverlayController {
     instance._dismissRequested = true;
 
     instance.animationController.reverse().then((_) {
+      if (!_activeDialogs.contains(instance)) return;
       _cleanupDialogInstance(instance, result);
     });
   }
@@ -151,7 +172,7 @@ class JustDialogController extends JustOverlayController {
   ///
   /// Guarded by [List.remove] returning `false` for an instance no longer in
   /// [_activeDialogs], so this is safe to call more than once for the same
-  /// [instance] — only the first call has any effect. This makes it safe to
+  /// [instance] -- only the first call has any effect. This makes it safe to
   /// race against the animated cleanup scheduled by [_dismissDialog].
   void _cleanupDialogInstance(
     _DialogInstance<dynamic> instance,
@@ -185,7 +206,7 @@ class JustDialogController extends JustOverlayController {
   /// Immediately tears down every active dialog without waiting for the exit
   /// animation to finish.
   ///
-  /// Called when the hosting [JustDialogScope] is being disposed — its
+  /// Called when the hosting [JustDialogScope] is being disposed -- its
   /// [TickerProvider]/[OverlayState] are about to become unavailable, so any
   /// dialog still open must have its [OverlayEntry]s and locally-owned
   /// [AnimationController] released synchronously. Without this, entries
@@ -202,11 +223,188 @@ class JustDialogController extends JustOverlayController {
 
   @override
   void dispose() {
-    dismiss();
+    forceDismissAll();
   }
 }
 
-/// The internal widget for rendering the dialog content with focus trapping and keyboard shortcuts.
+class const _ResolvedDialogStyle({
+  required final Color backgroundColor,
+  required final EdgeInsets padding,
+  required final double maxWidth,
+  required final double? maxHeight,
+  required final List<BoxShadow> shadows,
+  required final BorderRadius borderRadius,
+  required final BoxBorder? border,
+});
+
+BoxBorder? _resolveDialogBorder(
+  JustColorScheme colors,
+  JustPresetTokens presetTokens,
+  JustDialogStyle? style,
+  JustDialogStyle? themeStyle,
+) {
+  final Color borderColor =
+      style?.borderColor ??
+      themeStyle?.borderColor ??
+      presetTokens.resolveContainerBorderColor(colors);
+  final double borderWidth =
+      style?.borderWidth ??
+      themeStyle?.borderWidth ??
+      presetTokens.containerBorderWidth;
+  return borderWidth > 0.0
+      ? .fromBorderSide(BorderSide(color: borderColor, width: borderWidth))
+      : null;
+}
+
+_ResolvedDialogStyle _resolveDialogStyle(
+  BuildContext context,
+  DialogPosition position,
+  JustDialogStyle? style,
+) {
+  final JustColorScheme colors = context.justColors;
+  final JustSpacingScheme spacing = context.justSpacing;
+  final JustRadiusScheme radius = context.justRadius;
+  final JustShadowScheme shadows = context.justShadows;
+  final JustPresetTokens presetTokens = context.justPresetTokens;
+  final JustDialogTheme? globalTheme = context
+      .justThemeExtension<JustDialogTheme>();
+
+  final JustDialogStyle? positionThemeStyle = switch (position) {
+    .center => globalTheme?.centerStyle,
+    .bottom => globalTheme?.bottomStyle,
+    .top => globalTheme?.topStyle,
+  };
+
+  final BorderRadius defaultRadius = switch (position) {
+    .center => .all(radius.lg),
+    .bottom => .vertical(top: radius.lg),
+    .top => .vertical(bottom: radius.lg),
+  };
+
+  return _ResolvedDialogStyle(
+    backgroundColor:
+        style?.backgroundColor ??
+        positionThemeStyle?.backgroundColor ??
+        colors.raised,
+    padding: style?.padding ?? positionThemeStyle?.padding ?? .all(spacing.lg),
+    maxWidth:
+        style?.maxWidth ??
+        positionThemeStyle?.maxWidth ??
+        (position == .center ? 480.0 : .infinity),
+    maxHeight: style?.maxHeight ?? positionThemeStyle?.maxHeight,
+    shadows:
+        style?.shadows ??
+        positionThemeStyle?.shadows ??
+        presetTokens.resolveShadow(shadows, .lg, isPressed: false),
+    borderRadius:
+        style?.borderRadius ??
+        positionThemeStyle?.borderRadius ??
+        defaultRadius,
+    border: _resolveDialogBorder(
+      colors,
+      presetTokens,
+      style,
+      positionThemeStyle,
+    ),
+  );
+}
+
+Alignment _dialogAlignment(DialogPosition position) => switch (position) {
+  .center => .center,
+  .bottom => .bottomCenter,
+  .top => .topCenter,
+};
+
+/// Inline dialog surface container with JustUI card styling and preset tokens.
+///
+/// Renders the dialog card chrome (background, border, corner rounding, shadow,
+/// padding, optional bottom grabber handle, and inherited text/icon themes)
+/// without an overlay barrier, focus trap, or [JustDialogScope] dependency.
+class const JustDialogSurface({
+  super.key,
+
+  /// The content rendered inside the dialog surface.
+  required final Widget child,
+
+  /// Placement variant controlling corner rounding, default max width, and
+  /// whether a top grabber handle is shown when set to [.bottom].
+  final DialogPosition position = .center,
+
+  /// Per-instance style overrides.
+  final JustDialogStyle? style,
+
+  /// Whether to wrap the inner content in [SafeArea] for top/bottom placements.
+  final bool useSafeArea = false,
+}) extends StatelessWidget {
+  Widget _buildBody(BuildContext context, BoxConstraints constraints) {
+    final JustColorScheme colors = context.justColors;
+    final JustSpacingScheme spacing = context.justSpacing;
+    final JustRadiusScheme radius = context.justRadius;
+    final JustTypographyScheme typography = context.justTypo;
+
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: constraints.hasBoundedWidth ? .stretch : .start,
+      children: <Widget>[
+        if (position == .bottom)
+          Center(
+            child: Container(
+              width: 32.0,
+              height: 4.0,
+              margin: .only(bottom: spacing.md),
+              decoration: BoxDecoration(
+                color: colors.borderControl,
+                borderRadius: .all(radius.xs),
+              ),
+            ),
+          ),
+        DefaultTextStyle(
+          style: typography.bodyMd.copyWith(color: colors.textPrimary),
+          child: IconTheme.merge(
+            data: IconThemeData(color: colors.textPrimary),
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _ResolvedDialogStyle resolved = _resolveDialogStyle(
+      context,
+      position,
+      style,
+    );
+
+    return Container(
+      constraints: BoxConstraints(
+        maxWidth: resolved.maxWidth,
+        maxHeight: resolved.maxHeight ?? .infinity,
+      ),
+      decoration: BoxDecoration(
+        color: resolved.backgroundColor,
+        borderRadius: resolved.borderRadius,
+        border: resolved.border,
+        boxShadow: resolved.shadows,
+      ),
+      padding: resolved.padding,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final Widget body = _buildBody(context, constraints);
+          return useSafeArea
+              ? SafeArea(
+                  top: position == .top,
+                  bottom: position == .bottom,
+                  child: body,
+                )
+              : body;
+        },
+      ),
+    );
+  }
+}
+
 /// The internal widget for rendering the dialog content with focus trapping and keyboard shortcuts.
 class const _JustDialogWidget({
   required final _DialogInstance<dynamic> instance,
@@ -223,11 +421,21 @@ class const _JustDialogWidget({
 
 class _JustDialogWidgetState extends State<_JustDialogWidget> {
   late final FocusScopeNode _scopeNode;
+  CurvedAnimation? _curvedAnimation;
+  Animation<double>? _scaleAnimation;
+  Animation<Offset>? _slideAnimation;
+  Curve? _lastEnter;
+  Curve? _lastExit;
+  DialogPosition? _lastPosition;
+  AnimationController? _lastController;
 
   @override
   void initState() {
     super.initState();
-    _scopeNode = FocusScopeNode(canRequestFocus: true);
+    _scopeNode = FocusScopeNode(
+      canRequestFocus: true,
+      traversalEdgeBehavior: .closedLoop,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _scopeNode.requestFocus();
@@ -236,198 +444,104 @@ class _JustDialogWidgetState extends State<_JustDialogWidget> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimations(context.justMotion);
+  }
+
+  @override
+  void didUpdateWidget(covariant _JustDialogWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.instance.animationController !=
+            oldWidget.instance.animationController ||
+        widget.position != oldWidget.position) {
+      _syncAnimations(context.justMotion);
+    }
+  }
+
+  void _syncAnimations(JustMotionProfile motion) {
+    final AnimationController controller = widget.instance.animationController;
+    if (_curvedAnimation != null &&
+        _lastController == controller &&
+        _lastEnter == motion.enter &&
+        _lastExit == motion.exit &&
+        _lastPosition == widget.position) {
+      return;
+    }
+    _curvedAnimation?.dispose();
+    _lastController = controller;
+    _lastEnter = motion.enter;
+    _lastExit = motion.exit;
+    _lastPosition = widget.position;
+    final CurvedAnimation curved = CurvedAnimation(
+      parent: controller,
+      curve: motion.enter,
+      reverseCurve: motion.exit,
+    );
+    _curvedAnimation = curved;
+    _scaleAnimation = Tween<double>(begin: 0.95, end: 1.0).animate(curved);
+    _slideAnimation = switch (widget.position) {
+      .bottom => Tween<Offset>(
+        begin: const Offset(0, 1),
+        end: .zero,
+      ).animate(curved),
+      .top => Tween<Offset>(
+        begin: const Offset(0, -1),
+        end: .zero,
+      ).animate(curved),
+      .center => null,
+    };
+  }
+
+  @override
   void dispose() {
+    _curvedAnimation?.dispose();
     _scopeNode.dispose();
-    // Restore focus asynchronously after the frame to prevent layout/focus conflicts
+    final FocusNode? previousFocus = widget.previousFocus;
+    // Restore focus asynchronously after the frame to prevent layout/focus conflicts.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.previousFocus?.requestFocus();
+      final BuildContext? focusContext = previousFocus?.context;
+      if (previousFocus != null &&
+          focusContext != null &&
+          focusContext.mounted &&
+          previousFocus.canRequestFocus) {
+        previousFocus.requestFocus();
+      }
     });
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final JustThemeData theme = JustThemeProvider.of(context).theme;
-    final JustColorScheme colors = theme.colors;
-    final JustSpacingScheme spacing = theme.spacing;
-    final JustRadiusScheme radius = theme.radius;
-    final JustShadowScheme shadows = theme.shadows;
-    final JustMotionProfile motion = theme.animations.resolve(context);
-    final JustTypographyScheme typography = theme.typography;
-
-    final JustDialogTheme? globalTheme = Theme.of(context)
-        .extension<JustDialogTheme>();
-
-    JustDialogStyle? positionThemeStyle;
-    switch (widget.position) {
-      case .center:
-        positionThemeStyle = globalTheme?.centerStyle;
-        break;
-      case .bottom:
-        positionThemeStyle = globalTheme?.bottomStyle;
-        break;
-      case .top:
-        positionThemeStyle = globalTheme?.topStyle;
-        break;
-    }
-
-    final JustDialogStyle? entryStyle = widget.style;
-
-    // Resolve visual styles
-    final Color bgColor =
-        entryStyle?.backgroundColor ??
-        positionThemeStyle?.backgroundColor ??
-        colors.card;
-    final EdgeInsets padding =
-        entryStyle?.padding ?? positionThemeStyle?.padding ?? .all(spacing.lg);
-    final double maxWidth =
-        entryStyle?.maxWidth ??
-        positionThemeStyle?.maxWidth ??
-        (widget.position == .center ? 480.0 : .infinity);
-    final double? maxHeight =
-        entryStyle?.maxHeight ?? positionThemeStyle?.maxHeight;
-    final List<BoxShadow> dialogShadows =
-        entryStyle?.shadows ?? positionThemeStyle?.shadows ?? shadows.lg;
-
-    final BorderRadius resolvedRadius;
-    switch (widget.position) {
-      case .center:
-        resolvedRadius =
-            entryStyle?.borderRadius ??
-            positionThemeStyle?.borderRadius ??
-            .all(radius.lg);
-        break;
-      case .bottom:
-        resolvedRadius =
-            entryStyle?.borderRadius ??
-            positionThemeStyle?.borderRadius ??
-            .vertical(top: radius.lg);
-        break;
-      case .top:
-        resolvedRadius =
-            entryStyle?.borderRadius ??
-            positionThemeStyle?.borderRadius ??
-            .vertical(bottom: radius.lg);
-        break;
-    }
-
-    final JustPresetTokens presetTokens = theme.presetTokens;
-    final BorderSide borderSide = BorderSide(
-      color: presetTokens.showsDefaultBorder
-          ? colors.textPrimary
-          : colors.borderDefault,
-      width: presetTokens.borderWidth,
-    );
-
-    // Layout alignment on screen
-    Alignment alignment;
-    switch (widget.position) {
-      case .center:
-        alignment = .center;
-        break;
-      case .bottom:
-        alignment = .bottomCenter;
-        break;
-      case .top:
-        alignment = .topCenter;
-        break;
-    }
-
-    // Build dialog card container
-    final Widget card = Container(
-      constraints: BoxConstraints(
-        maxWidth: maxWidth,
-        maxHeight: maxHeight ?? .infinity,
-      ),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: resolvedRadius,
-        border: .fromBorderSide(borderSide),
-        boxShadow: theme.resolveShadows(dialogShadows, isPressed: false),
-      ),
-      padding: padding,
-      child: SafeArea(
-        top: widget.position == .top,
-        bottom: widget.position == .bottom,
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: <Widget>[
-            if (widget.position == .bottom) ...<Widget>[
-              Center(
-                child: Container(
-                  width: 32.0,
-                  height: 4.0,
-                  margin: .only(bottom: spacing.md),
-                  decoration: BoxDecoration(
-                    color: colors.borderDefault,
-                    borderRadius: .all(radius.xs),
-                  ),
-                ),
-              ),
-            ],
-            DefaultTextStyle(
-              style: typography.bodyMd.copyWith(color: colors.textPrimary),
-              child: IconTheme.merge(
-                data: IconThemeData(color: colors.textPrimary),
-                child: widget.content,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    // Apply animation
-    final CurvedAnimation curvedAnimation = CurvedAnimation(
-      parent: widget.instance.animationController,
-      curve: motion.enter,
-      reverseCurve: motion.exit,
-    );
-
-    Widget animatedChild;
+  Widget _buildAnimatedCard(BuildContext context, Widget card) {
     if (widget.animationBuilder != null) {
-      animatedChild = widget.animationBuilder!(
+      return widget.animationBuilder!(
         context,
         widget.instance.animationController,
         card,
       );
-    } else {
-      switch (widget.position) {
-        case .center:
-          animatedChild = FadeTransition(
-            opacity: curvedAnimation,
-            child: ScaleTransition(
-              scale: Tween<double>(
-                begin: 0.95,
-                end: 1.0,
-              ).animate(curvedAnimation),
-              child: card,
-            ),
-          );
-          break;
-        case .bottom:
-          animatedChild = SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 1),
-              end: .zero,
-            ).animate(curvedAnimation),
-            child: card,
-          );
-          break;
-        case .top:
-          animatedChild = SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, -1),
-              end: .zero,
-            ).animate(curvedAnimation),
-            child: card,
-          );
-          break;
-      }
     }
+    final CurvedAnimation curved = _curvedAnimation!;
+    return switch (widget.position) {
+      .center => FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(scale: _scaleAnimation!, child: card),
+      ),
+      .bottom ||
+      .top => SlideTransition(position: _slideAnimation!, child: card),
+    };
+  }
 
-    // Wrap with focus trapping and keyboard navigation
+  @override
+  Widget build(BuildContext context) {
+    final JustSpacingScheme spacing = context.justSpacing;
+    final Widget card = SingleChildScrollView(
+      child: JustDialogSurface(
+        position: widget.position,
+        style: widget.style,
+        useSafeArea: true,
+        child: widget.content,
+      ),
+    );
+
     return RepaintBoundary(
       child: FocusScope(
         node: _scopeNode,
@@ -444,7 +558,7 @@ class _JustDialogWidgetState extends State<_JustDialogWidget> {
         child: Stack(
           children: <Widget>[
             Align(
-              alignment: alignment,
+              alignment: _dialogAlignment(widget.position),
               child: Padding(
                 padding: widget.position == .center ? .all(spacing.lg) : .zero,
                 child: Semantics(
@@ -452,7 +566,7 @@ class _JustDialogWidgetState extends State<_JustDialogWidget> {
                   namesRoute: true,
                   explicitChildNodes: true,
                   label: 'Dialog',
-                  child: animatedChild,
+                  child: _buildAnimatedCard(context, card),
                 ),
               ),
             ),
@@ -463,7 +577,6 @@ class _JustDialogWidgetState extends State<_JustDialogWidget> {
   }
 }
 
-/// Scope widget that binds a [JustDialogController] and handles the Flutter context/ticker binding.
 /// Scope widget that binds a [JustDialogController] and handles the Flutter context/ticker binding.
 class const JustDialogScope({
   super.key,
@@ -501,8 +614,10 @@ class _JustDialogScopeState extends State<JustDialogScope>
       oldWidget.controller.forceDismissAll();
       oldWidget.controller._vsync = null;
       oldWidget.controller._overlayState = null;
+      oldWidget.controller._scopeContext = null;
       widget.controller._vsync = this;
       widget.controller._overlayState = Overlay.of(context);
+      widget.controller._scopeContext = context;
     }
   }
 
@@ -510,6 +625,7 @@ class _JustDialogScopeState extends State<JustDialogScope>
   void didChangeDependencies() {
     super.didChangeDependencies();
     widget.controller._overlayState = Overlay.of(context);
+    widget.controller._scopeContext = context;
   }
 
   @override
@@ -517,6 +633,7 @@ class _JustDialogScopeState extends State<JustDialogScope>
     widget.controller.forceDismissAll();
     widget.controller._vsync = null;
     widget.controller._overlayState = null;
+    widget.controller._scopeContext = null;
     super.dispose();
   }
 

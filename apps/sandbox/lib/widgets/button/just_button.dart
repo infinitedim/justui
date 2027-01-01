@@ -1,8 +1,8 @@
-// justui-meta: registry=0ae07aee124c746e50afb602d2ef6d348980b982c8db5b8f554e960223bbf003 local=853101eb30b3baec026ccf174db8bbcbb35db367841135aacba46fb30deae13c
-import 'package:flutter/material.dart' show Theme;
+// justui-meta: registry=5da9fb1ba84f7278f6d346471156110fd07b70db59574811dab34d35bef1af03 local=03971cb1c1e084d7a66fb538c3d9e5865ba945cf5ff96c770498132f0e30602f
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:sandbox/core/just_ui_core.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../shared/just_focus_indicator.dart';
 import '../shared/just_pressable.dart';
@@ -238,8 +238,8 @@ class JustButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final JustPresetTokens presetTokens = context.justPresetTokens;
-    final JustButtonTheme? buttonTheme = Theme.of(context)
-        .extension<JustButtonTheme>();
+    final JustButtonTheme? buttonTheme = context
+        .justThemeExtension<JustButtonTheme>();
 
     final JustButtonStyle? themeStyle = buttonTheme?.styleFor(variant);
     final bool finalEnableHaptic =
@@ -325,7 +325,12 @@ class JustButton extends StatelessWidget {
               final TextStyle finalTextStyle =
                   style?.textStyle ??
                   themeStyle?.textStyle ??
-                  textStyle.copyWith(color: finalFg);
+                  textStyle.copyWith(
+                    color: finalFg,
+                    fontWeight: variant == .primary || variant == .destructive
+                        ? presetTokens.primaryLabelWeight
+                        : .w500,
+                  );
 
               // Link decoration
               final bool isLinkWithHover = variant == .link && isHovered;
@@ -333,13 +338,14 @@ class JustButton extends StatelessWidget {
               final Widget labelWidget = ExcludeSemantics(
                 child: Text(
                   label,
-                  style: isLinkWithHover
+                  style: variant == .link
                       ? finalTextStyle.copyWith(
-                          decoration: TextDecoration.underline,
+                          decoration: .underline,
+                          decorationThickness: isLinkWithHover ? 2.0 : 1.0,
                         )
                       : finalTextStyle,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: .ellipsis,
                 ),
               );
 
@@ -358,18 +364,24 @@ class JustButton extends StatelessWidget {
                   ],
                 );
               } else {
-                final bool hasLeading = leading != null;
+                final Widget? leadingContent =
+                    leading ??
+                    (variant == .destructive
+                        ? const ExcludeSemantics(
+                            child: Icon(Icons.cancel_outlined),
+                          )
+                        : null);
                 final bool hasTrailing = trailing != null;
 
-                if (hasLeading || hasTrailing) {
+                if (leadingContent != null || hasTrailing) {
                   content = Row(
                     mainAxisSize: .min,
                     mainAxisAlignment: .center,
                     children: <Widget>[
-                      if (hasLeading) ...<Widget>[
+                      if (leadingContent != null) ...<Widget>[
                         IconTheme.merge(
                           data: IconThemeData(size: iconSize, color: finalFg),
-                          child: leading!,
+                          child: leadingContent,
                         ),
                         SizedBox(width: spacing.sm),
                       ],
@@ -388,77 +400,60 @@ class JustButton extends StatelessWidget {
                 }
               }
 
-              // Shadows resolution
-              List<BoxShadow> resolvedShadows;
-              Offset? pressOffset;
-              if (variant == .link || variant == .ghost) {
-                resolvedShadows = const <BoxShadow>[];
-              } else {
-                final double? styleElevation =
-                    style?.elevation ?? themeStyle?.elevation;
-
-                final bool hasShadow = styleElevation != null
-                    ? styleElevation > 0.0
-                    : presetTokens.showsDefaultBorder;
-
-                if (hasShadow) {
-                  final JustShadowLevel level;
-                  if (styleElevation != null) {
-                    level = styleElevation <= 1.5 ? .xs : .sm;
-                  } else {
-                    level = size == .xs ? .xs : .sm;
-                  }
-                  resolvedShadows = presetTokens.resolveShadow(
-                    shadows,
-                    level,
-                    isPressed: isPressed,
-                  );
-                  final List<BoxShadow> unpressed = presetTokens.resolveShadow(
-                    shadows,
-                    level,
-                    isPressed: false,
-                  );
-                  pressOffset = unpressed.isNotEmpty
-                      ? unpressed.first.offset
-                      : null;
-                } else {
-                  resolvedShadows = const <BoxShadow>[];
-                  pressOffset = null;
-                }
-              }
-
-              final double finalBorderWidth =
-                  presetTokens.showsDefaultBorder && variant != .link
-                  ? presetTokens.borderWidth
-                  : (finalBorder != const Color(0x00000000) ? 1.0 : 0.0);
+              final bool raised =
+                  presetTokens.primaryEmphasis == .elevatedSurface;
+              final double? elevation =
+                  style?.elevation ?? themeStyle?.elevation;
+              final List<BoxShadow> baseShadows = resolveJustButtonBaseShadows(
+                variant: variant,
+                colors: colors,
+                shadows: shadows,
+                presetTokens: presetTokens,
+                elevation: elevation,
+                isInteractive: isInteractive,
+              );
+              final Offset pressOffset = baseShadows.isEmpty
+                  ? .zero
+                  : baseShadows.last.offset;
+              final List<BoxShadow> resolvedShadows = presetTokens
+                  .resolvePressedShadows(baseShadows, isPressed: isPressed);
+              final double finalBorderWidth = presetTokens.containerBorderWidth;
+              final bool paintOutside =
+                  finalBg.a < 1 && resolvedShadows.isNotEmpty;
 
               return presetTokens.buildPressEffect(
                 isPressed: isPressed,
                 animations: animations,
                 customOffset: pressOffset,
-                child: AnimatedContainer(
-                  duration: presetTokens.showsDefaultBorder
-                      ? animations.instant
-                      : animations.fast,
-                  curve: animations.defaultCurve,
-                  height: height,
-                  padding: finalPadding,
-                  decoration: BoxDecoration(
-                    color: finalBg,
-                    borderRadius: resolvedRadius,
-                    border:
-                        finalBorder != const Color(0x00000000) &&
-                            finalBorderWidth > 0.0
-                        ? .all(color: finalBorder, width: finalBorderWidth)
+                child: FocusIndicator(
+                  isFocused: state.isFocusVisible,
+                  borderRadius: resolvedRadius,
+                  child: CustomPaint(
+                    painter: paintOutside
+                        ? JustButtonOuterShadow(
+                            radius: resolvedRadius,
+                            shadows: resolvedShadows,
+                          )
                         : null,
-                    boxShadow: resolvedShadows.isNotEmpty
-                        ? resolvedShadows
-                        : null,
-                  ),
-                  child: FocusIndicator(
-                    isFocused: state.isFocusVisible,
-                    borderRadius: resolvedRadius,
-                    child: Center(child: content),
+                    child: AnimatedContainer(
+                      duration: raised ? animations.instant : animations.fast,
+                      curve: animations.defaultCurve,
+                      height: height,
+                      padding: finalPadding,
+                      decoration: BoxDecoration(
+                        color: finalBg,
+                        borderRadius: resolvedRadius,
+                        border:
+                            finalBorder != const Color(0x00000000) &&
+                                finalBorderWidth > 0.0
+                            ? .all(color: finalBorder, width: finalBorderWidth)
+                            : null,
+                        boxShadow: !paintOutside && resolvedShadows.isNotEmpty
+                            ? resolvedShadows
+                            : null,
+                      ),
+                      child: Center(child: content),
+                    ),
                   ),
                 ),
               );

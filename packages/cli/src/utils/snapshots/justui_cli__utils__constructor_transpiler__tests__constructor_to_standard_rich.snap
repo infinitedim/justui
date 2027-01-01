@@ -1,0 +1,32 @@
+---
+source: packages/cli/src/utils/constructor_transpiler_tests.rs
+assertion_line: 487
+expression: output
+---
+/// Card widget.
+class RichCard extends StatelessWidget {
+  /// Card heading.
+  @deprecated
+  final String title;
+
+  /* metadata map */
+  final Map<String, int> counts;
+
+  final String pattern;
+
+  final String multiline;
+
+  final String interp;
+
+  const RichCard({
+    super.key,
+    required this.title,
+    this.counts = const {'a': 1, 'b': 2},
+    this.pattern = r'a, b } c',
+    this.multiline = '''line 1
+line 2 }''',
+    this.interp = "v=${x > 0 ? '}' : '{'}",
+  });
+
+  Widget build(BuildContext context) => Container();
+}
