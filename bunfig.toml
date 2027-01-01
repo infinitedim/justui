@@ -23,7 +23,8 @@ files = ["apps/showcase/web/harness.js"]
 globals = { _flutter = "readonly" }
 
 [fmt]
-ignorePatterns = ["**/flutter_bootstrap.js"]
+# registry/index.json is signed byte-for-byte by registry/index.json.sig.
+ignorePatterns = ["**/flutter_bootstrap.js", "registry/index.json"]
 
 [install]
 minimumReleaseAge = 604800
